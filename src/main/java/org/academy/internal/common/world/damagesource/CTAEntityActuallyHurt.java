@@ -12,6 +12,7 @@ import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState;
 
 /**
  * Applies an exact subtraction to the resolved combat-health pool after normal damage hooks run.
@@ -91,22 +92,30 @@ public final class CTAEntityActuallyHurt {
         var expected = Math.max(0.0f, before - amount);
         if (!TrueHealthOffsetRuntime.permits(entity, expected)) return false;
         var settledHealth = new float[]{expected};
-        var accepted = org.academy.api.server.damage.HealthLossGuards.commit(entity, before, expected, protectedHealth -> {
-            var resolved = (float) protectedHealth;
-            settledHealth[0] = resolved;
-            var wrote = EntityControlApi.forceSetTrueHealth(entity, resolved);
-            var projected = resolved < before && TrueHealthOffsetRuntime.install(entity, resolved);
-            var observedHealth = readTrueHealth(entity);
-            return (wrote || projected) && Float.isFinite(observedHealth)
-                    && Math.abs(observedHealth - resolved) <= EPSILON;
-        });
+        boolean accepted;
+        if (MisakaVitalState.protects(entity)) {
+            accepted = MisakaVitalState.trueDamage(entity, source, expected);
+            settledHealth[0] = readTrueHealth(entity);
+        } else {
+            accepted = org.academy.api.server.damage.HealthLossGuards.commit(entity, before, expected, protectedHealth -> {
+                var resolved = (float) protectedHealth;
+                settledHealth[0] = resolved;
+                var wrote = EntityControlApi.forceSetTrueHealth(entity, resolved);
+                var projected = resolved < before && TrueHealthOffsetRuntime.install(entity, resolved);
+                var observedHealth = readTrueHealth(entity);
+                return (wrote || projected) && Float.isFinite(observedHealth)
+                        && Math.abs(observedHealth - resolved) <= EPSILON;
+            });
+        }
         if (!accepted) return false;
         expected = settledHealth[0];
         if (expected >= before) return false;
         var observed = readTrueHealth(entity);
 
         // Unsupported custom pools retain their legacy best-effort cap; never stack it with projection.
-        if (!TrueHealthOffsetRuntime.supports(entity) && expected > 0) EntityControlApi.capTrueHealthTemporarily(entity, expected, 2L);
+        if (!MisakaVitalState.protects(entity) && !TrueHealthOffsetRuntime.supports(entity) && expected > 0) {
+            EntityControlApi.capTrueHealthTemporarily(entity, expected, 2L);
+        }
         var inflicted = Math.max(0.0f, before - observed);
         var declarationDamage = DamageCompletionDeclaration.resolveHealthDamageForDeclaration(
                 before, expected, observed, amount

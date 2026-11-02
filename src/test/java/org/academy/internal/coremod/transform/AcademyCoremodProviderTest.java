@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AcademyCoremodProviderTest {
     @Test
-    void serviceRegistersThreeTargetedProcessorsAfterMixin() {
+    void serviceRegistersTargetedProcessorsAfterMixin() {
         var provider = ServiceLoader.load(ClassProcessorProvider.class).stream()
                 .map(ServiceLoader.Provider::get)
                 .filter(AcademyCoremodProvider.class::isInstance)
@@ -21,7 +21,7 @@ class AcademyCoremodProviderTest {
         var processors = new ArrayList<ClassProcessor>();
         provider.createProcessors(new ClassProcessorProvider.Context(), processors::add);
 
-        assertEquals(3, processors.size());
+        assertEquals(4, processors.size());
         for (var processor : processors) {
             assertEquals("academy", processor.name().namespace());
             assertTrue(processor.runsAfter().contains(ClassProcessorIds.MIXIN));
@@ -31,5 +31,8 @@ class AcademyCoremodProviderTest {
         assertTrue(processors.stream().anyMatch(processor -> processor.handlesClass(
                 new ClassProcessor.SelectionContext(Type.getObjectType(
                         "net/minecraft/world/entity/LivingEntity"), false))));
+        assertTrue(processors.stream().anyMatch(processor -> processor.handlesClass(
+                new ClassProcessor.SelectionContext(Type.getObjectType(
+                        "net/minecraft/world/entity/Mob"), false))));
     }
 }

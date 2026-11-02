@@ -23,7 +23,6 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.misaka.*;
 import org.academy.internal.server.ability.EntityAbilityRuntime;
-import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
 import java.util.*;
 
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
@@ -97,16 +96,18 @@ public final class MisakaAbilityGameTests {
                 require(!EntityAbilityService.mayTarget(sister, sister), "Self protection");
                 var other = sister(level, position.add(7, 0, 0), MisakaPersonality.COLD);
                 try { require(!EntityAbilityService.mayTarget(sister, other), "Sisters are protected"); }
-                finally { discard(other); }
+                finally { parkUntilWorldUnload(other); }
                 var record = sister.rosterRecord().orElseThrow();
-                record.incapacitated = true;
-                MisakaSisterRosterSync.syncFromRecord(sister, record);
+                sister.invulnerableTime = 0;
+                require(sister.hurtServer(level, sister.damageSources().generic(), 100.0f), "Fixture receives real damage");
+                require(sister.getHealth() == 1.0f && sister.isIncapacitated(), "Legal damage enters downed state");
                 require(EntityAbilityService.tryCast(sister, AbilityCastRequest.autonomous(arc, target)) == AbilityCastResult.INACTIVE, "Downed actors cannot cast");
-                record.incapacitated = false;
+                sister.heal(sister.getMaxHealth());
+                require(sister.getHealth() > 1.0f && !sister.isIncapacitated(), "Legal healing recovers fixture");
                 record.awakened = false;
                 MisakaSisterRosterSync.syncFromRecord(sister, record);
                 require(EntityAbilityService.tryCast(sister, AbilityCastRequest.autonomous(arc, target)) == AbilityCastResult.INACTIVE, "Unawakened actors cannot cast");
-            } finally { discard(sister); }
+            } finally { parkUntilWorldUnload(sister); }
         } finally { actor.discard(); target.discard(); }
     }
 
@@ -147,7 +148,7 @@ public final class MisakaAbilityGameTests {
             }
         } finally { for (var scenario : scenarios) {
             var level = (ServerLevel) scenario.sister().level();
-            discard(scenario.sister()); scenario.aggressor().discard();
+            parkUntilWorldUnload(scenario.sister()); scenario.aggressor().discard();
             for (var chunk : scenario.forcedChunks()) level.setChunkForced(chunk.x(), chunk.z(), false);
         } }
     }
@@ -170,10 +171,11 @@ public final class MisakaAbilityGameTests {
         level.addFreshEntity(golem);
         return golem;
     }
-    public static void discard(MisakaSisterEntity sister) {
-        var uuid = sister.getMisakaUuid();
-        sister.discard();
-        MisakaSisterRoster.get(sister.level().getServer()).release(uuid);
+    public static void parkUntilWorldUnload(MisakaSisterEntity sister) {
+        EntityAbilityService.stopAll(sister);
+        sister.setNoAi(true);
+        sister.setTarget(null);
+        sister.getNavigation().stop();
     }
     private static void require(boolean condition, String message) { if (!condition) throw new IllegalStateException(message); }
     private static final class AbilityTest extends GameTestInstance {

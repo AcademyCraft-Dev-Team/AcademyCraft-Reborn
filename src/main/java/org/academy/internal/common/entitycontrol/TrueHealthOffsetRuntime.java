@@ -42,6 +42,9 @@ public final class TrueHealthOffsetRuntime {
     private TrueHealthOffsetRuntime() {}
 
     public static float effectiveHealth(LivingEntity entity) {
+        if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) {
+            return org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.health(entity, 1.0f);
+        }
         float raw = EntityControlApi.getAuthoritativeHealth(entity);
         var state = ((HealthOffsetAccess) entity).academy$getHealthOffset();
         if (state == null) return raw;
@@ -52,11 +55,15 @@ public final class TrueHealthOffsetRuntime {
 
     /** Only promise projection for a verified base reader and its actual health storage. */
     public static boolean supports(LivingEntity entity) {
+        if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) return false;
         return entity instanceof HealthOffsetAccess && BASE_HEALTH_READER.get(entity.getClass())
                 && EntityControlApi.describeTrueHealthLocator(entity).equals("vanilla");
     }
 
     public static boolean permits(LivingEntity entity, float expected) {
+        if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) {
+            return Float.isFinite(expected) && expected >= 0.0f;
+        }
         if (SurvivalDefense.applyHealthReadGuard(entity, expected) > expected + 0.0001f) return false;
         if (entity instanceof ServerPlayer player) {
             if (VectorReflection.Server.usesFullInstanceProtection(player)
@@ -95,6 +102,7 @@ public final class TrueHealthOffsetRuntime {
     }
 
     public static void commitDeath(LivingEntity entity) {
+        if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) return;
         var state = ((HealthOffsetAccess) entity).academy$getHealthOffset();
         if (state == null) return;
         state.dead = true;
@@ -104,6 +112,7 @@ public final class TrueHealthOffsetRuntime {
 
     /** Called after normal damage: retain the already committed loss without refreshing timeout. */
     public static void afterOrdinaryDamage(LivingEntity entity) {
+        if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) return;
         var state = ((HealthOffsetAccess) entity).academy$getHealthOffset();
         if (state == null || state.dead
                 || org.academy.internal.common.world.damagesource.TrueDamageCompatibility.isHurtNotification(entity)) return;
@@ -133,6 +142,10 @@ public final class TrueHealthOffsetRuntime {
     }
 
     private static void reconcile(LivingEntity entity) {
+        if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) {
+            clear(entity);
+            return;
+        }
         if (entity.isRemoved()) { ACTIVE.remove(entity); return; }
         var state = ((HealthOffsetAccess) entity).academy$getHealthOffset();
         if (state == null) { ACTIVE.remove(entity); return; }

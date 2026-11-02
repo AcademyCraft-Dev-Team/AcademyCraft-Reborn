@@ -37,7 +37,11 @@ public abstract class MixinCommonHooksDamageComposition {
             // reduction without consuming or temporarily clearing the target's yellow hearts.
             container.addModifier(DamageContainer.Reduction.ABSORPTION, (hit, reduction) -> 0.0f);
         }
-        return DamageTypes.isAcademyDamage(container.getSource()) || container.getSource() instanceof SkillDamageSource
+        float damage = DamageTypes.isAcademyDamage(container.getSource()) || container.getSource() instanceof SkillDamageSource
                 ? AcademyDamageRules.pre(entity, container) : original.call(entity, container);
+        if (entity instanceof org.academy.internal.common.world.entity.misaka.MisakaSisterEntity sister) {
+            org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.maintain(sister);
+        }
+        return damage;
     }
 }

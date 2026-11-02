@@ -2,6 +2,8 @@ package org.academy.internal.server.misaka;
 
 import org.academy.AcademyCraft;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaGuardedCollections;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -18,10 +20,13 @@ import java.util.concurrent.ConcurrentHashMap;
  * Entries are validated on read; {@link #put} drops stale reverse keys when an entity rebinds.
  */
 public final class MisakaLoadedSisterIndex {
-    private static final Map<UUID, MisakaSisterEntity> BY_MISAKA_UUID = new ConcurrentHashMap<>();
-    private static final Map<Integer, MisakaSisterEntity> BY_SERIAL = new ConcurrentHashMap<>();
+    private static final Map<UUID, MisakaSisterEntity> BY_MISAKA_UUID = MisakaGuardedCollections.map(
+            new ConcurrentHashMap<>(), MisakaLifecycleGuard::canWriteRosterIndex);
+    private static final Map<Integer, MisakaSisterEntity> BY_SERIAL = MisakaGuardedCollections.map(
+            new ConcurrentHashMap<>(), MisakaLifecycleGuard::canWriteRosterIndex);
 
     public static void clearRuntime() {
+        if (!MisakaLifecycleGuard.canClearRosterIndex()) return;
         BY_MISAKA_UUID.clear();
         BY_SERIAL.clear();
     }
@@ -30,7 +35,7 @@ public final class MisakaLoadedSisterIndex {
     }
 
     public static void put(MisakaSisterEntity sister) {
-        if (sister == null || sister.isRemoved() || sister.level().isClientSide()) {
+        if (sister == null || sister.isRemoved() || sister.level().isClientSide() || !MisakaLifecycleGuard.isPresent(sister)) {
             return;
         }
         scrubInstance(sister);
@@ -63,7 +68,7 @@ public final class MisakaLoadedSisterIndex {
     }
 
     public static void remove(MisakaSisterEntity sister) {
-        if (sister == null) {
+        if (sister == null || !MisakaLifecycleGuard.canRemoveRosterIndex(sister)) {
             return;
         }
         scrubInstance(sister);
@@ -75,7 +80,7 @@ public final class MisakaLoadedSisterIndex {
         }
         var sister = BY_MISAKA_UUID.get(misakaUuid);
         if (sister == null) {
-            return null;
+            return MisakaLifecycleGuard.findPresent(misakaUuid, 0);
         }
         if (!isUsable(sister) || !misakaUuid.equals(sister.getMisakaUuid())) {
             BY_MISAKA_UUID.remove(misakaUuid, sister);
@@ -90,7 +95,7 @@ public final class MisakaLoadedSisterIndex {
         }
         var sister = BY_SERIAL.get(serial);
         if (sister == null) {
-            return null;
+            return MisakaLifecycleGuard.findPresent(null, serial);
         }
         if (!isUsable(sister) || sister.getSerial() != serial) {
             BY_SERIAL.remove(serial, sister);
@@ -138,6 +143,9 @@ public final class MisakaLoadedSisterIndex {
             if (seen.add(sister)) {
                 snapshot.add(sister);
             }
+        }
+        for (var sister : MisakaLifecycleGuard.presentEntities()) {
+            if (seen.add(sister)) snapshot.add(sister);
         }
         return snapshot;
     }

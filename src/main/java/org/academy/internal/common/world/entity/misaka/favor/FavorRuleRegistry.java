@@ -13,7 +13,6 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
-import org.academy.internal.common.world.entity.misaka.MisakaSisterRosterSync;
 import org.academy.internal.common.world.entity.misaka.MobRelation;
 import org.academy.internal.common.world.entity.misaka.favor.rules.AnniversaryCakeRule;
 import org.academy.internal.common.world.entity.misaka.favor.rules.AttackedByPlayerRule;
@@ -23,7 +22,6 @@ import org.academy.internal.common.world.entity.misaka.favor.rules.KilledByPlaye
 import org.academy.internal.server.misaka.MisakaComputeContribution;
 import org.academy.internal.server.world.level.storage.MisakaSisterRecord;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
-import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -88,7 +86,8 @@ public final class FavorRuleRegistry {
         MinecraftServer server = level.getServer();
 
         if (event.getEntity() instanceof MisakaSisterEntity sister) {
-            enterIncapacitated(sister, killer, event);
+            event.setCanceled(true);
+            org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.maintain(sister);
             return;
         }
 
@@ -99,46 +98,6 @@ public final class FavorRuleRegistry {
 
         // Witness kills (villagers / players) — 16 blocks + line of sight, LAN-deduped
         propagateWitnessDeaths(level, killer, event.getEntity());
-    }
-
-    /**
-     * Lethal damage becomes incapacitated instead of permanent death / roster release.
-     */
-    private static void enterIncapacitated(
-            MisakaSisterEntity sister,
-            @Nullable LivingEntity killer,
-            LivingDeathEvent event
-    ) {
-        event.setCanceled(true);
-        sister.setHealth(1.0f);
-        sister.sanitizePoseAfterLoad();
-        sister.setPersistenceRequired();
-        if (sister.isPassenger()) {
-            sister.stopRiding();
-        }
-        sister.setTarget(null);
-        sister.getNavigation().stop();
-        if (sister.isSleeping()) {
-            sister.stopSleeping();
-        }
-
-        var record = sister.rosterRecord().orElse(null);
-        if (record == null) {
-            sister.applyIncapacitatedHold();
-            return;
-        }
-        boolean entering = !record.incapacitated;
-        if (entering) {
-            record.incapacitated = true;
-            MisakaSisterRosterSync.syncFromRecord(sister, record);
-            MisakaSisterRoster.get(sister.level().getServer()).setDirty();
-            MisakaComputeContribution.refreshCpForRecord(sister.level().getServer(), record);
-            // Critical harm: same -5 as former kill rule, once per incap entry.
-            trigger(FavorContext.killedSister(sister, record, killer));
-        } else {
-            MisakaSisterRosterSync.syncFromRecord(sister, record);
-        }
-        sister.applyIncapacitatedHold();
     }
 
     private static void applyKilledBenevolentLan(

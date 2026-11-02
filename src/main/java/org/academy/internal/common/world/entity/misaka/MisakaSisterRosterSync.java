@@ -65,10 +65,9 @@ public final class MisakaSisterRosterSync {
                 : roster.tryRegisterRescued(sister.getRandom(), day);
         if (registered.isEmpty()) {
             AcademyCraft.LOGGER.error(
-                    "Misaka entity with no roster row could not be adopted (serial={}); discarding",
+                    "Misaka entity with no roster row could not be adopted (serial={}); world admission denied",
                     serial
             );
-            sister.discard();
             return;
         }
         AcademyCraft.LOGGER.info(
@@ -138,6 +137,7 @@ public final class MisakaSisterRosterSync {
     }
 
     public static void syncFromRecord(MisakaSisterEntity sister, MisakaSisterRecord record) {
+        if (!org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.reconcileRoster(sister, record)) return;
         var data = sister.getEntityData();
         boolean wasIncap = data.get(MisakaSisterEntity.INCAPACITATED);
         data.set(MisakaSisterEntity.SERIAL, record.serial);
@@ -261,6 +261,7 @@ public final class MisakaSisterRosterSync {
     }
 
     public static void bindToRecord(MisakaSisterEntity sister, MisakaSisterRecord record) {
+        if (!org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.acceptsRecord(sister, record)) return;
         sister.setPersistenceRequired();
         sister.misakaUuid = record.misakaUuid;
         sister.pendingSerial = record.serial;

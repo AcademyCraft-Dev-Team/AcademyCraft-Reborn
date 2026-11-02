@@ -48,6 +48,8 @@ import org.academy.internal.common.world.entity.misaka.ai.MisakaStarveGuardGoal;
 import org.academy.internal.common.world.entity.misaka.ai.MisakaSwimAshoreGoal;
 import org.academy.internal.common.world.entity.misaka.ai.MisakaUnawakenedStrollGoal;
 import org.academy.internal.common.world.entity.misaka.perception.PerceptionService;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
 import org.academy.internal.server.misaka.MisakaPanelSupport;
 import org.academy.internal.server.world.level.storage.MisakaSisterRecord;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
@@ -124,6 +126,21 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
         // PathfinderMob (not Animal) uses Mob despawn by default. Roster identity must outlive
         // player distance — otherwise discard leaves orphan roster rows (e.g. incap ghosts).
         setPersistenceRequired();
+    }
+
+    @Override
+    public final float getHealth() {
+        return super.getHealth();
+    }
+
+    @Override
+    public final boolean isAlive() {
+        return super.isAlive();
+    }
+
+    @Override
+    public final boolean isDeadOrDying() {
+        return super.isDeadOrDying();
     }
 
     /**
@@ -243,6 +260,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
 
     @Override
     public void tick() {
+        MisakaVitalState.maintain(this);
         // Roster → entityData → NoAI must be applied BEFORE super.tick(), otherwise
         // Mob.serverAiStep runs goals/navigation for a full tick while still "able".
         if (!level().isClientSide()) {
@@ -351,16 +369,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
      * behind {@code incap=true} in SavedData (which is what {@code /misaka info} prints).
      */
     private boolean rosterOrDataIncapacitated() {
-        if (entityData.get(INCAPACITATED)) {
-            return true;
-        }
-        if (level().isClientSide() || misakaUuid == null || level().getServer() == null) {
-            return false;
-        }
-        return MisakaSisterRoster.get(level().getServer())
-                .get(misakaUuid)
-                .map(record -> record.incapacitated)
-                .orElse(false);
+        return MisakaVitalState.isIncapacitated(this);
     }
 
     /**
@@ -379,6 +388,21 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
         if (!(getVehicle() instanceof Player) && onGround() && Math.abs(getXRot()) > 60.0f) {
             setXRot(0.0f);
         }
+    }
+
+    /** Repairs survival mirrors without disturbing legitimate sleeping or carried poses. */
+    public void repairVitalMirrors() {
+        dead = false;
+        deathTime = 0;
+        if (getPose() == Pose.DYING) setPose(Pose.STANDING);
+        boolean downed = MisakaVitalState.isIncapacitated(this);
+        if (!Boolean.valueOf(downed).equals(entityData.get(INCAPACITATED))) entityData.set(INCAPACITATED, downed);
+        if (!level().isClientSide()) {
+            misakaUuid = MisakaVitalState.rosterUuid(this, misakaUuid);
+        }
+        int serial = getSerial();
+        pendingSerial = serial;
+        if (!Integer.valueOf(serial).equals(entityData.get(SERIAL))) entityData.set(SERIAL, serial);
     }
 
     @Override
@@ -418,19 +442,35 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     @Override
     public void onAddedToLevel() {
         super.onAddedToLevel();
+        MisakaLifecycleGuard.onAdded(this);
         if (!level().isClientSide()) {
             setPersistenceRequired();
             MisakaSisterRosterSync.ensureRegistered(this);
             org.academy.internal.server.misaka.MisakaLoadedSisterIndex.put(this);
         }
+        MisakaVitalState.added(this);
     }
 
     @Override
     public void remove(RemovalReason reason) {
-        if (!level().isClientSide()) {
-            org.academy.internal.server.misaka.MisakaLoadedSisterIndex.remove(this);
-        }
+        if (!MisakaLifecycleGuard.allowRemoval(this, reason)) return;
         super.remove(reason);
+    }
+
+    @Override
+    public final void kill(ServerLevel level) {
+        MisakaVitalState.maintain(this);
+    }
+
+    @Override
+    public final void die(DamageSource source) {
+        // Death APIs cannot manufacture a health submission or a downed transition.
+        MisakaVitalState.maintain(this);
+    }
+
+    @Override
+    protected void tickDeath() {
+        MisakaVitalState.maintain(this);
     }
 
     @Override
@@ -496,7 +536,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
 
     @Override
     public Component getName() {
-        int serial = entityData.get(SERIAL);
+        int serial = getSerial();
         if (serial <= 0) {
             return super.getName();
         }
@@ -516,7 +556,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
 
     /** Keep nametag in sync with roster serial (visible above head). */
     public void refreshNametag() {
-        int serial = entityData.get(SERIAL);
+        int serial = getSerial();
         if (serial > 0) {
             setCustomName(getName());
             setCustomNameVisible(true);
@@ -526,6 +566,11 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
+        if (SERIAL.equals(key) && level().isClientSide()) {
+            MisakaVitalState.clientSerialUpdated(this, entityData.get(SERIAL));
+            int trustedSerial = getSerial();
+            if (!Integer.valueOf(trustedSerial).equals(entityData.get(SERIAL))) entityData.set(SERIAL, trustedSerial);
+        }
         if (SERIAL.equals(key) || INCAPACITATED.equals(key)) {
             refreshNametag();
         }
@@ -565,18 +610,14 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
             return handledWithoutItem();
         }
 
-        boolean downed = record.incapacitated || entityData.get(INCAPACITATED);
+        boolean downed = isIncapacitated();
         if (MisakaFoodTraits.isTower(stack) && downed) {
             if (!InteractionGate.allow(record, name, InteractionGate.Intent.FEED_RECOVER, downed)) {
                 MisakaInteractionFeedback.refuse(this, serverPlayer);
                 return handledWithoutItem();
             }
             var server = level().getServer();
-            MisakaSisterRoster.get(server).modify(record.misakaUuid, r -> r.incapacitated = false);
-            record.incapacitated = false;
-            setHealth(Math.min(getMaxHealth(), Math.max(getHealth(), getMaxHealth() * 0.5f)));
-            entityData.set(INCAPACITATED, false);
-            clearIncapacitatedHold();
+            if (!MisakaVitalState.recover(this)) return handledWithoutItem();
             stack.shrink(1);
             MisakaSisterRosterSync.syncFromRecord(this, record);
             MisakaInteractionFeedback.recovered(this, serverPlayer);
@@ -786,6 +827,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
 
     @Override
     protected void addAdditionalSaveData(ValueOutput output) {
+        MisakaVitalState.maintain(this);
         super.addAdditionalSaveData(output);
         if (misakaUuid != null) {
             output.putString("academy_misaka_uuid", misakaUuid.toString());
@@ -821,17 +863,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     }
 
     public boolean isIncapacitated() {
-        if (entityData.get(INCAPACITATED)) {
-            return true;
-        }
-        // Server: trust roster so AI gates match /misaka info before entityData catches up.
-        if (!level().isClientSide() && misakaUuid != null && level().getServer() != null) {
-            return MisakaSisterRoster.get(level().getServer())
-                    .get(misakaUuid)
-                    .map(record -> record.incapacitated)
-                    .orElse(false);
-        }
-        return false;
+        return MisakaVitalState.isIncapacitated(this);
     }
 
     public MisakaPersonality getPersonality() {
@@ -843,13 +875,19 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     }
 
     public @Nullable UUID getMisakaUuid() {
-        return misakaUuid;
+        return MisakaVitalState.rosterUuid(this, misakaUuid);
+    }
+
+    /** Metadata schema used by the authenticated client identity receiver. */
+    public static EntityDataAccessor<Integer> serialDataAccessor() {
+        return SERIAL;
     }
 
     /** Synched roster serial (0 if not yet bound). */
     public int getSerial() {
-        int serial = entityData.get(SERIAL);
-        return serial > 0 ? serial : pendingSerial;
+        Object stored = entityData.get(SERIAL);
+        int serial = stored instanceof Integer value ? value : 0;
+        return MisakaVitalState.serial(this, serial > 0 ? serial : pendingSerial);
     }
 
     public void bindToRecord(MisakaSisterRecord record) {
@@ -861,10 +899,11 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     }
 
     public Optional<MisakaSisterRecord> rosterRecord() {
-        if (misakaUuid == null || level().getServer() == null) {
+        UUID identity = getMisakaUuid();
+        if (identity == null || level().getServer() == null) {
             return Optional.empty();
         }
-        return MisakaSisterRoster.get(level().getServer()).get(misakaUuid);
+        return MisakaSisterRoster.get(level().getServer()).get(identity);
     }
 
     public @Nullable MisakaFollowGoal followGoal() {

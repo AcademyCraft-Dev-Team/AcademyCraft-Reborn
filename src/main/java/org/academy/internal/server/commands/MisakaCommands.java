@@ -215,16 +215,19 @@ public final class MisakaCommands {
             ctx.getSource().sendFailure(Component.literal("No Misaka sister with serial " + serial));
             return 0;
         }
-        roster.modify(record.misakaUuid, sister -> sister.incapacitated = false);
-        record.incapacitated = false;
-        MisakaComputeContribution.refreshCpForRecord(server, record);
         var loaded = org.academy.internal.common.world.entity.misaka.MisakaSisterRosterSync
                 .findLoadedSister(server, record.misakaUuid);
         if (loaded.isPresent()) {
             var sister = loaded.get();
-            sister.setHealth(Math.min(sister.getMaxHealth(), Math.max(sister.getHealth(), sister.getMaxHealth() * 0.5f)));
+            if (!org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.recover(sister)) {
+                ctx.getSource().sendFailure(Component.literal("Could not commit recovery for #" + serial));
+                return 0;
+            }
             org.academy.internal.common.world.entity.misaka.MisakaSisterRosterSync.syncFromRecord(sister, record);
             sister.clearIncapacitatedHold();
+        } else {
+            roster.modify(record.misakaUuid, sister -> sister.incapacitated = false);
+            MisakaComputeContribution.refreshCpForRecord(server, record);
         }
         boolean found = loaded.isPresent();
         ctx.getSource().sendSuccess(

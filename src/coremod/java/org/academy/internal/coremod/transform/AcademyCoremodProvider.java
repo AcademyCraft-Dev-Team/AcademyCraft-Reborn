@@ -20,6 +20,7 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
         collector.add(new TemporalBoundaryProcessor());
         collector.add(new WorldWeaverConfigProcessor());
         collector.add(new HealthReadProcessor());
+        collector.add(new MisakaEntityProcessor());
     }
 
     private abstract static class AfterMixinProcessor extends SimpleClassProcessor {
@@ -96,7 +97,26 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
         public void transform(ClassNode input, SimpleTransformationContext context) {
             HealthReadInliner.apply(input);
             VectorHealthReadTransformer.apply(input);
+            MisakaProtectionTransformer.applyLiving(input);
             LOGGER.debug("Applied health read processor to {}", input.name);
+        }
+    }
+
+    private static final class MisakaEntityProcessor extends AfterMixinProcessor {
+        @Override
+        public ProcessorName name() {
+            return new ProcessorName("academy", "misaka_entity_protection");
+        }
+
+        @Override
+        public Set<Target> targets() {
+            return Set.of(new Target("net.minecraft.world.entity.Entity"), new Target("net.minecraft.world.entity.Mob"));
+        }
+
+        @Override
+        public void transform(ClassNode input, SimpleTransformationContext context) {
+            if (input.name.equals("net/minecraft/world/entity/Mob")) MisakaProtectionTransformer.applyMob(input);
+            else MisakaProtectionTransformer.applyEntity(input);
         }
     }
 }

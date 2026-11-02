@@ -62,6 +62,9 @@ public final class EntityControlApi {
 
     public static float getAuthoritativeHealth(LivingEntity entity) {
         if (entity == null) return 0.0f;
+        if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) {
+            return org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.health(entity, 1.0f);
+        }
         var previous = BYPASS_GUARDS.get();
         var rawPrevious = TrueHealthOffsetRuntime.RAW_READ.get();
         BYPASS_GUARDS.set(true);
@@ -124,6 +127,9 @@ public final class EntityControlApi {
 
     public static float getTrueMaxHealth(LivingEntity entity) {
         if (entity == null) return 0.0f;
+        if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) {
+            return org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.maximum(entity, 20.0f);
+        }
         var value = MAX_HEALTH_ACCESSORS.get(entity.getClass()).read(entity, Float.NaN);
         if (!Float.isFinite(value) || value <= 0.0f) {
             try {

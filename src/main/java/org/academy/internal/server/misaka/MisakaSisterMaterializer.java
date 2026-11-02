@@ -11,7 +11,9 @@ import org.academy.AcademyCraft;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterRosterSync;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
 import org.academy.internal.server.world.level.storage.MisakaSisterRecord;
+import org.academy.mixin.common.ServerLevelEntityManagerAccessor;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -34,7 +36,8 @@ public final class MisakaSisterMaterializer {
             MinecraftServer server,
             MisakaSisterRecord record
     ) {
-        if (MisakaLoadedSisterIndex.get(record.misakaUuid, record.serial) != null) {
+        if (MisakaLoadedSisterIndex.get(record.misakaUuid, record.serial) != null
+                || MisakaLifecycleGuard.reserves(server, record.misakaUuid, record.serial)) {
             return null;
         }
         var chunk = hintChunk(record);
@@ -42,7 +45,8 @@ public final class MisakaSisterMaterializer {
             return null;
         }
         var level = sampleLevel(server, record);
-        if (!level.getChunkSource().hasChunk(chunk.x(), chunk.z())) {
+        if (!level.getChunkSource().hasChunk(chunk.x(), chunk.z())
+                || !((ServerLevelEntityManagerAccessor) level).academy$getEntityManager().areEntitiesLoaded(chunk.pack())) {
             return null;
         }
 
@@ -83,9 +87,15 @@ public final class MisakaSisterMaterializer {
             double z,
             float yRot
     ) {
-        if (MisakaLoadedSisterIndex.get(record.misakaUuid, record.serial) != null) {
+        if (MisakaLoadedSisterIndex.get(record.misakaUuid, record.serial) != null
+                || MisakaLifecycleGuard.reserves(level.getServer(), record.misakaUuid, record.serial)) {
             return null;
         }
+        // Loading block data is not proof that the persisted entity data has arrived. This
+        // also prevents an explicit-position request duplicating an unloaded saved sister.
+        var savedChunk = hintChunk(record);
+        if (savedChunk != null && !((ServerLevelEntityManagerAccessor) sampleLevel(level.getServer(), record))
+                .academy$getEntityManager().areEntitiesLoaded(savedChunk.pack())) return null;
         var sister = EntityTypes.MISAKA_SISTER.get().create(level, EntitySpawnReason.MOB_SUMMONED);
         if (sister == null) {
             return null;

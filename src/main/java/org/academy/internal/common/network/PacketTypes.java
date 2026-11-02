@@ -120,6 +120,7 @@ import org.academy.internal.common.network.MagneticHookActionPacket;
 import org.academy.internal.common.network.misaka.MisakaDeviceQuotaSyncPacket;
 import org.academy.internal.common.network.misaka.MisakaNetManageDataPacket;
 import org.academy.internal.common.network.misaka.MisakaOrbitalChargePacket;
+import org.academy.internal.common.network.misaka.MisakaTrackingPacket;
 import org.academy.internal.common.network.misaka.MisakaPanelDataPacket;
 import org.academy.internal.common.network.misaka.RequestMisakaNetManagePacket;
 import org.academy.internal.common.network.misaka.RequestMisakaPanelPacket;
@@ -1180,6 +1181,9 @@ public final class PacketTypes {
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, MisakaOrbitalChargePacket>>
             MISAKA_ORBITAL_CHARGE = PACKET_TYPES.register("misaka_orbital_charge",
             () -> new PacketType<>(MisakaOrbitalChargePacket.class, MisakaOrbitalChargePacket.CODEC));
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, MisakaTrackingPacket>>
+            MISAKA_TRACKING = PACKET_TYPES.register("misaka_tracking",
+            () -> new PacketType<>(MisakaTrackingPacket.class, MisakaTrackingPacket.CODEC));
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, RequestMisakaNetManagePacket>>
             REQUEST_MISAKA_NET_MANAGE = PACKET_TYPES.register("request_misaka_net_manage",
             () -> new PacketType<>(RequestMisakaNetManagePacket.class, RequestMisakaNetManagePacket.CODEC));

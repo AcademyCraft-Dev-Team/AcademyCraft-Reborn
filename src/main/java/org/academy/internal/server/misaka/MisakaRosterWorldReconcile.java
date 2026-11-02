@@ -7,8 +7,10 @@ import net.minecraft.world.phys.AABB;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterRosterSync;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
 import org.academy.internal.server.world.level.storage.MisakaSisterRecord;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
+import org.academy.mixin.common.ServerLevelEntityManagerAccessor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -83,6 +85,10 @@ public final class MisakaRosterWorldReconcile {
         for (var record : List.copyOf(roster.all())) {
             if (MisakaLoadedSisterIndex.get(record.misakaUuid, record.serial) != null) {
                 matched++;
+                continue;
+            }
+            if (MisakaLifecycleGuard.reserves(server, record.misakaUuid, record.serial)) {
+                notLoaded++;
                 continue;
             }
 
@@ -162,7 +168,8 @@ public final class MisakaRosterWorldReconcile {
             return false;
         }
         var level = MisakaSisterMaterializer.sampleLevel(server, record);
-        return level.getChunkSource().hasChunk(chunk.x(), chunk.z());
+        return level.getChunkSource().hasChunk(chunk.x(), chunk.z())
+                && ((ServerLevelEntityManagerAccessor) level).academy$getEntityManager().areEntitiesLoaded(chunk.pack());
     }
 
     private static @org.jspecify.annotations.Nullable MisakaSisterEntity findStrayAnywhere(

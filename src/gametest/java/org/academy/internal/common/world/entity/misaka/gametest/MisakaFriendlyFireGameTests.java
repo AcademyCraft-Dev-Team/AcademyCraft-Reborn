@@ -123,7 +123,7 @@ public final class MisakaFriendlyFireGameTests {
             require(record.favorByPlayerName.get(player.getGameProfile().name()) == 10,
                     "Rejected skill hits must not lower favor");
         } finally {
-            discardSister(sister);
+            parkSisterUntilWorldUnload(sister);
         }
     }
 
@@ -137,7 +137,7 @@ public final class MisakaFriendlyFireGameTests {
                         "Enabled category should hit: " + type);
                 require(sister.getHealth() < health, "Enabled hit must reduce health: " + type);
             } finally {
-                discardSister(sister);
+                parkSisterUntilWorldUnload(sister);
             }
         }
     }
@@ -151,7 +151,7 @@ public final class MisakaFriendlyFireGameTests {
             require(sister.hurtServer(player.level(), player.damageSources().generic(), 2),
                     "Environmental damage remains available");
         } finally {
-            discardSister(sister);
+            parkSisterUntilWorldUnload(sister);
         }
         var caster = spawnSister(player);
         var target = spawnSister(player);
@@ -159,8 +159,8 @@ public final class MisakaFriendlyFireGameTests {
             var source = SkillDamageSource.of(caster, Skills.ARC_GENERATE.get());
             require(target.hurtServer(player.level(), source, 2), "Non-player skill damage remains available");
         } finally {
-            discardSister(caster);
-            discardSister(target);
+            parkSisterUntilWorldUnload(caster);
+            parkSisterUntilWorldUnload(target);
         }
     }
 
@@ -174,10 +174,11 @@ public final class MisakaFriendlyFireGameTests {
         return sister;
     }
 
-    private static void discardSister(MisakaSisterEntity sister) {
-        var uuid = sister.getMisakaUuid();
-        sister.discard();
-        if (uuid != null) MisakaSisterRoster.get(sister.level().getServer()).release(uuid);
+    private static void parkSisterUntilWorldUnload(MisakaSisterEntity sister) {
+        // Persistent fixtures leave with the test world. Never release a live sister's identity
+        // or grant test code a production removal bypass.
+        sister.setNoAi(true);
+        sister.setTarget(null);
     }
 
     private static void require(boolean condition, String message) {

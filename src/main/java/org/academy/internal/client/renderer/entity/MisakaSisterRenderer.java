@@ -55,7 +55,7 @@ public final class MisakaSisterRenderer extends GeoEntityRenderer<MisakaSisterEn
         super.extractRenderState(entity, state, partialTick);
         // deathTime / orphaned SLEEPING pose apply a 90° Z flip in GeoEntityRenderer.applyRotations.
         // GeckoLib also caches ENTITY_POSE during fillRenderState — patching state.pose alone is not enough.
-        if (entity.getHealth() > 0.0f) {
+        if (entity.isAlive()) {
             state.deathTime = 0.0f;
             if (state.pose == Pose.DYING || (state.pose == Pose.SLEEPING && !entity.isSleeping())) {
                 clearSleepFlip(state);

@@ -5,6 +5,9 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestInfo;
+import net.minecraft.gametest.framework.GameTestListener;
+import net.minecraft.gametest.framework.GameTestRunner;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.gametest.framework.GameTestInstance;
@@ -19,6 +22,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.ChunkPos;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
@@ -33,6 +37,7 @@ import org.academy.internal.common.world.entity.misaka.perception.PerceptionServ
 import org.academy.internal.server.misaka.MisakaComputeContribution;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -226,6 +231,36 @@ public final class MisakaSisterGameTests {
     }
 
     private static void runMonsterAggro(GameTestHelper helper) {
+        // The empty structure only forces its own bounding box. This fixture extends
+        // past that box, and can cross into a chunk where entities do not tick.
+        var forcedChunks = new ArrayList<ChunkPos>();
+        helper.testInfo.addListener(new GameTestListener() {
+            private void releaseChunks() {
+                for (var chunk : forcedChunks) {
+                    helper.getLevel().setChunkForced(chunk.x(), chunk.z(), false);
+                }
+                forcedChunks.clear();
+            }
+
+            @Override
+            public void testStructureLoaded(GameTestInfo testInfo) {}
+
+            @Override
+            public void testPassed(GameTestInfo testInfo, GameTestRunner runner) { releaseChunks(); }
+
+            @Override
+            public void testFailed(GameTestInfo testInfo, GameTestRunner runner) { releaseChunks(); }
+
+            @Override
+            public void testAddedForRerun(GameTestInfo original, GameTestInfo copy, GameTestRunner runner) { releaseChunks(); }
+        });
+        var minChunk = ChunkPos.containing(helper.absolutePos(BlockPos.ZERO));
+        var maxChunk = ChunkPos.containing(helper.absolutePos(new BlockPos(4, 0, 4)));
+        for (int x = minChunk.x(); x <= maxChunk.x(); x++) {
+            for (int z = minChunk.z(); z <= maxChunk.z(); z++) {
+                if (helper.getLevel().setChunkForced(x, z, true)) forcedChunks.add(new ChunkPos(x, z));
+            }
+        }
         for (int x = 0; x < 5; x++) {
             for (int z = 0; z < 5; z++) helper.setBlock(x, 0, z, Blocks.STONE);
         }
@@ -239,19 +274,47 @@ public final class MisakaSisterGameTests {
             sister.getFoodData().setFoodLevel(10);
             sister.syncFoodLevel();
             sister.setNoAi(true);
-            // This fixture tests target selection, not knockback off its small platform.
+            sister.setNoGravity(true);
             sister.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
             var zombie = helper.spawn(net.minecraft.world.entity.EntityTypes.ZOMBIE, 2, 1, 1);
             zombie.setPersistenceRequired();
+            // Keep the registered production target selector. Combat/wandering and neighboring
+            // fixtures must not turn this target-acquisition check into a survival test.
+            zombie.goalSelector.removeAllGoals(goal -> true);
+            zombie.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE).setBaseValue(4);
+            zombie.setNoGravity(true);
+            zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.NETHERITE_HELMET));
+            // MisakaSisterTargetGoal intentionally samples a random interval in production.
+            zombie.getRandom().setSeed(0L);
             spawned[0] = zombie;
         });
-        helper.runAtTickTime(60L, () -> {
+        helper.succeedWhen(() -> {
             var zombie = spawned[0];
             helper.assertTrue(zombie != null && !zombie.isRemoved(), "Zombie must survive fixture: "
                     + (zombie == null ? "absent" : zombie.getRemovalReason() + " at " + zombie.position()
                     + " sister=" + sister.position() + " difficulty=" + helper.getLevel().getDifficulty()));
-            helper.assertTrue(zombie.getTarget() == sister, "Zombie should target non-starving sister");
-            helper.succeed();
+            helper.assertTrue(sister.getHealth() == sister.getMaxHealth()
+                            && !sister.isStarving() && !sister.isIncapacitated() && sister.canBeSeenAsEnemy(),
+                    "Target fixture must remain healthy and attackable: hp=" + sister.getHealth()
+                            + " starving=" + sister.isStarving() + " downed=" + sister.isIncapacitated());
+            helper.assertTrue(zombie.getTarget() == sister,
+                    "Production target selector has not acquired this sister: actual=" + zombie.getTarget()
+                            + " zombie=" + zombie.position() + " sister=" + sister.position()
+                            + " visible=" + zombie.hasLineOfSight(sister)
+                            + " zombieTicks=" + zombie.tickCount + " sisterTicks=" + sister.tickCount
+                            + " noAi=" + zombie.isNoAi()
+                            + " ticking=" + helper.getLevel().isPositionEntityTicking(zombie.blockPosition())
+                            + " candidates=" + helper.getLevel().getEntitiesOfClass(
+                                    org.academy.internal.common.world.entity.misaka.MisakaSisterEntity.class,
+                                    zombie.getBoundingBox().inflate(4)).contains(sister)
+                            + " combat=" + net.minecraft.world.entity.ai.targeting.TargetingConditions.forCombat()
+                                    .range(4).test(helper.getLevel(), zombie, sister)
+                            + " section=" + (((org.academy.mixin.common.MisakaEntityLifecycleAccess) sister)
+                                    .academy$getLifecycleCallback() instanceof
+                                    org.academy.internal.common.world.entity.misaka.protection.MisakaSectionCallbackState state
+                                    ? state.academy$currentSection().getStatus() : "absent")
+                            + " goals=" + zombie.targetSelector.getAvailableGoals().stream()
+                                    .map(goal -> goal.getGoal().getClass().getSimpleName() + ":" + goal.isRunning()).toList());
         });
     }
 
@@ -267,7 +330,10 @@ public final class MisakaSisterGameTests {
         helper.runAtTickTime(5L, () -> {
             helper.assertTrue(sister.isStarving(), "Sister should be starving at food level 0");
             helper.assertFalse(sister.canBeSeenAsEnemy(), "Starving sister must not be seen as enemy");
+            float acceptedHealth = sister.getHealth();
             sister.setHealth(0.5f);
+            helper.assertTrue(sister.getHealth() == acceptedHealth, "Untrusted setHealth must restore accepted health");
+            helper.assertFalse(sister.isIncapacitated(), "A rejected health write must not incapacitate");
         });
         helper.runAtTickTime(10L, () -> {
             helper.assertTrue(sister.getHealth() >= 1.0f, "Starving sister HP must stay at least 1");
@@ -395,19 +461,17 @@ public final class MisakaSisterGameTests {
     }
 
     private static void runUnloadFavor(GameTestHelper helper) {
-        var sister = helper.spawn(EntityTypes.MISAKA_SISTER.get(), 1, 1, 1);
-        helper.runAtTickTime(1L, () -> {
-            var server = helper.getLevel().getServer();
-            var roster = MisakaSisterRoster.get(server);
-            var record = sister.rosterRecord().orElseThrow();
-            record.awakened = true;
-            var uuid = record.misakaUuid;
-            sister.discard();
-            roster.modify(uuid, rec -> rec.favorByPlayerName.put("offline", 7));
-            var stored = roster.get(uuid).orElseThrow();
-            helper.assertValueEqual(7, stored.favorByPlayerName.get("offline"), "Roster favor must update without loaded entity");
-            helper.succeed();
-        });
+        var roster = MisakaSisterRoster.get(helper.getLevel().getServer());
+        // Construct the offline roster fixture directly; discard is deliberately not an unload API.
+        var record = roster.tryRegisterRescued(helper.getLevel().getRandom(),
+                org.academy.internal.common.world.entity.misaka.MisakaDayTime.dayIndex(helper.getLevel())).orElseThrow();
+        record.awakened = true;
+        roster.modify(record.misakaUuid, rec -> rec.favorByPlayerName.put("offline", 7));
+        var stored = roster.get(record.misakaUuid).orElseThrow();
+        helper.assertTrue(org.academy.internal.server.misaka.MisakaLoadedSisterIndex.getByMisakaUuid(record.misakaUuid) == null,
+                "Offline fixture has no loaded instance");
+        helper.assertValueEqual(7, stored.favorByPlayerName.get("offline"), "Roster favor must update without loaded entity");
+        helper.succeed();
     }
 
     private static void runBindReject(GameTestHelper helper) {
