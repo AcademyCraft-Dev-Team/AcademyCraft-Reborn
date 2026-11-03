@@ -1,6 +1,7 @@
 package org.academy.internal.common.ability.accelerator.vector;
 
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -19,6 +20,7 @@ import org.academy.api.server.ability.AbilityExecutionHandle;
 import org.academy.api.server.ability.vector.*;
 import org.academy.api.server.team.TeamRelations;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileRedirects;
+import org.academy.internal.common.ability.accelerator.reflection.compat.VectorAttackAttributionResolver;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorRedirectKind;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 
@@ -39,6 +41,14 @@ public final class VectorOperationRuntime {
     private static boolean frozen;
 
     private VectorOperationRuntime() {}
+
+    public static CompoundTag copyPersistentDataForNewProjectile(CompoundTag sourceData) {
+        var copy = Objects.requireNonNull(sourceData).copy();
+        VectorAttackAttributionResolver.clearPersistentDataForNewProjectile(copy);
+        VectorProjectileRedirects.clearPersistentDataForNewProjectile(copy);
+        copy.remove(PROVIDER_CONTROLLED);
+        return copy;
+    }
 
     public static synchronized void register(ExternalEffectProvider provider) {
         Objects.requireNonNull(provider);

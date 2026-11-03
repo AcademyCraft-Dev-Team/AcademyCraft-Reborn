@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.reflection.compat;
 
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -14,6 +15,10 @@ public final class VectorProjectileRedirects {
             "academy_vector_original_owner_pickup";
 
     private VectorProjectileRedirects() {
+    }
+
+    public static void clearPersistentDataForNewProjectile(CompoundTag data) {
+        data.remove(ORIGINAL_OWNER_PICKUP_TAG);
     }
 
     public static VectorProjectileRedirectData get(Projectile projectile) {

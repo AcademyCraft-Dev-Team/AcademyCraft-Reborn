@@ -1,5 +1,6 @@
 package org.academy.api.server.ability.vector;
 
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.Projectile;
 import org.academy.api.common.ability.vector.EffectDescriptor;
@@ -27,6 +28,15 @@ public final class VectorOperationService {
 
     public static EffectObservation observe(Projectile projectile) {
         return VectorOperationRuntime.observe(projectile);
+    }
+
+    /**
+     * Creates an independent persistent-data copy for a newly emitted projectile, resetting Academy's
+     * previous control and attribution bookkeeping while retaining other keys and nested payloads.
+     * This pure NBT operation accepts a caller-owned snapshot independently of world access.
+     */
+    public static CompoundTag copyPersistentDataForNewProjectile(CompoundTag sourceData) {
+        return VectorOperationRuntime.copyPersistentDataForNewProjectile(sourceData);
     }
 
     public static VectorOperationPreparation prepare(AbilityActorContext actor, VectorOperationAuthority authority,

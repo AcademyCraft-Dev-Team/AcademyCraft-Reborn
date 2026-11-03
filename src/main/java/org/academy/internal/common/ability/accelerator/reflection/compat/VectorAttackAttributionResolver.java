@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.reflection.compat;
 
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -22,6 +23,10 @@ public final class VectorAttackAttributionResolver {
     private static final Map<UUID, RecentEvidence> RECENT = new HashMap<>();
 
     private VectorAttackAttributionResolver() {
+    }
+
+    public static void clearPersistentDataForNewProjectile(CompoundTag data) {
+        data.remove(ORIGINAL_OWNER_TAG);
     }
 
     public static ResolvedAttribution resolve(ServerPlayer defender, DamageSource source) {
