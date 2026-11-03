@@ -22,6 +22,8 @@ import java.util.ListIterator;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import net.minecraft.world.level.entity.EntityAccess;
 import net.minecraft.world.level.entity.EntitySection;
 
@@ -61,6 +63,17 @@ public final class MisakaGuardedCollections {
         return new GuardedMap<>(source, mayRemove);
     }
 
+    /** Protect cached lists regardless of whether the producer uses put or computeIfAbsent. */
+    public static <K, V> Map<K, List<V>> listMap(Map<K, List<V>> source,
+                                               Predicate<? super List<V>> mayRemove,
+                                               Predicate<? super V> mayRemoveElement) {
+        UnaryOperator<List<V>> protect = values -> values == null
+                || values instanceof GuardedList<?> guarded && guarded.mayRemove == mayRemoveElement
+                ? values : list(values, mayRemoveElement);
+        source.replaceAll((key, values) -> protect.apply(values));
+        return new GuardedMap<>(source, mayRemove, protect);
+    }
+
     public static <V> Int2ObjectMap<V> ints(Int2ObjectMap<V> source, Predicate<? super V> mayRemove) {
         return new GuardedInts<>(source, mayRemove);
     }
@@ -88,10 +101,16 @@ public final class MisakaGuardedCollections {
     private static final class GuardedMap<K, V> extends AbstractMap<K, V> {
         private final Map<K, V> source;
         private final Predicate<? super V> mayRemove;
+        private final UnaryOperator<V> protectValue;
 
         private GuardedMap(Map<K, V> source, Predicate<? super V> mayRemove) {
+            this(source, mayRemove, UnaryOperator.identity());
+        }
+
+        private GuardedMap(Map<K, V> source, Predicate<? super V> mayRemove, UnaryOperator<V> protectValue) {
             this.source = source;
             this.mayRemove = mayRemove;
+            this.protectValue = protectValue;
         }
 
         @Override public V get(Object key) { return source.get(key); }
@@ -100,7 +119,20 @@ public final class MisakaGuardedCollections {
 
         @Override public V put(K key, V value) {
             V old = source.get(key);
-            return old != null && old != value && !mayRemove.test(old) ? old : source.put(key, value);
+            return old != null && old != value && !mayRemove.test(old) ? old : source.put(key, protectValue.apply(value));
+        }
+
+        @Override public V computeIfAbsent(K key, Function<? super K, ? extends V> factory) {
+            java.util.Objects.requireNonNull(factory);
+            V value = get(key);
+            if (value == null) {
+                V created = factory.apply(key);
+                if (created != null) {
+                    put(key, created);
+                    value = get(key);
+                }
+            }
+            return value;
         }
 
         @Override public V remove(Object key) {

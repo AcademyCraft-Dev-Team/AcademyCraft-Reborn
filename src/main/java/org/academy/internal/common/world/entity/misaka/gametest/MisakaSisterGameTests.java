@@ -230,7 +230,7 @@ public final class MisakaSisterGameTests {
         });
     }
 
-    private static void runMonsterAggro(GameTestHelper helper) {
+    private static void forceFixtureChunks(GameTestHelper helper, BlockPos maximum) {
         // The empty structure only forces its own bounding box. This fixture extends
         // past that box, and can cross into a chunk where entities do not tick.
         var forcedChunks = new ArrayList<ChunkPos>();
@@ -255,12 +255,16 @@ public final class MisakaSisterGameTests {
             public void testAddedForRerun(GameTestInfo original, GameTestInfo copy, GameTestRunner runner) { releaseChunks(); }
         });
         var minChunk = ChunkPos.containing(helper.absolutePos(BlockPos.ZERO));
-        var maxChunk = ChunkPos.containing(helper.absolutePos(new BlockPos(4, 0, 4)));
+        var maxChunk = ChunkPos.containing(helper.absolutePos(maximum));
         for (int x = minChunk.x(); x <= maxChunk.x(); x++) {
             for (int z = minChunk.z(); z <= maxChunk.z(); z++) {
                 if (helper.getLevel().setChunkForced(x, z, true)) forcedChunks.add(new ChunkPos(x, z));
             }
         }
+    }
+
+    private static void runMonsterAggro(GameTestHelper helper) {
+        forceFixtureChunks(helper, new BlockPos(4, 0, 4));
         for (int x = 0; x < 5; x++) {
             for (int z = 0; z < 5; z++) helper.setBlock(x, 0, z, Blocks.STONE);
         }
@@ -515,6 +519,7 @@ public final class MisakaSisterGameTests {
     }
 
     private static void runSleepWake(GameTestHelper helper) {
+        forceFixtureChunks(helper, new BlockPos(1, 0, 1));
         var sister = helper.spawn(EntityTypes.MISAKA_SISTER.get(), 1, 1, 1);
         helper.setBlock(1, 1, 1, Blocks.BED.red());
         helper.runAtTickTime(1L, () -> {

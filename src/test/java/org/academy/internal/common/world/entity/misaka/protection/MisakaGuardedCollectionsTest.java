@@ -16,6 +16,30 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class MisakaGuardedCollectionsTest {
     @Test
+    void typeCachesProtectListsCreatedByVanillaAndOverwriteImplementations() {
+        var initial = new ArrayList<>(List.of("protected", "ordinary"));
+        var source = new HashMap<Integer, List<String>>();
+        source.put(0, initial);
+        var cache = MisakaGuardedCollections.listMap(source,
+                values -> !values.contains("protected"), value -> !value.equals("protected"));
+        assertThrows(NullPointerException.class, () -> cache.computeIfAbsent(0, null));
+        cache.get(0).clear();
+        var computed = cache.computeIfAbsent(1, key -> new ArrayList<>(List.of("protected", "ordinary")));
+        computed.clear();
+        cache.put(2, new ArrayList<>(List.of("protected", "ordinary")));
+        cache.get(2).subList(0, 2).clear();
+        cache.putIfAbsent(3, new ArrayList<>(List.of("protected", "ordinary")));
+        cache.put(4, MisakaGuardedCollections.list(new ArrayList<>(List.of("protected", "ordinary")), value -> true));
+        cache.values().forEach(values -> values.removeIf(value -> true));
+        cache.entrySet().iterator().next().setValue(new ArrayList<>());
+        cache.clear();
+        assertEquals(5, cache.size());
+        cache.values().forEach(values -> assertEquals(List.of("protected"), values));
+        initial.add("added later");
+        assertEquals(List.of("protected", "added later"), cache.get(0));
+    }
+
+    @Test
     void allMapViewsPreserveProtectedEntryButCanRemoveOrdinaryEntries() {
         var map = MisakaGuardedCollections.map(new HashMap<>(Map.of(1, "protected", 2, "ordinary")),
                 value -> !value.equals("protected"));

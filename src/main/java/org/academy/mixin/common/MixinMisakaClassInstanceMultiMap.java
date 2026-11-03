@@ -10,12 +10,10 @@ import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 
 @Mixin(ClassInstanceMultiMap.class)
 public abstract class MixinMisakaClassInstanceMultiMap<T> {
@@ -29,16 +27,7 @@ public abstract class MixinMisakaClassInstanceMultiMap<T> {
         allInstances = MisakaGuardedCollections.list(allInstances,
                 MisakaGuardedCollections.membership(MisakaLifecycleGuard.IndexOperation.SECTION));
         byClass.put(baseClass, allInstances);
-        byClass = MisakaGuardedCollections.map(byClass, MisakaGuardedCollections::mayRemoveContents);
-    }
-
-    @Redirect(method = "find", at = @At(value = "INVOKE", target = "Ljava/util/Map;computeIfAbsent(Ljava/lang/Object;Ljava/util/function/Function;)Ljava/lang/Object;"))
-    private Object academy$guardMisakaCachedList(Map<Class<?>, List<T>> map, Object key, Function<Class<?>, List<T>> factory) {
-        return map.computeIfAbsent((Class<?>) key, type -> {
-            var list = factory.apply(type);
-            return EntityAccess.class.isAssignableFrom(baseClass)
-                    ? MisakaGuardedCollections.list(list, MisakaGuardedCollections.membership(
-                    MisakaLifecycleGuard.IndexOperation.SECTION)) : list;
-        });
+        byClass = MisakaGuardedCollections.listMap(byClass, MisakaGuardedCollections::mayRemoveContents,
+                MisakaGuardedCollections.membership(MisakaLifecycleGuard.IndexOperation.SECTION));
     }
 }
