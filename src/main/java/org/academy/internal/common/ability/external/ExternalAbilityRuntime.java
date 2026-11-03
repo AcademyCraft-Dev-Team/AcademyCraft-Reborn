@@ -45,7 +45,14 @@ public final class ExternalAbilityRuntime {
         var prepared = Objects.requireNonNull(provider.prepare(actor, request), "Provider returned no plan");
         if (prepared.generation() != descriptor.bindingGeneration())
             throw new IllegalStateException("Ability binding changed during preparation");
-        return new Plan(actor, level, authority, request, descriptor, provider, prepared);
+        return new Plan(actor, level, authority, request, descriptor, provider, prepared,
+                preparedLifetime(prepared, request.durationTicks()));
+    }
+
+    static int preparedLifetime(ExternalAbilityProvider.Prepared prepared, int requestedDurationTicks) {
+        int lifetime = prepared.lifetimeTicks(requestedDurationTicks);
+        if (lifetime < 1 || lifetime > 1200) throw new IllegalArgumentException("Prepared ability lifetime is out of range");
+        return lifetime;
     }
 
     private static String admission(AbilityActorContext actor, ServerLevel level, ExternalAbilityAuthority authority,
@@ -86,17 +93,20 @@ public final class ExternalAbilityRuntime {
         final ExternalAbilityDescriptor descriptor;
         final ExternalAbilityProvider provider;
         final ExternalAbilityProvider.Prepared prepared;
+        final int lifetime;
         boolean used;
 
         Plan(AbilityActorContext actor, ServerLevel level, ExternalAbilityAuthority authority,
              ExternalAbilityRequest request, ExternalAbilityDescriptor descriptor,
-             ExternalAbilityProvider provider, ExternalAbilityProvider.Prepared prepared) {
+             ExternalAbilityProvider provider, ExternalAbilityProvider.Prepared prepared, int lifetime) {
             this.actor = actor; this.level = level; this.authority = authority; this.request = request;
             this.descriptor = descriptor; this.provider = provider; this.prepared = prepared;
+            this.lifetime = lifetime;
         }
 
         @Override public ExternalAbilityDescriptor descriptor() { return descriptor; }
         @Override public ExternalAbilityRequest request() { return request; }
+        @Override public int lifetimeTicks() { return lifetime; }
 
         @Override public ExternalAbilityExecution start() {
             thread(level);
@@ -106,7 +116,7 @@ public final class ExternalAbilityRuntime {
             if (!reason.isEmpty()) throw new IllegalStateException(reason);
             var handle = Objects.requireNonNull(prepared.start(), "Provider returned no execution");
             return new ExternalAbilityLease(level::getGameTime, () -> thread(level),
-                    () -> admission(actor, level, authority, request, descriptor, provider, false), handle, request.durationTicks());
+                    () -> admission(actor, level, authority, request, descriptor, provider, false), handle, lifetime);
         }
     }
 }

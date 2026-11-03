@@ -39,7 +39,13 @@ final class ExternalAbilityLease implements ExternalAbilityExecution {
             if (now < startedAt || now - startedAt >= duration) return finish(State.COMPLETED, "Duration elapsed");
             if (now == lastTick) return true;
             lastTick = now;
-            return delegate.tick() || finish(State.COMPLETED, "");
+            if (delegate.tick()) return true;
+            if (delegate instanceof ExternalAbilityExecution execution) {
+                var terminal = execution.state();
+                if (terminal == State.RUNNING) return finish(State.FAILED, "Native execution ended without a terminal state");
+                return finish(terminal, execution.detail());
+            }
+            return finish(State.COMPLETED, "");
         } catch (RuntimeException | LinkageError failure) {
             return finish(State.FAILED, failure.getClass().getSimpleName() + ": " + failure.getMessage());
         }

@@ -71,6 +71,24 @@ class ExternalAbilityLeaseTest {
         assertEquals(ExternalAbilityExecution.State.CANCELLED, lease.state());
     }
 
+    @Test void nativeFailureAndCancellationKeepTheirTerminalStateAndProgress() {
+        for (var terminal : java.util.List.of(ExternalAbilityExecution.State.FAILED, ExternalAbilityExecution.State.CANCELLED)) {
+            var stops = new AtomicInteger();
+            var lease = new ExternalAbilityLease(() -> 0, () -> {}, () -> "", new ExternalAbilityExecution() {
+                @Override public State state() { return terminal; }
+                @Override public String detail() { return "phase=impact; published=2; native_payload_failed"; }
+                @Override public boolean tick() { return false; }
+                @Override public void stop() { stops.incrementAndGet(); }
+            }, 20);
+            assertFalse(lease.tick());
+            lease.stop();
+            assertFalse(lease.tick());
+            assertEquals(terminal, lease.state());
+            assertEquals("phase=impact; published=2; native_payload_failed", lease.detail());
+            assertEquals(1, stops.get());
+        }
+    }
+
     private static AbilityExecutionHandle delegate(AtomicInteger ticks, AtomicInteger stops) {
         return new AbilityExecutionHandle() {
             @Override public boolean tick() { ticks.incrementAndGet(); return true; }
