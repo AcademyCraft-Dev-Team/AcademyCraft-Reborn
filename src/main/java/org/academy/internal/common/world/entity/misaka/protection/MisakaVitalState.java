@@ -6,6 +6,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import org.academy.api.server.damage.HealthLossGuards;
+import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterRosterSync;
@@ -55,10 +56,11 @@ public final class MisakaVitalState {
     private MisakaVitalState() {}
 
     public static boolean protects(LivingEntity entity) {
-        return entity instanceof MisakaSisterEntity;
+        return entity instanceof MisakaSisterEntity && !EntityExecutionService.isTerminal(entity);
     }
 
     public static float health(LivingEntity entity, float observed) {
+        if (EntityExecutionService.isTerminal(entity)) return 0.0f;
         if (!protects(entity)) return observed;
         Entry entry = entry(entity);
         Permit permit = PERMIT.get();
@@ -204,6 +206,7 @@ public final class MisakaVitalState {
 
     /** May be called by the independent lifecycle watchdog even when the entity no longer ticks. */
     public static void maintain(MisakaSisterEntity sister) {
+        if (EntityExecutionService.isTerminal(sister)) return;
         Entry entry = entry(sister);
         restoreAttribute(sister, entry);
         float raw = rawHealth(sister);

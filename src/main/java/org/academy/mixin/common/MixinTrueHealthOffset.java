@@ -8,6 +8,7 @@ import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.entitycontrol.HealthOffsetAccess;
 import org.academy.internal.common.entitycontrol.HealthOffsetState;
 import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
+import org.academy.api.server.entity.VitalSuppressionService;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -41,8 +42,8 @@ public abstract class MixinTrueHealthOffset implements HealthOffsetAccess {
     // Physically inlined into getHealth by MixinPlugin; the helper is then removed.
     @ModifyReturnValue(method = "getHealth", at = @At("RETURN"))
     private float academy$inlineOffsetRead(float original) {
-        if (TrueHealthOffsetRuntime.RAW_READ.get()) return original;
         var entity = (LivingEntity) (Object) this;
+        if (VitalSuppressionService.isRawRead(entity)) return original;
         if (entity.level().isClientSide()) {
             if (!entity.hasData(AttachmentTypes.TRUE_HEALTH_CEILING)) return original;
             float ceiling = entity.getData(AttachmentTypes.TRUE_HEALTH_CEILING);

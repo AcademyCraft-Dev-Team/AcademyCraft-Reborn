@@ -130,6 +130,10 @@ public final class AcceleratorProgramExecutionBridge {
 
     private static Map<Identifier, ProgramNodeExecutor<?>> createExecutors() {
         var result = new HashMap<Identifier, ProgramNodeExecutor<?>>();
+        put(result, AcceleratorProgramNodeIds.SEPARATE_ENTITY, (context, _, inputs) -> {
+            stage(context, runtime(context).separateEntity(entity(inputs, "entity")));
+            return ProgramNodeStep.next("flow");
+        });
         put(result, AcceleratorProgramNodeIds.CASTER, (context, _, _) -> data(
                 "entity",
                 ProgramValueTypes.ENTITY_REFERENCE,

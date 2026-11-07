@@ -145,6 +145,13 @@ import org.misaka.api.common.registries.MisakaNetworkRegistries;
 public final class PacketTypes {
     public static final DeferredRegister<PacketType<?, ?>> PACKET_TYPES =
             DeferredRegister.create(MisakaNetworkRegistries.Keys.PACKET_TYPES, AcademyCraft.MOD_ID);
+
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, EntityExecutionStatePacket>> ENTITY_EXECUTION_STATE = PACKET_TYPES.register(
+            "entity_execution_state", () -> new PacketType<>(EntityExecutionStatePacket.class, EntityExecutionStatePacket.CODEC));
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, EntityExecutionAckPacket>> ENTITY_EXECUTION_ACK = PACKET_TYPES.register(
+            "entity_execution_ack", () -> new PacketType<>(EntityExecutionAckPacket.class, EntityExecutionAckPacket.CODEC));
+
+
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, org.academy.internal.common.network.misaka.SetMisakaAbilityPacket>>
             SET_MISAKA_ABILITY = PACKET_TYPES.register("set_misaka_ability",
             () -> new PacketType<>(org.academy.internal.common.network.misaka.SetMisakaAbilityPacket.class,
@@ -771,6 +778,10 @@ public final class PacketTypes {
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, CrossingTheAbyss.TogglePacket>>
             CROSSING_THE_ABYSS_TOGGLE = PACKET_TYPES.register("crossing_the_abyss_toggle",
             () -> new PacketType<>(CrossingTheAbyss.TogglePacket.class, CrossingTheAbyss.TogglePacket.CODEC));
+
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, CrossingTheAbyss.SeparatePacket>>
+            CROSSING_THE_ABYSS_SEPARATE = PACKET_TYPES.register("crossing_the_abyss_separate",
+            () -> new PacketType<>(CrossingTheAbyss.SeparatePacket.class, CrossingTheAbyss.SeparatePacket.CODEC));
 
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, FriendlyFireSetting.SetPacket>>
             FRIENDLY_FIRE_SET = PACKET_TYPES.register("friendly_fire_set",

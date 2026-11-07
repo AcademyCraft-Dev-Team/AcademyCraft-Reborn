@@ -102,6 +102,7 @@ public abstract class Skill {
      * stay intact so existing player data still loads and the skill can ship later unchanged.
      */
     private final boolean hidden;
+    private final boolean allowsHiddenDependencies;
     private final float cpCost;
     private final SkillProficiencyProfile proficiencyProfile;
     private final boolean explicitProficiencyProfile;
@@ -132,6 +133,7 @@ public abstract class Skill {
         outputAdjustableDamage = builder.outputAdjustableDamage;
         initiallyEnabled = builder.initiallyEnabled;
         hidden = builder.hidden;
+        allowsHiddenDependencies = builder.allowsHiddenDependencies;
         cpCost = builder.cpCost;
         proficiencyProfile = builder.proficiencyProfile;
         explicitProficiencyProfile = builder.explicitProficiencyProfile;
@@ -573,6 +575,11 @@ public abstract class Skill {
         return hidden;
     }
 
+    /** Allows a usable skill to retain unfinished prerequisites while it is granted explicitly. */
+    public boolean allowsHiddenDependencies() {
+        return allowsHiddenDependencies;
+    }
+
     public int getEnergyCostToLearn() {
         return energyCostToLearn;
     }
@@ -805,6 +812,7 @@ public abstract class Skill {
         private boolean outputAdjustableDamage = false;
         private boolean initiallyEnabled = true;
         private boolean hidden = false;
+        private boolean allowsHiddenDependencies = false;
         private float cpCost = 0;
         private SkillProficiencyProfile proficiencyProfile = SkillProficiencyProfile.NONE;
         private boolean explicitProficiencyProfile = false;
@@ -865,6 +873,15 @@ public abstract class Skill {
          */
         public Builder hidden() {
             hidden = true;
+            return this;
+        }
+
+        /**
+         * Keeps declared learning prerequisites even when some are unfinished. This does not
+         * unlock those prerequisites or waive the normal level and dependency learning checks.
+         */
+        public Builder allowHiddenDependencies() {
+            allowsHiddenDependencies = true;
             return this;
         }
 

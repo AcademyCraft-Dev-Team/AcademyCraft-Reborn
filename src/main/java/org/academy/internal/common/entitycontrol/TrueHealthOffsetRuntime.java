@@ -15,6 +15,7 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.entity.SurvivalDefense;
+import org.academy.api.server.entity.VitalSuppressionService;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.ability.teleport.skills.lv5.Flashing;
@@ -26,7 +27,6 @@ import java.util.Set;
 /** Server-owned, instance-scoped projection. Reconciliation never publishes damage callbacks. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class TrueHealthOffsetRuntime {
-    public static final ThreadLocal<Boolean> RAW_READ = ThreadLocal.withInitial(() -> false);
     private static final String SAVE_KEY = "academy_true_health_offset";
     private static final Set<LivingEntity> ACTIVE = Collections.newSetFromMap(new IdentityHashMap<>());
     private static final ClassValue<Boolean> BASE_HEALTH_READER = new ClassValue<>() {
@@ -43,14 +43,20 @@ public final class TrueHealthOffsetRuntime {
 
     public static float effectiveHealth(LivingEntity entity) {
         if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) {
-            return org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.health(entity, 1.0f);
+            return projectHealth(entity, org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.health(entity, 1.0f));
         }
         float raw = EntityControlApi.getAuthoritativeHealth(entity);
+        if (VitalSuppressionService.isRawRead(entity)) return raw;
         var state = ((HealthOffsetAccess) entity).academy$getHealthOffset();
-        if (state == null) return raw;
+        if (state == null) return projectHealth(entity, raw);
         double offset = Double.longBitsToDouble(state.encodedOffset ^ state.mask);
-        if (!Double.isFinite(offset) || offset < 0) return raw;
-        return Math.min(raw, (float) Math.max(0, state.maximum - offset));
+        if (!Double.isFinite(offset) || offset < 0) return projectHealth(entity, raw);
+        return projectHealth(entity, Math.min(raw, (float) Math.max(0, state.maximum - offset)));
+    }
+
+    private static float projectHealth(LivingEntity entity, float observed) {
+        var projected = VitalSuppressionService.projectedHealth(entity, observed);
+        return Float.isFinite(projected) ? projected : observed;
     }
 
     /** Only promise projection for a verified base reader and its actual health storage. */

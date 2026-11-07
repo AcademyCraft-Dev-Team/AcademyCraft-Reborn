@@ -4,11 +4,8 @@ import io.netty.buffer.ByteBuf;
 import org.academy.api.common.ability.WingControlIntent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundEvents;
@@ -17,15 +14,11 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
-import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
@@ -43,6 +36,7 @@ import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.render.vfx.PlatinumExecutionVfxClient;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -53,7 +47,6 @@ import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargetin
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
@@ -66,11 +59,8 @@ import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 import org.slf4j.Logger;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 import static org.lwjgl.glfw.GLFW.*;
 
@@ -190,10 +180,6 @@ public final class PlatinumWing extends Skill {
     }
 
     public static final class Server {
-        private static final Map<UUID, ExecutionTombstone> EXECUTIONS = new ConcurrentHashMap<>();
-        private static final long SIGNATURE_SUPPRESSION_TICKS = 200L;
-        private static volatile MinecraftServer currentServer;
-
         private Server() {
         }
 
@@ -272,63 +258,12 @@ public final class PlatinumWing extends Skill {
                         SoundSource.PLAYERS, 1.0f, 0.7f);
                 return;
             }
-            var typeId = BuiltInRegistries.ENTITY_TYPE.getKey(target.getType());
-            var executionId = UUID.randomUUID();
-            var controllerBacked = PlatinumExecutionCleanup.register(
-                    executionId, target, level.getGameTime()
-            );
-            var tombstone = new ExecutionTombstone(
-                    target.getUUID(),
-                    typeId,
-                    level.dimension().identifier(),
-                    target.position(),
-                    level.getGameTime(),
-                    controllerBacked,
-                    target.getClass().getName(),
-                    target.getName().getString(),
-                    target.getBbWidth(),
-                    target.getBbHeight()
-            );
-            EXECUTIONS.put(target.getUUID(), tombstone);
-            currentServer = level.getServer();
-            var trueMaxHealth = EntityControlApi.getTrueMaxHealth(living);
-            if (!Float.isFinite(trueMaxHealth) || trueMaxHealth <= 0.0f) {
-                trueMaxHealth = living.getMaxHealth();
-            }
-            var damage = (trueMaxHealth * 2.0f + 1000.0f)
-                    * AbilitySystemServer.getSystem(player).getPlayerDamageMultiplier(player.getUUID());
-            var source = SkillDamageSource.of(
-                    player,
-                    Skills.PLATINUM_WING.get(),
-                    DamageTypes.CTA
-            );
-            // Only the true-max-health term must escape the pipeline's plain damage multiplier.
-            var maxHealthPart = trueMaxHealth * 2.0f
-                    * AbilitySystemServer.getSystem(player).getPlayerDamageMultiplier(player.getUUID());
-            DamageComposition.withMaximumHealthPart(
-                    living, source, maxHealthPart,
-                    () -> new CTAEntityActuallyHurt(living).actuallyHurt(source, damage, true));
+            EntityExecutionService.authorize(player, living,
+                    SkillDamageSource.of(player, skill, DamageTypes.CTA), skill.getKey(), 20,
+                    () -> isActive(player) && player.distanceToSqr(living)
+                            <= Math.pow(skill.scaledRange(player, EXECUTION_REACH), 2));
             level.playSound(null, target, SoundEvents.PLAYER_ATTACK_CRIT,
                     SoundSource.PLAYERS, 1.0f, 0.7f);
-        }
-
-        private static void broadcastExecutionVisual(ServerPlayer player, UUID executionId, Entity target) {
-            var packet = new ExecutionVisualPacket(
-                    executionId,
-                    target.getId(),
-                    target.getX(),
-                    target.getY(),
-                    target.getZ(),
-                    target.getYRot(),
-                    target.getBbWidth(),
-                    target.getBbHeight(),
-                    PlatinumExecutionVfxClient.DURATION_TICKS
-            );
-            for (var other : player.level().players()) {
-                if (other.distanceToSqr(player) <= 256.0 * 256.0) {
-                    MisakaNetworkServer.send(other, packet);
-                }
-            }
         }
 
         private static Entity pickTarget(ServerPlayer player) {
@@ -349,65 +284,6 @@ public final class PlatinumWing extends Skill {
                     AttachmentTypes.ACTIVATED_PLATINUM_WING.get());
         }
 
-        private static void maintainExecutions() {
-            var server = currentServer;
-            if (server == null || EXECUTIONS.isEmpty()) return;
-            for (var level : server.getAllLevels()) {
-                for (var tombstone : EXECUTIONS.values()) {
-                    var exact = level.getEntity(tombstone.entityId);
-                    if (exact != null && !(exact instanceof Player)) exact.discard();
-                }
-            }
-        }
-
-        private static void onServerTick() {
-            var server = currentServer;
-            if (server == null) return;
-            PlatinumExecutionCleanup.tick(server.overworld().getGameTime());
-            if (server.getTickCount() % 20 == 0) maintainExecutions();
-        }
-
-        private static void clearExecutionState() {
-            PlatinumExecutionCleanup.clear();
-            EXECUTIONS.clear();
-            currentServer = null;
-        }
-
-        private static void suppressRespawn(EntityJoinLevelEvent event) {
-            if (event.getLevel().isClientSide() || event.getEntity() instanceof Player) return;
-            var entity = event.getEntity();
-            var exact = EXECUTIONS.get(entity.getUUID());
-            if (exact != null) {
-                entity.discard();
-                event.setCanceled(true);
-                return;
-            }
-            var level = event.getLevel();
-            var typeId = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
-            for (var tombstone : EXECUTIONS.values()) {
-                if (!tombstone.controllerBacked
-                        && level.getGameTime() - tombstone.gameTime > SIGNATURE_SUPPRESSION_TICKS) continue;
-                if (!tombstone.typeId.equals(typeId)) continue;
-                if (!tombstone.dimension.equals(level.dimension().identifier())) continue;
-                if (tombstone.controllerBacked && !tombstone.matchesControllerRespawn(entity)) continue;
-                if (tombstone.position.distanceToSqr(entity.position()) > 4.0) continue;
-                entity.discard();
-                event.setCanceled(true);
-                return;
-            }
-        }
-
-        private record ExecutionTombstone(UUID entityId, Identifier typeId, Identifier dimension,
-                                          Vec3 position, long gameTime,
-                                          boolean controllerBacked, String className, String displayName,
-                                          float width, float height) {
-            private boolean matchesControllerRespawn(Entity entity) {
-                if (!className.equals(entity.getClass().getName())) return false;
-                if (!displayName.equals(entity.getName().getString())) return false;
-                return Math.abs(width - entity.getBbWidth()) <= 0.25f
-                        && Math.abs(height - entity.getBbHeight()) <= 0.5f;
-            }
-        }
     }
 
     @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
@@ -420,20 +296,6 @@ public final class PlatinumWing extends Skill {
             if (event.getEntity() instanceof ServerPlayer player) Server.tick(player);
         }
 
-        @SubscribeEvent
-        public static void onEntityJoin(EntityJoinLevelEvent event) {
-            Server.suppressRespawn(event);
-        }
-
-        @SubscribeEvent
-        public static void onServerTick(ServerTickEvent.Post event) {
-            Server.onServerTick();
-        }
-
-        @SubscribeEvent
-        public static void onServerStopping(ServerStoppingEvent event) {
-            Server.clearExecutionState();
-        }
     }
 
     @PacketTarget(ThreadType.SERVER)

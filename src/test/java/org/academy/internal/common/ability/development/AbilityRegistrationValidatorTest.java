@@ -27,8 +27,26 @@ class AbilityRegistrationValidatorTest {
         var hiddenDependency = new TestSkill(category, true);
         var visibleSkill = new TestSkill(category, false);
 
+        assertFalse(visibleSkill.allowsHiddenDependencies());
         assertTrue(AbilityRegistrationValidator.acceptsCategoryDependency(visibleSkill, visibleSkill));
         assertFalse(AbilityRegistrationValidator.acceptsCategoryDependency(visibleSkill, hiddenDependency));
+    }
+
+    @Test
+    void explicitGrantPathKeepsHiddenPrerequisitesWithinItsCategory() {
+        var category = new TestCategory("grant_path");
+        var granted = new TestSkill(Skill.Builder.of(category).allowHiddenDependencies());
+        var hidden = new TestSkill(category, true);
+        var other = new TestSkill(new TestCategory("other"), true);
+
+        assertFalse(granted.isHidden());
+        assertTrue(granted.allowsHiddenDependencies());
+        assertTrue(org.academy.api.common.ability.LearningHelper.isSkillAvailableForCategory(category, granted));
+        assertFalse(org.academy.api.common.ability.LearningHelper.isSkillAvailableForCategory(category, hidden));
+        assertTrue(AbilityRegistrationValidator.acceptsCategoryDependency(granted, hidden));
+        assertFalse(AbilityRegistrationValidator.acceptsCategoryDependency(granted, other));
+        assertFalse(AbilityRegistrationValidator.acceptsCategoryDependency(granted,
+                new TestSkill(other.getCategory(), false)));
     }
 
     @Test
@@ -77,6 +95,10 @@ class AbilityRegistrationValidatorTest {
     }
 
     private static final class TestSkill extends Skill {
+        private TestSkill(Builder builder) {
+            super(builder);
+        }
+
         private TestSkill(AbilityCategory category, boolean hidden) {
             super(hidden ? Builder.of(category).hidden() : Builder.of(category));
         }

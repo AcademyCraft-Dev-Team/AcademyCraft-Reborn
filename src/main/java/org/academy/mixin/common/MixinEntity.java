@@ -10,6 +10,7 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.api.common.entitycontrol.AttackDecision;
 import org.academy.api.server.damage.DefenseFeedbackSuppression;
@@ -267,6 +268,7 @@ public abstract class MixinEntity {
 
     @Inject(method = "remove", at = @At("HEAD"), cancellable = true)
     private void academy$protectVectorReflectionRemoval(Entity.RemovalReason reason, CallbackInfo ci) {
+        if (EntityExecutionService.isTerminal((Entity) (Object) this)) return;
         var protectedByReflection = (Object) this instanceof ServerPlayer player
                 && VectorReflection.Server.usesFullInstanceProtection(player);
         var protectedByEntityControl = (Object) this instanceof LivingEntity living
@@ -283,6 +285,10 @@ public abstract class MixinEntity {
 
     @Inject(method = "isAlive", at = @At("RETURN"), cancellable = true)
     private void academy$protectVectorReflectionAlive(CallbackInfoReturnable<Boolean> cir) {
+        if (EntityExecutionService.isTerminal((Entity) (Object) this)) {
+            cir.setReturnValue(false);
+            return;
+        }
         if ((Object) this instanceof LivingEntity living
                 && SurvivalDefense.protects(living, SurvivalDefenseAspect.DEATH_STATE)
                 || (Object) this instanceof ServerPlayer player
@@ -318,6 +324,7 @@ public abstract class MixinEntity {
 
     @Inject(method = "kill", at = @At("HEAD"), cancellable = true)
     private void academy$protectVectorReflectionKill(ServerLevel level, CallbackInfo ci) {
+        if (EntityExecutionService.isTerminal((Entity) (Object) this)) return;
         if ((Object) this instanceof LivingEntity living
                 && SurvivalDefense.protects(living, SurvivalDefenseAspect.DEATH_STATE)) {
             SurvivalDefense.repairNow(living);

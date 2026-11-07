@@ -9,7 +9,6 @@ import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorExternalInterceptionService;
 import org.academy.internal.common.ability.accelerator.skills.lv2.KineticEnergyApplied;
-import org.academy.internal.common.ability.accelerator.skills.lv5.CrossingTheAbyss;
 import org.academy.internal.common.ability.aeromanip.skills.lv3.AtmosphereShield;
 import org.academy.internal.common.ability.darkmatter.modifier.DarkmatterModifierRuntime;
 import org.academy.internal.common.ability.darkmatter.skills.lv5.DarkmatterSixWings;
@@ -43,7 +42,6 @@ public final class AcademyDamageRules {
             AbilityProgramTriggerRuntime::onIncomingDamage,
             DarkmatterEquipmentEvents.Events::onIncomingDamage,
             KineticEnergyApplied.Events::onIncomingDamage,
-            CrossingTheAbyss.Events::onIncomingDamage,
             DarkmatterModifierRuntime.Events::onIncomingDamage,
             ElectromagneticShield.Events::onIncomingDamage,
             ElectricalContact.Events::onIncomingDamage,

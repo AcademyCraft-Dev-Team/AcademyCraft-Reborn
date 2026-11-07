@@ -51,8 +51,9 @@ class ProgramSamplingNodeContractTest {
         var allExpected = new HashSet<String>();
         legacy.getAsJsonArray("nodes").forEach(row -> allExpected.add(row.getAsJsonObject().get("id").getAsString()));
         allExpected.add(CommonProgramNodeIds.SAMPLE_VALUE.toString());
+        allExpected.add(org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.SEPARATE_ENTITY.toString());
         assertEquals(allExpected, actual, "Every new ID requires its own explicit contract");
-        assertEquals(343, actual.size());
+        assertEquals(344, actual.size());
     }
 
     @Test

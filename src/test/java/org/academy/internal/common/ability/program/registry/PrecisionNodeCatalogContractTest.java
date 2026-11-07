@@ -45,7 +45,8 @@ class PrecisionNodeCatalogContractTest {
     // New runtime contracts are checked separately; this test continues to freeze all original 342 IDs.
     // Unknown additions still fail the exact-set checks below.
     private static final Set<net.minecraft.resources.Identifier> DECLARED_ADDITIONS = Set.of(
-            CommonProgramNodeIds.SAMPLE_VALUE);
+            CommonProgramNodeIds.SAMPLE_VALUE,
+            org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.SEPARATE_ENTITY);
     private static JsonObject baseline;
     private static Map<String, JsonObject> expectedNodes;
     private static Map<String, JsonObject> expectedCategories;

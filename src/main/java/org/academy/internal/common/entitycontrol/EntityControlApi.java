@@ -3,6 +3,8 @@ package org.academy.internal.common.entitycontrol;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import org.academy.api.server.entity.EntityExecutionService;
+import org.academy.api.server.entity.VitalSuppressionService;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 
 import java.lang.reflect.Field;
@@ -57,7 +59,9 @@ public final class EntityControlApi {
     public static float getTrueHealth(LivingEntity entity) {
         if (entity == null) return 0.0f;
         var value = getAuthoritativeHealth(entity);
-        return applyHealthReadGuards(entity, Math.max(0.0f, value));
+        value = applyHealthReadGuards(entity, Math.max(0.0f, value));
+        var projected = VitalSuppressionService.projectedHealth(entity, value);
+        return Float.isFinite(projected) ? projected : value;
     }
 
     public static float getAuthoritativeHealth(LivingEntity entity) {
@@ -65,18 +69,11 @@ public final class EntityControlApi {
         if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) {
             return org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.health(entity, 1.0f);
         }
-        var previous = BYPASS_GUARDS.get();
-        var rawPrevious = TrueHealthOffsetRuntime.RAW_READ.get();
-        BYPASS_GUARDS.set(true);
-        TrueHealthOffsetRuntime.RAW_READ.set(true);
-        try {
+        return VitalSuppressionService.rawRead(entity, () -> {
             var value = HEALTH_ACCESSORS.get(entity.getClass()).read(entity, Float.NaN);
             if (!Float.isFinite(value)) value = safeVisibleHealth(entity);
             return value;
-        } finally {
-            BYPASS_GUARDS.set(previous);
-            TrueHealthOffsetRuntime.RAW_READ.set(rawPrevious);
-        }
+        });
     }
 
     public static String describeTrueHealthLocator(LivingEntity entity) {
@@ -93,21 +90,22 @@ public final class EntityControlApi {
 
     private static boolean writeTrueHealth(LivingEntity entity, double value, boolean force) {
         if (entity == null || !Double.isFinite(value)) return false;
-        var target = Math.max(0.0f, (float) value);
+        var target = VitalSuppressionService.clampHealthWrite(entity, Math.max(0.0f, (float) value));
         var previous = BYPASS_GUARDS.get();
         if (force) BYPASS_GUARDS.set(true);
         try {
-            if (entity instanceof ServerPlayer player) {
+            if (entity instanceof ServerPlayer player && !EntityExecutionService.isTerminal(entity)) {
                 target = VectorDeviation.Server.limitHealthWrite(
                         player, getAuthoritativeHealth(entity), target);
             }
             return org.academy.api.server.damage.HealthLossGuards.commit(
-                    entity, getAuthoritativeHealth(entity), target, protectedHealth -> {
-                var writeTarget = (float) protectedHealth;
+                    entity, getAuthoritativeHealth(entity), target, protectedHealth ->
+                    VitalSuppressionService.commitHealthWrite(entity, (float) protectedHealth, boundedHealth -> {
+                var writeTarget = (float) boundedHealth;
                 var accessor = HEALTH_ACCESSORS.get(entity.getClass());
                 var wrote = VectorDeviation.Server.runWithHealthWriteLimitBypassed(
                         () -> accessor.write(entity, writeTarget));
-                if (!wrote || Math.abs(accessor.read(entity, Float.NaN) - writeTarget) > EPSILON) {
+                if (!wrote || Math.abs(getAuthoritativeHealth(entity) - writeTarget) > EPSILON) {
                     try {
                         VectorDeviation.Server.runWithHealthWriteLimitBypassed(() -> {
                             entity.setHealth(writeTarget);
@@ -117,9 +115,9 @@ public final class EntityControlApi {
                     } catch (Throwable ignored) {
                     }
                 }
-                var observed = HEALTH_ACCESSORS.get(entity.getClass()).read(entity, safeVisibleHealth(entity));
+                var observed = getAuthoritativeHealth(entity);
                 return wrote && Float.isFinite(observed) && Math.abs(observed - writeTarget) <= EPSILON;
-            });
+            }));
         } finally {
             if (force) BYPASS_GUARDS.set(previous);
         }
@@ -259,7 +257,9 @@ public final class EntityControlApi {
     }
 
     public static float clampHealthWrite(LivingEntity entity, float requested) {
-        if (entity == null || BYPASS_GUARDS.get()) return requested;
+        if (entity == null) return requested;
+        requested = VitalSuppressionService.clampHealthWrite(entity, requested);
+        if (BYPASS_GUARDS.get() || EntityExecutionService.isTerminal(entity)) return requested;
         var state = STATES.get(entity.getUUID());
         if (state == null) return requested;
         expire(state, gameTime(entity));
@@ -273,7 +273,7 @@ public final class EntityControlApi {
     }
 
     public static float applyHealthReadGuards(LivingEntity entity, float original) {
-        if (entity == null || BYPASS_GUARDS.get()) return original;
+        if (entity == null || BYPASS_GUARDS.get() || VitalSuppressionService.isRawRead(entity)) return original;
         var state = STATES.get(entity.getUUID());
         if (state == null) return original;
         expire(state, gameTime(entity));

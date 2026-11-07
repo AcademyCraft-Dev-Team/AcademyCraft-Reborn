@@ -121,11 +121,16 @@ public final class AbilityRegistrationValidator {
     /**
      * Category skills may only depend on skills their own category can learn. Unfinished (hidden)
      * skills sit outside the learning path, so they may reference one another freely. A visible
-     * skill must never depend on a hidden one, or it would become an unlearnable dead end.
+     * skill requires available dependencies unless it explicitly retains unfinished prerequisites
+     * for command/API grants. That exception still requires a compatible category.
      */
     static boolean acceptsCategoryDependency(Skill skill, Skill dependency) {
         if (skill.getScope() != SkillScope.CATEGORY) return true;
         if (skill.isHidden()) return true;
+        if (skill.allowsHiddenDependencies() && dependency.isHidden()) {
+            return dependency.getScope() == SkillScope.CATEGORY
+                    && dependency.getCategory() == skill.getCategory();
+        }
         return LearningHelper.isSkillAvailableForCategory(skill.getCategory(), dependency);
     }
 

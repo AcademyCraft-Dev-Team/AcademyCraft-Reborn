@@ -102,6 +102,7 @@ public final class AcademyCraftServer {
         vectorReflectionRuntime = new VectorReflectionRuntime(server);
         abilitySystemServer = new AbilitySystemServer(context, worldData, abilityConfig);
         org.academy.internal.server.ability.EntityAbilityRuntime.install();
+        org.academy.internal.common.network.EntityExecutionAckPacket.initServer();
         WirelessManager.initServer();
         PvpSetting.initServer();
         FriendlyFireSetting.initServer();

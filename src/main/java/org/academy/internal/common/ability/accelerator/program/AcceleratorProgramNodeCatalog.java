@@ -58,6 +58,13 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
         put(result, AcceleratorProgramNodeIds.KINETIC_IMPACT, strengthType(
                 actionSchema("entity"), AcceleratorProgramCapabilities.KINETIC_IMPACT));
         put(result, AcceleratorProgramNodeIds.KINETIC_SHOCKWAVE, shockwaveType());
+        put(result, AcceleratorProgramNodeIds.SEPARATE_ENTITY, unitType(
+                new ProgramNodeSchema(List.of(
+                        ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
+                        ProgramPortDefinition.requiredInput("entity", ProgramValueTypes.ENTITY_REFERENCE)),
+                        List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW))),
+                ProgramNodeRole.ACTION, ProgramNodePurity.ACTION,
+                capabilityScope(AcceleratorProgramCapabilities.SEPARATE_ENTITY)));
         put(result, AcceleratorProgramNodeIds.REDIRECT_PROJECTILE,
                 unitType(
                         actionSchema("projectile"),

@@ -7,6 +7,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import org.academy.AcademyCraft;
+import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.api.server.entity.SurvivalDefenseAspect;
 import org.academy.api.server.entity.SurvivalDefenseLease;
 import org.academy.api.server.entity.SurvivalDefenseProfile;
@@ -72,18 +73,19 @@ public final class SurvivalDefenseRuntime {
 
     public static int strength(LivingEntity entity, SurvivalDefenseAspect aspect) {
         Objects.requireNonNull(aspect, "aspect");
-        if (!isServerEntity(entity)) return 0;
+        if (!isServerEntity(entity) || EntityExecutionService.isTerminal(entity)) return 0;
         var entry = ENTRIES.get(entity.getUUID());
         return entry == null ? 0 : effective(entry).strength(aspect);
     }
 
     public static float minimumHealth(LivingEntity entity) {
-        if (!isServerEntity(entity)) return 0.0f;
+        if (!isServerEntity(entity) || EntityExecutionService.isTerminal(entity)) return 0.0f;
         var entry = ENTRIES.get(entity.getUUID());
         return entry == null ? 0.0f : effective(entry).minimumHealth();
     }
 
     public static float clampHealthWrite(LivingEntity entity, float requestedHealth) {
+        if (EntityExecutionService.isTerminal(entity)) return 0;
         if (BYPASS_HEALTH_GUARDS.get() || !isServerEntity(entity)) return requestedHealth;
         var entry = ENTRIES.get(entity.getUUID());
         if (entry == null) return requestedHealth;
@@ -98,6 +100,7 @@ public final class SurvivalDefenseRuntime {
     }
 
     public static float applyHealthReadGuard(LivingEntity entity, float observedHealth) {
+        if (EntityExecutionService.isTerminal(entity)) return 0;
         if (BYPASS_HEALTH_GUARDS.get() || !isServerEntity(entity)) return observedHealth;
         var entry = ENTRIES.get(entity.getUUID());
         if (entry == null) return observedHealth;
@@ -162,6 +165,7 @@ public final class SurvivalDefenseRuntime {
     }
 
     private static boolean maintain(LivingEntity entity, Entry entry) {
+        if (EntityExecutionService.isTerminal(entity)) return false;
         var defense = effective(entry);
         if (defense.isEmpty()) return false;
 

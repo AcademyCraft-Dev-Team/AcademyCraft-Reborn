@@ -145,6 +145,7 @@ public final class AcademyCraftClient {
         AbilitySystemClient.init();
         HudManager.INSTANCE.initMain();
         AbilityProgramEditorClient.init();
+        org.academy.internal.common.network.EntityExecutionStatePacket.initClient();
         InstantTeleportSyncPacket.initClient();
         TemporalImmunitySyncPacket.initClient();
         SpawnVfxGraphPacket.initClient();

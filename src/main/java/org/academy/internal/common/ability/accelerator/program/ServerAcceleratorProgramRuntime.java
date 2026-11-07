@@ -38,6 +38,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.movement.VectorStructureService;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileStateAdapter;
 import org.academy.internal.common.ability.accelerator.skills.lv2.KineticEnergyApplied;
+import org.academy.internal.common.ability.accelerator.skills.lv5.CrossingTheAbyss;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
 import org.academy.internal.common.ability.program.ProgramStructureCaptureMonitor;
 import org.academy.internal.common.ability.program.StructureProgramActions;
@@ -109,6 +110,30 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
     @Override
     public Object caster() {
         return player;
+    }
+
+    @Override
+    public ProgramActionTransaction.ProgramAction separateEntity(Object entityReference) {
+        return new ProgramActionTransaction.ProgramAction() {
+            private LivingEntity target;
+
+            @Override
+            public void validate() {
+                requireCasterReady(Skills.CROSSING_THE_ABYSS.get());
+                if (!(entityReference instanceof LivingEntity living)
+                        || !CrossingTheAbyss.Server.canSeparate(player, living)) {
+                    throw new IllegalArgumentException("Soul separation target is unavailable");
+                }
+                target = living;
+            }
+
+            @Override
+            public ProgramActionTransaction.Undo apply() {
+                var handle = CrossingTheAbyss.Server.trySeparate(player, target, costMultiplier);
+                if (handle == null) throw new IllegalStateException("Soul separation was rejected");
+                return handle::cancel;
+            }
+        };
     }
 
     @Override

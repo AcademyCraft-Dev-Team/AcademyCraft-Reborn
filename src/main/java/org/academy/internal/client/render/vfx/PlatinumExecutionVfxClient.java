@@ -71,6 +71,16 @@ public final class PlatinumExecutionVfxClient {
         }
     }
 
+    public static void enqueuePreparing(UUID executionId, double x, double y, double z,
+                                        float yRot, float width, float height, int durationTicks) {
+        enqueue(executionId, -1, x, y, z, yRot, width, height, durationTicks);
+    }
+
+    public static void stop(UUID executionId) {
+        var effect = ACTIVE.remove(executionId);
+        if (effect != null) VfxGraphManager.INSTANCE.stop(effect.effect);
+    }
+
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         var level = Minecraft.getInstance().level;

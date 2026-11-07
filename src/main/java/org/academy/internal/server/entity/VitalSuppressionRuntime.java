@@ -1,0 +1,209 @@
+package org.academy.internal.server.entity;
+
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import org.academy.AcademyCraft;
+import org.academy.api.server.entity.EntityExecutionService;
+import org.academy.api.server.entity.VitalSuppressionLease;
+import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
+import org.academy.internal.common.entitycontrol.EntityControlApi;
+import org.academy.api.server.damage.HealthLossGuards;
+
+import java.lang.ref.WeakReference;
+import java.util.IdentityHashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.DoublePredicate;
+import java.util.function.Supplier;
+
+@EventBusSubscriber(modid = AcademyCraft.MOD_ID)
+public final class VitalSuppressionRuntime {
+    private static final Map<LivingEntity, VitalSuppressionState> STATES = new IdentityHashMap<>();
+    private static final ThreadLocal<IdentityHashMap<LivingEntity, Integer>> RAW_READS = new ThreadLocal<>();
+    private static final ThreadLocal<IdentityHashMap<LivingEntity, Submission>> SUBMISSIONS = new ThreadLocal<>();
+
+    private VitalSuppressionRuntime() {}
+
+    public static VitalSuppressionLease acquire(LivingEntity subject, Identifier source, int durationTicks) {
+        requireServer(subject);
+        Objects.requireNonNull(source);
+        requireDuration(durationTicks);
+        float health = TrueHealthOffsetRuntime.effectiveHealth(subject);
+        if (!Float.isFinite(health) || health < 0) throw new IllegalArgumentException("Invalid committed health");
+        VitalSuppressionState state;
+        synchronized (STATES) {
+            state = STATES.computeIfAbsent(subject, ignored -> new VitalSuppressionState());
+        }
+        long token = state.acquire(source, health, now(subject), durationTicks);
+        float physical = EntityControlApi.getAuthoritativeHealth(subject);
+        if (Float.isFinite(physical) && physical > health + 0.05f) {
+            boolean settled = HealthLossGuards.maintenance(subject,
+                    () -> EntityControlApi.forceSetTrueHealth(subject, health));
+            float observed = EntityControlApi.getAuthoritativeHealth(subject);
+            if (!settled || !Float.isFinite(observed) || observed > health + 0.05f) {
+                state.release(source, token);
+                AcademyCraft.LOGGER.warn("Vital suppression could not reconcile health storage for {}",
+                        subject.getUUID());
+            }
+        }
+        return new Lease(new WeakReference<>(subject), source, token, state);
+    }
+
+    public static float projectedHealth(LivingEntity subject, float observed) {
+        if (subject == null || isRawRead(subject)) return Float.NaN;
+        if (EntityExecutionService.isTerminal(subject)) return 0;
+        var state = state(subject);
+        if (state == null) return Float.NaN;
+        float ceiling = state.ceiling(now(subject));
+        if (!Float.isFinite(ceiling)) return Float.NaN;
+        return Float.isFinite(observed) ? Math.min(Math.max(0, observed), ceiling) : ceiling;
+    }
+
+    public static boolean isRawRead(LivingEntity subject) {
+        var reads = RAW_READS.get();
+        return reads != null && reads.containsKey(subject);
+    }
+
+    public static <T> T rawRead(LivingEntity subject, Supplier<T> reader) {
+        Objects.requireNonNull(subject);
+        Objects.requireNonNull(reader);
+        var reads = RAW_READS.get();
+        if (reads == null) {
+            reads = new IdentityHashMap<>();
+            RAW_READS.set(reads);
+        }
+        reads.merge(subject, 1, Integer::sum);
+        try {
+            return reader.get();
+        } finally {
+            int remaining = reads.get(subject) - 1;
+            if (remaining == 0) reads.remove(subject);
+            else reads.put(subject, remaining);
+            if (reads.isEmpty()) RAW_READS.remove();
+        }
+    }
+
+    public static float clampHealthWrite(LivingEntity subject, float requested) {
+        if (EntityExecutionService.isTerminal(subject)) return 0;
+        var state = state(subject);
+        if (state == null) return requested;
+        float ceiling = state.ceiling(now(subject));
+        if (!Float.isFinite(ceiling)) return requested;
+        var submissions = SUBMISSIONS.get();
+        var pending = submissions == null ? null : submissions.get(subject);
+        if (pending != null) ceiling = Math.min(ceiling, pending.health);
+        return Float.isFinite(requested) ? Math.clamp(requested, 0, ceiling) : ceiling;
+    }
+
+    public static boolean commitHealthWrite(LivingEntity subject, float requested, DoublePredicate writer) {
+        Objects.requireNonNull(writer);
+        var submissions = SUBMISSIONS.get();
+        if (submissions == null) {
+            submissions = new IdentityHashMap<>();
+            SUBMISSIONS.set(submissions);
+        }
+        var outer = submissions.get(subject);
+        if (outer != null) {
+            float bounded = clampHealthWrite(subject, requested);
+            boolean accepted = writer.test(bounded);
+            if (accepted) outer.health = Math.min(outer.health, bounded);
+            return accepted;
+        }
+        var submission = new Submission();
+        submissions.put(subject, submission);
+        boolean accepted = false;
+        try {
+            float bounded = clampHealthWrite(subject, requested);
+            accepted = writer.test(bounded);
+            if (accepted) submission.health = Math.min(submission.health, bounded);
+            return accepted;
+        } finally {
+            submissions.remove(subject);
+            if (submissions.isEmpty()) SUBMISSIONS.remove();
+            if (accepted) recordCommittedHealth(subject, submission.health);
+        }
+    }
+
+    public static void recordCommittedHealth(LivingEntity subject, float health) {
+        if (!Float.isFinite(health) || health < 0
+                || org.academy.internal.common.world.damagesource.TrueDamageCompatibility.isHurtNotification(subject)) return;
+        var pending = SUBMISSIONS.get();
+        if (pending != null && pending.containsKey(subject)) {
+            pending.get(subject).health = Math.min(pending.get(subject).health, health);
+            return;
+        }
+        var state = state(subject);
+        if (state != null) state.committed(health, now(subject));
+    }
+
+    private static VitalSuppressionState state(LivingEntity subject) {
+        synchronized (STATES) { return STATES.get(subject); }
+    }
+
+    private static long now(LivingEntity subject) { return subject.level().getGameTime(); }
+
+    private static void requireServer(LivingEntity subject) {
+        Objects.requireNonNull(subject);
+        if (!(subject.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) {
+            throw new IllegalStateException("Vital suppression requires the server thread");
+        }
+    }
+
+    private static void requireDuration(int durationTicks) {
+        if (durationTicks < 1) throw new IllegalArgumentException("Duration must be positive");
+    }
+
+    @SubscribeEvent
+    public static void leave(EntityLeaveLevelEvent event) {
+        if (event.getEntity() instanceof LivingEntity living) {
+            synchronized (STATES) { STATES.remove(living); }
+        }
+    }
+
+    @SubscribeEvent
+    public static void tick(ServerTickEvent.Post event) {
+        synchronized (STATES) {
+            STATES.entrySet().removeIf(entry -> entry.getKey().level().getServer() == event.getServer()
+                    && entry.getValue().prune(now(entry.getKey())));
+        }
+    }
+
+    @SubscribeEvent
+    public static void stopped(ServerStoppedEvent event) {
+        synchronized (STATES) {
+            STATES.keySet().removeIf(entity -> entity.level().getServer() == event.getServer());
+        }
+    }
+
+    private static final class Submission { float health = Float.POSITIVE_INFINITY; }
+
+    private record Lease(WeakReference<LivingEntity> subject, Identifier source, long token,
+                         VitalSuppressionState state) implements VitalSuppressionLease {
+        @Override public boolean isActive() {
+            var entity = subject.get();
+            return entity != null && VitalSuppressionRuntime.state(entity) == state
+                    && state.active(source, token, now(entity));
+        }
+
+        @Override public boolean refresh(int durationTicks) {
+            requireDuration(durationTicks);
+            var entity = subject.get();
+            if (entity == null || VitalSuppressionRuntime.state(entity) != state) return false;
+            requireServer(entity);
+            return state.refresh(source, token, now(entity), durationTicks);
+        }
+
+        @Override public void close() {
+            var entity = subject.get();
+            if (entity == null) return;
+            requireServer(entity);
+            state.release(source, token);
+        }
+    }
+}

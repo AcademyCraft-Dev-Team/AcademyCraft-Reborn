@@ -16,6 +16,7 @@ import net.minecraft.world.level.entity.EntityAccess;
 import net.minecraft.world.level.entity.PersistentEntitySectionManager;
 import net.minecraft.world.level.entity.Visibility;
 import org.academy.AcademyCraft;
+import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.server.misaka.MisakaLoadedSisterIndex;
 import org.academy.mixin.common.EntityStateAccessor;
@@ -79,6 +80,7 @@ public final class MisakaLifecycleGuard {
     }
 
     public static boolean allowRemoval(Entity entity, Entity.RemovalReason reason) {
+        if (EntityExecutionService.isTerminal(entity)) return true;
         if (!(entity instanceof MisakaSisterEntity)) return true;
         if (entity.level().isClientSide()) {
             var policy = clientPolicy;
@@ -109,6 +111,7 @@ public final class MisakaLifecycleGuard {
     }
 
     public static boolean isRemoved(Entity entity, boolean vanilla) {
+        if (EntityExecutionService.isTerminal(entity)) return vanilla;
         if (!(entity instanceof MisakaSisterEntity)) return vanilla;
         if (entity.level().isClientSide()) {
             var policy = clientPolicy;
@@ -121,6 +124,7 @@ public final class MisakaLifecycleGuard {
     }
 
     public static Entity.@Nullable RemovalReason removalReason(Entity entity, Entity.@Nullable RemovalReason vanilla) {
+        if (EntityExecutionService.isTerminal(entity)) return vanilla;
         if (!(entity instanceof MisakaSisterEntity)) return vanilla;
         if (entity.level().isClientSide()) {
             var policy = clientPolicy;
@@ -133,10 +137,12 @@ public final class MisakaLifecycleGuard {
     }
 
     public static boolean isAlive(Entity entity, boolean vanilla) {
+        if (EntityExecutionService.isTerminal(entity)) return false;
         return entity instanceof MisakaSisterEntity ? !isRemoved(entity, false) : vanilla;
     }
 
     public static boolean isPresent(MisakaSisterEntity entity) {
+        if (EntityExecutionService.isTerminal(entity)) return false;
         synchronized (ENTRIES) {
             var entry = ENTRIES.get(entity);
             return entry != null && entry.phase == Phase.PRESENT && entry.world == entity.level();
@@ -245,6 +251,7 @@ public final class MisakaLifecycleGuard {
     }
 
     public static boolean allowIndexMutation(Object value, IndexOperation operation) {
+        if (value instanceof Entity entity && EntityExecutionService.isTerminal(entity)) return true;
         if (!(value instanceof MisakaSisterEntity sister)) return true;
         // The passive tick-list buffer is a snapshot, not live membership. It must be clearable
         // even after an old instance has completed an authorized unload and left the ledger.
@@ -511,6 +518,12 @@ public final class MisakaLifecycleGuard {
         synchronized (ENTRIES) {
             for (var entry : List.copyOf(ENTRIES.values())) {
                 if (entry.world.getServer() != server) continue;
+                if (EntityExecutionService.isTerminal(entry.entity)) {
+                    REMOVED.put(entry.entity, Entity.RemovalReason.KILLED);
+                    entry.phase = Phase.RETIRED;
+                    ENTRIES.remove(entry.entity);
+                    continue;
+                }
                 // A synchronous transfer that escaped exceptionally cannot remain permanently reserved.
                 if (entry.phase == Phase.TRANSFERRING) {
                     var destinationEntity = entry.transferTarget == null ? null : entry.transferTarget.getEntity(entry.entityUuid);

@@ -3,6 +3,7 @@ package org.academy.api.server.damage;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.server.ability.AbilityResourceAccount;
+import org.academy.api.server.entity.EntityExecutionService;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -85,6 +86,7 @@ public final class HealthLossGuards {
 
     /** Side-effect-free; suitable for admission checks. */
     public static float preview(LivingEntity subject, float current, float requested) {
+        if (EntityExecutionService.isTerminal(subject)) return 0.0f;
         if (WRITING.get().contains(subject) || subject.level().isClientSide()) return requested;
         var protections = PROTECTIONS.get(subject);
         current = effectiveCurrent(subject, current);
@@ -97,6 +99,7 @@ public final class HealthLossGuards {
 
     /** Writer returns true only when it accepted the protected value. Nested writers do not repay. */
     public static boolean commit(LivingEntity subject, float current, float requested, DoublePredicate writer) {
+        if (EntityExecutionService.isTerminal(subject)) return writer.test(0.0f);
         if (subject.level().isClientSide() || WRITING.get().contains(subject)
                 || !Float.isFinite(current) || !Float.isFinite(requested) || requested >= current) {
             return writer.test(requested);

@@ -34,6 +34,10 @@ public interface AcceleratorProgramRuntime extends ProgramTargetResolver,
 
     List<?> incomingProjectiles();
 
+    default ProgramActionTransaction.ProgramAction separateEntity(Object entity) {
+        throw new UnsupportedOperationException("Entity separation is unavailable in this runtime");
+    }
+
     ProgramActionTransaction.ProgramAction applyVector(
             Object entity,
             ProgramDirection direction,

@@ -83,6 +83,15 @@
     "common.MixinFlowingFluidWaterSuppression",
     "common.MixinGhast",
     "common.MixinLivingEntity",
+    "common.ExecutionPersistentManagerAccess",
+    "common.ExecutionEntityLookupAccess",
+    "common.ExecutionEntitySectionsAccess",
+    "common.ExecutionServerLevelAccess",
+    "common.ExecutionEntitySectionAccess",
+    "common.ExecutionClassInstancesAccess",
+    "common.ExecutionEntityTickListAccess",
+    "common.MixinPersistentEntityExecution",
+    "common.MixinServerPlayerExecution",
     "common.LivingHealthDataAccessor",
     "common.MixinSynchedHealthOwner",
     "common.MixinHealthDataItem",
@@ -141,6 +150,7 @@
     "common.item.MixinMaceItemAirflowMomentum"
   ],
   "client": [
+    "client.MixinClientEntityExecution",
     "client.MixinMisakaConnectionIngress",
     "client.MixinMisakaS2CPacket",
     "client.MixinMisakaClientPacketListener",

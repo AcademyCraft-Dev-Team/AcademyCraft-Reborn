@@ -2,7 +2,10 @@ package org.academy.mixin.common;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.core.Holder;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
@@ -22,6 +25,8 @@ import org.academy.api.server.ability.VectorDefenseProtection;
 import org.academy.api.server.damage.DefenseFeedbackSuppression;
 import org.academy.api.server.entity.SurvivalDefense;
 import org.academy.api.server.entity.SurvivalDefenseAspect;
+import org.academy.api.server.entity.EntityExecutionService;
+import org.academy.api.server.entity.VitalSuppressionService;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
@@ -45,7 +50,6 @@ import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLe
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -146,34 +150,39 @@ public abstract class MixinLivingEntity {
     @ModifyVariable(method = "setHealth", at = @At("HEAD"), argsOnly = true)
     private float academy$protectVectorReflectionHealth(float health) {
         var entity = (LivingEntity) (Object) this;
+        if (EntityExecutionService.isTerminal(entity)) return 0;
         health = PlayerAttributeRuntime.modifyHealthWrite(entity, health);
         health = OutputControl.modifyHealthWrite(entity, health);
         if ((Object) this instanceof ServerPlayer player
                 && VectorReflection.Server.usesFullInstanceProtection(player)) {
             VectorHealthLedger.arm(player);
-            return VectorHealthLedger.guardWrite(player, health);
+            return VitalSuppressionService.clampHealthWrite(entity, VectorHealthLedger.guardWrite(player, health));
         }
         if (entity.level().isClientSide() && VectorHealthLedger.isArmed(entity)) {
-            return VectorHealthLedger.guardWrite(entity, health);
+            return VitalSuppressionService.clampHealthWrite(entity, VectorHealthLedger.guardWrite(entity, health));
         }
         health = SurvivalDefense.clampHealthWrite(entity, health);
-        return EntityControlApi.clampHealthWrite(entity, health);
+        return VitalSuppressionService.clampHealthWrite(entity, EntityControlApi.clampHealthWrite(entity, health));
     }
 
-    @ModifyArg(
+    @WrapOperation(
             method = "setHealth",
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/network/syncher/SynchedEntityData;set(Lnet/minecraft/network/syncher/EntityDataAccessor;Ljava/lang/Object;)V"
-            ),
-            index = 1
+            )
     )
-    private Object academy$limitVectorDeviationHealthDataWrite(Object value) {
-        if (!(value instanceof Float requested)
-                || !((Object) this instanceof ServerPlayer player)) {
-            return value;
+    private void academy$limitVectorDeviationHealthDataWrite(SynchedEntityData data,
+                                                            EntityDataAccessor<?> accessor, Object value,
+                                                            Operation<Void> original) {
+        var entity = (LivingEntity) (Object) this;
+        if (value instanceof Float requested) {
+            if (entity instanceof ServerPlayer player && !EntityExecutionService.isTerminal(entity)) {
+                requested = VectorDeviation.Server.limitHealthWrite(player, player.getHealth(), requested);
+            }
+            value = VitalSuppressionService.clampHealthWrite(entity, requested);
         }
-        return VectorDeviation.Server.limitHealthWrite(player, player.getHealth(), requested);
+        original.call(data, accessor, value);
     }
 
     @WrapMethod(method = "actuallyHurt")
@@ -233,11 +242,14 @@ public abstract class MixinLivingEntity {
     @Inject(method = "getHealth", at = @At("RETURN"), cancellable = true)
     private void academy$protectVectorReflectionHealthRead(CallbackInfoReturnable<Float> cir) {
         var entity = (LivingEntity) (Object) this;
+        if (VitalSuppressionService.isRawRead(entity)) return;
         var guarded = EntityControlApi.applyHealthReadGuards(
                 entity,
                 cir.getReturnValue()
         );
-        cir.setReturnValue(SurvivalDefense.applyHealthReadGuard(entity, guarded));
+        guarded = SurvivalDefense.applyHealthReadGuard(entity, guarded);
+        float projected = VitalSuppressionService.projectedHealth(entity, guarded);
+        cir.setReturnValue(Float.isFinite(projected) ? projected : guarded);
     }
 
     @Inject(method = "getMaxHealth", at = @At("RETURN"), cancellable = true)
@@ -251,6 +263,10 @@ public abstract class MixinLivingEntity {
     @Inject(method = "isDeadOrDying", at = @At("RETURN"), cancellable = true)
     private void academy$protectVectorReflectionDyingState(CallbackInfoReturnable<Boolean> cir) {
         var entity = (LivingEntity) (Object) this;
+        if (EntityExecutionService.isTerminal(entity)) {
+            cir.setReturnValue(true);
+            return;
+        }
         if (SurvivalDefense.protects(entity, SurvivalDefenseAspect.DEATH_STATE)
                 || (Object) this instanceof ServerPlayer player
                 && VectorReflection.Server.shouldForceAlive(player)) {
@@ -261,6 +277,10 @@ public abstract class MixinLivingEntity {
     @Inject(method = "isAlive", at = @At("RETURN"), cancellable = true)
     private void academy$protectVectorReflectionLivingAlive(CallbackInfoReturnable<Boolean> cir) {
         var entity = (LivingEntity) (Object) this;
+        if (EntityExecutionService.isTerminal(entity)) {
+            cir.setReturnValue(false);
+            return;
+        }
         if (SurvivalDefense.protects(entity, SurvivalDefenseAspect.DEATH_STATE)
                 || (Object) this instanceof ServerPlayer player
                 && VectorReflection.Server.shouldForceAlive(player)) {
@@ -274,6 +294,7 @@ public abstract class MixinLivingEntity {
             CallbackInfo ci
     ) {
         var entity = (LivingEntity) (Object) this;
+        if (EntityExecutionService.isTerminal(entity) || EntityExecutionService.isDeathCommit(entity)) return;
         if ((SurvivalDefense.protects(entity, SurvivalDefenseAspect.REMOVAL)
                 || entity instanceof ServerPlayer player
                 && VectorReflection.Server.usesFullInstanceProtection(player))
@@ -287,6 +308,7 @@ public abstract class MixinLivingEntity {
     @Inject(method = "kill", at = @At("HEAD"), cancellable = true)
     private void academy$protectVectorReflectionLivingKill(ServerLevel level, CallbackInfo ci) {
         var entity = (LivingEntity) (Object) this;
+        if (EntityExecutionService.isTerminal(entity) || EntityExecutionService.isDeathCommit(entity)) return;
         if (SurvivalDefense.protects(entity, SurvivalDefenseAspect.DEATH_STATE)) {
             SurvivalDefense.repairNow(entity);
             ci.cancel();
@@ -300,6 +322,7 @@ public abstract class MixinLivingEntity {
     @Inject(method = "die", at = @At("HEAD"), cancellable = true)
     private void academy$protectVectorReflectionDeath(DamageSource source, CallbackInfo ci) {
         var entity = (LivingEntity) (Object) this;
+        if (EntityExecutionService.isTerminal(entity) || EntityExecutionService.isDeathCommit(entity)) return;
         if (SurvivalDefense.protects(entity, SurvivalDefenseAspect.DEATH_STATE)) {
             SurvivalDefense.repairNow(entity);
             ci.cancel();
@@ -313,6 +336,7 @@ public abstract class MixinLivingEntity {
     @Inject(method = "tickDeath", at = @At("HEAD"), cancellable = true)
     private void academy$protectSurvivalDefenseDeathTick(CallbackInfo ci) {
         var entity = (LivingEntity) (Object) this;
+        if (EntityExecutionService.isTerminal(entity) || EntityExecutionService.isDeathCommit(entity)) return;
         if (!SurvivalDefense.protects(entity, SurvivalDefenseAspect.DEATH_STATE)) return;
         SurvivalDefense.repairNow(entity);
         ci.cancel();
@@ -400,11 +424,11 @@ public abstract class MixinLivingEntity {
         var entity = (LivingEntity) (Object) this;
         QuantumUtil.quantumHealthFluctuation(entity);
         EntityControlApi.tick(entity);
-        CrossingTheAbyss.Server.onLivingTick(entity);
     }
 
     @Inject(method = "setHealth", at = @At("HEAD"), cancellable = true)
     private void academy$protectFlashingHealth(float amount, CallbackInfo ci) {
+        if (EntityExecutionService.isTerminal((LivingEntity) (Object) this)) return;
         if ((Object) this instanceof ServerPlayer player
                 && Flashing.Server.blocksNegativeHealthWrite(player, amount)) {
             ci.cancel();
@@ -412,10 +436,10 @@ public abstract class MixinLivingEntity {
     }
 
     @Inject(method = "heal", at = @At("HEAD"), cancellable = true)
-    private void academy$crossingTheAbyssHealLimit(float amount, CallbackInfo ci) {
+    private void academy$applyVitalHealingLimit(float amount, CallbackInfo ci) {
         var entity = (LivingEntity) (Object) this;
-        if (EntityControlApi.handleHeal(entity, amount)
-                || CrossingTheAbyss.Server.handleHeal(entity, amount)) {
+        if (EntityExecutionService.isTerminal(entity) || VitalSuppressionService.isSuppressed(entity)
+                || EntityControlApi.handleHeal(entity, amount)) {
             ci.cancel();
         }
     }
@@ -482,9 +506,27 @@ public abstract class MixinLivingEntity {
         }
     }
 
-    @Inject(method = "die", at = @At("HEAD"))
+    @Inject(method = "die", at = @At("HEAD"), cancellable = true)
     private void academy$trackTrueDamageDeathEntry(DamageSource source, CallbackInfo ci) {
+        if (!EntityExecutionService.tryBeginDeathProcedure((LivingEntity) (Object) this)) {
+            ci.cancel();
+            return;
+        }
         TrueDamageCompatibility.onVanillaDieEntered((LivingEntity) (Object) this, source);
+    }
+
+    @WrapOperation(method = "die", at = @At(value = "INVOKE",
+            target = "Lnet/neoforged/neoforge/common/CommonHooks;onLivingDeath(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/damagesource/DamageSource;)Z"))
+    private boolean academy$commitExecutionDeath(LivingEntity entity, DamageSource source,
+                                                 Operation<Boolean> original) {
+        EntityExecutionService.onDeathEvent(entity);
+        boolean canceled = original.call(entity, source);
+        return !EntityExecutionService.isDeathCommit(entity) && canceled;
+    }
+
+    @Inject(method = "dropAllDeathLoot", at = @At("HEAD"), cancellable = true)
+    private void academy$trackExecutionDeathLoot(ServerLevel level, DamageSource source, CallbackInfo ci) {
+        if (!EntityExecutionService.tryBeginDeathLoot((LivingEntity) (Object) this)) ci.cancel();
     }
 
     @Inject(method = "die", at = @At("HEAD"))

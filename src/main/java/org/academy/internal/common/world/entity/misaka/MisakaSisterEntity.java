@@ -464,12 +464,20 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
 
     @Override
     public final void die(DamageSource source) {
+        if (org.academy.api.server.entity.EntityExecutionService.isDeathCommit(this)) {
+            super.die(source);
+            return;
+        }
         // Death APIs cannot manufacture a health submission or a downed transition.
         MisakaVitalState.maintain(this);
     }
 
     @Override
     protected void tickDeath() {
+        if (org.academy.api.server.entity.EntityExecutionService.isTerminal(this)) {
+            super.tickDeath();
+            return;
+        }
         MisakaVitalState.maintain(this);
     }
 

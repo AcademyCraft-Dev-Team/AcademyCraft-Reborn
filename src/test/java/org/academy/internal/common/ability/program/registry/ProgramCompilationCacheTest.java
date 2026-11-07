@@ -201,7 +201,8 @@ class ProgramCompilationCacheTest {
                 checked++;
             }
         }
-        assertEquals(1476 + 7, checked, "Original inventory plus one explicitly audited common sample node in seven categories");
+        assertEquals(1476 + 7 + 1, checked,
+                "Original inventory, the common sample in seven categories, and the audited Abyss action");
         assertEquals(Set.of(), unsupported, "All unsupported native defaults are reported together for explicit audit");
     }
 

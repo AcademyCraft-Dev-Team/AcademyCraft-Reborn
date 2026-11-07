@@ -1,0 +1,29 @@
+{
+  "contract_version": 1,
+  "kind": "explicit_addition_contract",
+  "legacy_inventory": "validation/precision_nodes/node_inventory_2026_10_30.json",
+  "legacy_inventory_sha256": "C78157DC66C0885CBFC8012EA1CCDC4D2230A730E9E7F9ADAE8FF92BCC3A1A24",
+  "legacy_unique_registered_ids": 342,
+  "nodes": [
+    {
+      "id": "academy:program/accelerator/action/separate_entity",
+      "schema_version": 1,
+      "role": "ACTION",
+      "purity": "ACTION",
+      "visible": true,
+      "categories": ["academy:accelerator"],
+      "allowed_categories": ["academy:accelerator"],
+      "required_capabilities": ["academy:crossing_the_abyss"],
+      "executor_present": true,
+      "default_configuration": {},
+      "configuration_ports": [],
+      "inputs": [
+        {"name": "flow", "type": "academy:program_type/flow", "required": true, "max_connections": 1},
+        {"name": "entity", "type": "academy:program_type/entity_reference", "required": true, "max_connections": 1}
+      ],
+      "outputs": [
+        {"name": "flow", "type": "academy:program_type/flow", "required": false, "max_connections": 2147483647}
+      ]
+    }
+  ]
+}

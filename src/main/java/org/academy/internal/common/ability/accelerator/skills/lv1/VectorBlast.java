@@ -13,12 +13,8 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
@@ -38,11 +34,9 @@ import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.network.SpawnVfxGraphPacket;
-import org.academy.internal.common.world.damagesource.CTADamageUtil;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.misaka.MisakaNetworkClient;
@@ -61,8 +55,6 @@ public final class VectorBlast extends Skill {
     private static final int BLAST_STACK_LIMIT = 10;
     static final double RANGE = 64.0;
     static final double BEAM_RADIUS = 1.0;
-    static final double ABYSS_TARGET_RANGE = 32.0;
-    static final double ABYSS_RADIUS = 8.0;
     static final float BASE_DAMAGE = 10.0f;
 
     public VectorBlast() {
@@ -242,48 +234,6 @@ public final class VectorBlast extends Skill {
                 }
             }
 
-            if (player.getData(AttachmentTypes.CROSSING_THE_ABYSS_ACTIVE.get())) {
-                fireAbyssBlast(player, level, origin, direction, damage, source);
-            }
-        }
-
-        private static void fireAbyssBlast(ServerPlayer player, ServerLevel level, Vec3 origin,
-                                           Vec3 direction, float damage, SkillDamageSource source) {
-            var skill = Skills.VECTOR_BLAST.get();
-            var abyssTargetRange = skill.scaledRange(player, ABYSS_TARGET_RANGE);
-            var abyssRadius = skill.scaledRange(player, ABYSS_RADIUS);
-            var end = WorldBlockTargets.clip(player, origin, origin.add(direction.scale(abyssTargetRange)),
-                    ClipContext.Block.COLLIDER).position();
-            var entityHit = ProjectileUtil.getEntityHitResult(
-                    level, player, origin, end,
-                    player.getBoundingBox().expandTowards(direction.scale(abyssTargetRange)).inflate(1.0),
-                    entity -> entity instanceof LivingEntity living
-                            && living != player
-                            && living.isAlive(),
-                    0.3f
-            );
-
-            Vec3 center;
-            if (entityHit != null && entityHit.getType() != HitResult.Type.MISS) {
-                center = entityHit.getLocation();
-            } else {
-                center = end;
-            }
-
-            var area = new AABB(center, center).inflate(abyssRadius);
-            for (var target : level.getEntitiesOfClass(
-                    LivingEntity.class, area, entity -> HostileTargets.isDetectable(player, entity))) {
-                CTADamageUtil.applyCompositeDamage(
-                        target,
-                        player,
-                        SkillDamageSource.of(
-                                player,
-                                Skills.VECTOR_BLAST.get(),
-                                DamageTypes.CTA
-                        ),
-                        damage
-                );
-            }
         }
     }
 

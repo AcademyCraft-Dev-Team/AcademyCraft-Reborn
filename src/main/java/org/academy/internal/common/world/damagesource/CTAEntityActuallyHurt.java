@@ -1,6 +1,7 @@
 package org.academy.internal.common.world.damagesource;
 
 import org.academy.api.common.damage.DamageComposition;
+import org.academy.api.server.entity.VitalSuppressionService;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -108,6 +109,7 @@ public final class CTAEntityActuallyHurt {
             });
         }
         if (!accepted) return false;
+        VitalSuppressionService.recordCommittedHealth(entity, settledHealth[0]);
         expected = settledHealth[0];
         if (expected >= before) return false;
         var observed = readTrueHealth(entity);
