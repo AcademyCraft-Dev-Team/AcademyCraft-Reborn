@@ -11,6 +11,7 @@ import org.academy.internal.client.app.music.data.MusicInfo
 import org.academy.internal.client.app.music.data.MusicSource
 import org.academy.internal.client.app.music.netease.NeteaseMusicService
 import org.academy.internal.client.app.music.qq.QqMusicService
+import org.academy.internal.common.music.provider.MusicIoExecutor
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
@@ -68,7 +69,7 @@ object AlbumArtworkCache {
         if (System.currentTimeMillis() < retryAfter.getOrDefault(key, 0L)) return
         val pending = CompletableFuture<Unit>()
         if (downloads.putIfAbsent(key, pending) != null) return
-        CompletableFuture.supplyAsync({ loadOrDownload(info, key) }, AcademyCraft.executorService)
+        CompletableFuture.supplyAsync({ loadOrDownload(info, key) }, MusicIoExecutor.executor())
             .thenAcceptAsync({ bytes -> registerTexture(key, bytes) }, Minecraft.getInstance())
             .whenComplete { _, throwable ->
                 downloads.remove(key, pending)

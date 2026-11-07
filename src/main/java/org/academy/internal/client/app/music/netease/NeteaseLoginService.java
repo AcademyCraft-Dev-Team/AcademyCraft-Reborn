@@ -3,6 +3,7 @@ package org.academy.internal.client.app.music.netease;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.academy.AcademyCraft;
+import org.academy.internal.common.music.provider.MusicIoExecutor;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -123,7 +124,7 @@ public final class NeteaseLoginService {
                 AcademyCraft.LOGGER.error("Failed to fetch NetEase QR code", e);
                 throw new RuntimeException(e);
             }
-        }, AcademyCraft.executorService);
+        }, MusicIoExecutor.executor());
     }
 
     public static CompletableFuture<LoginState> pollLogin(String uniKey) {
@@ -160,7 +161,7 @@ public final class NeteaseLoginService {
                 AcademyCraft.LOGGER.error("Failed to poll NetEase login", e);
                 return LoginState.FAILED;
             }
-        }, AcademyCraft.executorService);
+        }, MusicIoExecutor.executor());
     }
 
     private static void updateLoginStatus() {

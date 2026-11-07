@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import net.neoforged.fml.loading.FMLPaths;
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -16,7 +17,7 @@ public final class QqCredentialManager {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path DIRECTORY = FMLPaths.CONFIGDIR.get().resolve("academy").resolve("music");
     private static final Path CREDENTIAL_FILE = DIRECTORY.resolve("qq_credential.json");
-    private static volatile QqCredential credential;
+    private static volatile @Nullable QqCredential credential;
     private static volatile boolean initialized;
 
     private QqCredentialManager() {
@@ -69,7 +70,7 @@ public final class QqCredentialManager {
         }
     }
 
-    public static QqCredential getCredential() {
+    public static @Nullable QqCredential getCredential() {
         init();
         return credential;
     }

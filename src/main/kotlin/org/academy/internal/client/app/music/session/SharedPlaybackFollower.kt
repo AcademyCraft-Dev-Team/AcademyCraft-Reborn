@@ -12,7 +12,7 @@ import kotlin.math.abs
  * 服务端权威时间线的通用跟随器：落轨到指定秒、暂停/续播/跳转对齐、周期性漂移纠正。
  * 音乐室与全服点播客户端会话共用同一套对齐逻辑喵。
  *
- * 关键不变量：曲内进度以"服务端锚点换算出的秒数"为基准，本机接收时刻只用于推进增量。
+ * 曲内进度以服务端锚点为基准，用客户端游戏 tick 推进增量，暂停单人世界时不会继续走时。
  * 服务端广播时不会重新锚定时间线（anchorPositionSeconds 仍是起播时的值），
  * 若把本机接收时刻直接当作锚点起点，会把中途加入的曲目误算成 0 秒并从头重播喵。
  */
@@ -20,12 +20,7 @@ class SharedPlaybackFollower {
     @Volatile
     private var timeline: PlaybackTimeline? = null
 
-    @Volatile
-    private var receivedAtMillis: Long = 0L
-
-    /** 接收该时间线时由服务端锚点换算出的曲内秒，作为本机推进的基准喵。 */
-    @Volatile
-    private var basePositionSeconds: Float = 0f
+    private val clock = PlaybackTimelineClock { Minecraft.getInstance().level?.gameTime ?: 0L }
 
     @Volatile
     private var appliedKey: String? = null
@@ -45,11 +40,7 @@ class SharedPlaybackFollower {
      * 依据最近一次同步推算当前应处的播放位置（秒），供 UI 进度条渲染与落轨对齐喵。
      */
     fun expectedPositionSeconds(): Float {
-        val current = timeline ?: return 0f
-        val elapsed = if (current.playing()) (System.currentTimeMillis() - receivedAtMillis) / 1000f else 0f
-        val position = basePositionSeconds + elapsed
-        val duration = current.entry().durationSeconds().toFloat()
-        return if (duration > 0f) position.coerceIn(0f, duration) else position.coerceAtLeast(0f)
+        return clock.expectedPositionSeconds()
     }
 
     /**
@@ -60,13 +51,12 @@ class SharedPlaybackFollower {
         if (newTimeline == null) {
             appliedKey = null
             timeline = null
-            basePositionSeconds = 0f
+            clock.reset()
             backend.stop()
             return
         }
         timeline = newTimeline
-        receivedAtMillis = System.currentTimeMillis()
-        basePositionSeconds = newTimeline.expectedPositionSeconds(serverGameTime)
+        clock.observe(newTimeline, serverGameTime)
 
         val entry = newTimeline.entry()
         val sameTrack = appliedKey?.startsWith(trackPrefix(entry)) == true
@@ -92,7 +82,7 @@ class SharedPlaybackFollower {
         val backend = MusicPlayerBackend.getInstance()
         if (!backend.isPlaying) return
         val entry = current.entry()
-        if (backend.currentMusicInfo?.externalId != entry.trackId()) return
+        if (!hasLoaded(backend, entry)) return
 
         val expected = expectedPositionSeconds()
         val actual = backend.currentTime
@@ -107,7 +97,7 @@ class SharedPlaybackFollower {
     fun reset() {
         timeline = null
         appliedKey = null
-        basePositionSeconds = 0f
+        clock.reset()
     }
 
     private fun loadAndPlay(entry: SharedTrackEntry) {
@@ -191,7 +181,7 @@ class SharedPlaybackFollower {
      */
     private fun hasLoaded(backend: MusicPlayerBackend, entry: SharedTrackEntry): Boolean {
         val current = backend.currentMusicInfo ?: return false
-        return current.provider == entry.provider && current.externalId == entry.trackId()
+        return backend.hasLoadedTrack && current.provider == entry.provider && current.externalId == entry.trackId()
     }
 
     /**

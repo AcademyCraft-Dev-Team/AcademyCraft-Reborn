@@ -52,6 +52,7 @@ object RoomSessionController {
     private var currentTimeline: PlaybackTimeline? = null
 
     private val follower = SharedPlaybackFollower()
+    private var leavingRoomCode: String? = null
 
     private var initialized = false
 
@@ -88,7 +89,9 @@ object RoomSessionController {
     }
 
     fun leaveRoom() {
+        leavingRoomCode = roomState?.roomCode
         send(MusicRoomPackets.ActionPacket.simple(MusicRoomPackets.RoomAction.LEAVE))
+        releaseSharedControl()
     }
 
     fun kickMember(name: String) {
@@ -137,9 +140,12 @@ object RoomSessionController {
     @SubscribePacket
     fun onRoomSync(packet: MusicRoomPackets.SyncPacket) {
         if (!packet.inRoom()) {
+            leavingRoomCode = null
             releaseSharedControl()
             return
         }
+        if (packet.roomCode() == leavingRoomCode) return
+        leavingRoomCode = null
         currentTimeline = packet.timeline()
         roomState = RoomState(
             packet.roomCode(),
@@ -150,7 +156,11 @@ object RoomSessionController {
             packet.queue()
         )
         bumpUi()
-        MusicPlayerBackend.getInstance().setPlaybackController(PlaybackController.SHARED)
+        val backend = MusicPlayerBackend.getInstance()
+        if (backend.playbackController != PlaybackController.SHARED) {
+            MusicPlaybackSession.cancelPendingLocalPlayback()
+        }
+        backend.setPlaybackController(PlaybackController.SHARED)
         follower.apply(packet.timeline(), packet.serverGameTime())
     }
 
@@ -180,6 +190,7 @@ object RoomSessionController {
 
     @SubscribeEvent
     fun onLoggingOut(@Suppress("unused") event: ClientPlayerNetworkEvent.LoggingOut) {
+        leavingRoomCode = null
         releaseSharedControl()
     }
 
@@ -189,12 +200,15 @@ object RoomSessionController {
     }
 
     private fun releaseSharedControl() {
+        val hadRoom = roomState != null
         roomState = null
         currentTimeline = null
         roomList = emptyList()
         pendingNotices = emptyList()
         follower.reset()
-        MusicPlayerBackend.getInstance().setPlaybackController(PlaybackController.LOCAL)
+        val backend = MusicPlayerBackend.getInstance()
+        if (hadRoom) backend.stop()
+        backend.setPlaybackController(PlaybackController.LOCAL)
         bumpUi()
     }
 

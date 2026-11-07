@@ -18,6 +18,7 @@ import org.academy.internal.client.app.music.data.MusicInfo
 import org.academy.internal.client.app.music.data.MusicSource
 import org.academy.internal.client.app.music.decoder.DecoderFactory
 import org.academy.internal.client.app.music.engine.AudioPlayer
+import org.academy.internal.common.music.provider.MusicIoExecutor
 import java.nio.ByteBuffer
 import java.util.*
 import java.util.concurrent.CompletableFuture
@@ -44,10 +45,15 @@ class MusicPlayerBackend private constructor() {
         Minecraft.getInstance().execute { uiState.value += 1 }
     }
 
+    @Volatile
     private var currentTrackData: ByteBuffer? = null
     private val isSessionActive = AtomicBoolean(false)
     private val resumeAfterGamePause = AtomicBoolean(false)
     private val bufferingTrackIndex = AtomicInteger(-1)
+    private val playbackRequest = AtomicInteger()
+
+    @Volatile
+    private var gamePaused = false
 
     private val soundExecutor: SoundEngineExecutor
         get() = Minecraft.getInstance().soundManager.soundEngine.executor
@@ -58,11 +64,14 @@ class MusicPlayerBackend private constructor() {
 
     @SubscribeEvent
     fun onClientPauseChangePost(event: ClientPauseChangeEvent.Post) {
+        gamePaused = event.isPaused
         runOnSoundEngine {
             if (event.isPaused) {
                 val wasPlaying = audioPlayer.state == PlaybackState.PLAYING
-                resumeAfterGamePause.set(wasPlaying)
-                if (wasPlaying) audioPlayer.pause()
+                if (wasPlaying) {
+                    resumeAfterGamePause.set(true)
+                    audioPlayer.pause()
+                }
             } else if (resumeAfterGamePause.getAndSet(false)
                 && audioPlayer.state == PlaybackState.PAUSED
             ) {
@@ -73,6 +82,7 @@ class MusicPlayerBackend private constructor() {
 
     @SubscribeEvent
     fun onLoggingOut(@Suppress("unused") event: ClientPlayerNetworkEvent.LoggingOut) {
+        gamePaused = false
         isSessionActive.set(false)
         resumeAfterGamePause.set(false)
         runOnSoundEngine { performStop() }
@@ -105,9 +115,7 @@ class MusicPlayerBackend private constructor() {
     }
 
     private fun performHandleContextReset() {
-        isSessionActive.set(false)
-        audioPlayer.stop()
-        currentTrackData = null
+        performStop()
     }
 
     fun updatePlaylistFromData(musicMap: MutableMap<String, MusicData>, sourceDescription: String) {
@@ -238,10 +246,12 @@ class MusicPlayerBackend private constructor() {
         ) return
 
         playlistManager.getTrack(trackIndex).ifPresentOrElse(Consumer { mediaInfo ->
+            val request = playbackRequest.incrementAndGet()
             val source = mediaInfo.source
             if (source.path is Supplier<*>) {
-                performBufferedPlay(trackIndex, mediaInfo, source, startSeconds, startPaused)
+                performBufferedPlay(trackIndex, mediaInfo, source, startSeconds, startPaused, request)
             } else {
+                bufferingTrackIndex.set(-1)
                 performImmediatePlay(trackIndex, mediaInfo, source.data, startSeconds, startPaused)
             }
         }) {
@@ -255,24 +265,32 @@ class MusicPlayerBackend private constructor() {
         mediaInfo: MusicInfo,
         source: MusicSource,
         startSeconds: Float,
-        startPaused: Boolean
+        startPaused: Boolean,
+        request: Int
     ) {
+        audioPlayer.stop()
+        currentTrackData = null
+        isSessionActive.set(false)
+        resumeAfterGamePause.set(false)
         bufferingTrackIndex.set(trackIndex)
         playlistManager.setCurrentTrackIndex(trackIndex)
         bumpUiState()
-        CompletableFuture.supplyAsync({ source.data }, AcademyCraft.executorService)
+        CompletableFuture.supplyAsync({ source.data }, MusicIoExecutor.executor())
             .whenComplete { data, throwable ->
                 runOnSoundEngine {
-                    if (bufferingTrackIndex.get() == trackIndex) bufferingTrackIndex.set(-1)
-                    if (playlistManager.getCurrentTrackIndex() != trackIndex) return@runOnSoundEngine
+                    if (playbackRequest.get() != request) return@runOnSoundEngine
+                    bufferingTrackIndex.set(-1)
                     if (throwable != null) {
                         logger.error("Failed to play media: {}", mediaInfo.name, throwable)
                         OnlineMusicManager.onPlayError(rootMessage(throwable))
                         performStop()
                         return@runOnSoundEngine
                     }
-                    if (data != null) performImmediatePlay(
-                        trackIndex,
+                    val currentIndex = playlistManager.getPlaylist().indexOfFirst {
+                        it.provider == mediaInfo.provider && it.externalId == mediaInfo.externalId
+                    }
+                    if (data != null && currentIndex >= 0) performImmediatePlay(
+                        currentIndex,
                         mediaInfo,
                         data.duplicate(),
                         startSeconds,
@@ -295,7 +313,8 @@ class MusicPlayerBackend private constructor() {
             playlistManager.setCurrentTrackIndex(trackIndex)
             if (startSeconds > 0f) audioPlayer.playAtSeconds(data, startSeconds)
             else audioPlayer.play(data, 0)
-            if (startPaused) audioPlayer.pause()
+            resumeAfterGamePause.set(!startPaused && gamePaused)
+            if (startPaused || gamePaused) audioPlayer.pause()
             isSessionActive.set(true)
             bumpUiState()
         } catch (e: Exception) {
@@ -309,6 +328,7 @@ class MusicPlayerBackend private constructor() {
     }
 
     private fun performStop() {
+        playbackRequest.incrementAndGet()
         bufferingTrackIndex.set(-1)
         isSessionActive.set(false)
         resumeAfterGamePause.set(false)
@@ -324,6 +344,7 @@ class MusicPlayerBackend private constructor() {
 
     fun pause() {
         runOnSoundEngine {
+            resumeAfterGamePause.set(false)
             if (audioPlayer.state == PlaybackState.PLAYING) {
                 audioPlayer.pause()
                 bumpUiState()
@@ -334,7 +355,7 @@ class MusicPlayerBackend private constructor() {
     fun resume() {
         runOnSoundEngine {
             if (audioPlayer.state == PlaybackState.PAUSED) {
-                audioPlayer.resume()
+                if (gamePaused) resumeAfterGamePause.set(true) else audioPlayer.resume()
                 bumpUiState()
             }
         }
@@ -348,6 +369,9 @@ class MusicPlayerBackend private constructor() {
         else {
             val trackIndex = playlistManager.getCurrentTrackIndex()
             if (trackIndex != -1) performPlay(trackIndex)
+            else if (playlistManager.getPlaylist().isNotEmpty()) {
+                performPlay(playlistManager.nextTrackIndex().coerceAtLeast(0))
+            }
         }
     }
 
@@ -410,6 +434,7 @@ class MusicPlayerBackend private constructor() {
     val isPlaying: Boolean get() = audioPlayer.state == PlaybackState.PLAYING
     val isPaused: Boolean get() = audioPlayer.state == PlaybackState.PAUSED
     val totalDuration: Float get() = audioPlayer.totalDuration
+    val hasLoadedTrack: Boolean get() = currentTrackData != null && audioPlayer.hasSession && bufferingTrackIndex.get() == -1
     val playbackMode: PlaybackMode get() = playlistManager.playbackMode
     val currentTrackIndex: Int get() = playlistManager.getCurrentTrackIndex()
     val playlistRevision: Int get() = playlistRevisionCounter.get()

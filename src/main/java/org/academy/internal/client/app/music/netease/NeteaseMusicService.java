@@ -1,5 +1,6 @@
 package org.academy.internal.client.app.music.netease;
 
+import org.academy.internal.client.app.music.PlayerMusicCredentials;
 import org.academy.internal.common.music.provider.MusicProviderApi;
 import org.academy.internal.common.music.provider.MusicProviders;
 import org.academy.internal.common.music.provider.ProviderCredential;
@@ -37,6 +38,6 @@ public final class NeteaseMusicService {
     }
 
     static ProviderCredential playerCredential() {
-        return ProviderCredential.fromCookieSupplier(NeteaseCredentialManager::getEffectiveCookie);
+        return PlayerMusicCredentials.fromNeteaseCookie(NeteaseCredentialManager.getEffectiveCookie());
     }
 }

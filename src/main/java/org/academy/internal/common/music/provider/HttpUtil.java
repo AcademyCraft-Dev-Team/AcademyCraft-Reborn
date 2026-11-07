@@ -2,6 +2,7 @@ package org.academy.internal.common.music.provider;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonParseException;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -55,7 +56,7 @@ public final class HttpUtil {
         try {
             var body = readAll(connection);
             return new JsonObjectResponse(
-                    JsonParser.parseString(body).getAsJsonObject(),
+                    parseJsonObject(body, url),
                     connection.getHeaderFields()
             );
         } finally {
@@ -74,13 +75,13 @@ public final class HttpUtil {
         connection.setConnectTimeout(12000);
         connection.setReadTimeout(12000);
         applyHeaders(connection, headers);
-        try (var outputStream = connection.getOutputStream()) {
-            outputStream.write(body.getBytes(StandardCharsets.UTF_8));
-        }
         try {
+            try (var outputStream = connection.getOutputStream()) {
+                outputStream.write(body.getBytes(StandardCharsets.UTF_8));
+            }
             var responseBody = readAll(connection);
             return new JsonObjectResponse(
-                    JsonParser.parseString(responseBody).getAsJsonObject(),
+                    parseJsonObject(responseBody, url),
                     connection.getHeaderFields()
             );
         } finally {
@@ -112,12 +113,17 @@ public final class HttpUtil {
     }
 
     private static void applyHeaders(HttpURLConnection connection, Map<String, String> headers) {
+        connection.setRequestProperty("Accept-Encoding", "identity");
         for (var entry : headers.entrySet()) {
             connection.setRequestProperty(entry.getKey(), entry.getValue());
         }
     }
 
     private static String readAll(HttpURLConnection connection) throws IOException {
+        var responseCode = connection.getResponseCode();
+        if (responseCode < 200 || responseCode >= 300) {
+            throw new IOException("HTTP " + responseCode + " for " + maskUrl(connection.getURL().toString()));
+        }
         try (var reader = new BufferedReader(new InputStreamReader(
                 connection.getInputStream(), StandardCharsets.UTF_8))) {
             var result = new StringBuilder();
@@ -126,6 +132,14 @@ public final class HttpUtil {
                 result.append(line);
             }
             return result.toString();
+        }
+    }
+
+    private static JsonObject parseJsonObject(String body, String url) throws IOException {
+        try {
+            return JsonParser.parseString(body).getAsJsonObject();
+        } catch (JsonParseException | IllegalStateException exception) {
+            throw new IOException("音乐接口返回了无效的 JSON：" + maskUrl(url), exception);
         }
     }
 

@@ -1,5 +1,6 @@
 package org.academy.internal.client.app.music.qq;
 
+import org.academy.internal.client.app.music.PlayerMusicCredentials;
 import org.academy.internal.common.music.provider.MusicProviderApi;
 import org.academy.internal.common.music.provider.MusicProviders;
 import org.academy.internal.common.music.provider.ProviderCredential;
@@ -41,15 +42,6 @@ public final class QqMusicService {
     }
 
     static ProviderCredential playerCredential() {
-        var credential = QqCredentialManager.getCredential();
-        if (credential == null
-                || credential.getMusicId().isBlank()
-                || credential.getMusicKey().isBlank()) {
-            return ProviderCredential.ANONYMOUS;
-        }
-        var expiresAt = credential.getKeyExpiresIn() > 0
-                ? credential.getMusicKeyCreateTime() + credential.getKeyExpiresIn()
-                : 0L;
-        return ProviderCredential.ofQq(credential.getMusicId(), credential.getMusicKey(), expiresAt);
+        return PlayerMusicCredentials.fromQq(QqCredentialManager.getCredential());
     }
 }

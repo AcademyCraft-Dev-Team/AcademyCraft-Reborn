@@ -7,6 +7,7 @@ import net.minecraft.resources.Identifier
 import org.academy.AcademyCraft
 import org.academy.api.client.gui.state.UiState
 import org.academy.internal.client.app.music.netease.NeteaseMusicService
+import org.academy.internal.common.music.provider.MusicIoExecutor
 import java.io.ByteArrayInputStream
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
@@ -25,7 +26,7 @@ object AccountAvatarCache {
         CompletableFuture
             .supplyAsync(
                 { NeteaseMusicService.downloadAlbumCoverBytes(avatarUrl) },
-                AcademyCraft.executorService
+                MusicIoExecutor.executor()
             )
             .thenAcceptAsync({ bytes -> registerTexture(key, bytes) }, Minecraft.getInstance())
             .whenComplete { _, throwable ->

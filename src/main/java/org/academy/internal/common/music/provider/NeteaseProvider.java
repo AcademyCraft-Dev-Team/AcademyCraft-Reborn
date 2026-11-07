@@ -58,11 +58,25 @@ public final class NeteaseProvider implements MusicProviderApi {
         params.put("limit", 20);
         params.put("total", true);
         var root = HttpUtil.postJson(BASE_URL + "/api/cloudsearch/pc/", HttpUtil.formBody(params), headers(credential)).json();
-        if (root == null || !root.has("result")) {
-            return Collections.emptyList();
+        return parseSearchResponse(root);
+    }
+
+    static List<ProviderSearchResult> parseSearchResponse(JsonObject root) throws IOException {
+        if (root == null || !root.has("code")) {
+            throw new IOException("网易云音乐搜索响应不完整");
+        }
+        var code = root.get("code").getAsInt();
+        if (code != 200) {
+            var message = getString(root, "message");
+            if (message.isBlank()) message = getString(root, "msg");
+            throw new IOException("网易云音乐搜索失败（code=" + code + "）"
+                    + (message.isBlank() ? "" : "：" + message));
+        }
+        if (!root.has("result") || !root.get("result").isJsonObject()) {
+            throw new IOException("网易云音乐搜索响应缺少 result 字段");
         }
         var resultObj = root.getAsJsonObject("result");
-        if (!resultObj.has("songs")) {
+        if (!resultObj.has("songs") || resultObj.get("songs").isJsonNull()) {
             return Collections.emptyList();
         }
         var songs = resultObj.getAsJsonArray("songs");

@@ -3,6 +3,7 @@ package org.academy.internal.client.app.music.qq;
 import net.neoforged.fml.loading.FMLPaths;
 import org.academy.AcademyCraft;
 import org.academy.internal.client.app.music.decoder.AudioFormatDetector;
+import org.academy.internal.common.music.provider.MusicIoExecutor;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -73,7 +74,7 @@ public final class QqAudioCache {
                     deleteCorruptFiles(mid);
                     throw new RuntimeException(exception);
                 }
-            }, AcademyCraft.executorService).whenComplete((_, _) -> {
+            }, MusicIoExecutor.executor()).whenComplete((_, _) -> {
                 synchronized (LOCK) {
                     IN_FLIGHT.remove(mid);
                 }

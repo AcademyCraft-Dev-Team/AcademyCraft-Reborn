@@ -31,8 +31,11 @@ import org.academy.internal.client.app.music.backend.AlbumArtworkCache
 import org.academy.internal.client.app.music.backend.MusicPlayerBackend
 import org.academy.internal.client.app.music.backend.OnlineMusicManager
 import org.academy.internal.client.app.music.common.PlaybackMode
+import org.academy.internal.client.app.music.common.PlaybackController
+import org.academy.internal.common.music.PlaybackTimeline
 import org.academy.internal.client.app.music.data.MusicInfo
 import org.academy.internal.client.app.music.session.JukeboxSessionController
+import org.academy.internal.client.app.music.session.MusicPlaybackSession
 import org.academy.internal.client.app.music.session.RoomSessionController
 import org.academy.internal.client.app.music.session.SharedAccountClient
 import org.academy.internal.common.music.SharedTrackEntry
@@ -86,28 +89,6 @@ object MusicApp : App {
         private var sharedAccountHint = ""
         private var pendingRoomEntry: SharedTrackEntry? = null
         private val viewRevisionState = UiState(0)
-        private val vinyl = createVinyl()
-        private var lastVinylArtwork: Identifier? = null
-        private val playPauseIcon: ImageWidget = ImageWidget().apply {
-            bindState(MusicPlayerBackend.getInstance().uiState) { setTexture(getPlayPauseIcon()) }
-        }
-        private val playbackModeIcon: ImageWidget = ImageWidget().apply {
-            bindState(MusicPlayerBackend.getInstance().uiState) { setTexture(getPlaybackModeIcon()) }
-        }
-        private val rot: ObjectAnimator = ObjectAnimator
-            .ofFloat(
-                { vinyl.rotation },
-                { rotation ->
-                    vinyl.rotation = rotation
-                },
-                360f
-            )
-            .setDuration(5000)
-            .setInterpolator(EasingFunctions.LINEAR)
-            .apply {
-                repeatMode = ValueAnimator.RESTART
-                repeatCount = ValueAnimator.INFINITE
-            }
 
         private lateinit var mainContainer: WidgetContainer
 
@@ -197,6 +178,8 @@ object MusicApp : App {
                         widthMode(SizeMode.MATCH_PARENT)
                     }
 
+                    add("status", createStatusLine())
+
                     mainContainer = frame {
                         weight(1f)
                         widthMode(SizeMode.MATCH_PARENT)
@@ -262,14 +245,12 @@ object MusicApp : App {
                 weight(1f)
                 heightMode(SizeMode.MATCH_PARENT)
 
-                add("vinyl", vinyl) {
+                add("vinyl", createVinyl()) {
                     sampler(FilterMode.NEAREST, false)
                     size(88f, 88f)
                     margin(0f, 0f, 0f, 32f)
                     gravity(Gravity.CENTER)
                 }
-                updateVinylIcon()
-                updateRot()
                 column("info_area") {
                     gravity(Gravity.CENTER_BOTTOM)
                     size(228f, 56f)
@@ -291,11 +272,15 @@ object MusicApp : App {
                             gravity(Gravity.CENTER)
                             this.gravity = Gravity.CENTER
                         }
-                        bindState(MusicPlayerBackend.getInstance().uiState) {
+                        val updateMetadata: Widget.(Int) -> Unit = {
                             val mi = MusicPlayerBackend.getInstance().currentMusicInfo
-                            titleText.text = mi?.name ?: ""
-                            artistText.text = mi?.subtitle ?: ""
+                            val shared = sharedTimeline()?.entry()
+                            titleText.text = shared?.title() ?: mi?.name ?: ""
+                            artistText.text = shared?.artist() ?: mi?.subtitle ?: ""
                         }
+                        bindState(MusicPlayerBackend.getInstance().uiState, updateMetadata)
+                        bindState(RoomSessionController.roomStateUi, updateMetadata)
+                        bindState(JukeboxSessionController.jukeboxStateUi, updateMetadata)
                     }) {
                         widthMode(SizeMode.MATCH_PARENT)
                         heightMode(SizeMode.WRAP_CONTENT)
@@ -306,7 +291,7 @@ object MusicApp : App {
                         spacing = 4f
                         add("current_time", TextWidget("00:00").apply {
                             setFrameUpdate {
-                                text = formatTime(MusicPlayerBackend.getInstance().currentTime)
+                                text = formatTime(playbackPosition())
                                 true
                             }
                         }) {
@@ -318,7 +303,7 @@ object MusicApp : App {
                         add("play_progress_bar", createPlayProgressBar())
                         add("music_duration", TextWidget("00:00").apply {
                             setFrameUpdate {
-                                text = formatTime(MusicPlayerBackend.getInstance().totalDuration)
+                                text = formatTime(playbackDuration())
                                 true
                             }
                         }) {
@@ -342,7 +327,11 @@ object MusicApp : App {
                                 size(16f, 16f)
                                 gravity(Gravity.CENTER_RIGHT)
                                 onClick { MusicPlayerBackend.getInstance().cyclePlaybackMode() }
-                                add("icon", playbackModeIcon) {
+                                add("icon", ImageWidget().apply {
+                                    bindState(MusicPlayerBackend.getInstance().uiState) {
+                                        setTexture(getPlaybackModeIcon())
+                                    }
+                                }) {
                                     sampler(FilterMode.LINEAR, false)
                                 }
                             }
@@ -350,7 +339,7 @@ object MusicApp : App {
                         button("previous") {
                             size(16f, 16f)
                             gravity(Gravity.CENTER)
-                            onClick { runLocalTransport { MusicPlayerBackend.getInstance().playPrevious() } }
+                            onClick { previousTrack() }
                             image(R.textures.gui.app.music.previous) {
                                 sampler(FilterMode.LINEAR, false)
                             }
@@ -358,15 +347,23 @@ object MusicApp : App {
                         button("play_pause") {
                             size(16f, 16f)
                             gravity(Gravity.CENTER)
-                            onClick { runLocalTransport { MusicPlayerBackend.getInstance().togglePlayPause() } }
-                            add("icon", playPauseIcon) {
+                            onClick { togglePlayback() }
+                            add("icon", ImageWidget().apply {
+                                val icon = this
+                                val updateIcon: Widget.(Int) -> Unit = {
+                                    icon.setTexture(getPlayPauseIcon())
+                                }
+                                bindState(MusicPlayerBackend.getInstance().uiState, updateIcon)
+                                bindState(RoomSessionController.roomStateUi, updateIcon)
+                                bindState(JukeboxSessionController.jukeboxStateUi, updateIcon)
+                            }) {
                                 sampler(FilterMode.LINEAR, false)
                             }
                         }
                         button("next") {
                             size(16f, 16f)
                             gravity(Gravity.CENTER)
-                            onClick { runLocalTransport { MusicPlayerBackend.getInstance().playNext() } }
+                            onClick { nextTrack() }
                             image(R.textures.gui.app.music.next) {
                                 sampler(FilterMode.LINEAR, false)
                             }
@@ -402,7 +399,6 @@ object MusicApp : App {
                     add("provider", createProviderPanel())
                     add("account", createAccountPanel())
                     add("shared_account", createSharedAccountPanel())
-                    add("status", createStatusLine())
                 })
             }
         }
@@ -679,50 +675,54 @@ object MusicApp : App {
                         height(10f)
                     }
                     OnlineMusicManager.searchResults.forEachIndexed { index, entry ->
-                        row("result_$index") {
-                            spacing = 2f
+                        val description = (if (entry.vip) "[VIP] " else "") + entry.title + " - " + entry.artist
+                        column("result_$index") {
+                            spacing = 1f
                             widthMode(SizeMode.MATCH_PARENT)
-                            height(24f)
-                            text(
-                                (if (entry.vip) "[VIP] " else "") + entry.title + " - " + entry.artist,
-                                "name"
-                            ) {
+                            height(36f)
+                            text(description, "name") {
                                 ellipsize = Ellipsize.MARQUEE
                                 marqueeFadeSize = 6f
-                                weight(1f)
-                                height(0f)
+                                tooltipText = description
+                                widthMode(SizeMode.MATCH_PARENT)
+                                height(12f)
                                 gravity(Gravity.CENTER_LEFT)
                                 this.gravity = Gravity.CENTER_LEFT
                             }
-                            add(
-                                "add", createActionButton(
-                                    R.textures.gui.icon.add,
-                                    L10n["app.academy.music_player.action.add"]
-                                ) {
-                                    OnlineMusicManager.add(entry)
-                                })
-                            add(
-                                "play", createActionButton(
-                                    R.textures.gui.app.music.play,
-                                    L10n["app.academy.music_player.action.play"]
-                                ) {
-                                    OnlineMusicManager.add(entry, true)
-                                })
-                            add(
-                                "room", createActionButton(
-                                    R.textures.gui.icon.icon_connected,
-                                    L10n["app.academy.music_player.action.add_to_room"]
-                                ) {
-                                    sendToRoomOrOpenView(entry.toSharedTrackEntry())
-                                })
-                            if (JukeboxSessionController.state?.enabled == true) {
+                            row("actions") {
+                                spacing = 2f
+                                widthMode(SizeMode.MATCH_PARENT)
+                                height(22f)
                                 add(
-                                    "request", createActionButton(
-                                        R.textures.gui.icon.arrow_foward,
-                                        L10n["app.academy.music_player.jukebox.action.request"]
+                                    "add", createActionButton(
+                                        R.textures.gui.icon.add,
+                                        L10n["app.academy.music_player.action.add"]
                                     ) {
-                                        JukeboxSessionController.requestTrack(entry.toSharedTrackEntry())
+                                        OnlineMusicManager.add(entry)
                                     })
+                                add(
+                                    "play", createActionButton(
+                                        R.textures.gui.app.music.play,
+                                        L10n["app.academy.music_player.action.play"]
+                                    ) {
+                                        OnlineMusicManager.add(entry, true)
+                                    })
+                                add(
+                                    "room", createActionButton(
+                                        R.textures.gui.icon.icon_connected,
+                                        L10n["app.academy.music_player.action.add_to_room"]
+                                    ) {
+                                        sendToRoomOrOpenView(entry.toSharedTrackEntry())
+                                    })
+                                if (JukeboxSessionController.state?.enabled == true) {
+                                    add(
+                                        "request", createActionButton(
+                                            R.textures.gui.icon.arrow_foward,
+                                            L10n["app.academy.music_player.jukebox.action.request"]
+                                        ) {
+                                            JukeboxSessionController.requestTrack(entry.toSharedTrackEntry())
+                                        })
+                                }
                             }
                         }
                     }
@@ -995,6 +995,21 @@ object MusicApp : App {
 
         fun createVinyl(): ImageWidget {
             return object : ImageWidget(R.textures.gui.app.music.now_playing) {
+                private var lastArtwork: Identifier? = null
+                private val rotationAnimator = ObjectAnimator
+                    .ofFloat({ rotation }, { rotation = it }, 360f)
+                    .setDuration(5000)
+                    .setInterpolator(EasingFunctions.LINEAR)
+                    .apply {
+                        repeatMode = ValueAnimator.RESTART
+                        repeatCount = ValueAnimator.INFINITE
+                    }
+
+                override fun onDetached() {
+                    rotationAnimator.cancel()
+                    super.onDetached()
+                }
+
                 override fun generateDrawCommand(
                     texture: GpuTextureView,
                     sampler: GpuSampler,
@@ -1023,9 +1038,19 @@ object MusicApp : App {
 
                 init {
                     setFrameUpdate {
-                        updateRot()
-                        updateVinylIcon()
-                        if (MusicPlayerBackend.getInstance().isPlaying) invalidate()
+                        val backend = MusicPlayerBackend.getInstance()
+                        if (backend.isPlaying) {
+                            if (!rotationAnimator.isRunning) rotationAnimator.start()
+                            else if (rotationAnimator.isPaused) rotationAnimator.resume()
+                            invalidate()
+                        } else if (rotationAnimator.isRunning) rotationAnimator.pause()
+                        val texture = backend.currentMusicInfo?.let { AlbumArtworkCache.textureFor(it) }
+                            ?: R.textures.gui.app.music.now_playing
+                        if (texture != lastArtwork) {
+                            lastArtwork = texture
+                            setTexture(texture)
+                            setSampler(FilterMode.LINEAR, false)
+                        }
                         true
                     }
                 }
@@ -1037,8 +1062,8 @@ object MusicApp : App {
                 init {
                     setFrameUpdate {
                         if (!isDragging) {
-                            val musicPlayerBackend = MusicPlayerBackend.getInstance()
-                            val progress = musicPlayerBackend.currentTime / musicPlayerBackend.totalDuration
+                            val duration = playbackDuration()
+                            val progress = if (duration > 0f) playbackPosition() / duration else 0f
                             setProgress(min + progress * (max - min))
                         }
                         true
@@ -1054,8 +1079,15 @@ object MusicApp : App {
                 override fun onStartTrackingTouch(seekBar: SeekBarWidget) {}
 
                 override fun onStopTrackingTouch(seekBar: SeekBarWidget) {
-                    val musicPlayerBackend = MusicPlayerBackend.getInstance()
-                    musicPlayerBackend.seek(progressBar.progress / progressBar.max)
+                    val fraction = ((progressBar.progress - progressBar.min) /
+                            (progressBar.max - progressBar.min)).coerceIn(0f, 1f)
+                    when {
+                        RoomSessionController.roomState != null ->
+                            RoomSessionController.seekTo(fraction * playbackDuration())
+                        isJukeboxPlayback() ->
+                            OnlineMusicManager.notifyStatus(L10n["app.academy.music_player.transport.shared_hint"])
+                        else -> runLocalControl { MusicPlayerBackend.getInstance().seek(fraction) }
+                    }
                 }
             })
             return progressBar
@@ -1125,11 +1157,9 @@ object MusicApp : App {
             }
         }
 
-        val isPlaying: Boolean
-            get() = MusicPlayerBackend.getInstance().isPlaying
-
         fun getPlayPauseIcon(): Identifier {
-            return if (isPlaying) R.textures.gui.app.music.pause
+            return if (sharedTimeline()?.playing() ?: MusicPlayerBackend.getInstance().isPlaying)
+                R.textures.gui.app.music.pause
             else R.textures.gui.app.music.play
         }
 
@@ -1139,36 +1169,6 @@ object MusicApp : App {
                 PlaybackMode.REPEAT_LIST -> R.textures.gui.app.music.cycle
                 PlaybackMode.REPEAT_ONE -> R.textures.gui.app.music.single_cycle
                 PlaybackMode.SHUFFLE -> R.textures.gui.app.music.random_play
-            }
-        }
-
-        fun updateRot() {
-            if (this.isPlaying) {
-                startRot()
-                return
-            }
-            pauseRot()
-        }
-
-        fun startRot() {
-            if (!rot.isRunning) rot.start()
-            else if (rot.isPaused) rot.resume()
-        }
-
-        fun pauseRot() {
-            if (rot.isRunning) rot.pause()
-        }
-
-        fun updateVinylIcon() {
-            val musicPlayerBackend = MusicPlayerBackend.getInstance()
-            val mediaInfo = musicPlayerBackend.currentMusicInfo
-            if (mediaInfo != null) {
-                val texture = AlbumArtworkCache.textureFor(mediaInfo)
-                if (texture != lastVinylArtwork) {
-                    lastVinylArtwork = texture
-                    vinyl.setTexture(texture)
-                    vinyl.setSampler(FilterMode.LINEAR, false)
-                }
             }
         }
 
@@ -2119,25 +2119,67 @@ object MusicApp : App {
         }
 
         private fun runLocalTransport(action: () -> Unit) {
-            if (RoomSessionController.roomState?.timeline != null || JukeboxSessionController.isActivelyPlaying()) {
-                OnlineMusicManager.notifyStatus(L10n["app.academy.music_player.transport.shared_hint"])
-                return
-            }
+            MusicPlaybackSession.startLocalPlayback()
             action()
         }
 
-        private fun previewTrack(entry: SharedTrackEntry) {
-            if (JukeboxSessionController.isActivelyPlaying()) {
-                OnlineMusicManager.notifyStatus(
-                    L10n["app.academy.music_player.jukebox.preview_blocked"]
-                )
-                return
+        private fun runLocalControl(action: () -> Unit) {
+            MusicPlaybackSession.cancelPendingLocalPlayback()
+            action()
+        }
+
+        private fun isJukeboxPlayback(): Boolean = RoomSessionController.roomState == null &&
+                JukeboxSessionController.subscribed && JukeboxSessionController.state?.enabled == true &&
+                JukeboxSessionController.state?.timeline != null &&
+                MusicPlayerBackend.getInstance().playbackController == PlaybackController.SHARED
+
+        private fun sharedTimeline(): PlaybackTimeline? = when {
+            RoomSessionController.roomState != null -> RoomSessionController.roomState?.timeline
+            isJukeboxPlayback() -> JukeboxSessionController.state?.timeline
+            else -> null
+        }
+
+        private fun playbackPosition(): Float = when {
+            RoomSessionController.roomState?.timeline != null -> RoomSessionController.expectedPositionSeconds()
+            isJukeboxPlayback() -> JukeboxSessionController.expectedPositionSeconds()
+            else -> MusicPlayerBackend.getInstance().currentTime
+        }
+
+        private fun playbackDuration(): Float = sharedTimeline()?.entry()?.durationSeconds()?.toFloat()
+            ?.takeIf { it > 0f } ?: MusicPlayerBackend.getInstance().totalDuration
+
+        private fun previousTrack() {
+            when {
+                RoomSessionController.roomState != null -> RoomSessionController.previousTrack()
+                isJukeboxPlayback() ->
+                    OnlineMusicManager.notifyStatus(L10n["app.academy.music_player.transport.shared_hint"])
+                else -> runLocalControl { MusicPlayerBackend.getInstance().playPrevious() }
             }
+        }
+
+        private fun togglePlayback() {
+            when {
+                RoomSessionController.roomState != null -> when {
+                    RoomSessionController.roomState?.timeline == null -> RoomSessionController.nextTrack()
+                    RoomSessionController.expectedPlaying() -> RoomSessionController.pausePlayback()
+                    else -> RoomSessionController.resumePlayback()
+                }
+                isJukeboxPlayback() -> JukeboxSessionController.setSubscribed(false)
+                else -> runLocalControl { MusicPlayerBackend.getInstance().togglePlayPause() }
+            }
+        }
+
+        private fun nextTrack() {
+            when {
+                RoomSessionController.roomState != null -> RoomSessionController.nextTrack()
+                isJukeboxPlayback() -> JukeboxSessionController.voteSkip()
+                else -> runLocalControl { MusicPlayerBackend.getInstance().playNext() }
+            }
+        }
+
+        private fun previewTrack(entry: SharedTrackEntry) {
             val info = OnlineMusicManager.toMusicInfo(entry) ?: return
-            MusicPlayerBackend.getInstance().setPlaybackController(
-                org.academy.internal.client.app.music.common.PlaybackController.LOCAL
-            )
-            MusicPlayerBackend.getInstance().addOnlineTrack(info, true)
+            runLocalTransport { MusicPlayerBackend.getInstance().addOnlineTrack(info, true) }
         }
 
         private fun buildJukeboxNowPlaying(state: JukeboxSessionController.JukeboxState): LinearLayoutWidget {

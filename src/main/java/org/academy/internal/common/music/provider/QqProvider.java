@@ -71,24 +71,32 @@ public final class QqProvider implements MusicProviderApi {
         request.add("req", req);
 
         var root = HttpUtil.postJson(MUSICU_URL, request.toString(), headers(credential)).json();
+        return parseSearchResponse(root);
+    }
+
+    static List<ProviderSearchResult> parseSearchResponse(JsonObject root) throws IOException {
         var data = requireReqData(root, "req");
+        if (getInt(data, "code", 0) == CODE_NO_PERMISSION) {
+            throw new IOException("QQ 音乐搜索无权限，请重新登录后重试（code=" + CODE_NO_PERMISSION + "）");
+        }
         if (data == null
                 || !data.has("body")
                 || !data.getAsJsonObject("body").has("song")
                 || !data.getAsJsonObject("body").getAsJsonObject("song").has("list")) {
-            return Collections.emptyList();
+            throw new IOException("QQ 音乐搜索响应缺少歌曲列表");
         }
         var list = data.getAsJsonObject("body").getAsJsonObject("song").getAsJsonArray("list");
         List<ProviderSearchResult> results = new ArrayList<>();
         for (var element : list) {
             var song = element.getAsJsonObject();
+            var albumMid = song.has("album") ? getString(song.getAsJsonObject("album"), "mid") : "";
             results.add(new ProviderSearchResult(
                     getString(song, "mid"),
                     getString(song, "name"),
                     joinSingers(song),
-                    0,
+                    getInt(song, "interval", 0),
                     isVipSong(song),
-                    ""
+                    albumMid.isBlank() ? "" : "https://y.qq.com/music/photo_new/T002R300x300M000" + albumMid + ".jpg"
             ));
         }
         return results;
@@ -280,7 +288,7 @@ public final class QqProvider implements MusicProviderApi {
         return data;
     }
 
-    private JsonObject requireReqData(JsonObject root, String moduleKey) throws IOException {
+    private static JsonObject requireReqData(JsonObject root, String moduleKey) throws IOException {
         if (root == null) {
             throw new IOException("QQ 音乐接口响应为空");
         }
@@ -295,7 +303,7 @@ public final class QqProvider implements MusicProviderApi {
         var moduleCode = getInt(module, "code", 0);
         if (moduleCode != 0) {
             if (moduleCode == 2001) {
-                throw new IOException("QQ 音乐请求过于频繁，请稍后重试");
+                throw new IOException("QQ 音乐请求被拒绝（code=2001），请稍后重试或登录后再试");
             }
             if (moduleCode == CODE_NO_PERMISSION) {
                 var permissionData = new JsonObject();

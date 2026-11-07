@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import net.neoforged.fml.loading.FMLPaths;
 import org.academy.AcademyCraft;
+import org.jspecify.annotations.Nullable;
 
 import java.io.Reader;
 import java.io.Writer;
@@ -16,7 +17,7 @@ public final class NeteaseCredentialManager {
             .resolve("config").resolve("academy").resolve("music").resolve("netease_credential.json");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
-    private static NeteaseCredential credential;
+    private static volatile @Nullable NeteaseCredential credential;
     private static String cookieHeader = "";
 
     private NeteaseCredentialManager() {
@@ -59,12 +60,13 @@ public final class NeteaseCredentialManager {
         }
     }
 
-    public static NeteaseCredential getCredential() {
+    public static @Nullable NeteaseCredential getCredential() {
         return credential;
     }
 
     public static boolean hasValidCredential() {
-        return credential != null && credential.isValid();
+        var current = credential;
+        return current != null && current.isValid();
     }
 
     public static String getEffectiveCookie() {
