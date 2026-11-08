@@ -27,32 +27,68 @@ public final class VitalSuppressionRuntime {
     private static final Map<LivingEntity, VitalSuppressionState> STATES = new IdentityHashMap<>();
     private static final ThreadLocal<IdentityHashMap<LivingEntity, Integer>> RAW_READS = new ThreadLocal<>();
     private static final ThreadLocal<IdentityHashMap<LivingEntity, Submission>> SUBMISSIONS = new ThreadLocal<>();
+    private static final ThreadLocal<IdentityHashMap<LivingEntity, Integer>> RECONCILING = new ThreadLocal<>();
 
     private VitalSuppressionRuntime() {}
 
     public static VitalSuppressionLease acquire(LivingEntity subject, Identifier source, int durationTicks) {
+        return acquireCommitted(subject, source, durationTicks, TrueHealthOffsetRuntime.effectiveHealth(subject));
+    }
+
+    public static VitalSuppressionLease acquireCommitted(LivingEntity subject, Identifier source,
+                                                         int durationTicks, float committedHealth) {
+        return acquire(subject, source, durationTicks, committedHealth, false);
+    }
+
+    public static VitalSuppressionLease acquireExpected(LivingEntity subject, Identifier source,
+                                                        int durationTicks, float remainingHealth) {
+        return acquire(subject, source, durationTicks, remainingHealth, true);
+    }
+
+    private static VitalSuppressionLease acquire(LivingEntity subject, Identifier source,
+                                                 int durationTicks, float committedHealth, boolean forced) {
         requireServer(subject);
         Objects.requireNonNull(source);
         requireDuration(durationTicks);
-        float health = TrueHealthOffsetRuntime.effectiveHealth(subject);
-        if (!Float.isFinite(health) || health < 0) throw new IllegalArgumentException("Invalid committed health");
+        if (!Float.isFinite(committedHealth) || committedHealth < 0) {
+            throw new IllegalArgumentException("Invalid committed health");
+        }
+        float current = TrueHealthOffsetRuntime.effectiveHealth(subject);
+        float health = Float.isFinite(current) ? Math.min(Math.max(0, current), committedHealth) : committedHealth;
         VitalSuppressionState state;
         synchronized (STATES) {
             state = STATES.computeIfAbsent(subject, ignored -> new VitalSuppressionState());
         }
         long token = state.acquire(source, health, now(subject), durationTicks);
-        float physical = EntityControlApi.getAuthoritativeHealth(subject);
-        if (Float.isFinite(physical) && physical > health + 0.05f) {
-            boolean settled = HealthLossGuards.maintenance(subject,
-                    () -> EntityControlApi.forceSetTrueHealth(subject, health));
-            float observed = EntityControlApi.getAuthoritativeHealth(subject);
-            if (!settled || !Float.isFinite(observed) || observed > health + 0.05f) {
+        if (!reconciled(subject, health)) {
+            var scopes = RECONCILING.get();
+            if (scopes == null) { scopes = new IdentityHashMap<>(); RECONCILING.set(scopes); }
+            scopes.merge(subject, 1, Integer::sum);
+            try { HealthLossGuards.maintenance(subject, () -> EntityControlApi.forceSetTrueHealth(subject, health)); }
+            finally {
+                int remaining = scopes.get(subject) - 1;
+                if (remaining == 0) scopes.remove(subject); else scopes.put(subject, remaining);
+                if (scopes.isEmpty()) RECONCILING.remove();
+            }
+            if (!forced && !reconciled(subject, health)) {
                 state.release(source, token);
                 AcademyCraft.LOGGER.warn("Vital suppression could not reconcile health storage for {}",
                         subject.getUUID());
             }
         }
         return new Lease(new WeakReference<>(subject), source, token, state);
+    }
+
+    private static boolean reconciled(LivingEntity subject, float health) {
+        float physical = EntityControlApi.getAuthoritativeHealth(subject);
+        if (Float.isFinite(physical) && physical >= 0 && physical <= health + 0.05f) return true;
+        // A Mixin may replace getHealth with a constant. Accept its projection only when both
+        // actual vanilla storage and the direct reader agree; a no-op setter is insufficient.
+        if (!EntityControlApi.describeTrueHealthLocator(subject).equals("vanilla")) return false;
+        float stored = subject.getEntityData().get(org.academy.mixin.common.LivingHealthDataAccessor.academy$healthAccessor());
+        if (!Float.isFinite(stored) || stored < 0 || stored > health + 0.05f) return false;
+        float visible = subject.getHealth();
+        return Float.isFinite(visible) && visible >= 0 && visible <= health + 0.05f;
     }
 
     public static float projectedHealth(LivingEntity subject, float observed) {
@@ -137,6 +173,10 @@ public final class VitalSuppressionRuntime {
         if (pending != null && pending.containsKey(subject)) {
             pending.get(subject).health = Math.min(pending.get(subject).health, health);
             return;
+        }
+        var reconciling = RECONCILING.get();
+        if (reconciling == null || !reconciling.containsKey(subject)) {
+            org.academy.api.server.damage.HealthDamageObservations.recordCommittedHealth(subject, health);
         }
         var state = state(subject);
         if (state != null) state.committed(health, now(subject));

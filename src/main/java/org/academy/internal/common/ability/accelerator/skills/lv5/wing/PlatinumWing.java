@@ -188,11 +188,12 @@ public final class PlatinumWing extends Skill {
             var player = packet.getPacketListener().getPlayer();
             var skill = Skills.PLATINUM_WING.get();
             if (!skill.isEnabled(player)) {
+                if (!skill.enableReplacingMaintenance(player, List.of(
+                        Skills.STORM_WING.get(), Skills.BLACK_WING.get(), Skills.WHITE_WING.get()))) return;
                 StormWing.Server.forceDeactivate(player);
                 BlackWing.Server.forceDeactivate(player);
                 WhiteWing.Server.forceDeactivate(player);
-            }
-            skill.toggle(player);
+            } else skill.toggle(player);
             WingFlightSupport.sync(player, AttachmentTypes.ACTIVATED_PLATINUM_WING.get(),
                     skill.isEnabled(player));
         }

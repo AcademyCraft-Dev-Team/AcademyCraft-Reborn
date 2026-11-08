@@ -18,6 +18,9 @@ public final class AcceleratorProgramNodeIds {
     public static final Identifier KINETIC_SHOCKWAVE = id("action/kinetic_shockwave");
     public static final Identifier REDIRECT_PROJECTILE = id("action/redirect_projectile");
     public static final Identifier SEPARATE_ENTITY = id("action/separate_entity");
+    public static final Identifier WING_SWEEP = id("action/wing_sweep");
+    public static final Identifier WING_DASH = id("action/wing_dash");
+    public static final Identifier GUARD_ENTITY = id("action/guard_entity");
     public static final Identifier DISPLACE_ENTITY = id("action/displace_entity");
     public static final Identifier DISPLACE_BLOCK = id("action/displace_block");
     public static final Identifier STRUCTURE_EXTRACT = id("action/structure/extract");

@@ -38,6 +38,18 @@ public interface AcceleratorProgramRuntime extends ProgramTargetResolver,
         throw new UnsupportedOperationException("Entity separation is unavailable in this runtime");
     }
 
+    default ProgramActionTransaction.ProgramAction wingSweep() {
+        throw new UnsupportedOperationException("White-wing sweep is unavailable in this runtime");
+    }
+
+    default ProgramActionTransaction.ProgramAction wingDash() {
+        throw new UnsupportedOperationException("White-wing dash is unavailable in this runtime");
+    }
+
+    default ProgramActionTransaction.ProgramAction guardEntity(Object entity) {
+        throw new UnsupportedOperationException("White-wing guard is unavailable in this runtime");
+    }
+
     ProgramActionTransaction.ProgramAction applyVector(
             Object entity,
             ProgramDirection direction,

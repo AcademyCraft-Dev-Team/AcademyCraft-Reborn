@@ -1,0 +1,9 @@
+allprojects {
+    afterEvaluate {
+        neoForge.runs.named('clientDev') {
+            gameDirectory.set(file('run/wing-animation-client-smoke'))
+            systemProperty 'academy.wingAnimationSmoke', 'true'
+            programArguments.addAll('--width', '1280', '--height', '720')
+        }
+    }
+}

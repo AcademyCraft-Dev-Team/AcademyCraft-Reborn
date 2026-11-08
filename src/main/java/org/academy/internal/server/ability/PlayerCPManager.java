@@ -21,6 +21,7 @@ import org.academy.api.common.ability.pakcet.SyncAbilityDataPacket;
 import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.registries.Registries;
 import org.academy.api.server.ability.SkillTuning;
+import org.academy.api.server.ability.AbilityResourceAccount;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.world.level.block.AbilityDeveloperSleep;
@@ -146,6 +147,13 @@ public class PlayerCPManager implements AbilitySubsystem {
         if (required <= released) return true;
         var additionalRequired = required - released;
         return Float.isFinite(additionalRequired) && available >= additionalRequired;
+    }
+
+    static boolean isMaintenanceExchangeAffordable(float available, float released, float required) {
+        if (!isAtomicReplacementAffordable(available, released, required)) return false;
+        var credited = available + released;
+        return required == 0 ? Float.isFinite(credited) && credited >= 0
+                : Skill.hasSufficientCpToEnable(credited, required, 1);
     }
 
     private static int getSkillLevel(
@@ -442,6 +450,81 @@ public class PlayerCPManager implements AbilitySubsystem {
         return tryOccupation(uuid, amount, skill, iterationTicks, isPermanent, null, Skill.NO_STACK_LIMIT);
     }
 
+    /** Final-cost CP account with occupation-specific rollback for synchronous effect submissions. */
+    public AbilityResourceAccount resourceAccount(ServerPlayer player, Skill skill) {
+        var uuid = player.getUUID();
+        return new AbilityResourceAccount() {
+            @Override public double current() {
+                return player.isAlive() && !player.hasDisconnected() ? getAvailableCP(uuid) : 0;
+            }
+            @Override public double capacity() { return getMaxCP(uuid); }
+            @Override public boolean tryConsume(double amount) {
+                var payment = debit(amount);
+                if (payment == null) return false;
+                payment.commit();
+                return true;
+            }
+            @Override public Debit debit(double amount) {
+                if (!player.level().getServer().isSameThread()) throw new IllegalStateException("CP requires the server thread");
+                if (!Double.isFinite(amount) || amount < 0 || amount > current() || amount > Float.MAX_VALUE) return null;
+                var data = playerDataManager.getData(uuid);
+                if (data == null || data.getCpData().getStatus() == AbilityData.Status.OVERLOAD) return null;
+                var occupations = data.getMutableCpOccupations();
+                var level = getSkillLevel(data, skill);
+                var limit = getMaxStacks(uuid, skill, level);
+                if (limit != Skill.NO_STACK_LIMIT && countTimedStacks(occupations, skill.getKeyString()) >= limit) return null;
+                var cp = data.getCpData();
+                var occupation = new AbilityData.CpOccupationData((float) amount,
+                        Math.max(1, skill.getIterationTicks(player)), skill.getKeyString(), false);
+                occupations.add(occupation);
+                cp.setAvailableCP(cp.getAvailableCP() - occupation.getAmount(), getMaxCP(uuid));
+                data.markDirty();
+                return new Debit() {
+                    private boolean completed;
+                    @Override public double amount() { return occupation.getAmount(); }
+                    @Override public void commit() {
+                        if (completed) return;
+                        completed = true;
+                        enterOverloadIfDepleted(uuid, cp);
+                        syncManager.schedulePlayerSync(uuid, SyncTypes.CP_DATA);
+                    }
+                    @Override public void rollback() {
+                        if (completed) return;
+                        completed = true;
+                        if (occupations.remove(occupation)) {
+                            cp.setAvailableCP(cp.getAvailableCP() + occupation.getAmount(), getMaxCP(uuid));
+                            data.markDirty();
+                            syncManager.schedulePlayerSync(uuid, SyncTypes.CP_DATA);
+                        }
+                    }
+                };
+            }
+            @Override public double recover(double amount) {
+                if (!Double.isFinite(amount) || amount <= 0) return 0;
+                var data = playerDataManager.getData(uuid);
+                if (data == null) return 0;
+                var occupations = data.getMutableCpOccupations();
+                double remaining = amount;
+                for (int index = occupations.size() - 1; index >= 0 && remaining > 0; index--) {
+                    var occupation = occupations.get(index);
+                    if (occupation.isPermanent() || !skill.getKeyString().equals(occupation.getSkillId())) continue;
+                    var released = Math.min(remaining, occupation.getAmount());
+                    remaining -= released;
+                    if (released >= occupation.getAmount()) occupations.remove(index);
+                    else occupation.setAmount((float) (occupation.getAmount() - released));
+                }
+                var recovered = amount - remaining;
+                if (recovered > 0) {
+                    var cp = data.getCpData();
+                    cp.setAvailableCP((float) (cp.getAvailableCP() + recovered), getMaxCP(uuid));
+                    data.markDirty();
+                    syncManager.schedulePlayerSync(uuid, SyncTypes.CP_DATA);
+                }
+                return recovered;
+            }
+        };
+    }
+
     public boolean tryOccupation(UUID uuid, float amount, Skill skill, int iterationTicks,
                                  boolean isPermanent, String stackGroup, int stackLimit) {
         return tryOccupationAndConsumeMP(
@@ -617,6 +700,50 @@ public class PlayerCPManager implements AbilitySubsystem {
         return true;
     }
 
+    public interface MaintenanceExchange extends AutoCloseable {
+        void commit();
+        @Override void close();
+    }
+
+    /** Provisional, source-exact maintenance exchange. Complete it within the same server-thread call. */
+    public @Nullable MaintenanceExchange exchangeMaintenance(UUID uuid, Map<Skill, Float> actualAmounts) {
+        var plan = createAtomicOccupationPlan(uuid, actualAmounts, null, 0, 0, false);
+        if (plan == null) return null;
+        var data = plan.playerData();
+        var cp = data.getCpData();
+        var occupations = data.getMutableCpOccupations();
+        var previous = occupations.stream().filter(occupation -> occupation.isPermanent()
+                && plan.replacementIds().contains(occupation.getSkillId())).toList();
+        var added = new ArrayList<AbilityData.CpOccupationData>();
+        for (var entry : plan.permanentAmounts().entrySet()) {
+            if (entry.getValue() > 0) added.add(new AbilityData.CpOccupationData(
+                    entry.getValue(), 0, entry.getKey().getKeyString(), true));
+        }
+        occupations.removeAll(previous);
+        occupations.addAll(added);
+        cp.setAvailableCP(plan.availableAfterRelease() - plan.totalRequired(), getMaxCP(uuid));
+        return new MaintenanceExchange() {
+            private boolean completed;
+            @Override public void commit() {
+                if (completed) return;
+                completed = true;
+                data.markDirty();
+                syncManager.schedulePlayerSync(uuid, SyncTypes.CP_DATA);
+            }
+            @Override public void close() {
+                if (completed) return;
+                completed = true;
+                occupations.removeAll(added);
+                occupations.addAll(previous);
+                float restored = 0;
+                for (var occupation : previous) restored += occupation.getAmount();
+                cp.setAvailableCP(cp.getAvailableCP() + plan.totalRequired() - restored, getMaxCP(uuid));
+                data.markDirty();
+                syncManager.schedulePlayerSync(uuid, SyncTypes.CP_DATA);
+            }
+        };
+    }
+
     public boolean canReplacePermanentOccupationsAndTryOccupation(
             UUID uuid,
             Map<Skill, Float> permanentAmounts,
@@ -751,12 +878,19 @@ public class PlayerCPManager implements AbilitySubsystem {
             float timedAmount,
             int iterationTicks
     ) {
+        return createAtomicOccupationPlan(uuid, permanentAmounts, timedSkill, timedAmount, iterationTicks, true);
+    }
+
+    private AtomicOccupationPlan createAtomicOccupationPlan(
+            UUID uuid, Map<Skill, Float> permanentAmounts, Skill timedSkill,
+            float timedAmount, int iterationTicks, boolean enterOverload
+    ) {
         var playerData = playerDataManager.getData(uuid);
         if (playerData == null || permanentAmounts == null) return null;
 
         var cpData = playerData.getCpData();
         if (cpData.getStatus() == AbilityData.Status.OVERLOAD) return null;
-        if (enterOverloadIfDepleted(uuid, cpData)) return null;
+        if (enterOverload && enterOverloadIfDepleted(uuid, cpData)) return null;
         if (!Float.isFinite(timedAmount) || timedAmount < 0) return null;
         if (timedAmount > 0 && timedSkill == null) return null;
 
@@ -794,8 +928,10 @@ public class PlayerCPManager implements AbilitySubsystem {
             }
         }
         var totalRequired = replacementTotal + timedAmount;
-        if (!Float.isFinite(totalRequired)
-                || !isAtomicReplacementAffordable(cpData.getAvailableCP(), released, totalRequired)) {
+        var affordable = enterOverload
+                ? isAtomicReplacementAffordable(cpData.getAvailableCP(), released, totalRequired)
+                : isMaintenanceExchangeAffordable(cpData.getAvailableCP(), released, totalRequired);
+        if (!Float.isFinite(totalRequired) || !affordable) {
             return null;
         }
         var effectiveIterationTicks = timedAmount <= 0

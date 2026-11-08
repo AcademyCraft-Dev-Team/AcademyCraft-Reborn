@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.world.entity.HumanoidArm;
+import org.academy.api.client.render.vfxgraph.shape.HumanoidSurfacePose;
 import org.joml.Matrix4f;
 
 import java.util.HashMap;
@@ -28,6 +29,18 @@ public final class WingAvatarRegistry {
 
     public static Map<Integer, Matrix4f> entries() {
         return Map.copyOf(ROOTS);
+    }
+
+    /** Attach wings to the animated torso, including the Gecko feet-pivot root. */
+    public static Map<Integer, Matrix4f> bodyEntries() {
+        var result = new HashMap<Integer, Matrix4f>();
+        ROOTS.forEach((entityId, rendererRoot) -> {
+            var body = HumanoidSurfacePose.get(entityId);
+            var transform = new Matrix4f(rendererRoot);
+            if (body != null) transform.mul(body[HumanoidSurfacePose.BODY]);
+            result.put(entityId, transform);
+        });
+        return result;
     }
 
     public static void captureHands(AvatarRenderState state, PlayerModel model) {

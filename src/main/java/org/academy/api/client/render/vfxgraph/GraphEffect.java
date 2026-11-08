@@ -11,6 +11,7 @@ import org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistry;
 import org.academy.api.client.render.vfxgraph.nodes.VfxNodeRegistry;
 import org.academy.api.client.render.vfxgraph.operator.VfxOperatorRegistry;
 import org.academy.api.client.render.vfxgraph.render.GraphCamera;
+import org.academy.api.client.render.vfxgraph.render.CurveStripMesh;
 import org.academy.api.client.render.vfxgraph.render.RenderSpec;
 import org.academy.api.client.render.vfxgraph.render.VfxGraphRenderer;
 import org.academy.api.client.render.vfxgraph.render.WorldTransform;
@@ -19,6 +20,7 @@ import org.academy.api.client.render.vfxgraph.shape.SurfaceSampler;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceOcclusionSampler;
 import org.academy.api.client.render.vfxgraph.arc.EffectArcSource;
 import org.academy.api.client.render.vfxgraph.sim.ParticleBuffer;
+import org.academy.api.client.render.vfxgraph.sim.CurveStripBuffer;
 import org.academy.api.client.render.vfxgraph.sim.VfxSimulator;
 import org.academy.api.client.render.vfxgraph.sim.VfxSystemSimulator;
 import org.jspecify.annotations.Nullable;
@@ -193,6 +195,34 @@ public final class GraphEffect {
         return systemSimulator != null ? systemSimulator.arcBuffer() : null;
     }
 
+    public @Nullable CurveStripBuffer stripBuffer() {
+        return systemSimulator == null ? null : systemSimulator.stripBuffer();
+    }
+
+    public void setCurveStripPointBudget(int maximum) {
+        if (systemSimulator != null) systemSimulator.stripBuffer().setPointBudget(maximum);
+    }
+
+    public float curveStripRadius() {
+        if (systemSimulator == null) return 0;
+        float widthScale = 1;
+        for (var spec : specs) if (spec.geometry() == RenderSpec.Geometry.CURVE_STRIP)
+            widthScale = Math.max(widthScale, spec.curveStrip().widthScale());
+        return systemSimulator.stripBuffer().radius(widthScale);
+    }
+
+    /** Exact submitted vertices across every main output and the additional GLOW bloom outputs. */
+    public long curveStripFrameVertexCount() {
+        var strips = stripBuffer();
+        if (strips == null) return 0;
+        long vertices = 0;
+        for (var spec : specs) {
+            if (spec.geometry() != RenderSpec.Geometry.CURVE_STRIP) continue;
+            vertices += CurveStripMesh.vertexCount(strips, spec) * (spec.feedsBloom() ? 2L : 1L);
+        }
+        return vertices;
+    }
+
     /**
      * 自持渲染（编辑器路径：私有渲染器 + 恒等变换 + 清屏）。
      */
@@ -227,6 +257,7 @@ public final class GraphEffect {
         }
         var buffer = systemSimulator != null ? systemSimulator.buffer() : Objects.requireNonNull(simulator).buffer();
         renderer.setArcBuffer(arcBuffer());
+        renderer.setCurveStripBuffer(stripBuffer());
         renderer.render(target, depth, buffer, camera, clear, specs, transform, bloomPass);
     }
 

@@ -23,6 +23,7 @@ public abstract class MixinCommonHooksDamageComposition {
 
     @WrapMethod(method = "onLivingDamagePost")
     private static void academy$completed(LivingEntity entity, DamageContainer container, Operation<Void> original) {
+        org.academy.api.server.damage.HealthDamageObservations.commitIntendedDamage(entity, container.getSource());
         org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime.afterOrdinaryDamage(entity);
         PainSuppression.Server.afterDamage(entity, container);
         CategoryDamageRuntime.completed(entity, container);
@@ -37,8 +38,11 @@ public abstract class MixinCommonHooksDamageComposition {
             // reduction without consuming or temporarily clearing the target's yellow hearts.
             container.addModifier(DamageContainer.Reduction.ABSORPTION, (hit, reduction) -> 0.0f);
         }
+        float intended = container.getNewDamage();
         float damage = DamageTypes.isAcademyDamage(container.getSource()) || container.getSource() instanceof SkillDamageSource
                 ? AcademyDamageRules.pre(entity, container) : original.call(entity, container);
+        org.academy.api.server.damage.HealthDamageObservations.resolveIntendedDamage(entity, container.getSource(),
+                damage > 0 ? damage : intended, DamageTypes.bypassesAbsorption(container.getSource()));
         if (entity instanceof org.academy.internal.common.world.entity.misaka.MisakaSisterEntity sister) {
             org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.maintain(sister);
         }

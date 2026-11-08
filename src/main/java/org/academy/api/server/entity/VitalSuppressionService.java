@@ -18,6 +18,22 @@ public final class VitalSuppressionService {
         return VitalSuppressionRuntime.acquire(subject, source, durationTicks);
     }
 
+    /**
+     * Acquires from an accepted, post-protection health receipt, including a constant getter.
+     * A declared damage amount is not a receipt. The lease remains inactive if real storage and
+     * the direct health reader cannot be reconciled to the accepted value.
+     */
+    public static VitalSuppressionLease acquireCommitted(LivingEntity subject, Identifier source,
+                                                         int durationTicks, float committedHealth) {
+        return VitalSuppressionRuntime.acquireCommitted(subject, source, durationTicks, committedHealth);
+    }
+
+    /** Forced ceiling from a damage intent. Getter projection remains even if physical setters refuse it. */
+    public static VitalSuppressionLease acquireExpected(LivingEntity subject, Identifier source,
+                                                        int durationTicks, float remainingHealth) {
+        return VitalSuppressionRuntime.acquireExpected(subject, source, durationTicks, remainingHealth);
+    }
+
     /** Returns NaN when no projection applies, including the subject's raw-read scope. */
     public static float projectedHealth(LivingEntity subject, float observed) {
         return VitalSuppressionRuntime.projectedHealth(subject, observed);

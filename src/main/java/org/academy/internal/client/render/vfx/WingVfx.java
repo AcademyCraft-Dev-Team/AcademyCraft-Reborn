@@ -270,6 +270,7 @@ public final class WingVfx implements Vfx {
     }
 
     public static void clearSweeps() {
+        WhiteWingVfxClient.clear();
         for (var timeline : SWEEP_ANIMATIONS.values()) timeline.clear();
         BLACK_TO_WHITE_TRANSITIONS.clear();
         BLACK_GRAPHS.values().forEach(ActiveEffect::stop);
@@ -288,8 +289,9 @@ public final class WingVfx implements Vfx {
         var minecraft = Minecraft.getInstance();
         var level = minecraft.level;
         if (level == null) return;
-        var roots = WingAvatarRegistry.entries();
+        var roots = WingAvatarRegistry.bodyEntries();
         sampleBlackGraphs(ctx, roots);
+        WhiteWingVfxClient.sample(ctx, roots);
         if (roots.isEmpty()) return;
 
         var partialTick = ctx.partialTick();
@@ -302,14 +304,12 @@ public final class WingVfx implements Vfx {
             if (!(entity instanceof Player player)) continue;
             var transition = transitionProjection(player.getId(), currentTick);
             for (var kind : WingKind.values()) {
-                if (kind == WingKind.BLACK) continue;
+                if (kind == WingKind.BLACK || kind == WingKind.WHITE) continue;
                 var active = isActive(player, kind);
                 if (!active && !isTransitionWing(kind, transition)) continue;
                 counts.merge(kind, countInstances(kind, player.getId(), currentTick, active), Integer::sum);
             }
-            if (transition != null && transition.ascension().visible()) {
-                ascensionInstances += 2 * RINGS_PER_TORNADO;
-            }
+            // White ascension is now graph-authored energy streams, not the legacy tornado mesh.
         }
         if (counts.isEmpty() && ascensionInstances == 0) return;
 
@@ -927,7 +927,7 @@ public final class WingVfx implements Vfx {
     ) {
         var submitted = false;
         for (var kind : WingKind.values()) {
-            if (kind == WingKind.STORM || kind == WingKind.BLACK) continue;
+            if (kind == WingKind.STORM || kind == WingKind.BLACK || kind == WingKind.WHITE) continue;
             if (!isActive(player, kind)) continue;
             submitted |= submitFirstPersonGeometry(
                     poseStack, collector, player, partialTick, kind, firstPersonRenderType(kind)

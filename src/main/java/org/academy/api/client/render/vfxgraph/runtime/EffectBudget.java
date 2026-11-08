@@ -7,6 +7,10 @@ import org.joml.Vector3f;
 /** Particle limits and conservative camera-relative visibility without per-effect matrix allocation. */
 public final class EffectBudget {
     private int maxParticlesPerEffect = 10000;
+    private int maxCurveStripPointsPerEffect = org.academy.api.client.render.vfxgraph.sim.CurveStripBuffer.MAX_POINTS;
+    private int maxCurveStripVerticesPerFrame = 120000;
+    private long curveStripVerticesReserved;
+    private long curveStripVerticesRejected;
     private float maxRenderDistance = 96f;
     private boolean frustumCullingEnabled = true;
     private float effectRadius = 8f;
@@ -17,6 +21,31 @@ public final class EffectBudget {
     private boolean prepared;
 
     public int maxParticlesPerEffect() { return maxParticlesPerEffect; }
+    public int maxCurveStripPointsPerEffect() { return maxCurveStripPointsPerEffect; }
+    public void setMaxCurveStripPointsPerEffect(int maximum) {
+        maxCurveStripPointsPerEffect = Math.clamp(maximum, 0,
+                org.academy.api.client.render.vfxgraph.sim.CurveStripBuffer.MAX_POINTS);
+    }
+    public int maxCurveStripVerticesPerFrame() { return maxCurveStripVerticesPerFrame; }
+    public void setMaxCurveStripVerticesPerFrame(int maximum) { maxCurveStripVerticesPerFrame = Math.max(0, maximum); }
+    public long curveStripVerticesReserved() { return curveStripVerticesReserved; }
+    public long curveStripVerticesRejected() { return curveStripVerticesRejected; }
+
+    /** Reset even during pause, because retained geometry is still submitted on every render frame. */
+    public void beginCurveStripFrame() {
+        curveStripVerticesReserved = 0;
+        curveStripVerticesRejected = 0;
+    }
+
+    public boolean tryReserveCurveStripVertices(long vertices) {
+        if (vertices < 0) throw new IllegalArgumentException("Negative curve-strip vertex count");
+        if (vertices > Math.max(0, (long) maxCurveStripVerticesPerFrame - curveStripVerticesReserved)) {
+            curveStripVerticesRejected += vertices;
+            return false;
+        }
+        curveStripVerticesReserved += vertices;
+        return true;
+    }
     public void setMaxParticlesPerEffect(int value) { maxParticlesPerEffect = Math.max(1, value); }
     public float maxRenderDistance() { return maxRenderDistance; }
     public void setMaxRenderDistance(float value) { maxRenderDistance = Math.max(0f, value); }

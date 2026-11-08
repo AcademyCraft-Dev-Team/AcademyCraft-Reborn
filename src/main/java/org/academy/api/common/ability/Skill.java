@@ -152,7 +152,7 @@ public abstract class Skill {
         return new WeakHashMap<>();
     }
 
-    static boolean hasSufficientCpToEnable(float availableCp, float maintenanceCost,
+    public static boolean hasSufficientCpToEnable(float availableCp, float maintenanceCost,
                                            float calculationIntensity) {
         if (!Float.isFinite(availableCp) || !Float.isFinite(maintenanceCost)
                 || !Float.isFinite(calculationIntensity)
@@ -434,6 +434,18 @@ public abstract class Skill {
                 system.releaseMaintenanceOccupation(uuid, getKeyString());
             }
         }
+    }
+
+    /**
+     * Enables this skill by exchanging the named skills' maintenance leases atomically.
+     * Successful callers must also stop those skills' actor-specific effects and attachments.
+     */
+    public final boolean enableReplacingMaintenance(ServerPlayer player, Collection<Skill> replacedSkills) {
+        if (replacedSkills == null || !isStateMutationCallerAllowed("enableReplacingMaintenance", getClass())) return false;
+        for (var replaced : replacedSkills) {
+            if (replaced == null || !isStateMutationCallerAllowed("enableReplacingMaintenance", replaced.getClass())) return false;
+        }
+        return AbilitySystemServer.getSystem(player).enableSkillReplacingMaintenance(player, this, replacedSkills);
     }
 
     public final boolean isEnabled(ServerPlayer player) {

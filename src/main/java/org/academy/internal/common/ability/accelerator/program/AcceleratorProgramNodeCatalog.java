@@ -65,6 +65,9 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
                         List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW))),
                 ProgramNodeRole.ACTION, ProgramNodePurity.ACTION,
                 capabilityScope(AcceleratorProgramCapabilities.SEPARATE_ENTITY)));
+        put(result, AcceleratorProgramNodeIds.WING_SWEEP, whiteWingActionType(false));
+        put(result, AcceleratorProgramNodeIds.WING_DASH, whiteWingActionType(false));
+        put(result, AcceleratorProgramNodeIds.GUARD_ENTITY, whiteWingActionType(true));
         put(result, AcceleratorProgramNodeIds.REDIRECT_PROJECTILE,
                 unitType(
                         actionSchema("projectile"),
@@ -147,6 +150,16 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
                 ),
                 List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW))
         );
+    }
+
+    private static ProgramNodeType<EmptyConfiguration> whiteWingActionType(boolean requiresEntity) {
+        var inputs = new java.util.ArrayList<ProgramPortDefinition>();
+        inputs.add(ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW));
+        if (requiresEntity) inputs.add(ProgramPortDefinition.requiredInput("entity", ProgramValueTypes.ENTITY_REFERENCE));
+        return unitType(new ProgramNodeSchema(inputs,
+                        List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW))),
+                ProgramNodeRole.ACTION, ProgramNodePurity.ACTION,
+                capabilityScope(AcceleratorProgramCapabilities.WHITE_WING));
     }
 
     private static ProgramNodeSchema observationInverseSchema() {

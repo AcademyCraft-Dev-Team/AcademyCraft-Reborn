@@ -19,7 +19,8 @@ public abstract class MixinPlayerDamageContext {
         PlayerAttributeRuntime.pushDamageContext(source);
         OutputControl.pushDamageContext(source);
         try {
-            original.call(level, source, amount);
+            org.academy.api.server.damage.HealthDamageObservations.observe(
+                    (Player) (Object) this, source, amount, () -> original.call(level, source, amount));
         } finally {
             OutputControl.popDamageContext();
             PlayerAttributeRuntime.popDamageContext();

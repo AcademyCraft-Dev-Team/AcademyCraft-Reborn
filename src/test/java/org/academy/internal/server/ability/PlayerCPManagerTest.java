@@ -34,6 +34,29 @@ class PlayerCPManagerTest {
     }
 
     @Test
+    void maintenanceExchangeReusesStoredCreditAndKeepsAUsableRemainder() {
+        assertTrue(PlayerCPManager.isMaintenanceExchangeAffordable(80, 60, 80));
+        assertTrue(PlayerCPManager.isMaintenanceExchangeAffordable(21, 60, 80));
+        assertFalse(PlayerCPManager.isMaintenanceExchangeAffordable(20, 60, 80));
+        assertFalse(PlayerCPManager.isMaintenanceExchangeAffordable(19, 60, 80));
+    }
+
+    @Test
+    void maintenanceExchangeUsesTheRecordedOldAmountAndFinalTunedNewAmount() {
+        assertTrue(PlayerCPManager.isMaintenanceExchangeAffordable(15, 60, 72));
+        assertFalse(PlayerCPManager.isMaintenanceExchangeAffordable(15, 40, 72));
+        assertTrue(PlayerCPManager.isMaintenanceExchangeAffordable(0, 60, 30));
+        assertTrue(PlayerCPManager.isMaintenanceExchangeAffordable(0, 0, 0));
+    }
+
+    @Test
+    void invalidExchangeQuotesCannotChangeTheLedger() {
+        assertFalse(PlayerCPManager.isMaintenanceExchangeAffordable(Float.NaN, 60, 80));
+        assertFalse(PlayerCPManager.isMaintenanceExchangeAffordable(80, -60, 80));
+        assertFalse(PlayerCPManager.isMaintenanceExchangeAffordable(80, 60, Float.POSITIVE_INFINITY));
+    }
+
+    @Test
     void atomicReplacementRejectsInvalidAmounts() {
         assertFalse(PlayerCPManager.isAtomicReplacementAffordable(Float.NaN, 0.0f, 0.0f));
         assertFalse(PlayerCPManager.isAtomicReplacementAffordable(10.0f, -1.0f, 5.0f));

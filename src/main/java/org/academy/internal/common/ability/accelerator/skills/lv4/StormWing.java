@@ -171,11 +171,12 @@ public final class StormWing extends Skill {
             var player = packet.getPacketListener().getPlayer();
             var skill = Skills.STORM_WING.get();
             if (!skill.isEnabled(player)) {
+                if (!skill.enableReplacingMaintenance(player, List.of(
+                        Skills.BLACK_WING.get(), Skills.WHITE_WING.get(), Skills.PLATINUM_WING.get()))) return;
                 BlackWing.Server.forceDeactivate(player);
                 WhiteWing.Server.forceDeactivate(player);
                 PlatinumWing.Server.forceDeactivate(player);
-            }
-            skill.toggle(player);
+            } else skill.toggle(player);
             sync(player);
         }
 

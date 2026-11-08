@@ -16,6 +16,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.WhiteWingAction;
 import org.academy.api.common.ability.program.ForwardingProgramTargetResolver;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramDirection;
@@ -39,6 +40,8 @@ import org.academy.internal.common.ability.accelerator.movement.VectorStructureS
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileStateAdapter;
 import org.academy.internal.common.ability.accelerator.skills.lv2.KineticEnergyApplied;
 import org.academy.internal.common.ability.accelerator.skills.lv5.CrossingTheAbyss;
+import org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWingActionsRuntime;
+import org.academy.api.server.ability.AbilityCastResult;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
 import org.academy.internal.common.ability.program.ProgramStructureCaptureMonitor;
 import org.academy.internal.common.ability.program.StructureProgramActions;
@@ -132,6 +135,50 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                 var handle = CrossingTheAbyss.Server.trySeparate(player, target, costMultiplier);
                 if (handle == null) throw new IllegalStateException("Soul separation was rejected");
                 return handle::cancel;
+            }
+        };
+    }
+
+    @Override
+    public ProgramActionTransaction.ProgramAction wingSweep() {
+        return whiteWingAction(WhiteWingAction.SWEEP, null);
+    }
+
+    @Override
+    public ProgramActionTransaction.ProgramAction wingDash() {
+        return whiteWingAction(WhiteWingAction.DASH, null);
+    }
+
+    @Override
+    public ProgramActionTransaction.ProgramAction guardEntity(Object entityReference) {
+        return whiteWingAction(WhiteWingAction.GUARD, entityReference);
+    }
+
+    private ProgramActionTransaction.ProgramAction whiteWingAction(WhiteWingAction action, @Nullable Object entityReference) {
+        return new ProgramActionTransaction.ProgramAction() {
+            private @Nullable LivingEntity ally;
+
+            @Override
+            public void validate() {
+                requireCasterReady(Skills.WHITE_WING.get());
+                if (action == WhiteWingAction.GUARD) {
+                    if (!(entityReference instanceof LivingEntity living)) {
+                        throw new IllegalArgumentException("White-wing guard requires a living ally");
+                    }
+                    ally = living;
+                }
+                var result = WhiteWingActionsRuntime.check(
+                        WhiteWingActionsRuntime.context(player), action, ally, costMultiplier);
+                if (result != AbilityCastResult.ACCEPTED) {
+                    throw new IllegalStateException("White-wing action rejected: " + result);
+                }
+            }
+
+            @Override
+            public ProgramActionTransaction.Undo apply() {
+                var handle = WhiteWingActionsRuntime.tryAction(player, action, ally, costMultiplier);
+                if (handle == null) throw new IllegalStateException("White-wing action was rejected");
+                return handle::stop;
             }
         };
     }

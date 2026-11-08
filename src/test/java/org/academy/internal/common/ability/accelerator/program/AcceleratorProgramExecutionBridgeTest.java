@@ -17,6 +17,36 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AcceleratorProgramExecutionBridgeTest {
     @Test
+    void whiteWingActionsStageInFlowOrderAndRollbackTheirOwnEffects() {
+        var category = AcceleratorProgramNodeCatalog.ACCELERATOR;
+        var graph = new ProgramGraph(List.of(
+                node(0, BaseAbilityProgramDefinition.entryId(category), new JsonObject()),
+                node(1, AcceleratorProgramNodeIds.WING_SWEEP, new JsonObject()),
+                node(2, AcceleratorProgramNodeIds.WING_DASH, new JsonObject()),
+                node(3, AcceleratorProgramNodeIds.GUARD_ENTITY, new JsonObject()),
+                node(4, AcceleratorProgramNodeIds.CASTER, new JsonObject())
+        ), List.of(
+                edge(0, "flow", 1, "flow"),
+                edge(1, "flow", 2, "flow"),
+                edge(2, "flow", 3, "flow"),
+                edge(4, "entity", 3, "entity")
+        ));
+        var compiled = AbilityProgramDefinitions.require(category).compile(
+                graph, Set.of(AcceleratorProgramCapabilities.WHITE_WING));
+        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var runtime = new FakeRuntime(List.of());
+        var transaction = new ProgramActionTransaction();
+        var result = AcceleratorProgramExecutionBridge.execute(compiled.program(), 100, runtime, transaction);
+        assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
+        assertEquals(3, transaction.size());
+        assertTrue(runtime.applied.isEmpty());
+        assertTrue(transaction.commit().successful());
+        assertEquals(List.of("wing_sweep", "wing_dash", "guard:caster"), runtime.applied);
+        assertTrue(transaction.rollback().successful());
+        assertTrue(runtime.applied.isEmpty());
+    }
+
+    @Test
     void editorEnrichesLegacyShockwaveConfigurationWithNewControls() {
         var legacy = new JsonObject();
         legacy.addProperty("strength", 0);
@@ -491,6 +521,21 @@ class AcceleratorProgramExecutionBridgeTest {
         @Override
         public List<?> incomingProjectiles() {
             return projectiles;
+        }
+
+        @Override
+        public ProgramActionTransaction.ProgramAction wingSweep() {
+            return action("wing_sweep");
+        }
+
+        @Override
+        public ProgramActionTransaction.ProgramAction wingDash() {
+            return action("wing_dash");
+        }
+
+        @Override
+        public ProgramActionTransaction.ProgramAction guardEntity(Object entity) {
+            return action("guard:" + entity);
         }
 
         @Override

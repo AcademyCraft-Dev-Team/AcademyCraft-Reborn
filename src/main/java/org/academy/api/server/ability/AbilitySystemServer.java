@@ -842,6 +842,59 @@ public final class AbilitySystemServer {
         }
     }
 
+    /**
+     * Exchanges exact existing maintenance occupations before enabling the replacement skill.
+     * Old skills become disabled on success. Their skill-specific effect cleanup belongs to the caller.
+     */
+    public boolean enableSkillReplacingMaintenance(ServerPlayer player, Skill target, Collection<Skill> replacedSkills) {
+        if (target == null || replacedSkills == null || !minecraftServer.isSameThread() || player.level().getServer() != minecraftServer
+                || !player.isAlive() || player.isSpectator() || player.hasDisconnected()
+                || !isStateMutationCallerAllowed("enableSkillReplacingMaintenance", target.getClass())
+                || Registries.SKILLS.get(target.getKey()).map(reference -> reference.value() != target).orElse(true)) return false;
+        var uuid = player.getUUID();
+        var data = getPlayerData(uuid);
+        var targetData = data.getSkillDataMap().get(target.getKeyString());
+        if (targetData == null || targetData.isEnabled() || getPlayerStatus(uuid) == AbilityData.Status.OVERLOAD
+                || !LearningHelper.isSkillAvailableForCategory(getPlayerAbilityCategory(uuid), target)
+                || !SkillTuning.isSkillEnabled(player, target)) return false;
+        var actual = new LinkedHashMap<Skill, Float>();
+        var originalStates = new LinkedHashMap<Skill, Boolean>();
+        originalStates.put(target, false);
+        for (var replaced : replacedSkills) {
+            if (replaced == null || replaced == target
+                    || !isStateMutationCallerAllowed("enableSkillReplacingMaintenance", replaced.getClass())
+                    || Registries.SKILLS.get(replaced.getKey()).map(reference -> reference.value() != replaced).orElse(true)) return false;
+            var runtime = data.getSkillDataMap().get(replaced.getKeyString());
+            if (runtime == null) continue;
+            originalStates.put(replaced, runtime.isEnabled());
+            actual.put(replaced, 0.0f);
+        }
+        var cost = target.getMaintenanceCost(player) * SkillTuning.costMultiplier(player, target)
+                * getPlayerCalculationIntensity(uuid);
+        if (!Float.isFinite(cost) || cost < 0) return false;
+        actual.put(target, cost);
+        var exchange = playerCPManager.exchangeMaintenance(uuid, actual);
+        if (exchange == null) return false;
+        boolean successful = false;
+        try (exchange) {
+            for (var entry : originalStates.entrySet()) {
+                var skill = entry.getKey();
+                boolean enabled = skill == target;
+                skillDataManager.mutate(uuid, skill.getKeyString(), SkillData.class, runtime -> runtime.setEnabled(enabled));
+            }
+            successful = target.isEnabled(player) && originalStates.keySet().stream()
+                    .filter(skill -> skill != target)
+                    .noneMatch(skill -> data.getSkillDataMap().get(skill.getKeyString()).isEnabled());
+            if (successful) exchange.commit();
+            return successful;
+        } finally {
+            if (!successful) for (var entry : originalStates.entrySet()) {
+                skillDataManager.mutate(uuid, entry.getKey().getKeyString(), SkillData.class,
+                        runtime -> runtime.setEnabled(entry.getValue()));
+            }
+        }
+    }
+
     public void releaseMaintenanceOccupation(UUID uuid, String skillId) {
         var id = Identifier.tryParse(skillId);
         var skill = id == null ? null : Registries.SKILLS.get(id)
@@ -1089,6 +1142,14 @@ public final class AbilitySystemServer {
         if (!Float.isFinite(amount) || amount < 0) throw new IllegalArgumentException("Invalid occupation cost");
         var adjusted = skill.adjustProficiencyCost(player, SkillProficiencyProfile.CostKind.DYNAMIC, amount);
         return Math.max(0, adjusted * playerCPManager.getCalculationIntensity(player.getUUID()));
+    }
+
+    /** Shared final-cost account. Callers apply their cost profile once before submitting debits. */
+    public static AbilityResourceAccount resourceAccount(ServerPlayer player, Skill skill) {
+        if (!player.level().getServer().isSameThread()) {
+            throw new IllegalStateException("CP account requires its server thread");
+        }
+        return getSystem(player).playerCPManager.resourceAccount(player, skill);
     }
 
     public boolean tryTimedOccupation(ServerPlayer player, float amount, Skill skill) {

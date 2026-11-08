@@ -88,63 +88,72 @@ public final class CTAEntityActuallyHurt {
     }
 
     private boolean apply(ServerLevel level, DamageSource source, float amount) {
-        var before = readTrueHealth(entity);
-        if (!Float.isFinite(before) || before <= 0.0f) return false;
-        var expected = Math.max(0.0f, before - amount);
-        if (!TrueHealthOffsetRuntime.permits(entity, expected)) return false;
-        var settledHealth = new float[]{expected};
-        boolean accepted;
-        if (MisakaVitalState.protects(entity)) {
-            accepted = MisakaVitalState.trueDamage(entity, source, expected);
-            settledHealth[0] = readTrueHealth(entity);
-        } else {
-            accepted = org.academy.api.server.damage.HealthLossGuards.commit(entity, before, expected, protectedHealth -> {
-                var resolved = (float) protectedHealth;
-                settledHealth[0] = resolved;
-                var wrote = EntityControlApi.forceSetTrueHealth(entity, resolved);
-                var projected = resolved < before && TrueHealthOffsetRuntime.install(entity, resolved);
-                var observedHealth = readTrueHealth(entity);
-                return (wrote || projected) && Float.isFinite(observedHealth)
-                        && Math.abs(observedHealth - resolved) <= EPSILON;
-            });
-        }
-        if (!accepted) return false;
-        VitalSuppressionService.recordCommittedHealth(entity, settledHealth[0]);
-        expected = settledHealth[0];
-        if (expected >= before) return false;
-        var observed = readTrueHealth(entity);
+        try (var ignored = org.academy.api.server.damage.HealthDamageObservations.begin(entity, source, amount)) {
+            var before = readTrueHealth(entity);
+            if (!Float.isFinite(before) || before <= 0.0f) return false;
+            org.academy.api.server.damage.HealthDamageObservations.resolveIntendedDamage(entity, source, amount, true);
+            var expected = Math.max(0.0f, before - amount);
+            var settledHealth = new float[]{expected};
+            boolean accepted;
+            if (!TrueHealthOffsetRuntime.permits(entity, expected)) {
+                accepted = false;
+            } else if (MisakaVitalState.protects(entity)) {
+                accepted = MisakaVitalState.trueDamage(entity, source, expected);
+                settledHealth[0] = readTrueHealth(entity);
+            } else {
+                accepted = org.academy.api.server.damage.HealthLossGuards.commit(entity, before, expected, protectedHealth -> {
+                    var resolved = (float) protectedHealth;
+                    settledHealth[0] = resolved;
+                    var wrote = EntityControlApi.forceSetTrueHealth(entity, resolved);
+                    var projected = resolved < before && TrueHealthOffsetRuntime.install(entity, resolved);
+                    var observedHealth = readTrueHealth(entity);
+                    return (wrote || projected) && Float.isFinite(observedHealth)
+                            && Math.abs(observedHealth - resolved) <= EPSILON;
+                });
+            }
+            float intendedHealth = org.academy.api.server.damage.HealthDamageObservations.commitIntendedDamage(entity, source);
+            if (Float.isFinite(intendedHealth) && intendedHealth < before) {
+                accepted = true;
+                settledHealth[0] = intendedHealth;
+            }
+            if (!accepted) return false;
+            VitalSuppressionService.recordCommittedHealth(entity, settledHealth[0]);
+            expected = settledHealth[0];
+            if (expected >= before) return false;
+            var observed = readTrueHealth(entity);
 
-        // Unsupported custom pools retain their legacy best-effort cap; never stack it with projection.
-        if (!MisakaVitalState.protects(entity) && !TrueHealthOffsetRuntime.supports(entity) && expected > 0) {
-            EntityControlApi.capTrueHealthTemporarily(entity, expected, 2L);
-        }
-        var inflicted = Math.max(0.0f, before - observed);
-        var declarationDamage = DamageCompletionDeclaration.resolveHealthDamageForDeclaration(
-                before, expected, observed, amount
-        );
-        if (!(inflicted > 0.0f)) {
+            // Unsupported custom pools retain their legacy best-effort cap; never stack it with projection.
+            if (!MisakaVitalState.protects(entity) && !TrueHealthOffsetRuntime.supports(entity) && expected > 0) {
+                EntityControlApi.capTrueHealthTemporarily(entity, expected, 2L);
+            }
+            var inflicted = Math.max(0.0f, before - observed);
+            var declarationDamage = DamageCompletionDeclaration.resolveHealthDamageForDeclaration(
+                    before, expected, observed, amount
+            );
+            if (!(inflicted > 0.0f)) {
+                DamageCompletionDeclaration.publish(entity, source, amount, declarationDamage);
+                return false;
+            }
+
+            entity.getCombatTracker().recordDamage(source, inflicted);
+            entity.invulnerableTime = 0;
+            entity.hurtDuration = 10;
+            entity.hurtTime = entity.hurtDuration;
+            entity.hurtMarked = true;
+            entity.walkAnimation.setSpeed(1.5f);
+            entity.gameEvent(GameEvent.ENTITY_DAMAGE);
+            if (entity instanceof Player player) {
+                player.getFoodData().addExhaustion(source.getFoodExhaustion());
+            }
+            var attacker = resolveOwnerPlayer(source);
+            var skill = source instanceof SkillDamageSource skillSource ? skillSource.getSkill() : null;
+            SkillDamageUtil.completeDirectDamage(
+                    level, entity, source, amount, inflicted, attacker, skill,
+                    expected == 0.0f, true
+            );
             DamageCompletionDeclaration.publish(entity, source, amount, declarationDamage);
-            return false;
+            return true;
         }
-
-        entity.getCombatTracker().recordDamage(source, inflicted);
-        entity.invulnerableTime = 0;
-        entity.hurtDuration = 10;
-        entity.hurtTime = entity.hurtDuration;
-        entity.hurtMarked = true;
-        entity.walkAnimation.setSpeed(1.5f);
-        entity.gameEvent(GameEvent.ENTITY_DAMAGE);
-        if (entity instanceof Player player) {
-            player.getFoodData().addExhaustion(source.getFoodExhaustion());
-        }
-        var attacker = resolveOwnerPlayer(source);
-        var skill = source instanceof SkillDamageSource skillSource ? skillSource.getSkill() : null;
-        SkillDamageUtil.completeDirectDamage(
-                level, entity, source, amount, inflicted, attacker, skill,
-                expected == 0.0f, true
-        );
-        DamageCompletionDeclaration.publish(entity, source, amount, declarationDamage);
-        return true;
     }
 
     private boolean shouldPreventFriendlyFire(DamageSource source) {

@@ -175,6 +175,7 @@ public final class AbyssExecutionGameTests {
         verifyAbsorbedSubmission(helper, source, subject);
         verifyNestedSubmissions(helper);
         verifyOffsetAcquisition(helper);
+        verifyConstantHealthAcquisition(helper, source);
         for (int i = 0; i < 100; i++) helper.assertTrue(subject.getHealth() == 30, "Read mutated health");
         subject.heal(100);
         subject.setHealth(40);
@@ -258,6 +259,78 @@ public final class AbyssExecutionGameTests {
         }
     }
 
+    private static void verifyConstantHealthAcquisition(GameTestHelper helper, DamageSource source) {
+        var accessor = LivingHealthDataAccessor.academy$healthAccessor();
+        var subject = new ConstantHealthCow(helper.getLevel());
+        subject.setNoAi(true);
+        subject.setNoGravity(true);
+        subject.getAttribute(Attributes.MAX_HEALTH).setBaseValue(40);
+        subject.setHealth(40);
+        subject.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(9, 3, 7)));
+        helper.getLevel().addFreshEntity(subject);
+        float committed = org.academy.api.server.damage.HealthDamageObservations.observe(subject, source, () -> {
+            subject.setHealth(30);
+            return org.academy.api.server.damage.HealthDamageObservations.committedDamageHealth(subject, source);
+        });
+        helper.assertTrue(committed == 30 && subject.getEntityData().get(accessor) == 30,
+                "Constant getter concealed an actually accepted physical write");
+        var lease = VitalSuppressionService.acquireCommitted(subject, AcademyCraft.academy("vital_constant"), 100, committed);
+        boolean agent = net.neoforged.fml.ModList.get().isLoaded("academy_inverse_reasoning");
+        try {
+            helper.assertTrue(lease.isActive() == agent,
+                    "Constant reader was claimed without a working direct getter projection");
+            if (agent) {
+                helper.assertTrue(subject.getHealth() == 30, "Agent did not override a constant health reader");
+                subject.setHealth(40);
+                helper.assertTrue(subject.getHealth() == 30 && subject.getEntityData().get(accessor) == 30,
+                        "Constant getter setter admitted healing behind its projected value");
+                var protection = AcademyCraft.academy("vital_constant_protection");
+                var account = new AbilityCpAccount(20);
+                HealthLossGuards.set(subject, protection, account, 1, true);
+                try {
+                    float absorbed = org.academy.api.server.damage.HealthDamageObservations.observe(subject, source, () -> {
+                        subject.setHealth(20);
+                        return org.academy.api.server.damage.HealthDamageObservations.committedDamageHealth(subject, source);
+                    });
+                    helper.assertTrue(Float.isNaN(absorbed) && account.current() == 10
+                                    && subject.getHealth() == 30 && subject.getEntityData().get(accessor) == 30,
+                            "Constant getter protection charged twice or invented accepted health loss");
+                } finally {
+                    HealthLossGuards.set(subject, protection, account, 1, false);
+                }
+                subject.setHealth(20);
+                helper.assertTrue(subject.getHealth() == 20 && subject.getEntityData().get(accessor) == 20,
+                        "A second committed write did not lower the constant reader ceiling");
+            }
+        } finally {
+            lease.close();
+            subject.discard();
+        }
+
+        var rejecting = new ConstantHealthCow(helper.getLevel());
+        rejecting.setNoAi(true);
+        rejecting.setNoGravity(true);
+        rejecting.getAttribute(Attributes.MAX_HEALTH).setBaseValue(40);
+        rejecting.setHealth(40);
+        rejecting.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(11, 3, 7)));
+        helper.getLevel().addFreshEntity(rejecting);
+        rejecting.rejectWrites = true;
+        float rejected = org.academy.api.server.damage.HealthDamageObservations.observe(rejecting, source, () -> {
+            rejecting.setHealth(30);
+            return org.academy.api.server.damage.HealthDamageObservations.committedDamageHealth(rejecting, source);
+        });
+        helper.assertTrue(Float.isNaN(rejected), "No-op setter generated a damage receipt");
+        var invalid = VitalSuppressionService.acquireCommitted(rejecting, AcademyCraft.academy("vital_rejected"), 100, 30);
+        try {
+            helper.assertTrue(!invalid.isActive() && rejecting.getHealth() == 40
+                            && rejecting.getEntityData().get(accessor) == 40,
+                    "A declared decrease without accepted storage created suppression");
+        } finally {
+            invalid.close();
+            rejecting.discard();
+        }
+    }
+
     private static void verifyNestedSubmissions(GameTestHelper helper) {
         var subject = helper.spawn(EntityTypes.COW, 5, 3, 7);
         subject.setNoAi(true);
@@ -313,6 +386,12 @@ public final class AbyssExecutionGameTests {
             lootCalls++;
             super.dropAllDeathLoot(level, source);
         }
+    }
+    private static final class ConstantHealthCow extends Cow {
+        private boolean rejectWrites;
+        private ConstantHealthCow(Level level) { super(EntityTypes.COW, level); }
+        @Override public float getHealth() { return 40; }
+        @Override public void setHealth(float health) { if (!rejectWrites) super.setHealth(health); }
     }
     private static final class StubbornCow extends Cow {
         private boolean stubborn;

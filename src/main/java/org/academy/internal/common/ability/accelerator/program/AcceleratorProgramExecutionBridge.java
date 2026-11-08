@@ -134,6 +134,18 @@ public final class AcceleratorProgramExecutionBridge {
             stage(context, runtime(context).separateEntity(entity(inputs, "entity")));
             return ProgramNodeStep.next("flow");
         });
+        put(result, AcceleratorProgramNodeIds.WING_SWEEP, (context, _, _) -> {
+            stage(context, runtime(context).wingSweep());
+            return ProgramNodeStep.next("flow");
+        });
+        put(result, AcceleratorProgramNodeIds.WING_DASH, (context, _, _) -> {
+            stage(context, runtime(context).wingDash());
+            return ProgramNodeStep.next("flow");
+        });
+        put(result, AcceleratorProgramNodeIds.GUARD_ENTITY, (context, _, inputs) -> {
+            stage(context, runtime(context).guardEntity(entity(inputs, "entity")));
+            return ProgramNodeStep.next("flow");
+        });
         put(result, AcceleratorProgramNodeIds.CASTER, (context, _, _) -> data(
                 "entity",
                 ProgramValueTypes.ENTITY_REFERENCE,

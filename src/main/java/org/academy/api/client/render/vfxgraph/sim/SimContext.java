@@ -28,6 +28,13 @@ public final class SimContext {
     private final Map<String, Gradient> gradients;
     private final Map<String, Value> liveParams;
     private final ArcBuffer arcs;
+    private @Nullable CurveStripBuffer strips;
+
+    public void setStrips(CurveStripBuffer strips) { this.strips = strips; }
+    public CurveStripBuffer strips() {
+        if (strips == null) strips = new CurveStripBuffer();
+        return strips;
+    }
     private Map<String, SurfaceProjector> surfaces = Map.of();
     private Map<String, EffectArcSource> arcSources = Map.of();
 

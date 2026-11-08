@@ -39,8 +39,28 @@ public record RenderSpec(
         ArcRender arc,
         float particleBoundsScale,
         boolean softDepth,
-        boolean cullZeroAlpha
+        boolean cullZeroAlpha,
+        CurveStripRender curveStrip
 ) {
+    public record CurveStripRender(float widthScale, float alphaScale, float red, float green, float blue, float alpha,
+                                   int crossSections) {
+        public static final CurveStripRender DEFAULT = new CurveStripRender(1, 1, 1, 1, 1, 1);
+
+        public CurveStripRender {
+            crossSections = Math.clamp(crossSections, 1, 2);
+        }
+
+        public CurveStripRender(float widthScale, float alphaScale, float red, float green, float blue, float alpha) {
+            this(widthScale, alphaScale, red, green, blue, alpha, 1);
+        }
+    }
+
+    public RenderSpec(Geometry geometry, Blend blend, Identifier vertexShader, Identifier fragmentShader,
+                      @Nullable Identifier texture, String layer, ArcRender arc, float particleBoundsScale,
+                      boolean softDepth, boolean cullZeroAlpha) {
+        this(geometry, blend, vertexShader, fragmentShader, texture, layer, arc, particleBoundsScale,
+                softDepth, cullZeroAlpha, CurveStripRender.DEFAULT);
+    }
     /** Older/custom outputs do not promise that their shader obeys particle alpha. */
     public RenderSpec(Geometry geometry, Blend blend, Identifier vertexShader, Identifier fragmentShader,
                       @Nullable Identifier texture, String layer, ArcRender arc, float particleBoundsScale,
@@ -67,7 +87,7 @@ public record RenderSpec(
             ArcRender.DEFAULT);
 
     public enum Geometry {
-        QUAD, MESH, LINE, RIBBON, ARC, MATERIAL_SURFACE
+        QUAD, MESH, LINE, RIBBON, ARC, MATERIAL_SURFACE, CURVE_STRIP
     }
 
     public enum Blend {
@@ -122,6 +142,7 @@ public record RenderSpec(
             case "vfx.output_ribbon", "vfx.block.output_ribbon" -> Geometry.RIBBON;
             case "vfx.output_arc", "vfx.block.output_arc" -> Geometry.ARC;
             case "vfx.block.output_material_surface" -> Geometry.MATERIAL_SURFACE;
+            case "vfx.block.output_curve_strip" -> Geometry.CURVE_STRIP;
             default -> Geometry.QUAD;
         };
         var blend = switch (node.properties().getOrDefault("blend", "").trim()) {
@@ -131,15 +152,34 @@ public record RenderSpec(
             default -> Blend.TRANSLUCENT;
         };
         // 中性兜底按几何结构（非外观枚举）：ARC 顶点格式与 particle 不兼容，缺省走 arc 辉光光带 shader
-        var vertex = id(node, "vertex", geometry == Geometry.ARC ? R.shaders.core.vfxgraph_arc : R.shaders.core.vfxgraph_particle);
-        var fragment = id(node, "shader", geometry == Geometry.ARC ? R.shaders.core.vfxgraph_arc : R.shaders.core.vfxgraph_particle);
+        var fallbackShader = geometry == Geometry.CURVE_STRIP ? Identifier.parse("academy:core/vfxgraph_curve_strip")
+                : geometry == Geometry.ARC ? R.shaders.core.vfxgraph_arc : R.shaders.core.vfxgraph_particle;
+        var vertex = id(node, "vertex", fallbackShader);
+        var fragment = id(node, "shader", fallbackShader);
         var texture = optionalId(node, "texture");
         var layer = node.properties().getOrDefault("layer", "").trim();
         var arc = arcRender(node);
         return new RenderSpec(geometry, blend, vertex, fragment, texture, layer, arc,
                 Math.max(0f, floatProp(node.properties(), "bounds_scale", 0f)),
                 !"false".equalsIgnoreCase(node.properties().getOrDefault("soft_depth", "true")),
-                "true".equalsIgnoreCase(node.properties().getOrDefault("cull_zero_alpha", "false")));
+                "true".equalsIgnoreCase(node.properties().getOrDefault("cull_zero_alpha", "false")),
+                geometry == Geometry.CURVE_STRIP ? curveStripRender(node.properties()) : CurveStripRender.DEFAULT);
+    }
+
+    private static CurveStripRender curveStripRender(Map<String, String> properties) {
+        var color = new float[]{1, 1, 1, 1};
+        var parts = properties.getOrDefault("color", "1,1,1,1").split(",");
+        for (int i = 0; i < Math.min(4, parts.length); i++) {
+            try {
+                float value = Float.parseFloat(parts[i].trim());
+                if (Float.isFinite(value)) color[i] = Math.clamp(value, 0, 16);
+            } catch (NumberFormatException ignored) { }
+        }
+        float width = floatProp(properties, "width_scale", 1);
+        float alpha = floatProp(properties, "alpha_scale", 1);
+        return new CurveStripRender(Float.isFinite(width) ? Math.clamp(width, 0, 8) : 1,
+                Float.isFinite(alpha) ? Math.clamp(alpha, 0, 8) : 1,
+                color[0], color[1], color[2], color[3], intProp(properties, "cross_sections", 1));
     }
 
     /**

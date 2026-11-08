@@ -173,6 +173,7 @@ public final class VfxGraphManager {
         lastRenderNanos = now;
         float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
         int visible = 0, culled = 0, simulated = 0;
+        budget.beginCurveStripFrame();
         var iterator = effects.iterator();
         while (iterator.hasNext()) {
             var effect = iterator.next();
@@ -188,12 +189,14 @@ public final class VfxGraphManager {
                             effect.renderDistance(budget.maxRenderDistance()))
                     && budget.sphereInFrustum(effectCamera.projection(), effectCamera.viewRotation(),
                             effectCamera.position(), effect.cullingCenter(), radius)));
-            effect.setRenderVisible(draw);
             // Analytic callers using frameVisible manage their own presentation clock.
             if (!paused && effect.frameVisible() && budget.canSpawnMore(effect.effect().buffer().count())) {
+                effect.effect().setCurveStripPointBudget(budget.maxCurveStripPointsPerEffect());
                 float step = effect.simulationStep(dt, draw);
                 if (step > 0f) { effect.simulate(step); simulated++; }
             }
+            if (draw && !budget.tryReserveCurveStripVertices(effect.effect().curveStripFrameVertexCount())) draw = false;
+            effect.setRenderVisible(draw);
             if (!draw) { culled++; continue; }
             visible++;
             var renderer = rendererPool.computeIfAbsent(effect.specs(), k -> new VfxGraphRenderer());

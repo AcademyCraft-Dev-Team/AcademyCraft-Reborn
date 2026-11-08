@@ -2,6 +2,8 @@ package org.academy.mixin.common;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.LivingEntity;
+import org.academy.api.server.ability.VectorGuardActions;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.phys.EntityHitResult;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileInterceptionService;
@@ -33,6 +35,11 @@ public abstract class MixinAbstractArrowVectorRedirect {
     @Inject(method = "onHitEntity", at = @At("HEAD"), cancellable = true)
     private void academy$redirectArrowAtImpact(EntityHitResult hitResult, CallbackInfo ci) {
         var arrow = (AbstractArrow) (Object) this;
+        if (!arrow.level().isClientSide() && hitResult.getEntity() instanceof LivingEntity target
+                && VectorGuardActions.intercept(arrow, target)) {
+            ci.cancel();
+            return;
+        }
         if (!arrow.level().isClientSide()
                 && hitResult.getEntity() instanceof ServerPlayer player
                 && VectorProjectileInterceptionService.intercept(player, arrow)) {

@@ -30,6 +30,7 @@ import org.academy.api.client.render.vfxgraph.arc.ArcCurve;
 import org.academy.api.client.render.vfxgraph.arc.BlenderArcCurves;
 import org.academy.api.client.render.vfxgraph.arc.CurveToMeshBuilder;
 import org.academy.api.client.render.vfxgraph.sim.ParticleBuffer;
+import org.academy.api.client.render.vfxgraph.sim.CurveStripBuffer;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceDetailSelector;
 import org.academy.api.client.resources.R;
 import org.joml.FrustumIntersection;
@@ -85,6 +86,11 @@ public final class VfxGraphRenderer {
             .build();
     private static final VertexFormat SIMPLE_FORMAT = VertexFormat.builder(0)
             .addAttribute("Position", GpuFormat.RGB32_FLOAT)
+            .addAttribute("Color", GpuFormat.RGBA32_FLOAT)
+            .build();
+    private static final VertexFormat CURVE_STRIP_FORMAT = VertexFormat.builder(0)
+            .addAttribute("Position", GpuFormat.RGB32_FLOAT)
+            .addAttribute("UV0", GpuFormat.RG32_FLOAT)
             .addAttribute("Color", GpuFormat.RGBA32_FLOAT)
             .build();
     private static final BindGroupLayout CAMERA_BIND_GROUP = BindGroupLayout.builder()
@@ -160,6 +166,9 @@ public final class VfxGraphRenderer {
     private int arcTubeVertexCapacity;
     private int arcTubeIndexCapacity;
     private @Nullable ArcBuffer arcBuffer;
+    private @Nullable CurveStripBuffer curveStripBuffer;
+    private @Nullable GpuBuffer curveStripVertexBuffer;
+    private @Nullable ByteBuffer curveStripData;
     private final @Nullable Function<Identifier, GpuTextureView> textureLoader;
     private final Map<Identifier, GpuTextureView> loadedTextures = new java.util.HashMap<>();
 
@@ -247,19 +256,19 @@ public final class VfxGraphRenderer {
                 case ARC -> ARC_BIND_GROUP;
                 default -> CAMERA_BIND_GROUP;
             };
-            var blend = s.blend() == RenderSpec.Blend.ADDITIVE || s.blend() == RenderSpec.Blend.GLOW
-                    ? BlendFunction.ADDITIVE
-                    : BlendFunction.TRANSLUCENT;
+            var blend = blendFor(s);
             var vertexFormat = switch (s.geometry()) {
                 case LINE, RIBBON -> SIMPLE_FORMAT;
+                case CURVE_STRIP -> CURVE_STRIP_FORMAT;
                 case ARC -> ARC_TUBE_FORMAT;
                 default -> POSITION_FORMAT;
             };
             var instanceFormat = s.geometry() == RenderSpec.Geometry.LINE || s.geometry() == RenderSpec.Geometry.RIBBON
                     || s.geometry() == RenderSpec.Geometry.ARC
+                    || s.geometry() == RenderSpec.Geometry.CURVE_STRIP
                     ? null
                     : s.geometry() == RenderSpec.Geometry.MATERIAL_SURFACE ? MATERIAL_INSTANCE_FORMAT : INSTANCE_FORMAT;
-            var topology = s.geometry() == RenderSpec.Geometry.ARC
+            var topology = s.geometry() == RenderSpec.Geometry.ARC || s.geometry() == RenderSpec.Geometry.CURVE_STRIP
                     ? PrimitiveTopology.TRIANGLES
                     : PrimitiveTopology.QUADS;
             // pipeline location 需是合法 Identifier（[a-z0-9/._-]）：用安全字段拼名，不用 record toString
@@ -272,6 +281,12 @@ public final class VfxGraphRenderer {
             RenderSystem.getDevice().precompilePipeline(pipeline);
             return pipeline;
         });
+    }
+
+    /** Curve-strip fragments carry straight alpha, including graph-authored fades and soft edges. */
+    static BlendFunction blendFor(RenderSpec spec) {
+        if (spec.blend() == RenderSpec.Blend.TRANSLUCENT) return BlendFunction.TRANSLUCENT;
+        return spec.geometry() == RenderSpec.Geometry.CURVE_STRIP ? BlendFunction.LIGHTNING : BlendFunction.ADDITIVE;
     }
 
     private RenderPipeline arcTubePipeline(RenderSpec spec, boolean bloomPass) {
@@ -339,6 +354,10 @@ public final class VfxGraphRenderer {
         this.arcBuffer = buffer;
     }
 
+    public void setCurveStripBuffer(@Nullable CurveStripBuffer buffer) {
+        curveStripBuffer = buffer;
+    }
+
     public void render(GpuTextureView target, @Nullable GpuTextureView depth, ParticleBuffer buffer, GraphCamera camera, boolean clear) {
         render(target, depth, buffer, camera, clear, List.of(RenderSpec.DEFAULT), WorldTransform.identity(), false, List.of());
     }
@@ -369,7 +388,8 @@ public final class VfxGraphRenderer {
         var count = buffer.count();
         var hasSurfaces = surfaces != null && !surfaces.isEmpty();
 
-        if (count == 0 && (arcBuffer == null || arcBuffer.count() == 0) && !hasSurfaces) {
+        if (count == 0 && (arcBuffer == null || arcBuffer.count() == 0)
+                && (curveStripBuffer == null || curveStripBuffer.count() == 0) && !hasSurfaces) {
             if (clear) clearTarget(device, target, depth);
             return;
         }
@@ -403,6 +423,7 @@ public final class VfxGraphRenderer {
                     case MATERIAL_SURFACE -> drawInstanced(renderPass, buffer, camera, materialGridBuffers[0], transform, spec);
                     case LINE -> drawTrail(renderPass, buffer, camera, spec, PrimitiveTopology.LINES, transform);
                     case RIBBON -> drawTrail(renderPass, buffer, camera, spec, PrimitiveTopology.QUADS, transform);
+                    case CURVE_STRIP -> drawCurveStrips(renderPass, camera, transform, spec);
                     case ARC -> {
                         if (arcBuffer != null && arcBuffer.count() > 0) {
                             drawArcTubes(renderPass, arcBuffer, camera, transform, bloomPass, spec);
@@ -412,6 +433,34 @@ public final class VfxGraphRenderer {
                 }
             }
         }
+    }
+
+    private void drawCurveStrips(RenderPass pass, GraphCamera camera, WorldTransform transform, RenderSpec spec) {
+        var strips = curveStripBuffer;
+        if (strips == null) return;
+        int vertices = CurveStripMesh.vertexCount(strips, spec);
+        if (vertices == 0) return;
+        int bytes = Math.multiplyExact(vertices, CurveStripMesh.VERTEX_BYTES);
+        if (curveStripVertexBuffer == null || curveStripVertexBuffer.size() < bytes) {
+            if (curveStripVertexBuffer != null) curveStripVertexBuffer.close();
+            int capacity = Math.max(bytes, bytes + bytes / 2);
+            curveStripVertexBuffer = RenderSystem.getDevice().createBuffer(() -> "VfxGraph Curve Strips",
+                    GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST, capacity);
+            curveStripData = BufferUtils.createByteBuffer(capacity);
+        }
+        var data = Objects.requireNonNull(curveStripData);
+        data.clear();
+        CurveStripMesh.write(strips, spec, transform, camera.position(), data);
+        data.flip();
+        RenderSystem.getDevice().createCommandEncoder().writeToBuffer(curveStripVertexBuffer.slice(0, bytes), data);
+        pass.setPipeline(pipelineFor(spec, transform.ignoreSceneDepth()));
+        pass.setUniform("GraphCamera", cameraUbo.slice());
+        pass.setVertexBuffer(0, curveStripVertexBuffer.slice(0, bytes));
+        pass.setVertexBuffer(1, null);
+        pass.draw(vertices, 1, 0, 0);
+        instancedDrawCalls++;
+        materialTriangles += vertices / 3;
+        uploadedInstanceBytes += bytes;
     }
 
 
@@ -854,6 +903,8 @@ public final class VfxGraphRenderer {
     }
 
     public void close() {
+        if (curveStripVertexBuffer != null) curveStripVertexBuffer.close();
+        curveStripData = null;
         quadBuffer.close();
         cubeBuffer.close();
         for (var grid : materialGridBuffers) grid.close();

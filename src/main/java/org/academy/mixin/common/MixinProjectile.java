@@ -5,6 +5,10 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.LivingEntity;
+import org.academy.api.server.ability.VectorGuardActions;
+import net.minecraft.world.entity.LivingEntity;
+import org.academy.api.server.ability.VectorGuardActions;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorAttackAttributionResolver;
@@ -28,6 +32,8 @@ public abstract class MixinProjectile {
         var projectile = (Projectile) (Object) this;
         if (projectile.level().isClientSide()) return;
         VectorAttackAttributionResolver.captureProjectileOwner(projectile);
+        if (VectorGuardActions.intercept(projectile)) return;
+        if (VectorGuardActions.intercept(projectile)) return;
         if (VectorProjectileRedirects.isRedirected(projectile)) {
             VectorProjectileTargeting.maintainRedirectTarget(projectile);
             return;
@@ -53,6 +59,14 @@ public abstract class MixinProjectile {
     private void academy$reflectProtectedPlayerHit(HitResult result, CallbackInfo ci) {
         var projectile = (Projectile) (Object) this;
         if (projectile.level().isClientSide() || !(result instanceof EntityHitResult entityHit)) return;
+        if (entityHit.getEntity() instanceof LivingEntity target && VectorGuardActions.intercept(projectile, target)) {
+            ci.cancel();
+            return;
+        }
+        if (entityHit.getEntity() instanceof LivingEntity target && VectorGuardActions.intercept(projectile, target)) {
+            ci.cancel();
+            return;
+        }
         if (VectorProjectileTargeting.blocksVectorDefenderHit(
                 projectile, entityHit.getEntity())) {
             VectorProjectileTargeting.maintainRedirectTarget(projectile);

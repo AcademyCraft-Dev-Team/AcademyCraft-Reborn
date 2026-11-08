@@ -150,6 +150,15 @@ public final class VfxBlocks {
     );
 
     public static void registerAll(NodeRegistry metadata, VfxBlockRegistry blocks) {
+        metadata.register(type("vfx.block.bound_path_strip", "spawn", "Bound Path / Curve Strip", BoundPathStripEmitter.properties()));
+        blocks.register("vfx.block.bound_path_strip", (block, ports) -> BoundPathStripEmitter.create(block));
+        var stripOutput = new ArrayList<>(OUTPUT_PROPERTIES);
+        stripOutput.add(prop("width_scale", ValueType.FLOAT, Value.of(1f)));
+        stripOutput.add(prop("alpha_scale", ValueType.FLOAT, Value.of(1f)));
+        stripOutput.add(prop("cross_sections", ValueType.INT, Value.of(1)));
+        stripOutput.add(prop("color", ValueType.COLOR, Value.color(1, 1, 1, 1)));
+        metadata.register(type("vfx.block.output_curve_strip", "output", "Output Curve Strip", stripOutput));
+        blocks.register("vfx.block.output_curve_strip", (block, ports) -> (buffer, context) -> { });
         metadata.register(type("vfx.block.feather_array", "spawn", "Feather Array / Paired Skeleton", FeatherArrayEmitter.properties()));
         blocks.register("vfx.block.feather_array", (block, ports) -> FeatherArrayEmitter.create(block));
         metadata.register(type("vfx.block.material_fan", "spawn", "Material Fan / Curved Blade", MaterialFanEmitter.properties()));

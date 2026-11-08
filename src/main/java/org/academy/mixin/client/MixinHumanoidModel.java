@@ -1,6 +1,5 @@
 package org.academy.mixin.client;
 
-import net.minecraft.client.animation.KeyframeAnimation;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
@@ -8,8 +7,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import org.academy.internal.client.animation.GeckoPlayerModelAdapter;
 import org.academy.internal.client.animation.WingFlightAnimationClient;
-import org.academy.internal.client.animation.WingFlightAnimationTimeline;
-import org.academy.internal.client.definitions.WingFlightAnimations;
 import org.academy.internal.client.misaka.MisakaCarryClient;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -22,17 +19,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(HumanoidModel.class)
 public abstract class MixinHumanoidModel {
-    @Unique
-    private KeyframeAnimation academy$startFlyingSlow;
-    @Unique
-    private KeyframeAnimation academy$flyingSlow;
-    @Unique
-    private KeyframeAnimation academy$startFlyingFast;
-    @Unique
-    private KeyframeAnimation academy$flyingFast;
-    @Unique
-    private KeyframeAnimation academy$quitFlyingFast;
-
     @Inject(
             method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/HumanoidRenderState;)V",
             at = @At("RETURN")
@@ -42,8 +28,8 @@ public abstract class MixinHumanoidModel {
             CallbackInfo ci
     ) {
         if (!(state instanceof AvatarRenderState avatarState)) return;
-        var playback = WingFlightAnimationClient.playback(avatarState.id);
-        if (playback == null || playback.phase() == WingFlightAnimationTimeline.Phase.IDLE) {
+        var snapshots = WingFlightAnimationClient.bonePose(avatarState);
+        if (snapshots == null) {
             org.academy.api.client.render.vfxgraph.shape.HumanoidSurfacePose.capture(avatarState.id, (HumanoidModel<?>) (Object) this);
             return;
         }
@@ -59,9 +45,7 @@ public abstract class MixinHumanoidModel {
                 : state.leftArmPose;
 
         academy$resetFlightParts(model);
-        var animation = academy$animation(model, playback.phase());
-        animation.apply((long) (playback.clipTimeSeconds() * 1000.0f), 1.0f);
-        GeckoPlayerModelAdapter.applyRootPivot(model.root());
+        GeckoPlayerModelAdapter.apply(model, snapshots);
 
         // The Gecko clip is the body base pose. Player look and active hand actions
         // remain vanilla overlays, so flying does not lock the head or held item.
@@ -104,48 +88,5 @@ public abstract class MixinHumanoidModel {
         model.leftArm.resetPose();
         model.rightLeg.resetPose();
         model.leftLeg.resetPose();
-    }
-
-    @Unique
-    private KeyframeAnimation academy$animation(
-            HumanoidModel<?> model,
-            WingFlightAnimationTimeline.Phase phase
-    ) {
-        return switch (phase) {
-            case START_FLYING_SLOW, STOP_FLYING_SLOW -> {
-                if (academy$startFlyingSlow == null) {
-                    academy$startFlyingSlow = WingFlightAnimations.START_FLYING_SLOW
-                            .bake(model.root());
-                }
-                yield academy$startFlyingSlow;
-            }
-            case FLYING_SLOW -> {
-                if (academy$flyingSlow == null) {
-                    academy$flyingSlow = WingFlightAnimations.FLYING_SLOW.bake(model.root());
-                }
-                yield academy$flyingSlow;
-            }
-            case START_FLYING_FAST -> {
-                if (academy$startFlyingFast == null) {
-                    academy$startFlyingFast = WingFlightAnimations.START_FLYING_FAST
-                            .bake(model.root());
-                }
-                yield academy$startFlyingFast;
-            }
-            case FLYING_FAST -> {
-                if (academy$flyingFast == null) {
-                    academy$flyingFast = WingFlightAnimations.FLYING_FAST.bake(model.root());
-                }
-                yield academy$flyingFast;
-            }
-            case QUIT_FLYING_FAST -> {
-                if (academy$quitFlyingFast == null) {
-                    academy$quitFlyingFast = WingFlightAnimations.QUIT_FLYING_FAST
-                            .bake(model.root());
-                }
-                yield academy$quitFlyingFast;
-            }
-            case IDLE -> throw new IllegalArgumentException("Idle wing animation has no clip");
-        };
     }
 }

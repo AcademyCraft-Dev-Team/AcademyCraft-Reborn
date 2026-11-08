@@ -156,7 +156,12 @@ public final class ActiveEffect {
     }
 
     public Vector3f cullingCenter() { return cullingRadius >= 0 ? cullingCenter : position; }
-    public float cullingRadius(float fallback) { return cullingRadius >= 0 ? cullingRadius : fallback; }
+    public float cullingRadius(float fallback) {
+        float radius = cullingRadius >= 0 ? cullingRadius : fallback;
+        float stripRadius = effect.curveStripRadius() * Math.abs(scale);
+        if (stripRadius > 0 && cullingRadius >= 0) stripRadius += position.distance(cullingCenter);
+        return Math.max(radius, stripRadius);
+    }
     public void setRenderDistance(float distance) { renderDistance = Math.max(0f, distance); }
     public float renderDistance(float fallback) { return renderDistance >= 0 ? renderDistance : fallback; }
     /** During a frame binding this is the previous frame's result; rendering publishes the new result. */

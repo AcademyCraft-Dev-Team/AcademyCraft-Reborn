@@ -1,9 +1,13 @@
 package org.academy.internal.client.animation;
 
+import com.geckolib.animation.state.BoneSnapshot;
+import com.geckolib.constant.dataticket.DataTicket;
+import com.geckolib.renderer.base.GeoRenderState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.world.entity.Avatar;
 import org.academy.api.client.input.InputSystem;
+import org.academy.internal.client.definitions.WingFlightAnimations;
 import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
 import org.academy.internal.common.attachment.AttachmentTypes;
 
@@ -18,8 +22,7 @@ import static org.lwjgl.glfw.GLFW.*;
  */
 public final class WingFlightAnimationClient {
     private static final Map<UUID, WingFlightAnimationTimeline> TIMELINES = new HashMap<>();
-    private static final Map<Integer, WingFlightAnimationTimeline.Playback> PLAYBACKS =
-            new HashMap<>();
+    private static final DataTicket<BonePose> BONE_POSE = DataTicket.create("academy:wing_flight_pose", BonePose.class);
 
     private WingFlightAnimationClient() {
     }
@@ -29,7 +32,10 @@ public final class WingFlightAnimationClient {
             AvatarRenderState state,
             float partialTick
     ) {
-        sample(avatar, partialTick);
+        var playback = sample(avatar, partialTick);
+        var geoState = (GeoRenderState) state;
+        var bones = WingFlightAnimations.sample(playback, geoState);
+        geoState.addGeckolibData(BONE_POSE, bones == null ? null : new BonePose(bones));
         if (WingFlightPose.usesCompactCollision(avatar)) {
             suppressVanillaCompactPoseAnimation(state);
         }
@@ -54,16 +60,17 @@ public final class WingFlightAnimationClient {
         if (requested == WingFlightPose.Pose.IDLE
                 && playback.phase() == WingFlightAnimationTimeline.Phase.IDLE) {
             TIMELINES.remove(id);
-            PLAYBACKS.remove(avatar.getId());
-        } else {
-            PLAYBACKS.put(avatar.getId(), playback);
         }
         return playback;
     }
 
-    public static WingFlightAnimationTimeline.Playback playback(int entityId) {
-        return PLAYBACKS.get(entityId);
+    /** The body and every armor layer share one Gecko evaluation per render state. */
+    public static Map<String, BoneSnapshot> bonePose(AvatarRenderState state) {
+        var pose = ((GeoRenderState) state).getGeckolibData(BONE_POSE);
+        return pose == null ? null : pose.bones();
     }
+
+    private record BonePose(Map<String, BoneSnapshot> bones) {}
 
     private static WingFlightPose.Pose requestedPose(Avatar avatar) {
         var minecraft = Minecraft.getInstance();

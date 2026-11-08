@@ -70,6 +70,11 @@ public final class EntityControlApi {
             return org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.health(entity, 1.0f);
         }
         return VitalSuppressionService.rawRead(entity, () -> {
+            var adapter = org.academy.api.server.entity.CombatHealthAdapters.resolve(entity);
+            if (adapter != null) {
+                float accepted = org.academy.api.server.entity.CombatHealthAdapters.current(adapter, entity);
+                if (Float.isFinite(accepted) && accepted >= 0) return accepted;
+            }
             var value = HEALTH_ACCESSORS.get(entity.getClass()).read(entity, Float.NaN);
             if (!Float.isFinite(value)) value = safeVisibleHealth(entity);
             return value;
@@ -77,6 +82,8 @@ public final class EntityControlApi {
     }
 
     public static String describeTrueHealthLocator(LivingEntity entity) {
+        var adapter = entity == null ? null : org.academy.api.server.entity.CombatHealthAdapters.resolve(entity);
+        if (adapter != null) return "adapter:" + adapter.id();
         return entity == null ? "none" : HEALTH_ACCESSORS.get(entity.getClass()).description;
     }
 
@@ -102,6 +109,14 @@ public final class EntityControlApi {
                     entity, getAuthoritativeHealth(entity), target, protectedHealth ->
                     VitalSuppressionService.commitHealthWrite(entity, (float) protectedHealth, boundedHealth -> {
                 var writeTarget = (float) boundedHealth;
+                var adapter = org.academy.api.server.entity.CombatHealthAdapters.resolve(entity);
+                if (adapter != null) {
+                    Boolean accepted = org.academy.api.server.entity.CombatHealthAdapters.write(adapter, entity, writeTarget);
+                    if (accepted != null) {
+                        float actual = org.academy.api.server.entity.CombatHealthAdapters.current(adapter, entity);
+                        return accepted && Float.isFinite(actual) && Math.abs(actual - writeTarget) <= EPSILON;
+                    }
+                }
                 var accessor = HEALTH_ACCESSORS.get(entity.getClass());
                 var wrote = VectorDeviation.Server.runWithHealthWriteLimitBypassed(
                         () -> accessor.write(entity, writeTarget));
@@ -116,7 +131,14 @@ public final class EntityControlApi {
                     }
                 }
                 var observed = getAuthoritativeHealth(entity);
-                return wrote && Float.isFinite(observed) && Math.abs(observed - writeTarget) <= EPSILON;
+                if (!wrote) return false;
+                if (Float.isFinite(observed) && Math.abs(observed - writeTarget) <= EPSILON) return true;
+                if (!accessor.description.equals("vanilla")) return false;
+                // A replaced constant getter cannot acknowledge its setter. Verify the actual
+                // vanilla data item before issuing any receipt; custom pools retain their locator.
+                var stored = entity.getEntityData().get(
+                        org.academy.mixin.common.LivingHealthDataAccessor.academy$healthAccessor());
+                return Float.isFinite(stored) && Math.abs(stored - writeTarget) <= EPSILON;
             }));
         } finally {
             if (force) BYPASS_GUARDS.set(previous);

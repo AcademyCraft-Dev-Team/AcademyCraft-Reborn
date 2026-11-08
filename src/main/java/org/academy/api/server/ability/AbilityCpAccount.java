@@ -59,6 +59,21 @@ public final class AbilityCpAccount implements AbilityResourceAccount {
     }
 
     public boolean tryConsume(double amount) { return reserve(amount, 20) != null; }
+    @Override
+    public Debit debit(double amount) {
+        var token = reserve(amount, 20);
+        if (token == null) return null;
+        return new Debit() {
+            private boolean completed;
+            @Override public double amount() { return amount; }
+            @Override public void commit() { completed = true; }
+            @Override public void rollback() {
+                if (completed) return;
+                completed = true;
+                release(token);
+            }
+        };
+    }
     /** Frees timed occupation only. Maintenance remains reserved until its handle closes. */
     public double recover(double amount) {
         if (!Double.isFinite(amount) || amount <= 0) return 0;

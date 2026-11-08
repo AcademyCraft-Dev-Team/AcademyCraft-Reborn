@@ -44,6 +44,7 @@ public final class AdvancedWingTransitionPacket extends Packet<ClientPacketListe
         @SubscribePacket
         public static void handleTransition(AdvancedWingTransitionPacket packet) {
             WingVfx.enqueueBlackToWhiteTransition(packet.entityId);
+            org.academy.internal.client.render.vfx.WhiteWingVfxClient.transition(packet.entityId);
         }
     }
 }

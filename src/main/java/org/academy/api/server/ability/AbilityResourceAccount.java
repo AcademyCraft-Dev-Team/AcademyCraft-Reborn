@@ -7,6 +7,28 @@ public interface AbilityResourceAccount {
     boolean tryConsume(double amount);
     double recover(double amount);
 
+    /** A provisional debit. Rollback must restore only this payment, including during nested writes. */
+    interface Debit {
+        double amount();
+        void commit();
+        void rollback();
+    }
+
+    /** Accounts backed by occupations should override this with an exact reservation receipt. */
+    default @org.jspecify.annotations.Nullable Debit debit(double amount) {
+        if (!Double.isFinite(amount) || amount < 0 || !tryConsume(amount)) return null;
+        return new Debit() {
+            private boolean completed;
+            @Override public double amount() { return amount; }
+            @Override public void commit() { completed = true; }
+            @Override public void rollback() {
+                if (completed) return;
+                completed = true;
+                recover(amount);
+            }
+        };
+    }
+
     default double consumeUpTo(double amount) {
         if (!Double.isFinite(amount) || amount <= 0) return 0;
         var accepted = Math.min(amount, current());

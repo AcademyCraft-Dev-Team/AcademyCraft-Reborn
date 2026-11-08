@@ -41,6 +41,9 @@ import java.util.*;
 public final class VfxSystemSimulator {
     private final ParticleBuffer buffer = new ParticleBuffer();
     private final ArcBuffer arcBuffer = new ArcBuffer();
+    private final CurveStripBuffer stripBuffer = new CurveStripBuffer();
+
+    public CurveStripBuffer stripBuffer() { return stripBuffer; }
     private final SurfaceConstraint surfaceConstraint = new SurfaceConstraint();
     private float arcDriftSpeed = 1.5f;
     private float arcNoiseStrength = 0.27f;
@@ -125,7 +128,9 @@ public final class VfxSystemSimulator {
     }
 
     public void step(float dt) {
+        stripBuffer.clear();
         var ctx = new SimContext(dt, time, random, curves, gradients, liveParams, arcBuffer);
+        ctx.setStrips(stripBuffer);
         ctx.setSurfaces(surfaces);
         ctx.setSamplers(samplers);
         ctx.setOcclusionSamplers(occlusionSamplers);

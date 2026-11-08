@@ -11,20 +11,31 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
-import java.util.WeakHashMap;
+import java.util.HashMap;
+import java.lang.ref.WeakReference;
+import java.lang.ref.ReferenceQueue;
 import java.util.function.DoublePredicate;
 import java.util.function.Consumer;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 /** Resource-backed protection at health submission, shared by normal and true-health writers. */
 public final class HealthLossGuards {
-    private static final Map<LivingEntity, Map<Identifier, Protection>> PROTECTIONS = new WeakHashMap<>();
+    private static final Map<SubjectKey, Map<Identifier, Protection>> PROTECTIONS = new HashMap<>();
+    private static final ReferenceQueue<LivingEntity> COLLECTED = new ReferenceQueue<>();
     private static final ThreadLocal<Set<LivingEntity>> WRITING = ThreadLocal.withInitial(
             () -> Collections.newSetFromMap(new IdentityHashMap<>()));
     private static final ThreadLocal<Map<LivingEntity, java.util.List<DeathProtection>>> DEATH_PROTECTIONS =
             ThreadLocal.withInitial(IdentityHashMap::new);
 
     private HealthLossGuards() {}
+
+    /** Pure capability query for compatible custom-health getter and setter adapters. */
+    public static boolean hasProtection(LivingEntity subject) {
+        var protections = protections(subject);
+        return !subject.level().isClientSide() && !EntityExecutionService.isTerminal(subject)
+                && protections != null && protections.values().stream().anyMatch(protection -> protection.active.getAsBoolean());
+    }
 
     public record Resolution(double health, double absorbed, double cost, boolean fullyAbsorbed) {}
 
@@ -70,28 +81,37 @@ public final class HealthLossGuards {
     /** Reports only successfully committed protection, never previews or refunded health writes. */
     public static void set(LivingEntity subject, Identifier source, AbilityResourceAccount account,
                            double costPerHealth, boolean enabled, Consumer<Resolution> onAbsorbed) {
+        set(subject, source, account, costPerHealth, enabled, onAbsorbed, () -> true);
+    }
+
+    /** The active predicate must be pure and must not query this subject's guarded health. */
+    public static void set(LivingEntity subject, Identifier source, AbilityResourceAccount account,
+                           double costPerHealth, boolean enabled, Consumer<Resolution> onAbsorbed,
+                           BooleanSupplier active) {
         if (subject.level().isClientSide()) return;
         if (!enabled) {
-            var protections = PROTECTIONS.get(subject);
+            var protections = protections(subject);
             if (protections != null) {
                 protections.remove(source);
-                if (protections.isEmpty()) PROTECTIONS.remove(subject);
+                if (protections.isEmpty()) PROTECTIONS.remove(new SubjectKey(subject, null));
             }
             return;
         }
         if (!Double.isFinite(costPerHealth) || costPerHealth <= 0) throw new IllegalArgumentException("Invalid health cost");
-        PROTECTIONS.computeIfAbsent(subject, _ -> new LinkedHashMap<>())
-                .put(source, new Protection(account, costPerHealth, onAbsorbed));
+        drainCollected();
+        PROTECTIONS.computeIfAbsent(new SubjectKey(subject, COLLECTED), _ -> new LinkedHashMap<>())
+                .put(source, new Protection(account, costPerHealth, onAbsorbed, active));
     }
 
     /** Side-effect-free; suitable for admission checks. */
     public static float preview(LivingEntity subject, float current, float requested) {
         if (EntityExecutionService.isTerminal(subject)) return 0.0f;
         if (WRITING.get().contains(subject) || subject.level().isClientSide()) return requested;
-        var protections = PROTECTIONS.get(subject);
+        var protections = protections(subject);
         current = effectiveCurrent(subject, current);
         var result = requested;
         if (protections != null) for (var protection : protections.values()) {
+            if (!protection.active.getAsBoolean()) continue;
             result = (float) resolve(current, result, protection.account.current(), protection.costPerHealth).health();
         }
         return protectLethalSubmission(subject, current, result);
@@ -104,7 +124,7 @@ public final class HealthLossGuards {
                 || !Float.isFinite(current) || !Float.isFinite(requested) || requested >= current) {
             return writer.test(requested);
         }
-        var protections = PROTECTIONS.get(subject);
+        var protections = protections(subject);
         if ((protections == null || protections.isEmpty()) && !DEATH_PROTECTIONS.get().containsKey(subject)) {
             return writer.test(requested);
         }
@@ -116,9 +136,11 @@ public final class HealthLossGuards {
         WRITING.get().add(subject);
         try {
             if (protections != null) for (var protection : java.util.List.copyOf(protections.values())) {
+                if (!protection.active.getAsBoolean()) continue;
                 var resolution = resolve(current, result, protection.account.current(), protection.costPerHealth);
-                if (resolution.cost() > 0 && protection.account.tryConsume(resolution.cost())) {
-                    paid.add(new Payment(protection, resolution));
+                var debit = resolution.cost() > 0 ? protection.account.debit(resolution.cost()) : null;
+                if (debit != null) {
+                    paid.add(new Payment(protection, resolution, debit));
                     result = (float) resolution.health();
                 }
             }
@@ -129,7 +151,10 @@ public final class HealthLossGuards {
             }
             return success;
         } finally {
-            if (!success) for (var payment : paid) payment.protection.account.recover(payment.resolution.cost());
+            for (var payment : paid) {
+                if (success) payment.debit.commit();
+                else payment.debit.rollback();
+            }
             WRITING.get().remove(subject);
             if (WRITING.get().isEmpty()) WRITING.remove();
             if (success) for (var payment : paid) payment.protection.onAbsorbed.accept(payment.resolution);
@@ -168,6 +193,28 @@ public final class HealthLossGuards {
         private DeathProtection(float remainingHealth) { this.remainingHealth = remainingHealth; }
     }
 
-    private record Protection(AbilityResourceAccount account, double costPerHealth, Consumer<Resolution> onAbsorbed) {}
-    private record Payment(Protection protection, Resolution resolution) {}
+    private static Map<Identifier, Protection> protections(LivingEntity subject) {
+        drainCollected();
+        return PROTECTIONS.get(new SubjectKey(subject, null));
+    }
+
+    private static void drainCollected() {
+        for (var key = COLLECTED.poll(); key != null; key = COLLECTED.poll()) PROTECTIONS.remove(key);
+    }
+
+    private static final class SubjectKey extends WeakReference<LivingEntity> {
+        private final int hash;
+        SubjectKey(LivingEntity subject, ReferenceQueue<LivingEntity> queue) {
+            super(subject, queue);
+            hash = System.identityHashCode(subject);
+        }
+        @Override public int hashCode() { return hash; }
+        @Override public boolean equals(Object other) {
+            return this == other || other instanceof SubjectKey key && get() != null && get() == key.get();
+        }
+    }
+
+    private record Protection(AbilityResourceAccount account, double costPerHealth, Consumer<Resolution> onAbsorbed,
+                              BooleanSupplier active) {}
+    private record Payment(Protection protection, Resolution resolution, AbilityResourceAccount.Debit debit) {}
 }

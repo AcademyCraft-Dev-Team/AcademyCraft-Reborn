@@ -46,7 +46,10 @@ class PrecisionNodeCatalogContractTest {
     // Unknown additions still fail the exact-set checks below.
     private static final Set<net.minecraft.resources.Identifier> DECLARED_ADDITIONS = Set.of(
             CommonProgramNodeIds.SAMPLE_VALUE,
-            org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.SEPARATE_ENTITY);
+            org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.SEPARATE_ENTITY,
+            org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.WING_SWEEP,
+            org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.WING_DASH,
+            org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.GUARD_ENTITY);
     private static JsonObject baseline;
     private static Map<String, JsonObject> expectedNodes;
     private static Map<String, JsonObject> expectedCategories;

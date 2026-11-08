@@ -56,6 +56,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LivingEntity.class)
 public abstract class MixinLivingEntity {
+    @WrapMethod(method = "hurtServer")
+    private boolean academy$observeDamage(ServerLevel level, DamageSource source, float amount,
+                                           Operation<Boolean> original) {
+        return org.academy.api.server.damage.HealthDamageObservations.observe(
+                (LivingEntity) (Object) this, source, amount, () -> original.call(level, source, amount));
+    }
+
     @Inject(
             method = "hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
             at = @At("HEAD"),
@@ -189,7 +196,8 @@ public abstract class MixinLivingEntity {
     private void academy$blockElectricalHurt(ServerLevel level, DamageSource source, float amount,
                                              Operation<Void> original) {
         if (!CategoryDamageRuntime.blocksOutgoingDamage(source)) {
-            original.call(level, source, amount);
+            org.academy.api.server.damage.HealthDamageObservations.observe(
+                    (LivingEntity) (Object) this, source, amount, () -> original.call(level, source, amount));
         }
     }
 

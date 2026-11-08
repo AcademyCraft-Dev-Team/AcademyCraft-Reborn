@@ -686,8 +686,18 @@ public final class PacketTypes {
             WHITE_WING_TOGGLE = PACKET_TYPES.register("white_wing_toggle",
             () -> new PacketType<>(WhiteWing.TogglePacket.class, WhiteWing.TogglePacket.CODEC));
 
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, WhiteWing.ActionPacket>>
+            WHITE_WING_ACTION = PACKET_TYPES.register("white_wing_action",
+            () -> new PacketType<>(WhiteWing.ActionPacket.class, WhiteWing.ActionPacket.CODEC));
+
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener,
+            org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWingStatePacket>>
+            WHITE_WING_STATE = PACKET_TYPES.register("white_wing_state",
+            () -> new PacketType<>(org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWingStatePacket.class,
+                    org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWingStatePacket.CODEC));
+
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, WhiteWing.ControlPacket>>
-            WHITE_WING_CONTROL = PACKET_TYPES.register("white_wing_control",
+            WHITE_WING_CONTROL = PACKET_TYPES.register("white_wing_control_v2",
             () -> new PacketType<>(WhiteWing.ControlPacket.class, WhiteWing.ControlPacket.CODEC));
 
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, PlatinumWing.TogglePacket>>

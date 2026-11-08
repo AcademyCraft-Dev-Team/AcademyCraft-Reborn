@@ -69,6 +69,43 @@ public final class EntityAbilityService {
                 && !TeamRelations.areAllied(actor, target) && !TeamRelations.areAllied(target, actor)
                 && provider(actor).mayTarget(actor, target);
     }
+    public static boolean maySupport(LivingEntity actor, LivingEntity target) {
+        return actor.isAlive() && !actor.isRemoved() && target.isAlive() && !target.isRemoved()
+                && !target.isSpectator() && actor.level() == target.level() && provider(actor).maySupport(actor, target);
+    }
+
+    public static AbilityCastResult checkAction(LivingEntity actor, AbilityCastRequest request) {
+        var state = inspect(actor).orElse(null);
+        if (state == null || !state.knows(request.skill())) return AbilityCastResult.NO_ABILITY;
+        var executor = EXECUTORS.get(request.skill());
+        if (executor == null) return AbilityCastResult.UNSUPPORTED;
+        if (!state.profile().category().equals(executor.skill().getCategory().getKey())) return AbilityCastResult.NO_ABILITY;
+        if (!state.enabled(request.skill()) || !SkillTuning.isSkillEnabled(config(actor), executor.skill()))
+            return AbilityCastResult.DISABLED;
+        if (state.profile().level() < executor.minimumLevel()) return AbilityCastResult.LEVEL_TOO_LOW;
+        if (!canAct(actor) || !isRunning(actor, request.skill())) return AbilityCastResult.INACTIVE;
+        if (request.controller() != null && (!request.controller().isAlive()
+                || request.controller().hasDisconnected() || request.controller().level() != actor.level()))
+            return AbilityCastResult.INACTIVE;
+        return AbilityCastResult.ACCEPTED;
+    }
+
+    /** Dispatches a maintained skill's explicit sub-action without replacing its maintenance handle. */
+    public static AbilityCastResult tryAction(LivingEntity actor, Identifier action, AbilityCastRequest request) {
+        var result = checkAction(actor, request);
+        if (result != AbilityCastResult.ACCEPTED) return result;
+        if (NeoForge.EVENT_BUS.post(new EntityAbilityCastEvent(actor, request)).isCanceled()) return AbilityCastResult.CANCELED;
+        result = checkAction(actor, request);
+        if (result != AbilityCastResult.ACCEPTED) return result;
+        var state = inspect(actor).orElseThrow();
+        var executor = EXECUTORS.get(request.skill());
+        var context = new AbilityActorContext(actor, executor.skill(), state.profile().abilityPower(),
+                state.profile().damageMultiplier(), state.milestone(request.skill()), state.cp());
+        var outcome = executor.tryAction(context, Objects.requireNonNull(action), request,
+                target -> permitted(actor, target, request));
+        if (outcome == AbilityCastResult.ACCEPTED) provider(actor).changed(actor);
+        return outcome;
+    }
     private static boolean permitted(LivingEntity actor, LivingEntity target, AbilityCastRequest request) {
         return mayTarget(actor, target) && (request.controller() == null
                 || request.controller().isAlive() && request.controller().level() == actor.level()
