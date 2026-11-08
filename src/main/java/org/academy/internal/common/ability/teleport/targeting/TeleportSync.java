@@ -11,6 +11,7 @@ import net.minecraft.world.entity.Relative;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
 import java.util.Collections;
@@ -44,25 +45,33 @@ public final class TeleportSync {
             ServerLevel destinationLevel,
             Vec3 destination
     ) {
-        return teleportInstantly(entity, destinationLevel, destination, 0.0f, 0.0f, true);
+        return teleportInstantlyAndResolve(entity, destinationLevel, destination) != null;
     }
 
     /** Teleports with an explicit, absolute view direction, including the owning client. */
     public static boolean teleportInstantly(
             Entity entity, ServerLevel destinationLevel, Vec3 destination, float yaw, float pitch
     ) {
-        return teleportInstantly(entity, destinationLevel, destination, yaw, pitch, false);
+        return teleportResolved(entity, destinationLevel, destination, yaw, pitch, false) != null;
     }
 
-    private static boolean teleportInstantly(
+    /** Returns the admitted destination instance; cross-dimension travel can replace the source. */
+    public static @Nullable Entity teleportInstantlyAndResolve(
+            Entity entity, ServerLevel destinationLevel, Vec3 destination
+    ) {
+        return teleportResolved(entity, destinationLevel, destination, 0.0f, 0.0f, true);
+    }
+
+    private static @Nullable Entity teleportResolved(
             Entity entity, ServerLevel destinationLevel, Vec3 destination,
             float yaw, float pitch, boolean preserveViewRotation
     ) {
         if (entity == null || destinationLevel == null || destination == null
+                || TeleportEntityLookup.sectionWindow(destination) == null
                 || !Float.isFinite(yaw) || !Float.isFinite(pitch)
                 || !(entity.level() instanceof ServerLevel)
                 || EntityMotionGuard.shouldBlockTeleport(entity, destination)) {
-            return false;
+            return null;
         }
         var sourceLevel = (ServerLevel) entity.level();
         var origin = entity.getBoundingBox().getCenter();
@@ -71,44 +80,59 @@ public final class TeleportSync {
         synchronized (PENDING_ABSOLUTE_SYNCS) {
             PENDING_ABSOLUTE_SYNCS.add(entity);
         }
-        if (!entity.teleportTo(
-                destinationLevel,
-                destination.x,
-                destination.y,
-                destination.z,
-                preserveViewRotation ? PRESERVED_VIEW_ROTATION : Set.of(),
-                yaw,
-                pitch,
-                false
-        )) {
+        final boolean accepted;
+        try {
+            accepted = entity.teleportTo(
+                    destinationLevel,
+                    destination.x,
+                    destination.y,
+                    destination.z,
+                    preserveViewRotation ? PRESERVED_VIEW_ROTATION : Set.of(),
+                    yaw,
+                    pitch,
+                    false
+            );
+        } catch (RuntimeException failure) {
             synchronized (PENDING_ABSOLUTE_SYNCS) {
                 PENDING_ABSOLUTE_SYNCS.remove(entity);
             }
-            return false;
+            throw failure;
         }
-        if (!preserveViewRotation && entity instanceof LivingEntity living) {
+        var arrived = accepted ? TeleportEntityLookup.near(destinationLevel, entity.getUUID(), destination) : null;
+        synchronized (PENDING_ABSOLUTE_SYNCS) {
+            PENDING_ABSOLUTE_SYNCS.remove(entity);
+            if (arrived != null && !arrived.isRemoved() && arrived.level() == destinationLevel
+                    && arrived.position().distanceToSqr(destination) < 1.0e-8) {
+                PENDING_ABSOLUTE_SYNCS.add(arrived);
+            }
+        }
+        if (arrived == null || arrived.isRemoved() || arrived.level() != destinationLevel
+                || arrived.position().distanceToSqr(destination) >= 1.0e-8) {
+            return null;
+        }
+        if (!preserveViewRotation && arrived instanceof LivingEntity living) {
             living.setYHeadRot(yaw);
         }
-        entity.needsSync = true;
+        arrived.needsSync = true;
         var packet = new InstantTeleportSyncPacket(
-                entity.getId(), entity.position(), entity.getYRot(), entity.getXRot(),
+                arrived.getId(), arrived.position(), arrived.getYRot(), arrived.getXRot(),
                 preserveViewRotation);
         for (var observer : destinationLevel.players()) {
-            if (observer == entity
+            if (observer == arrived
                     || observer.position().distanceToSqr(destination) <= CLIENT_SNAP_RANGE_SQUARED) {
                 MisakaNetworkServer.send(observer, packet);
             }
         }
         NeoForge.EVENT_BUS.post(new TeleportCompletedEvent(
-                entity,
+                arrived,
                 sourceLevel,
                 destinationLevel,
                 origin,
-                entity.getBoundingBox().getCenter(),
+                arrived.getBoundingBox().getCenter(),
                 preTeleportYaw,
                 preTeleportPitch
         ));
-        return true;
+        return arrived;
     }
 
     public static boolean consumeAbsoluteSync(Entity entity) {

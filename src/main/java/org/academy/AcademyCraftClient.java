@@ -147,6 +147,7 @@ public final class AcademyCraftClient {
         AbilityProgramEditorClient.init();
         org.academy.internal.common.network.EntityExecutionStatePacket.initClient();
         InstantTeleportSyncPacket.initClient();
+        org.academy.internal.client.render.entitycut.EntityCutClient.init();
         TemporalImmunitySyncPacket.initClient();
         SpawnVfxGraphPacket.initClient();
         SkillVfxPacket.initClient();

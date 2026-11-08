@@ -29,6 +29,7 @@ public abstract class MixinEntityRenderDispatcher {
             CallbackInfoReturnable<Boolean> cir
     ) {
         if (MentalIntrusionClientState.isHidden(entity)) cir.setReturnValue(false);
+        if (org.academy.internal.client.render.entitycut.EntityCutClient.hides(entity)) cir.setReturnValue(false);
         // God view looks down from outside the world; drawing the player from there is an obstruction.
         if (ChunkLeapGodView.isActive() && entity == net.minecraft.client.Minecraft.getInstance().player) {
             cir.setReturnValue(false);

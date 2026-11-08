@@ -1,0 +1,465 @@
+package org.academy.internal.client.validation;
+
+import com.google.gson.GsonBuilder;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import org.academy.AcademyCraft;
+import org.academy.api.common.effect.CutPlane;
+import org.academy.api.server.effect.EntityCutEffects;
+import org.academy.internal.client.render.entitycut.EntityCutClient;
+import org.academy.mixin.common.LivingEntityDamageInvoker;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+/**
+ * Opt-in real integrated-network/render probe. Only an isolated entity-cut-smoke* game directory
+ * is admitted; the fixture never opens a world outside that directory.
+ */
+@EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
+public final class EntityCutClientSmoke {
+    private static final boolean ENABLED = Boolean.getBoolean("academy.entityCutSmoke");
+    private static final Vec3 TARGET_POSITION = new Vec3(2048.5, 202.5, 2048.5);
+    private static final Vec3 FRONT_CAMERA = new Vec3(2052.2, 201.6, 2043.2);
+    private static final Vec3 REAR_CAMERA = new Vec3(2044.5, 201.9, 2053);
+    private static final Vec3 CAMERA_LOOK_AT = new Vec3(2048.5, 202, 2048.5);
+    private static final int MOTION_FRAME_COUNT = 50;
+    private static final int MOTION_FRAME_INTERVAL_TICKS = 2;
+    private static final List<String> CASES = List.of("nonlethal", "totem", "cancelled_death", "lethal");
+    private static final List<String> PASSED = new ArrayList<>();
+    private static final List<String> SCREENSHOTS = new ArrayList<>();
+    private static final List<MotionFrame> MOTION_FRAMES = new ArrayList<>();
+    private static Phase phase = Phase.STARTUP;
+    private static int totalTicks, phaseTicks, caseIndex;
+    private static boolean opened, finished, screenshotPending;
+    private static long preparedBefore, committedBefore, renderedBefore;
+    private static int submittedMotionFrames, pendingMotionFrames;
+    private static int peakActiveBodies, peakSleepingBodies;
+    private static long peakCollisionContacts, motionStartedAt, lastMotionRenderedFrame = -1;
+    private static double peakMaximumSpeed;
+    private static EntityCutClient.PhysicsDiagnostics firstPhysics, lastLivePhysics, settledPhysics;
+    private static Path directory;
+    private static volatile String failure;
+    private static volatile boolean fixtureReady, screenshotSaved;
+    private static volatile UUID targetId;
+    private static volatile CaseOutcome outcome;
+    // Only the integrated server thread accesses these objects.
+    private static Cow target;
+    private static EntityCutEffects.PreparedCut prepared;
+
+    private EntityCutClientSmoke() {
+    }
+
+    @SubscribeEvent
+    public static void tick(ClientTickEvent.Post event) {
+        if (!ENABLED || finished) return;
+        var mc = Minecraft.getInstance();
+        try {
+            directory = mc.gameDirectory.toPath().toAbsolutePath().normalize();
+            require(directory.getFileName().toString().startsWith("entity-cut-smoke"),
+                    "Entity cut smoke requires an isolated entity-cut-smoke* game directory");
+            require(++totalTicks <= 3000, "Entity cut smoke exceeded its finite deadline in " + phase);
+            require(failure == null, "Server or screenshot failure: " + failure);
+            if (mc.level == null || mc.player == null) {
+                startup(mc);
+                return;
+            }
+            require(mc.getSingleplayerServer() != null, "Entity cut smoke requires an integrated server");
+            mc.options.pauseOnLostFocus = false;
+            if (mc.gui.screen() != null) return;
+            phaseTicks++;
+            observePhysics();
+            switch (phase) {
+                case STARTUP -> {
+                    mc.options.setCameraType(CameraType.FIRST_PERSON);
+                    mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+                    server(EntityCutClientSmoke::prepareArena);
+                    next(Phase.ARENA);
+                }
+                case ARENA -> {
+                    if (!fixtureReady || phaseTicks < 80) return;
+                    server(EntityCutClientSmoke::spawnTarget);
+                    next(Phase.WAIT_ENTITY);
+                }
+                case WAIT_ENTITY -> {
+                    if (targetId == null || mc.level.getEntity(targetId) == null || phaseTicks < 15) return;
+                    beginCase();
+                }
+                case WAIT_SNAPSHOT -> {
+                    var diagnostics = EntityCutClient.diagnostics();
+                    require(phaseTicks < 35, "No authenticated snapshot before preparation expiry: " + diagnostics);
+                    if (diagnostics.prepared() <= preparedBefore || !EntityCutClient.hasSnapshot(targetId)
+                            || phaseTicks < 3) return;
+                    int scenario = caseIndex;
+                    server(player -> applyHit(player, scenario));
+                    next(scenario == CASES.size() - 1 ? Phase.WAIT_COMMIT : Phase.WAIT_CANCEL);
+                }
+                case WAIT_CANCEL -> {
+                    // Let the vanilla totem particles finish before collecting cutting evidence.
+                    if (outcome == null || phaseTicks < (caseIndex == 1 ? 70 : 12)) return;
+                    var diagnostics = EntityCutClient.diagnostics();
+                    require(outcome.acceptedDamage() && !outcome.queuedCommit(),
+                            "Protected/surviving hit queued a cut: " + outcome);
+                    require(diagnostics.committed() == committedBefore && diagnostics.activeEffects() == 0,
+                            "Protected/surviving hit produced a client cut: " + diagnostics);
+                    PASSED.add(CASES.get(caseIndex) + "_no_commit");
+                    caseIndex++;
+                    beginCase();
+                }
+                case WAIT_COMMIT -> {
+                    if (outcome == null) return;
+                    var diagnostics = EntityCutClient.diagnostics();
+                    require(outcome.acceptedDamage() && outcome.queuedCommit(), "Lethal hit did not queue: " + outcome);
+                    if (diagnostics.committed() != committedBefore + 1 || diagnostics.renderedFrames() <= renderedBefore
+                            || diagnostics.activePieces() != 2 || diagnostics.lastCapTriangles() <= 0) {
+                        require(phaseTicks < 35, "Missing two rendered capped halves: " + diagnostics);
+                        return;
+                    }
+                    require(diagnostics.lastInputTriangles() > 0 && diagnostics.lastOutputTriangles() > 0,
+                            "No actual model triangles were captured and clipped: " + diagnostics);
+                    require(EntityCutClient.physicsDiagnostics().activeBodies() >= 2,
+                            "The two rendered halves have no physical proxy bodies");
+                    PASSED.add("authenticated_commit_two_halves_with_caps");
+                    motionStartedAt = mc.level.getGameTime();
+                    captureMotionFrame(mc);
+                    next(Phase.MOTION_CAPTURE);
+                }
+                case MOTION_CAPTURE -> {
+                    var diagnostics = EntityCutClient.diagnostics();
+                    require(diagnostics.activePieces() == 2 && EntityCutClient.physicsDiagnostics().activeBodies() >= 2,
+                            "Fragments expired during the fixed-camera motion recording");
+                    require(mc.player.position().distanceTo(FRONT_CAMERA) < 0.2,
+                            "Camera moved during continuous motion evidence");
+                    long elapsed = mc.level.getGameTime() - motionStartedAt;
+                    if (submittedMotionFrames < MOTION_FRAME_COUNT
+                            && elapsed >= (long) submittedMotionFrames * MOTION_FRAME_INTERVAL_TICKS
+                            && diagnostics.renderedFrames() > lastMotionRenderedFrame) {
+                        require(pendingMotionFrames < 8, "Screenshot I/O cannot sustain the requested 10 fps");
+                        captureMotionFrame(mc);
+                    }
+                    require(elapsed < 125, "Could not save 50 distinct rendered frames within the 8-second effect budget");
+                    if (MOTION_FRAMES.size() < MOTION_FRAME_COUNT || pendingMotionFrames != 0) return;
+                    PASSED.add("fixed_oblique_camera_50_frames_at_10fps");
+                    next(Phase.WAIT_SETTLED);
+                }
+                case WAIT_SETTLED -> {
+                    var physics = EntityCutClient.physicsDiagnostics();
+                    require(physics.activeBodies() >= 2, "Fragments expired before collision and sleep verification");
+                    if (physics.sleepingBodies() != 2 || physics.collisionContacts() <= 0) {
+                        require(mc.level.getGameTime() - motionStartedAt < 130,
+                                "Both fragments did not settle against real terrain within the 8-second effect budget: " + physics);
+                        return;
+                    }
+                    require(peakMaximumSpeed > 0 && peakCollisionContacts > 0,
+                            "Fragment bodies never moved into actual terrain contacts");
+                    PASSED.add("two_physical_bodies_fall_collide_and_sleep");
+                    capture(mc, "front_settled");
+                    next(Phase.FRONT_SCREENSHOT);
+                }
+                case FRONT_SCREENSHOT -> {
+                    if (!screenshotSaved) return;
+                    server(player -> pointCamera(player, REAR_CAMERA));
+                    next(Phase.REAR_CAMERA);
+                }
+                case REAR_CAMERA -> {
+                    if (phaseTicks < 4 || mc.player.position().distanceTo(REAR_CAMERA) > 0.2) return;
+                    var diagnostics = EntityCutClient.diagnostics();
+                    require(diagnostics.activePieces() == 2 && diagnostics.lastCapTriangles() > 0,
+                            "Cut expired before the rear-view evidence: " + diagnostics);
+                    capture(mc, "rear_oblique");
+                    next(Phase.REAR_SCREENSHOT);
+                }
+                case REAR_SCREENSHOT -> {
+                    if (!screenshotSaved) return;
+                    PASSED.add("front_and_rear_oblique_screenshots");
+                    next(Phase.WAIT_CLEANUP);
+                }
+                case WAIT_CLEANUP -> {
+                    var diagnostics = EntityCutClient.diagnostics();
+                    if (diagnostics.activeEffects() != 0 || diagnostics.activePieces() != 0 || phaseTicks < 10) {
+                        require(phaseTicks < 120, "Cut visuals did not expire: " + diagnostics);
+                        return;
+                    }
+                    require(SCREENSHOTS.size() == 2, "Both rendered viewpoints must be saved");
+                    require(MOTION_FRAMES.size() == MOTION_FRAME_COUNT && pendingMotionFrames == 0,
+                            "Continuous motion frame evidence is incomplete");
+                    require(diagnostics.committed() == committedBefore + 1, "Duplicate death commit");
+                    require(EntityCutClient.physicsDiagnostics().activeBodies() == 0,
+                            "Expired visual retained its physics proxies");
+                    PASSED.add("expired_effects_and_fragments_released");
+                    writeResult(true, "");
+                    AcademyCraft.LOGGER.info("ENTITY_CUT_CLIENT_SMOKE_PASSED cases={} diagnostics={} screenshots={}",
+                            PASSED, diagnostics, SCREENSHOTS);
+                    finished = true;
+                    mc.stop();
+                }
+            }
+        } catch (Throwable error) {
+            failure = error.toString();
+            finished = true;
+            AcademyCraft.LOGGER.error("ENTITY_CUT_CLIENT_SMOKE_FAILED phase={}", phase, error);
+            try {
+                writeResult(false, failure);
+            } catch (Throwable outputError) {
+                AcademyCraft.LOGGER.error("Cannot write cut smoke result", outputError);
+            }
+            mc.stop();
+        }
+    }
+
+    private static void startup(Minecraft mc) {
+        if (mc.gui.screen() != null && ClientSmokeWarningConfirmer.confirm(mc.gui.screen())) return;
+        if (opened || !mc.isGameLoadFinished() || mc.gui.overlay() != null
+                || !(mc.gui.screen() instanceof TitleScreen)) return;
+        var worldName = System.getProperty("academy.entityCutSmoke.world", "test");
+        var saves = directory.resolve("saves").normalize();
+        var world = saves.resolve(worldName).normalize();
+        require(world.startsWith(saves) && !world.equals(saves) && Files.isRegularFile(world.resolve("level.dat")),
+                "An isolated copied smoke world is required: " + world);
+        opened = true;
+        mc.options.pauseOnLostFocus = false;
+        mc.createWorldOpenFlows().openWorld(worldName, mc::stop);
+    }
+
+    private static void prepareArena(ServerPlayer player) {
+        var level = player.level();
+        try {
+            require(level.getServer().getWorldPath(LevelResource.ROOT).toRealPath()
+                            .startsWith(directory.resolve("saves").toRealPath()),
+                    "Smoke world resolves outside its isolated saves directory");
+        } catch (java.io.IOException error) {
+            throw new IllegalStateException("Cannot verify the isolated smoke world", error);
+        }
+        for (var cell : BlockPos.betweenClosed(new BlockPos(2040, 200, 2040), new BlockPos(2056, 207, 2056))) {
+            level.getChunkAt(cell);
+            level.setBlock(cell, cell.getY() == 200 ? Blocks.SMOOTH_STONE.defaultBlockState()
+                    : Blocks.AIR.defaultBlockState(), 3);
+        }
+        level.getServer().setWeatherParameters(6000, 0, false, false);
+        level.dimensionType().defaultClock().ifPresent(clock -> level.getServer().clockManager().setTotalTicks(clock, 6000));
+        player.setGameMode(GameType.CREATIVE);
+        player.setNoGravity(true);
+        player.getAbilities().flying = true;
+        player.onUpdateAbilities();
+        pointCamera(player, FRONT_CAMERA);
+        fixtureReady = true;
+    }
+
+    private static void spawnTarget(ServerPlayer player) {
+        target = new Cow(EntityTypes.COW, player.level());
+        Objects.requireNonNull(target.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(40);
+        target.setHealth(40);
+        target.snapTo(TARGET_POSITION.x, TARGET_POSITION.y, TARGET_POSITION.z, 180, 0);
+        target.setNoAi(true);
+        target.setNoGravity(true);
+        target.setPersistenceRequired();
+        require(player.level().addFreshEntity(target), "Cow spawn was rejected");
+        targetId = target.getUUID();
+    }
+
+    private static void beginCase() {
+        var diagnostics = EntityCutClient.diagnostics();
+        preparedBefore = diagnostics.prepared();
+        committedBefore = diagnostics.committed();
+        renderedBefore = diagnostics.renderedFrames();
+        outcome = null;
+        int scenario = caseIndex;
+        server(player -> {
+            require(target != null && target.isAlive(), "Fixture cow is not alive before " + CASES.get(scenario));
+            target.invulnerableTime = 0;
+            target.removeAllEffects();
+            target.setHealth(40);
+            target.setItemSlot(EquipmentSlot.OFFHAND,
+                    scenario == 1 ? new ItemStack(Items.TOTEM_OF_UNDYING) : ItemStack.EMPTY);
+            // A diagonal world plane visibly separates upper-left and lower-right mesh halves.
+            prepared = EntityCutEffects.prepare(target,
+                    new CutPlane(target.getBoundingBox().getCenter(), new Vec3(1, 0.35, 0)));
+        });
+        next(Phase.WAIT_SNAPSHOT);
+    }
+
+    private static void applyHit(ServerPlayer player, int scenario) {
+        require(prepared != null && target != null, "Missing prepared hit");
+        Consumer<LivingDeathEvent> cancel = event -> {
+            if (event.getEntity() == target) event.setCanceled(true);
+        };
+        if (scenario == 2) NeoForge.EVENT_BUS.addListener(cancel);
+        try (var receipt = prepared) {
+            target.invulnerableTime = 0;
+            boolean applied = target.hurtServer(player.level(), target.damageSources().generic(), scenario == 0 ? 1 : 1000);
+            boolean queued = receipt.complete(applied);
+            if (scenario == 0) require(target.getHealth() == 39 && target.isAlive(), "Nonlethal hit unexpectedly killed");
+            if (scenario == 1) require(target.isAlive() && target.getHealth() > 0
+                    && target.getItemBySlot(EquipmentSlot.OFFHAND).isEmpty(), "Totem did not rescue the cow");
+            if (scenario == 2) {
+                require(!((LivingEntityDamageInvoker) target).academy$isDead() && !queued,
+                        "Canceled LivingDeathEvent was treated as accepted death");
+                target.setHealth(40);
+            }
+            if (scenario == 3) require(((LivingEntityDamageInvoker) target).academy$isDead()
+                    && target.getHealth() <= 0, "Actual damage did not complete normal death");
+            outcome = new CaseOutcome(applied, queued, target.getHealth());
+        } finally {
+            prepared = null;
+            if (scenario == 2) NeoForge.EVENT_BUS.unregister(cancel);
+        }
+    }
+
+    private static void pointCamera(ServerPlayer player, Vec3 position) {
+        var delta = CAMERA_LOOK_AT.subtract(position.add(0, player.getEyeHeight(), 0));
+        float yaw = (float) Math.toDegrees(Math.atan2(-delta.x, delta.z));
+        float pitch = (float) -Math.toDegrees(Math.atan2(delta.y, Math.hypot(delta.x, delta.z)));
+        player.connection.teleport(position.x, position.y, position.z, yaw, pitch);
+        player.setDeltaMovement(Vec3.ZERO);
+        player.resetFallDistance();
+    }
+
+    private static void server(Consumer<ServerPlayer> action) {
+        var mc = Minecraft.getInstance();
+        var owner = Objects.requireNonNull(mc.getSingleplayerServer());
+        var playerId = Objects.requireNonNull(mc.player).getUUID();
+        owner.execute(() -> {
+            try {
+                action.accept(Objects.requireNonNull(owner.getPlayerList().getPlayer(playerId)));
+            } catch (Throwable error) {
+                failure = error.toString();
+                AcademyCraft.LOGGER.error("Entity cut smoke server operation failed", error);
+            }
+        });
+    }
+
+    private static void capture(Minecraft mc, String view) {
+        require(!screenshotPending, "Overlapping screenshot requests");
+        screenshotSaved = false;
+        screenshotPending = true;
+        var name = "entity-cut-" + view + "-" + ProcessHandle.current().pid() + ".png";
+        var path = directory.resolve("screenshots").resolve(name);
+        Screenshot.grab(mc.gameDirectory, name, mc.gameRenderer.mainRenderTarget(), 1, message -> {
+            try {
+                require(Files.isRegularFile(path) && Files.size(path) > 0, "Screenshot failed: " + message.getString());
+                mc.execute(() -> {
+                    SCREENSHOTS.add(path.toString());
+                    screenshotPending = false;
+                    screenshotSaved = true;
+                    AcademyCraft.LOGGER.info("ENTITY_CUT_CLIENT_SCREENSHOT view={} path={}", view, path);
+                });
+            } catch (Throwable error) {
+                failure = error.toString();
+            }
+        });
+    }
+
+    private static void captureMotionFrame(Minecraft mc) {
+        int index = submittedMotionFrames++;
+        long gameTime = Objects.requireNonNull(mc.level).getGameTime();
+        long renderedFrame = EntityCutClient.diagnostics().renderedFrames();
+        lastMotionRenderedFrame = renderedFrame;
+        var name = String.format(Locale.ROOT, "entity-cut-motion-%03d.png", index);
+        var path = directory.resolve("screenshots").resolve(name);
+        pendingMotionFrames++;
+        Screenshot.grab(mc.gameDirectory, name, mc.gameRenderer.mainRenderTarget(), 1, message -> {
+            try {
+                require(Files.isRegularFile(path) && Files.size(path) > 0,
+                        "Motion frame " + index + " failed: " + message.getString());
+                mc.execute(() -> {
+                    MOTION_FRAMES.add(new MotionFrame(index, path.toString(), gameTime, renderedFrame));
+                    pendingMotionFrames--;
+                });
+            } catch (Throwable error) {
+                failure = error.toString();
+            }
+        });
+    }
+
+    private static void observePhysics() {
+        var physics = EntityCutClient.physicsDiagnostics();
+        require(Double.isFinite(physics.maximumSpeed()) && physics.maximumSpeed() >= 0,
+                "Fragment physics produced an invalid speed: " + physics);
+        peakActiveBodies = Math.max(peakActiveBodies, physics.activeBodies());
+        peakSleepingBodies = Math.max(peakSleepingBodies, physics.sleepingBodies());
+        peakCollisionContacts = Math.max(peakCollisionContacts, physics.collisionContacts());
+        peakMaximumSpeed = Math.max(peakMaximumSpeed, physics.maximumSpeed());
+        if (physics.activeBodies() > 0) {
+            if (firstPhysics == null) firstPhysics = physics;
+            lastLivePhysics = physics;
+        }
+        if (physics.sleepingBodies() == 2 && physics.collisionContacts() > 0) settledPhysics = physics;
+    }
+
+    private static void writeResult(boolean success, String reason) throws java.io.IOException {
+        if (directory == null || !directory.getFileName().toString().startsWith("entity-cut-smoke")) return;
+        var result = new LinkedHashMap<String, Object>();
+        result.put("success", success);
+        result.put("failure", reason);
+        result.put("cases", List.copyOf(PASSED));
+        result.put("diagnostics", EntityCutClient.diagnostics());
+        result.put("screenshots", List.copyOf(SCREENSHOTS));
+        result.put("motion_frames", MOTION_FRAMES.stream().sorted(Comparator.comparingInt(MotionFrame::index)).toList());
+        result.put("motion_fps", 10);
+        result.put("motion_sample_interval_ticks", MOTION_FRAME_INTERVAL_TICKS);
+        result.put("motion_requested_frame_count", MOTION_FRAME_COUNT);
+        result.put("motion_submitted_frame_count", submittedMotionFrames);
+        var physics = new LinkedHashMap<String, Object>();
+        physics.put("first", firstPhysics);
+        physics.put("peak_active_bodies", peakActiveBodies);
+        physics.put("peak_sleeping_bodies", peakSleepingBodies);
+        physics.put("peak_collision_contacts", peakCollisionContacts);
+        physics.put("peak_maximum_speed", peakMaximumSpeed);
+        physics.put("settled", settledPhysics);
+        physics.put("last_live", lastLivePhysics);
+        physics.put("final", EntityCutClient.physicsDiagnostics());
+        result.put("physics", physics);
+        result.put("effects_passed_through_network", true);
+        result.put("visuals_injected_directly", false);
+        Files.writeString(directory.resolve("entity-cut-client-smoke.json"),
+                new GsonBuilder().setPrettyPrinting().create().toJson(result) + System.lineSeparator());
+    }
+
+    private static void next(Phase value) {
+        phase = value;
+        phaseTicks = 0;
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) throw new IllegalStateException(message);
+    }
+
+    private enum Phase {
+        STARTUP, ARENA, WAIT_ENTITY, WAIT_SNAPSHOT, WAIT_CANCEL, WAIT_COMMIT,
+        MOTION_CAPTURE, WAIT_SETTLED, FRONT_SCREENSHOT, REAR_CAMERA, REAR_SCREENSHOT, WAIT_CLEANUP
+    }
+
+    private record CaseOutcome(boolean acceptedDamage, boolean queuedCommit, float remainingHealth) {
+    }
+
+    private record MotionFrame(int index, String path, long gameTime, long renderedFrame) {
+    }
+}
