@@ -523,6 +523,14 @@ public abstract class MixinLivingEntity {
         TrueDamageCompatibility.onVanillaDieEntered((LivingEntity) (Object) this, source);
     }
 
+    @Inject(method = "die", at = @At("RETURN"))
+    private void academy$recordCompletedDeath(DamageSource source, CallbackInfo ci) {
+        var entity = (LivingEntity) (Object) this;
+        if (((LivingEntityDamageInvoker) entity).academy$isDead()) {
+            org.academy.api.server.damage.HealthDamageObservations.recordDeathCompleted(entity);
+        }
+    }
+
     @WrapOperation(method = "die", at = @At(value = "INVOKE",
             target = "Lnet/neoforged/neoforge/common/CommonHooks;onLivingDeath(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/damagesource/DamageSource;)Z"))
     private boolean academy$commitExecutionDeath(LivingEntity entity, DamageSource source,

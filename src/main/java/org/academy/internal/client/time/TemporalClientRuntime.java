@@ -4,13 +4,20 @@ import org.academy.api.server.time.TemporalPauseSource;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.input.UiInputContext;
 import org.academy.internal.server.time.TemporalBoundaryProtection;
+import org.academy.internal.server.time.TemporalControlProvenance;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.Camera;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.phys.Vec2;
 import org.academy.api.server.time.TemporalAccumulator;
 
 import java.util.HashMap;
@@ -108,6 +115,66 @@ public final class TemporalClientRuntime {
         return TemporalBoundaryProtection.protectCallback(
                 callback, minecraft != null && minecraft.gui.screen() == null && isExternallyImmune(minecraft.player),
                 UiInputContext::isActive);
+    }
+
+    /** Starts before every merged key handler; the matching binding is dispatched at most once. */
+    public static InputBoundaryScope beginKeyboardInput(long handle, int action, KeyEvent event) {
+        var minecraft = Minecraft.getInstance();
+        if (minecraft == null || handle != minecraft.getWindow().handle()) return InputBoundaryScope.EMPTY;
+        return new InputBoundaryScope(InputSystem.beginTimeIndependentInput(
+                InputSystem.InputType.KEYBOARD, event.key(), action, event.modifiers(),
+                minecraft.player != null && minecraft.gui.screen() == null));
+    }
+
+    public static InputBoundaryScope beginMouseInput(long handle, MouseButtonInfo button, int action) {
+        var minecraft = Minecraft.getInstance();
+        if (minecraft == null || handle != minecraft.getWindow().handle()) return InputBoundaryScope.EMPTY;
+        return new InputBoundaryScope(InputSystem.beginTimeIndependentInput(
+                InputSystem.InputType.MOUSE, button.button(), action, button.modifiers(),
+                minecraft.player != null && minecraft.gui.screen() == null));
+    }
+
+    /** Preserves the already computed local input against direct external field writes. */
+    public static Input guardInputWrite(ClientInput input, Input requested) {
+        return shouldProtectInput(input) ? input.keyPresses : requested;
+    }
+
+    public static Vec2 guardMoveVectorWrite(ClientInput input, Vec2 requested) {
+        return shouldProtectInput(input) ? input.getMoveVector() : requested;
+    }
+
+    private static boolean shouldProtectInput(ClientInput input) {
+        var minecraft = Minecraft.getInstance();
+        return minecraft != null && minecraft.player != null && minecraft.player.input == input
+                && isExternallyImmune(minecraft.player) && !UiInputContext.isActive()
+                && TemporalControlProvenance.isExternalControl();
+    }
+
+    /** Protects only the gameplay camera; vanilla alignment and Academy-controlled views remain valid. */
+    public static boolean shouldBlockCameraMutation(Camera camera) {
+        var minecraft = Minecraft.getInstance();
+        return minecraft != null && minecraft.gameRenderer != null
+                && minecraft.gameRenderer.mainCamera() == camera && isExternallyImmune(minecraft.player)
+                && !UiInputContext.isActive() && TemporalControlProvenance.isExternalControl();
+    }
+
+    public static boolean guardCameraDetached(Camera camera, boolean requested) {
+        return shouldBlockCameraMutation(camera) ? camera.isDetached() : requested;
+    }
+
+    public static final class InputBoundaryScope implements AutoCloseable {
+        private static final InputBoundaryScope EMPTY = new InputBoundaryScope(null);
+        private InputSystem.TemporalDispatchScope dispatch;
+
+        private InputBoundaryScope(InputSystem.TemporalDispatchScope dispatch) {
+            this.dispatch = dispatch;
+        }
+
+        @Override public void close() {
+            var active = dispatch;
+            dispatch = null;
+            if (active != null) active.close();
+        }
     }
 
     public static boolean isLocalExternallyImmune() {

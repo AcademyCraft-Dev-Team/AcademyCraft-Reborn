@@ -9,7 +9,8 @@ import java.util.Set;
  *
  * <p>Applicable fields multiply. A scale of zero is a hard pause whose source
  * may be ignored by an immune entity. Positive scales remain effective even
- * for time-stop-immune entities.</p>
+ * for time-stop-immune entities unless they explicitly acquire an
+ * {@link TemporalImmunityPolicy#ALL_RATES} lease for that source.</p>
  */
 public record TemporalField(
         TemporalScope scope,

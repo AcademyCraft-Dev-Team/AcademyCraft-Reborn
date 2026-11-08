@@ -17,6 +17,10 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
 
     @Override
     public void createProcessors(Context context, Collector collector) {
+        var integrity = new VectorMixinIntegrity();
+        collector.add(integrity.captureProcessor());
+        collector.add(integrity.restoreProcessor());
+        collector.add(new InputMutationProcessor());
         collector.add(new TemporalBoundaryProcessor());
         collector.add(new WorldWeaverConfigProcessor());
         collector.add(new HealthReadProcessor());
@@ -28,6 +32,28 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
         public Set<ProcessorName> runsAfter() {
             return Set.of(ClassProcessorIds.SIMPLE_PROCESSORS_GROUP,
                     ClassProcessorIds.COMPUTING_FRAMES, ClassProcessorIds.MIXIN);
+        }
+    }
+
+    private static final class InputMutationProcessor implements net.neoforged.neoforgespi.transformation.ClassProcessor {
+        private InputFieldOwnership inputFields;
+        private Set<String> targets = Set.of();
+        @Override public void link(LinkContext context) {
+            inputFields = new InputFieldOwnership(context.bytecodeProvider());
+            targets = InputMutationIndex.load();
+        }
+        @Override public ProcessorName name() { return new ProcessorName("academy", "input_mutation_boundary"); }
+        @Override public Set<ProcessorName> runsAfter() {
+            return Set.of(ClassProcessorIds.MIXIN, ClassProcessorIds.SIMPLE_PROCESSORS_GROUP,
+                    ClassProcessorIds.COMPUTING_FRAMES, VectorMixinIntegrity.RESTORE);
+        }
+        @Override public boolean handlesClass(SelectionContext context) {
+            return !context.empty() && targets.contains(context.type().getInternalName());
+        }
+        @Override public ComputeFlags processClass(TransformationContext context) {
+            int changed = TemporalInputTransformer.apply(context.node(), field -> inputFields.isInputField(context.node(), field));
+            if (changed > 0) context.audit("temporal-input-writes", Integer.toString(changed));
+            return changed == 0 ? ComputeFlags.NO_REWRITE : ComputeFlags.COMPUTE_FRAMES;
         }
     }
 

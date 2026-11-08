@@ -137,8 +137,11 @@ public final class AbyssExecutionGameTests {
         var profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "abyss-respawn");
         var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false);
         var player = new net.minecraft.server.level.ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
-        var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+        var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND) {
+            @Override public boolean isMemoryConnection() { return true; }
+        };
         new io.netty.channel.embedded.EmbeddedChannel(connection);
+        net.neoforged.neoforge.network.registration.NetworkRegistry.configureMockConnection(connection);
         level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
         player.connection.markClientLoaded();
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);

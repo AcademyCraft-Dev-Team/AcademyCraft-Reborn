@@ -31,4 +31,24 @@ class TemporalBindingRestrictionsTest {
         assertTrue(state.effectiveStates(true).isEmpty());
         assertTrue(state.clear().isEmpty());
     }
+
+    @Test void timeIndependentBindingSurvivesLockWithoutUnlockingOtherSkills() {
+        var state = new TemporalBindingRestrictions();
+        assertTrue(state.externalWrite("escape", false, true, true));
+        assertFalse(state.externalWrite("ordinary", false, true, false));
+        var effective = state.effectiveStates(false, "escape"::equals);
+        assertEquals(true, effective.get("escape"));
+        assertEquals(false, effective.get("ordinary"));
+        assertFalse(state.externalWrite("user-disabled", false, false, true));
+    }
+
+    @Test void aLaterExternalUnlockCannotUndoAnExplicitUserDisable() {
+        var state = new TemporalBindingRestrictions();
+        state.externalWrite("escape", false, true, true);
+        state.ownedWrite("escape", false);
+        assertFalse(state.externalWrite("escape", true, false, true));
+        assertTrue(state.effectiveStates(true).isEmpty());
+        assertTrue(state.externalWrite("ordinary", true, false, false),
+                "An addon may still enable its own binding when no owner disable exists");
+    }
 }

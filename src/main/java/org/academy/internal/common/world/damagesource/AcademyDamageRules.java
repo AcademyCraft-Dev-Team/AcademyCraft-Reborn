@@ -82,6 +82,8 @@ public final class AcademyDamageRules {
         if (target instanceof ServerPlayer player) {
             AbilitySystemServer.getSystem(player).getPropsManager().onDamagePre(event);
         }
+        org.academy.api.server.damage.HealthDamageObservations.freezeIntendedDamage(target, container.getSource(),
+                event.getNewDamage(), DamageTypes.bypassesAbsorption(container.getSource()));
         return event.getNewDamage();
     }
 }

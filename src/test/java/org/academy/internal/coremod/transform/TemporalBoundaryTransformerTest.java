@@ -34,8 +34,10 @@ public class TemporalBoundaryTransformerTest {
             method.visibleAnnotations.add(annotation);
         }
         var guard = getClass().getName().replace('.', '/');
-        assertEquals(1, TemporalBoundaryTransformer.rewrite(node, m -> m.name.equals("boundary"), guard, "protect", -1));
-        assertEquals(0, TemporalBoundaryTransformer.rewrite(node, m -> m.name.equals("boundary"), guard, "protect", -1));
+        assertEquals(1, TemporalBoundaryTransformer.rewrite(node, m -> m.name.equals("boundary"), guard, "protect", -1,
+                "org.academy.mixin.Own"::equals));
+        assertEquals(0, TemporalBoundaryTransformer.rewrite(node, m -> m.name.equals("boundary"), guard, "protect", -1,
+                "org.academy.mixin.Own"::equals));
         var writer = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS);
         node.accept(writer);
         var type = MethodHandles.lookup().defineHiddenClass(writer.toByteArray(), true).lookupClass();

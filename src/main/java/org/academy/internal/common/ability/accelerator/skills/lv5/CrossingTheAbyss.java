@@ -361,7 +361,14 @@ public final class CrossingTheAbyss extends Skill {
                     duration, Math.max(0, event.beforeHealth() - healthDamage));
             if (previous != null) previous.lease.close();
             SUPPRESSIONS.put(key, new Suppression(attacker, target, lease));
-            if (lease.isActive()) event.markProjectionApplied();
+            if (lease.isActive()) {
+                event.markProjectionApplied();
+                org.academy.api.server.damage.HealthDamageObservations.deferLethalCompletion(event, attacker,
+                        Identifier.fromNamespaceAndPath("academy", "crossing_the_abyss/lethal_damage"),
+                        () -> lease.isActive() && isActive(attacker) && target.level() == attacker.level()
+                                && !CtaFriendlyFireWhitelist.shouldProtect(attacker, target)
+                                && !PvpSetting.shouldPrevent(attacker, target));
+            }
         }
 
         private static void suppressIntendedShield(org.academy.api.server.damage.ShieldDamageIntentEvent event) {

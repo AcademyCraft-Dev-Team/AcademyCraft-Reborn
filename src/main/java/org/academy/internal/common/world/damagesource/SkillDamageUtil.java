@@ -46,7 +46,8 @@ public final class SkillDamageUtil {
         if (DamageTypes.usesDirectActuallyHurt(type)) {
             return applyDirectDamage(level, attacker, target, skill, source, amount);
         }
-        return target.hurtServer(level, source, amount);
+        return org.academy.api.server.damage.HealthDamageObservations.dispatch(target, source, amount,
+                () -> target.hurtServer(level, source, amount));
     }
 
     public static boolean apply(ServerPlayer attacker, LivingEntity target, Skill skill,
@@ -63,7 +64,8 @@ public final class SkillDamageUtil {
                         ? applyVerifiedTrueHealth(target, source, amount)
                         : DamageTypes.usesDirectActuallyHurt(source)
                         ? applyDirectDamage(level, attacker, target, skill, source, amount)
-                        : target.hurtServer(level, source, amount));
+                        : org.academy.api.server.damage.HealthDamageObservations.dispatch(target, source, amount,
+                                () -> target.hurtServer(level, source, amount)));
     }
 
     public static boolean applyDirect(ServerLevel level, LivingEntity target,

@@ -25,14 +25,7 @@ final class TemporalFieldResolver {
             TemporalChannel channel,
             Predicate<TemporalPauseSource> pauseImmunity
     ) {
-        return resolve(
-                fields,
-                dimension,
-                position,
-                null,
-                channel,
-                pauseImmunity
-        );
+        return resolve(fields, dimension, position, null, channel, pauseImmunity, ignored -> false);
     }
 
     static double resolve(
@@ -43,6 +36,26 @@ final class TemporalFieldResolver {
             TemporalChannel channel,
             Predicate<TemporalPauseSource> pauseImmunity
     ) {
+        return resolve(
+                fields,
+                dimension,
+                position,
+                entityId,
+                channel,
+                pauseImmunity,
+                ignored -> false
+        );
+    }
+
+    static double resolve(
+            Iterable<TemporalField> fields,
+            ResourceKey<Level> dimension,
+            Vec3 position,
+            UUID entityId,
+            TemporalChannel channel,
+            Predicate<TemporalPauseSource> pauseImmunity,
+            Predicate<TemporalPauseSource> rateImmunity
+    ) {
         if (channel == null) {
             throw new IllegalArgumentException("Temporal channel cannot be null.");
         }
@@ -52,8 +65,8 @@ final class TemporalFieldResolver {
                     || !field.scope().contains(dimension, position, entityId)) {
                 continue;
             }
-            if (field.scale() == 0.0D
-                    && pauseImmunity.test(field.pauseSource())) {
+            if (rateImmunity.test(field.pauseSource())
+                    || field.scale() == 0.0D && pauseImmunity.test(field.pauseSource())) {
                 continue;
             }
             scales.add(field.scale());

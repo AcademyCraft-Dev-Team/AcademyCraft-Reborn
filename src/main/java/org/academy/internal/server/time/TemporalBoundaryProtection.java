@@ -29,7 +29,9 @@ public final class TemporalBoundaryProtection {
 
     public static CallbackInfo protectCallback(CallbackInfo callback, boolean protectedBoundary,
                                                BooleanSupplier ownedControl) {
-        return protectedBoundary ? new UncancelableCallback(callback, ownedControl) : callback;
+        // Mixin can elide an unused callback and pass null to a merged handler.
+        return protectedBoundary && callback != null
+                ? new UncancelableCallback(callback, ownedControl) : callback;
     }
 
     private static final class UncancelableCallback extends CallbackInfo {

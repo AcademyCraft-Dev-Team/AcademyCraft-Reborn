@@ -157,4 +157,33 @@ class TemporalFieldResolverTest {
                 1.0E-12D
         );
     }
+
+    @Test
+    void allRatesPolicyRejectsExtremePositiveRatesAndPauseBeforeComposition() {
+        var subject = UUID.randomUUID();
+        for (double scale : new double[]{0.0, Double.MIN_NORMAL, 1.0 / 24.0, .5, 1.0, 8.0}) {
+            var field = new TemporalField(TemporalScope.entities(Set.of(subject)), ENTITY, scale,
+                    TemporalPauseSource.EXTERNAL_COMPATIBILITY);
+            assertEquals(1.0, TemporalFieldResolver.resolve(List.of(field), DIMENSION, Vec3.ZERO,
+                    subject, TemporalChannel.ENTITY, source -> true, source -> true));
+            // No numerical threshold turns a positive contribution into an immune hard pause.
+            double expected = scale == 0.0 ? 1.0 : scale;
+            assertEquals(expected, TemporalFieldResolver.resolve(List.of(field), DIMENSION, Vec3.ZERO,
+                    subject, TemporalChannel.ENTITY, source -> true), Math.max(1e-320, expected * 1e-12));
+        }
+    }
+
+    @Test
+    void rateImmunityIsSourceScopedAndDoesNotAffectLevelClockOrOtherSubjects() {
+        var subject = UUID.randomUUID();
+        var fields = List.of(
+                new TemporalField(TemporalScope.save(), ENTITY, .25, TemporalPauseSource.ACADEMY_PAUSE),
+                new TemporalField(TemporalScope.save(), ENTITY, 8, TemporalPauseSource.EXTERNAL_COMPATIBILITY));
+        assertEquals(.25, TemporalFieldResolver.resolve(fields, DIMENSION, Vec3.ZERO, subject,
+                TemporalChannel.ENTITY, source -> false, source -> source == TemporalPauseSource.EXTERNAL_COMPATIBILITY));
+        assertEquals(2.0, TemporalFieldResolver.resolve(fields, DIMENSION, Vec3.ZERO,
+                TemporalChannel.ENTITY, source -> false), 1e-12);
+        assertEquals(1.0, TemporalFieldResolver.resolve(fields, DIMENSION, Vec3.ZERO, subject,
+                TemporalChannel.LEVEL_CLOCK, source -> false, source -> true));
+    }
 }

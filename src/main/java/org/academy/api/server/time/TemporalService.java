@@ -38,6 +38,14 @@ public interface TemporalService {
             Set<TemporalPauseSource> sources
     );
 
+    /** Adds source-scoped immunity with an explicit rate policy. */
+    default TemporalImmunityLease acquireImmunity(
+            Entity entity, Set<TemporalPauseSource> sources, TemporalImmunityPolicy policy
+    ) {
+        if (policy == TemporalImmunityPolicy.HARD_PAUSE) return acquireImmunity(entity, sources);
+        throw new UnsupportedOperationException("This temporal service does not support rate immunity.");
+    }
+
     default TemporalImmunityLease acquireImmunity(
             Entity entity,
             TemporalPauseSource source
@@ -51,6 +59,16 @@ public interface TemporalService {
      */
     default TemporalImmunityLease acquireTimeStopImmunity(Entity entity) {
         return acquireImmunity(entity, Set.of(TemporalPauseSource.values()));
+    }
+
+    /** Immunity to every rate change from the known sources, including positive scales. */
+    default TemporalImmunityLease acquireTimeControlImmunity(Entity entity) {
+        return acquireImmunity(entity, Set.of(TemporalPauseSource.values()), TemporalImmunityPolicy.ALL_RATES);
+    }
+
+    /** Whether positive rate changes from this source are ignored, in addition to hard pauses. */
+    default boolean isRateImmune(Entity entity, TemporalPauseSource source) {
+        return false;
     }
 
     boolean isImmune(Entity entity, TemporalPauseSource source);

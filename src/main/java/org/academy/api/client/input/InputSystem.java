@@ -40,6 +40,8 @@ public final class InputSystem {
     private static final Set<SuppressedPairedRelease> SUPPRESSED_PAIRED_RELEASES = new HashSet<>();
     private static final Map<String, KeyCombination> DEFAULT_BINDINGS = new LinkedHashMap<>();
     private static final Map<String, Skill> EXPLICIT_TOGGLE_BINDINGS = new HashMap<>();
+    private static final Map<String, BooleanSupplier> TIME_INDEPENDENT_BINDINGS = new LinkedHashMap<>();
+    private static final ThreadLocal<RawInputScope> RAW_INPUT = new ThreadLocal<>();
     private static final Map<String, Consumer<Integer>> SCROLL_LISTENERS = new HashMap<>();
     private static final Map<String, BiConsumer<Double, Double>> MOUSE_MOVE_HANDLERS = new HashMap<>();
     private static final Map<Integer, Integer> KEYBOARD_STATE = new HashMap<>();
@@ -60,6 +62,7 @@ public final class InputSystem {
 
     public static void addKeyBinding(String keyName, KeyCombination combo, Consumer<BindingContext> handler) {
         TEMPORAL_RESTRICTIONS.ownedWrite(keyName);
+        TIME_INDEPENDENT_BINDINGS.remove(keyName);
         rememberDefaultKeyBinding(keyName, combo);
         cancelMaintainedKeyBinding(keyName);
         cancelPairedBindingsFor(keyName);
@@ -92,6 +95,7 @@ public final class InputSystem {
             BooleanSupplier canRemainActive
     ) {
         TEMPORAL_RESTRICTIONS.ownedWrite(keyName);
+        TIME_INDEPENDENT_BINDINGS.remove(keyName);
         var maintainedCombo = withAction(combo, ANY_ACTION);
         rememberDefaultKeyBinding(keyName, maintainedCombo);
         cancelMaintainedKeyBinding(keyName);
@@ -138,6 +142,7 @@ public final class InputSystem {
 
     public static void removeKeyBinding(String keyName) {
         TEMPORAL_RESTRICTIONS.ownedWrite(keyName);
+        TIME_INDEPENDENT_BINDINGS.remove(keyName);
         EXCLUSIVE_BINDINGS.remove(keyName);
         cancelMaintainedKeyBinding(keyName);
         cancelPairedBindingsFor(keyName);
@@ -255,6 +260,23 @@ public final class InputSystem {
         EXPLICIT_TOGGLE_BINDINGS.put(keyName, skill);
     }
 
+    /**
+     * Allows this binding to receive its current physical gesture before external time-control
+     * cancellations. User disables, open screens, rebinding and exclusive HUD gestures still win.
+     * The handler remains responsible for server authorization and resource checks.
+     */
+    public static void markTimeIndependentKeyBinding(String keyName, BooleanSupplier canTrigger) {
+        if (!KEY_BINDINGS.containsKey(keyName)) {
+            throw new IllegalArgumentException("Unknown input binding: " + keyName);
+        }
+        TIME_INDEPENDENT_BINDINGS.put(keyName, Objects.requireNonNull(canTrigger));
+    }
+
+    private static boolean isTimeIndependent(String keyName) {
+        var eligibility = TIME_INDEPENDENT_BINDINGS.get(keyName);
+        return eligibility != null && eligibility.getAsBoolean();
+    }
+
     public static boolean hasToggleBindingForSkill(Skill skill) {
         return KEY_BINDINGS.keySet().stream().anyMatch(keyName ->
                 (isBindingForSkill(keyName, skill)
@@ -344,16 +366,16 @@ public final class InputSystem {
         if (!UiInputContext.isActive()
                 && TemporalControlProvenance.isExternalControl()) {
             enabled = TEMPORAL_RESTRICTIONS.externalWrite(keyName, enabled, current.enabled,
-                    TemporalClientRuntime.isLocalExternallyImmune());
+                    TemporalClientRuntime.isLocalExternallyImmune() || isTimeIndependent(keyName));
         } else {
-            TEMPORAL_RESTRICTIONS.ownedWrite(keyName);
+            TEMPORAL_RESTRICTIONS.ownedWrite(keyName, enabled);
         }
         setBindingEnabledUnchecked(keyName, enabled);
     }
 
     public static void refreshTemporalBindingRestrictions() {
         TEMPORAL_RESTRICTIONS.effectiveStates(
-                TemporalClientRuntime.isLocalExternallyImmune()
+                TemporalClientRuntime.isLocalExternallyImmune(), InputSystem::isTimeIndependent
         ).forEach(InputSystem::setBindingEnabledUnchecked);
     }
 
@@ -573,6 +595,9 @@ public final class InputSystem {
             var keyName = entry.getKey();
             var binding = entry.getValue();
             if (!binding.enabled || EXCLUSIVE_BINDINGS.containsKey(keyName)) continue;
+            var rawInput = RAW_INPUT.get();
+            if (rawInput != null && rawInput.matches(eventType, input, action)
+                    && rawInput.dispatched.contains(keyName)) continue;
             var combo = binding.combo;
             if (action == InputConstants.RELEASE
                     && consumeSuppressedPairedRelease(keyName, eventType, input)) {
@@ -729,6 +754,10 @@ public final class InputSystem {
     }
 
     static int modifiersForDispatch(InputType type, int input, int action, int modifiers) {
+        var rawInput = RAW_INPUT.get();
+        if (rawInput != null && rawInput.matches(type, input, action)) {
+            return rawInput.context.modifiers;
+        }
         var inputKey = new InputKey(type, input);
         var normalized = normalizeModifiers(modifiers);
         if (action == InputConstants.PRESS) {
@@ -833,9 +862,16 @@ public final class InputSystem {
     }
 
     private static boolean matches(KeyCombination combo, InputType eventType, int input, int action, int modifiers) {
+        if (combo.unbound || combo.type != eventType) return false;
+        return matches(combo, eventType, input, action, modifiers,
+                !combo.availableWhenScreen && ClientUtil.hasScreen());
+    }
+
+    private static boolean matches(KeyCombination combo, InputType eventType, int input, int action,
+                                   int modifiers, boolean screenBlocks) {
         if (combo.unbound) return false;
         if (combo.type != eventType) return false;
-        if (!combo.availableWhenScreen && ClientUtil.hasScreen()) return false;
+        if (screenBlocks) return false;
         if (combo.action != ANY_ACTION && combo.action != action) return false;
         if (combo.modifiers != ANY_MODIFIER
                 && normalizeModifiers(combo.modifiers) != normalizeModifiers(modifiers)) return false;
@@ -851,6 +887,62 @@ public final class InputSystem {
 
     private static Map<Integer, Integer> stateOf(InputType type) {
         return type == InputType.KEYBOARD ? KEYBOARD_STATE : MOUSE_STATE;
+    }
+
+    /** Called at the raw vanilla key/mouse boundary, before any external merged handler. */
+    public static TemporalDispatchScope beginTimeIndependentInput(
+            InputType type, int input, int action, int modifiers, boolean gameplayInput
+    ) {
+        stateOf(type).put(input, action);
+        var dispatchModifiers = modifiersForDispatch(type, input, action, modifiers);
+        var scope = new RawInputScope(new BindingContext(type, input, action, dispatchModifiers), RAW_INPUT.get());
+        RAW_INPUT.set(scope);
+        try {
+            if (!gameplayInput || UiInputContext.isActive() || rebindSession != null) return scope;
+            for (var entry : EXCLUSIVE_BINDINGS.entrySet()) {
+                var binding = KEY_BINDINGS.get(entry.getKey());
+                if (binding != null && binding.enabled && entry.getValue().getAsBoolean()
+                        && matches(binding.combo, type, input, action, dispatchModifiers, false)) return scope;
+            }
+            for (var keyName : List.copyOf(TIME_INDEPENDENT_BINDINGS.keySet())) {
+                var binding = KEY_BINDINGS.get(keyName);
+                if (binding == null || !binding.enabled || !isTimeIndependent(keyName)
+                        || !matches(binding.combo, type, input, action, dispatchModifiers, false)) continue;
+                scope.dispatched.add(keyName);
+                binding.handler.accept(scope.context);
+            }
+            return scope;
+        } catch (RuntimeException | Error failure) {
+            scope.close();
+            throw failure;
+        }
+    }
+
+    public interface TemporalDispatchScope extends AutoCloseable {
+        @Override void close();
+    }
+
+    private static final class RawInputScope implements TemporalDispatchScope {
+        private final BindingContext context;
+        private final @Nullable RawInputScope previous;
+        private final Set<String> dispatched = new HashSet<>();
+        private boolean closed;
+
+        private RawInputScope(BindingContext context, @Nullable RawInputScope previous) {
+            this.context = context;
+            this.previous = previous;
+        }
+
+        private boolean matches(InputType type, int input, int action) {
+            return context.type == type && context.input == input && context.action == action;
+        }
+
+        @Override public void close() {
+            if (closed) return;
+            closed = true;
+            if (previous == null) RAW_INPUT.remove();
+            else RAW_INPUT.set(previous);
+        }
     }
 
     public enum InputType {

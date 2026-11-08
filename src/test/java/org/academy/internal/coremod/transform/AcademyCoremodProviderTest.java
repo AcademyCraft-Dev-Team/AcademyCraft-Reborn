@@ -21,11 +21,13 @@ class AcademyCoremodProviderTest {
         var processors = new ArrayList<ClassProcessor>();
         provider.createProcessors(new ClassProcessorProvider.Context(), processors::add);
 
-        assertEquals(4, processors.size());
+        assertEquals(7, processors.size());
         for (var processor : processors) {
             assertEquals("academy", processor.name().namespace());
-            assertTrue(processor.runsAfter().contains(ClassProcessorIds.MIXIN));
-            assertFalse(processor.handlesClass(new ClassProcessor.SelectionContext(
+            if (processor.name().equals(VectorMixinIntegrity.CAPTURE)) {
+                assertTrue(processor.runsBefore().contains(ClassProcessorIds.MIXIN));
+            } else assertTrue(processor.runsAfter().contains(ClassProcessorIds.MIXIN));
+            if (!processor.name().path().equals("input_mutation_boundary")) assertFalse(processor.handlesClass(new ClassProcessor.SelectionContext(
                     Type.getObjectType("example/Unrelated"), false)));
         }
         assertTrue(processors.stream().anyMatch(processor -> processor.handlesClass(

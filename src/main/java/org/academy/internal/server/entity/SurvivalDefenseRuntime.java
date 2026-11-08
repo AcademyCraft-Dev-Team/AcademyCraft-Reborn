@@ -9,6 +9,8 @@ import net.minecraft.world.entity.Pose;
 import org.academy.AcademyCraft;
 import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.api.server.entity.SurvivalDefenseAspect;
+import org.academy.api.server.entity.SurvivalDefense;
+import org.academy.internal.common.authority.CallerAuthority;
 import org.academy.api.server.entity.SurvivalDefenseLease;
 import org.academy.api.server.entity.SurvivalDefenseProfile;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
@@ -17,7 +19,6 @@ import org.academy.mixin.common.LivingEntityDamageInvoker;
 import org.slf4j.Logger;
 
 import java.lang.ref.WeakReference;
-import java.security.CodeSource;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
@@ -30,9 +31,6 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class SurvivalDefenseRuntime {
     private static final Logger LOGGER = AcademyCraft.getLogger();
-    private static final StackWalker STATE_STACK_WALKER = StackWalker.getInstance(
-            StackWalker.Option.RETAIN_CLASS_REFERENCE
-    );
     private static final AtomicLong NEXT_LEASE_ID = new AtomicLong();
     private static final Map<UUID, Entry> ENTRIES = new ConcurrentHashMap<>();
     private static final ThreadLocal<Boolean> BYPASS_HEALTH_GUARDS =
@@ -54,7 +52,9 @@ public final class SurvivalDefenseRuntime {
         }
 
         var leaseId = NEXT_LEASE_ID.incrementAndGet();
-        var contribution = new Contribution(leaseId, profile, owner);
+        // Keep the old signature binary-compatible, but a supplied Class is not ownership evidence.
+        var origin = CallerAuthority.after(SurvivalDefenseRuntime.class, "acquire", SurvivalDefense.class).origin();
+        var contribution = new Contribution(leaseId, profile, origin);
         var entry = ENTRIES.compute(entity.getUUID(), (_, current) -> {
             var result = current == null ? new Entry(entity) : current;
             synchronized (result) {
@@ -251,8 +251,9 @@ public final class SurvivalDefenseRuntime {
 
     private static void close(UUID entityId, Contribution contribution) {
         var caller = leaseCaller();
-        if (!sameCodeSource(caller, contribution.owner)) {
-            throw new SecurityException("Only the survival-defense lease owner may close it.");
+        if (!CallerAuthority.sameOwner(caller, contribution.owner)) {
+            CallerAuthority.rejected("survival-defense close", caller);
+            return;
         }
         var entry = ENTRIES.get(entityId);
         if (entry == null) {
@@ -267,36 +268,14 @@ public final class SurvivalDefenseRuntime {
         }
     }
 
-    private static Class<?> leaseCaller() {
-        return STATE_STACK_WALKER.walk(frames -> frames
-                .map(StackWalker.StackFrame::getDeclaringClass)
-                .dropWhile(type -> type == Lease.class || type == SurvivalDefenseRuntime.class)
-                .findFirst()
-                .orElse(SurvivalDefenseRuntime.class));
+    private static CallerAuthority.Caller leaseCaller() {
+        return CallerAuthority.after(Lease.class, "close");
     }
 
     private static void requireAcademyCaller(String entryMethod) {
-        var caller = STATE_STACK_WALKER.walk(frames -> frames
-                .dropWhile(frame -> frame.getDeclaringClass() != SurvivalDefenseRuntime.class
-                        || !frame.getMethodName().equals(entryMethod))
-                .skip(1)
-                .map(StackWalker.StackFrame::getDeclaringClass)
-                .findFirst()
-                .orElse(SurvivalDefenseRuntime.class));
-        if (!sameCodeSource(caller, AcademyCraft.class)) {
+        var caller = CallerAuthority.after(SurvivalDefenseRuntime.class, entryMethod);
+        if (!caller.isAcademy()) {
             throw new SecurityException("Unauthorized survival-defense lifecycle invocation.");
-        }
-    }
-
-    private static boolean sameCodeSource(Class<?> left, Class<?> right) {
-        if (left == null || right == null) return false;
-        try {
-            CodeSource leftSource = left.getProtectionDomain().getCodeSource();
-            CodeSource rightSource = right.getProtectionDomain().getCodeSource();
-            return leftSource != null && rightSource != null
-                    && Objects.equals(leftSource.getLocation(), rightSource.getLocation());
-        } catch (SecurityException ignored) {
-            return false;
         }
     }
 
@@ -392,10 +371,10 @@ public final class SurvivalDefenseRuntime {
     private static final class Contribution {
         private final long id;
         private final SurvivalDefenseProfile profile;
-        private final Class<?> owner;
+        private final CallerAuthority.Origin owner;
         private volatile boolean active = true;
 
-        private Contribution(long id, SurvivalDefenseProfile profile, Class<?> owner) {
+        private Contribution(long id, SurvivalDefenseProfile profile, CallerAuthority.Origin owner) {
             this.id = id;
             this.profile = profile;
             this.owner = owner;

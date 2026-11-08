@@ -1,0 +1,36 @@
+allprojects {
+    afterEvaluate {
+        def fixture = sourceSets.create('temporalForeignFixture') {
+            java.srcDir(file('validation/temporal-input/fixture/java'))
+            resources.srcDir(file('validation/temporal-input/fixture/resources'))
+            compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+            runtimeClasspath += compileClasspath
+        }
+        sourceSets.main.java.srcDir(file('validation/temporal-input/driver/java'))
+        tasks.named(fixture.compileJavaTaskName) {
+            dependsOn(tasks.named('classes'))
+            options.compilerArgs.add('-proc:none')
+        }
+        def fixtureJar = tasks.register('temporalForeignFixtureJar', Jar) {
+            dependsOn(tasks.named(fixture.classesTaskName))
+            from(fixture.output)
+            destinationDirectory.set(layout.buildDirectory.dir('validation/temporal-fixture'))
+            archiveFileName.set('academy-temporal-fixture.jar')
+            manifest.attributes('Automatic-Module-Name': 'academy.temporal.fixture')
+        }
+        def fixtureInstall = tasks.register('installTemporalForeignFixture', Copy) {
+            from(fixtureJar.flatMap { it.archiveFile })
+            into(layout.projectDirectory.dir('run/temporal-input-client-smoke/mods'))
+        }
+        neoForge.runs.named('clientDev') {
+            gameDirectory.set(file(project.hasProperty('actualTemporalProfile')
+                    ? 'run/temporal-input-client-smoke-actual' : 'run/temporal-input-client-smoke'))
+            systemProperty('academy.temporalInputSmoke', 'true')
+            systemProperty('academy.temporalActualAddons', project.hasProperty('actualTemporalProfile').toString())
+            programArguments.addAll('--width', '960', '--height', '540')
+        }
+        tasks.named('runClientDev') {
+            if (!project.hasProperty('actualTemporalProfile')) dependsOn(fixtureInstall)
+        }
+    }
+}

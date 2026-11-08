@@ -60,7 +60,7 @@ import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
-import java.security.CodeSource;
+import org.academy.internal.common.authority.CallerAuthority;
 import java.util.*;
 
 public class VectorReflection extends Skill {
@@ -95,6 +95,10 @@ public class VectorReflection extends Skill {
         InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, Client.CONFIG.getKeyBinding(Client.KEY_NAME_TOGGLE,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_R, InputConstants.PRESS, InputConstants.MOD_ALT)
         ), ctx -> Client.onToggle());
+        InputSystem.markTimeIndependentKeyBinding(Client.KEY_NAME_TOGGLE,
+                () -> AbilitySystemClient.canToggleSkill(Skills.VECTOR_REFLECTION.get())
+                        || AbilitySystemClient.getSkillData(Skills.VECTOR_REFLECTION.get())
+                        .map(data -> data.isEnabled()).orElse(false));
     }
 
     @Override
@@ -176,9 +180,6 @@ public class VectorReflection extends Skill {
         private static final long REFLECTION_SOUND_COOLDOWN_TICKS = 10;
         private static final float CP_DEPLETION_EPSILON = 1.0E-4f;
         private static final Map<UUID, Long> LAST_SOUND_TICK = new HashMap<>();
-        private static final StackWalker STATE_STACK_WALKER = StackWalker.getInstance(
-                StackWalker.Option.RETAIN_CLASS_REFERENCE
-        );
 
         private Server() {
         }
@@ -683,22 +684,10 @@ public class VectorReflection extends Skill {
         }
 
         private static boolean isTrustedLifecycleCaller(String entryMethod) {
-            var caller = STATE_STACK_WALKER.walk(frames -> frames
-                    .dropWhile(frame -> frame.getDeclaringClass() != Server.class
-                            || !frame.getMethodName().equals(entryMethod))
-                    .skip(1)
-                    .map(StackWalker.StackFrame::getDeclaringClass)
-                    .findFirst()
-                    .orElse(Server.class));
-            if (caller == Server.class) return true;
-            try {
-                CodeSource callerSource = caller.getProtectionDomain().getCodeSource();
-                CodeSource academySource = AcademyCraft.class.getProtectionDomain().getCodeSource();
-                return callerSource != null && academySource != null
-                        && Objects.equals(callerSource.getLocation(), academySource.getLocation());
-            } catch (SecurityException ignored) {
-                return false;
-            }
+            var caller = CallerAuthority.after(Server.class, entryMethod);
+            if (caller.isAcademy()) return true;
+            CallerAuthority.rejected("vector reflection " + entryMethod, caller);
+            return false;
         }
 
         public static void deactivateAfterVectorChargeIfNeeded(ServerPlayer player) {

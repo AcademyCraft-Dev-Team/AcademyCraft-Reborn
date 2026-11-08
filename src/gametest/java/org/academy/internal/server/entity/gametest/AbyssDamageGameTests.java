@@ -58,8 +58,11 @@ public final class AbyssDamageGameTests {
         var profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "abyss-damage");
         var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false);
         var player = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
-        var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+        var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND) {
+            @Override public boolean isMemoryConnection() { return true; }
+        };
         new io.netty.channel.embedded.EmbeddedChannel(connection);
+        net.neoforged.neoforge.network.registration.NetworkRegistry.configureMockConnection(connection);
         level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
         player.connection.markClientLoaded();
         player.setNoGravity(true);
@@ -98,6 +101,8 @@ public final class AbyssDamageGameTests {
             assertSuppressed(helper, direct, 34, "Another skill's direct damage");
             verifyConstantDamage(helper, entities, attack, skillSource);
             CustomCombatPoolChecks.verify(helper, player);
+            verifyLethalCompletion(helper, player, entities, skillSource);
+            AliceBossDamageChecks.verify(helper, player);
 
             var reflected = cow(helper, entities);
             var reflectedSource = ReflectedSkillDamageSource.from(attack, player, Skills.WHITE_WING.get(), melee);
@@ -165,8 +170,10 @@ public final class AbyssDamageGameTests {
             NeoForge.EVENT_BUS.addListener(cancelDeath);
             try {
                 new CTAEntityActuallyHurt(deathCanceled).actuallyHurt(skillSource, 40, true);
-                helper.assertTrue(deathCanceled.getHealth() == 0 && VitalSuppressionService.isSuppressed(deathCanceled),
-                        "Cancelled death or health rewrite undid the already committed zero-health ceiling");
+                helper.assertTrue(deathCanceled.getHealth() == 0 && deathCanceled.isRemoved()
+                                && org.academy.api.server.entity.EntityExecutionService.isTerminal(deathCanceled)
+                                && level.getEntity(deathCanceled.getUUID()) == null,
+                        "Cancelled death retained the instance after authorized lethal damage completion");
             } finally { NeoForge.EVENT_BUS.unregister(cancelDeath); }
 
             var unrelated = cow(helper, entities);
@@ -240,6 +247,142 @@ public final class AbyssDamageGameTests {
                     "Rejected setter did not permit a second independent intended subtraction");
         } finally {
             HealthLossGuards.set(rejected, protection, account, 1, false);
+        }
+    }
+
+    private static void verifyLethalCompletion(GameTestHelper helper, ServerPlayer player,
+                                               List<Cow> entities, DamageSource source) {
+        var formula = cow(helper, entities);
+        try (var ignored = HealthDamageObservations.begin(formula, source, 8)) {
+            HealthDamageObservations.freezeIntendedDamage(formula, source, 6, true);
+            try (var nested = HealthDamageObservations.begin(formula, source, 1)) {
+                HealthDamageObservations.resolveIntendedDamage(formula, source, 1, true);
+            }
+        }
+        assertSuppressed(helper, formula, 34, "Sealed final formula through a short-circuited original");
+        var refusesHurt = new Cow(EntityTypes.COW, helper.getLevel()) {
+            @Override public boolean hurtServer(net.minecraft.server.level.ServerLevel level, DamageSource hit, float amount) {
+                return false;
+            }
+        };
+        refusesHurt.setNoAi(true);
+        refusesHurt.getAttribute(Attributes.MAX_HEALTH).setBaseValue(40);
+        refusesHurt.setHealth(40);
+        refusesHurt.setPos(formula.position());
+        helper.getLevel().addFreshEntity(refusesHurt);
+        entities.add(refusesHurt);
+        helper.assertTrue(org.academy.api.common.damage.DamageComposition.hurt(refusesHurt, helper.getLevel(), source, 7, 0),
+                "Owned damage call site lost a target override that never called super");
+        assertSuppressed(helper, refusesHurt, 33, "Target override bypassing base hurtServer");
+        var fake = new org.academy.api.server.damage.LivingDamageIntentEvent(formula, source, 40, 0, 40, true);
+        fake.markProjectionApplied();
+        helper.assertTrue(!HealthDamageObservations.deferLethalCompletion(fake, player, TYPE, () -> true),
+                "A manually constructed event authorized lethal completion outside an actual damage scope");
+
+        var normal = lethalCow(helper, entities);
+        new CTAEntityActuallyHurt(normal).actuallyHurt(source, 50, true);
+        helper.assertTrue(normal.lootCalls == 1 && normal.deathCalls == 1 && normal.isRemoved(),
+                "Lethal completion repeated normal death/loot or retained the target");
+        normal.die(source);
+        helper.assertTrue(normal.lootCalls == 1, "A terminal instance emitted duplicate loot");
+
+        var resetsDead = lethalCow(helper, entities);
+        resetsDead.resetDeadAfterDeath = true;
+        new CTAEntityActuallyHurt(resetsDead).actuallyHurt(source, 50, true);
+        helper.assertTrue(resetsDead.deathCalls == 1 && resetsDead.lootCalls == 1 && resetsDead.isRemoved(),
+                "A rewritten dead flag replayed a death/loot procedure already completed in this hit");
+
+        var refused = lethalCow(helper, entities);
+        refused.refuseDeath = true;
+        refused.refuseRemoval = true;
+        try (var ignored = HealthDamageObservations.begin(refused, source, 50)) {
+            HealthDamageObservations.freezeIntendedDamage(refused, source, 50, true);
+            ForeignDeathRecorder.record(refused);
+            // Represents a damage override returning without calling its original body.
+        }
+        helper.assertTrue(refused.deathCalls == 1 && refused.lootCalls == 1
+                        && org.academy.api.server.entity.EntityExecutionService.isTerminal(refused)
+                        && helper.getLevel().getEntity(refused.getId()) == null
+                        && helper.getLevel().getEntity(refused.getUUID()) == null,
+                "Lethal projection did not finish a refusing death/removal implementation exactly once");
+        helper.assertTrue(org.academy.api.server.entity.EntityExecutionService.authorize(
+                player, refused, source, TYPE, 5) == null, "Terminal target entered active separation preparation");
+
+        var changedIdentity = lethalCow(helper, entities);
+        int originalId = changedIdentity.getId();
+        try {
+            try (var ignored = HealthDamageObservations.begin(changedIdentity, source, 50)) {
+                HealthDamageObservations.commitIntendedDamage(changedIdentity, source);
+                changedIdentity.setId(originalId + 1_000_000);
+            }
+            helper.assertTrue(!org.academy.api.server.entity.EntityExecutionService.isTerminal(changedIdentity)
+                            && changedIdentity.deathCalls == 0,
+                    "A stale lethal receipt accepted a changed entity identity");
+        } finally {
+            changedIdentity.setId(originalId);
+        }
+    }
+
+    private static LethalCow lethalCow(GameTestHelper helper, List<Cow> entities) {
+        var cow = new LethalCow(helper.getLevel());
+        cow.setNoAi(true);
+        cow.setNoGravity(true);
+        cow.getAttribute(Attributes.MAX_HEALTH).setBaseValue(40);
+        cow.setHealth(40);
+        cow.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(9, 4, 4)));
+        helper.getLevel().addFreshEntity(cow);
+        entities.add(cow);
+        return cow;
+    }
+
+    private static final class LethalCow extends Cow {
+        private boolean refuseDeath, refuseRemoval, resetDeadAfterDeath;
+        private int deathCalls, lootCalls;
+        private LethalCow(net.minecraft.world.level.Level level) { super(EntityTypes.COW, level); }
+        @Override public void die(DamageSource source) {
+            deathCalls++;
+            if (!refuseDeath) super.die(source);
+            if (resetDeadAfterDeath) ((org.academy.mixin.common.LivingEntityDamageInvoker) (Object) this).academy$setDead(false);
+        }
+        @Override public void remove(net.minecraft.world.entity.Entity.RemovalReason reason) {
+            if (!refuseRemoval) super.remove(reason);
+        }
+        @Override public void dropAllDeathLoot(net.minecraft.server.level.ServerLevel level, DamageSource source) {
+            lootCalls++;
+            super.dropAllDeathLoot(level, source);
+        }
+    }
+
+    private static final class ForeignDeathRecorder extends ClassLoader {
+        private static final Class<?> TYPE = new ForeignDeathRecorder().define();
+        private ForeignDeathRecorder() { super(AbyssDamageGameTests.class.getClassLoader()); }
+        static void record(net.minecraft.world.entity.LivingEntity target) {
+            try { TYPE.getMethod("record", net.minecraft.world.entity.LivingEntity.class).invoke(null, target); }
+            catch (ReflectiveOperationException failure) { throw new IllegalStateException(failure); }
+        }
+        private Class<?> define() {
+            try {
+                var writer = new org.objectweb.asm.ClassWriter(0);
+                String name = "org/academy/fixture/UntrustedDeathRecorder";
+                writer.visit(org.objectweb.asm.Opcodes.V17, org.objectweb.asm.Opcodes.ACC_PUBLIC,
+                        name, null, "java/lang/Object", null);
+                var method = writer.visitMethod(org.objectweb.asm.Opcodes.ACC_PUBLIC | org.objectweb.asm.Opcodes.ACC_STATIC,
+                        "record", "(Lnet/minecraft/world/entity/LivingEntity;)V", null, null);
+                method.visitCode();
+                method.visitVarInsn(org.objectweb.asm.Opcodes.ALOAD, 0);
+                method.visitMethodInsn(org.objectweb.asm.Opcodes.INVOKESTATIC,
+                        "org/academy/api/server/damage/HealthDamageObservations", "recordDeathCompleted",
+                        "(Lnet/minecraft/world/entity/LivingEntity;)V", false);
+                method.visitInsn(org.objectweb.asm.Opcodes.RETURN);
+                method.visitMaxs(1, 1);
+                method.visitEnd();
+                writer.visitEnd();
+                byte[] bytes = writer.toByteArray();
+                var domain = new java.security.ProtectionDomain(new java.security.CodeSource(
+                        java.net.URI.create("file:/untrusted-death-fixture.jar").toURL(),
+                        (java.security.cert.Certificate[]) null), null);
+                return defineClass(name.replace('/', '.'), bytes, 0, bytes.length, domain);
+            } catch (Exception failure) { throw new IllegalStateException(failure); }
         }
     }
 

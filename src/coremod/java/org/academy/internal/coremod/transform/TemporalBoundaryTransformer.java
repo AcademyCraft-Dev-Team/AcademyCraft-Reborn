@@ -37,6 +37,11 @@ public final class TemporalBoundaryTransformer {
 
     static int rewrite(ClassNode owner, Predicate<MethodNode> boundary, String guardOwner,
                        String guardMethod, int entityLocal) {
+        return rewrite(owner, boundary, guardOwner, guardMethod, entityLocal, MixinArtifactAuthority::isAuthorized);
+    }
+
+    static int rewrite(ClassNode owner, Predicate<MethodNode> boundary, String guardOwner,
+                       String guardMethod, int entityLocal, Predicate<String> authorized) {
         var foreignHandlers = new java.util.HashSet<String>();
         for (var method : owner.methods) {
             if (method.visibleAnnotations == null) continue;
@@ -44,7 +49,7 @@ public final class TemporalBoundaryTransformer {
                 if (!annotation.desc.equals("Lorg/spongepowered/asm/mixin/transformer/meta/MixinMerged;")) continue;
                 for (int i = 0; i < annotation.values.size(); i += 2) {
                     if (annotation.values.get(i).equals("mixin")
-                            && !annotation.values.get(i + 1).toString().startsWith("org.academy.")) {
+                            && !authorized.test(annotation.values.get(i + 1).toString())) {
                         foreignHandlers.add(method.name + method.desc);
                     }
                 }

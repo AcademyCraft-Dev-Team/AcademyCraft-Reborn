@@ -3,6 +3,7 @@ package org.academy.internal.common.ability.accelerator.reflection;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
+import org.academy.internal.common.authority.CallerAuthority;
 import org.academy.mixin.common.LivingHealthDataAccessor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,8 +17,6 @@ import java.util.function.BooleanSupplier;
 /** Per-instance health state for Vector Reflection and fully protected Vector Deviation. */
 public final class VectorHealthLedger {
     private static final Logger LOGGER = LoggerFactory.getLogger(VectorHealthLedger.class);
-    private static final StackWalker CALLER_WALKER = StackWalker.getInstance(
-            StackWalker.Option.RETAIN_CLASS_REFERENCE);
     private static final Map<LivingEntity, Entry> ENTRIES = new IdentityHashMap<>();
     private static final Set<Class<?>> REPORTED_OVERRIDES = Collections.newSetFromMap(new IdentityHashMap<>());
     private static final ThreadLocal<Set<LivingEntity>> AUTHORIZED_WRITES = ThreadLocal.withInitial(
@@ -179,12 +178,10 @@ public final class VectorHealthLedger {
     }
 
     private static boolean isSkillWriter() {
-        var caller = CALLER_WALKER.walk(frames -> frames
-                .map(StackWalker.StackFrame::getDeclaringClass)
-                .dropWhile(type -> type == VectorHealthLedger.class)
-                .findFirst().orElse(VectorHealthLedger.class));
-        return caller == VectorReflection.Server.class
-                || caller.getName().equals("org.academy.internal.client.ability.VectorReflectionClientRuntime");
+        var caller = CallerAuthority.after(VectorHealthLedger.class, "writeAuthorized");
+        return caller.isAcademy() && !caller.merged()
+                && (caller.isOriginalClass(VectorReflection.Server.class)
+                || caller.declaringClass().getName().equals("org.academy.internal.client.ability.VectorReflectionClientRuntime"));
     }
 
     private static final class Entry {

@@ -1,0 +1,11 @@
+allprojects {
+    afterEvaluate {
+        if (project != rootProject) return
+        ['actualShadowJar', 'actualAliceJar'].each { key ->
+            if (!project.hasProperty(key)) throw new GradleException("Missing -P${key}=path/to/original.jar")
+            def original = file(project.property(key))
+            if (!original.isFile()) throw new GradleException("Original test addon not found: ${original}")
+            dependencies.add('runtimeOnly', files(original))
+        }
+    }
+}

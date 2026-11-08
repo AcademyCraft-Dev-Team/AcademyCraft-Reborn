@@ -1,0 +1,19 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT"
+
+[[mods]]
+modId="academy_temporal_fixture"
+version="1.0.0"
+displayName="Academy Temporal Boundary Test Fixture"
+description="Isolated regression fixture, never a gameplay dependency."
+
+[[mixins]]
+config="academy_temporal_fixture.mixins.json"
+
+[[dependencies.academy_temporal_fixture]]
+modId="academy"
+type="required"
+versionRange="*"
+ordering="AFTER"
+side="BOTH"

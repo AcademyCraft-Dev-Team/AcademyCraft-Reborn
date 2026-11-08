@@ -29,16 +29,16 @@ import org.academy.api.server.time.TemporalChannel;
 import org.academy.api.server.time.TemporalField;
 import org.academy.api.server.time.TemporalFieldLease;
 import org.academy.api.server.time.TemporalImmunityLease;
+import org.academy.api.server.time.TemporalImmunityPolicy;
 import org.academy.api.server.time.TemporalPauseSource;
 import org.academy.api.server.time.TemporalService;
 import org.academy.api.server.time.TemporalScope;
 import org.academy.internal.common.ability.program.ServerProgramScheduler;
 import org.academy.internal.common.network.TemporalImmunitySyncPacket;
+import org.academy.internal.common.authority.CallerAuthority;
 import org.academy.mixin.common.LevelTicksAccessor;
 
 import java.lang.ref.WeakReference;
-import java.net.URL;
-import java.security.ProtectionDomain;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -57,9 +57,6 @@ import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 
 public final class TemporalRuntime implements TemporalService {
-    private static final StackWalker STATE_STACK_WALKER = StackWalker.getInstance(
-            StackWalker.Option.RETAIN_CLASS_REFERENCE
-    );
     private static final boolean DEBUG = Boolean.getBoolean("academy.temporalDebug");
     private static final long SERVER_TICK_NANOS = 50_000_000L;
     private static final long MAX_WALL_CLOCK_DEBT_NANOS = 1_000_000_000L;
@@ -93,6 +90,7 @@ public final class TemporalRuntime implements TemporalService {
     private final TemporalSavedData savedData;
     private final TemporalImmunityState transientImmunities =
             new TemporalImmunityState();
+    private final TemporalImmunityState transientRateImmunities = new TemporalImmunityState();
     private final Map<UUID, TemporalField> temporalFields = new LinkedHashMap<>();
     private final Map<UUID, TemporalFieldLease> debugFieldLeases =
             new LinkedHashMap<>();
@@ -426,19 +424,34 @@ public final class TemporalRuntime implements TemporalService {
             Entity entity,
             Set<TemporalPauseSource> sources
     ) {
+        return acquireImmunity(entity, sources, TemporalImmunityPolicy.HARD_PAUSE);
+    }
+
+    @Override
+    public TemporalImmunityLease acquireImmunity(
+            Entity entity, Set<TemporalPauseSource> sources, TemporalImmunityPolicy policy
+    ) {
         requireServerThread();
         requireActive();
         requireOwnedEntity(entity);
         if (sources.isEmpty()) {
             throw new IllegalArgumentException("At least one pause source is required.");
         }
+        java.util.Objects.requireNonNull(policy, "policy");
 
         var ownedSources = EnumSet.copyOf(sources);
         var entityId = entity.getUUID();
         var owner = leaseOwnerAfterAcquire("acquireImmunity");
         transientImmunities.acquire(entityId, ownedSources);
+        if (policy == TemporalImmunityPolicy.ALL_RATES) transientRateImmunities.acquire(entityId, ownedSources);
         publishClientState();
-        return new Lease(entityId, ownedSources, owner);
+        return new Lease(entityId, ownedSources, policy, owner);
+    }
+
+    @Override
+    public boolean isRateImmune(Entity entity, TemporalPauseSource source) {
+        return !stopped && entity != null && entity.level().getServer() == server
+                && transientRateImmunities.isImmune(entity.getUUID(), source);
     }
 
     @Override
@@ -1083,6 +1096,7 @@ public final class TemporalRuntime implements TemporalService {
         debugFieldLeases.clear();
         debugImmunityGroups.clear();
         transientImmunities.clear();
+        transientRateImmunities.clear();
         temporalFields.clear();
         resetScaleAccumulators();
         synchronized (SCHEDULED_QUEUE_BINDINGS) {
@@ -1444,7 +1458,8 @@ public final class TemporalRuntime implements TemporalService {
                 position,
                 subject == null ? null : subject.getUUID(),
                 channel,
-                source -> subject != null && isImmune(subject, source)
+                source -> subject != null && isImmune(subject, source),
+                source -> subject != null && isRateImmune(subject, source)
         );
     }
 
@@ -1770,80 +1785,32 @@ public final class TemporalRuntime implements TemporalService {
 
     private static void requireAcademyStateCaller(String entryMethod) {
         var caller = stateCallerAfter(entryMethod);
-        if (!sameStateCodeSource(caller, AcademyCraft.class)) {
+        if (!caller.isAcademy()) {
             throw new SecurityException("Unauthorized temporal state mutation.");
         }
     }
 
     private static void requireHookCaller(String entryMethod, Class<?> targetClass) {
         var caller = stateCallerAfter(entryMethod);
-        if (caller != targetClass && !sameStateCodeSource(caller, AcademyCraft.class)) {
+        if (!caller.isOriginalClass(targetClass) && !caller.isAcademy()) {
             throw new SecurityException("Unauthorized temporal lifecycle invocation.");
         }
     }
 
-    private static Class<?> stateCallerAfter(String entryMethod) {
-        return STATE_STACK_WALKER.walk(frames -> frames
-                .dropWhile(frame -> frame.getDeclaringClass() != TemporalRuntime.class
-                        || !frame.getMethodName().equals(entryMethod))
-                .skip(1)
-                .map(StackWalker.StackFrame::getDeclaringClass)
-                .findFirst()
-                .orElse(null));
+    private static CallerAuthority.Caller stateCallerAfter(String entryMethod) {
+        return CallerAuthority.after(TemporalRuntime.class, entryMethod);
     }
 
-    private static Class<?> leaseOwnerAfterAcquire(String entryMethod) {
-        return STATE_STACK_WALKER.walk(frames -> frames
-                .dropWhile(frame -> frame.getDeclaringClass() != TemporalRuntime.class
-                        || !frame.getMethodName().equals(entryMethod))
-                .skip(1)
-                .map(StackWalker.StackFrame::getDeclaringClass)
-                .filter(type -> type != TemporalService.class && type != TemporalApi.class)
-                .findFirst()
-                .orElse(null));
+    private static CallerAuthority.Origin leaseOwnerAfterAcquire(String entryMethod) {
+        return CallerAuthority.after(TemporalRuntime.class, entryMethod, TemporalService.class, TemporalApi.class).origin();
     }
 
-    private static Class<?> leaseCallerAfterClose() {
-        return STATE_STACK_WALKER.walk(frames -> frames
-                .dropWhile(frame -> frame.getDeclaringClass() != Lease.class
-                        || !frame.getMethodName().equals("close"))
-                .skip(1)
-                .map(StackWalker.StackFrame::getDeclaringClass)
-                .findFirst()
-                .orElse(null));
+    private static CallerAuthority.Caller leaseCallerAfterClose() {
+        return CallerAuthority.after(Lease.class, "close");
     }
 
-    private static Class<?> fieldLeaseCallerAfterClose() {
-        return STATE_STACK_WALKER.walk(frames -> frames
-                .dropWhile(frame -> frame.getDeclaringClass() != FieldLease.class
-                        || !frame.getMethodName().equals("close"))
-                .skip(1)
-                .map(StackWalker.StackFrame::getDeclaringClass)
-                .findFirst()
-                .orElse(null));
-    }
-
-    private static boolean sameStateCodeSource(Class<?> left, Class<?> right) {
-        if (left == null || right == null) return false;
-        var leftDomain = stateProtectionDomain(left);
-        var rightDomain = stateProtectionDomain(right);
-        if (leftDomain != null && leftDomain == rightDomain) return true;
-        var leftLocation = stateCodeSourceLocation(leftDomain);
-        var rightLocation = stateCodeSourceLocation(rightDomain);
-        return leftLocation != null && leftLocation.equals(rightLocation);
-    }
-
-    private static ProtectionDomain stateProtectionDomain(Class<?> type) {
-        try {
-            return type.getProtectionDomain();
-        } catch (SecurityException ignored) {
-            return null;
-        }
-    }
-
-    private static URL stateCodeSourceLocation(ProtectionDomain domain) {
-        return domain == null || domain.getCodeSource() == null
-                ? null : domain.getCodeSource().getLocation();
+    private static CallerAuthority.Caller fieldLeaseCallerAfterClose() {
+        return CallerAuthority.after(FieldLease.class, "close");
     }
 
     private record TickSnapshot(
@@ -1924,13 +1891,13 @@ public final class TemporalRuntime implements TemporalService {
     private final class FieldLease implements TemporalFieldLease {
         private final UUID fieldId;
         private final TemporalField field;
-        private final Class<?> owner;
+        private final CallerAuthority.Origin owner;
         private boolean active = true;
 
         private FieldLease(
                 UUID fieldId,
                 TemporalField field,
-                Class<?> owner
+                CallerAuthority.Origin owner
         ) {
             this.fieldId = fieldId;
             this.field = field;
@@ -1955,8 +1922,9 @@ public final class TemporalRuntime implements TemporalService {
         @Override
         public void close() {
             var caller = fieldLeaseCallerAfterClose();
-            if (!sameStateCodeSource(caller, owner)) {
-                throw new SecurityException("Only the temporal field owner may close it.");
+            if (!CallerAuthority.sameOwner(caller, owner)) {
+                CallerAuthority.rejected("temporal field close", caller);
+                return;
             }
             requireServerThread();
             if (!active) return;
@@ -1971,16 +1939,19 @@ public final class TemporalRuntime implements TemporalService {
     private final class Lease implements TemporalImmunityLease {
         private final UUID entityId;
         private final Set<TemporalPauseSource> sources;
-        private final Class<?> owner;
+        private final TemporalImmunityPolicy policy;
+        private final CallerAuthority.Origin owner;
         private boolean active = true;
 
         private Lease(
                 UUID entityId,
                 Set<TemporalPauseSource> sources,
-                Class<?> owner
+                TemporalImmunityPolicy policy,
+                CallerAuthority.Origin owner
         ) {
             this.entityId = entityId;
             this.sources = Set.copyOf(sources);
+            this.policy = policy;
             this.owner = owner;
         }
 
@@ -1995,6 +1966,11 @@ public final class TemporalRuntime implements TemporalService {
         }
 
         @Override
+        public TemporalImmunityPolicy policy() {
+            return policy;
+        }
+
+        @Override
         public boolean isActive() {
             return active && !stopped;
         }
@@ -2002,14 +1978,16 @@ public final class TemporalRuntime implements TemporalService {
         @Override
         public void close() {
             var caller = leaseCallerAfterClose();
-            if (!sameStateCodeSource(caller, owner)) {
-                throw new SecurityException("Only the immunity lease owner may close it.");
+            if (!CallerAuthority.sameOwner(caller, owner)) {
+                CallerAuthority.rejected("temporal immunity close", caller);
+                return;
             }
             requireServerThread();
             if (!active) return;
             active = false;
             if (!stopped) {
                 transientImmunities.release(entityId, sources);
+                if (policy == TemporalImmunityPolicy.ALL_RATES) transientRateImmunities.release(entityId, sources);
                 publishClientState();
             }
         }

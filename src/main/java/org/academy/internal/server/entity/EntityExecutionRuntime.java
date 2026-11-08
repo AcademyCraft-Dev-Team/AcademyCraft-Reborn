@@ -76,6 +76,47 @@ public final class EntityExecutionRuntime {
         if (!session.authorized()) return null;
         PREPARING.put(target, session);
         SESSIONS.put(context.executionId(), session);
+        prepareProviders(session);
+        session.broadcast(EntityExecutionStatePacket.PREPARING, delayTicks);
+        return session;
+    }
+
+    /** Damage completion has its own receipt; ordinary preparation keeps its alive-target requirement. */
+    public static @Nullable EntityExecutionHandle completeLethalDamage(
+            org.academy.api.server.damage.HealthDamageObservations.LethalReceipt receipt) {
+        Objects.requireNonNull(receipt, "receipt");
+        try {
+            if (!receipt.claim()) return null;
+            var actor = receipt.actor();
+            var target = receipt.target();
+            if (actor == target || isTerminal(target) || !(target.level() instanceof ServerLevel level)) return null;
+            if (receipt.source().getEntity() != actor
+                    && PvpSetting.resolveAttacker(receipt.source()) != actor) return null;
+            var context = new EntityExecutionContext(UUID.randomUUID(), actor, target, receipt.source(), receipt.reason(),
+                    GENERATIONS.incrementAndGet());
+            var session = new Session(context, level, level.getServer().getTickCount(), receipt::stillValid, true);
+            session.deathProcedureEntered = receipt.deathCompleted();
+            if (!session.authorized()) return null;
+            var pending = PREPARING.get(target);
+            if (pending != null) pending.cancel();
+            SESSIONS.put(context.executionId(), session);
+            prepareProviders(session);
+            if (!session.authorized()) {
+                session.releaseProviders();
+                SESSIONS.remove(context.executionId(), session);
+                return null;
+            }
+            session.commit();
+            return session;
+        } catch (RuntimeException failure) {
+            AcademyCraft.LOGGER.warn("Lethal damage completion failed for {}", receipt.target().getUUID(), failure);
+            return null;
+        }
+    }
+
+    private static void prepareProviders(Session session) {
+        var context = session.context;
+        var target = context.target();
         for (var provider : PROVIDERS.values()) {
             try {
                 provider.authorize(context);
@@ -87,8 +128,6 @@ public final class EntityExecutionRuntime {
                 // Optional backend failure leaves the main execution path available.
             }
         }
-        session.broadcast(EntityExecutionStatePacket.PREPARING, delayTicks);
-        return session;
     }
 
     public static AutoCloseable registerProvider(EntityExecutionProvider provider) {
@@ -240,6 +279,7 @@ public final class EntityExecutionRuntime {
         private final int targetEntityId;
         private final long commitTick;
         private final BooleanSupplier authorizationStillValid;
+        private final boolean lethalCompletion;
         private final List<EntityExecutionProvider> providers = new ArrayList<>();
         private final Map<String, String> controllers = new HashMap<>();
         private final Set<String> reports = new LinkedHashSet<>();
@@ -257,12 +297,18 @@ public final class EntityExecutionRuntime {
 
         private Session(EntityExecutionContext context, ServerLevel level, long commitTick,
                         BooleanSupplier authorizationStillValid) {
+            this(context, level, commitTick, authorizationStillValid, false);
+        }
+
+        private Session(EntityExecutionContext context, ServerLevel level, long commitTick,
+                        BooleanSupplier authorizationStillValid, boolean lethalCompletion) {
             this.context = context;
             this.level = level;
             this.targetId = context.target().getUUID();
             this.targetEntityId = context.target().getId();
             this.commitTick = commitTick;
             this.authorizationStillValid = authorizationStillValid;
+            this.lethalCompletion = lethalCompletion;
             receipt = new EntityExecutionReceipt(context.executionId(), context.target().getUUID(),
                     false, true, List.of("Awaiting death commit"));
         }
@@ -271,7 +317,9 @@ public final class EntityExecutionRuntime {
             var actor = context.actor();
             var target = context.target();
             return target.getUUID().equals(targetId) && target.getId() == targetEntityId
-                    && actor.level() == level && target.level() == level && actor.isAlive() && target.isAlive()
+                    && actor.level() == level && target.level() == level && actor.isAlive()
+                    && (lethalCompletion ? org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime.effectiveHealth(target) <= 0
+                            : target.isAlive())
                     && !actor.isSpectator()
                     && !(target instanceof Player player && (player.isCreative() || player.isSpectator()))
                     && !actor.isRemoved() && !target.isRemoved()
@@ -309,15 +357,22 @@ public final class EntityExecutionRuntime {
             var previous = DEATH_SCOPE.get();
             DEATH_SCOPE.set(this);
             try {
-                target.setHealth(0.0f);
-                target.setLastHurtByMob(context.actor());
-                if (context.actor() instanceof Player player) target.setLastHurtByPlayer(player, 100);
-                target.getCombatTracker().recordDamage(context.source(), Math.max(1.0f, target.getMaxHealth()));
-                ((LivingEntityDamageInvoker) target).academy$setLastDamageSource(context.source());
-                target.die(context.source());
-                if (!(target instanceof ServerPlayer) && (!deathProcedureEntered
-                        || !((LivingEntityDamageInvoker) target).academy$isDead())) {
-                    settleFallback();
+                if (lethalCompletion && (deathProcedureEntered || ((LivingEntityDamageInvoker) target).academy$isDead())) {
+                    // The original damage already completed vanilla death. Only finish cleanup.
+                    deathProcedureEntered = true;
+                    deathEventObserved = true;
+                    deathLootObserved = true;
+                } else {
+                    target.setHealth(0.0f);
+                    target.setLastHurtByMob(context.actor());
+                    if (context.actor() instanceof Player player) target.setLastHurtByPlayer(player, 100);
+                    target.getCombatTracker().recordDamage(context.source(), Math.max(1.0f, target.getMaxHealth()));
+                    ((LivingEntityDamageInvoker) target).academy$setLastDamageSource(context.source());
+                    target.die(context.source());
+                    if (!(target instanceof ServerPlayer) && (!deathProcedureEntered
+                            || !((LivingEntityDamageInvoker) target).academy$isDead())) {
+                        settleFallback();
+                    }
                 }
                 ((LivingEntityDamageInvoker) target).academy$setDead(true);
                 target.setPose(Pose.DYING);

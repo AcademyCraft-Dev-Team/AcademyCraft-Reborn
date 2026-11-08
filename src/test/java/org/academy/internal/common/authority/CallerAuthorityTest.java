@@ -1,0 +1,126 @@
+package org.academy.internal.common.authority;
+
+import org.academy.AcademyCraft;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
+
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.CodeSource;
+import java.security.ProtectionDomain;
+import java.security.cert.Certificate;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class CallerAuthorityTest {
+    @TempDir Path directory;
+    private static final String HOST = "org/academy/fixture/ProtectedTarget";
+    private static final String MIXIN = "org/academy/fixture/ForeignMixin";
+    private static final String HELPER = "org/academy/internal/common/authority/CallerAuthority";
+    private static final String CALLER = "L" + HELPER + "$Caller;";
+
+    @Test
+    void sourceIdentityDoesNotTrustAcademyPackageNames() throws Exception {
+        var file = jar(false);
+        try (var loader = new FixtureLoader(file.toUri().toURL())) {
+            var type = loader.define(HOST.replace('/', '.'), hostBytes(),
+                    new ProtectionDomain(new CodeSource(file.toUri().toURL(), (Certificate[]) null), null));
+            var nativeCaller = (CallerAuthority.Caller) type.getMethod("nativeCall").invoke(null);
+            assertFalse(nativeCaller.isAcademy());
+            assertTrue(CallerAuthority.sameOwner(nativeCaller, nativeCaller.origin()));
+            assertFalse(CallerAuthority.sameArtifact(nativeCaller, AcademyCraft.class));
+        }
+        assertTrue(CallerAuthority.isAcademyClass(CallerAuthority.class));
+        assertFalse(CallerAuthority.isAcademyClass(getClass()));
+    }
+
+    @Test
+    void mergedMethodUsesOriginalArtifactEvenWhenTargetHasAcademyCodeSource() throws Exception {
+        var file = jar(true);
+        try (var loader = new FixtureLoader(file.toUri().toURL())) {
+            var type = loader.define(HOST.replace('/', '.'), hostBytes(), AcademyCraft.class.getProtectionDomain());
+            var nativeCaller = (CallerAuthority.Caller) type.getMethod("nativeCall").invoke(null);
+            var mergedCaller = (CallerAuthority.Caller) type.getMethod("mergedCall").invoke(null);
+            assertTrue(nativeCaller.isAcademy());
+            assertTrue(mergedCaller.merged());
+            assertFalse(mergedCaller.isAcademy());
+            assertFalse(CallerAuthority.sameOwner(mergedCaller, nativeCaller.origin()));
+            assertFalse(mergedCaller.isOriginalClass(type));
+        }
+    }
+
+    @Test
+    void missingOriginalMixinFailsClosedWithoutLoadingItsClass() throws Exception {
+        var file = jar(false);
+        try (var loader = new FixtureLoader(file.toUri().toURL())) {
+            var type = loader.define(HOST.replace('/', '.'), hostBytes(), AcademyCraft.class.getProtectionDomain());
+            var caller = (CallerAuthority.Caller) type.getMethod("mergedCall").invoke(null);
+            assertFalse(caller.isAcademy());
+            assertFalse(CallerAuthority.sameOwner(caller, caller.origin()));
+            assertEquals(0, loader.mixinLoads);
+        }
+    }
+
+    private Path jar(boolean includeMixin) throws Exception {
+        var path = Files.createTempFile(directory, "external-", ".jar");
+        try (var output = new JarOutputStream(Files.newOutputStream(path))) {
+            if (includeMixin) {
+                output.putNextEntry(new JarEntry(MIXIN + ".class"));
+                var writer = new ClassWriter(0);
+                writer.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, MIXIN, null, "java/lang/Object", null);
+                var annotation = writer.visitAnnotation("Lorg/spongepowered/asm/mixin/Mixin;", false);
+                var targets = annotation.visitArray("targets");
+                targets.visit(null, HOST.replace('/', '.'));
+                targets.visitEnd();
+                annotation.visitEnd();
+                writer.visitEnd();
+                output.write(writer.toByteArray());
+                output.closeEntry();
+            }
+        }
+        return path;
+    }
+
+    private static byte[] hostBytes() {
+        var writer = new ClassWriter(0);
+        writer.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, HOST, null, "java/lang/Object", null);
+        for (var name : new String[]{"nativeCall", "mergedCall"}) {
+            var method = writer.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, name, "()" + CALLER, null, null);
+            if (name.equals("mergedCall")) {
+                var annotation = method.visitAnnotation("Lorg/spongepowered/asm/mixin/transformer/meta/MixinMerged;", true);
+                annotation.visit("mixin", MIXIN.replace('/', '.'));
+                annotation.visit("priority", 1000);
+                annotation.visit("sessionId", "fixture");
+                annotation.visitEnd();
+            }
+            method.visitCode();
+            method.visitMethodInsn(Opcodes.INVOKESTATIC, HELPER, "current", "()" + CALLER, false);
+            method.visitInsn(Opcodes.ARETURN);
+            method.visitMaxs(1, 0);
+            method.visitEnd();
+        }
+        writer.visitEnd();
+        return writer.toByteArray();
+    }
+
+    private static final class FixtureLoader extends URLClassLoader {
+        private int mixinLoads;
+        FixtureLoader(URL url) { super(new URL[]{url}, CallerAuthority.class.getClassLoader()); }
+        Class<?> define(String name, byte[] bytes, ProtectionDomain domain) {
+            return defineClass(name, bytes, 0, bytes.length, domain);
+        }
+        @Override protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+            if (name.equals(MIXIN.replace('/', '.'))) {
+                mixinLoads++;
+                throw new ClassNotFoundException("Original Mixin classes must never be loaded");
+            }
+            return super.loadClass(name, resolve);
+        }
+    }
+}

@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "academy.validation.foreign.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [],
+  "client": [
+    "FixtureInputAccessor",
+    "FixtureKeyboardMixin",
+    "FixtureMouseMixin",
+    "FixtureInputSystemMixin",
+    "FixtureKeyboardInputMixin",
+    "FixtureCameraMixin"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}

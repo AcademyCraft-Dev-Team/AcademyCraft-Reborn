@@ -27,6 +27,12 @@ public final class EntityExecutionService {
         return EntityExecutionRuntime.registerProvider(provider);
     }
 
+    /** Completes only a lethal projection certified by a finished damage scope; no preparation skill is implied. */
+    public static @Nullable EntityExecutionHandle completeLethalDamage(
+            org.academy.api.server.damage.HealthDamageObservations.LethalReceipt receipt) {
+        return EntityExecutionRuntime.completeLethalDamage(receipt);
+    }
+
     public static boolean isPreparing(Entity entity) {
         return EntityExecutionRuntime.isPreparing(entity);
     }

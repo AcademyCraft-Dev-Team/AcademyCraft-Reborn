@@ -18,7 +18,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.lang.ref.WeakReference;
-import java.security.CodeSource;
+import org.academy.internal.common.authority.CallerAuthority;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -29,9 +29,6 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class VectorReflectionRuntime {
     private static final Logger LOGGER = AcademyCraft.getLogger();
-    private static final StackWalker STATE_STACK_WALKER = StackWalker.getInstance(
-            StackWalker.Option.RETAIN_CLASS_REFERENCE
-    );
     private static final long OBSERVER_REBUILD_COOLDOWN = 20L;
     private final MinecraftServer server;
     private final Map<UUID, Anchor> anchors = new ConcurrentHashMap<>();
@@ -186,7 +183,7 @@ public final class VectorReflectionRuntime {
         }
         if (anchor.temporalImmunity != null && anchor.temporalImmunity.isActive()) return;
         anchor.temporalImmunity = TemporalApi.get(player)
-                .acquireTimeStopImmunity(player);
+                .acquireTimeControlImmunity(player);
     }
 
     private static void closeTemporalImmunity(Anchor anchor) {
@@ -296,22 +293,10 @@ public final class VectorReflectionRuntime {
     }
 
     private static boolean isAcademyStateCaller(String entryMethod) {
-        var caller = STATE_STACK_WALKER.walk(frames -> frames
-                .dropWhile(frame -> frame.getDeclaringClass() != VectorReflectionRuntime.class
-                        || !frame.getMethodName().equals(entryMethod))
-                .skip(1)
-                .map(StackWalker.StackFrame::getDeclaringClass)
-                .findFirst()
-                .orElse(VectorReflectionRuntime.class));
-        if (caller == VectorReflectionRuntime.class) return true;
-        try {
-            CodeSource callerSource = caller.getProtectionDomain().getCodeSource();
-            CodeSource academySource = AcademyCraft.class.getProtectionDomain().getCodeSource();
-            return callerSource != null && academySource != null
-                    && Objects.equals(callerSource.getLocation(), academySource.getLocation());
-        } catch (SecurityException ignored) {
-            return false;
-        }
+        var caller = CallerAuthority.after(VectorReflectionRuntime.class, entryMethod);
+        if (caller.isAcademy()) return true;
+        CallerAuthority.rejected("vector reflection " + entryMethod, caller);
+        return false;
     }
 
     private static final class Anchor {

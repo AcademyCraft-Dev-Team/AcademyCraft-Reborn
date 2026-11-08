@@ -77,14 +77,20 @@ public final class CTAEntityActuallyHurt {
         if (notifyCustomHurt) {
             TrueDamageCompatibility.notifyCustomHurt(entity, level, source, adjustedAmount);
         }
-        var finalAmount = adjustedAmount;
-        var applied = new boolean[1];
-        OutputControl.runWithoutDamageScaling(
-                () -> PlayerAttributeRuntime.runWithoutResistance(
-                        () -> applied[0] = apply(level, source, finalAmount)
-                )
-        );
-        return applied[0];
+        try (var ignored = org.academy.api.server.damage.HealthDamageObservations.begin(entity, source, adjustedAmount)) {
+            float before = readTrueHealth(entity);
+            org.academy.api.server.damage.HealthDamageObservations.freezeIntendedDamage(entity, source, adjustedAmount, true);
+            var finalAmount = adjustedAmount;
+            var applied = new boolean[1];
+            OutputControl.runWithoutDamageScaling(
+                    () -> PlayerAttributeRuntime.runWithoutResistance(
+                            () -> applied[0] = apply(level, source, finalAmount)
+                    )
+            );
+            // The outer receipt survives a target wrapper returning before the original apply body.
+            float intendedHealth = org.academy.api.server.damage.HealthDamageObservations.commitIntendedDamage(entity, source);
+            return applied[0] || Float.isFinite(intendedHealth) && intendedHealth < before;
+        }
     }
 
     private boolean apply(ServerLevel level, DamageSource source, float amount) {
