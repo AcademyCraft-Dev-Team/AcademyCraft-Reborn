@@ -934,8 +934,10 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                 ));
         put(result, CommonProgramNodeIds.FILTER_ENTITY_EXACT,
                 (ProgramVmContext _, CommonProgramNodeCatalog.ExactFilterConfiguration configuration,
-                 ProgramInputView inputs) -> filterEntities(
-                        inputs, entity -> matchesEntitySelector(entity, configuration.values())));
+                 ProgramInputView inputs) -> {
+                    var selectors = configuration.values();
+                    return filterEntities(inputs, entity -> matchesEntitySelector(entity, selectors));
+                });
         put(result, CommonProgramNodeIds.FILTER_ENTITY_HEALTH_AT_LEAST, (_, _, inputs) -> {
             var percent = healthPercentThreshold(inputs);
             return filterEntities(inputs, entity -> healthPercent(entity) >= percent);
@@ -1134,10 +1136,11 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         if (!(caster instanceof ServerPlayer player)) {
             throw new IllegalStateException("Exact block filtering requires a server player");
         }
+        var selectors = configuration.values();
         var blocks = collection(inputs, "blocks",
                 CommonProgramNodeCatalog.CollectionDomain.BLOCK_POSITION).stream()
                 .map(ProgramBlockPosition.class::cast)
-                .filter(position -> matchesBlockSelector(player, position, configuration.values()))
+                .filter(position -> matchesBlockSelector(player, position, selectors))
                 .toList();
         return data("blocks", ProgramValueTypes.BLOCK_POSITION_SET, blocks);
     }

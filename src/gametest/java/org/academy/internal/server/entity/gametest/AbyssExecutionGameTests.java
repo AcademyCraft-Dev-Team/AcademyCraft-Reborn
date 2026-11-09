@@ -65,6 +65,7 @@ public final class AbyssExecutionGameTests {
         int id = target.getId();
         var uuid = target.getUUID();
         var source = SkillDamageSource.of(actor, Skills.CROSSING_THE_ABYSS.get(), DamageTypes.CTA);
+        verifyProviderReinsertion(helper, actor, source);
         var handle = EntityExecutionService.authorize(actor, target, source, TYPE, 5);
         helper.assertTrue(handle != null && EntityExecutionService.isPreparing(target), "Preparation not authorized");
         helper.assertTrue(EntityExecutionService.authorize(actor, target, source, TYPE, 5) == null, "Duplicate execution admitted");
@@ -132,6 +133,43 @@ public final class AbyssExecutionGameTests {
             });
         });
     }
+    private static void verifyProviderReinsertion(GameTestHelper helper, Cow actor, DamageSource source) {
+        var level = helper.getLevel();
+        var target = helper.spawn(EntityTypes.COW, 4, 3, 6);
+        target.setNoAi(true);
+        var registration = EntityExecutionService.registerProvider(new EntityExecutionProvider() {
+            private boolean inserted;
+            @Override public Identifier id() { return AcademyCraft.academy("test_reinsert_after_cleanup"); }
+            @Override public EntityExecutionProviderResult commit(EntityExecutionContext context) {
+                return new EntityExecutionProviderResult(false, "No external references");
+            }
+            @Override public EntityExecutionProviderResult inspect(EntityExecutionContext context) {
+                if (context.target() == target && !inserted) {
+                    inserted = true;
+                    var manager = ((org.academy.mixin.common.ServerLevelEntityManagerAccessor) level)
+                            .academy$getEntityManager();
+                    var lookup = ((org.academy.mixin.common.ExecutionPersistentManagerAccess) manager)
+                            .academy$executionLookup();
+                    ((org.academy.mixin.common.ExecutionEntityLookupAccess) lookup)
+                            .academy$executionByUuid().put(target.getUUID(), target);
+                }
+                return new EntityExecutionProviderResult(false, "Inspected");
+            }
+        });
+        var handle = EntityExecutionService.authorize(actor, target, source, TYPE, 2);
+        helper.assertTrue(handle != null, "Reinsertion case rejected");
+        helper.runAfterDelay(4, () -> {
+            helper.assertTrue(handle.receipt().worldReferencesRemain()
+                            && !handle.receipt().residualIndexes().isEmpty(),
+                    "Provider reinsertion escaped the final residual scan");
+        });
+        helper.runAfterDelay(25, () -> {
+            try { registration.close(); } catch (Exception error) { throw new IllegalStateException(error); }
+            helper.assertTrue(handle.state() == EntityExecutionState.VERIFIED,
+                    "Reinserted references did not clear on retry");
+        });
+    }
+
     private static void verifyPlayerRespawn(GameTestHelper helper, Cow actor, DamageSource source) {
         var level = helper.getLevel();
         var profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "abyss-respawn");

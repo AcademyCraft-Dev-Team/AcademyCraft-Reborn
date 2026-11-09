@@ -19,6 +19,22 @@ import java.util.jar.JarOutputStream;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CallerAuthorityTest {
+    @Test
+    void afterSkipsNativeBridges() {
+        assertEquals(getClass(), Bridge.nativeCall().declaringClass());
+    }
+
+    private static final class Boundary {
+        static CallerAuthority.Caller forward() {
+            return CallerAuthority.after(Boundary.class, "forward", Bridge.class);
+        }
+    }
+
+    private static final class Bridge {
+        static CallerAuthority.Caller nativeCall() { return Boundary.forward(); }
+
+    }
+
     @TempDir Path directory;
     private static final String HOST = "org/academy/fixture/ProtectedTarget";
     private static final String MIXIN = "org/academy/fixture/ForeignMixin";
@@ -100,11 +116,23 @@ class CallerAuthorityTest {
                 annotation.visitEnd();
             }
             method.visitCode();
-            method.visitMethodInsn(Opcodes.INVOKESTATIC, HELPER, "current", "()" + CALLER, false);
+            method.visitMethodInsn(Opcodes.INVOKESTATIC, HOST, "forward", "()" + CALLER, false);
             method.visitInsn(Opcodes.ARETURN);
             method.visitMaxs(1, 0);
             method.visitEnd();
         }
+        var forward = writer.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                "forward", "()" + CALLER, null, null);
+        forward.visitCode();
+        forward.visitLdcInsn(org.objectweb.asm.Type.getObjectType(HOST));
+        forward.visitLdcInsn("forward");
+        forward.visitInsn(Opcodes.ICONST_0);
+        forward.visitTypeInsn(Opcodes.ANEWARRAY, "java/lang/Class");
+        forward.visitMethodInsn(Opcodes.INVOKESTATIC, HELPER, "after",
+                "(Ljava/lang/Class;Ljava/lang/String;[Ljava/lang/Class;)" + CALLER, false);
+        forward.visitInsn(Opcodes.ARETURN);
+        forward.visitMaxs(3, 0);
+        forward.visitEnd();
         writer.visitEnd();
         return writer.toByteArray();
     }

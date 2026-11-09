@@ -22,6 +22,11 @@ public final class EntityExecutionWorldCleanup {
     }
 
     public static boolean clean(ServerLevel level, Entity target, UUID authorizedId) {
+        removeReferences(level, target, authorizedId);
+        return !residualIndexes(level, target, authorizedId).isEmpty();
+    }
+
+    static void removeReferences(ServerLevel level, Entity target, UUID authorizedId) {
         var manager = ((ServerLevelEntityManagerAccessor) level).academy$getEntityManager();
         var access = (ExecutionPersistentManagerAccess) manager;
         var lookup = (ExecutionEntityLookupAccess) access.academy$executionLookup();
@@ -79,7 +84,6 @@ public final class EntityExecutionWorldCleanup {
         level.dragonParts().removeIf(part -> part.getParent() == target);
         target.stopRiding();
         target.ejectPassengers();
-        return !residualIndexes(level, target, authorizedId).isEmpty();
     }
 
     public static boolean remains(ServerLevel level, Entity target) {

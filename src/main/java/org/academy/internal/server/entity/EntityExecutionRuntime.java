@@ -27,8 +27,6 @@ import org.academy.mixin.common.LivingEntityDamageInvoker;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
-import java.lang.ref.ReferenceQueue;
-import java.lang.ref.WeakReference;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -39,8 +37,7 @@ import java.util.function.Predicate;
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class EntityExecutionRuntime {
     private static final Map<Entity, Session> PREPARING = Collections.synchronizedMap(new IdentityHashMap<>());
-    private static final Map<TerminalKey, Boolean> TERMINAL = Collections.synchronizedMap(new HashMap<>());
-    private static final ReferenceQueue<Entity> TERMINAL_COLLECTED = new ReferenceQueue<>();
+    private static final WeakIdentitySet<Entity> TERMINAL = new WeakIdentitySet<>();
     private static final Map<UUID, Session> SESSIONS = new ConcurrentHashMap<>();
     private static final Map<Identifier, EntityExecutionProvider> PROVIDERS = new ConcurrentHashMap<>();
     private static final AtomicLong GENERATIONS = new AtomicLong();
@@ -143,11 +140,8 @@ public final class EntityExecutionRuntime {
     }
 
     public static boolean isTerminal(Entity entity) {
-        synchronized (TERMINAL) {
-            cleanTerminalReferences();
-            return TERMINAL.containsKey(new TerminalKey(entity, null))
-                    || entity.level().isClientSide() && clientTerminal.test(entity);
-        }
+        return TERMINAL.contains(entity)
+                || entity.level().isClientSide() && clientTerminal.test(entity);
     }
 
     public static void installClientTerminalPredicate(Predicate<Entity> predicate) {
@@ -227,6 +221,7 @@ public final class EntityExecutionRuntime {
 
     @SubscribeEvent
     public static void tick(ServerTickEvent.Post event) {
+        TERMINAL.drain();
         for (var session : List.copyOf(SESSIONS.values())) {
             if (session.level.getServer() == event.getServer()) session.advance();
         }
@@ -240,36 +235,11 @@ public final class EntityExecutionRuntime {
             SESSIONS.remove(session.executionId());
             PREPARING.remove(session.context.target());
         }
-        synchronized (TERMINAL) {
-            cleanTerminalReferences();
-            TERMINAL.keySet().removeIf(key -> {
-                var entity = key.get();
-                return entity == null || entity.level().getServer() == event.getServer();
-            });
-        }
+        TERMINAL.removeIf(entity -> entity.level().getServer() == event.getServer());
     }
 
     private static void markTerminal(Entity entity) {
-        synchronized (TERMINAL) {
-            cleanTerminalReferences();
-            TERMINAL.put(new TerminalKey(entity, TERMINAL_COLLECTED), true);
-        }
-    }
-
-    private static void cleanTerminalReferences() {
-        for (var key = TERMINAL_COLLECTED.poll(); key != null; key = TERMINAL_COLLECTED.poll()) TERMINAL.remove(key);
-    }
-
-    private static final class TerminalKey extends WeakReference<Entity> {
-        private final int hash;
-        TerminalKey(Entity entity, ReferenceQueue<Entity> queue) {
-            super(entity, queue);
-            hash = System.identityHashCode(entity);
-        }
-        @Override public int hashCode() { return hash; }
-        @Override public boolean equals(Object other) {
-            return this == other || other instanceof TerminalKey key && get() != null && get() == key.get();
-        }
+        TERMINAL.add(entity);
     }
 
     private static final class Session implements EntityExecutionHandle {
@@ -416,7 +386,7 @@ public final class EntityExecutionRuntime {
             var target = context.target();
             boolean worldRemaining = false;
             try {
-                if (!(target instanceof ServerPlayer)) worldRemaining = EntityExecutionWorldCleanup.clean(level, target, targetId);
+                if (!(target instanceof ServerPlayer)) EntityExecutionWorldCleanup.removeReferences(level, target, targetId);
                 if (references != null) references.clean();
             } catch (RuntimeException exception) {
                 worldRemaining = true;
@@ -439,9 +409,11 @@ public final class EntityExecutionRuntime {
                 return observer == null || observer.level() != level;
             });
             if (!(target instanceof ServerPlayer)) broadcast(EntityExecutionStatePacket.REMOVED, 0);
+            var residual = target instanceof ServerPlayer
+                    ? List.<String>of() : EntityExecutionWorldCleanup.residualIndexes(level, target, targetId);
+            worldRemaining |= !residual.isEmpty();
             receipt = new EntityExecutionReceipt(executionId(), target.getUUID(), deathSettled,
-                    worldRemaining, currentReports, target instanceof ServerPlayer
-                            ? List.of() : EntityExecutionWorldCleanup.residualIndexes(level, target, targetId));
+                    worldRemaining, currentReports, residual);
             if (!deathSettled) state = EntityExecutionState.FAILED;
             else if (worldRemaining || externalRemaining) state = EntityExecutionState.PENDING_EXTERNAL_CLEANUP;
             else if (!waitingClients.isEmpty()) state = EntityExecutionState.PENDING_CLIENT_CLEANUP;

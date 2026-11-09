@@ -97,7 +97,7 @@ public final class SableProvenanceLifecycle {
 
     public static boolean hasPending(MinecraftServer server) {
         var state = state(server);
-        return state.journal == null || !state.journal.healthy() || !state.journal.entries().isEmpty();
+        return state.journal == null || !state.journal.healthy() || state.journal.size() != 0;
     }
 
     public static boolean pending(MinecraftServer server, StructureRef reference) {

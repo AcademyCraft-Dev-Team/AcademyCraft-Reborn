@@ -8,6 +8,7 @@ import org.academy.internal.common.structure.sable.reflect.api.sublevel.SubLevel
 import org.academy.internal.common.structure.sable.reflect.api.sublevel.storage.SubLevelRemovalReason;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.internal.common.structure.upgrade.lifecycle.MarkedGridRestoration;
 
@@ -26,7 +27,12 @@ public final class SableRestorationIsolation {
     public static List<Object> visibleRaw(List<Object> sources) {
         if (sources.isEmpty()) return sources;
         var first = SableReflection.optional(ServerSubLevel.class, sources.getFirst());
-        if (first == null || ISOLATED.isEmpty() && !hasPending(first.getLevel().getServer())) return sources;
+        return first == null ? sources : visibleRaw(first.getLevel(), sources);
+    }
+
+    public static List<Object> visibleRaw(Level host, List<Object> sources) {
+        if (sources.isEmpty() || !(host instanceof ServerLevel level)) return sources;
+        if (ISOLATED.isEmpty() && !hasPending(level.getServer())) return sources;
         var visible = sources.stream().filter(source -> !hidden(
                 SableReflection.wrap(SubLevel.class, source))).toList();
         return visible.size() == sources.size() ? sources : visible;

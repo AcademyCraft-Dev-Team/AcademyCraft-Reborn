@@ -426,7 +426,7 @@ public final class LaminarBuffer extends Skill {
                 LaminarBuffer skill
         ) {
             for (var owner : level.players()) {
-                if (!owner.isAlive() || !skill.isEnabled(owner) || !Server.isBufferActive(owner)) continue;
+                if (!Server.isBufferActive(owner) || !skill.isEnabled(owner) || !owner.isAlive()) continue;
                 if (target == owner) return owner;
                 if (!skill.hasProficiencyMilestone(owner, 1)
                         || owner.distanceToSqr(target) > ALLY_RADIUS * ALLY_RADIUS) continue;

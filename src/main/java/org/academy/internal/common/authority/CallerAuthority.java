@@ -102,15 +102,28 @@ public final class CallerAuthority {
 
     /** Skip only exact native API forwarding frames, never handlers merged into those classes. */
     public static Caller after(Class<?> boundary, String method, Class<?>... bridges) {
-        return WALKER.walk(frames -> frames.dropWhile(frame -> frame.getDeclaringClass() != boundary
-                        || !frame.getMethodName().equals(method)).skip(1)
-                .filter(frame -> {
-                    var caller = frame(frame);
-                    if (caller.merged()) return true;
-                    if (caller.declaringClass() == boundary && caller.method().equals(method)) return false;
-                    for (var bridge : bridges) if (caller.declaringClass() == bridge) return false;
-                    return true;
-                }).findFirst().map(CallerAuthority::frame).orElse(unknownCaller()));
+        return WALKER.walk(frames -> {
+            var iterator = frames.iterator();
+            boolean foundBoundary = false;
+            while (iterator.hasNext()) {
+                var candidate = iterator.next();
+                var type = candidate.getDeclaringClass();
+                boolean boundaryMethod = type == boundary && candidate.getMethodName().equals(method);
+                if (!foundBoundary) {
+                    foundBoundary = boundaryMethod;
+                    continue;
+                }
+                boolean forwarding = boundaryMethod;
+                for (var bridge : bridges) forwarding |= type == bridge;
+                if (forwarding) {
+                    var merged = MERGED_METHODS.get(type);
+                    if (!merged.containsKey("*") && (merged.isEmpty()
+                            || !merged.containsKey(candidate.getMethodName() + candidate.getDescriptor()))) continue;
+                }
+                return frame(candidate);
+            }
+            return unknownCaller();
+        });
     }
 
     public static boolean sameOwner(Caller caller, Origin owner) {

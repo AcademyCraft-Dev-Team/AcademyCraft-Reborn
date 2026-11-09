@@ -23,6 +23,7 @@ import java.util.List;
 @Mixin(targets = "dev.ryanhcode.sable.api.sublevel.SubLevelContainer", remap = false)
 public abstract class MixinSableRestorationIsolation {
     @Shadow @Final private List<Object> allSubLevels;
+    @Shadow public abstract net.minecraft.world.level.Level getLevel();
 
     @Inject(method = "tick", at = @At("HEAD"))
     private void academy$isolateBeforePublication(CallbackInfo callback) {
@@ -37,18 +38,18 @@ public abstract class MixinSableRestorationIsolation {
 
     @Inject(method = "getAllSubLevels", at = @At("RETURN"), cancellable = true)
     private void academy$hideRecoverySources(CallbackInfoReturnable<List<Object>> callback) {
-        callback.setReturnValue(SableRestorationIsolation.visibleRaw(allSubLevels));
+        callback.setReturnValue(SableRestorationIsolation.visibleRaw(getLevel(), allSubLevels));
     }
 
     @Redirect(method = "processSubLevelRemovals", at = @At(value = "FIELD",
             target = "Ldev/ryanhcode/sable/api/sublevel/SubLevelContainer;allSubLevels:Ljava/util/List;"))
     private List<Object> academy$keepPrivateSources(@Coerce Object container) {
-        return SableRestorationIsolation.visibleRaw(allSubLevels);
+        return SableRestorationIsolation.visibleRaw(getLevel(), allSubLevels);
     }
 
     @Inject(method = "queryIntersecting", at = @At("HEAD"), cancellable = true)
     private void academy$excludePrivateCollision(@Coerce Object bounds, CallbackInfoReturnable<Iterable<Object>> callback) {
-        var visible = SableRestorationIsolation.visibleRaw(allSubLevels);
+        var visible = SableRestorationIsolation.visibleRaw(getLevel(), allSubLevels);
         if (visible != allSubLevels) callback.setReturnValue(() -> visible.stream()
                 .filter(source -> SableReflection.wrap(SubLevel.class, source).boundingBox().intersects(SableReflection.wrap(BoundingBox3dc.class, bounds))).iterator());
     }
