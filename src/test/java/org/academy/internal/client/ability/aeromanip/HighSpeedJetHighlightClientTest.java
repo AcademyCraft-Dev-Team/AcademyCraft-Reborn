@@ -9,10 +9,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HighSpeedJetHighlightClientTest {
     @Test
-    void highlightsPreviewAndPersistentEntityTargetsOnly() {
-        assertTrue(HighSpeedJetHighlightClient.containsEntityId(7, 7, Set.of()));
-        assertTrue(HighSpeedJetHighlightClient.containsEntityId(7, -1, Set.of(7, 9)));
-        assertFalse(HighSpeedJetHighlightClient.containsEntityId(7, -1, Set.of(9)));
-        assertFalse(HighSpeedJetHighlightClient.containsEntityId(-1, -1, Set.of(-1)));
+    void highlightsPersistentEntityTargetsOnly() {
+        assertTrue(HighSpeedJetHighlightClient.containsEntityId(7, Set.of(7, 9)));
+        assertFalse(HighSpeedJetHighlightClient.containsEntityId(7, Set.of(9)));
+    }
+
+    @Test
+    void ignoresUnassignedEntityId() {
+        // Entity#getId throws while the id is 0, so an unassigned id must never match.
+        assertFalse(HighSpeedJetHighlightClient.containsEntityId(0, Set.of(0)));
+        assertFalse(HighSpeedJetHighlightClient.containsEntityId(0, Set.of()));
     }
 }

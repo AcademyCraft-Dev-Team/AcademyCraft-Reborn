@@ -12,6 +12,7 @@ import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.renderer.LineBoxRenderer;
 import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
+import org.academy.mixin.common.EntityStateAccessor;
 import org.jspecify.annotations.Nullable;
 
 import java.util.LinkedHashSet;
@@ -23,7 +24,7 @@ public final class HighSpeedJetHighlightClient {
     public static final int WHITE_OUTLINE = 0xFFFFFFFF;
     private static volatile List<BlockFaceHighlight> blockHighlights = List.of();
     private static volatile Set<Integer> entityHighlights = Set.of();
-    private static volatile int previewEntityId = -1;
+    private static volatile @Nullable Entity previewEntity;
     private static boolean initialized;
 
     private HighSpeedJetHighlightClient() {
@@ -36,25 +37,29 @@ public final class HighSpeedJetHighlightClient {
     }
 
     public static void setPreviewEntity(@Nullable Entity entity) {
-        previewEntityId = entity == null ? -1 : entity.getId();
+        previewEntity = entity;
     }
 
     public static void clearPreview() {
-        previewEntityId = -1;
+        previewEntity = null;
     }
 
     public static boolean shouldHighlightEntity(Entity entity) {
         var player = Minecraft.getInstance().player;
-        return entity != null && player != null && entity.level() == player.level()
-                && containsEntityId(entity.getId(), previewEntityId, entityHighlights);
+        if (entity == null || player == null || entity.level() != player.level()) return false;
+        if (entity == previewEntity) return true;
+        // Patchouli and other preview screens render entities that never joined a level, so their
+        // network id is still unassigned; Entity#getId throws in that state. Read the raw field
+        // instead and treat 0 as "no id".
+        return containsEntityId(((EntityStateAccessor) entity).academy$getRawId(), entityHighlights);
     }
 
     public static boolean hasEntityHighlights() {
-        return previewEntityId >= 0 || !entityHighlights.isEmpty();
+        return previewEntity != null || !entityHighlights.isEmpty();
     }
 
-    static boolean containsEntityId(int entityId, int previewId, Set<Integer> persistentIds) {
-        return entityId >= 0 && (entityId == previewId || persistentIds.contains(entityId));
+    static boolean containsEntityId(int entityId, Set<Integer> persistentIds) {
+        return entityId != 0 && persistentIds.contains(entityId);
     }
 
     @SubscribeEvent
@@ -65,7 +70,7 @@ public final class HighSpeedJetHighlightClient {
         if (player == null || level == null) {
             blockHighlights = List.of();
             entityHighlights = Set.of();
-            previewEntityId = -1;
+            previewEntity = null;
             return;
         }
 

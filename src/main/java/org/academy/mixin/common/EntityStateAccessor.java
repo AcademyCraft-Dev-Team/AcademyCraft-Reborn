@@ -7,6 +7,9 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 
 @Mixin(Entity.class)
 public interface EntityStateAccessor {
+    @Accessor("id")
+    int academy$getRawId();
+
     @Accessor("removalReason")
     @Nullable Entity.RemovalReason academy$getRemovalReason();
 
