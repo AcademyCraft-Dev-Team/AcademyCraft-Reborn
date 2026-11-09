@@ -203,7 +203,6 @@
     "client.MixinModelBlockRenderer",
     "client.MixinMouseHandler",
     "client.MixinSoundEngine",
-    "client.MixinTextureAtlas",
     "client.MixinTemporalClientBoundary",
     "client.MixinTemporalInputBoundary",
     "client.MixinThrownTridentRenderer"

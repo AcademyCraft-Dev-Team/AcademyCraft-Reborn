@@ -19,11 +19,14 @@ import org.academy.internal.client.ability.mentalout.WideAreaInterferenceClientS
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.GlobalSettingsUniform;
+import net.minecraft.client.TextureFilteringMethod;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import org.academy.api.client.gui.animation.AnimationManager;
 import org.academy.api.client.gui.frame.UiFrame;
@@ -66,6 +69,18 @@ public abstract class MixinGameRenderer {
     @Shadow
     @Final
     private FeatureRenderDispatcher featureRenderDispatcher;
+    @Shadow
+    @Final
+    private GlobalSettingsUniform globalSettingsUniform;
+
+    @Inject(method = "<init>", at = @At("RETURN"))
+    private void academy$initializeGlobalSettings(CallbackInfo ci) {
+        // Atlas uploads run during the initial reload, before GameRenderer renders its first frame.
+        var window = minecraft.getWindow();
+        globalSettingsUniform.update(window.getWidth(), window.getHeight(),
+                minecraft.options.glintStrength().get(), 0L, DeltaTracker.ZERO, 0, Vec3.ZERO,
+                minecraft.options.textureFiltering().get() == TextureFilteringMethod.RGSS);
+    }
 
     @WrapOperation(
             method = "renderLevel",
