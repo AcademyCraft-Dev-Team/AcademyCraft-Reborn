@@ -1,6 +1,6 @@
 package org.academy.internal.common.structure.sable.validation;
 
-import org.academy.internal.common.structure.sable.reflect.api.api.sublevel.SubLevelContainer;
+import org.academy.internal.common.structure.sable.reflect.api.api.sublevel.ClientSubLevelContainer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.world.level.block.Blocks;
@@ -49,7 +49,7 @@ public final class SableStructureClientSmoke {
             AcademyCraft.LOGGER.info("SABLE_STRUCTURE_CLIENT_PASSED moving_samples={} actual_keyboard_actions=false", motionSamples);
             finished = true; mc.stop(); return;
         }
-        var container = SubLevelContainer.getContainer(mc.level);
+        var container = ClientSubLevelContainer.getContainer(mc.level);
         var body = container == null || state.structure() == null ? null : container.getSubLevel(state.structure());
         if (body == null || body.isRemoved()) return;
         var cell = body.getPlot().getCenterBlock();

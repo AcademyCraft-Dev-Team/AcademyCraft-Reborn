@@ -2,6 +2,9 @@ package org.academy.internal.common.structure.sable.reflect;
 
 import java.lang.ref.ReferenceQueue;
 import java.lang.ref.WeakReference;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -16,7 +19,7 @@ public final class SableReflection {
     private static final String API = "org.academy.internal.common.structure.sable.reflect.api.";
     private static final String EXTERNAL = "dev.ryanhcode.sable.";
     private static final Map<Class<?>, Class<?>> TYPES = new ConcurrentHashMap<>();
-    private static final Map<Method, AccessibleObject> MEMBERS = new ConcurrentHashMap<>();
+    private static final Map<Method, Member> MEMBERS = new ConcurrentHashMap<>();
     private static final Map<Key, AccessibleObject> STATICS = new ConcurrentHashMap<>();
     private static final ReferenceQueue<Object> QUEUE = new ReferenceQueue<>();
     private static final Map<IdentityRef, WeakReference<Object>> VIEWS = new HashMap<>();
@@ -115,37 +118,51 @@ public final class SableReflection {
                 default -> throw new IllegalStateException(method.toString());
             };
             var member = MEMBERS.computeIfAbsent(method, SableReflection::resolve);
-            Object result;
-            if (member instanceof Field field) result = field.get(target);
-            else {
-                var call = (Method) member;
-                result = invokeMethod(call, target, arguments(call.getParameterTypes(), args));
-            }
-            return adapt(method.getGenericReturnType(), result);
+            return adapt(method.getGenericReturnType(), member.invoke(target, args));
         }
     }
 
-    private static AccessibleObject resolve(Method view) {
+    private static Member resolve(Method view) {
         var owner = runtimeType(view.getDeclaringClass());
         var field = view.getAnnotation(SableField.class);
         try {
-            if (field != null) return findField(owner, field.value().isEmpty() ? view.getName() : field.value());
-            var args = Arrays.stream(view.getParameterTypes()).map(SableReflection::runtimeType).toArray(Class<?>[]::new);
-            return findMethod(owner, view.getName(), args);
+            if (field != null) {
+                var member = findField(owner, field.value().isEmpty() ? view.getName() : field.value());
+                return (target, args) -> member.get(target);
+            }
+            return findMethod(owner, view);
         } catch (ReflectiveOperationException failure) {
             throw new IllegalStateException("Unsupported Sable API member: " + view, failure);
         }
     }
 
-    private static Method findMethod(Class<?> owner, String name, Class<?>[] args) throws NoSuchMethodException {
-        try { return owner.getMethod(name, args); }
-        catch (NoSuchMethodException missing) {
+    private static MethodCall findMethod(Class<?> owner, Method view) throws ReflectiveOperationException {
+        var args = Arrays.stream(view.getParameterTypes()).map(SableReflection::runtimeType).toArray(Class<?>[]::new);
+        var signature = MethodType.methodType(runtimeType(view.getReturnType()), args);
+        var isStatic = Modifier.isStatic(view.getModifiers());
+        MethodHandle handle;
+        // Class.getMethod/getDeclaredMethod resolve every declared method signature, including
+        // Sable's client-only overloads on a dedicated server. Link only the consumed descriptor.
+        try { handle = findMethod(MethodHandles.lookup(), owner, view.getName(), signature, isStatic); }
+        catch (NoSuchMethodException | IllegalAccessException missing) {
+            handle = null;
             for (var type = owner; type != null; type = type.getSuperclass()) {
-                try { var method = type.getDeclaredMethod(name, args); method.setAccessible(true); return method; }
-                catch (NoSuchMethodException ignored) { }
+                try {
+                    handle = findMethod(MethodHandles.privateLookupIn(type, MethodHandles.lookup()),
+                            type, view.getName(), signature, isStatic);
+                    break;
+                } catch (NoSuchMethodException | IllegalAccessException ignored) { }
             }
-            throw missing;
+            if (handle == null) throw missing;
         }
+        handle = handle.asSpreader(Object[].class, args.length);
+        if (isStatic) handle = MethodHandles.dropArguments(handle, 0, Object.class);
+        return new MethodCall(handle.asType(MethodType.methodType(Object.class, Object.class, Object[].class)), args);
+    }
+
+    private static MethodHandle findMethod(MethodHandles.Lookup lookup, Class<?> owner, String name,
+                                           MethodType signature, boolean isStatic) throws ReflectiveOperationException {
+        return isStatic ? lookup.findStatic(owner, name, signature) : lookup.findVirtual(owner, name, signature);
     }
 
     private static Field findField(Class<?> owner, String name) throws NoSuchFieldException {
@@ -162,19 +179,26 @@ public final class SableReflection {
     }
 
     private record Key(Class<?> view, String name, List<Class<?>> args) { }
-    private record StaticCall(Method method, Type result) { }
+    private interface Member { Object invoke(Object target, Object[] args) throws Throwable; }
+    private record MethodCall(MethodHandle handle, Class<?>[] parameters) implements Member {
+        @Override public Object invoke(Object target, Object[] args) throws Throwable {
+            return (Object) handle.invokeExact(target, arguments(parameters, args));
+        }
+    }
+    private record StaticCall(MethodCall method, Type result) { }
 
     @SuppressWarnings("unchecked")
     public static <T> T callStatic(Class<?> view, String name, Class<?>[] signature, Object... args) {
         var key = new Key(view, name, List.of(signature));
         try {
             var call = STATIC_CALLS.computeIfAbsent(key, ignored -> {
-                try { return new StaticCall(findMethod(runtimeType(view), name,
-                        Arrays.stream(signature).map(SableReflection::runtimeType).toArray(Class<?>[]::new)),
-                        view.getMethod(name, signature).getGenericReturnType()); }
+                try {
+                    var method = view.getMethod(name, signature);
+                    return new StaticCall(findMethod(runtimeType(view), method), method.getGenericReturnType());
+                }
                 catch (ReflectiveOperationException failure) { throw new IllegalStateException("Unsupported Sable API: " + key, failure); }
             });
-            return (T) adapt(call.result(), invokeMethod(call.method(), null, arguments(call.method().getParameterTypes(), args)));
+            return (T) adapt(call.result(), call.method().invoke(null, args));
         } catch (Throwable failure) { return rethrow(failure); }
     }
 

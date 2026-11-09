@@ -8,7 +8,6 @@ import org.academy.internal.common.structure.sable.reflect.SableType;
 public interface SubLevelContainer extends org.academy.internal.common.structure.sable.reflect.SableView {
     static org.academy.internal.common.structure.sable.reflect.api.api.sublevel.SubLevelContainer getContainer(net.minecraft.world.level.Level a0) { return SableReflection.callStatic(SubLevelContainer.class, "getContainer", new Class<?>[]{net.minecraft.world.level.Level.class}, a0); }
     static org.academy.internal.common.structure.sable.reflect.api.api.sublevel.ServerSubLevelContainer getContainer(net.minecraft.server.level.ServerLevel a0) { return SableReflection.callStatic(SubLevelContainer.class, "getContainer", new Class<?>[]{net.minecraft.server.level.ServerLevel.class}, a0); }
-    static org.academy.internal.common.structure.sable.reflect.api.api.sublevel.ClientSubLevelContainer getContainer(net.minecraft.client.multiplayer.ClientLevel a0) { return SableReflection.callStatic(SubLevelContainer.class, "getContainer", new Class<?>[]{net.minecraft.client.multiplayer.ClientLevel.class}, a0); }
     static org.academy.internal.common.structure.sable.reflect.api.api.sublevel.SubLevelContainer create(net.minecraft.world.level.Level a0, int a1, int a2, int a3, int a4) { return SableReflection.construct(SubLevelContainer.class, new Class<?>[]{net.minecraft.world.level.Level.class, int.class, int.class, int.class, int.class}, a0, a1, a2, a3, a4); }
     @org.academy.internal.common.structure.sable.reflect.SableField
     int originX();
