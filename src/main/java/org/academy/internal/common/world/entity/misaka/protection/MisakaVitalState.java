@@ -227,9 +227,9 @@ public final class MisakaVitalState {
 
     /** Attribute API hooks restore the baseline before accepting a legitimate mutation. */
     public static boolean beforeAttributeMutation(AttributeInstance attribute) {
-        if (!calledByAttributeHook()) return false;
         MisakaSisterEntity owner = owner(attribute);
         if (owner == null) return true;
+        if (!calledByAttributeHook()) return false;
         Entry entry = entry(owner);
         if (entry.attributeRepair) return true;
         if (!trustedAttributeOperation(owner, entry)) {
@@ -242,9 +242,9 @@ public final class MisakaVitalState {
     }
 
     public static void afterAttributeMutation(AttributeInstance attribute, boolean success) {
-        if (!calledByAttributeHook()) return;
         MisakaSisterEntity owner = owner(attribute);
         if (owner == null) return;
+        if (!calledByAttributeHook()) return;
         Entry entry = entry(owner);
         if (entry.attributeRepair || entry.attributeDepth == 0) return;
         entry.attributeFailed |= !success;
@@ -394,6 +394,8 @@ public final class MisakaVitalState {
     }
 
     private static @Nullable MisakaSisterEntity owner(AttributeInstance attribute) {
+        // Movement modifiers run for every living entity. Only protected maximum health needs provenance checks.
+        if (!attribute.getAttribute().equals(Attributes.MAX_HEALTH)) return null;
         synchronized (MAXIMUM_OWNERS) {
             WeakReference<MisakaSisterEntity> owner = MAXIMUM_OWNERS.get(attribute);
             MisakaSisterEntity sister = owner == null ? null : owner.get();

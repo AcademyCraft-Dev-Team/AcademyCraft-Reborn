@@ -13,6 +13,8 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -116,6 +118,29 @@ public final class MisakaProtectionGameTests {
         helper.assertTrue(sister.isIncapacitated(), "only accepted 1 HP enters incap");
         helper.assertTrue(sister.isAlive(), "downed sister is alive");
         helper.assertFalse(sister.isDeadOrDying(), "downed sister is not dead");
+    }
+
+    private static void unrelatedAttributes(GameTestHelper helper) {
+        var cow = helper.spawn(net.minecraft.world.entity.EntityTypes.COW, 7, 2, 2);
+        cow.setNoAi(true);
+        var sister = spawn(helper, 9);
+        var modifier = new AttributeModifier(AcademyCraft.academy("misaka_attribute_regression"),
+                0.05, AttributeModifier.Operation.ADD_VALUE);
+        for (var attribute : List.of(cow.getAttribute(Attributes.MOVEMENT_SPEED),
+                cow.getAttribute(Attributes.MAX_HEALTH), sister.getAttribute(Attributes.MOVEMENT_SPEED),
+                new AttributeInstance(Attributes.MAX_HEALTH, ignored -> {}))) {
+            helper.assertTrue(MisakaVitalState.beforeAttributeMutation(attribute),
+                    "Unprotected attributes need no authenticated caller");
+            double initial = attribute.getValue();
+            for (int i = 0; i < 1000; i++) {
+                attribute.addTransientModifier(modifier);
+                helper.assertTrue(attribute.removeModifier(modifier.id()), "Movement-style modifier removal succeeds");
+                helper.assertFalse(attribute.removeModifier(modifier.id()), "Absent modifier removal stays false");
+            }
+            helper.assertTrue(attribute.getValue() == initial, "Repeated modifiers preserve the initial value");
+        }
+        helper.assertFalse(MisakaVitalState.beforeAttributeMutation(sister.getAttribute(Attributes.MAX_HEALTH)),
+                "Protected maximum health still requires the attribute hook");
     }
 
     @SubscribeEvent
@@ -300,6 +325,7 @@ public final class MisakaProtectionGameTests {
 
         @Override
         public void run(GameTestHelper helper) {
+            unrelatedAttributes(helper);
             health(helper, spawn(helper, 1));
             trueDamage(helper, spawn(helper, 3));
             var stable = spawn(helper, 5);
