@@ -147,6 +147,13 @@ public final class EntityCutClientSmoke {
                             "No actual model triangles were captured and clipped: " + diagnostics);
                     require(EntityCutClient.physicsDiagnostics().activeBodies() >= 2,
                             "The two rendered halves have no physical proxy bodies");
+                    if (System.getProperty("academy.entityCutSmoke.skill", "generic").equals("spatial")) {
+                        mc.player.setDeltaMovement(Vec3.ZERO);
+                        if (phaseTicks < 8 || mc.player.position().distanceTo(FRONT_CAMERA) > .1) {
+                            server(player -> pointCamera(player, FRONT_CAMERA));
+                            return;
+                        }
+                    }
                     PASSED.add("authenticated_commit_two_halves_with_caps");
                     motionStartedAt = mc.level.getGameTime();
                     captureMotionFrame(mc);
@@ -203,6 +210,10 @@ public final class EntityCutClientSmoke {
                     next(Phase.WAIT_CLEANUP);
                 }
                 case WAIT_CLEANUP -> {
+                    if (System.getProperty("academy.entityCutSmoke.skill", "generic").equals("zero")) {
+                        require(org.academy.internal.client.render.vfx.ZeroDimensionCutVfx.sampledFrames() > 0,
+                                "Zero dimension green beam VFX was never submitted");
+                    }
                     var diagnostics = EntityCutClient.diagnostics();
                     if (diagnostics.activeEffects() != 0 || diagnostics.activePieces() != 0 || phaseTicks < 10) {
                         require(phaseTicks < 120, "Cut visuals did not expire: " + diagnostics);
@@ -258,6 +269,11 @@ public final class EntityCutClientSmoke {
         } catch (java.io.IOException error) {
             throw new IllegalStateException("Cannot verify the isolated smoke world", error);
         }
+        for (var leftover : level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+                new net.minecraft.world.phys.AABB(2040, 200, 2040, 2057, 208, 2057),
+                living -> !(living instanceof net.minecraft.world.entity.player.Player))) {
+            leftover.discard();
+        }
         for (var cell : BlockPos.betweenClosed(new BlockPos(2040, 200, 2040), new BlockPos(2056, 207, 2056))) {
             level.getChunkAt(cell);
             level.setBlock(cell, cell.getY() == 200 ? Blocks.SMOOTH_STONE.defaultBlockState()
@@ -308,6 +324,16 @@ public final class EntityCutClientSmoke {
 
     private static void applyHit(ServerPlayer player, int scenario) {
         require(prepared != null && target != null, "Missing prepared hit");
+        var skillProbe = System.getProperty("academy.entityCutSmoke.skill", "generic");
+        if (scenario == 3 && !skillProbe.equals("generic")) {
+            prepared.cancel();
+            prepared = null;
+            target.setHealth(1);
+            castSkillProbe(player, skillProbe);
+            outcome = new CaseOutcome(true, true, target.getHealth());
+            PASSED.add("real_skill_entry_" + skillProbe);
+            return;
+        }
         Consumer<LivingDeathEvent> cancel = event -> {
             if (event.getEntity() == target) event.setCanceled(true);
         };
@@ -331,6 +357,74 @@ public final class EntityCutClientSmoke {
             prepared = null;
             if (scenario == 2) NeoForge.EVENT_BUS.unregister(cancel);
         }
+    }
+
+    private static void castSkillProbe(ServerPlayer player, String probe) {
+        var system = org.academy.api.server.ability.AbilitySystemServer.getSystem(player);
+        var category = switch (probe) {
+            case "zero" -> org.academy.internal.common.ability.AbilityCategories.MELTDOWNER.get();
+            case "laminar" -> org.academy.internal.common.ability.AbilityCategories.AEROMANIP.get();
+            case "darkmatter" -> org.academy.internal.common.ability.AbilityCategories.DARKMATTER.get();
+            case "spatial" -> org.academy.internal.common.ability.AbilityCategories.TELEPORT.get();
+            default -> throw new IllegalArgumentException("Unknown skill probe " + probe);
+        };
+        system.setPlayerAbilityCategory(player.getUUID(), category);
+        system.setPlayerLevel(player.getUUID(), 5);
+        system.setPlayerBaseMaxCP(player.getUUID(), 100_000);
+        system.setPlayerAvailableCP(player.getUUID(), 100_000);
+        system.setPlayerStatus(player.getUUID(), org.academy.api.common.data.AbilityData.Status.NORMAL);
+        var skill = switch (probe) {
+            case "zero" -> org.academy.internal.common.ability.Skills.ZERO_DIMENSION_POINT.get();
+            case "laminar" -> org.academy.internal.common.ability.Skills.LAMINAR_CUTTER.get();
+            case "darkmatter" -> org.academy.internal.common.ability.Skills.DARKMATTER_CUT.get();
+            default -> org.academy.internal.common.ability.Skills.SPACIAL_EXCISION.get();
+        };
+        system.addPlayerSkill(player, skill.getKeyString());
+        if (!skill.isEnabled(player)) system.toggleSkill(player.getUUID(), skill.getKeyString());
+        var direction = target.getBoundingBox().getCenter().subtract(player.getEyePosition()).normalize();
+        boolean cast;
+        switch (probe) {
+            case "zero" -> {
+                var before = system.getPlayerAvailableCP(player.getUUID());
+                cast = org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint.Server.tryCast(player, direction);
+                var after = system.getPlayerAvailableCP(player.getUUID());
+                require(after < before, "Zero dimension did not pay CP");
+                require(!org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint.Server.tryCast(player, direction),
+                        "Zero dimension cooldown allowed a second cast");
+                require(system.getPlayerAvailableCP(player.getUUID()) == after, "Cooldown rejection charged CP");
+            }
+            case "laminar" -> {
+                system.setPlayerCurrMP(player.getUUID(), 1000);
+                cast = org.academy.internal.common.ability.aeromanip.skills.lv3.LaminarCutter.Server.tryProgramCast(
+                        player, direction, 32, 1, -1);
+            }
+            case "darkmatter" -> {
+                system.addPlayerSkill(player, org.academy.internal.common.ability.Skills.DARKMATTER_GENERATION.get().getKeyString());
+                require(system.getDarkmatterResourceManager().debugSetPools(player, 100, 0, 0, 0), "Matter fixture rejected");
+                var close = target.position().add(0, -.6, -3);
+                player.connection.teleport(close.x, close.y, close.z, 0, 0);
+                // The cone is rooted at torso height, matching its graph origin.
+                direction = target.getBoundingBox().getCenter().subtract(player.position().add(0, player.getBbHeight() * .5, 0));
+                cast = org.academy.internal.common.ability.darkmatter.skills.lv2.DarkmatterCut.Server.tryCast(player, direction);
+                pointCamera(player, FRONT_CAMERA);
+            }
+            default -> {
+                cast = org.academy.internal.common.ability.teleport.skills.lv5.SpacialExcision.Server.tryActivate(player);
+                var teleport = org.academy.internal.common.ability.Skills.SELF_TELEPORT.get();
+                system.addPlayerSkill(player, teleport.getKeyString());
+                if (!teleport.isEnabled(player)) system.toggleSkill(player.getUUID(), teleport.getKeyString());
+                var delta = target.getBoundingBox().getCenter().subtract(player.getBoundingBox().getCenter());
+                player.setYRot((float) Math.toDegrees(Math.atan2(-delta.x, delta.z)));
+                player.setXRot((float) -Math.toDegrees(Math.atan2(delta.y, Math.hypot(delta.x, delta.z))));
+                var packet = new org.academy.internal.common.ability.teleport.skills.lv2.SelfTeleport.SelfTeleportPacket(delta.length() * 2);
+                packet.setPacketListener(player.connection);
+                var before = player.position();
+                org.academy.internal.common.ability.teleport.skills.lv2.SelfTeleport.Server.handleTeleport(packet);
+                require(player.position().distanceToSqr(before) > 1, "Teleport execution failed");
+                pointCamera(player, FRONT_CAMERA);
+            }
+        }
+        require(cast, "Actual skill entry rejected " + probe);
     }
 
     private static void pointCamera(ServerPlayer player, Vec3 position) {

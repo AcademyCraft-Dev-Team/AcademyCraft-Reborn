@@ -190,10 +190,14 @@ public final class SpacialExcision extends Skill {
         @SubscribePacket
         public static void handle(ActivatePacket packet) {
             var player = packet.getPacketListener().getPlayer();
-            if (ACTIVE.containsKey(player)) return;
+            tryActivate(player);
+        }
+
+        public static boolean tryActivate(ServerPlayer player) {
+            if (ACTIVE.containsKey(player)) return false;
 
             var skill = Skills.SPACIAL_EXCISION.get();
-            skill.executeActive(player, (ctx, actualCost) -> {
+            return skill.executeActive(player, (ctx, actualCost) -> {
                 var server = player.level().getServer();
                 var startTick = server.getTickCount();
                 var context = new Context(player, UUID.randomUUID(), startTick,
@@ -321,6 +325,9 @@ public final class SpacialExcision extends Skill {
                         return AbortableIterationConsumer.Continuation.CONTINUE;
                     });
             var age = now - segment.createdTick();
+            var basis = SpacialExcisionMath.planeBasis(segment.start(), segment.end(), segment.preTeleportYaw());
+            if (basis.isEmpty()) return;
+            var cutPlane = new org.academy.api.common.effect.CutPlane(segment.start(), basis.get().planeNormal());
             for (var target : queryCandidates) {
                 if (!isEligibleCombatTarget(target)) continue;
                 var bounds = target.getBoundingBox();
@@ -332,14 +339,14 @@ public final class SpacialExcision extends Skill {
                         bounds, segment.start(), segment.end());
                 if (actions.spawnStrike()
                         && segment.spawnStrikeClaims().add(target.getUUID())) {
-                    SkillDamageUtil.apply(
+                    org.academy.api.server.effect.EntityCutEffects.apply(target, cutPlane, () -> SkillDamageUtil.apply(
                             player, target, Skills.SPACIAL_EXCISION.get(), DamageTypes.SPACE_DAMAGE,
-                            (float) Field.SPAWN_STRIKE_DAMAGE);
+                            (float) Field.SPAWN_STRIKE_DAMAGE));
                 }
                 if (actions.persistentDamage() && target.isAlive() && !target.isRemoved()) {
-                    var damaged = SkillDamageUtil.apply(
+                    var damaged = org.academy.api.server.effect.EntityCutEffects.apply(target, cutPlane, () -> SkillDamageUtil.apply(
                             player, target, Skills.SPACIAL_EXCISION.get(), DamageTypes.SPACE_DAMAGE,
-                            (float) Field.PERSISTENT_DAMAGE);
+                            (float) Field.PERSISTENT_DAMAGE));
                     if (damaged) {
                         segment.persistentLastHitAges().put(target.getUUID(), age);
                     }

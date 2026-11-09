@@ -8,6 +8,7 @@ allprojects {
         neoForge.runs.named('clientDev') {
             gameDirectory.set(directory)
             systemProperty 'academy.entityCutSmoke', 'true'
+            systemProperty 'academy.entityCutSmoke.skill', System.getProperty('academy.entityCutSmoke.skill', 'generic')
             programArguments.addAll('--width', '1280', '--height', '720', '--quickPlaySingleplayer', 'test')
         }
     }

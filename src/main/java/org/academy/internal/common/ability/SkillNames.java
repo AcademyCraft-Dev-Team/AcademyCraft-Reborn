@@ -93,6 +93,7 @@ public final class SkillNames {
     public static final String MAGNETIC_WEAPON = "magnetic_weapon";
     public static final String THUNDERCLAP = "thunderclap";
     public static final String DISINTEGRATE = "disintegrate";
+    public static final String ZERO_DIMENSION_POINT = "zero_dimension_point";
     public static final String SPACIAL_EXCISION = "spacial_excision";
     public static final String MENTAL_INTRUSION = "mental_intrusion";
     public static final String PAIN_SUPPRESSION = "pain_suppression";

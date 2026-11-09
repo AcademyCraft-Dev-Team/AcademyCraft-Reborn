@@ -24,7 +24,7 @@ public final class BeamVfx implements Vfx {
         expired = true;
     }
 
-    private static void pushSegment(
+    static void pushSegment(
             VfxFrameContext ctx,
             VfxSink sink,
             Vec3 start,

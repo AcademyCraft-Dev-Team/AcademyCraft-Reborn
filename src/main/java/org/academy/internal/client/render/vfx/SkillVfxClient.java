@@ -46,6 +46,10 @@ public final class SkillVfxClient {
         if (!SEQUENCE.accept(packet.id, packet.revision, terminal)) return;
         received++;
         long now = clientTick;
+        if (packet.state instanceof SkillVfxState.DimensionCut cut) {
+            VfxManager.INSTANCE.spawn(new ZeroDimensionCutVfx(level, cut));
+            return;
+        }
         if (packet.state instanceof SkillVfxState.Smoke smoke) {
             SmokeVfxClient.spawn(smoke);
             return;

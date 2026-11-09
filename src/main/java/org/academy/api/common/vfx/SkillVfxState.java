@@ -8,7 +8,7 @@ public sealed interface SkillVfxState {
 
     default boolean oneShot() {
         return this instanceof Burst || this instanceof Smoke || this instanceof Slash
-                || this instanceof DistortionRing;
+                || this instanceof DistortionRing || this instanceof DimensionCut;
     }
 
     record Smoke(Vec3 position, float size, float lifeModifier, int frame, int lifetimeTicks) implements SkillVfxState {
@@ -27,6 +27,21 @@ public sealed interface SkillVfxState {
 
     record DistortionRing(Vec3 position, float xRot, float yRot, int ownerEntityId, int lifetimeTicks)
             implements SkillVfxState {}
+
+    /** Immutable world-space cut geometry shared by server execution and client presentation. */
+    record DimensionCut(Vec3 position, Vec3 origin, Vec3 across, int lifetimeTicks) implements SkillVfxState {
+        public DimensionCut {
+            if (position == null || origin == null || across == null
+                    || !Double.isFinite(position.lengthSqr()) || !Double.isFinite(origin.lengthSqr())
+                    || !Double.isFinite(across.lengthSqr()) || across.lengthSqr() < 1.0e-8
+                    || origin.distanceToSqr(position) > 512 * 512 || lifetimeTicks < 4 || lifetimeTicks > 40) {
+                throw new IllegalArgumentException("Invalid dimensional cut visual");
+            }
+            across = across.normalize();
+            var forward = position.subtract(origin).normalize();
+            if (Math.abs(forward.dot(across)) > .001) throw new IllegalArgumentException("Cut axes must be perpendicular");
+        }
+    }
 
     record Beam(Vec3 position, float xRot, float yRot, float length, float scale, float sideOffset,
                 int chargeTicks, int delayTicks, int remainingTicks, int flags,

@@ -205,6 +205,7 @@ public final class DarkmatterCut extends Skill {
             var origin = player.position().add(0, player.getBbHeight() * 0.5, 0);
             var visualDirection = direction.normalize();
             var look = horizontalLook(visualDirection, player.getYRot());
+            var cutPlane = org.academy.api.common.effect.CutPlane.fromForwardRotation(origin, visualDirection);
             var targets = ViewTargetScanner.scan(
                     level,
                     LivingEntity.class,
@@ -248,7 +249,8 @@ public final class DarkmatterCut extends Skill {
                                 target.invulnerableTime = 0;
                                 target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0));
                             }
-                            if (!hurtWithPhase(level, target, source, damage, phase.beta())) continue;
+                            if (!org.academy.api.server.effect.EntityCutEffects.apply(target, cutPlane,
+                                    () -> hurtWithPhase(level, target, source, damage, phase.beta()))) continue;
                             hitTargets.add(target.getUUID());
                             var push = target.position().subtract(player.position());
                             if (push.horizontalDistanceSqr() > 1.0e-6) {
@@ -271,6 +273,9 @@ public final class DarkmatterCut extends Skill {
                                         if (!player.isAlive() || player.level() != level) return;
                                         spawnSlash(level, player, visualDirection.scale(-1.0),
                                                 1.5f, -1);
+                                        var reversePlane = org.academy.api.common.effect.CutPlane.fromForwardRotation(
+                                                player.position().add(0, player.getBbHeight() * .5f, 0),
+                                                visualDirection.scale(-1));
                                         for (var targetId : mirroredTargets) {
                                             if (!(level.getEntity(targetId) instanceof LivingEntity target)
                                                     || !DarkmatterTargeting.isAttackableBy(player, target)) continue;
@@ -281,8 +286,9 @@ public final class DarkmatterCut extends Skill {
                                                 target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0));
                                                 target.invulnerableTime = 0;
                                             }
-                                            hurtWithPhase(level, target, source,
-                                                    damage * delayedDamageMultiplier, phase.beta());
+                                            org.academy.api.server.effect.EntityCutEffects.apply(target, reversePlane,
+                                                    () -> hurtWithPhase(level, target, source,
+                                                            damage * delayedDamageMultiplier, phase.beta()));
                                         }
                                     });
                         }

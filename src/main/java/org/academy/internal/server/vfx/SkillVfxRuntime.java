@@ -54,6 +54,7 @@ public final class SkillVfxRuntime {
 
     public static void emit(ServerLevel level, SkillVfxState state) {
         double radius = switch (state) {
+            case SkillVfxState.DimensionCut s -> s.origin().distanceTo(s.position()) + 3;
             case SkillVfxState.Burst b -> b.plasmaImpact() ? Math.max(96, b.radius()) : b.radius();
             case SkillVfxState.Smoke s -> s.size() * 2;
             case SkillVfxState.Slash s -> s.scale() * 4;

@@ -25,7 +25,7 @@ public final class SkillProficiencyProfiles {
             "lightning_storm", "thunderclap",
             "single_high_speed_electron_beam", "scatter_bomb", "radiation_intensify", "mining_beam",
             "light_shield", "cloudroom", "particle_wave_cannon", "jet_strike", "disintegrate",
-            "auto_cruise_beam_cannon",
+            "auto_cruise_beam_cannon", "zero_dimension_point",
             "threatening_teleport", "space_folding_theorem", "self_teleport", "spatial_synergy",
             "piercing_teleportation", "flesh_ripping", "location_teleport", "quick_location_teleport",
             "area_teleport_select", "flashing",
@@ -38,6 +38,7 @@ public final class SkillProficiencyProfiles {
             "mind_destruction", "wide_area_interference", "pain_suppression"
     );
     private static final Map<String, String> CUSTOM_PROFILE_REASONS = Map.ofEntries(
+            Map.entry("zero_dimension_point", "entity cutting uses fixed cost, reach and damage at every proficiency tier"),
             Map.entry("pain_suppression", "fixed resistance, maintenance and final-damage cost have no proficiency scaling"),
             Map.entry("airflow_jet", "release-tier damage, movement, and duration milestones are resolved together"),
             Map.entry("laminar_buffer", "sharing, hover duration, and platform lifetime milestones are resolved together"),

@@ -8,6 +8,17 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class CutPlaneTest {
     @Test
+    void forwardRotationRetainsTheVisualRollAtObliqueAndVerticalAngles() {
+        var oblique = CutPlane.fromForwardRotation(Vec3.ZERO, new Vec3(1, 1, 1));
+        assertEquals(-0.211324865, oblique.normal().x, 1.0e-6);
+        assertEquals(0.788675135, oblique.normal().y, 1.0e-6);
+        assertEquals(-0.577350269, oblique.normal().z, 1.0e-6);
+        var vertical = CutPlane.fromForwardRotation(Vec3.ZERO, new Vec3(0, 1, 0));
+        assertEquals(-1, vertical.normal().z, 1.0e-6);
+        assertThrows(IllegalArgumentException.class, () -> CutPlane.fromForwardRotation(Vec3.ZERO, Vec3.ZERO));
+    }
+
+    @Test
     void normalLengthDoesNotChangeWhichWorldSideAFragmentOccupies() {
         var plane = new CutPlane(new Vec3(10, 64, -8), new Vec3(0, 4, 0));
         assertEquals(new Vec3(0, 1, 0), plane.normal());

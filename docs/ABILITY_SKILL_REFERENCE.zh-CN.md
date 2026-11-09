@@ -120,7 +120,7 @@
 | 球状闪电 `ball_lightning` | L5 / 100k | `lightning_nova` | `Y↓` | 80 | 20 / ∞（1） | 生成长时间存在的自主闪电球（最长 2000 tick），索敌半径 64，自动追踪并在接近目标后于半径 5 范围引爆，造成 `5%Hmax+135AD`。 | `BallLightning` |
 | 雷鸣 `thunderclap` | L5 / 100k | `ball_lightning` | `Alt+Shift+Y↓` | 100 | 20 / ∞（∞） | 在视线选定目标处（64 格选点、半径 5）召唤雷击，先造成 1 点，再造成 `5%Hmax+95AD` 范围伤害。 | `Thunderclap` |
 
-## 7. 原子崩坏 Meltdowner（10）
+## 7. 原子崩坏 Meltdowner（11）
 
 `M` 为镭射标记倍率：未标记为 1、已标记为 1.5。当前实现只把射束的固定基础伤害乘 `M`，最大生命百分比部分不乘。
 
@@ -136,6 +136,8 @@
 | 波形粒子炮 `particle_wave_cannon` | L4 / 60k | `scatter_bomb` | `C↓ / C↑` | 启动 10；维持每 2 tick 10 | 15 / ∞（∞） | 蓄力 25 tick 后维持最长 85 格的宽幅射束，持续破坏路径方块；每 10 tick 造成 `40MAD+1%Hmax`，破坏半径 0.6、采掘等级 4。 | `ParticleWaveCannon` |
 | 自动巡航光束炮 `auto_cruise_beam_cannon` | L5 / 100k | `scatter_bomb` | `Y↑` | 维持 50；每发 10 | 永久；每发 5 / ∞（∞） | 占用 CP 每 10 tick 扫描 16 格范围，自动锁定敌对目标并最快每 2 tick 发射一束 `10MD+1%Hmax` 延迟电子束。 | `AutoCruiseBeamCannon` |
 | 解离射线 `disintegrate` | L5 / 100k | `particle_wave_cannon` | `Alt+Shift+K↓` | 100 或最大 CP 的 20% 取高 | 20 / ∞（2） | 发射最长 30 格的解离射线，对路径上每个实体独立造成 `5%Hmax+75D`（辐射标记仍强化基础段）并破坏允许处理的路径方块；击杀后最多散射 3 束，二段击杀可再散射 1 束且不继续连锁。 | `Disintegrate` |
+
+| 0次元的极点 `zero_dimension_point` | L5 / 150k | `disintegrate` | `Alt+Shift+V↓` | 100 | 20 / ∞（1），另有 40 tick 施放冷却 | 视线攻击32格内首个符合权限的实体，造成 `40AD` 空间伤害，受地形及物理结构遮挡。死亡模型沿视线与横向刃方向组成的平面分成两半。各熟练度档位采用固定基础数值。 | `ZeroDimensionPoint` |
 
 ## 8. 空间移动 Teleport（15）
 

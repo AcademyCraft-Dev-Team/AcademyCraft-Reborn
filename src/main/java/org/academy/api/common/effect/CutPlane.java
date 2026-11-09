@@ -6,6 +6,18 @@ import java.util.Objects;
 
 /** A world-space cutting plane. Its normal is normalized once at the API boundary. */
 public record CutPlane(Vec3 point, Vec3 normal) {
+    /** Matches a horizontal local blade rotated from +Z onto the visual's forward axis. */
+    public static CutPlane fromForwardRotation(Vec3 point, Vec3 forward) {
+        if (!finite(forward) || forward.lengthSqr() < 1.0e-8 || !Double.isFinite(forward.lengthSqr())) {
+            throw new IllegalArgumentException("Blade direction must be finite and nonzero");
+        }
+        var direction = forward.normalize();
+        var up = new org.joml.Quaternionf().rotationTo(0, 0, 1,
+                (float) direction.x, (float) direction.y, (float) direction.z)
+                .transform(new org.joml.Vector3f(0, 1, 0));
+        return new CutPlane(point, new Vec3(up.x, up.y, up.z));
+    }
+
     public CutPlane {
         Objects.requireNonNull(point, "point");
         Objects.requireNonNull(normal, "normal");

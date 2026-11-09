@@ -88,7 +88,9 @@ public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider
                             vertices[i] = new CutVertex(new Vec3(position.x, position.y, position.z),
                                     sprite == null ? vertex.u() : sprite.getU(vertex.u()),
                                     sprite == null ? vertex.v() : sprite.getV(vertex.v()),
-                                    new Vec3(normal.x, normal.y, normal.z), color, light, overlay);
+                                    new Vec3(normal.x, normal.y, normal.z), color, light,
+                                    // Frozen fragments must not retain a momentary red hurt flash for eight seconds.
+                                    (overlay & 0xFFFF) | net.minecraft.client.renderer.texture.OverlayTexture.v(false) << 16);
                         }
                         for (int i = 1; i + 1 < vertices.length; i++) {
                             if (triangles.size() >= MAX_TRIANGLES) throw new IllegalArgumentException("Entity cut snapshot exceeds triangle budget");

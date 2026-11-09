@@ -1,6 +1,6 @@
 # 0次元的极点：二分切割与实体迁移技术验证
 
-本阶段验证两个公共能力：击杀后按攻击平面将真实实体模型切成两半，以及普通实体的跨维度送出／摄取。不注册正式 LV5 技能，不修改现有切割技能的战斗规则，也不实现方块迁移。
+初始阶段验证击杀后的实体模型二分，以及普通实体跨维度送出／摄取。后续实体切割技能接入记录见末节。
 
 ## 能力分类与公共职责
 
@@ -88,3 +88,46 @@ java validation/entity_cut/EncodeCutMotion.java run/entity-cut-smoke-20261108/sc
 日志：`build/entity-cut-tests-final.log`、`build/entity-cut-gametest-final.log`、`build/entity-cut-physics-client.log`、`build/entity-cut-build-dev.log`、`build/entity-cut-build-release.log`。运行数据及构建产物不纳入 Git。
 
 上述结果仅覆盖本原型及当前普通原版实体范围；正式技能注册、所有切割技能适配、自定义模型、碎块相互碰撞和方块跨维度迁移均未在本阶段实现。
+
+## 实体切割技能接入
+
+本轮根据用户选择接入零次元极点的实体切割攻击，以及层流切割、未元物质切割和空间切除。零次元极点注册为 `academy:zero_dimension_point`，推荐 LV5，开发能量 150000，前置解离射线，默认按键 Alt+Shift+V。暂定基础消耗 100 CP、32 格射程、40 点空间伤害、40 tick 冷却，各熟练度档位使用固定数值，图标沿用原子崩坏分类图标。数值由本轮实施暂定，后续可调整。
+
+`ZeroDimensionPoint.Server.tryCast` 供按键和服务端执行器调用，使用既有技能授权、计算力、出力和伤害管线。目的实体取被地形及物理结构遮挡截断后的视线首个合法目标。冷却拒绝在扣费前发生，技能授权失败会释放本次冷却预留。
+
+`EntityCutEffects.apply` 包装已经授权的伤害调用，复用 PREPARE／COMMIT／CANCEL 死亡确认。该公共入口接受任意 LivingEntity 目标和调用方伤害函数，供其他技能及非玩家施法者复用。
+
+| 技能 | 实际切面 |
+| --- | --- |
+| 0次元的极点 | 施术者眼部、视线和横向刃方向组成的平面 |
+| 层流切割 | 既有始发点与 `direction × bladeRight`，保留精密操作的自定义、竖直及随机刀面 |
+| 未元物质切割 | 特效从局部 +Z 朝实际方向旋转后的局部 XZ 扇面，包含斜向旋转的倾角。延迟反向斩使用其实际释放位置和反向旋转 |
+| 空间切除 | `SpacialExcisionMath.planeBasis` 的平面，与传送路径裂隙特效一致，初次斩击及持续脉冲共用 |
+
+切面保持原世界坐标，客户端将其转换到冻结模型坐标后裁切。模型未与该切面相交时保留原版死亡表现。冻结模型会移除瞬时受伤红闪，避免把红色闪烁保留整个碎片寿命。
+
+客户端烟测参数 `-Dacademy.entityCutSmoke.skill=zero/laminar/darkmatter/spatial` 从真实技能服务端入口施放，保存每项 50 帧运动、两个观察角度及结果 JSON。`zero` 额外核对计算力扣除和冷却拒绝不重复扣费。证据目录为 `build/entity-cut-skill-<名称>`。
+
+本轮最终检查通过 3697 项测试，失败、错误、跳过均为零。开发与发布构建均通过，日志为 `build/entity-cut-skills-tests.log`、`build/entity-cut-skills-build-dev.log` 和 `build/entity-cut-skills-build-release.log`。
+
+四项真实技能烟测均通过，分别验证一个致死命中输出两块有封口模型、50 帧连续运动、双体休眠和过期清理。空间切除通过激活技能后实际施放自身传送生成裂隙。层流切割使用与手动施放共用的精密操作入口，未元物质切割使用主斩入口。追加斩、持续脉冲及可旋转层流刀面的接线经代码核对，斜向与竖直扇面的旋转数学增加了专项回归测试。模型适配范围沿用前述原版 ModelPart 快照范围。
+
+逐帧抽查零次元极点、层流切割、未元物质切割和空间切除的运动与截面，零次元极点的最终动图为 `build/entity-cut-zero.gif`。本阶段的客户端夹具复用隔离测试存档，启动时清理测试平台内遗留生物，避免上次失败留下的目标干扰范围技能验收。
+
+## 零次元极点的绿色光刃
+
+视觉沿用粒机波形高速炮的 `BeamCoreData`、`BeamGlowData` 和 `BeamRenderer`。白色亮芯、绿色 Bloom、深度测试及视锥剔除共用原管线，零次元极点的光刃使用独立的时序与几何。
+
+| 时间 | 画面 |
+| --- | --- |
+| 0–2 tick | 由眼前射向命中点的细线闪现，横向刃痕迅速展开 |
+| 2–4 tick | 贯入细线退去，横向刃痕保留，两端短光丝沿切面纵向退散 |
+| 4–18 tick | 约 3.1 格长的刃痕逐渐收窄，端部光丝一同消散 |
+
+刃痕始终位于服务器实际的命中点与切面上，采用分段渐细的端部，第一人称取消近眼起始光球。`SkillVfxState.DimensionCut` 携带始点、命中点、刃方向和寿命，由既有单次特效通道广播与去重。换世界或寿命到期释放，单机暂停跟随世界时间冻结。
+
+参数使用固定结构网络状态，增加包往返、退化刃方向及寿命范围回归检查。客户端烟测额外确认绿色光刃进入渲染采样。
+
+最终验证通过 3698 项测试，失败、错误、跳过均为零。开发与发布构建通过。真实技能客户端烟测通过，已抽查光线初现、横向刃痕及收束画面。第一人称贯入细线由切面内侧前方发出，避免正对镜头的光线截面遮挡目标。演示动图为 `build/zero-dimension-green-cut.gif`，原始 50 帧及结果 JSON 保存在隔离烟测目录。
+
+日志为 `build/zero-dimension-vfx-tests.log`、`build/zero-dimension-vfx-client.log`、`build/zero-dimension-vfx-build-dev.log` 和 `build/zero-dimension-vfx-build-release.log`。特效沿用高速炮现有渲染管线，未新增纹理或数据生成资源。

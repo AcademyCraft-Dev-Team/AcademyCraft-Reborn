@@ -8,6 +8,18 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SkillVfxPacketTest {
+    @Test void dimensionalCutRetainsItsWorldPlaneAndLifetime() {
+        var cut = new SkillVfxState.DimensionCut(new Vec3(20, 70, 30), new Vec3(20, 70, 10), new Vec3(1, 0, 0), 18);
+        assertEquals(cut, roundTrip(cut));
+        assertTrue(cut.oneShot());
+        assertThrows(IllegalArgumentException.class, () -> new SkillVfxState.DimensionCut(
+                Vec3.ZERO, new Vec3(0, 0, 10), new Vec3(0, 0, 1), 18));
+        assertThrows(IllegalArgumentException.class, () -> new SkillVfxState.DimensionCut(
+                Vec3.ZERO, Vec3.ZERO, Vec3.ZERO, 18));
+        assertThrows(IllegalArgumentException.class, () -> new SkillVfxState.DimensionCut(
+                Vec3.ZERO, Vec3.ZERO, new Vec3(1, 0, 0), 1000));
+    }
+
     private static final Identifier DIMENSION = Identifier.fromNamespaceAndPath("minecraft", "overworld");
 
     private SkillVfxState roundTrip(SkillVfxState state) {

@@ -5,6 +5,7 @@ import org.academy.api.common.effect.CutPlane;
 import org.academy.internal.server.effect.EntityCutEffectRuntime;
 
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 
 /**
  * Visual-only cutting effects shared by player skills, programs and non-player actors.
@@ -17,6 +18,16 @@ public final class EntityCutEffects {
 
     public static PreparedCut prepare(LivingEntity target, CutPlane plane) {
         return EntityCutEffectRuntime.prepare(target, plane);
+    }
+
+    /** Runs the caller's authorized damage operation and confirms the resulting death. */
+    public static boolean apply(LivingEntity target, CutPlane plane, BooleanSupplier damage) {
+        if (!target.isAlive() || target.isRemoved()) return false;
+        try (var prepared = prepare(target, plane)) {
+            boolean applied = damage.getAsBoolean();
+            prepared.complete(applied);
+            return applied;
+        }
     }
 
     public interface PreparedCut extends AutoCloseable {

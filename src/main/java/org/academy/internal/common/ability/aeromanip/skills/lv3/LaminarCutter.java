@@ -416,9 +416,11 @@ public final class LaminarCutter extends Skill {
                                     origin,
                                     living.getBoundingBox().getCenter())
             )) {
-                var hurt = tier == AeromanipChargeTier.FULL
+                var hurt = org.academy.api.server.effect.EntityCutEffects.apply(target,
+                        new org.academy.api.common.effect.CutPlane(origin, bladeNormal),
+                        () -> tier == AeromanipChargeTier.FULL
                         ? SkillDamageUtil.applyDirect(level, target, source, damage)
-                        : target.hurtServer(level, source, damage);
+                        : target.hurtServer(level, source, damage));
                 if (hurt) {
                     if (tier != AeromanipChargeTier.FULL) {
                         Skills.LAMINAR_CUTTER.get().onHurt(player, target, damage);
