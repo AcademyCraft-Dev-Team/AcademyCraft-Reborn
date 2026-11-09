@@ -188,6 +188,9 @@ public final class AbilitySystemServer {
         if (developData.isDeveloping()) {
             return new StartSkillDevPacket.Response(false, "Already developing");
         }
+        if (!skill.isAccessible(player)) {
+            return new StartSkillDevPacket.Response(false, "Skill access is locked");
+        }
         if (!isPlayerReadyForDevelopment(player)) {
             return new StartSkillDevPacket.Response(false, "Player cannot develop abilities now");
         }
@@ -416,7 +419,7 @@ public final class AbilitySystemServer {
             DevelopmentSource source
     ) {
         if (!isPlayerReadyForDevelopment(player)) return false;
-        if (skill.isHidden()) return false;
+        if (!skill.isAccessible(player) || skill.isHidden()) return false;
         if (!AbilityDevelopmentAccess.canLearnSkill(
                 source, skill.getRecommendedLevel().getLevelCode())) return false;
         var instance = getSystem(player);
@@ -856,7 +859,7 @@ public final class AbilitySystemServer {
         var targetData = data.getSkillDataMap().get(target.getKeyString());
         if (targetData == null || targetData.isEnabled() || getPlayerStatus(uuid) == AbilityData.Status.OVERLOAD
                 || !LearningHelper.isSkillAvailableForCategory(getPlayerAbilityCategory(uuid), target)
-                || !SkillTuning.isSkillEnabled(player, target)) return false;
+                || !target.isAccessible(player) || !SkillTuning.isSkillEnabled(player, target)) return false;
         var actual = new LinkedHashMap<Skill, Float>();
         var originalStates = new LinkedHashMap<Skill, Boolean>();
         originalStates.put(target, false);

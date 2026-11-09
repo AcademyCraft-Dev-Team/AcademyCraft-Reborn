@@ -409,6 +409,7 @@ public abstract class Skill {
             return;
         }
 
+        if (!isAccessible(player)) return;
         if (system.getPlayerStatus(uuid) == AbilityData.Status.OVERLOAD) return;
         if (!LearningHelper.isSkillAvailableForCategory(system.getPlayerAbilityCategory(uuid), this)) return;
         var cost = getMaintenanceCost(player);
@@ -449,11 +450,17 @@ public abstract class Skill {
     }
 
     public final boolean isEnabled(ServerPlayer player) {
+        if (!isAccessible(player)) return false;
         var system = AbilitySystemServer.getSystem(player);
         return SkillTuning.isSkillEnabled(player, this)
                 && LearningHelper.isSkillAvailableForCategory(
                 system.getPlayerAbilityCategory(player.getUUID()), this
         ) && getRuntimeData(player).map(SkillData::isEnabled).orElse(false);
+    }
+
+    /** Server-side admission shared by learning, grants and execution. */
+    public boolean isAccessible(ServerPlayer player) {
+        return true;
     }
 
     private static boolean isStateMutationCallerAllowed(String entryMethod, Class<?> owner) {

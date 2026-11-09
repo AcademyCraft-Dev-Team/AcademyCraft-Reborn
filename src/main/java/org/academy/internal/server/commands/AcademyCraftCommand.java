@@ -203,7 +203,8 @@ public final class AcademyCraftCommand {
         var categoryKey = Registries.ABILITY_CATEGORIES.getKey(currentCategory);
         var categoryName = categoryKey != null ? categoryKey.toString() : "Unknown";
 
-        var availableSkills = LearningHelper.getAvailableSkillsForCategory(currentCategory);
+        var availableSkills = LearningHelper.getAvailableSkillsForCategory(currentCategory).stream()
+                .filter(skill -> skill.isAccessible(player)).toList();
         if (availableSkills.isEmpty()) {
             context.getSource().sendSuccess(() -> Component.literal("Current ability category " + categoryName + " has no skills to learn."), false);
             return value;
@@ -265,6 +266,10 @@ public final class AcademyCraftCommand {
             return 0;
         }
 
+        if (!skillToLearn.get().value().isAccessible(player)) {
+            context.getSource().sendFailure(Component.literal("Skill access is locked."));
+            return 0;
+        }
         abilitySystemServer.addPlayerSkill(player, skillIdentifier.toString());
         context.getSource().sendSuccess(() -> Component.literal("Successfully learned skill: " + skillIdentifier), true);
         return 1;

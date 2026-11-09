@@ -9,7 +9,7 @@ public final class SkillAvailability {
     private SkillAvailability() {}
 
     public static boolean isLearnedAndAvailable(ServerPlayer subject, Skill skill) {
-        return SkillTuning.isSkillEnabled(subject, skill)
+        return skill.isAccessible(subject) && SkillTuning.isSkillEnabled(subject, skill)
                 && LearningHelper.isSkillAvailableForCategory(AbilitySystemServer.getSystem(subject)
                 .getPlayerAbilityCategory(subject.getUUID()), skill)
                 && skill.getRuntimeData(subject).map(data -> data.isEnabled()).orElse(false);

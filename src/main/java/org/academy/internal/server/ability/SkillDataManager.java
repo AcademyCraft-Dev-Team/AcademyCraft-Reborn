@@ -242,6 +242,7 @@ public class SkillDataManager implements AbilitySubsystem {
         if (playerData == null) return;
 
         Registries.SKILLS.get(Identifier.parse(skillKey)).ifPresent(skillReference -> {
+            if (!skillReference.value().isAccessible(serverPlayer)) return;
             var skillData = playerData.getMutableSkillDataMap().putIfAbsent(
                     skillKey,
                     skillReference.value().createData()
