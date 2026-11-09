@@ -189,7 +189,7 @@ public final class AbyssDamageGameTests {
                     "Soul separation retained a cast cooldown between distinct targets");
             helper.assertTrue(data.getCpOccupations().stream().filter(occupation -> !occupation.isPermanent()
                     && occupation.getSkillId().equals(Skills.CROSSING_THE_ABYSS.get().getKeyString())
-                    && occupation.getIterationTicks() == 120 && occupation.getAmount() > 0).count() == 2,
+                    && occupation.getIterationTicks() == 80 && occupation.getAmount() > 0).count() == 2,
                     "Soul separation failed to reserve both long-term CP costs: " + data.getCpOccupations().stream()
                             .map(occupation -> occupation.getSkillId() + "=" + occupation.getAmount() + "/" + occupation.getIterationTicks()).toList());
             helper.assertTrue(Skills.CROSSING_THE_ABYSS.get().getCpCost(0) == 240, "Soul separation base cost differs");
@@ -203,7 +203,7 @@ public final class AbyssDamageGameTests {
                     "Switching off retained an owned shield suppression");
             melee.heal(40);
             helper.assertTrue(melee.getHealth() == 40, "Health did not unlock after switching off");
-            helper.assertTrue(Skills.CROSSING_THE_ABYSS.get().getIterationTicks(player) == 120,
+            helper.assertTrue(Skills.CROSSING_THE_ABYSS.get().getIterationTicks(player) == 80,
                     "Abyss long iteration was capped");
             system.setPlayerAbilityCategory(player.getUUID(), AbilityCategories.MELTDOWNER.get());
             var zero = Skills.ZERO_DIMENSION_POINT.get();

@@ -40,7 +40,7 @@ import org.misaka.api.common.network.packet.PacketType;
 public final class ZeroDimensionPoint extends Skill {
     public static final double RANGE = 32;
     public static final int CP_COST = 200;
-    public static final int ITERATION_POINTS = 80;
+    public static final int ITERATION_POINTS = 50;
     public static final int SUPPRESSION_TICKS = 1200;
 
     public static float calculateDamage(float currentHealth) {

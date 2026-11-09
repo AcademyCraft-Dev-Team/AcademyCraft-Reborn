@@ -74,7 +74,7 @@ public final class CrossingTheAbyss extends Skill {
     private static final float RESERVED_CP = 100.0f;
     public static final int SEPARATION_CP = 240;
     public static final int SEPARATION_DELAY_TICKS = 20;
-    public static final int SEPARATION_ITERATION_POINTS = 120;
+    public static final int SEPARATION_ITERATION_POINTS = 80;
     public static final double SEPARATION_RANGE = 32.0;
 
     public CrossingTheAbyss() {
