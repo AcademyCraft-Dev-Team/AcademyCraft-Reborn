@@ -14,6 +14,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Rotation;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -89,10 +90,12 @@ public final class TemporalTickEventCompatibilityGameTests {
     private static final class CompatibilitySession {
         private final GameTestHelper helper;
         private final Entity target;
+        private final ChunkPos tickChunk;
         private final TickEventProbe probe;
         @Nullable
         private TemporalFieldLease activeLease;
         private boolean probeRegistered;
+        private boolean ownsChunkTicket;
         private int entityPreAtPause;
         private int entityPostAtPause;
         private int serverPreAtPause;
@@ -104,10 +107,12 @@ public final class TemporalTickEventCompatibilityGameTests {
         private CompatibilitySession(GameTestHelper helper, Entity target) {
             this.helper = helper;
             this.target = target;
+            tickChunk = target.chunkPosition();
             probe = new TickEventProbe(target);
         }
 
         private void start() {
+            ownsChunkTicket = helper.getLevel().setChunkForced(tickChunk.x(), tickChunk.z(), true);
             NeoForge.EVENT_BUS.register(probe);
             probeRegistered = true;
             helper.runAtTickTime(59L, this::cleanup);
@@ -140,7 +145,7 @@ public final class TemporalTickEventCompatibilityGameTests {
             entityPostAtPause = probe.entityPostTicks;
             serverPreAtPause = probe.serverPreTicks;
             levelPreAtPause = probe.levelPreTicks;
-            helper.runAfterDelay(3L, () -> guarded(this::validatePause));
+            helper.startSequence().thenExecuteAfter(3, () -> guarded(this::validatePause));
         }
 
         private void validatePause() {
@@ -164,7 +169,7 @@ public final class TemporalTickEventCompatibilityGameTests {
             );
             closeActiveLease();
             entityPreAtResume = probe.entityPreTicks;
-            helper.runAfterDelay(3L, () -> guarded(this::validateResume));
+            helper.startSequence().thenExecuteAfter(3, () -> guarded(this::validateResume));
         }
 
         private void validateResume() {
@@ -182,8 +187,8 @@ public final class TemporalTickEventCompatibilityGameTests {
             probe.cancelEntityTicks = true;
             entityPreAtAcceleration = probe.entityPreTicks;
             entityPostAtAcceleration = probe.entityPostTicks;
-            helper.runAfterDelay(
-                    3L,
+            helper.startSequence().thenExecuteAfter(
+                    3,
                     () -> guarded(this::validateAccelerationAndCancellation)
             );
         }
@@ -218,6 +223,10 @@ public final class TemporalTickEventCompatibilityGameTests {
                 probeRegistered = false;
             }
             target.discard();
+            if (ownsChunkTicket) {
+                helper.getLevel().setChunkForced(tickChunk.x(), tickChunk.z(), false);
+                ownsChunkTicket = false;
+            }
         }
 
         private void closeActiveLease() {
