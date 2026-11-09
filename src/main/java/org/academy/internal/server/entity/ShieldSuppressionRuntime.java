@@ -357,6 +357,11 @@ public final class ShieldSuppressionRuntime {
     @SubscribeEvent public static void leave(EntityLeaveLevelEvent event) {
         clear(event.getEntity());
     }
+    @SubscribeEvent public static void clonePlayer(net.neoforged.neoforge.event.entity.player.PlayerEvent.Clone event) {
+        if (!event.isWasDeath()) return;
+        clear(event.getOriginal());
+        clear(event.getEntity());
+    }
     @SubscribeEvent public static void stopped(ServerStoppedEvent event) {
         List<Entity> subjects;
         synchronized (STATES) { subjects = STATES.keySet().stream()

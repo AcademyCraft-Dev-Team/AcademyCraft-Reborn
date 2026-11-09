@@ -7,9 +7,7 @@ import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -68,11 +66,16 @@ public final class EntityCutClientSmoke {
     private static EntityCutClient.PhysicsDiagnostics firstPhysics, lastLivePhysics, settledPhysics;
     private static Path directory;
     private static volatile String failure;
+    private static String rendererClass;
     private static volatile boolean fixtureReady, screenshotSaved;
+    private static volatile boolean respawnReady;
+    private static net.minecraft.world.entity.Entity deadClientPlayer;
+    private static net.minecraft.client.player.LocalPlayer deadLocalPlayer;
+    private static org.academy.api.server.entity.VitalSuppressionLease localPermanent, localTimed;
     private static volatile UUID targetId;
     private static volatile CaseOutcome outcome;
     // Only the integrated server thread accesses these objects.
-    private static Cow target;
+    private static net.minecraft.world.entity.LivingEntity target;
     private static EntityCutEffects.PreparedCut prepared;
 
     private EntityCutClientSmoke() {
@@ -94,7 +97,13 @@ public final class EntityCutClientSmoke {
             }
             require(mc.getSingleplayerServer() != null, "Entity cut smoke requires an integrated server");
             mc.options.pauseOnLostFocus = false;
-            if (mc.gui.screen() != null) return;
+            if (phase == Phase.STARTUP && mc.gui.screen() instanceof net.minecraft.client.gui.screens.DeathScreen) {
+                if (totalTicks % 20 == 0) mc.player.connection.send(new net.minecraft.network.protocol.game.ServerboundClientCommandPacket(
+                        net.minecraft.network.protocol.game.ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
+                return;
+            }
+            if (mc.gui.screen() != null && !(phase == Phase.WAIT_LOCAL_CUT
+                    && mc.gui.screen() instanceof net.minecraft.client.gui.screens.DeathScreen)) return;
             phaseTicks++;
             observePhysics();
             switch (phase) {
@@ -111,6 +120,17 @@ public final class EntityCutClientSmoke {
                 }
                 case WAIT_ENTITY -> {
                     if (targetId == null || mc.level.getEntity(targetId) == null || phaseTicks < 15) return;
+                    var entity = mc.level.getEntity(targetId);
+                    var dispatcher = mc.getEntityRenderDispatcher();
+                    rendererClass = dispatcher.getRenderer(dispatcher.extractEntity(entity, 1)).getClass().getName();
+                    if (entity instanceof net.minecraft.client.player.AbstractClientPlayer player) {
+                        require(player.getSkin().model().getSerializedName().equals(
+                                        System.getProperty("academy.entityCutSmoke.playerModel", "wide")),
+                                "Unexpected player model " + player.getSkin().model());
+                    }
+                    if (!System.getProperty("academy.entityCutSmoke.entityType", "minecraft:cow").equals("minecraft:cow")) {
+                        caseIndex = 3;
+                    }
                     beginCase();
                 }
                 case WAIT_SNAPSHOT -> {
@@ -139,12 +159,15 @@ public final class EntityCutClientSmoke {
                     var diagnostics = EntityCutClient.diagnostics();
                     require(outcome.acceptedDamage() && outcome.queuedCommit(), "Lethal hit did not queue: " + outcome);
                     if (diagnostics.committed() != committedBefore + 1 || diagnostics.renderedFrames() <= renderedBefore
-                            || diagnostics.activePieces() != 2 || diagnostics.lastCapTriangles() <= 0) {
+                            || diagnostics.activePieces() != 2 || diagnostics.lastCapTriangles() <= 0
+                            || !EntityCutClient.hasRenderedReplacement(targetId)) {
                         require(phaseTicks < 35, "Missing two rendered capped halves: " + diagnostics);
                         return;
                     }
                     require(diagnostics.lastInputTriangles() > 0 && diagnostics.lastOutputTriangles() > 0,
                             "No actual model triangles were captured and clipped: " + diagnostics);
+                    if (isPlayerProbe()) require(diagnostics.lastInputTriangles() >= 144,
+                            "Player body and outer skin layers were not fully captured");
                     require(EntityCutClient.physicsDiagnostics().activeBodies() >= 2,
                             "The two rendered halves have no physical proxy bodies");
                     if (System.getProperty("academy.entityCutSmoke.skill", "generic").equals("spatial")) {
@@ -207,6 +230,104 @@ public final class EntityCutClientSmoke {
                 case REAR_SCREENSHOT -> {
                     if (!screenshotSaved) return;
                     PASSED.add("front_and_rear_oblique_screenshots");
+                    if (isPlayerProbe()) {
+                        require(EntityCutClient.hasRenderedReplacement(targetId), "Player replacement was not rendered");
+                        deadClientPlayer = mc.level.getEntity(targetId);
+                        server(EntityCutClientSmoke::respawnTarget);
+                        next(Phase.WAIT_RESPAWN);
+                    } else next(Phase.WAIT_CLEANUP);
+                }
+                case WAIT_RESPAWN -> {
+                    var player = mc.level.getEntity(targetId);
+                    if (!respawnReady || player == null || player == deadClientPlayer || phaseTicks < 15) {
+                        require(phaseTicks < 100, "Respawned player was not tracked by the observer");
+                        return;
+                    }
+                    require(player.isAlive() && !EntityCutClient.hides(player)
+                                    && !EntityCutClient.hasRenderedReplacement(targetId)
+                                    && EntityCutClient.diagnostics().activePieces() == 0,
+                            "Old player cut state affected the respawned player");
+                    require(new org.academy.internal.client.render.entitycut.VanillaEntitySnapshot()
+                                    .capture((net.minecraft.world.entity.LivingEntity) player, 1).isPresent(),
+                            "Respawned player model cannot submit visible geometry");
+                    PASSED.add("player_respawn_health_restored_and_old_cut_released");
+                    capture(mc, "player_respawn");
+                    server(observer -> prepared = EntityCutEffects.prepare(target,
+                            new CutPlane(target.getBoundingBox().getCenter(), new Vec3(1, .35, 0))));
+                    next(Phase.RESPAWN_SCREENSHOT);
+                }
+                case RESPAWN_SCREENSHOT -> {
+                    if (!screenshotSaved) return;
+                    if (!EntityCutClient.hasSnapshot(targetId)) {
+                        require(phaseTicks < 30, "Respawned player could not prepare a new cut");
+                        return;
+                    }
+                    PASSED.add("respawned_player_can_prepare_new_cut");
+                    deadLocalPlayer = mc.player;
+                    mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+                    server(player -> {
+                        prepared.cancel();
+                        player.setGameMode(GameType.SURVIVAL);
+                        localPermanent = org.academy.api.server.entity.VitalSuppressionService.acquireCommitted(player,
+                                AcademyCraft.academy("smoke_player_abyss"),
+                                org.academy.api.server.entity.VitalSuppressionService.UNTIL_RELEASED, 10);
+                        localTimed = org.academy.api.server.entity.VitalSuppressionService.acquireCommitted(player,
+                                AcademyCraft.academy("smoke_player_zero"), 1200, 8);
+                        prepared = EntityCutEffects.prepare(player,
+                                new CutPlane(player.getBoundingBox().getCenter(), new Vec3(1, .35, 0)));
+                    });
+                    next(Phase.WAIT_LOCAL_SNAPSHOT);
+                }
+                case WAIT_LOCAL_SNAPSHOT -> {
+                    if (!EntityCutClient.hasSnapshot(mc.player.getUUID())) {
+                        require(phaseTicks < 30, "Local player model snapshot missing");
+                        return;
+                    }
+                    server(player -> {
+                        player.invulnerableTime = 0;
+                        require(prepared.complete(player.hurtServer(player.level(), player.damageSources().generic(), 1000)),
+                                "Local ordinary player death did not queue a cut");
+                        prepared = null;
+                    });
+                    next(Phase.WAIT_LOCAL_CUT);
+                }
+                case WAIT_LOCAL_CUT -> {
+                    if (!EntityCutClient.hasRenderedReplacement(mc.player.getUUID())) {
+                        require(phaseTicks < 35, "Local player cut was not rendered");
+                        return;
+                    }
+                    require(!mc.player.isAlive() && EntityCutClient.hides(mc.player), "Local corpse was not replaced");
+                    PASSED.add("local_player_cut_rendered_before_respawn");
+                    server(player -> {
+                        var restored = respawnPlayer(player);
+                        require(!localPermanent.isActive() && !localTimed.isActive(), "Local death leases survived respawn");
+                        restored.setGameMode(GameType.CREATIVE);
+                        restored.setNoGravity(true);
+                        restored.getAbilities().flying = true;
+                        restored.onUpdateAbilities();
+                        pointCamera(restored, FRONT_CAMERA);
+                    });
+                    next(Phase.WAIT_LOCAL_RESPAWN);
+                }
+                case WAIT_LOCAL_RESPAWN -> {
+                    if (mc.player == deadLocalPlayer || !mc.player.isAlive() || phaseTicks < 20) {
+                        require(phaseTicks < 100, "Local player did not respawn normally");
+                        return;
+                    }
+                    require(mc.player.getHealth() == mc.player.getMaxHealth() && !EntityCutClient.hides(mc.player)
+                                    && !EntityCutClient.hasSnapshot(mc.player.getUUID())
+                                    && !EntityCutClient.hasRenderedReplacement(mc.player.getUUID())
+                                    && EntityCutClient.diagnostics().activePieces() == 0,
+                            "Local respawn retained cut state or reduced health");
+                    require(new org.academy.internal.client.render.entitycut.VanillaEntitySnapshot().capture(mc.player, 1).isPresent(),
+                            "Local respawned model cannot render");
+                    PASSED.add("local_player_respawn_health_and_third_person_model_restored");
+                    capture(mc, "local_player_respawn");
+                    next(Phase.LOCAL_RESPAWN_SCREENSHOT);
+                }
+                case LOCAL_RESPAWN_SCREENSHOT -> {
+                    if (!screenshotSaved) return;
+                    server(player -> player.level().getServer().getPlayerList().remove((ServerPlayer) target));
                     next(Phase.WAIT_CLEANUP);
                 }
                 case WAIT_CLEANUP -> {
@@ -219,10 +340,10 @@ public final class EntityCutClientSmoke {
                         require(phaseTicks < 120, "Cut visuals did not expire: " + diagnostics);
                         return;
                     }
-                    require(SCREENSHOTS.size() == 2, "Both rendered viewpoints must be saved");
+                    require(SCREENSHOTS.size() == (isPlayerProbe() ? 4 : 2), "Rendered viewpoints are incomplete");
                     require(MOTION_FRAMES.size() == MOTION_FRAME_COUNT && pendingMotionFrames == 0,
                             "Continuous motion frame evidence is incomplete");
-                    require(diagnostics.committed() == committedBefore + 1, "Duplicate death commit");
+                    require(diagnostics.committed() == committedBefore + (isPlayerProbe() ? 2 : 1), "Unexpected death commit count");
                     require(EntityCutClient.physicsDiagnostics().activeBodies() == 0,
                             "Expired visual retained its physics proxies");
                     PASSED.add("expired_effects_and_fragments_released");
@@ -269,7 +390,7 @@ public final class EntityCutClientSmoke {
         } catch (java.io.IOException error) {
             throw new IllegalStateException("Cannot verify the isolated smoke world", error);
         }
-        for (var leftover : level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+        for (var leftover : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class,
                 new net.minecraft.world.phys.AABB(2040, 200, 2040, 2057, 208, 2057),
                 living -> !(living instanceof net.minecraft.world.entity.player.Player))) {
             leftover.discard();
@@ -290,15 +411,71 @@ public final class EntityCutClientSmoke {
     }
 
     private static void spawnTarget(ServerPlayer player) {
-        target = new Cow(EntityTypes.COW, player.level());
+        var typeId = net.minecraft.resources.Identifier.parse(System.getProperty("academy.entityCutSmoke.entityType", "minecraft:cow"));
+        if (isPlayerProbe()) {
+            boolean slim = System.getProperty("academy.entityCutSmoke.playerModel", "wide").equals("slim");
+            var profile = new com.mojang.authlib.GameProfile(new UUID(0, slim ? 0 : 15), "CutPlayer");
+            var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false);
+            var options = new net.minecraft.server.level.ClientInformation("en_us", 2,
+                    net.minecraft.world.entity.player.ChatVisiblity.FULL, true, 127,
+                    net.minecraft.world.entity.HumanoidArm.RIGHT, false, false, net.minecraft.server.level.ParticleStatus.ALL);
+            var subject = new ServerPlayer(player.level().getServer(), player.level(), profile, options);
+            var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND) {
+                @Override public boolean isMemoryConnection() { return true; }
+            };
+            new io.netty.channel.embedded.EmbeddedChannel(connection);
+            net.neoforged.neoforge.network.registration.NetworkRegistry.configureMockConnection(connection);
+            player.level().getServer().getPlayerList().placeNewPlayer(connection, subject, cookie);
+            subject.connection.markClientLoaded();
+            subject.setGameMode(GameType.SURVIVAL);
+            target = subject;
+        } else {
+            var type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getValue(typeId);
+            require(type != null, "Missing fixture entity " + typeId);
+            var created = type.create(player.level(), net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+            require(created instanceof net.minecraft.world.entity.Mob, "Fixture must be a mob " + typeId);
+            var mob = (net.minecraft.world.entity.Mob) created;
+            mob.setNoAi(true);
+            mob.setPersistenceRequired();
+            target = mob;
+        }
         Objects.requireNonNull(target.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(40);
         target.setHealth(40);
         target.snapTo(TARGET_POSITION.x, TARGET_POSITION.y, TARGET_POSITION.z, 180, 0);
-        target.setNoAi(true);
         target.setNoGravity(true);
-        target.setPersistenceRequired();
-        require(player.level().addFreshEntity(target), "Cow spawn was rejected");
+        if (!(target instanceof ServerPlayer)) {
+            require(player.level().addFreshEntity(target), "Fixture spawn was rejected " + typeId);
+        }
         targetId = target.getUUID();
+    }
+
+    private static boolean isPlayerProbe() {
+        return System.getProperty("academy.entityCutSmoke.entityType", "minecraft:cow").equals("minecraft:player");
+    }
+
+    private static void respawnTarget(ServerPlayer observer) {
+        var restored = respawnPlayer((ServerPlayer) target);
+        restored.setNoGravity(true);
+        restored.teleportTo(observer.level(), TARGET_POSITION.x, 201, TARGET_POSITION.z, java.util.Set.of(), 180, 0, true);
+        target = restored;
+        pointCamera(observer, FRONT_CAMERA);
+        respawnReady = true;
+    }
+
+    private static ServerPlayer respawnPlayer(ServerPlayer old) {
+        require(!old.isAlive(), "Player fixture did not die before respawn");
+        old.connection.handleClientCommand(new net.minecraft.network.protocol.game.ServerboundClientCommandPacket(
+                net.minecraft.network.protocol.game.ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
+        var restored = old.connection.player;
+        restored.connection.markClientLoaded();
+        require(restored != old && restored.getUUID().equals(old.getUUID()), "Respawn did not replace player instance");
+        require(!org.academy.api.server.entity.VitalSuppressionService.isSuppressed(restored)
+                        && !org.academy.api.server.entity.EntityExecutionService.isTerminal(restored),
+                "Respawn inherited terminal or health suppression state");
+        restored.setHealth(1);
+        restored.heal(restored.getMaxHealth());
+        require(restored.getHealth() == restored.getMaxHealth(), "Respawned player cannot heal to full health");
+        return restored;
     }
 
     private static void beginCase() {
@@ -518,6 +695,9 @@ public final class EntityCutClientSmoke {
         var result = new LinkedHashMap<String, Object>();
         result.put("success", success);
         result.put("failure", reason);
+        result.put("entity_type", System.getProperty("academy.entityCutSmoke.entityType", "minecraft:cow"));
+        result.put("renderer_class", rendererClass);
+        if (isPlayerProbe()) result.put("player_model", System.getProperty("academy.entityCutSmoke.playerModel", "wide"));
         result.put("cases", List.copyOf(PASSED));
         result.put("diagnostics", EntityCutClient.diagnostics());
         result.put("screenshots", List.copyOf(SCREENSHOTS));
@@ -553,7 +733,9 @@ public final class EntityCutClientSmoke {
 
     private enum Phase {
         STARTUP, ARENA, WAIT_ENTITY, WAIT_SNAPSHOT, WAIT_CANCEL, WAIT_COMMIT,
-        MOTION_CAPTURE, WAIT_SETTLED, FRONT_SCREENSHOT, REAR_CAMERA, REAR_SCREENSHOT, WAIT_CLEANUP
+        MOTION_CAPTURE, WAIT_SETTLED, FRONT_SCREENSHOT, REAR_CAMERA, REAR_SCREENSHOT,
+        WAIT_RESPAWN, RESPAWN_SCREENSHOT, WAIT_LOCAL_SNAPSHOT, WAIT_LOCAL_CUT,
+        WAIT_LOCAL_RESPAWN, LOCAL_RESPAWN_SCREENSHOT, WAIT_CLEANUP
     }
 
     private record CaseOutcome(boolean acceptedDamage, boolean queuedCommit, float remainingHealth) {

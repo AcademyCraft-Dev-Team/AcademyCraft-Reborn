@@ -8,12 +8,14 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.client.render.Render;
@@ -124,7 +126,7 @@ public final class EntityCutClient {
                 try {
                     var split = MeshBisector.split(snapshot.mesh(), request.plane().point().subtract(snapshot.origin()), request.plane().normal());
                     if (!split.intersects() || split.positive().isEmpty() || split.negative().isEmpty()) return;
-                    ACTIVE.put(request.sessionId(), new Effect(request, snapshot, split.positive(), split.negative(), scene.getGameTime()));
+                    ACTIVE.put(request.sessionId(), Effect.prepare(request, snapshot, split.positive(), split.negative(), scene.getGameTime()));
                     lastCapTriangles = split.capTriangleCount();
                     lastInputTriangles = snapshot.mesh().triangles().size();
                     lastOutputTriangles = split.positive().triangles().size() + split.negative().triangles().size();
@@ -141,13 +143,17 @@ public final class EntityCutClient {
         if (scene == null) return;
         var entity = scene.getEntity(pending.request.entityId());
         if (!(entity instanceof LivingEntity living) || !entity.getUUID().equals(pending.request.targetId())) return;
-        try {
-            for (var provider : PROVIDERS) {
+        for (var provider : PROVIDERS) {
+            try {
                 var snapshot = provider.capture(living, 1);
                 if (snapshot.isPresent()) { pending.snapshot = snapshot.get(); return; }
+            } catch (RuntimeException | LinkageError error) {
+                AcademyCraft.LOGGER.debug("Entity cut snapshot provider declined {}", living.getType(), error);
             }
-            pending.snapshot = VANILLA.capture(living, 1).orElse(null);
-        } catch (RuntimeException error) {
+        }
+        try {
+            VANILLA.capture(living, 1).ifPresent(snapshot -> pending.snapshot = snapshot);
+        } catch (RuntimeException | LinkageError error) {
             // Unsupported/custom renderers must not break the world render or change entity visibility.
             AcademyCraft.LOGGER.debug("Entity cut capture unavailable for {}", living.getType(), error);
         }
@@ -156,7 +162,12 @@ public final class EntityCutClient {
     /** Only confirmed dead identities with a successfully built two-piece mesh suppress the vanilla corpse. */
     public static boolean hides(Entity entity) {
         if (entity.isAlive() || entity.level() != scene) return false;
-        return ACTIVE.values().stream().anyMatch(effect -> effect.request.targetId().equals(entity.getUUID()));
+        return hasRenderedReplacement(entity.getUUID());
+    }
+
+    public static boolean hasRenderedReplacement(UUID targetId) {
+        return ACTIVE.values().stream().anyMatch(effect -> effect.request.targetId().equals(targetId)
+                && effect.presentation.ready());
     }
 
     @SubscribeEvent
@@ -171,7 +182,7 @@ public final class EntityCutClient {
         }
         ACTIVE.values().removeIf(effect -> {
             var target = scene.getEntity(effect.request.entityId());
-            return effect.request.expiresAtGameTime() <= now || now - effect.started >= 160
+            return effect.presentation.failed() || effect.request.expiresAtGameTime() <= now || now - effect.started >= 160
                     || (now - effect.started > 10 && target != null
                     && target.getUUID().equals(effect.request.targetId()) && target.isAlive());
         });
@@ -216,14 +227,15 @@ public final class EntityCutClient {
         updateScene();
         if (scene == null || ACTIVE.isEmpty()) return;
         for (var effect : ACTIVE.values()) {
+            if (effect.presentation.failed()) continue;
             float age = (float) (scene.getGameTime() - effect.started + event.getPartialTick()) / 20;
-            submitHalf(event, effect.positive, age);
-            submitHalf(event, effect.negative, age);
+            submitHalf(event, effect, effect.positive, age, 0);
+            submitHalf(event, effect, effect.negative, age, effect.positive.groups.size());
         }
         renderedFrames++;
     }
 
-    private static void submitHalf(LevelRenderEvent event, HalfGeometry half, float age) {
+    private static void submitHalf(LevelRenderEvent event, Effect effect, HalfGeometry half, float age, int groupOffset) {
         var state = half.body.interpolated(event.getPartialTick());
         var origin = state.position().subtract(event.getCameraPosition());
         var center = half.body.centerOfMassLocal();
@@ -233,14 +245,23 @@ public final class EntityCutClient {
         pose.mulPose(state.orientation());
         pose.translate(-center.x, -center.y, -center.z);
         float alpha = Math.clamp((8 - age) / 0.75f, 0, 1);
-        for (var group : half.groups) {
+        for (int index = 0; index < half.groups.size(); index++) {
+            var group = half.groups.get(index);
+            int groupIndex = groupOffset + index;
             event.getSubmitNodeCollector().submitCustomGeometry(pose, group.material, (transform, buffer) -> {
-                for (var triangle : group.triangles) {
-                    vertex(buffer, transform, triangle.a(), group.cap, alpha);
-                    vertex(buffer, transform, triangle.b(), group.cap, alpha);
-                    vertex(buffer, transform, triangle.c(), group.cap, alpha);
-                    // A,B,C,C gives one real and one degenerate triangle only for QUADS materials.
-                    if (group.quads) vertex(buffer, transform, triangle.c(), group.cap, alpha);
+                if (effect.presentation.failed()) return;
+                try {
+                    for (var triangle : group.triangles) {
+                        vertex(buffer, transform, triangle.a(), group.cap, alpha);
+                        vertex(buffer, transform, triangle.b(), group.cap, alpha);
+                        vertex(buffer, transform, triangle.c(), group.cap, alpha);
+                        // A,B,C,C gives one real and one degenerate triangle only for QUADS materials.
+                        if (group.quads) vertex(buffer, transform, triangle.c(), group.cap, alpha);
+                    }
+                    effect.presentation.submitted(groupIndex);
+                } catch (RuntimeException | LinkageError error) {
+                    effect.presentation.fail();
+                    AcademyCraft.LOGGER.debug("Entity cut material could not draw; restoring corpse visibility", error);
                 }
             });
         }
@@ -261,6 +282,34 @@ public final class EntityCutClient {
     }
 
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { clear(); scene = null; }
+
+    @SubscribeEvent
+    public static void playerJoined(EntityJoinLevelEvent event) {
+        if (event.getLevel() instanceof ClientLevel && event.getEntity() instanceof Player player && player.isAlive()) {
+            updateScene();
+            forgetPlayer(player.getUUID());
+        }
+    }
+
+    @SubscribeEvent
+    public static void playerCloned(ClientPlayerNetworkEvent.Clone event) {
+        updateScene();
+        forgetPlayer(event.getNewPlayer().getUUID());
+    }
+
+    private static void forgetPlayer(UUID targetId) {
+        if (scene == null) return;
+        PENDING.values().removeIf(pending -> {
+            if (!pending.request.targetId().equals(targetId)) return false;
+            FINISHED.put(pending.request.sessionId(), scene.getGameTime() + 160);
+            return true;
+        });
+        ACTIVE.values().removeIf(effect -> {
+            if (!effect.request.targetId().equals(targetId)) return false;
+            FINISHED.put(effect.request.sessionId(), scene.getGameTime() + 160);
+            return true;
+        });
+    }
 
     @SubscribeEvent
     public static void reload(net.neoforged.neoforge.client.event.AddClientReloadListenersEvent event) {
@@ -299,6 +348,12 @@ public final class EntityCutClient {
                 boolean cap = entry.getKey() < 0;
                 var material = cap ? Render.RenderTypes.POS_COLOR_QUADS : snapshot.materials().get(entry.getKey());
                 if (material == null) throw new IllegalArgumentException("Missing entity cut material " + entry.getKey());
+                for (var element : material.format().getElements()) {
+                    var supported = com.mojang.blaze3d.vertex.DefaultVertexFormat.ENTITY.getElement(element.name());
+                    if (supported == null || !supported.format().equals(element.format())) {
+                        throw new IllegalArgumentException("Unsupported entity cut vertex attribute " + element.name());
+                    }
+                }
                 var topology = material.primitiveTopology();
                 if (topology != PrimitiveTopology.QUADS && topology != PrimitiveTopology.TRIANGLES) {
                     throw new IllegalArgumentException("Unsupported entity cut primitive topology " + topology);
@@ -310,21 +365,24 @@ public final class EntityCutClient {
     }
 
     private record Effect(EntityCutEffectRequest request, EntityVisualSnapshot snapshot,
-                          HalfGeometry positive, HalfGeometry negative, long started) {
-        private Effect(EntityCutEffectRequest request, EntityVisualSnapshot snapshot,
-                       CutMesh positive, CutMesh negative, long started) {
-            this(request, snapshot, HalfGeometry.prepare(positive, snapshot),
-                    HalfGeometry.prepare(negative, snapshot), started);
-            double totalMass = this.positive.body.mass() + this.negative.body.mass();
-            double reducedMass = this.positive.body.mass() * this.negative.body.mass() / totalMass;
-            var positiveCenter = this.positive.body.snapshot().position();
-            var negativeCenter = this.negative.body.snapshot().position();
-            var center = positiveCenter.lerp(negativeCenter, this.negative.body.mass() / totalMass);
+                          HalfGeometry positive, HalfGeometry negative, long started, CutRenderReadiness presentation) {
+        static Effect prepare(EntityCutEffectRequest request, EntityVisualSnapshot snapshot,
+                              CutMesh positiveMesh, CutMesh negativeMesh, long started) {
+            var positive = HalfGeometry.prepare(positiveMesh, snapshot);
+            var negative = HalfGeometry.prepare(negativeMesh, snapshot);
+            var effect = new Effect(request, snapshot, positive, negative, started,
+                    new CutRenderReadiness(positive.groups.size() + negative.groups.size()));
+            double totalMass = positive.body.mass() + negative.body.mass();
+            double reducedMass = positive.body.mass() * negative.body.mass() / totalMass;
+            var positiveCenter = positive.body.snapshot().position();
+            var negativeCenter = negative.body.snapshot().position();
+            var center = positiveCenter.lerp(negativeCenter, negative.body.mass() / totalMass);
             // Plane.point describes the plane, not an arbitrary lever arm for the impulse.
             var impulsePoint = center.subtract(request.plane().normal().scale(request.plane().signedDistance(center)));
             var impulse = request.plane().normal().scale(reducedMass * 0.65);
-            this.positive.body.addImpulse(impulse, impulsePoint);
-            this.negative.body.addImpulse(impulse.scale(-1), impulsePoint);
+            positive.body.addImpulse(impulse, impulsePoint);
+            negative.body.addImpulse(impulse.scale(-1), impulsePoint);
+            return effect;
         }
     }
 }

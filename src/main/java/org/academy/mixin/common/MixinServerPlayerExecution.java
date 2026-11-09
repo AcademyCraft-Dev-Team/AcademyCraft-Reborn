@@ -18,6 +18,11 @@ public abstract class MixinServerPlayerExecution {
         if (!EntityExecutionService.tryBeginDeathProcedure((ServerPlayer) (Object) this)) ci.cancel();
     }
 
+    @Inject(method = "die", at = @At("TAIL"))
+    private void academy$confirmPlayerCutDeath(DamageSource source, CallbackInfo ci) {
+        org.academy.internal.server.effect.EntityCutEffectRuntime.playerDeathAccepted((ServerPlayer) (Object) this);
+    }
+
     @WrapOperation(method = "die", at = @At(value = "INVOKE",
             target = "Lnet/neoforged/neoforge/common/CommonHooks;onLivingDeath(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/damagesource/DamageSource;)Z"))
     private boolean academy$commitAuthorizedPlayerDeath(LivingEntity target, DamageSource source,

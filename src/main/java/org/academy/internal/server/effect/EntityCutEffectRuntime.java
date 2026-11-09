@@ -2,6 +2,7 @@ package org.academy.internal.server.effect;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -80,6 +81,14 @@ public final class EntityCutEffectRuntime {
         if (!server.isSameThread()) throw new IllegalStateException("Cut effects require the server thread");
     }
 
+    /** ServerPlayer completes death without setting LivingEntity.dead. Called after its accepted death body. */
+    public static void playerDeathAccepted(ServerPlayer player) {
+        requireServerThread(player.level().getServer());
+        for (var preparation : PENDING.values()) {
+            if (preparation.target == player) preparation.playerDeathAccepted = true;
+        }
+    }
+
     private record DeclinedPreparation(UUID sessionId) implements EntityCutEffects.PreparedCut {
         @Override public boolean complete(boolean damageApplied) { return false; }
         @Override public void cancel() { }
@@ -95,6 +104,7 @@ public final class EntityCutEffectRuntime {
         private final List<UUID> observers;
         private final CutDeathConfirmation confirmation = new CutDeathConfirmation();
         private boolean finished;
+        private boolean playerDeathAccepted;
 
         private Preparation(LivingEntity target, ServerLevel level, CutPlane plane) {
             this.target = target;
@@ -124,7 +134,7 @@ public final class EntityCutEffectRuntime {
 
         private boolean acceptedDeath() {
             // Unlike health <= 0 or LivingDeathEvent, this flag is set only after death is accepted.
-            return ((LivingEntityDamageInvoker) target).academy$isDead();
+            return playerDeathAccepted || ((LivingEntityDamageInvoker) target).academy$isDead();
         }
 
         @Override

@@ -205,7 +205,9 @@
     "client.MixinSoundEngine",
     "client.MixinTemporalClientBoundary",
     "client.MixinTemporalInputBoundary",
-    "client.MixinThrownTridentRenderer"
+    "client.MixinThrownTridentRenderer",
+    "client.MixinGeoCubeCutCapture",
+    "client.MixinModelCubeCutCapture"
   ],
   "injectors": {
     "defaultRequire": 1

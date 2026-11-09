@@ -9,6 +9,8 @@ allprojects {
             gameDirectory.set(directory)
             systemProperty 'academy.entityCutSmoke', 'true'
             systemProperty 'academy.entityCutSmoke.skill', System.getProperty('academy.entityCutSmoke.skill', 'generic')
+            systemProperty 'academy.entityCutSmoke.entityType', System.getProperty('academy.entityCutSmoke.entityType', 'minecraft:cow')
+            systemProperty 'academy.entityCutSmoke.playerModel', System.getProperty('academy.entityCutSmoke.playerModel', 'wide')
             programArguments.addAll('--width', '1280', '--height', '720', '--quickPlaySingleplayer', 'test')
         }
     }

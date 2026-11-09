@@ -38,7 +38,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/** First adapter: captures submitted vanilla ModelPart cubes, including model-based layers. */
+/** Captures ModelPart submissions and posed custom geometry, including GeckoLib bone rendering. */
 public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider {
     private static final int MAX_TRIANGLES = 16_384;
 
@@ -48,7 +48,7 @@ public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider
         var dispatcher = mc.getEntityRenderDispatcher();
         var state = dispatcher.extractEntity(entity, partialTick);
         var renderer = dispatcher.getRenderer(state);
-        if (state.isInvisible || !renderer.getClass().getName().startsWith("net.minecraft.")) return Optional.empty();
+        if (state.isInvisible) return Optional.empty();
         var collector = new Collector();
         var pose = new PoseStack();
         var offset = renderer.getRenderOffset(state);
@@ -117,7 +117,16 @@ public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider
         // Non-model submissions are explicitly counted; the prototype never pretends they were captured.
         @Override public void submitItem(PoseStack pose, ItemDisplayContext context, int light, int overlay, int outline,
                                          int[] tints, List<BakedQuad> quads, ItemStackRenderState.FoilType foil) { omitted++; }
-        @Override public void submitCustomGeometry(PoseStack pose, RenderType type, CustomGeometryRenderer renderer) { omitted++; }
+        @Override public void submitCustomGeometry(PoseStack pose, RenderType type, CustomGeometryRenderer renderer) {
+            int material = materials.size();
+            materials.put(material, type);
+            var vertices = new CutVertexCapture(triangles, material, type.primitiveTopology(), () -> nextComponent++);
+            // GeckoLib performs bone posing and layer transforms inside this deferred callback.
+            var isolated = new PoseStack();
+            isolated.last().set(pose.last());
+            renderer.render(isolated.last(), vertices);
+            vertices.finish();
+        }
         @Override public void submitMovingBlock(PoseStack pose, MovingBlockRenderState state, int outline) { omitted++; }
         @Override public void submitBlockModel(PoseStack pose, RenderType type, List<BlockStateModelPart> parts,
                                                int[] tints, int light, int overlay, int outline) { omitted++; }

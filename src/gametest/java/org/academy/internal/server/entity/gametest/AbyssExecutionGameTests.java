@@ -186,6 +186,32 @@ public final class AbyssExecutionGameTests {
         var position = helper.absoluteVec(new net.minecraft.world.phys.Vec3(10, 3, 5));
         player.snapTo(position.x, position.y, position.z, 0, 0);
         player.setNoGravity(true);
+        var cutPlane = new org.academy.api.common.effect.CutPlane(player.getBoundingBox().getCenter(),
+                new net.minecraft.world.phys.Vec3(1, .35, 0));
+        Consumer<LivingDeathEvent> cancelPlayerDeath = event -> {
+            if (event.getEntity() == player) event.setCanceled(true);
+        };
+        NeoForge.EVENT_BUS.addListener(cancelPlayerDeath);
+        try (var cut = org.academy.api.server.effect.EntityCutEffects.prepare(player, cutPlane)) {
+            player.setHealth(0);
+            player.die(source);
+            helper.assertTrue(!cut.complete(true), "Cancelled player death confirmed a cut at zero health");
+        } finally {
+            NeoForge.EVENT_BUS.unregister(cancelPlayerDeath);
+        }
+        player.setHealth(player.getMaxHealth());
+        var permanent = VitalSuppressionService.acquireCommitted(player,
+                AcademyCraft.academy("respawn_abyss"), VitalSuppressionService.UNTIL_RELEASED, 10);
+        var timed = VitalSuppressionService.acquireCommitted(player,
+                AcademyCraft.academy("respawn_zero_dimension"), 1200, 8);
+        player.getAttribute(Attributes.MAX_ABSORPTION).setBaseValue(20);
+        player.setAbsorptionAmount(10);
+        var shield = ShieldSuppressionService.acquireCommitted(player,
+                AcademyCraft.academy("respawn_abyss"), ShieldSuppressionService.UNTIL_RELEASED, 4);
+        helper.assertTrue(permanent.isActive() && timed.isActive() && shield.isActive()
+                        && player.getHealth() == 8 && player.getAbsorptionAmount() == 4,
+                "Player suppression fixture did not apply both lifetimes and shield ceiling");
+        helper.assertTrue(TrueHealthOffsetRuntime.install(player, 6), "Player health offset fixture failed");
         var execution = EntityExecutionService.authorize(actor, player, source, TYPE, 3);
         helper.assertTrue(execution != null, "Player execution rejected");
         helper.runAfterDelay(8, () -> {
@@ -196,6 +222,23 @@ public final class AbyssExecutionGameTests {
             helper.assertTrue(restored != player && restored.getUUID().equals(player.getUUID())
                     && !EntityExecutionService.isTerminal(restored) && restored.getHealth() > 0,
                     "Execution poisoned the respawned player instance");
+            helper.assertTrue(!permanent.isActive() && !timed.isActive() && !shield.isActive()
+                            && !VitalSuppressionService.isSuppressed(restored)
+                            && !ShieldSuppressionService.isSuppressed(restored)
+                            && ((org.academy.internal.common.entitycontrol.HealthOffsetAccess) restored)
+                                    .academy$getHealthOffset() == null,
+                    "Respawn retained a health, shield or offset suppression");
+            restored.setHealth(1);
+            restored.heal(restored.getMaxHealth());
+            restored.getAttribute(Attributes.MAX_ABSORPTION).setBaseValue(20);
+            restored.setAbsorptionAmount(10);
+            helper.assertTrue(restored.getHealth() == restored.getMaxHealth() && restored.getAbsorptionAmount() == 10,
+                    "Respawned player cannot regain full health and absorption");
+            try (var cut = org.academy.api.server.effect.EntityCutEffects.prepare(restored, cutPlane)) {
+                restored.setHealth(0);
+                restored.die(source);
+                helper.assertTrue(cut.complete(true), "Accepted ordinary player death did not confirm a cut");
+            }
             level.getServer().getPlayerList().remove(restored);
         });
     }

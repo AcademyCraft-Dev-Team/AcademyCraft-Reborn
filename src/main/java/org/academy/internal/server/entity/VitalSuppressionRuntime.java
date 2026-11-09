@@ -6,6 +6,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
@@ -205,8 +206,19 @@ public final class VitalSuppressionRuntime {
     @SubscribeEvent
     public static void leave(EntityLeaveLevelEvent event) {
         if (event.getEntity() instanceof LivingEntity living) {
-            synchronized (STATES) { STATES.remove(living); }
+            clear(living);
         }
+    }
+
+    @SubscribeEvent
+    public static void clonePlayer(PlayerEvent.Clone event) {
+        if (!event.isWasDeath()) return;
+        clear(event.getOriginal());
+        clear(event.getEntity());
+    }
+
+    private static void clear(LivingEntity subject) {
+        synchronized (STATES) { STATES.remove(subject); }
     }
 
     @SubscribeEvent

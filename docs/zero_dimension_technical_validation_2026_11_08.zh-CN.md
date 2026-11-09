@@ -35,7 +35,7 @@ try (var prepared = EntityCutEffects.prepare(target, new CutPlane(hitPoint, atta
 
 原版适配器捕获当前姿态下实际提交的 ModelPart 几何，每个 cube 使用独立组件编号。一个攻击面输出两个合并网格；相交的原版部件分别封口，不将不同部件的交点错误连成一张截面。开放或非凸组件明确报告不能封口。
 
-外表继续使用原材质与 UV；截面使用统一深色材质。原版模型提交的层可以捕获，持物、自定义绘制和 GeckoLib 尚需专用适配器；遗漏提交数进入验证报告。本轮验收对象为原版牛，不能据此声称所有实体渲染器兼容。
+外表继续使用原材质与 UV，截面使用统一深色材质。初始原型只验证原版牛与 ModelPart 层，持物、自定义绘制和 GeckoLib 当时尚未适配。模组模型扩展的当前范围与验证结果见末节。
 
 物理改进以两块独立客户端刚体替换固定分离轨迹和持续旋转。继承目标移动速度；将整体质量中心投影到切面，在该共同点施加大小相等、方向相反的小幅冲量，随后由重力、地形接触、摩擦和阻尼决定运动。冲量不受同一平面所选表示点的影响。接触使用实际方块碰撞形状，不再锁到目标原始脚底高度。平移、旋转使用 tick 状态插值绘制，单机暂停时停止积分。
 
@@ -147,3 +147,41 @@ java validation/entity_cut/EncodeCutMotion.java run/entity-cut-smoke-20261108/sc
 最终3701项测试通过，失败、错误、跳过均为零。`academy:abyss_damage` 与 `academy:abyss_execution` 分别运行并通过，客户端零次元烟测通过，开发及发布构建通过。真实账本确认同 tick 对不同目标使用灵肉分离，以及连续使用零次元，分别留下两笔120点与80点的迭代占用。实际占用量遵守计算效率和出力修正，基础消耗分别为240 CP与200 CP。
 
 日志为 `build/zero-dimension-cost-tests.log`、`build/zero-dimension-cost-gametest.log`、`build/zero-dimension-cost-execution.log`、`build/zero-dimension-cost-client.log`、`build/zero-dimension-cost-build-dev.log` 和 `build/zero-dimension-cost-build-release.log`。本轮所有资源均为手写伤害类型、标签及本地化内容。
+
+## 模组模型与 GeckoLib 切割适配
+
+排查用户提供的 `D:\MC\cs\.minecraft\versions\ACclient1.1\mods` 后，确认旧快照器通过渲染器的 `net.minecraft.` 包名前缀判断是否支持，导致使用标准 ModelPart 的模组生物也被拒绝。当前移除包名限制，按模型提交内容捕获。零次元极点、层流切割、未元物质切割和空间切除继续共用这一客户端切割管线及各自实际攻击面。
+
+`submitCustomGeometry` 在隔离姿态栈中执行实际提交回调，捕获已经变换的顶点、法线、UV、颜色、光照及材质。GeckoLib 5.5.5 的 `renderPosed` 在该回调内应用骨骼快照，因此沿用其动画、骨骼显隐和缩放结果。GeckoLib `GeoCube.render` 与标准 `ModelPart.Cube.compile` 的轻量入口标记独立 cube 边界，供现有几何裁切器逐组件封口。快照不持有可变模型或骨骼引用。
+
+两半的所有材质分组至少完成一次顶点提交后，切割系统才允许隐藏死亡原模型。未知顶点属性或拓扑在启用替代模型前拒绝，回调异常会撤销隐藏资格。扩展快照提供者的失败彼此隔离，刷新失败时保留上一次成功快照。
+
+从用户目录复制 Goblin Traders、Framework 与 Terra Entity 到独立烟测目录，使用项目现有的 GeckoLib 依赖运行，结果如下。
+
+| 实体 | 实际模型路径 | 输入三角形 | 封口三角形 | 结果 |
+| --- | --- | --- | --- | --- |
+| `goblintraders:goblin_trader` | 模组 MobRenderer／ModelPart | 132 | 102 | 通过 |
+| `terra_entity:blue_slime` | 模组 SlimeRenderer／ModelPart | 60 | 64 | 通过 |
+| `terra_entity:herpling` | GeoNormalRenderer／GeoEntityRenderer | 136 | 78 | 通过 |
+
+三种模组实体均经零次元真实服务端技能入口及网络确认，验证两半材质提交成功、实际切面封口、50 帧连续运动、两个刚体落地休眠及160 tick后清理。原版牛额外验证非致死、图腾和死亡取消均不产生切割。已抽查切开初期与落地后的正反视角截图。烟测夹具支持 `-Dacademy.entityCutSmoke.entityType=<实体ID>`，报告记录实体 ID 与实际渲染器类。
+
+顶点属性延迟提交、cube 组件隔离、不完整网格拒绝及材质显示就绪门槛新增回归测试。3704项单测通过，失败、错误、跳过均为零。开发及发布构建通过。
+
+本次验证覆盖上述代表实体，整合包全部生物仍需逐项验证。持物、移动方块、粒子等独立提交仍计入遗漏数，特殊 GPU 顶点格式及超出既有几何预算的模型仍可能拒绝切割。伤害终结流程可以移除原实体，切割系统撤销隐藏资格并不能恢复已被终结流程移除的实体。
+
+证据保存在 `build/entity-cut-modded-goblin/`、`build/entity-cut-modded-gecko/`（蓝史莱姆）、`build/entity-cut-modded-herpling/` 和 `build/entity-cut-modded-vanilla/`。GeckoLib 动图为 `build/entity-cut-modded-herpling.gif`。日志为 `build/entity-cut-modded-tests.log`、`build/entity-cut-modded-goblin.log`、`build/entity-cut-modded-gecko.log`、`build/entity-cut-modded-herpling.log`、`build/entity-cut-modded-vanilla.log`、`build/entity-cut-modded-build-dev.log` 和 `build/entity-cut-modded-build-release.log`。
+
+## 玩家模型切割与死亡重生
+
+原生宽臂与细臂玩家的 AvatarRenderer／PlayerModel 使用相同的模型快照路径，包含身体及外层皮肤。两种模型均以144个输入三角形通过切割验证，实际纹理与各自手臂宽度保留。四个切割技能继续共用这一适配。
+
+ServerPlayer 的普通死亡流程不会设置 `LivingEntity.dead`，原有死亡确认会漏掉这一情况。当前在 `ServerPlayer.die` 最后一个返回点记录待处理切割的死亡完成标记，只有实际执行完玩家死亡流程才确认。死亡事件被取消后从前部返回，不记录该标记。切割仍要求生命值为零，并在后续服务端 tick 再次确认。该标记仅属于待处理切割，随其释放。
+
+死亡触发的 `PlayerEvent.Clone` 显式清理旧、新实例的生命与护盾削减租约。既有 TrueHealthOffsetRuntime 的死亡克隆清理继续负责真实生命偏移。服务端回归同时施加永久生命租约、1200 tick生命租约、永久护盾租约及真实生命偏移，再完成死亡与真实 PlayerList 重生，确认旧租约失活，新实例无投影限制，可以恢复满血并重新获得护盾。额外验证零生命时死亡被取消不会确认切割，正常玩家死亡能够确认切割。
+
+玩家重生保留 UUID 和数字实体 ID，因此客户端按玩家加入及本地玩家克隆事件清理该身份的待捕获快照与活动碎片，并保留旧会话的短期去重记录。重生后的新会话可以再次准备切割，旧死亡实例的材质替代与物理碎片不会继续影响新模型。
+
+宽臂、细臂客户端烟测均通过。远端玩家由零次元真实技能入口击杀，记录50帧运动、封口与落地休眠，再通过正常重生命令验证新实例完整模型、生命恢复和重新准备切割。本地玩家使用普通致死伤害完成切割，等待两半实际提交后通过正常重生协议恢复，验证客户端满血、第三人称完整模型，以及快照和碎片缓存均已释放。烟测在死亡界面显示时继续执行必要的确认，避免将死亡界面误当作需要用户关闭的界面。
+
+3704项单元测试、`academy:abyss_execution` 服务端回归及开发、发布构建通过。原生模型已验证，自定义玩家模型替换模组尚未专项验证。证据为 `build/entity-cut-player-wide/`、`build/entity-cut-player-slim/` 和 `build/entity-cut-player-wide.gif`，其中每份客户端报告含四张截图，包括远端重生和本地第三人称重生画面。日志为 `build/entity-cut-player-server.log`、`build/entity-cut-player-wide.log`、`build/entity-cut-player-slim.log`、`build/entity-cut-player-tests.log`、`build/entity-cut-player-build-dev.log` 和 `build/entity-cut-player-build-release.log`。
