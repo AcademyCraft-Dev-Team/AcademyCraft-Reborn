@@ -15,7 +15,7 @@ final class VitalSuppressionState {
         var existing = sources.get(source);
         if (existing != null && existing.expires > now) bounded = Math.min(bounded, existing.ceiling);
         long token = ++generation;
-        sources.put(source, new Contribution(token, bounded, now + durationTicks));
+        sources.put(source, new Contribution(token, bounded, deadline(now, durationTicks)));
         return token;
     }
 
@@ -27,13 +27,18 @@ final class VitalSuppressionState {
     synchronized boolean refresh(Identifier source, long token, long now, int durationTicks) {
         if (!active(source, token, now)) return false;
         var contribution = sources.get(source);
-        contribution.expires = Math.max(contribution.expires, now + durationTicks);
+        contribution.expires = Math.max(contribution.expires, deadline(now, durationTicks));
         return true;
     }
 
     synchronized void release(Identifier source, long token) {
         var contribution = sources.get(source);
         if (contribution != null && contribution.token == token) sources.remove(source);
+    }
+
+    private static long deadline(long now, int durationTicks) {
+        return durationTicks == org.academy.api.server.entity.VitalSuppressionService.UNTIL_RELEASED
+                ? Long.MAX_VALUE : now + durationTicks;
     }
 
     synchronized float ceiling(long now) {

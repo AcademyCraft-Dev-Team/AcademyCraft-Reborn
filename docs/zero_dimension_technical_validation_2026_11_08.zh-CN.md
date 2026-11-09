@@ -131,3 +131,19 @@ java validation/entity_cut/EncodeCutMotion.java run/entity-cut-smoke-20261108/sc
 最终验证通过 3698 项测试，失败、错误、跳过均为零。开发与发布构建通过。真实技能客户端烟测通过，已抽查光线初现、横向刃痕及收束画面。第一人称贯入细线由切面内侧前方发出，避免正对镜头的光线截面遮挡目标。演示动图为 `build/zero-dimension-green-cut.gif`，原始 50 帧及结果 JSON 保存在隔离烟测目录。
 
 日志为 `build/zero-dimension-vfx-tests.log`、`build/zero-dimension-vfx-client.log`、`build/zero-dimension-vfx-build-dev.log` 和 `build/zero-dimension-vfx-build-release.log`。特效沿用高速炮现有渲染管线，未新增纹理或数据生成资源。
+
+## 长迭代代价与生命削减调整
+
+本节替代前述零次元临时平衡数值。按用户确认，灵肉分离基础消耗改为240 CP、120迭代点，零次元改为200 CP、80迭代点。两者移除技能独立施放冷却，通过多次施放累积的计算力占用支付长期代价。计算效率、出力和服务器配置继续作用于实际计算力占用。
+
+`Skill.Builder.longIterationTicks` 显式声明长迭代点数，绕过普通技能20点截断。玩家与非玩家沿用相同的技能声明，迭代点通过原有账本归还。实测连续两次施放分别保留两笔120／80点的占用。
+
+跨越深渊的生命与护盾削减使用 `UNTIL_RELEASED` 来源租约，由伤害造成者关闭跨越深渊时释放。原2000熟练度档位的持续时间加成文案同步改为持续至关闭的说明。零次元使用独立来源租约，持续1200 tick。两类租约可并存并独立释放。
+
+零次元基准伤害为 `20 + 当前真实生命值 / 2`，在每次命中时读取生命值，再经过既有能力强度、伤害、出力与技能配置修正。独立注册 `academy:zero_dimension_point` 伤害类型和死亡消息，技能显式声明该类型，真实生命管线发布的伤害声明也保留其独立身份。削减复用 `VitalSuppressionService.suppressDamageIntent`，与跨越深渊共用预期生命上限投影和致死完成机制。
+
+真实服务端用例验证100生命目标受到70点伤害后锁定在30生命，治疗写入不能突破上限，独立伤害声明恰好一次。跨越深渊关闭后，其拥有的生命与护盾削减解除。纯时钟回归验证永久来源与1200 tick来源到期、释放互不干扰。
+
+最终3701项测试通过，失败、错误、跳过均为零。`academy:abyss_damage` 与 `academy:abyss_execution` 分别运行并通过，客户端零次元烟测通过，开发及发布构建通过。真实账本确认同 tick 对不同目标使用灵肉分离，以及连续使用零次元，分别留下两笔120点与80点的迭代占用。实际占用量遵守计算效率和出力修正，基础消耗分别为240 CP与200 CP。
+
+日志为 `build/zero-dimension-cost-tests.log`、`build/zero-dimension-cost-gametest.log`、`build/zero-dimension-cost-execution.log`、`build/zero-dimension-cost-client.log`、`build/zero-dimension-cost-build-dev.log` 和 `build/zero-dimension-cost-build-release.log`。本轮所有资源均为手写伤害类型、标签及本地化内容。

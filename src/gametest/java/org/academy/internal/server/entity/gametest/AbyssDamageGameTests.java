@@ -17,6 +17,7 @@ import net.minecraft.world.level.block.Rotation;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
@@ -181,6 +182,19 @@ public final class AbyssDamageGameTests {
             helper.assertTrue(!VitalSuppressionService.isSuppressed(unrelated), "Unowned environmental damage inherited a player");
             helper.assertTrue(Float.isNaN(HealthDamageObservations.committedDamageHealth(melee, attack)),
                     "Completed damage leaked a receipt into the next action");
+            player.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(4, 4, 1)));
+            var firstSeparation = CrossingTheAbyss.Server.trySeparate(player, cow(helper, entities), 1);
+            var secondSeparation = CrossingTheAbyss.Server.trySeparate(player, cow(helper, entities), 1);
+            helper.assertTrue(firstSeparation != null && secondSeparation != null,
+                    "Soul separation retained a cast cooldown between distinct targets");
+            helper.assertTrue(data.getCpOccupations().stream().filter(occupation -> !occupation.isPermanent()
+                    && occupation.getSkillId().equals(Skills.CROSSING_THE_ABYSS.get().getKeyString())
+                    && occupation.getIterationTicks() == 120 && occupation.getAmount() > 0).count() == 2,
+                    "Soul separation failed to reserve both long-term CP costs: " + data.getCpOccupations().stream()
+                            .map(occupation -> occupation.getSkillId() + "=" + occupation.getAmount() + "/" + occupation.getIterationTicks()).toList());
+            helper.assertTrue(Skills.CROSSING_THE_ABYSS.get().getCpCost(0) == 240, "Soul separation base cost differs");
+            firstSeparation.cancel();
+            secondSeparation.cancel();
             CrossingTheAbyss.Server.forceDeactivate(player);
             helper.assertTrue(!VitalSuppressionService.isSuppressed(melee), "Switching off retained an owned suppression");
             shielded.setAbsorptionAmount(8);
@@ -189,6 +203,34 @@ public final class AbyssDamageGameTests {
                     "Switching off retained an owned shield suppression");
             melee.heal(40);
             helper.assertTrue(melee.getHealth() == 40, "Health did not unlock after switching off");
+            helper.assertTrue(Skills.CROSSING_THE_ABYSS.get().getIterationTicks(player) == 120,
+                    "Abyss long iteration was capped");
+            system.setPlayerAbilityCategory(player.getUUID(), AbilityCategories.MELTDOWNER.get());
+            var zero = Skills.ZERO_DIMENSION_POINT.get();
+            var cut = cow(helper, entities);
+            cut.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+            cut.setHealth(100);
+            var cutSource = org.academy.api.common.damage.SkillDamageSource.of(player, zero);
+            helper.assertTrue(cutSource.is(DamageTypes.ZERO_DIMENSION_POINT)
+                    && cutSource.getMsgId().equals("zero_dimension_point"), "Zero dimension reused another damage name");
+            int[] declarations = {0};
+            Consumer<LivingDamageEvent.Post> declaration = event -> {
+                if (event.getEntity() == cut && event.getSource().is(DamageTypes.ZERO_DIMENSION_POINT)) {
+                    declarations[0]++;
+                    helper.assertTrue(Math.abs(event.getHealthDamage() - 70) < .05,
+                            "Zero dimension declared the wrong settled damage");
+                }
+            };
+            NeoForge.EVENT_BUS.addListener(declaration);
+            try {
+                helper.assertTrue(SkillDamageUtil.apply(player, cut, zero, DamageTypes.ZERO_DIMENSION_POINT,
+                        org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint.calculateDamage(100)),
+                        "Zero dimension true health attack failed");
+            } finally { NeoForge.EVENT_BUS.unregister(declaration); }
+            helper.assertTrue(declarations[0] == 1, "Zero dimension damage declaration was missing or repeated");
+            assertSuppressed(helper, cut, 30, "Zero dimension independent suppression");
+            cut.heal(100);
+            helper.assertTrue(cut.getHealth() == 30, "Zero dimension allowed healing above its ceiling");
             helper.succeed();
         } finally {
             CrossingTheAbyss.Server.forceDeactivate(player);

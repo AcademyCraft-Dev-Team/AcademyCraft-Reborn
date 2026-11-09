@@ -11,6 +11,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.api.server.entity.VitalSuppressionLease;
+import org.academy.api.server.entity.VitalSuppressionService;
 import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.api.server.damage.HealthLossGuards;
@@ -196,7 +197,9 @@ public final class VitalSuppressionRuntime {
     }
 
     private static void requireDuration(int durationTicks) {
-        if (durationTicks < 1) throw new IllegalArgumentException("Duration must be positive");
+        if (durationTicks < 1 && durationTicks != VitalSuppressionService.UNTIL_RELEASED) {
+            throw new IllegalArgumentException("Duration must be positive or source-owned");
+        }
     }
 
     @SubscribeEvent

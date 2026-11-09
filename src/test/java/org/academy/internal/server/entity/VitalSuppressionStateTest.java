@@ -8,6 +8,18 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class VitalSuppressionStateTest {
+    @Test
+    void permanentAndSixtySecondSourcesExpireIndependently() {
+        var state = new VitalSuppressionState();
+        long permanent = state.acquire(FIRST, 40, 10, -1);
+        state.acquire(SECOND, 30, 10, 1200);
+        assertEquals(30, state.ceiling(1209));
+        assertEquals(40, state.ceiling(1210));
+        assertTrue(state.active(FIRST, permanent, 1_000_000));
+        state.release(FIRST, permanent);
+        assertEquals(Float.POSITIVE_INFINITY, state.ceiling(1_000_000));
+    }
+
     private static final Identifier FIRST = Identifier.fromNamespaceAndPath("academy", "first");
     private static final Identifier SECOND = Identifier.fromNamespaceAndPath("academy", "second");
 

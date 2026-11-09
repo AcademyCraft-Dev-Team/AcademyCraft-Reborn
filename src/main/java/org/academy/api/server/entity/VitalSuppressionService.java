@@ -6,13 +6,35 @@ import org.academy.internal.server.entity.VitalSuppressionRuntime;
 
 import java.util.function.DoublePredicate;
 import java.util.function.Supplier;
+import java.util.function.BooleanSupplier;
+import org.academy.api.server.damage.LivingDamageIntentEvent;
+import org.academy.api.server.damage.HealthDamageObservations;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Source-owned limits on committed health. Reads are pure and zero is a valid terminal value.
  * Callers authorize and pay for their effect before acquiring a lease.
  */
 public final class VitalSuppressionService {
+    /** Source-owned lifetime, released explicitly by the owning ability. */
+    public static final int UNTIL_RELEASED = -1;
     private VitalSuppressionService() {}
+
+    /** Applies an authorized damage intent as a source-owned ceiling and defers lethal completion. */
+    public static @Nullable VitalSuppressionLease suppressDamageIntent(LivingDamageIntentEvent event,
+            Identifier source, int durationTicks, LivingEntity actor, BooleanSupplier stillAuthorized) {
+        float absorbed = event.bypassAbsorption() ? 0 : Math.min(event.beforeAbsorption(), event.damage());
+        float loss = Math.max(0, event.damage() - absorbed);
+        if (!(loss > 0) || !Float.isFinite(loss) || !Float.isFinite(event.beforeHealth())) return null;
+        var lease = acquireExpected(event.getEntity(), source, durationTicks, Math.max(0, event.beforeHealth() - loss));
+        if (lease.isActive()) {
+            event.markProjectionApplied();
+            HealthDamageObservations.deferLethalCompletion(event, actor,
+                    Identifier.fromNamespaceAndPath(source.getNamespace(), source.getPath() + "/lethal_damage"),
+                    () -> lease.isActive() && stillAuthorized.getAsBoolean());
+        }
+        return lease;
+    }
 
     public static VitalSuppressionLease acquire(LivingEntity subject, Identifier source, int durationTicks) {
         return VitalSuppressionRuntime.acquire(subject, source, durationTicks);

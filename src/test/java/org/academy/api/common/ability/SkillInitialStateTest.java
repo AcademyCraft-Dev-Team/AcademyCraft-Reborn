@@ -8,6 +8,14 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SkillInitialStateTest {
     @Test
+    void explicitLongIterationRetainsLongTermRepayment() {
+        var category = new TestCategory("long_iteration");
+        var skill = new Skill(Skill.Builder.of(category).cpCost(240).longIterationTicks(120)) {};
+        assertEquals(120, skill.getIterationTicks(0));
+        assertThrows(IllegalArgumentException.class, () -> Skill.Builder.of(category).longIterationTicks(0));
+    }
+
+    @Test
     void skillsAreEnabledByDefault() {
         var skill = new TestSkill(new TestCategory("enabled"), false);
 

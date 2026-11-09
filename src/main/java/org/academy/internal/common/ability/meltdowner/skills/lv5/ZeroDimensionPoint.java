@@ -24,7 +24,6 @@ import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.damagesource.DamageTypes;
@@ -40,11 +39,18 @@ import org.misaka.api.common.network.packet.PacketType;
 /** Entity cutting entry point shared by the key binding and server-side program callers. */
 public final class ZeroDimensionPoint extends Skill {
     public static final double RANGE = 32;
-    public static final float DAMAGE = 40;
+    public static final int CP_COST = 200;
+    public static final int ITERATION_POINTS = 80;
+    public static final int SUPPRESSION_TICKS = 1200;
+
+    public static float calculateDamage(float currentHealth) {
+        return Float.isFinite(currentHealth) && currentHealth >= 0 ? 20 + currentHealth * .5f : 0;
+    }
 
     public ZeroDimensionPoint() {
         super(Builder.of(AbilityCategories.MELTDOWNER.get()).damage().level(AbilityLevel.LEVEL5)
-                .energyCost(150_000).cpCost(100).iterationTicks(40).maxStacks(1)
+                .energyCost(150_000).cpCost(CP_COST).longIterationTicks(ITERATION_POINTS).maxStacks(NO_STACK_LIMIT)
+                .damageType(DamageTypes.ZERO_DIMENSION_POINT)
                 .icon(AbilityCategories.MELTDOWNER.get().getDeveloperIcon())
                 .dependsOn(Skills.DISINTEGRATE));
     }
@@ -94,35 +100,45 @@ public final class ZeroDimensionPoint extends Skill {
             if (right.lengthSqr() < 1.0e-8) right = Vec3.directionFromRotation(0, player.getYRot() + 90);
             var across = right.normalize();
             var skill = Skills.ZERO_DIMENSION_POINT.get();
-            var owner = player.getUUID();
-            if (TimedSkillEffectRuntime.get(owner, owner, skill, "cast_cooldown", player.level().getGameTime()).isPresent()) return false;
-            if (!TimedSkillEffectRuntime.put(player, owner, skill, "cast_cooldown", 40, 1)) return false;
-            boolean executed = false;
-            try {
-                executed = skill.executeActive(player, (context, cost) -> {
-                    var level = player.level();
-                    var origin = player.getEyePosition();
-                    var range = skill.scaledRange(player, RANGE);
-                    var plane = new CutPlane(origin, forward.cross(across));
-                    var end = WorldBlockTargets.clip(level, player, origin,
-                            origin.add(forward.scale(range)), ClipContext.Block.COLLIDER).position();
-                    var target = ViewTargetScanner.findFirst(level, LivingEntity.class, origin, forward,
-                            Math.min(range, origin.distanceTo(end)), ViewTargetScanner.inflatedAabbSegment(0),
-                            living -> living.isAlive() && MeltdownerTargeting.canAffectNegatively(player, living));
-                    if (target != null) {
-                        var damage = DAMAGE * context.system().getPlayerAbilityPowerMultiplier(player.getUUID())
-                                * context.system().getPlayerDamageMultiplier(player.getUUID());
-                        EntityCutEffects.apply(target, plane, () -> SkillDamageUtil.apply(
-                                player, target, skill, DamageTypes.SPACE_DAMAGE, damage));
-                        end = origin.add(forward.scale(origin.distanceTo(target.getBoundingBox().getCenter())));
-                    }
-                    org.academy.internal.server.vfx.SkillVfxRuntime.emit(level,
-                            new org.academy.api.common.vfx.SkillVfxState.DimensionCut(end, origin, across, 18));
-                });
-                return executed;
-            } finally {
-                if (!executed) TimedSkillEffectRuntime.consume(owner, owner, skill, "cast_cooldown", player.level().getGameTime());
-            }
+            return skill.executeActive(player, (context, cost) -> {
+                var level = player.level();
+                var origin = player.getEyePosition();
+                var range = skill.scaledRange(player, RANGE);
+                var plane = new CutPlane(origin, forward.cross(across));
+                var end = WorldBlockTargets.clip(level, player, origin,
+                        origin.add(forward.scale(range)), ClipContext.Block.COLLIDER).position();
+                var target = ViewTargetScanner.findFirst(level, LivingEntity.class, origin, forward,
+                        Math.min(range, origin.distanceTo(end)), ViewTargetScanner.inflatedAabbSegment(0),
+                        living -> living.isAlive() && MeltdownerTargeting.canAffectNegatively(player, living));
+                if (target != null) {
+                    var damage = calculateDamage(org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt.readTrueHealth(target))
+                            * context.system().getPlayerAbilityPowerMultiplier(player.getUUID())
+                            * context.system().getPlayerDamageMultiplier(player.getUUID());
+                    EntityCutEffects.apply(target, plane, () -> SkillDamageUtil.apply(
+                            player, target, skill, DamageTypes.ZERO_DIMENSION_POINT, damage));
+                    end = origin.add(forward.scale(origin.distanceTo(target.getBoundingBox().getCenter())));
+                }
+                org.academy.internal.server.vfx.SkillVfxRuntime.emit(level,
+                        new org.academy.api.common.vfx.SkillVfxState.DimensionCut(end, origin, across, 18));
+            });
+        }
+    }
+
+    @net.neoforged.fml.common.EventBusSubscriber(modid = org.academy.AcademyCraft.MOD_ID)
+    public static final class Events {
+        private Events() {}
+
+        @net.neoforged.bus.api.SubscribeEvent
+        public static void onDamageIntent(org.academy.api.server.damage.LivingDamageIntentEvent event) {
+            if (!event.source().is(DamageTypes.ZERO_DIMENSION_POINT)
+                    || !(event.source().getEntity() instanceof ServerPlayer actor)) return;
+            var target = event.getEntity();
+            if (target.level() != actor.level() || target.isRemoved()
+                    || !MeltdownerTargeting.canAffectNegatively(actor, target)) return;
+            org.academy.api.server.entity.VitalSuppressionService.suppressDamageIntent(event,
+                    org.academy.AcademyCraft.academy("zero_dimension_point/" + actor.getUUID()),
+                    SUPPRESSION_TICKS, actor, () -> actor.isAlive() && target.level() == actor.level()
+                            && MeltdownerTargeting.canAffectNegatively(actor, target));
         }
     }
 

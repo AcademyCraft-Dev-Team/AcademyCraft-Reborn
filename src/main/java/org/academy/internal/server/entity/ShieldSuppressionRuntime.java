@@ -344,7 +344,11 @@ public final class ShieldSuppressionRuntime {
     }
     private static boolean valid(float amount) { return Float.isFinite(amount) && amount >= 0; }
     private static long now(Entity subject) { return subject.level().getGameTime(); }
-    private static void requireDuration(int duration) { if (duration < 1) throw new IllegalArgumentException("Duration must be positive"); }
+    private static void requireDuration(int duration) {
+        if (duration < 1 && duration != org.academy.api.server.entity.VitalSuppressionService.UNTIL_RELEASED) {
+            throw new IllegalArgumentException("Duration must be positive or source-owned");
+        }
+    }
     private static void requireServer(Entity subject) {
         if (!(subject.level() instanceof ServerLevel level) || !level.getServer().isSameThread())
             throw new IllegalStateException("Shield suppression requires the server thread");

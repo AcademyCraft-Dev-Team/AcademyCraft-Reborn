@@ -72,9 +72,9 @@ import static org.lwjgl.glfw.GLFW.*;
 
 public final class CrossingTheAbyss extends Skill {
     private static final float RESERVED_CP = 100.0f;
-    public static final int SEPARATION_CP = 80;
+    public static final int SEPARATION_CP = 240;
     public static final int SEPARATION_DELAY_TICKS = 20;
-    public static final int SEPARATION_COOLDOWN_TICKS = 240;
+    public static final int SEPARATION_ITERATION_POINTS = 120;
     public static final double SEPARATION_RANGE = 32.0;
 
     public CrossingTheAbyss() {
@@ -87,7 +87,7 @@ public final class CrossingTheAbyss extends Skill {
                 .allowHiddenDependencies()
                 .maintenanceCost(RESERVED_CP)
                 .cpCost(SEPARATION_CP)
-                .iterationTicks(20)
+                .longIterationTicks(SEPARATION_ITERATION_POINTS)
                 .maxStacks(NO_STACK_LIMIT)
                 .dependsOn(Skills.WHITE_WING)
                 .devCondition(new DevCondition.LevelCondition(AbilityLevel.LEVEL5))
@@ -120,7 +120,7 @@ public final class CrossingTheAbyss extends Skill {
         EntityAbilityService.register(new AbilitySkillExecutor() {
             @Override public Skill skill() { return CrossingTheAbyss.this; }
             @Override public int minimumLevel() { return 5; }
-            @Override public int cooldownTicks() { return SEPARATION_COOLDOWN_TICKS; }
+            @Override public int cooldownTicks() { return 0; }
             @Override public double range() { return SEPARATION_RANGE; }
             @Override
             public AbilityExecutionHandle start(AbilityActorContext actor, AbilityCastRequest request,
@@ -205,8 +205,6 @@ public final class CrossingTheAbyss extends Skill {
         public static EntityExecutionHandle trySeparate(ServerPlayer player, LivingEntity target, float costMultiplier) {
             var skill = Skills.CROSSING_THE_ABYSS.get();
             if (!Float.isFinite(costMultiplier) || costMultiplier <= 0 || !canSeparate(player, target)) return null;
-            if (TimedSkillEffectRuntime.get(player.getUUID(), player.getUUID(), skill,
-                    "separation_cooldown", player.level().getGameTime()).isPresent()) return null;
             var accepted = new EntityExecutionHandle[1];
             skill.executeActive(player, context -> SEPARATION_CP * costMultiplier, (context, actualCost) -> {
                 if (!canSeparate(player, target)) return;
@@ -214,10 +212,6 @@ public final class CrossingTheAbyss extends Skill {
                 accepted[0] = EntityExecutionService.authorize(
                         player, target, source, skill.getKey(), SEPARATION_DELAY_TICKS,
                         () -> permittedSeparation(player, target));
-                if (accepted[0] != null) {
-                    TimedSkillEffectRuntime.put(player, player.getUUID(), skill,
-                            "separation_cooldown", SEPARATION_COOLDOWN_TICKS, 1);
-                }
             });
             return accepted[0];
         }
@@ -299,7 +293,7 @@ public final class CrossingTheAbyss extends Skill {
             if (!(target.level() instanceof ServerLevel) || !isActive(attacker) || target == attacker || target.isRemoved()
                     || CtaFriendlyFireWhitelist.shouldProtect(attacker, target)) return;
             var skill = Skills.CROSSING_THE_ABYSS.get();
-            var duration = skill.hasProficiencyMilestone(attacker, 2) ? 200 : 160;
+            var duration = VitalSuppressionService.UNTIL_RELEASED;
             var key = new SuppressionKey(attacker.getUUID(), target.getUUID());
             var existing = SUPPRESSIONS.get(key);
             if (existing != null && existing.target == target && existing.lease.refresh(duration)) {
@@ -329,7 +323,7 @@ public final class CrossingTheAbyss extends Skill {
             if (!(target.level() instanceof ServerLevel) || !isActive(attacker) || target == attacker
                     || target.isRemoved() || !(event.before() > event.remaining())
                     || target instanceof LivingEntity living && CtaFriendlyFireWhitelist.shouldProtect(attacker, living)) return;
-            var duration = Skills.CROSSING_THE_ABYSS.get().hasProficiencyMilestone(attacker, 2) ? 200 : 160;
+            var duration = VitalSuppressionService.UNTIL_RELEASED;
             var key = new ShieldKey(attacker.getUUID(), target.getUUID(), event.pool());
             var existing = SHIELD_SUPPRESSIONS.get(key);
             if (existing == null && SHIELD_SUPPRESSIONS.size() >= MAX_SUPPRESSIONS) return;
@@ -352,23 +346,18 @@ public final class CrossingTheAbyss extends Skill {
                     event.source(), event.beforeAbsorption(), absorbed));
             float healthDamage = Math.max(0, event.damage() - absorbed);
             if (!(healthDamage > 0)) return;
-            var duration = Skills.CROSSING_THE_ABYSS.get().hasProficiencyMilestone(attacker, 2) ? 200 : 160;
+            var duration = VitalSuppressionService.UNTIL_RELEASED;
             var key = new SuppressionKey(attacker.getUUID(), target.getUUID());
             var previous = SUPPRESSIONS.get(key);
             if (previous == null && SUPPRESSIONS.size() >= MAX_SUPPRESSIONS) return;
-            var lease = VitalSuppressionService.acquireExpected(target,
+            var lease = VitalSuppressionService.suppressDamageIntent(event,
                     Identifier.fromNamespaceAndPath("academy", "crossing_the_abyss/" + attacker.getUUID()),
-                    duration, Math.max(0, event.beforeHealth() - healthDamage));
+                    duration, attacker, () -> isActive(attacker) && target.level() == attacker.level()
+                            && !CtaFriendlyFireWhitelist.shouldProtect(attacker, target)
+                            && !PvpSetting.shouldPrevent(attacker, target));
+            if (lease == null) return;
             if (previous != null) previous.lease.close();
             SUPPRESSIONS.put(key, new Suppression(attacker, target, lease));
-            if (lease.isActive()) {
-                event.markProjectionApplied();
-                org.academy.api.server.damage.HealthDamageObservations.deferLethalCompletion(event, attacker,
-                        Identifier.fromNamespaceAndPath("academy", "crossing_the_abyss/lethal_damage"),
-                        () -> lease.isActive() && isActive(attacker) && target.level() == attacker.level()
-                                && !CtaFriendlyFireWhitelist.shouldProtect(attacker, target)
-                                && !PvpSetting.shouldPrevent(attacker, target));
-            }
         }
 
         private static void suppressIntendedShield(org.academy.api.server.damage.ShieldDamageIntentEvent event) {
@@ -378,7 +367,7 @@ public final class CrossingTheAbyss extends Skill {
                     || !Float.isFinite(event.damage()) || !(event.damage() > 0) || !Float.isFinite(event.before())
                     || target instanceof LivingEntity living && (CtaFriendlyFireWhitelist.shouldProtect(attacker, living)
                     || PvpSetting.shouldPrevent(attacker, living))) return;
-            var duration = Skills.CROSSING_THE_ABYSS.get().hasProficiencyMilestone(attacker, 2) ? 200 : 160;
+            var duration = VitalSuppressionService.UNTIL_RELEASED;
             var key = new ShieldKey(attacker.getUUID(), target.getUUID(), event.pool());
             var previous = SHIELD_SUPPRESSIONS.get(key);
             if (previous == null && SHIELD_SUPPRESSIONS.size() >= MAX_SUPPRESSIONS) return;
@@ -406,14 +395,14 @@ public final class CrossingTheAbyss extends Skill {
         private static void cleanup() {
             SHIELD_SUPPRESSIONS.entrySet().removeIf(entry -> {
                 var state = entry.getValue();
-                if (isActive(state.attacker) && state.attacker.level() == state.target.level()
+                if (isActive(state.attacker)
                         && !state.target.isRemoved() && state.lease.isActive()) return false;
                 state.lease.close();
                 return true;
             });
             SUPPRESSIONS.entrySet().removeIf(entry -> {
                 var state = entry.getValue();
-                if (isActive(state.attacker) && state.attacker.level() == state.target.level()
+                if (isActive(state.attacker)
                         && !state.target.isRemoved() && state.lease.isActive()) return false;
                 state.lease.close();
                 return true;

@@ -12,6 +12,7 @@ import java.util.List;
 
 /** Independent shield suppression. No shield operation writes or charges health. */
 public final class ShieldSuppressionService {
+    public static final int UNTIL_RELEASED = VitalSuppressionService.UNTIL_RELEASED;
     public static final Identifier ABSORPTION = Identifier.fromNamespaceAndPath("minecraft", "absorption");
     private ShieldSuppressionService() {}
     public interface Scope extends AutoCloseable { @Override void close(); }

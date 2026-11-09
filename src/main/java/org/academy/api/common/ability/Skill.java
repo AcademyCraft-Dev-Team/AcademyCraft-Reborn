@@ -124,7 +124,7 @@ public abstract class Skill {
         displayOrder = builder.displayOrder;
         damageType = builder.damageType;
         damageProfile = builder.damageProfile;
-        iterationTicks = builder.cpCost > 0.0f || builder.maintenanceCost > 0.0f
+        iterationTicks = !builder.longIteration && (builder.cpCost > 0.0f || builder.maintenanceCost > 0.0f)
                 ? Math.min(builder.iterationTicks, MAX_CP_ITERATION_TICKS)
                 : builder.iterationTicks;
         maxStacks = builder.maxStacks;
@@ -818,6 +818,7 @@ public abstract class Skill {
         private int maxSkillLevel = 3;
         // CP iteration points; zero lets the server derive half of the CP cost.
         private int iterationTicks = 0;
+        private boolean longIteration;
         private int maxStacks = 2;
         private float maintenanceCost = 0f;
         private boolean isPassive = false;
@@ -928,6 +929,14 @@ public abstract class Skill {
          */
         public Builder iterationTicks(int iterationTicks) {
             this.iterationTicks = iterationTicks;
+            return this;
+        }
+
+        /** Explicit long-term CP repayment in iteration points, without the ordinary 20-point cap. */
+        public Builder longIterationTicks(int points) {
+            if (points < 1 || points > 72000) throw new IllegalArgumentException("Invalid long iteration points");
+            iterationTicks = points;
+            longIteration = true;
             return this;
         }
 

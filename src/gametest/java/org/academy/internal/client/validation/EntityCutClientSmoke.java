@@ -389,9 +389,14 @@ public final class EntityCutClientSmoke {
                 cast = org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint.Server.tryCast(player, direction);
                 var after = system.getPlayerAvailableCP(player.getUUID());
                 require(after < before, "Zero dimension did not pay CP");
-                require(!org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint.Server.tryCast(player, direction),
-                        "Zero dimension cooldown allowed a second cast");
-                require(system.getPlayerAvailableCP(player.getUUID()) == after, "Cooldown rejection charged CP");
+                require(org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint.Server.tryCast(player, direction),
+                        "Zero dimension retained a cast cooldown");
+                require(system.getPlayerAvailableCP(player.getUUID()) < after, "Second cast did not pay its own CP");
+                require(skill.getIterationTicks(player) == 80, "Zero dimension long iteration was capped");
+                require(system.getPlayerData(player.getUUID()).getCpOccupations().stream()
+                        .filter(occupation -> !occupation.isPermanent() && occupation.getSkillId().equals(skill.getKeyString())
+                                && occupation.getIterationTicks() == 80 && occupation.getAmount() > 0).count() == 2,
+                        "Zero dimension failed to reserve both long-term CP costs");
             }
             case "laminar" -> {
                 system.setPlayerCurrMP(player.getUUID(), 1000);

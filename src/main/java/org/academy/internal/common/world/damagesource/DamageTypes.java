@@ -23,18 +23,19 @@ public final class DamageTypes {
     public static final ResourceKey<DamageType> SPACE_DAMAGE = create("spacedamage");
     public static final ResourceKey<DamageType> VEC = create("vec");
     public static final ResourceKey<DamageType> CTA = create("cta");
+    public static final ResourceKey<DamageType> ZERO_DIMENSION_POINT = create("zero_dimension_point");
     public static final ResourceKey<DamageType> MENTAL_DAMAGE = create("mentaldamage");
 
     private static final Set<ResourceKey<DamageType>> ACADEMY_DAMAGE_TYPES = Set.of(
             RAILGUN, AERO_DAMAGE, LAMINAR_CUT, VACUUM_SUFFOCATION, ADIABATIC_COMPRESSION,
-            DM_DAMAGE, ELECTRO_DAMAGE, MELT_DAMAGE, SPACE_DAMAGE, VEC, CTA, MENTAL_DAMAGE
+            DM_DAMAGE, ELECTRO_DAMAGE, MELT_DAMAGE, SPACE_DAMAGE, VEC, CTA, ZERO_DIMENSION_POINT, MENTAL_DAMAGE
     );
     private static final Set<ResourceKey<DamageType>> DIRECT_ACTUALLY_HURT_TYPES = Set.of(
-            MELT_DAMAGE, SPACE_DAMAGE, VEC, CTA, MENTAL_DAMAGE,
+            MELT_DAMAGE, SPACE_DAMAGE, VEC, CTA, ZERO_DIMENSION_POINT, MENTAL_DAMAGE,
             VACUUM_SUFFOCATION, ADIABATIC_COMPRESSION
     );
     private static final Set<ResourceKey<DamageType>> VERIFIED_TRUE_HEALTH_TYPES = Set.of(
-            VEC, CTA
+            VEC, CTA, ZERO_DIMENSION_POINT
     );
 
     private DamageTypes() {
@@ -51,7 +52,7 @@ public final class DamageTypes {
     public static boolean usesResistanceBackdoor(DamageSource source) {
         return org.academy.api.common.damage.TrueHealthDamageSource.matches(source)
                 || source instanceof org.academy.api.common.damage.LawDetonationDamageSource
-                || source != null && (source.is(VEC) || source.is(CTA))
+                || source != null && (source.is(VEC) || source.is(CTA) || source.is(ZERO_DIMENSION_POINT))
                 || AbilityDamageProfiles.uses(source, DamageSettlement.TRUE_HEALTH);
     }
 
