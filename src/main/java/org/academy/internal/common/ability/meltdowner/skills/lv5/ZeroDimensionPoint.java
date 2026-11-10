@@ -58,20 +58,28 @@ public final class ZeroDimensionPoint extends Skill {
     @Override public void initClient() {
         AcademyCraftConfig.registerTypeHandler(getKey(), Client.Config.Action.INSTANCE);
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(getKey());
-        InputSystem.addKeyBinding(Client.KEY, Client.CONFIG.getKeyBinding(Client.KEY,
+        org.academy.internal.client.ability.meltdowner.ZeroDimensionTransferClient.init();
+        InputSystem.addMaintainedKeyBinding(Client.KEY, Client.CONFIG.getKeyBinding(Client.KEY,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_V,
                         InputConstants.PRESS, InputConstants.MOD_ALT | InputConstants.MOD_SHIFT)),
                 ignored -> {
                     if (AbilitySystemClient.canUseSkill(this)) MisakaNetworkClient.send(UsePacket.INSTANCE);
-                });
+                }, ignored -> org.academy.internal.client.ability.meltdowner.ZeroDimensionTransferClient.release(),
+                () -> AbilitySystemClient.canUseSkill(this) && net.minecraft.client.Minecraft.getInstance().gui.screen() == null);
+        InputSystem.addKeyBinding(Client.SETTINGS, Client.CONFIG.getKeyBinding(Client.SETTINGS,
+                InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_M,
+                        InputConstants.PRESS, InputConstants.MOD_ALT | InputConstants.MOD_SHIFT)),
+                ignored -> org.academy.internal.client.ability.meltdowner.ZeroDimensionTransferClient.open());
     }
 
     @Override public void initServer(MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
+        org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferServer.init();
     }
 
     public static final class Client {
         public static final String KEY = SkillNames.ZERO_DIMENSION_POINT + "_use";
+        public static final String SETTINGS = SkillNames.ZERO_DIMENSION_POINT + "_settings";
         public static Config CONFIG = new Config();
 
         public static class Config extends KeyBindingConfig {
@@ -88,7 +96,7 @@ public final class ZeroDimensionPoint extends Skill {
 
         @SubscribePacket public static void handle(UsePacket packet) {
             var player = packet.getPacketListener().getPlayer();
-            tryCast(player, player.getLookAngle());
+            org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferServer.press(player);
         }
 
         /** Direction is admitted server-side, with the caster's eye position as origin. */

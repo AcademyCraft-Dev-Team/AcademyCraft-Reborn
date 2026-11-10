@@ -43,6 +43,10 @@ public final class MeltdownerProgramNodeCatalog implements ProgramNodeLookup {
         put(result, MeltdownerProgramNodeIds.ATOMIC_JET, beamType(
                 AtomicJetConfiguration.CODEC, _ -> atomicJetSchema(),
                 MeltdownerProgramCapabilities.ATOMIC_JET));
+        put(result, MeltdownerProgramNodeIds.ENTITY_TRANSFER, beamType(
+                TransferConfiguration.ENTITY_CODEC, _ -> transferSchema(true), MeltdownerProgramCapabilities.SPATIAL_TRANSFER));
+        put(result, MeltdownerProgramNodeIds.BLOCK_TRANSFER, beamType(
+                TransferConfiguration.CODEC, _ -> transferSchema(false), MeltdownerProgramCapabilities.SPATIAL_TRANSFER));
         types = Map.copyOf(result);
     }
 
@@ -61,6 +65,27 @@ public final class MeltdownerProgramNodeCatalog implements ProgramNodeLookup {
                 List.of(ProgramPortDefinition.output(
                         "entity", ProgramValueTypes.ENTITY_REFERENCE))
         );
+    }
+
+    private static ProgramNodeSchema transferSchema(boolean entity) {
+        var inputs = new ArrayList<ProgramPortDefinition>();
+        inputs.add(ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW));
+        inputs.add(ProgramPortDefinition.requiredInput("source_position", ProgramValueTypes.WORLD_POSITION));
+        inputs.add(ProgramPortDefinition.requiredInput("target_position", ProgramValueTypes.WORLD_POSITION));
+        if (entity) inputs.add(ProgramPortDefinition.optionalInput("entity", ProgramValueTypes.ENTITY_REFERENCE));
+        return new ProgramNodeSchema(inputs, List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)));
+    }
+
+    public record TransferConfiguration(boolean fetch, int width, int height, int depth, int rotation) {
+        public static final Codec<TransferConfiguration> ENTITY_CODEC = Codec.BOOL.optionalFieldOf("fetch", false)
+                .xmap(fetch -> new TransferConfiguration(fetch, 1, 1, 1, 0), TransferConfiguration::fetch).codec();
+        public static final Codec<TransferConfiguration> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.BOOL.optionalFieldOf("fetch", false).forGetter(TransferConfiguration::fetch),
+                Codec.intRange(1, 4).optionalFieldOf("width", 1).forGetter(TransferConfiguration::width),
+                Codec.intRange(1, 4).optionalFieldOf("height", 1).forGetter(TransferConfiguration::height),
+                Codec.intRange(1, 4).optionalFieldOf("depth", 1).forGetter(TransferConfiguration::depth),
+                Codec.intRange(0, 3).optionalFieldOf("rotation", 0).forGetter(TransferConfiguration::rotation)
+        ).apply(instance, TransferConfiguration::new));
     }
 
     private static ProgramNodeSchema electronBeamSchema(BeamConfiguration configuration) {

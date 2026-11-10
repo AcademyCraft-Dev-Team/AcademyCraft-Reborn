@@ -21,6 +21,11 @@ public final class ChunkLeapTickets {
             "chunk_leap_view",
             () -> new TicketType(TicketType.NO_TIMEOUT, TicketType.FLAG_LOADING));
 
+    /** Makes endpoint entity data accessible during a bounded operation without persisting forced chunks. */
+    public static final DeferredHolder<TicketType, TicketType> SPATIAL_TRANSFER = TICKET_TYPES.register(
+            "spatial_transfer", () -> new TicketType(TicketType.NO_TIMEOUT,
+                    TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION | TicketType.FLAG_KEEP_DIMENSION_ACTIVE));
+
     private ChunkLeapTickets() {
     }
 }

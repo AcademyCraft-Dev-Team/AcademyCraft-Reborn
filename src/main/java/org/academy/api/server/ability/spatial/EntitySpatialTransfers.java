@@ -15,8 +15,9 @@ import java.util.function.Predicate;
 /**
  * Server-authoritative, single-entity coordinate transfer. SEND and FETCH differ only in their
  * addresses. Callers own skill admission and resource charging; a request grants neither.
- * This initial adapter accepts loaded, ordinary vanilla mobs without riders or a leash. Players,
- * bosses, mod entities and physical structures require their own transfer adapters.
+ * The predicate overload preserves the original ordinary-vanilla-mob policy. Explicit Admission
+ * enables mod mobs, players, cooperation and self-targeting. Riders, leashed mobs, the vanilla
+ * dragon and wither remain unsupported. Physical structures use their dedicated transfer API.
  */
 public final class EntitySpatialTransfers {
     private EntitySpatialTransfers() {}
@@ -44,6 +45,15 @@ public final class EntitySpatialTransfers {
         DENIED, BLOCKED, BUDGET_EXCEEDED, REJECTED, RECOVERY_REQUIRED
     }
 
+    /** Trusted server policy. Cooperation exempts bilateral PVP admission while retaining movement defenses. */
+    public record Admission(Predicate<Entity> targets, boolean players, boolean modEntities,
+                            boolean self, boolean allies, boolean cooperative) {
+        public Admission { Objects.requireNonNull(targets); }
+        public Admission(Predicate<Entity> targets, boolean players, boolean modEntities, boolean self, boolean allies) {
+            this(targets, players, modEntities, self, allies, false);
+        }
+    }
+
     /**
      * entity is the current authoritative instance on success or a verified restored source on
      * rejection. RECOVERY_REQUIRED retains the original reference for diagnostics; callers must
@@ -61,6 +71,10 @@ public final class EntitySpatialTransfers {
      */
     public static Result transfer(LivingEntity caster, Target target, Address destination,
                                   Predicate<Entity> admittedTarget) {
-        return SingleEntityTransfer.transfer(caster, target, destination, admittedTarget);
+        return transfer(caster, target, destination, new Admission(admittedTarget, false, false, false, false));
+    }
+
+    public static Result transfer(LivingEntity caster, Target target, Address destination, Admission admission) {
+        return SingleEntityTransfer.transfer(caster, target, destination, admission);
     }
 }

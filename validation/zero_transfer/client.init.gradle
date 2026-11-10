@@ -1,0 +1,16 @@
+allprojects {
+    afterEvaluate {
+        def directory = rootProject.file('run/entity-cut-smoke-20261108').canonicalFile
+        if (!directory.toPath().startsWith(rootProject.file('run').canonicalFile.toPath())
+                || !new File(directory, 'saves/test/level.dat').isFile()) {
+            throw new GradleException('Migration validation requires an isolated saves/test world')
+        }
+        neoForge.runs.named('clientDev') {
+            gameDirectory.set(directory)
+            systemProperty 'academy.zeroTransferSmoke', 'true'
+            systemProperty 'academy.zeroTransferSmoke.dark', System.getProperty('academy.zeroTransferSmoke.dark', 'false')
+            systemProperty 'academy.entityCutSmoke', 'false'
+            programArguments.addAll('--width', '1280', '--height', '720', '--quickPlaySingleplayer', 'test')
+        }
+    }
+}

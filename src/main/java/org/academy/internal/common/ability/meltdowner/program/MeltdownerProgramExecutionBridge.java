@@ -173,6 +173,14 @@ public final class MeltdownerProgramExecutionBridge {
                             configuration.destroyBlocks()));
                     return ProgramNodeStep.next("flow");
                 });
+        for (var id : List.of(MeltdownerProgramNodeIds.ENTITY_TRANSFER, MeltdownerProgramNodeIds.BLOCK_TRANSFER)) {
+            put(result, id, (ProgramVmContext context, MeltdownerProgramNodeCatalog.TransferConfiguration configuration,
+                            ProgramInputView inputs) -> ProgramSpatialTransferExecutors.run(context, active ->
+                    runtime(context).prepareTransfer(id.equals(MeltdownerProgramNodeIds.BLOCK_TRANSFER),
+                            (ProgramWorldPosition) inputs.requireCompatible("source_position", ProgramValueTypes.WORLD_POSITION).value(),
+                            (ProgramWorldPosition) inputs.requireCompatible("target_position", ProgramValueTypes.WORLD_POSITION).value(),
+                            inputs.first("entity").map(ProgramValue::value).orElse(null), configuration, active)));
+        }
         return Map.copyOf(result);
     }
 

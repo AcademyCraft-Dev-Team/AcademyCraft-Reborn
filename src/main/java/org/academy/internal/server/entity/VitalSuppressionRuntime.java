@@ -17,7 +17,6 @@ import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.api.server.damage.HealthLossGuards;
 
-import java.lang.ref.WeakReference;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -78,7 +77,7 @@ public final class VitalSuppressionRuntime {
                         subject.getUUID());
             }
         }
-        return new Lease(new WeakReference<>(subject), source, token, state);
+        return new Lease(SuppressionSubject.of(state, subject), source, token, state);
     }
 
     private static boolean reconciled(LivingEntity subject, float health) {
@@ -188,6 +187,18 @@ public final class VitalSuppressionRuntime {
         synchronized (STATES) { return STATES.get(subject); }
     }
 
+    static VitalSuppressionState captureTransfer(LivingEntity subject) { return state(subject); }
+
+    static void bindTransfer(LivingEntity previous, LivingEntity replacement, VitalSuppressionState state, long delta) {
+        if (state == null) return;
+        synchronized (STATES) {
+            STATES.remove(previous, state);
+            state.rebaseClock(delta);
+            SuppressionSubject.rebind(state, replacement);
+            STATES.put(replacement, state);
+        }
+    }
+
     private static long now(LivingEntity subject) { return subject.level().getGameTime(); }
 
     private static void requireServer(LivingEntity subject) {
@@ -206,7 +217,7 @@ public final class VitalSuppressionRuntime {
     @SubscribeEvent
     public static void leave(EntityLeaveLevelEvent event) {
         if (event.getEntity() instanceof LivingEntity living) {
-            clear(living);
+            if (!EntityVitalTransferRuntime.retainLeaving(living)) clear(living);
         }
     }
 
@@ -217,7 +228,7 @@ public final class VitalSuppressionRuntime {
         clear(event.getEntity());
     }
 
-    private static void clear(LivingEntity subject) {
+    static void clear(LivingEntity subject) {
         synchronized (STATES) { STATES.remove(subject); }
     }
 
@@ -238,24 +249,25 @@ public final class VitalSuppressionRuntime {
 
     private static final class Submission { float health = Float.POSITIVE_INFINITY; }
 
-    private record Lease(WeakReference<LivingEntity> subject, Identifier source, long token,
+    private record Lease(SuppressionSubject owner, Identifier source, long token,
                          VitalSuppressionState state) implements VitalSuppressionLease {
+        @Override public LivingEntity subject() { return (LivingEntity) owner.get(); }
         @Override public boolean isActive() {
-            var entity = subject.get();
+            var entity = subject();
             return entity != null && VitalSuppressionRuntime.state(entity) == state
                     && state.active(source, token, now(entity));
         }
 
         @Override public boolean refresh(int durationTicks) {
             requireDuration(durationTicks);
-            var entity = subject.get();
+            var entity = subject();
             if (entity == null || VitalSuppressionRuntime.state(entity) != state) return false;
             requireServer(entity);
             return state.refresh(source, token, now(entity), durationTicks);
         }
 
         @Override public void close() {
-            var entity = subject.get();
+            var entity = subject();
             if (entity == null) return;
             requireServer(entity);
             state.release(source, token);

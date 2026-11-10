@@ -1,0 +1,88 @@
+package org.academy.internal.common.ability.program;
+
+import net.minecraft.resources.Identifier;
+import org.academy.api.server.ability.spatial.SpatialTransferOperations;
+import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramCapabilities;
+import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeCatalog;
+import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds;
+import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
+import org.junit.jupiter.api.Test;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class ProgramSpatialTransferExecutorsTest {
+    @Test void nodesHaveExplicitCapabilityAndStablePorts() {
+        var definition = AbilityProgramDefinitions.require(MeltdownerProgramNodeCatalog.MELTDOWNER);
+        for (var id : List.of(MeltdownerProgramNodeIds.ENTITY_TRANSFER, MeltdownerProgramNodeIds.BLOCK_TRANSFER)) {
+            var entry = definition.editorCatalog().entry(id);
+            assertNotNull(entry);
+            assertEquals(Set.of(MeltdownerProgramCapabilities.SPATIAL_TRANSFER), entry.type().scope().requiredCapabilities());
+            assertNotNull(definition.executors().find(id));
+            var schema = entry.defaultSchema();
+            assertTrue(schema.input("source_position").orElseThrow().required());
+            assertTrue(schema.input("target_position").orElseThrow().required());
+            assertEquals(id.equals(MeltdownerProgramNodeIds.ENTITY_TRANSFER), schema.input("entity").isPresent());
+            assertTrue(entry.visible());
+        }
+    }
+
+    @Test void retryPreparesOnlyOnceAndAbortCancelsThePendingHandle() {
+        var transaction = ProgramActionTransaction.sequential();
+        var context = context(transaction);
+        var handle = new Handle();
+        var prepares = new AtomicInteger();
+        java.util.function.Function<java.util.function.BooleanSupplier, SpatialTransferOperations.Handle> prepare = active -> {
+            assertTrue(active.getAsBoolean());
+            prepares.incrementAndGet();
+            return handle;
+        };
+        ProgramSpatialTransferExecutors.run(context, prepare);
+        ProgramSpatialTransferExecutors.run(context, prepare);
+        assertEquals(1, prepares.get());
+        assertEquals(0, handle.commits);
+        assertTrue(transaction.abort().successful());
+        assertEquals(1, handle.cancels);
+    }
+
+    @Test void readyCommitsOnceAndAmbiguityCancels() {
+        var transaction = ProgramActionTransaction.sequential();
+        var context = context(transaction);
+        var handle = new Handle();
+        ProgramSpatialTransferExecutors.run(context, _ -> handle);
+        handle.status = SpatialTransferOperations.Status.READY;
+        ProgramSpatialTransferExecutors.run(context, _ -> fail("Prepared a second handle"));
+        assertEquals(1, handle.commits);
+        assertTrue(transaction.commit().successful());
+        transaction.release();
+        var ambiguous = new Handle();
+        ambiguous.status = SpatialTransferOperations.Status.SELECTING;
+        assertThrows(IllegalStateException.class, () -> ProgramSpatialTransferExecutors.run(context(ProgramActionTransaction.sequential()), _ -> ambiguous));
+        assertEquals(1, ambiguous.cancels);
+    }
+
+    private static ProgramVmContext context(ProgramActionTransaction transaction) {
+        var context = new ProgramVmContext(10, new HashMap<>(), new HashMap<>(), new ProgramExecutionFrame(transaction, null));
+        context.enterNode(1, Identifier.parse("academy:program/meltdowner/action/entity_transfer"));
+        return context;
+    }
+
+    private static final class Handle implements SpatialTransferOperations.Handle {
+        final UUID id = UUID.randomUUID();
+        SpatialTransferOperations.Status status = SpatialTransferOperations.Status.CHARGING;
+        int commits, cancels;
+        public UUID id() { return id; }
+        public SpatialTransferOperations.Status status() { return status; }
+        public String detail() { return "test"; }
+        public SpatialTransferOperations.Preview preview() { return null; }
+        public int remainingTicks() { return 1; }
+        public boolean select(UUID target) { return false; }
+        public boolean commit() { commits++; status = SpatialTransferOperations.Status.TRANSFERRED; return true; }
+        public void cancel() { cancels++; }
+    }
+}

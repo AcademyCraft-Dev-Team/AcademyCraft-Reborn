@@ -21,7 +21,6 @@ import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
 import org.academy.mixin.common.LivingAbsorptionAccessor;
 import org.academy.mixin.common.PlayerAbsorptionAccessor;
 
-import java.lang.ref.WeakReference;
 import java.util.*;
 import java.util.function.DoubleConsumer;
 import java.util.function.Supplier;
@@ -143,7 +142,7 @@ public final class ShieldSuppressionRuntime {
             recordCommitted(subject, poolId, written);
             if (requirePhysicalWrite && (!valid(written) || written > ceiling + .001f)) state.release(source, token);
             ceiling(adapter, subject, state.ceiling(now(subject)));
-            return new Lease(new WeakReference<>(subject), source, token, poolId, state);
+            return new Lease(SuppressionSubject.of(state, subject), source, token, poolId, state);
         });
     }
 
@@ -342,6 +341,27 @@ public final class ShieldSuppressionRuntime {
     private static VitalSuppressionState state(Entity subject, Identifier pool) {
         synchronized (STATES) { var states = STATES.get(subject); return states == null ? null : states.get(pool); }
     }
+    static Map<Identifier, VitalSuppressionState> captureTransfer(Entity subject) {
+        synchronized (STATES) {
+            var states = STATES.get(subject);
+            return states == null ? Map.of() : Map.copyOf(states);
+        }
+    }
+    static void bindTransfer(Entity previous, Entity replacement, Map<Identifier, VitalSuppressionState> states, long delta) {
+        if (states.isEmpty()) return;
+        synchronized (STATES) {
+            STATES.remove(previous);
+            for (var state : states.values()) {
+                state.rebaseClock(delta);
+                SuppressionSubject.rebind(state, replacement);
+            }
+            STATES.put(replacement, new HashMap<>(states));
+        }
+        for (var entry : states.entrySet()) {
+            var adapter = pool(entry.getKey());
+            if (supports(adapter, replacement)) ceiling(adapter, replacement, entry.getValue().ceiling(now(replacement)));
+        }
+    }
     private static boolean valid(float amount) { return Float.isFinite(amount) && amount >= 0; }
     private static long now(Entity subject) { return subject.level().getGameTime(); }
     private static void requireDuration(int duration) {
@@ -355,7 +375,7 @@ public final class ShieldSuppressionRuntime {
     }
 
     @SubscribeEvent public static void leave(EntityLeaveLevelEvent event) {
-        clear(event.getEntity());
+        if (!EntityVitalTransferRuntime.retainLeaving(event.getEntity())) clear(event.getEntity());
     }
     @SubscribeEvent public static void clonePlayer(net.neoforged.neoforge.event.entity.player.PlayerEvent.Clone event) {
         if (!event.isWasDeath()) return;
@@ -368,7 +388,7 @@ public final class ShieldSuppressionRuntime {
                 .filter(entity -> entity.level().getServer() == event.getServer()).toList(); }
         subjects.forEach(ShieldSuppressionRuntime::clear);
     }
-    private static void clear(Entity subject) {
+    static void clear(Entity subject) {
         Map<Identifier, VitalSuppressionState> states;
         synchronized (STATES) { states = STATES.remove(subject); }
         if (states != null) for (var id : states.keySet()) {
@@ -433,22 +453,23 @@ public final class ShieldSuppressionRuntime {
         }
     }
 
-    private record Lease(WeakReference<Entity> subject, Identifier source, long token, Identifier poolId,
+    private record Lease(SuppressionSubject owner, Identifier source, long token, Identifier poolId,
                          VitalSuppressionState state) implements ShieldSuppressionLease {
+        @Override public Entity subject() { return owner.get(); }
         public boolean isActive() {
-            var entity = subject.get();
+            var entity = subject();
             return entity != null && enabled(pool(poolId)) && ShieldSuppressionRuntime.state(entity, poolId) == state
                     && state.active(source, token, now(entity));
         }
         public boolean refresh(int durationTicks) {
             requireDuration(durationTicks);
-            var entity = subject.get();
+            var entity = subject();
             if (entity == null || !enabled(pool(poolId)) || ShieldSuppressionRuntime.state(entity, poolId) != state) return false;
             requireServer(entity);
             return state.refresh(source, token, now(entity), durationTicks);
         }
         public void close() {
-            var entity = subject.get();
+            var entity = subject();
             if (entity == null || ShieldSuppressionRuntime.state(entity, poolId) != state) return;
             requireServer(entity);
             state.release(source, token);

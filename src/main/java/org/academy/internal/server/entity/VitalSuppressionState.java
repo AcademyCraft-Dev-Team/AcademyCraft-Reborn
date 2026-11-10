@@ -10,6 +10,12 @@ final class VitalSuppressionState {
     private final Map<Identifier, Contribution> sources = new HashMap<>();
     private long generation;
 
+    synchronized void rebaseClock(long delta) {
+        for (var contribution : sources.values()) {
+            if (contribution.expires != Long.MAX_VALUE) contribution.expires = Math.addExact(contribution.expires, delta);
+        }
+    }
+
     synchronized long acquire(Identifier source, float health, long now, int durationTicks) {
         float bounded = Math.min(health, ceiling(now));
         var existing = sources.get(source);

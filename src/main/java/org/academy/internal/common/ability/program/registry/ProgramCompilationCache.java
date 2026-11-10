@@ -107,6 +107,7 @@ final class ProgramCompilationCache {
             MeltdownerProgramNodeCatalog.MiningBeamConfiguration.class,
             MeltdownerProgramNodeCatalog.ElectronFanConfiguration.class,
             MeltdownerProgramNodeCatalog.AtomicJetConfiguration.class,
+            MeltdownerProgramNodeCatalog.TransferConfiguration.class,
             DarkmatterProgramNodeCatalog.PowerConfiguration.class,
             DarkmatterProgramNodeCatalog.FieldConfiguration.class,
             TeleportProgramNodeCatalog.PowerConfiguration.class,

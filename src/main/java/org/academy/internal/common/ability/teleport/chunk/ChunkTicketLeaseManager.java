@@ -3,6 +3,7 @@ package org.academy.internal.common.ability.teleport.chunk;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ChunkResult;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -53,7 +54,10 @@ public final class ChunkTicketLeaseManager {
     private static final Map<ChunkKey, Integer> REFS = new HashMap<>();
 
     /** A set of chunks kept loaded until the owning id is released or {@link #releaseAll()} runs. */
-    public record Lease(ServerLevel level, List<ChunkPos> chunks, int radius) {
+    public record Lease(ServerLevel level, List<ChunkPos> chunks, int radius, TicketType ticketType) {
+        public Lease(ServerLevel level, List<ChunkPos> chunks, int radius) {
+            this(level, chunks, radius, ChunkLeapTickets.MAP_VIEW.get());
+        }
     }
 
     /** A view lease: the desired rectangle and the chunks this owner actually holds tickets for. */
@@ -68,7 +72,7 @@ public final class ChunkTicketLeaseManager {
         }
     }
 
-    private record ChunkKey(Level level, long chunk, int radius) {
+    private record ChunkKey(Level level, long chunk, int radius, TicketType ticketType) {
     }
 
     private ChunkTicketLeaseManager() {
@@ -86,6 +90,14 @@ public final class ChunkTicketLeaseManager {
      * @param radius extra ticket radius, so neighbours provide light and collision context
      */
     public static synchronized Lease acquire(ServerLevel level, String owner, ChunkLeapRegion region, int radius) {
+        return acquire(level, owner, region, radius, ChunkLeapTickets.MAP_VIEW.get());
+    }
+
+    public static synchronized Lease acquireSpatial(ServerLevel level, String owner, ChunkLeapRegion region) {
+        return acquire(level, owner, region, 0, ChunkLeapTickets.SPATIAL_TRANSFER.get());
+    }
+
+    private static Lease acquire(ServerLevel level, String owner, ChunkLeapRegion region, int radius, TicketType type) {
         if (level == null || owner == null || owner.isBlank() || region == null) return null;
         release(owner);
         var chunks = new ArrayList<ChunkPos>();
@@ -97,9 +109,9 @@ public final class ChunkTicketLeaseManager {
         }
         var safeRadius = Math.max(0, Math.min(2, radius));
         for (var pos : chunks) {
-            acquireTicket(level, pos, safeRadius);
+            acquireTicket(level, pos, safeRadius, type);
         }
-        var lease = new Lease(level, List.copyOf(chunks), safeRadius);
+        var lease = new Lease(level, List.copyOf(chunks), safeRadius, type);
         LEASES.put(owner, lease);
         return lease;
     }
@@ -110,9 +122,22 @@ public final class ChunkTicketLeaseManager {
      * Never blocks the server thread.
      */
     public static CompletableFuture<Void> acquireAndLoad(ServerLevel level, String owner, ChunkLeapRegion region) {
-        var lease = acquire(level, owner, region, 1);
+        return acquireAndLoad(level, owner, region, 1);
+    }
+
+    /** Allows bounded endpoint operations to request exactly their resident chunk footprint. */
+    public static CompletableFuture<Void> acquireAndLoad(ServerLevel level, String owner, ChunkLeapRegion region, int radius) {
+        return load(owner, acquire(level, owner, region, radius));
+    }
+
+    public static CompletableFuture<Void> acquireSpatialAndLoad(ServerLevel level, String owner, ChunkLeapRegion region) {
+        return load(owner, acquireSpatial(level, owner, region));
+    }
+
+    private static CompletableFuture<Void> load(String owner, Lease lease) {
         if (lease == null) return CompletableFuture.failedFuture(
                 new IllegalArgumentException("Invalid chunk preload lease"));
+        var level = lease.level;
         var futures = new CompletableFuture<?>[lease.chunks.size()];
         CompletableFuture<Void> loading;
         try {
@@ -120,7 +145,7 @@ public final class ChunkTicketLeaseManager {
                 // Await the same radius ticket acquired above. Using radius zero here creates a second,
                 // untracked NO_TIMEOUT ticket which release(owner) can never remove.
                 futures[i] = level.getChunkSource()
-                        .addTicketAndLoadWithRadius(ChunkLeapTickets.MAP_VIEW.get(), lease.chunks.get(i), lease.radius);
+                        .addTicketAndLoadWithRadius(lease.ticketType, lease.chunks.get(i), lease.radius);
             }
             loading = awaitLoads(futures);
         } catch (RuntimeException exception) {
@@ -164,7 +189,7 @@ public final class ChunkTicketLeaseManager {
         var lease = LEASES.remove(owner);
         if (lease == null) return;
         for (var pos : lease.chunks) {
-            releaseTicket(lease.level, pos, lease.radius);
+            releaseTicket(lease.level, pos, lease.radius, lease.ticketType);
         }
     }
 
@@ -256,10 +281,14 @@ public final class ChunkTicketLeaseManager {
     // ---------------------------------------------------------------- shared bookkeeping
 
     private static void acquireTicket(ServerLevel level, ChunkPos pos, int radius) {
-        var key = new ChunkKey(level, pos.pack(), radius);
+        acquireTicket(level, pos, radius, ChunkLeapTickets.MAP_VIEW.get());
+    }
+
+    private static void acquireTicket(ServerLevel level, ChunkPos pos, int radius, TicketType type) {
+        var key = new ChunkKey(level, pos.pack(), radius, type);
         var count = REFS.get(key);
         if (count == null) {
-            level.getChunkSource().addTicketWithRadius(ChunkLeapTickets.MAP_VIEW.get(), pos, radius);
+            level.getChunkSource().addTicketWithRadius(type, pos, radius);
             REFS.put(key, 1);
         } else {
             REFS.put(key, count + 1);
@@ -267,7 +296,11 @@ public final class ChunkTicketLeaseManager {
     }
 
     private static void releaseTicket(ServerLevel level, ChunkPos pos, int radius) {
-        var key = new ChunkKey(level, pos.pack(), radius);
+        releaseTicket(level, pos, radius, ChunkLeapTickets.MAP_VIEW.get());
+    }
+
+    private static void releaseTicket(ServerLevel level, ChunkPos pos, int radius, TicketType type) {
+        var key = new ChunkKey(level, pos.pack(), radius, type);
         var count = REFS.get(key);
         if (count == null) return;
         if (count > 1) {
@@ -275,7 +308,7 @@ public final class ChunkTicketLeaseManager {
             return;
         }
         REFS.remove(key);
-        level.getChunkSource().removeTicketWithRadius(ChunkLeapTickets.MAP_VIEW.get(), pos, radius);
+        level.getChunkSource().removeTicketWithRadius(type, pos, radius);
     }
 
     public static synchronized void releaseAll() {

@@ -1155,6 +1155,12 @@ public final class AbilitySystemServer {
         return getSystem(player).playerCPManager.resourceAccount(player, skill);
     }
 
+    /** Final-cost account for a skill operation with its own explicit long iteration period. */
+    public static AbilityResourceAccount resourceAccount(ServerPlayer player, Skill skill, int iterationPoints) {
+        if (!player.level().getServer().isSameThread()) throw new IllegalStateException("CP account requires server thread");
+        return getSystem(player).playerCPManager.resourceAccount(player, skill, iterationPoints);
+    }
+
     public boolean tryTimedOccupation(ServerPlayer player, float amount, Skill skill) {
         var adjusted = skill.adjustProficiencyCost(
                 player,

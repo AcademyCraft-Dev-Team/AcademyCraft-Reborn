@@ -150,6 +150,13 @@ public final class PacketTypes {
             () -> new PacketType<>(org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint.UsePacket.class,
                     org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint.UsePacket.CODEC));
 
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.Request>> ZERO_DIMENSION_TRANSFER_REQUEST = PACKET_TYPES.register("zero_dimension_transfer_request",
+            () -> new PacketType<>(org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.Request.class,
+                    org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.Request.CODEC));
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.Response>> ZERO_DIMENSION_TRANSFER_RESPONSE = PACKET_TYPES.register("zero_dimension_transfer_response",
+            () -> new PacketType<>(org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.Response.class,
+                    org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.Response.CODEC));
+
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, EntityExecutionStatePacket>> ENTITY_EXECUTION_STATE = PACKET_TYPES.register(
             "entity_execution_state", () -> new PacketType<>(EntityExecutionStatePacket.class, EntityExecutionStatePacket.CODEC));
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, EntityCutEffectPacket>> ENTITY_CUT_EFFECT = PACKET_TYPES.register(

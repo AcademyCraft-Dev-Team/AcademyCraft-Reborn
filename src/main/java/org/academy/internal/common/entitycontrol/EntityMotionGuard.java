@@ -32,6 +32,7 @@ public final class EntityMotionGuard {
     private static final ThreadLocal<IdentityHashMap<Entity, Integer>> INTERNAL_CORRECTIONS =
             new ThreadLocal<>();
     private static final ThreadLocal<ArrayDeque<Entity>> MOTION_SOURCES = new ThreadLocal<>();
+    private static final ThreadLocal<ArrayDeque<CooperativeMotion>> COOPERATIVE_MOTION = new ThreadLocal<>();
     private static final Set<String> GUARDED_ENTRY_METHODS = Set.of(
             "move", "setDeltaMovement", "addDeltaMovement", "lerpMotion",
             "teleport", "teleportTo", "teleportRelative", "teleportSetPosition",
@@ -82,7 +83,7 @@ public final class EntityMotionGuard {
         if (target.level().isClientSide()) return true;
         if (source instanceof ServerPlayer player
                 && target instanceof LivingEntity living
-                && PvpSetting.shouldPrevent(player, living)) return false;
+                && !isCooperativeMotion(source, target) && PvpSetting.shouldPrevent(player, living)) return false;
         var imprisoned = target instanceof LivingEntity living && isImprisoned(living);
         if (imprisoned) return false;
         var protectedPlayer = hasForcedMovementProtection(target);
@@ -98,6 +99,30 @@ public final class EntityMotionGuard {
         settleForcedMovementProtection((ServerPlayer) target);
         return false;
     }
+
+    public interface MotionScope extends AutoCloseable { @Override void close(); }
+
+    /** Trusted callers establish current cooperation. Imprisonment, temporal and movement defenses still apply. */
+    public static MotionScope cooperativeMotion(Entity source, Entity target, boolean cooperative) {
+        if (!cooperative) return () -> {};
+        var motions = COOPERATIVE_MOTION.get();
+        if (motions == null) { motions = new ArrayDeque<>(); COOPERATIVE_MOTION.set(motions); }
+        var motion = new CooperativeMotion(source, target.getUUID());
+        motions.push(motion);
+        var stack = motions;
+        return () -> {
+            if (stack.peek() != motion) throw new IllegalStateException("Cooperative motion scopes must close in order");
+            stack.pop();
+            if (stack.isEmpty()) COOPERATIVE_MOTION.remove();
+        };
+    }
+
+    private static boolean isCooperativeMotion(Entity source, Entity target) {
+        var motions = COOPERATIVE_MOTION.get();
+        return motions != null && motions.stream().anyMatch(motion -> motion.source == source && motion.target.equals(target.getUUID()));
+    }
+
+    private record CooperativeMotion(Entity source, UUID target) {}
 
     public static boolean canManipulateEquipmentFrom(Entity source, LivingEntity target) {
         if (target == null) return false;
@@ -306,7 +331,7 @@ public final class EntityMotionGuard {
         var source = currentMotionSourceEntity();
         if (source instanceof ServerPlayer player
                 && entity instanceof LivingEntity living
-                && PvpSetting.shouldPrevent(player, living)) return true;
+                && !isCooperativeMotion(source, entity) && PvpSetting.shouldPrevent(player, living)) return true;
         var protectedPlayer = hasForcedMovementProtection(entity);
         if (!protectedPlayer) return false;
         var fallbackSelfSource = source == null && isPlayerSelfSourced((ServerPlayer) entity);

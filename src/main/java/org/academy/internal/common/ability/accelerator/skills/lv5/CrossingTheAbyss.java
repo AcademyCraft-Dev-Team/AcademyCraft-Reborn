@@ -296,7 +296,7 @@ public final class CrossingTheAbyss extends Skill {
             var duration = VitalSuppressionService.UNTIL_RELEASED;
             var key = new SuppressionKey(attacker.getUUID(), target.getUUID());
             var existing = SUPPRESSIONS.get(key);
-            if (existing != null && existing.target == target && existing.lease.refresh(duration)) {
+            if (existing != null && existing.target() == target && existing.lease.refresh(duration)) {
                 VitalSuppressionService.recordCommittedHealth(target, committedHealth);
                 return;
             }
@@ -396,14 +396,14 @@ public final class CrossingTheAbyss extends Skill {
             SHIELD_SUPPRESSIONS.entrySet().removeIf(entry -> {
                 var state = entry.getValue();
                 if (isActive(state.attacker)
-                        && !state.target.isRemoved() && state.lease.isActive()) return false;
+                        && retainedTarget(state.target()) && state.lease.isActive()) return false;
                 state.lease.close();
                 return true;
             });
             SUPPRESSIONS.entrySet().removeIf(entry -> {
                 var state = entry.getValue();
                 if (isActive(state.attacker)
-                        && !state.target.isRemoved() && state.lease.isActive()) return false;
+                        && retainedTarget(state.target()) && state.lease.isActive()) return false;
                 state.lease.close();
                 return true;
             });
@@ -414,6 +414,10 @@ public final class CrossingTheAbyss extends Skill {
             SHIELD_SUPPRESSIONS.clear();
             SUPPRESSIONS.values().forEach(state -> state.lease.close());
             SUPPRESSIONS.clear();
+        }
+
+        private static boolean retainedTarget(net.minecraft.world.entity.Entity target) {
+            return !target.isRemoved() || org.academy.internal.server.entity.EntityVitalTransferRuntime.retainedOnUnload(target);
         }
 
         private static void spreadHealingReduction(LivingDeathEvent event) {
@@ -430,10 +434,19 @@ public final class CrossingTheAbyss extends Skill {
         }
 
         private record SuppressionKey(UUID attacker, UUID target) {}
-        private record Suppression(ServerPlayer attacker, LivingEntity target, VitalSuppressionLease lease) {}
+        private record Suppression(ServerPlayer attacker, LivingEntity originalTarget, VitalSuppressionLease lease) {
+            LivingEntity target() {
+                return lease.subject() instanceof LivingEntity current ? current : originalTarget;
+            }
+        }
         private record ShieldKey(UUID attacker, UUID target, Identifier pool) {}
-        private record ShieldSuppression(ServerPlayer attacker, net.minecraft.world.entity.Entity target,
-                                         org.academy.api.server.entity.ShieldSuppressionLease lease) {}
+        private record ShieldSuppression(ServerPlayer attacker, net.minecraft.world.entity.Entity originalTarget,
+                                         org.academy.api.server.entity.ShieldSuppressionLease lease) {
+            net.minecraft.world.entity.Entity target() {
+                var current = lease.subject();
+                return current != null ? current : originalTarget;
+            }
+        }
     }
 
     @EventBusSubscriber(modid = AcademyCraft.MOD_ID)

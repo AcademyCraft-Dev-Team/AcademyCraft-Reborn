@@ -452,6 +452,11 @@ public class PlayerCPManager implements AbilitySubsystem {
 
     /** Final-cost CP account with occupation-specific rollback for synchronous effect submissions. */
     public AbilityResourceAccount resourceAccount(ServerPlayer player, Skill skill) {
+        return resourceAccount(player, skill, Math.max(1, skill.getIterationTicks(player)));
+    }
+
+    public AbilityResourceAccount resourceAccount(ServerPlayer player, Skill skill, int iterationPoints) {
+        if (iterationPoints < 1) throw new IllegalArgumentException("Invalid iteration points");
         var uuid = player.getUUID();
         return new AbilityResourceAccount() {
             @Override public double current() {
@@ -475,7 +480,7 @@ public class PlayerCPManager implements AbilitySubsystem {
                 if (limit != Skill.NO_STACK_LIMIT && countTimedStacks(occupations, skill.getKeyString()) >= limit) return null;
                 var cp = data.getCpData();
                 var occupation = new AbilityData.CpOccupationData((float) amount,
-                        Math.max(1, skill.getIterationTicks(player)), skill.getKeyString(), false);
+                        iterationPoints, skill.getKeyString(), false);
                 occupations.add(occupation);
                 cp.setAvailableCP(cp.getAvailableCP() - occupation.getAmount(), getMaxCP(uuid));
                 data.markDirty();

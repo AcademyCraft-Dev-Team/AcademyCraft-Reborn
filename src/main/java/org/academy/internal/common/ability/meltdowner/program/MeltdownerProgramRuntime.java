@@ -13,6 +13,12 @@ import java.util.Optional;
  * Restricted server-owned environment exposed to Meltdowner programs.
  */
 public interface MeltdownerProgramRuntime extends ProgramTargetResolver {
+    default org.academy.api.server.ability.spatial.SpatialTransferOperations.Handle prepareTransfer(
+            boolean blocks, ProgramWorldPosition source, ProgramWorldPosition destination, @Nullable Object entity,
+            MeltdownerProgramNodeCatalog.TransferConfiguration configuration, java.util.function.BooleanSupplier active) {
+        throw new UnsupportedOperationException("Spatial transfer is unavailable in this runtime");
+    }
+
     Object caster();
 
     Optional<Object> lookTarget();

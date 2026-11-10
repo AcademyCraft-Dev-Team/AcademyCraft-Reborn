@@ -74,6 +74,16 @@ public final class ZeroDimensionTransferValidation {
         target.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
         check(source.noCollision(target, target.getBoundingBox()), "source fixture is occupied");
         check(source.addFreshEntity(target), "source admission failed");
+        var permanent = org.academy.api.server.entity.VitalSuppressionService.acquireCommitted(target,
+                AcademyCraft.academy("transfer_permanent"), -1, 13);
+        var timed = org.academy.api.server.entity.VitalSuppressionService.acquireCommitted(target,
+                AcademyCraft.academy("transfer_timed"), 1200, 13);
+        target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_ABSORPTION).setBaseValue(20);
+        target.setAbsorptionAmount(10);
+        var shield = org.academy.api.server.entity.ShieldSuppressionService.acquireCommitted(target,
+                AcademyCraft.academy("transfer_shield"), -1, 4);
+        check(org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime.install(target, 13),
+                "source true-health offset fixture failed");
         var id = target.getUUID();
         var selection = new Target(id, homeAddress);
         var probe = new Probe(id, destination);
@@ -134,6 +144,12 @@ public final class ZeroDimensionTransferValidation {
                     "SEND must return the replacement destination instance");
             check(!TeleportEntityLookup.owns(source, id) && target.isRemoved(), "SEND must retire the unique source");
             verifyState((Mob) remote, remotePosition);
+            check(permanent.isActive() && timed.isActive() && shield.isActive()
+                            && permanent.subject() == remote && timed.subject() == remote && shield.subject() == remote,
+                    "SEND lost source-owned leases or their replacement subject");
+            ((LivingEntity) remote).heal(20);
+            check(((LivingEntity) remote).getHealth() == 13 && ((LivingEntity) remote).getAbsorptionAmount() == 4,
+                    "SEND admitted healing or lost shield suppression");
             check(probe.completed.size() == 1 && probe.completed.getFirst().entity() == remote
                     && probe.completed.getFirst().destinationLevel() == destination,
                     "completion must describe the actual destination instance");
@@ -147,6 +163,17 @@ public final class ZeroDimensionTransferValidation {
             check(probe.completed.size() == 2 && probe.completed.getLast().entity() == fetched.entity(),
                     "FETCH completion must describe its replacement instance");
             results.put("fetch_uuid_state_and_completion", true);
+            var restored = (LivingEntity) fetched.entity();
+            check(permanent.subject() == restored && shield.subject() == restored,
+                    "FETCH failed to rebind leases a second time");
+            permanent.close();
+            check(timed.isActive(), "Closing one migrated source released another source");
+            timed.close();
+            shield.close();
+            check(!org.academy.api.server.entity.VitalSuppressionService.isSuppressed(restored)
+                            && !org.academy.api.server.entity.ShieldSuppressionService.isSuppressed(restored),
+                    "Migrated source leases cannot be released");
+            results.put("health_shield_leases_survive_transfer_and_release_independently", true);
             check(destinationForcedBefore.equals(Set.copyOf(destination.getForceLoadedChunks()))
                     && sourceForcedBefore.equals(Set.copyOf(source.getForceLoadedChunks())),
                     "temporary chunk leases must be released without changing existing forced chunks");

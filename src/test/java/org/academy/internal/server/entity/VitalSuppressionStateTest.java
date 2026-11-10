@@ -9,6 +9,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class VitalSuppressionStateTest {
     @Test
+    void movingBetweenWorldClocksPreservesRemainingLifetimeAndSourceTokens() {
+        var state = new VitalSuppressionState();
+        long timed = state.acquire(FIRST, 30, 100, 1200);
+        long permanent = state.acquire(SECOND, 20, 100, -1);
+        state.rebaseClock(900);
+        assertTrue(state.active(FIRST, timed, 2199));
+        assertFalse(state.active(FIRST, timed, 2200));
+        assertTrue(state.active(SECOND, permanent, 2200));
+        state.release(SECOND, permanent);
+        assertEquals(Float.POSITIVE_INFINITY, state.ceiling(2200));
+    }
+    @Test
     void permanentAndSixtySecondSourcesExpireIndependently() {
         var state = new VitalSuppressionState();
         long permanent = state.acquire(FIRST, 40, 10, -1);

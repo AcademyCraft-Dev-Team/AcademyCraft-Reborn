@@ -68,6 +68,15 @@ public final class BlockStructureTransferState {
     }
 
     /** Validate the entire batch before replacing anything; unknown ownership stays quarantined. */
+    public boolean canRollback(ServerLevel level) {
+        if (rollbackBlocked || imageVersion != IMAGE_VERSION) return false;
+        try {
+            for (var cell : attempted) if (!canRollback(level, cell)) return false;
+            return true;
+        } catch (RuntimeException failure) { return false; }
+    }
+
+    /** Validate the entire batch before replacing anything; unknown ownership stays quarantined. */
     public boolean rollback(ServerLevel level, int flags) {
         if (rollbackBlocked || imageVersion != IMAGE_VERSION) {
             rollbackBlocked = true;

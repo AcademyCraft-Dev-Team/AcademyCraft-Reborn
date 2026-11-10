@@ -1,6 +1,8 @@
 package org.academy.internal.common.ability.meltdowner.program;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
@@ -16,6 +18,9 @@ import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.api.common.util.LevelUtil;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.Skills;
+import org.academy.api.server.ability.spatial.EntitySpatialTransfers;
+import org.academy.api.server.ability.spatial.SpatialTransferOperations;
+import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferServer;
 import org.academy.internal.common.ability.meltdowner.skills.lv1.SingleHighSpeedElectronBeam;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
 import org.academy.internal.common.ability.program.registry.AbilityProgramSpatialRanges;
@@ -29,6 +34,7 @@ import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.ArrayList;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -68,6 +74,53 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
     @Override
     public Optional<Object> lookTarget() {
         return targets.lookTarget();
+    }
+
+    @Override
+    public SpatialTransferOperations.Handle prepareTransfer(boolean blocks, ProgramWorldPosition source,
+            ProgramWorldPosition destination, @Nullable Object entityReference,
+            MeltdownerProgramNodeCatalog.TransferConfiguration configuration, java.util.function.BooleanSupplier active) {
+        requireCasterReady(Skills.ZERO_DIMENSION_POINT.get());
+        var sourceAddress = address(source);
+        var destinationAddress = address(destination);
+        if (configuration.fetch()) {
+            if (destinationAddress.dimension() != player.level().dimension()
+                    || destinationAddress.position().distanceToSqr(player.position()) > 64) {
+                throw new IllegalArgumentException("Fetch destination must be within eight blocks of the caster");
+            }
+        } else if (sourceAddress.dimension() != player.level().dimension()
+                || sourceAddress.position().distanceToSqr(player.getEyePosition()) > 32 * 32) {
+            throw new IllegalArgumentException("Send source must be within the caster's local range");
+        }
+        var cells = new ArrayList<BlockPos>();
+        if (blocks) {
+            var corner = BlockPos.containing(sourceAddress.position());
+            for (var position : BlockPos.betweenClosed(corner, corner.offset(configuration.width() - 1,
+                    configuration.height() - 1, configuration.depth() - 1))) {
+                if (!configuration.fetch() && Vec3.atCenterOf(position).distanceToSqr(player.getEyePosition()) > 32 * 32) {
+                    throw new IllegalArgumentException("Send block selection exceeds local range");
+                }
+                cells.add(position.immutable());
+            }
+        }
+        java.util.UUID target = null;
+        if (entityReference != null) {
+            if (!(entityReference instanceof Entity entity) || entity.isRemoved()
+                    || entity.level().dimension() != sourceAddress.dimension()
+                    || entity.position().distanceToSqr(sourceAddress.position()) > 4) {
+                throw new IllegalArgumentException("Spatial entity reference does not belong to the selected source");
+            }
+            target = entity.getUUID();
+        }
+        return ZeroDimensionTransferServer.prepareAuthorized(player, new SpatialTransferOperations.Request(
+                blocks ? SpatialTransferOperations.Kind.BLOCKS : SpatialTransferOperations.Kind.ENTITY,
+                sourceAddress, destinationAddress, target, cells, net.minecraft.world.level.block.Rotation.values()[configuration.rotation()],
+                configuration.fetch(), !blocks && !configuration.fetch() && entityReference != player, configuration.fetch()), active, costMultiplier);
+    }
+
+    private static EntitySpatialTransfers.Address address(ProgramWorldPosition position) {
+        return new EntitySpatialTransfers.Address(ResourceKey.create(Registries.DIMENSION, position.dimension()),
+                new Vec3(position.x(), position.y(), position.z()));
     }
 
     @Override
