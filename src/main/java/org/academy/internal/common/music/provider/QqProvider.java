@@ -17,6 +17,7 @@ import java.util.Map;
 public final class QqProvider implements MusicProviderApi {
     public static final String NAME = "qq";
     private static final String MUSICU_URL = "https://u.y.qq.com/cgi-bin/musicu.fcg";
+    private static final String MUSICS_URL = "https://u.y.qq.com/cgi-bin/musics.fcg";
     private static final String DEFAULT_SIP = "http://ws.stream.qqmusic.qq.com/";
     private static final int CODE_NO_PERMISSION = 104009;
 
@@ -37,6 +38,7 @@ public final class QqProvider implements MusicProviderApi {
         headers.put("Accept-Language", "zh-CN,zh;q=0.8,en-US;q=0.3,en;q=0.2");
         headers.put("Content-Type", "application/json;charset=utf-8");
         headers.put("Referer", "https://y.qq.com/");
+        headers.put("Origin", "https://y.qq.com");
         var cookie = credential.qqCookieString();
         if (!cookie.isBlank()) {
             headers.put("Cookie", cookie);
@@ -49,13 +51,20 @@ public final class QqProvider implements MusicProviderApi {
         if (query == null || query.isBlank()) {
             return Collections.emptyList();
         }
+        var request = buildSearchRequest(query);
+        var payload = request.toString();
+        var url = MUSICS_URL + "?sign=" + QqRequestSigner.sign(payload);
+        var root = HttpUtil.postJson(url, payload, headers(credential)).json();
+        return parseSearchResponse(root);
+    }
+
+    static JsonObject buildSearchRequest(String query) {
         var comm = new JsonObject();
         comm.addProperty("ct", "19");
         comm.addProperty("cv", "1859");
         comm.addProperty("uin", "0");
 
         var param = new JsonObject();
-        param.addProperty("grp", 1);
         param.addProperty("num_per_page", 20);
         param.addProperty("page_num", 1);
         param.addProperty("query", query);
@@ -70,14 +79,23 @@ public final class QqProvider implements MusicProviderApi {
         request.add("comm", comm);
         request.add("req", req);
 
-        var root = HttpUtil.postJson(MUSICU_URL, request.toString(), headers(credential)).json();
-        return parseSearchResponse(root);
+        return request;
     }
 
     static List<ProviderSearchResult> parseSearchResponse(JsonObject root) throws IOException {
         var data = requireReqData(root, "req");
-        if (getInt(data, "code", 0) == CODE_NO_PERMISSION) {
+        var dataCode = getInt(data, "code", 0);
+        if (dataCode == CODE_NO_PERMISSION) {
             throw new IOException("QQ 音乐搜索无权限，请重新登录后重试（code=" + CODE_NO_PERMISSION + "）");
+        }
+        if (dataCode != 0) {
+            throw new IOException("QQ 音乐搜索返回错误（code=" + dataCode + "）");
+        }
+        if (data != null && data.has("meta") && data.get("meta").isJsonObject()) {
+            var filterCode = getInt(data.getAsJsonObject("meta"), "is_filter", 0);
+            if (filterCode < 0) {
+                throw new IOException("QQ 音乐搜索请求被过滤（is_filter=" + filterCode + "），请稍后重试或登录后再试");
+            }
         }
         if (data == null
                 || !data.has("body")

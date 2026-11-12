@@ -7,10 +7,29 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProviderSearchResponseTest {
+    @Test
+    void qqDesktopSearchPreservesQueryAndRequiredParameters() {
+        var query = "某科学的超电磁炮 \"only my railgun\" \\";
+        var request = QqProvider.buildSearchRequest(query);
+        var serialized = json(request.toString());
+        var req = serialized.getAsJsonObject("req");
+        var param = req.getAsJsonObject("param");
+
+        assertEquals("music.search.SearchCgiService", req.get("module").getAsString());
+        assertEquals("DoSearchForQQMusicDesktop", req.get("method").getAsString());
+        assertEquals("19", serialized.getAsJsonObject("comm").get("ct").getAsString());
+        assertEquals(query, param.get("query").getAsString());
+        assertEquals(0, param.get("search_type").getAsInt());
+        assertEquals(1, param.get("page_num").getAsInt());
+        assertEquals(20, param.get("num_per_page").getAsInt());
+        assertFalse(param.has("grp"));
+    }
+
     @Test
     void neteaseSearchParsesMetadata() throws IOException {
         var results = NeteaseProvider.parseSearchResponse(json("""
@@ -83,6 +102,25 @@ class ProviderSearchResponseTest {
         assertTrue(QqProvider.parseSearchResponse(json("""
                 {"code":0,"req":{"code":0,"data":{"body":{"song":{"list":[]}}}}}
                 """)).isEmpty());
+    }
+
+    @Test
+    void qqFilteredEmptySearchIsReportedAsFailure() {
+        var failure = assertThrows(IOException.class, () -> QqProvider.parseSearchResponse(json("""
+                {"code":0,"req":{"code":0,"data":{"code":0,"meta":{"is_filter":-2},
+                "body":{"song":{"list":[]}}}}}
+                """)));
+
+        assertTrue(failure.getMessage().contains("is_filter=-2"));
+    }
+
+    @Test
+    void qqSearchDataErrorsKeepUpstreamCode() {
+        var failure = assertThrows(IOException.class, () -> QqProvider.parseSearchResponse(json("""
+                {"code":0,"req":{"code":0,"data":{"code":500,"body":{"song":{"list":[]}}}}}
+                """)));
+
+        assertTrue(failure.getMessage().contains("code=500"));
     }
 
     private static JsonObject json(String value) {

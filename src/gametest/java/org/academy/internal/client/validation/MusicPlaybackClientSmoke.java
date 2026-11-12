@@ -55,6 +55,7 @@ public final class MusicPlaybackClientSmoke {
     private static String previousTimeText;
     private static boolean initialPlayVerified;
     private static boolean searchFailed;
+    private static OnlineMusicManager.SearchEntry qqPlaybackEntry;
     private static int searchTerminalTick = -1;
     private static boolean finished;
     private static volatile Throwable screenshotFailure;
@@ -71,8 +72,8 @@ public final class MusicPlaybackClientSmoke {
             check(directory.getParent() != null && directory.getParent().getFileName().toString().equals("run")
                     && directory.getFileName().toString().startsWith("music-playback-smoke"), "isolated directory required");
             check(++totalTicks < 5000, "music playback smoke timeout");
-            boolean searching = stage == 29 || stage == 31;
-            check(++ticks < (searching ? 1500 : 200), "stage timeout: " + stage
+            boolean loadingOnline = stage == 29 || stage == 31 || stage == 33;
+            check(++ticks < (loadingOnline ? 1500 : 200), "stage timeout: " + stage
                     + "; music status=" + OnlineMusicManager.INSTANCE.getStatus());
             if (screenshotFailure != null) throw new IllegalStateException("screenshot failed", screenshotFailure);
             var backend = MusicPlayerBackend.Companion.getInstance();
@@ -306,6 +307,44 @@ public final class MusicPlaybackClientSmoke {
                 }
                 case 32 -> {
                     if (captures < 8) return;
+                    var results = OnlineMusicManager.INSTANCE.getSearchResults();
+                    for (int index = 0; index < results.size(); index++) {
+                        var entry = results.get(index);
+                        if (entry.getProvider() != OnlineMusicManager.Provider.QQ || entry.getVip()) continue;
+                        qqPlaybackEntry = entry;
+                        var row = requireWidget(content, "result_" + index);
+                        var button = (ButtonWidget) requireWidget(row, "play");
+                        check(button.isAbsoluteEnabled() && button.getOnClickListener() != null,
+                                "QQ search result play action unavailable");
+                        button.getOnClickListener().onClick(button);
+                        break;
+                    }
+                    check(qqPlaybackEntry != null, "QQ search did not return a free track for playback validation");
+                    next();
+                }
+                case 33 -> {
+                    var status = OnlineMusicManager.INSTANCE.getStatus();
+                    check(!status.startsWith("缓存失败") && !status.startsWith("播放失败"),
+                            "QQ online playback failed: " + status);
+                    check(System.nanoTime() - stageStartedNanos < 65_000_000_000L,
+                            "QQ online playback timed out: " + status);
+                    if (!playing(backend, qqPlaybackEntry.getId()) || backend.getCurrentTime() < 1f) return;
+                    check(backend.getCurrentMusicInfo().getProvider().equals("qq"), "unexpected playback provider");
+                    check(backend.getPlaybackController() == PlaybackController.LOCAL,
+                            "QQ search result did not start local playback");
+                    click("return_list");
+                    next();
+                }
+                case 34 -> {
+                    if (ticks < 20) return;
+                    check(playing(backend, qqPlaybackEntry.getId()), "QQ audio stopped after returning to playlist");
+                    assertNormal(qqPlaybackEntry.getTitle(), true);
+                    record("qq_search_result_playback", backend);
+                    capture(client, "qq_online_playback");
+                    next();
+                }
+                case 35 -> {
+                    if (captures < 9) return;
                     write(client, !searchFailed, searchFailed
                             ? new IllegalStateException("Online search failed; see per-provider results") : null);
                     if (searchFailed) {
@@ -529,6 +568,8 @@ public final class MusicPlaybackClientSmoke {
         report.put("online_search_passed", RESULTS.stream()
                 .filter(result -> result.get("case").toString().startsWith("online_search_")
                         && Boolean.TRUE.equals(result.get("passed"))).count() == 2);
+        report.put("qq_online_playback_passed", RESULTS.stream()
+                .anyMatch(result -> result.get("case").equals("qq_search_result_playback")));
         if (failure != null) report.put("failure", failure.toString());
         Files.writeString(client.gameDirectory.toPath().resolve("music-playback-smoke.json"),
                 new GsonBuilder().setPrettyPrinting().create().toJson(report) + "\n");
