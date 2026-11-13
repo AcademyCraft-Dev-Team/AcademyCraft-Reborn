@@ -8,6 +8,22 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PropsPacketsTest {
     @Test
+    void syncRequestPreservesClientSnapshotForDiagnostics() {
+        var request = new PropsPackets.RequestSyncPacket(
+                new PropsPackets.SyncPacket(new double[]{0, 0, 0, 0, 2000}, 15, true));
+        var buffer = Unpooled.buffer();
+        try {
+            PropsPackets.RequestSyncPacket.CODEC.encode(buffer, request);
+            var decoded = PropsPackets.RequestSyncPacket.CODEC.decode(buffer).clientState();
+            assertArrayEquals(new double[]{0, 0, 0, 0, 2000}, decoded.values());
+            assertEquals(15, decoded.lockedMask());
+            assertTrue(decoded.started());
+        } finally {
+            buffer.release();
+        }
+    }
+
+    @Test
     void syncPacketRoundTripsAtomicState() {
         var packet = new PropsPackets.SyncPacket(new double[]{1.0, 2.0, 3.0, 4.0, 5.0}, 0b10101, true);
         var buffer = Unpooled.buffer();

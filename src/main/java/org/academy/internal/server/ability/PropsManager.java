@@ -4,6 +4,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.network.protocol.game.ClientboundUpdateAttributesPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
@@ -55,6 +56,7 @@ public final class PropsManager implements AbilitySubsystem {
     private static final int WITHER_MILESTONE = 1 << 1;
     private static final int ENDER_DRAGON_MILESTONE = 1 << 2;
     private static final int SYNC_INTERVAL_TICKS = 10;
+    private static final int FULL_SYNC_INTERVAL_TICKS = 600;
     private long lastCureCleanupTick = Long.MIN_VALUE;
 
     private final PlayerDataManager playerDataManager;
@@ -65,6 +67,8 @@ public final class PropsManager implements AbilitySubsystem {
     private final Map<UUID, CureAttribution> curingPlayers = new HashMap<>();
     private final Set<UUID> dirtySync = new HashSet<>();
     private final Map<UUID, Long> lastSyncTick = new HashMap<>();
+    private final Map<UUID, Long> lastFullSyncTick = new HashMap<>();
+    private final Map<UUID, Long> lastRequestedSyncTick = new HashMap<>();
 
     public PropsManager(PlayerDataManager playerDataManager, SyncManager syncManager) {
         this.playerDataManager = playerDataManager;
@@ -88,10 +92,14 @@ public final class PropsManager implements AbilitySubsystem {
         } else if (data.repair()) {
             storedPlayer.markDirty();
         }
+        AcademyCraft.LOGGER.info("PROPS login state: name={} uuid={} version={} started={} values={}",
+                player.getGameProfile().name(), player.getUUID(), data.getVersion(),
+                data.isStarted(), Arrays.toString(data.copyValues()));
 
         mirrorAttributes(player, storedPlayer);
         activity.put(player.getUUID(), ActivitySnapshot.capture(player));
         lastSyncTick.put(player.getUUID(), player.level().getGameTime());
+        lastFullSyncTick.put(player.getUUID(), player.level().getGameTime());
         syncManager.schedulePlayerSync(player.getUUID(), SyncTypes.PROPS_DATA);
     }
 
@@ -102,6 +110,8 @@ public final class PropsManager implements AbilitySubsystem {
         foodBeforeConsumption.remove(player.getUUID());
         dirtySync.remove(player.getUUID());
         lastSyncTick.remove(player.getUUID());
+        lastFullSyncTick.remove(player.getUUID());
+        lastRequestedSyncTick.remove(player.getUUID());
     }
 
     @Override
@@ -122,9 +132,14 @@ public final class PropsManager implements AbilitySubsystem {
             curingPlayers.entrySet().removeIf(entry -> entry.getValue().expiresAt < gameTime);
         }
 
-        var lastSync = lastSyncTick.getOrDefault(player.getUUID(), Long.MIN_VALUE);
-        if (dirtySync.contains(player.getUUID()) && gameTime - lastSync >= SYNC_INTERVAL_TICKS) {
+        var lastSync = lastSyncTick.computeIfAbsent(player.getUUID(), _ -> gameTime);
+        var lastFullSync = lastFullSyncTick.computeIfAbsent(player.getUUID(), _ -> gameTime);
+        boolean fullSync = gameTime < lastFullSync || gameTime - lastFullSync >= FULL_SYNC_INTERVAL_TICKS;
+        if (fullSync
+                || dirtySync.contains(player.getUUID())
+                && (gameTime < lastSync || gameTime - lastSync >= SYNC_INTERVAL_TICKS)) {
             syncNow(player);
+            if (fullSync) syncAttributes(player);
         }
     }
 
@@ -136,13 +151,48 @@ public final class PropsManager implements AbilitySubsystem {
         MisakaNetworkServer.send(player, new PropsPackets.SyncPacket(
                 data.copyValues(), data.getLockedMask(), data.isStarted()
         ));
+        lastSyncTick.put(player.getUUID(), player.level().getGameTime());
+    }
+
+    /** Client values are diagnostic input only; persistent state always comes from the server. */
+    public void requestSync(ServerPlayer player, PropsPackets.SyncPacket clientState) {
+        long now = player.level().getServer().getTickCount();
+        var previous = lastRequestedSyncTick.get(player.getUUID());
+        if (previous != null && now >= previous && now - previous < 40) return;
+        lastRequestedSyncTick.put(player.getUUID(), now);
+        var storedPlayer = playerDataManager.getData(player.getUUID());
+        if (storedPlayer == null) {
+            AcademyCraft.LOGGER.warn("PROPS sync requested without player data: name={} uuid={}",
+                    player.getGameProfile().name(), player.getUUID());
+            return;
+        }
+        var data = storedPlayer.getPropsData();
+        var cachedTotal = Arrays.stream(clientState.values()).sum();
+        if (data.isStarted() != clientState.started()
+                || (data.total() == 0.0) != (cachedTotal == 0.0)) {
+            AcademyCraft.LOGGER.warn("PROPS state mismatch: name={} uuid={} version={} "
+                            + "serverStarted={} serverValues={} clientStarted={} clientValues={}",
+                    player.getGameProfile().name(), player.getUUID(), data.getVersion(),
+                    data.isStarted(), Arrays.toString(data.copyValues()),
+                    clientState.started(), Arrays.toString(clientState.values()));
+        }
+        syncNow(player);
+        syncAttributes(player);
+    }
+
+    private void syncAttributes(ServerPlayer player) {
+        PlayerAttributeRuntime.syncPlayer(player);
+        player.connection.send(new ClientboundUpdateAttributesPacket(
+                player.getId(), player.getAttributes().getSyncableAttributes()));
+        lastFullSyncTick.put(player.getUUID(), player.level().getGameTime());
     }
 
     public void start(ServerPlayer player) {
         var storedPlayer = playerDataManager.getData(player.getUUID());
-        if (storedPlayer == null || !storedPlayer.getPropsData().start()) return;
-        storedPlayer.markDirty();
+        if (storedPlayer == null) return;
+        if (storedPlayer.getPropsData().start()) storedPlayer.markDirty();
         syncNow(player);
+        syncAttributes(player);
     }
 
     public double award(ServerPlayer player, AbilityFactor factor, double rawAmount, boolean bypassCoefficient) {
@@ -173,6 +223,8 @@ public final class PropsManager implements AbilitySubsystem {
         if (storedPlayer == null) return false;
 
         var uuid = player.getUUID();
+        AcademyCraft.LOGGER.info("PROPS reset: name={} uuid={} previousValues={}",
+                player.getGameProfile().name(), uuid, Arrays.toString(storedPlayer.getPropsData().copyValues()));
         storedPlayer.getPropsData().reset();
         storedPlayer.markDirty();
 

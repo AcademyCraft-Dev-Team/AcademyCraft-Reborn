@@ -666,6 +666,7 @@ public final class AbilitySystemServer {
         DEVELOP_DATA_MAP.values().forEach(DevelopData::abort);
         DEVELOP_DATA_MAP.clear();
         NeoForge.EVENT_BUS.unregister(playerCPManager);
+        NeoForge.EVENT_BUS.unregister(propsManager);
         NeoForge.EVENT_BUS.unregister(this);
         activeContexts.values().stream()
                 .flatMap(Set::stream)

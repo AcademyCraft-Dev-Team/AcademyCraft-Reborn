@@ -19,7 +19,10 @@ import org.misaka.MisakaNetworkClient
 import java.util.*
 
 object PropsApp : App {
-    override fun createContext(): WidgetContext = Context()
+    override fun createContext(): WidgetContext {
+        PropsClientState.requestSync()
+        return Context()
+    }
 
     override fun name(): String = tr("app.academy.props.name")
 

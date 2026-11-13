@@ -36,6 +36,32 @@ public final class PropsPackets {
             var player = packet.getPacketListener().getPlayer();
             AbilitySystemServer.getSystem(player).getPropsManager().start(player);
         }
+
+        @SubscribePacket
+        public static void requestSync(RequestSyncPacket packet) {
+            var player = packet.getPacketListener().getPlayer();
+            AbilitySystemServer.getSystem(player).getPropsManager().requestSync(player, packet.clientState());
+        }
+    }
+
+    @PacketTarget(ThreadType.SERVER)
+    public static final class RequestSyncPacket extends Packet<ServerGamePacketListenerImpl, RequestSyncPacket> {
+        public static final StreamCodec<ByteBuf, RequestSyncPacket> CODEC = SyncPacket.CODEC.map(
+                RequestSyncPacket::new, RequestSyncPacket::clientState);
+        private final SyncPacket clientState;
+
+        public RequestSyncPacket(SyncPacket clientState) {
+            this.clientState = clientState;
+        }
+
+        public SyncPacket clientState() {
+            return clientState;
+        }
+
+        @Override
+        public PacketType<ServerGamePacketListenerImpl, RequestSyncPacket> getPacketType() {
+            return PacketTypes.PROPS_REQUEST_SYNC.get();
+        }
     }
 
     @PacketTarget(ThreadType.CLIENT)

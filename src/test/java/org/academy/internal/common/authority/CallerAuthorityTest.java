@@ -64,7 +64,10 @@ class CallerAuthorityTest {
             var nativeCaller = (CallerAuthority.Caller) type.getMethod("nativeCall").invoke(null);
             var mergedCaller = (CallerAuthority.Caller) type.getMethod("mergedCall").invoke(null);
             assertTrue(nativeCaller.isAcademy());
+            assertFalse(CallerAuthority.isMergedFrom(nativeCaller, MIXIN.replace('/', '.')));
             assertTrue(mergedCaller.merged());
+            assertTrue(CallerAuthority.isMergedFrom(mergedCaller, MIXIN.replace('/', '.')));
+            assertFalse(CallerAuthority.isMergedFrom(mergedCaller, "other.Mixin"));
             assertFalse(mergedCaller.isAcademy());
             assertFalse(CallerAuthority.sameOwner(mergedCaller, nativeCaller.origin()));
             assertFalse(mergedCaller.isOriginalClass(type));
@@ -78,6 +81,7 @@ class CallerAuthorityTest {
             var type = loader.define(HOST.replace('/', '.'), hostBytes(), AcademyCraft.class.getProtectionDomain());
             var caller = (CallerAuthority.Caller) type.getMethod("mergedCall").invoke(null);
             assertFalse(caller.isAcademy());
+            assertFalse(CallerAuthority.isMergedFrom(caller, MIXIN.replace('/', '.')));
             assertFalse(CallerAuthority.sameOwner(caller, caller.origin()));
             assertEquals(0, loader.mixinLoads);
         }

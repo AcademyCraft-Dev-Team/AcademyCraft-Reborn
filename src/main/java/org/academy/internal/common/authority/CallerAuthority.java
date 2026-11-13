@@ -139,6 +139,13 @@ public final class CallerAuthority {
         return sameOwner(caller, CLASS_ORIGINS.get(type));
     }
 
+    /** Matches a merged handler only after its original Mixin resource and target were verified. */
+    public static boolean isMergedFrom(Caller caller, String mixinName) {
+        return caller != null && caller.merged() && !caller.origin().artifact.isEmpty()
+                && mixinName.equals(MERGED_METHODS.get(caller.declaringClass())
+                .get(caller.method() + caller.descriptor()));
+    }
+
     /** Denied foreign lifecycle requests preserve state and never escape into a world tick. */
     public static void rejected(String operation, Caller caller) {
         var key = operation + ":" + caller.origin().artifact;

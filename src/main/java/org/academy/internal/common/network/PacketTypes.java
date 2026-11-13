@@ -211,6 +211,9 @@ public final class PacketTypes {
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, PropsPackets.SyncPacket>>
             PROPS_SYNC = PACKET_TYPES.register("props_sync",
             () -> new PacketType<>(PropsPackets.SyncPacket.class, PropsPackets.SyncPacket.CODEC));
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, PropsPackets.RequestSyncPacket>>
+            PROPS_REQUEST_SYNC = PACKET_TYPES.register("props_request_sync",
+            () -> new PacketType<>(PropsPackets.RequestSyncPacket.class, PropsPackets.RequestSyncPacket.CODEC));
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, PropsPackets.SetLockPacket>>
             PROPS_SET_LOCK = PACKET_TYPES.register("props_set_lock",
             () -> new PacketType<>(PropsPackets.SetLockPacket.class, PropsPackets.SetLockPacket.CODEC));

@@ -27,6 +27,13 @@ public final class TemporalControlProvenance {
         var name = frame.getClassName();
         var method = frame.getMethodName();
         if (caller.merged()) {
+            // Sable forwards vanilla's front-view inversion through a redirect. Continue to the
+            // real initiator to classify Camera.alignWithEntity by its own origin.
+            if (name.equals("net.minecraft.client.Camera")
+                    && method.endsWith("$sable$redirectSetRotation")
+                    && frame.getDescriptor().equals("(Lnet/minecraft/client/Camera;FFF)V")
+                    && CallerAuthority.isMergedFrom(caller,
+                    "dev.ryanhcode.sable.neoforge.mixin.camera_rotation.CameraMixin")) return true;
             return caller.isAcademy() && (method.startsWith("academy$guard")
                     || method.contains("$academy$guard") || method.startsWith("academy$protectTemporal")
                     || method.contains("$academy$protectTemporal"));
