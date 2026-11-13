@@ -458,9 +458,9 @@ public abstract class Skill {
         ) && getRuntimeData(player).map(SkillData::isEnabled).orElse(false);
     }
 
-    /** Server-side admission shared by learning, grants and execution. */
+    /** Server-side admission shared by learning, grants and execution. Overrides should also honor this check. */
     public boolean isAccessible(ServerPlayer player) {
-        return true;
+        return !NeoForge.EVENT_BUS.post(new SkillAccessEvent(this, player)).isCanceled();
     }
 
     private static boolean isStateMutationCallerAllowed(String entryMethod, Class<?> owner) {
