@@ -94,6 +94,8 @@
     "common.ExecutionEntityTickListAccess",
     "common.MixinPersistentEntityExecution",
     "common.MixinServerPlayerExecution",
+    "common.ServerPlayerDeathInvoker",
+    "common.PlayerDeathInvoker",
     "common.LivingHealthDataAccessor",
     "common.MixinSynchedHealthOwner",
     "common.MixinHealthDataItem",

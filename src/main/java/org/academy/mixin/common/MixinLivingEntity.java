@@ -46,6 +46,7 @@ import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.ReflectedSkillDamageSource;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
+import org.academy.internal.server.entity.EntityDeathRuntime;
 import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -157,7 +158,7 @@ public abstract class MixinLivingEntity {
     @ModifyVariable(method = "setHealth", at = @At("HEAD"), argsOnly = true)
     private float academy$protectVectorReflectionHealth(float health) {
         var entity = (LivingEntity) (Object) this;
-        if (EntityExecutionService.isTerminal(entity)) return 0;
+        if (EntityExecutionService.isTerminal(entity) || EntityDeathRuntime.isLethal(entity)) return 0;
         health = PlayerAttributeRuntime.modifyHealthWrite(entity, health);
         health = OutputControl.modifyHealthWrite(entity, health);
         if ((Object) this instanceof ServerPlayer player
@@ -250,6 +251,10 @@ public abstract class MixinLivingEntity {
     @Inject(method = "getHealth", at = @At("RETURN"), cancellable = true)
     private void academy$protectVectorReflectionHealthRead(CallbackInfoReturnable<Float> cir) {
         var entity = (LivingEntity) (Object) this;
+        if (EntityDeathRuntime.isLethal(entity)) {
+            cir.setReturnValue(0.0f);
+            return;
+        }
         if (VitalSuppressionService.isRawRead(entity)) return;
         var guarded = EntityControlApi.applyHealthReadGuards(
                 entity,
@@ -271,7 +276,7 @@ public abstract class MixinLivingEntity {
     @Inject(method = "isDeadOrDying", at = @At("RETURN"), cancellable = true)
     private void academy$protectVectorReflectionDyingState(CallbackInfoReturnable<Boolean> cir) {
         var entity = (LivingEntity) (Object) this;
-        if (EntityExecutionService.isTerminal(entity)) {
+        if (EntityExecutionService.isTerminal(entity) || EntityDeathRuntime.isLethal(entity)) {
             cir.setReturnValue(true);
             return;
         }
@@ -285,7 +290,7 @@ public abstract class MixinLivingEntity {
     @Inject(method = "isAlive", at = @At("RETURN"), cancellable = true)
     private void academy$protectVectorReflectionLivingAlive(CallbackInfoReturnable<Boolean> cir) {
         var entity = (LivingEntity) (Object) this;
-        if (EntityExecutionService.isTerminal(entity)) {
+        if (EntityExecutionService.isTerminal(entity) || EntityDeathRuntime.isLethal(entity)) {
             cir.setReturnValue(false);
             return;
         }
@@ -344,7 +349,8 @@ public abstract class MixinLivingEntity {
     @Inject(method = "tickDeath", at = @At("HEAD"), cancellable = true)
     private void academy$protectSurvivalDefenseDeathTick(CallbackInfo ci) {
         var entity = (LivingEntity) (Object) this;
-        if (EntityExecutionService.isTerminal(entity) || EntityExecutionService.isDeathCommit(entity)) return;
+        if (EntityExecutionService.isTerminal(entity) || EntityExecutionService.isDeathCommit(entity)
+                || EntityDeathRuntime.isLethal(entity)) return;
         if (!SurvivalDefense.protects(entity, SurvivalDefenseAspect.DEATH_STATE)) return;
         SurvivalDefense.repairNow(entity);
         ci.cancel();
@@ -520,15 +526,12 @@ public abstract class MixinLivingEntity {
             ci.cancel();
             return;
         }
-        TrueDamageCompatibility.onVanillaDieEntered((LivingEntity) (Object) this, source);
     }
 
-    @Inject(method = "die", at = @At("RETURN"))
+    @Inject(method = "die", at = @At("TAIL"))
     private void academy$recordCompletedDeath(DamageSource source, CallbackInfo ci) {
         var entity = (LivingEntity) (Object) this;
-        if (((LivingEntityDamageInvoker) entity).academy$isDead()) {
-            org.academy.api.server.damage.HealthDamageObservations.recordDeathCompleted(entity);
-        }
+        EntityDeathRuntime.onVanillaDeathCompleted(entity);
     }
 
     @WrapOperation(method = "die", at = @At(value = "INVOKE",
@@ -537,24 +540,20 @@ public abstract class MixinLivingEntity {
                                                  Operation<Boolean> original) {
         EntityExecutionService.onDeathEvent(entity);
         boolean canceled = original.call(entity, source);
-        return !EntityExecutionService.isDeathCommit(entity) && canceled;
+        EntityDeathRuntime.onVanillaDeathEvent(entity, canceled);
+        return canceled;
     }
 
     @Inject(method = "dropAllDeathLoot", at = @At("HEAD"), cancellable = true)
     private void academy$trackExecutionDeathLoot(ServerLevel level, DamageSource source, CallbackInfo ci) {
-        if (!EntityExecutionService.tryBeginDeathLoot((LivingEntity) (Object) this)) ci.cancel();
+        var entity = (LivingEntity) (Object) this;
+        if (!EntityExecutionService.tryBeginDeathLoot(entity)
+                || !EntityDeathRuntime.tryBeginDeathLoot(entity)) ci.cancel();
     }
 
     @Inject(method = "die", at = @At("HEAD"))
     private void academy$onSkillKill(DamageSource source, CallbackInfo ci) {
-        if (MagneticWeaponAttackContext.onKill(source, (LivingEntity) (Object) this)) return;
-        if (source instanceof SkillDamageSource skillSource) {
-            if (skillSource.getEntity() instanceof ServerPlayer player) {
-                if (skillSource instanceof ReflectedSkillDamageSource reflected
-                        && !reflected.shouldTriggerSkillCallbacks()) return;
-                skillSource.getSkill().onKill(player, (LivingEntity) (Object) this);
-            }
-        }
+        EntityDeathRuntime.notifySkillKill((LivingEntity) (Object) this, source);
     }
 
     @Inject(method = "canBeAffected", at = @At("HEAD"), cancellable = true)

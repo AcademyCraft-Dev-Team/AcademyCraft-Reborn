@@ -6,6 +6,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.server.entity.EntityExecutionService;
+import org.academy.internal.server.entity.EntityDeathRuntime;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -15,12 +16,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinServerPlayerExecution {
     @Inject(method = "die", at = @At("HEAD"), cancellable = true)
     private void academy$observeExecutionDeath(DamageSource source, CallbackInfo ci) {
-        if (!EntityExecutionService.tryBeginDeathProcedure((ServerPlayer) (Object) this)) ci.cancel();
+        var player = (ServerPlayer) (Object) this;
+        if (!EntityExecutionService.tryBeginDeathProcedure(player)) {
+            ci.cancel();
+            return;
+        }
+        if (EntityDeathRuntime.isLethal(player)) EntityDeathRuntime.notifySkillKill(player, source);
     }
 
     @Inject(method = "die", at = @At("TAIL"))
     private void academy$confirmPlayerCutDeath(DamageSource source, CallbackInfo ci) {
-        org.academy.internal.server.effect.EntityCutEffectRuntime.playerDeathAccepted((ServerPlayer) (Object) this);
+        EntityDeathRuntime.onVanillaDeathCompleted((ServerPlayer) (Object) this);
     }
 
     @WrapOperation(method = "die", at = @At(value = "INVOKE",
@@ -29,6 +35,7 @@ public abstract class MixinServerPlayerExecution {
                                                         Operation<Boolean> original) {
         EntityExecutionService.onDeathEvent(target);
         boolean cancelled = original.call(target, source);
-        return !EntityExecutionService.isDeathCommit(target) && cancelled;
+        EntityDeathRuntime.onVanillaDeathEvent(target, cancelled);
+        return cancelled;
     }
 }

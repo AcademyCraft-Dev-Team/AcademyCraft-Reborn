@@ -54,7 +54,7 @@ class VerifiedTrueDamageRouteTest {
                 "src/main/java/org/academy/mixin/common/MixinLivingEntity.java"));
 
         assertTrue(source.contains("TrueDamageCompatibility.isHurtProbe(victim, source)"));
-        assertTrue(source.contains("TrueDamageCompatibility.onVanillaDieEntered"));
+        assertTrue(source.contains("EntityDeathRuntime.onVanillaDeathEvent"));
         assertTrue(source.contains("SkillDamageUtil.applyDirectFromHurtServer"));
     }
 }

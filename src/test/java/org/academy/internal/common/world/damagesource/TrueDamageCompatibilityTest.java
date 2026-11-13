@@ -1,56 +1,39 @@
 package org.academy.internal.common.world.damagesource;
 
+import net.neoforged.bus.api.BusBuilder;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import org.academy.api.server.entity.SimulatedLivingDeathEvent;
 import org.junit.jupiter.api.Test;
 
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
+import java.util.ArrayList;
+import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TrueDamageCompatibilityTest {
     @Test
-    void onlyShortCircuitedCustomDeathNeedsVanillaFallback() {
-        assertTrue(TrueDamageCompatibility.needsVanillaDeathFallback(false, false));
-        assertFalse(TrueDamageCompatibility.needsVanillaDeathFallback(true, false));
-        assertFalse(TrueDamageCompatibility.needsVanillaDeathFallback(false, true));
-        assertFalse(TrueDamageCompatibility.needsVanillaDeathFallback(true, true));
-    }
+    void simulatedDeathCannotBeCancelledOrHiddenFromOrdinaryDeathListeners() {
+        var bus = BusBuilder.builder().build();
+        var received = new ArrayList<String>();
+        bus.addListener(EventPriority.HIGHEST, false, LivingDeathEvent.class, event -> {
+            received.add("first");
+            event.setCanceled(true);
+        });
+        bus.addListener(EventPriority.NORMAL, false, LivingDeathEvent.class,
+                event -> received.add("ordinary"));
+        bus.addListener(EventPriority.LOWEST, false, SimulatedLivingDeathEvent.class,
+                event -> received.add("simulated"));
 
-    @Test
-    void findSpecialBypassesAHealthRestoringOverride() throws Throwable {
-        var boss = new RestoringBoss();
-        boss.die();
-        assertFalse(boss.vanillaDeath());
+        var simulated = bus.post(new SimulatedLivingDeathEvent(null, null));
+        assertFalse(simulated.isCanceled());
+        assertEquals(List.of("first", "ordinary", "simulated"), received);
 
-        var lookup = MethodHandles.privateLookupIn(VanillaLiving.class, MethodHandles.lookup());
-        var vanillaDie = lookup.findSpecial(
-                VanillaLiving.class,
-                "die",
-                MethodType.methodType(void.class),
-                VanillaLiving.class
-        );
-        vanillaDie.invoke(boss);
-
-        assertTrue(boss.vanillaDeath());
-    }
-
-    private static class VanillaLiving {
-        private boolean vanillaDeath;
-
-        public void die() {
-            vanillaDeath = true;
-        }
-
-        boolean vanillaDeath() {
-            return vanillaDeath;
-        }
-    }
-
-    private static final class RestoringBoss extends VanillaLiving {
-        @Override
-        public void die() {
-            // Simulates a custom boss restoring its protected health and returning before super.
-        }
+        received.clear();
+        var ordinary = bus.post(new LivingDeathEvent(null, null));
+        assertTrue(ordinary.isCanceled());
+        assertEquals(List.of("first"), received);
     }
 }

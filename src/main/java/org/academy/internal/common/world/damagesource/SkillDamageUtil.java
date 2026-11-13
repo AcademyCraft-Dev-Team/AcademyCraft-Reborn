@@ -287,7 +287,7 @@ public final class SkillDamageUtil {
 
         var protectedFromDeath = checkDeathProtection
                 && invoker.academy$checkTotemDeathProtection(source);
-        if (protectedFromDeath) return;
+        if (protectedFromDeath && !DamageTypes.usesVerifiedTrueHealth(source)) return;
 
         var deathSound = invoker.academy$getDeathSound();
         if (deathSound != null) {

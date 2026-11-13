@@ -9,11 +9,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.gameevent.GameEvent;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
@@ -216,7 +214,6 @@ public final class EntityExecutionRuntime {
     public static void onDeath(LivingDeathEvent event) {
         if (!isDeathCommit(event.getEntity())) return;
         onDeathEvent(event.getEntity());
-        event.setCanceled(false);
     }
 
     @SubscribeEvent
@@ -338,15 +335,11 @@ public final class EntityExecutionRuntime {
                     if (context.actor() instanceof Player player) target.setLastHurtByPlayer(player, 100);
                     target.getCombatTracker().recordDamage(context.source(), Math.max(1.0f, target.getMaxHealth()));
                     ((LivingEntityDamageInvoker) target).academy$setLastDamageSource(context.source());
-                    target.die(context.source());
-                    if (!(target instanceof ServerPlayer) && (!deathProcedureEntered
-                            || !((LivingEntityDamageInvoker) target).academy$isDead())) {
-                        settleFallback();
-                    }
+                    deathSettled = EntityDeathService.completeLethalDamage(level, target, context.source());
                 }
                 ((LivingEntityDamageInvoker) target).academy$setDead(true);
                 target.setPose(Pose.DYING);
-                deathSettled = !(target instanceof ServerPlayer) || deathProcedureEntered;
+                deathSettled = deathSettled || lethalCompletion && deathProcedureEntered;
             } catch (RuntimeException exception) {
                 reports.add("Death settlement failed: " + exception.getClass().getSimpleName());
             } finally {
@@ -363,22 +356,6 @@ public final class EntityExecutionRuntime {
                 }
             }
             cleanup();
-        }
-
-        private void settleFallback() {
-            var target = context.target();
-            if (!deathEventObserved) CommonHooks.onLivingDeath(target, context.source());
-            if (!deathProcedureEntered) {
-                context.actor().killedEntity(level, target, context.source());
-                var credit = target.getKillCredit();
-                if (credit != null) credit.awardKillScore(target, context.source());
-            }
-            ((LivingEntityDamageInvoker) target).academy$setDead(true);
-            if (!deathLootObserved) {
-                target.gameEvent(GameEvent.ENTITY_DIE);
-                ((LivingEntityDamageInvoker) target).academy$dropAllDeathLoot(level, context.source());
-            }
-            level.broadcastEntityEvent(target, (byte) 3);
         }
 
         private void cleanup() {

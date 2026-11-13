@@ -34,6 +34,9 @@ public interface LivingEntityDamageInvoker {
     @Invoker("handleKillingBlow")
     void academy$handleKillingBlow();
 
+    @Invoker("createWitherRose")
+    void academy$createWitherRose(LivingEntity killer);
+
     @Invoker("dropAllDeathLoot")
     void academy$dropAllDeathLoot(ServerLevel level, DamageSource source);
 
