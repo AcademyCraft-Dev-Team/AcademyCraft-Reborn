@@ -137,6 +137,20 @@ class CallerAuthorityTest {
     }
 
     @Test
+    void redirectsRetainTheirInvocationTargetAfterMixinRenaming() throws Exception {
+        var file = jar(true);
+        try (var loader = new FixtureLoader(file.toUri().toURL())) {
+            var type = loader.define(HOST.replace('/', '.'), hostBytes(), AcademyCraft.class.getProtectionDomain());
+            var redirect = (CallerAuthority.Caller) type.getMethod("redirect$fixture$mergedCall").invoke(null);
+            assertTrue(CallerAuthority.isMergedRedirectTo(redirect, "Lnet/minecraft/client/Camera;move(FFF)V"));
+            assertFalse(CallerAuthority.isMergedRedirectTo(redirect, "Lnet/minecraft/client/Camera;setRotation(FF)V"));
+            var nativeCaller = (CallerAuthority.Caller) type.getMethod("nativeCall").invoke(null);
+            assertFalse(CallerAuthority.isMergedRedirectTo(nativeCaller, "Lnet/minecraft/client/Camera;move(FFF)V"));
+            assertEquals(0, loader.mixinLoads);
+        }
+    }
+
+    @Test
     void cachedOverloadsKeepNativeAndMergedOriginsSeparate() throws Exception {
         var file = jar(true);
         try (var loader = new FixtureLoader(file.toUri().toURL())) {
@@ -168,6 +182,15 @@ class CallerAuthorityTest {
                 targets.visit(null, HOST.replace('/', '.'));
                 targets.visitEnd();
                 annotation.visitEnd();
+                var method = writer.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC | Opcodes.ACC_NATIVE,
+                        "mergedCall", "()" + CALLER, null, null);
+                var redirect = method.visitAnnotation("Lorg/spongepowered/asm/mixin/injection/Redirect;", true);
+                var at = redirect.visitAnnotation("at", "Lorg/spongepowered/asm/mixin/injection/At;");
+                at.visit("value", "INVOKE");
+                at.visit("target", "Lnet/minecraft/client/Camera;move(FFF)V");
+                at.visitEnd();
+                redirect.visitEnd();
+                method.visitEnd();
                 writer.visitEnd();
                 output.write(writer.toByteArray());
                 output.closeEntry();
@@ -179,9 +202,9 @@ class CallerAuthorityTest {
     private static byte[] hostBytes() {
         var writer = new ClassWriter(0);
         writer.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, HOST, null, "java/lang/Object", null);
-        for (var name : new String[]{"nativeCall", "mergedCall"}) {
+        for (var name : new String[]{"nativeCall", "mergedCall", "redirect$fixture$mergedCall"}) {
             var method = writer.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, name, "()" + CALLER, null, null);
-            if (name.equals("mergedCall")) {
+            if (!name.equals("nativeCall")) {
                 var annotation = method.visitAnnotation("Lorg/spongepowered/asm/mixin/transformer/meta/MixinMerged;", true);
                 annotation.visit("mixin", MIXIN.replace('/', '.'));
                 annotation.visit("priority", 1000);

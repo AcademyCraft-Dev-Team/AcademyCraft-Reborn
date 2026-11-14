@@ -10,7 +10,8 @@
     "FixtureMouseMixin",
     "FixtureInputSystemMixin",
     "FixtureKeyboardInputMixin",
-    "FixtureCameraMixin"
+    "FixtureCameraMixin",
+    "FixtureMinecraftMixin"
   ],
   "injectors": { "defaultRequire": 1 }
 }

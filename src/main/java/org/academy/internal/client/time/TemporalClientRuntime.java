@@ -5,6 +5,8 @@ import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.input.UiInputContext;
 import org.academy.internal.server.time.TemporalBoundaryProtection;
 import org.academy.internal.server.time.TemporalControlProvenance;
+import org.academy.internal.client.ability.AbilityAttackInput;
+import com.mojang.blaze3d.platform.InputConstants;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import net.minecraft.client.Minecraft;
@@ -121,6 +123,7 @@ public final class TemporalClientRuntime {
     public static InputBoundaryScope beginKeyboardInput(long handle, int action, KeyEvent event) {
         var minecraft = Minecraft.getInstance();
         if (minecraft == null || handle != minecraft.getWindow().handle()) return InputBoundaryScope.EMPTY;
+        AbilityAttackInput.observeInput(minecraft, InputConstants.getKey(event), action);
         return new InputBoundaryScope(InputSystem.beginTimeIndependentInput(
                 InputSystem.InputType.KEYBOARD, event.key(), action, event.modifiers(),
                 minecraft.player != null && minecraft.gui.screen() == null));
@@ -129,6 +132,7 @@ public final class TemporalClientRuntime {
     public static InputBoundaryScope beginMouseInput(long handle, MouseButtonInfo button, int action) {
         var minecraft = Minecraft.getInstance();
         if (minecraft == null || handle != minecraft.getWindow().handle()) return InputBoundaryScope.EMPTY;
+        AbilityAttackInput.observeInput(minecraft, InputConstants.Type.MOUSE.getOrCreate(button.button()), action);
         return new InputBoundaryScope(InputSystem.beginTimeIndependentInput(
                 InputSystem.InputType.MOUSE, button.button(), action, button.modifiers(),
                 minecraft.player != null && minecraft.gui.screen() == null));

@@ -77,6 +77,20 @@ public class TemporalInputTransformerTest {
         assertEquals(1, Hooks.body);
     }
 
+    @Test void attackInputRunsOnceBeforeAForeignHandlerCanCancelKeybinds() throws Exception {
+        var node = owner("net/minecraft/client/Minecraft");
+        var method = new MethodNode(Opcodes.ACC_PUBLIC, "handleKeybinds", "()V", null, null);
+        // A replacement combat system exits without reaching any vanilla attack or swing.
+        method.instructions.add(new InsnNode(Opcodes.RETURN));
+        method.maxLocals = 1;
+        node.methods.add(method);
+        assertEquals(1, TemporalInputTransformer.apply(node));
+        assertEquals(0, TemporalInputTransformer.apply(node));
+        var type = define(node);
+        type.getMethod("handleKeybinds").invoke(type.getConstructor().newInstance());
+        assertEquals(1, Hooks.body);
+    }
+
     private static void verifyRaw(String name, String methodName, String descriptor, int actionLocal, boolean keyboard) throws Exception {
         var node = owner(name);
         var method = new MethodNode(Opcodes.ACC_PUBLIC, methodName, descriptor, null, null);
@@ -141,7 +155,11 @@ public class TemporalInputTransformerTest {
                 CAMERA, node.name.equals(CAMERA) ? generated : Type.getInternalName(CameraBox.class),
                 KEYS, "java/lang/Object", VECTOR, "java/lang/Object", KEY_EVENT, "java/lang/Object",
                 BUTTON, "java/lang/Object", TemporalInputTransformer.RUNTIME, HOOKS,
-                TemporalInputTransformer.RUNTIME + "$InputBoundaryScope", Type.getInternalName(Scope.class));
+                TemporalInputTransformer.RUNTIME + "$InputBoundaryScope", Type.getInternalName(Scope.class),
+                TemporalInputTransformer.ATTACK_INPUT, HOOKS);
+        for (var method : node.methods) for (var instruction : method.instructions)
+            if (instruction instanceof MethodInsnNode call && call.owner.equals(TemporalInputTransformer.ATTACK_INPUT))
+                call.desc = "(Ljava/lang/Object;)V";
         if (node.name.equals(CAMERA)) for (var method : node.methods) for (var instruction : method.instructions)
             if (instruction instanceof MethodInsnNode call && call.name.equals("shouldBlockCameraMutation"))
                 call.desc = "(Ljava/lang/Object;)Z";
@@ -168,6 +186,7 @@ public class TemporalInputTransformerTest {
         public static Object guardMoveVectorWrite(InputBox input, Object value) { return block ? input.moveVector : value; }
         public static boolean guardCameraDetached(CameraBox camera, boolean value) { return block ? camera.detached : value; }
         public static boolean shouldBlockCameraMutation(Object camera) { return block; }
+        public static void handleKeybinds(Object minecraft) { body++; }
         public static void body(int action) { body++; if (action < 0) throw FAILURE; }
     }
 }

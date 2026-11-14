@@ -6,6 +6,8 @@ import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
+import org.objectweb.asm.tree.AnnotationNode;
+import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.transformer.meta.MixinMerged;
 
 import java.lang.invoke.MethodType;
@@ -66,6 +68,32 @@ public final class CallerAuthority {
             } catch (SecurityException error) {
                 return UNKNOWN;
             }
+        }
+    };
+    private static final ClassValue<Map<String, Set<String>>> MERGED_REDIRECTS = new ClassValue<>() {
+        @Override protected Map<String, Set<String>> computeValue(Class<?> type) {
+            var result = new HashMap<String, Set<String>>();
+            MERGED_METHODS.get(type).forEach((signature, mixin) -> {
+                if (mixin.isEmpty()) return;
+                var path = mixin.replace('.', '/') + ".class";
+                var loader = type.getClassLoader();
+                try (var stream = loader == null ? ClassLoader.getSystemResourceAsStream(path)
+                        : loader.getResourceAsStream(path)) {
+                    if (stream == null) return;
+                    var node = new ClassNode();
+                    new ClassReader(stream).accept(node,
+                            ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+                    for (var method : node.methods) {
+                        if (!signature.equals(method.name + method.desc)
+                                && !signature.endsWith("$" + method.name + method.desc)) continue;
+                        if (method.visibleAnnotations != null) indexRedirects(signature, method.visibleAnnotations, result);
+                        if (method.invisibleAnnotations != null) indexRedirects(signature, method.invisibleAnnotations, result);
+                    }
+                } catch (Exception | LinkageError ignored) {
+                    // Unreadable metadata keeps the caller classified as external.
+                }
+            });
+            return Map.copyOf(result);
         }
     };
     private record MethodCallers(Caller unique, Map<String, Caller> signatures) {}
@@ -206,6 +234,34 @@ public final class CallerAuthority {
         return caller != null && caller.merged() && !caller.origin().artifact.isEmpty()
                 && mixinName.equals(MERGED_METHODS.get(caller.declaringClass())
                 .get(caller.method() + caller.descriptor()));
+    }
+
+    /** Recognizes a verified Mixin redirect by its original invocation target. */
+    public static boolean isMergedRedirectTo(Caller caller, String target) {
+        return caller != null && caller.merged() && !caller.origin().artifact.isEmpty()
+                && MERGED_REDIRECTS.get(caller.declaringClass())
+                .getOrDefault(caller.method() + caller.descriptor(), Set.of()).contains(target);
+    }
+
+    private static void indexRedirects(String signature, java.util.List<AnnotationNode> annotations,
+                                       Map<String, Set<String>> result) {
+        for (var annotation : annotations) {
+            if (!annotation.desc.equals("Lorg/spongepowered/asm/mixin/injection/Redirect;")) continue;
+            var at = annotationValue(annotation, "at");
+            if (!(at instanceof AnnotationNode invocation)) continue;
+            if (!"INVOKE".equals(annotationValue(invocation, "value"))) continue;
+            if (annotationValue(invocation, "target") instanceof String target) {
+                result.computeIfAbsent(signature, ignored -> new HashSet<>()).add(target);
+            }
+        }
+    }
+
+    private static Object annotationValue(AnnotationNode annotation, String key) {
+        if (annotation.values == null) return null;
+        for (int index = 0; index < annotation.values.size(); index += 2) {
+            if (key.equals(annotation.values.get(index))) return annotation.values.get(index + 1);
+        }
+        return null;
     }
 
     /** Denied foreign lifecycle requests preserve state and never escape into a world tick. */

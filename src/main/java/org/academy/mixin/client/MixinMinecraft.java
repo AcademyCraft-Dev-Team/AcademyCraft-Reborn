@@ -6,13 +6,12 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.academy.api.client.vanilla.MainLoopEvent;
 import org.academy.api.client.vanilla.ResizeDisplayEvent;
 import org.academy.internal.client.ability.VectorReflectionClientRuntime;
+import org.academy.internal.client.ability.AbilityAttackInput;
 import org.academy.internal.client.ability.mentalout.MentalIntrusionClientState;
 import org.academy.internal.client.ability.mentalout.MentalResistanceClientState;
 import org.academy.internal.client.ability.mentalout.PlayerControlClientState;
-import org.academy.internal.common.network.PlayerLeftClickSwingPacket;
 import org.academy.internal.client.structure.NativeStructureMiningClient;
 import org.academy.internal.client.sublevel.SubLevelClientInteraction;
-import org.misaka.MisakaNetworkClient;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -44,18 +43,6 @@ public abstract class MixinMinecraft {
         if (NativeStructureMiningClient.startAttack((Minecraft) (Object) this, missTime)) cir.setReturnValue(false);
     }
 
-    @Inject(
-            method = "startAttack",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;)V",
-                    shift = At.Shift.AFTER
-            )
-    )
-    private void academy$sendClickedLeftSwing(CallbackInfoReturnable<Boolean> cir) {
-        MisakaNetworkClient.send(PlayerLeftClickSwingPacket.INSTANCE);
-    }
-
     @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)
     private void academy$blockMentalIntrusionMining(boolean down, CallbackInfo ci) {
         if (MentalIntrusionClientState.blocksWorldInteraction()
@@ -69,18 +56,6 @@ public abstract class MixinMinecraft {
             return;
         }
         if (NativeStructureMiningClient.continueAttack((Minecraft) (Object) this, down, missTime)) ci.cancel();
-    }
-
-    @Inject(
-            method = "continueAttack",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;)V",
-                    shift = At.Shift.AFTER
-            )
-    )
-    private void continueAttack(boolean down, CallbackInfo ci) {
-        MisakaNetworkClient.send(PlayerLeftClickSwingPacket.INSTANCE);
     }
 
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
@@ -104,6 +79,7 @@ public abstract class MixinMinecraft {
 
     @Inject(method = "runTick", at = @At("HEAD"))
     private void runTick(CallbackInfo info) {
+        AbilityAttackInput.tick((Minecraft) (Object) this);
         NeoForge.EVENT_BUS.post(new MainLoopEvent());
         VectorReflectionClientRuntime.tick((Minecraft) (Object) this);
         SubLevelClientInteraction.tick((Minecraft) (Object) this);

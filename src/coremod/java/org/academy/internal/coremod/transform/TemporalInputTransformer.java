@@ -10,6 +10,7 @@ import java.util.function.Predicate;
 /** Known input/state operations, irrespective of the mod or method containing the write. */
 final class TemporalInputTransformer {
     static final String RUNTIME = "org/academy/internal/client/time/TemporalClientRuntime";
+    static final String ATTACK_INPUT = "org/academy/internal/client/ability/AbilityAttackInput";
     private static final String SCOPE = RUNTIME + "$InputBoundaryScope";
     private static final String INPUT = "net/minecraft/client/player/ClientInput";
     private static final String CAMERA = "net/minecraft/client/Camera";
@@ -33,6 +34,12 @@ final class TemporalInputTransformer {
     static int apply(ClassNode owner, Predicate<FieldInsnNode> inheritedInputField) {
         int count = 0;
         for (var method : owner.methods) {
+            if (owner.name.equals("net/minecraft/client/Minecraft") && method.name.equals("handleKeybinds")
+                    && method.desc.equals("()V")) count += attackInput(method, "handleKeybinds",
+                    "(Lnet/minecraft/client/Minecraft;)V");
+            if (owner.name.equals("net/minecraft/client/KeyMapping") && method.name.equals("click")
+                    && method.desc.equals("(Lcom/mojang/blaze3d/platform/InputConstants$Key;)V"))
+                count += attackInput(method, "keyClicked", method.desc);
             if (owner.name.equals("net/minecraft/client/KeyboardHandler") && method.name.equals("keyPress")
                     && method.desc.equals("(JILnet/minecraft/client/input/KeyEvent;)V"))
                 count += scope(method, "beginKeyboardInput");
@@ -65,6 +72,19 @@ final class TemporalInputTransformer {
             }
         }
         return count;
+    }
+
+    private static int attackInput(MethodNode method, String helper, String descriptor) {
+        for (var instruction : method.instructions) {
+            if (instruction instanceof MethodInsnNode call && call.owner.equals(ATTACK_INPUT)
+                    && call.name.equals(helper)) return 0;
+        }
+        var code = new InsnList();
+        code.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, ATTACK_INPUT, helper, descriptor, false));
+        // Runs before merged cancellable handlers and before another mod consumes the attack key.
+        method.instructions.insert(code);
+        return 1;
     }
 
     private static boolean guardedWrite(FieldInsnNode field, String helper) {

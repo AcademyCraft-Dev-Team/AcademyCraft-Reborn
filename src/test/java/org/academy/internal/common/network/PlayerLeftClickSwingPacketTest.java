@@ -23,18 +23,20 @@ class PlayerLeftClickSwingPacketTest {
     }
 
     @Test
-    void onlyLeftClickSwingSitesSendTheExplicitInput() throws IOException {
+    void logicalAttackHasOneAnimationIndependentSender() throws IOException {
         var clientMixin = Files.readString(Path.of(
                 "src/main/java/org/academy/mixin/client/MixinMinecraft.java"));
         var commonMixin = Files.readString(Path.of(
                 "src/main/java/org/academy/mixin/common/MixinLivingEntity.java"));
+        var input = Files.readString(Path.of(
+                "src/main/java/org/academy/internal/client/ability/AbilityAttackInput.java"));
         var sendCall = "MisakaNetworkClient.send(PlayerLeftClickSwingPacket.INSTANCE);";
 
         assertTrue(clientMixin.contains("method = \"startAttack\""));
         assertTrue(clientMixin.contains("method = \"continueAttack\""));
-        assertTrue(clientMixin.contains(
-                "LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;)V"));
-        assertEquals(2, occurrences(clientMixin, sendCall));
+        assertFalse(clientMixin.contains(sendCall));
+        assertEquals(1, occurrences(input, sendCall));
+        assertFalse(input.contains("consumeClick()"));
         assertFalse(commonMixin.contains("academy$onAdvancedWingSwing"));
         assertFalse(commonMixin.contains("method = \"swing(Lnet/minecraft/world/InteractionHand;Z)V\""));
     }

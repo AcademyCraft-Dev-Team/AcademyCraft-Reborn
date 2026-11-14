@@ -1,0 +1,39 @@
+allprojects {
+    afterEvaluate {
+        if (project != rootProject) return
+        sourceSets.main.java.srcDir(file('validation/attack_compat/driver/java'))
+        def actual = project.hasProperty('dragonMineZJar')
+        def directory = file(actual ? 'run/attack-compat-dragonminez' : 'run/attack-compat-fixture')
+        if (actual) {
+            configurations.runtimeClasspath.exclude(group: 'com.geckolib', module: 'geckolib-neoforge-26.2')
+            dependencies.add('runtimeOnly', files(project.property('dragonMineZJar'),
+                    fileTree('build/validation/dragonminez/dependencies') { include '*.jar' }))
+        } else {
+            def fixture = sourceSets.create('attackCompatFixture') {
+                java.srcDir(file('validation/temporal-input/fixture/java'))
+                resources.srcDir(file('validation/temporal-input/fixture/resources'))
+                compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+            }
+            tasks.named(fixture.compileJavaTaskName) {
+                dependsOn(tasks.named('classes'))
+                options.compilerArgs.add('-proc:none')
+            }
+            def fixtureJar = tasks.register('attackCompatFixtureJar', Jar) {
+                from(fixture.output)
+                archiveFileName.set('academy-attack-compat-fixture.jar')
+                destinationDirectory.set(layout.buildDirectory.dir('validation/attack-compat'))
+            }
+            def install = tasks.register('installAttackCompatFixture', Copy) {
+                from(fixtureJar.flatMap { it.archiveFile })
+                into(new File(directory, 'mods'))
+            }
+            tasks.named('runClientDev') { dependsOn(install) }
+        }
+        neoForge.runs.named('clientDev') {
+            gameDirectory.set(directory)
+            systemProperty('academy.attackCompatSmoke', 'true')
+            systemProperty('academy.attackCompatActual', actual.toString())
+            programArguments.addAll('--width', '960', '--height', '540', '--quickPlaySingleplayer', 'New World')
+        }
+    }
+}

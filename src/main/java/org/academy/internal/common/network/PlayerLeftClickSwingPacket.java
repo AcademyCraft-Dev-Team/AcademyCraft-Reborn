@@ -6,7 +6,6 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.BlackWing;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.PlatinumWing;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWing;
-import org.academy.internal.common.ability.electromaster.skills.lv4.IronSandArsenal;
 import org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager;
 import org.academy.internal.common.ability.mentalout.control.MentalControlRuntime;
 import org.misaka.MisakaNetworkServer;
@@ -16,7 +15,7 @@ import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
-/** Main-hand swing originating from left click, including a swing that hits nothing. */
+/** Logical attack-key intent, including attacks with a custom animation or no target. */
 @PacketTarget(ThreadType.SERVER)
 public final class PlayerLeftClickSwingPacket
         extends Packet<ServerGamePacketListenerImpl, PlayerLeftClickSwingPacket> {

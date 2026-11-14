@@ -1,0 +1,87 @@
+package org.academy.internal.client.ability;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import org.academy.internal.client.ability.mentalout.MentalIntrusionClientState;
+import org.academy.internal.client.ability.mentalout.PlayerControlClientState;
+import org.academy.internal.common.attachment.AttachmentTypes;
+import org.academy.internal.common.network.PlayerLeftClickSwingPacket;
+import org.misaka.MisakaNetworkClient;
+
+import java.lang.ref.WeakReference;
+
+/** Logical attack input shared by maintained abilities, independent of melee animations. */
+public final class AbilityAttackInput {
+    private static WeakReference<LocalPlayer> inputPlayer = new WeakReference<>(null);
+    private static InputConstants.Key heldKey;
+    private static InputConstants.Key pendingKey;
+
+    private AbilityAttackInput() {}
+
+    public static void tick(Minecraft minecraft) {
+        synchronizePlayer(minecraft);
+        if (!allowed(minecraft)) {
+            heldKey = null;
+            pendingKey = null;
+        }
+    }
+
+    /** Captures the configured gesture before a foreign raw-input handler can consume it. */
+    public static void observeInput(Minecraft minecraft, InputConstants.Key key, int action) {
+        synchronizePlayer(minecraft);
+        if (action == InputConstants.RELEASE) {
+            if (key.equals(heldKey)) heldKey = null;
+            return;
+        }
+        if (action == InputConstants.PRESS && minecraft.options.keyAttack.matches(key) && allowed(minecraft)) {
+            heldKey = key;
+            pendingKey = key;
+        }
+    }
+
+    /** Also accepts queued logical clicks, including programmatically supplied input. */
+    public static void keyClicked(InputConstants.Key key) {
+        var minecraft = Minecraft.getInstance();
+        synchronizePlayer(minecraft);
+        if (minecraft.options.keyAttack.matches(key) && allowed(minecraft)) pendingKey = key;
+    }
+
+    public static void handleKeybinds(Minecraft minecraft) {
+        synchronizePlayer(minecraft);
+        var attack = minecraft.options.keyAttack;
+        var pressed = attack.getKey().equals(pendingKey);
+        pendingKey = null;
+        if (!allowed(minecraft)) {
+            heldKey = null;
+            return;
+        }
+        if (!attack.getKey().equals(heldKey)) heldKey = null;
+        if (pressed || heldKey != null || attack.isDown()) {
+            // A raw press and its vanilla click are one intent. Server cooldowns govern repetition.
+            MisakaNetworkClient.send(PlayerLeftClickSwingPacket.INSTANCE);
+        }
+    }
+
+    private static boolean allowed(Minecraft minecraft) {
+        var player = minecraft.player;
+        if (player == null || minecraft.level == null || minecraft.gameMode == null
+                || minecraft.gui.screen() != null || minecraft.isPaused()
+                || !minecraft.mouseHandler.isMouseGrabbed() || !player.isAlive()
+                || player.isSpectator() || player.isUsingItem()
+                || !minecraft.options.keyAttack.isConflictContextAndModifierActive()
+                || MentalIntrusionClientState.blocksWorldInteraction()
+                || PlayerControlClientState.blocksWorldInteraction(true)) return false;
+        return player.getData(AttachmentTypes.ACTIVATED_BLACK_WING.get())
+                || player.getData(AttachmentTypes.ACTIVATED_WHITE_WING.get())
+                || player.getData(AttachmentTypes.ACTIVATED_PLATINUM_WING.get());
+    }
+
+    private static void synchronizePlayer(Minecraft minecraft) {
+        if (inputPlayer.get() != minecraft.player) {
+            inputPlayer = new WeakReference<>(minecraft.player);
+            heldKey = null;
+            pendingKey = null;
+        }
+    }
+}

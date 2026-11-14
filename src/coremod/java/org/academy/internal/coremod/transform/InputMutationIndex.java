@@ -13,7 +13,8 @@ import java.util.Set;
 final class InputMutationIndex {
     private static final Logger LOGGER = LoggerFactory.getLogger(InputMutationIndex.class);
     private static final Set<String> BOUNDARIES = Set.of("net/minecraft/client/KeyboardHandler",
-            "net/minecraft/client/MouseHandler", "net/minecraft/client/Camera",
+            "net/minecraft/client/MouseHandler", "net/minecraft/client/Camera", "net/minecraft/client/Minecraft",
+            "net/minecraft/client/KeyMapping",
             "net/minecraft/client/player/ClientInput", "net/minecraft/client/player/KeyboardInput");
 
     private InputMutationIndex() {}
