@@ -15,5 +15,6 @@ public final class MisakaRelayTicker {
     public static void onServerTick(ServerTickEvent.Post event) {
         var server = event.getServer();
         MisakaRelayRegistry.get(server).endTick(server);
+        MisakaEquipmentCharging.tick(server);
     }
 }

@@ -90,6 +90,12 @@ object TutorialUi {
             listOf("app.academy.tutorial.page.step.5.body.1", "app.academy.tutorial.page.step.5.body.2"),
             stage = 5, previewKey = "app.academy.tutorial.page.step.5.preview"
         ),
+        networkPage("overview"),
+        networkPage("power"),
+        networkPage("sisters"),
+        networkPage("satellites"),
+        networkPage("charging"),
+        networkPage("compute"),
         recipePage(
             "probe", AcademyItems.IMAG_PHASE_DOWSING_ROD.get(),
             listOf(
@@ -174,6 +180,16 @@ object TutorialUi {
         "app.academy.tutorial.page.recipe.$id.brief",
         listOf("app.academy.tutorial.page.recipe.$id.body"),
         recipe = Recipe(rows, result)
+    )
+
+    private fun networkPage(id: String) = Page(
+        "misaka_$id",
+        "app.academy.tutorial.nav.misaka.$id",
+        "app.academy.tutorial.eyebrow.misaka",
+        "app.academy.tutorial.page.misaka.$id.title",
+        "app.academy.tutorial.page.misaka.$id.brief",
+        listOf("app.academy.tutorial.page.misaka.$id.body.1", "app.academy.tutorial.page.misaka.$id.body.2"),
+        previewKey = "app.academy.tutorial.page.misaka.$id.preview"
     )
 
     private fun recipeRow(vararg items: ItemLike?): List<ItemLike?> = items.toList()

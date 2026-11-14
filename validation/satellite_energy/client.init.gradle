@@ -1,0 +1,15 @@
+allprojects {
+    afterEvaluate {
+        sourceSets.gametest.resources.srcDir(rootProject.file('validation/satellite_energy/client_resources'))
+        def directory = rootProject.file('run/satellite-energy-client').canonicalFile
+        if (!new File(directory, 'saves/Satellite Energy Smoke/level.dat').isFile()
+                || !new File(directory, 'saves/Satellite Energy Smoke/data/minecraft/world_gen_settings.dat').isFile()) {
+            throw new GradleException('Prepare the isolated Satellite Energy Smoke save first')
+        }
+        neoForge.runs.named('clientDev') {
+            gameDirectory.set(directory)
+            systemProperty 'academy.satelliteEnergySmoke', 'true'
+            programArguments.addAll('--width', '1600', '--height', '900', '--quickPlaySingleplayer', 'Satellite Energy Smoke')
+        }
+    }
+}

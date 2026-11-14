@@ -35,6 +35,10 @@ public final class EnergyLaserTowerBlockEntity extends MultiBlockEntity
 
     private @Nullable BlockPos connectedNodePos;
     private int energyStored;
+    private int lastSatelliteFeedTick = Integer.MIN_VALUE;
+    private @Nullable UUID lastFedSatellite;
+    private int satelliteOutputTick = Integer.MIN_VALUE;
+    private int satelliteOutputUsed;
     private boolean beamActive;
     private boolean orbiting;
     private boolean orbitHyper;
@@ -131,6 +135,10 @@ public final class EnergyLaserTowerBlockEntity extends MultiBlockEntity
             }
         }
         boolean active = supplying;
+        if (supplying) {
+            be.lastSatelliteFeedTick = server.getTickCount();
+            be.lastFedSatellite = bound;
+        }
         // While striking, push aim every tick so beam + sky mark track the proxy smoothly.
         boolean beamChanged = be.beamActive != active
                 || be.orbiting != nextOrbiting
@@ -273,6 +281,44 @@ public final class EnergyLaserTowerBlockEntity extends MultiBlockEntity
     @Override
     public int extractEnergy(int maxExtract, boolean simulate) {
         return 0;
+    }
+
+    /** Paid, server-thread satellite output after this tick's maintenance and recovery feed. */
+    public int extractSatelliteEnergy(int maxExtract, boolean simulate) {
+        var main = mainEntity();
+        if (main == null || !(main.level instanceof ServerLevel serverLevel) || maxExtract <= 0) {
+            return 0;
+        }
+        if (main != this) {
+            return main.extractSatelliteEnergy(maxExtract, simulate);
+        }
+        var server = serverLevel.getServer();
+        if (!server.isSameThread()) {
+            throw new IllegalStateException("Satellite energy requires the server thread");
+        }
+        int tick = server.getTickCount();
+        var registry = MisakaRelayRegistry.get(server);
+        UUID satellite = registry.laserBoundSatellite(serverLevel.dimension(), worldPosition);
+        var entry = registry.get(satellite);
+        if (lastSatelliteFeedTick != tick || !Objects.equals(satellite, lastFedSatellite)
+                || entry == null || entry.phase != MisakaRelayEntry.Phase.ORBIT || !entry.laserBound) {
+            return 0;
+        }
+        if (satelliteOutputTick != tick) {
+            satelliteOutputTick = tick;
+            satelliteOutputUsed = 0;
+        }
+        var academy = server.getAcademyCraftServer();
+        int rate = academy == null ? 4000 : Math.max(0, academy.getGenericConfig().misakaRelayEnergyTransferPerTick);
+        int multiplier = academy == null ? 4 : Math.max(1, academy.getGenericConfig().misakaRelayEnergyHyperMultiplier);
+        long limit = Math.min(Integer.MAX_VALUE, entry.hyper ? (long) rate * multiplier : rate);
+        int available = (int) Math.min(energyStored, Math.max(0L, limit - satelliteOutputUsed));
+        int extracted = Math.min(maxExtract, available);
+        if (!simulate && extracted > 0) {
+            satelliteOutputUsed += extracted;
+            setEnergyStored(energyStored - extracted);
+        }
+        return extracted;
     }
 
     @Override

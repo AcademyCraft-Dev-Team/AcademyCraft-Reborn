@@ -29,6 +29,8 @@ class MisakaNetworkPermissionTest {
     @Test
     void accessDoesNotImplyConfigure() {
         assertFalse(MisakaNetworkPermission.ACCESS.implies(MisakaNetworkPermission.CONFIGURE));
+        assertFalse(MisakaNetworkPermission.ACCESS.implies(MisakaNetworkPermission.ENERGY_USE));
+        assertTrue(MisakaNetworkPermission.ADMIN.implies(MisakaNetworkPermission.ENERGY_USE));
         assertTrue(MisakaNetworkPermission.ACCESS.implies(MisakaNetworkPermission.ACCESS));
     }
 

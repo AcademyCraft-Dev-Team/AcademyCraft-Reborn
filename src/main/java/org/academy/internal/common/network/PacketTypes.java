@@ -5,6 +5,8 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.academy.AcademyCraft;
+import org.academy.internal.common.network.misaka.MisakaEquipmentChargingPacket;
+import org.academy.internal.common.network.misaka.MisakaEquipmentEnergyPacket;
 import org.academy.api.common.ability.*;
 import org.academy.api.common.ability.pakcet.SyncAbilityCategoryPacket;
 import org.academy.api.common.ability.pakcet.SyncAbilityDataPacket;
@@ -1236,6 +1238,12 @@ public final class PacketTypes {
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, SetMisakaDeviceAllocationPacket>>
             SET_MISAKA_DEVICE_ALLOCATION = PACKET_TYPES.register("set_misaka_device_allocation",
             () -> new PacketType<>(SetMisakaDeviceAllocationPacket.class, SetMisakaDeviceAllocationPacket.CODEC));
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, MisakaEquipmentChargingPacket>>
+            MISAKA_EQUIPMENT_CHARGING = PACKET_TYPES.register("misaka_equipment_charging",
+            () -> new PacketType<>(MisakaEquipmentChargingPacket.class, MisakaEquipmentChargingPacket.CODEC));
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, MisakaEquipmentEnergyPacket>>
+            MISAKA_EQUIPMENT_ENERGY = PACKET_TYPES.register("misaka_equipment_energy",
+            () -> new PacketType<>(MisakaEquipmentEnergyPacket.class, MisakaEquipmentEnergyPacket.CODEC));
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, SetMisakaNetworkPermissionPacket>>
             SET_MISAKA_NETWORK_PERMISSION = PACKET_TYPES.register("set_misaka_network_permission",
             () -> new PacketType<>(SetMisakaNetworkPermissionPacket.class, SetMisakaNetworkPermissionPacket.CODEC));

@@ -4,14 +4,20 @@ import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
 import org.academy.api.client.app.App
 import org.academy.api.client.gui.drawable.ColorDrawable
+import org.academy.api.client.gui.drawable.StateListDrawable
+import org.academy.api.client.gui.text.model.Ellipsize
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.widget.*
 import org.academy.api.client.resources.R
+import org.academy.api.client.hud.terminal.TerminalHud
 import org.academy.api.common.misaka.MisakaComputeDevices
 import org.academy.api.common.util.L10n
 import org.academy.internal.client.misaka.MisakaDeviceQuotaClient
+import org.academy.internal.client.misaka.MisakaEquipmentEnergyClient
+import org.academy.internal.common.network.misaka.MisakaEquipmentChargingPacket
+import org.academy.internal.common.network.misaka.MisakaEquipmentEnergyPacket
 import org.academy.internal.common.network.misaka.MisakaDeviceQuotaSyncPacket
 import org.academy.internal.common.network.misaka.SetMisakaDeviceAllocationPacket
 import org.misaka.MisakaNetworkClient
@@ -28,7 +34,7 @@ object MisakaDeviceQuotaApp : App {
     private const val INPUT_HEIGHT = 10f
     private const val PCT_WIDTH = 10f
     private const val SLIDER_HEIGHT = 6f
-    private const val ROW_PLANE = 0x22182028
+    private const val ROW_PLANE = 0x28000000
     private const val SLIDER_TRACK = 0xFF2A3038.toInt()
     private const val PRIMARY = 0xFFE8EEF5.toInt()
 
@@ -44,6 +50,26 @@ object MisakaDeviceQuotaApp : App {
         private val inputs = linkedMapOf<Identifier, TextInputWidget>()
         private var suppress = false
         private var lastSyncRevision = -1
+        private var lastEnergyState: MisakaEquipmentEnergyPacket? = null
+        private var nextEnergyRequest = 0L
+        private var energySelected = true
+        private val energyRows = LinearLayoutWidget().apply {
+            orientation = Orientation.VERTICAL
+            spacing = 3f
+            layoutParams = LinearLayoutWidget.LayoutParams()
+                .widthMode(SizeMode.MATCH_PARENT).heightMode(SizeMode.WRAP_CONTENT)
+        }
+        private val energyPage = ScrollPanelWidget(Orientation.VERTICAL).apply {
+            layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
+            setContent(energyRows)
+        }
+        private val computePage = LinearLayoutWidget().apply {
+            orientation = Orientation.VERTICAL
+            spacing = 3f
+            visibility = Widget.Visibility.GONE
+            isEnabled = false
+            layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
+        }
 
         private val sumLabel = TextWidget("").apply {
             textSize = 8f * (0.75f)
@@ -70,6 +96,16 @@ object MisakaDeviceQuotaApp : App {
             init {
                 layoutParams = WidgetContainer.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
                 setFrameUpdate {
+                    val now = System.nanoTime()
+                    if (now >= nextEnergyRequest) {
+                        nextEnergyRequest = now + 1_000_000_000L
+                        MisakaNetworkClient.send(MisakaEquipmentChargingPacket(false, false, null))
+                    }
+                    val energy = MisakaEquipmentEnergyClient.state()
+                    if (energy !== lastEnergyState) {
+                        lastEnergyState = energy
+                        rebuildEnergy(energy)
+                    }
                     val revision = MisakaDeviceQuotaClient.allRows().hashCode() xor
                         MisakaDeviceQuotaClient.remainingPercentSlots() xor
                         MisakaDeviceQuotaClient.playerBudgetMskPerSec().toBits()
@@ -90,19 +126,60 @@ object MisakaDeviceQuotaApp : App {
                     .sizeMode(SizeMode.MATCH_PARENT)
                     .padding(6f, 5f)
             }
-            column.addChild("title", TextWidget(L10n["app.academy.misaka_device_quota.title"]).apply {
-                textSize = 8f * (0.82f)
+            val heading = LinearLayoutWidget().apply {
+                orientation = Orientation.HORIZONTAL
                 layoutParams = LinearLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(12f)
+                    .widthMode(SizeMode.MATCH_PARENT).height(16f)
+            }
+            column.addChild("heading", heading)
+            heading.addChild("back", ButtonWidget().apply {
+                layoutParams = LinearLayoutWidget.LayoutParams().size(16f, 16f)
+                onClickListener = { TerminalHud.INSTANCE.closeApp() }
+                addChild("icon", ImageWidget(R.textures.gui.icon.arrow_back).apply {
+                    layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
+                })
             })
-            column.addChild("budget", budgetLabel)
-            column.addChild("sum", sumLabel)
+            heading.addChild("title", TextWidget(name()).apply {
+                textSize = 8f
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayoutWidget.LayoutParams().weight(1f).height(16f)
+            })
             column.addChild("rule", FillWidget(0x66FFFFFF).apply {
                 layoutParams = LinearLayoutWidget.LayoutParams()
                     .widthMode(SizeMode.MATCH_PARENT)
                     .height(1f)
             })
+            val tabs = LinearLayoutWidget().apply {
+                orientation = Orientation.HORIZONTAL
+                spacing = 3f
+                layoutParams = LinearLayoutWidget.LayoutParams().widthMode(SizeMode.MATCH_PARENT).height(16f)
+            }
+            for ((id, key) in listOf("energy" to "app.academy.misaka_energy.tab", "compute" to "app.academy.misaka_device_quota.title")) {
+                val showEnergy = id == "energy"
+                val tab = action(L10n[key]) {
+                    energySelected = showEnergy
+                    energyPage.visibility = if (showEnergy) Widget.Visibility.VISIBLE else Widget.Visibility.GONE
+                    computePage.visibility = if (showEnergy) Widget.Visibility.GONE else Widget.Visibility.VISIBLE
+                    energyPage.isEnabled = showEnergy
+                    computePage.isEnabled = !showEnergy
+                }
+                tab.layoutParams = LinearLayoutWidget.LayoutParams().weight(1f).height(16f)
+                tab.setFrameUpdate {
+                    tab.alpha = if (energySelected == showEnergy) 1f else 0.55f
+                    true
+                }
+                tabs.addChild(id, tab)
+            }
+            column.addChild("tabs", tabs)
+            val pages = FrameLayoutWidget().apply {
+                layoutParams = LinearLayoutWidget.LayoutParams().weight(1f)
+                    .widthMode(SizeMode.MATCH_PARENT).height(0f)
+            }
+            column.addChild("pages", pages)
+            pages.addChild("energy", energyPage)
+            pages.addChild("compute", computePage)
+            computePage.addChild("budget", budgetLabel)
+            computePage.addChild("sum", sumLabel)
             val scroll = ScrollPanelWidget(Orientation.VERTICAL).apply {
                 layoutParams = LinearLayoutWidget.LayoutParams()
                     .weight(1f)
@@ -110,9 +187,82 @@ object MisakaDeviceQuotaApp : App {
                     .height(0f)
             }
             scroll.setContent(rowsHost)
-            column.addChild("scroll", scroll)
+            computePage.addChild("scroll", scroll)
             root.addChild("column", column)
             rebuildFromCache()
+        }
+
+        private fun rebuildEnergy(state: MisakaEquipmentEnergyPacket) {
+            energyRows.clearChildren()
+            energyRows.addChild("status", energyLabel(L10n["app.academy.misaka_energy.state.${state.state()}"]))
+            val settings = LinearLayoutWidget().apply {
+                orientation = Orientation.HORIZONTAL
+                spacing = 4f
+                layoutParams = LinearLayoutWidget.LayoutParams().widthMode(SizeMode.MATCH_PARENT).height(16f)
+            }
+            settings.addChild("label", energyLabel(L10n["app.academy.misaka_energy.automatic"]).apply {
+                layoutParams = LinearLayoutWidget.LayoutParams().weight(1f).height(16f)
+            })
+            settings.addChild("enabled", ToggleButtonWidget().apply {
+                setChecked(state.enabled())
+                layoutParams = LinearLayoutWidget.LayoutParams().size(20f, 12f).gravity(Gravity.CENTER)
+                setOnCheckedChangeListener(object : ToggleButtonWidget.OnCheckedChangeListener {
+                    override fun onCheckedChanged(toggle: ToggleButtonWidget, isChecked: Boolean) {
+                        MisakaNetworkClient.send(MisakaEquipmentChargingPacket(true, isChecked, state.networkId()))
+                    }
+                })
+            })
+            energyRows.addChild("settings", settings)
+            energyRows.addChild("network_label", energyLabel(L10n["app.academy.misaka_energy.network"]))
+            for (network in state.networks()) {
+                energyRows.addChild("network_${network.id()}", action(network.name()) {
+                    MisakaNetworkClient.send(MisakaEquipmentChargingPacket(true, state.enabled(), network.id()))
+                }.apply {
+                    alpha = if (state.networkId() == network.id()) 1f else 0.55f
+                })
+            }
+            if (state.networks().isEmpty()) {
+                energyRows.addChild("no_networks", energyLabel(L10n["app.academy.misaka_energy.no_networks"]))
+            }
+            energyRows.addChild("limit", energyLabel(Component.translatable(
+                "app.academy.misaka_energy.limit", state.transferred(), state.chargeLimit()
+            ).string))
+            energyRows.addChild("equipment_label", energyLabel(L10n["app.academy.misaka_energy.equipment"]))
+            for (item in state.equipment()) {
+                val name = Component.translatable(item.nameKey()).string
+                energyRows.addChild(item.slot(), energyLabel(Component.translatable(
+                    "app.academy.misaka_energy.item", name, item.stored(), item.capacity()
+                ).string).apply { background = ColorDrawable(ROW_PLANE) })
+            }
+            if (state.equipment().isEmpty()) {
+                energyRows.addChild("no_equipment", energyLabel(L10n["app.academy.misaka_energy.state.no_equipment"]))
+            }
+        }
+
+        private fun energyLabel(value: String) = TextWidget(value).apply {
+            textSize = 6f
+            gravity = Gravity.CENTER_VERTICAL
+            ellipsize = Ellipsize.END
+            tooltipText = value
+            layoutParams = LinearLayoutWidget.LayoutParams().widthMode(SizeMode.MATCH_PARENT).height(14f)
+        }
+
+        private fun action(label: String, clicked: () -> Unit) = ButtonWidget().apply {
+            background = StateListDrawable().apply {
+                addState(Widget.PRESSED, ColorDrawable(0x4FFFFFFF))
+                addState(Widget.FOCUSED, ColorDrawable(0x38FFFFFF))
+                addState(Widget.HOVERED, ColorDrawable(0x28FFFFFF))
+                setDefault(ColorDrawable(ROW_PLANE))
+            }
+            tooltipText = label
+            layoutParams = LinearLayoutWidget.LayoutParams().widthMode(SizeMode.MATCH_PARENT).height(16f)
+            onClickListener = { clicked() }
+            addChild("label", TextWidget(label).apply {
+                textSize = 6f
+                gravity = Gravity.CENTER
+                ellipsize = Ellipsize.END
+                layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
+            })
         }
 
         override fun get(): Widget = root

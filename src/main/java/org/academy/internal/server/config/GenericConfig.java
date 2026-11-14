@@ -136,6 +136,15 @@ public class GenericConfig {
     @SerializedName("misakaRelayHyperDrainMultiplier")
     public int misakaRelayHyperDrainMultiplier = 2;
 
+    /** Total equipment charging output per tick from one normal satellite's laser tower. */
+    public int misakaRelayEnergyTransferPerTick = 4000;
+
+    /** Output multiplier for hyper satellite energy routes. */
+    public int misakaRelayEnergyHyperMultiplier = 4;
+
+    /** Shared charging limit for all equipment carried by one player. */
+    public int misakaEquipmentChargePerTick = 1000;
+
     /** Consecutive unpowered ticks before a relay satellite crashes.
      * Debt only decreases when a laser pays the recovery surcharge; restore power alone does not clear it. */
     @SerializedName("misakaRelayCrashTicks")

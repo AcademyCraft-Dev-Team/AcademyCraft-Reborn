@@ -35,6 +35,7 @@ internal object MisakaPanelManageUi {
         "SATELLITE_USE",
         "SATELLITE_MANAGE",
         "DEVICE_MANAGE",
+        "ENERGY_USE",
         "DESTROY",
         "ADMIN"
     )

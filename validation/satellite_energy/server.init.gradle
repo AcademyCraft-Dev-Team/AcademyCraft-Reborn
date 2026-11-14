@@ -1,0 +1,7 @@
+allprojects {
+    afterEvaluate {
+        neoForge.runs.named('gameTestServer') {
+            gameDirectory.set(rootProject.file('run/satellite-energy-gametest'))
+        }
+    }
+}
