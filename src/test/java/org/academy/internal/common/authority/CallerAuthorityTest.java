@@ -20,17 +20,66 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class CallerAuthorityTest {
     @Test
+    void uniqueMethodReusesCallerWithoutResolvingFrameDescriptor() {
+        var frame = frameOf("uniqueFixture", null);
+        var caller = CallerAuthority.frame(frame);
+        assertSame(caller, CallerAuthority.frame(frame));
+        assertEquals("()V", caller.descriptor());
+        assertTrue(caller.isOriginalClass(getClass()));
+    }
+
+    @Test
+    void overloadedMethodsKeepTheirExactDescriptors() {
+        var integerCaller = CallerAuthority.frame(frameOf("overloadedFixture", "(I)V"));
+        var stringCaller = CallerAuthority.frame(frameOf("overloadedFixture", "(Ljava/lang/String;)V"));
+        assertEquals("(I)V", integerCaller.descriptor());
+        assertEquals("(Ljava/lang/String;)V", stringCaller.descriptor());
+        assertSame(integerCaller, CallerAuthority.frame(frameOf("overloadedFixture", "(I)V")));
+        assertSame(stringCaller, CallerAuthority.frame(frameOf("overloadedFixture", "(Ljava/lang/String;)V")));
+    }
+
+    private void uniqueFixture() {}
+    private void overloadedFixture(int value) {}
+    private void overloadedFixture(String value) {}
+
+    private StackWalker.StackFrame frameOf(String name, String descriptor) {
+        return (StackWalker.StackFrame) java.lang.reflect.Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[]{StackWalker.StackFrame.class},
+                (proxy, method, arguments) -> switch (method.getName()) {
+                    case "getDeclaringClass" -> getClass();
+                    case "getMethodName" -> name;
+                    case "getDescriptor" -> {
+                        if (descriptor == null) throw new AssertionError("Descriptor resolved on cached path");
+                        yield descriptor;
+                    }
+                    default -> throw new AssertionError("Unexpected frame access: " + method.getName());
+                });
+    }
+
+    @Test
     void afterSkipsNativeBridges() {
         assertEquals(getClass(), Bridge.nativeCall().declaringClass());
     }
 
+    @Test
+    void cachedBoundaryStillChecksEachActualCaller() {
+        assertEquals(getClass(), Boundary.direct().declaringClass());
+        assertEquals(Bridge.class, Bridge.direct().declaringClass());
+        assertEquals(getClass(), Boundary.direct().declaringClass());
+        assertNull(CallerAuthority.after(Boundary.class, "absent").declaringClass());
+    }
+
     private static final class Boundary {
+        static CallerAuthority.Caller direct() {
+            return CallerAuthority.after(Boundary.class, "direct");
+        }
         static CallerAuthority.Caller forward() {
             return CallerAuthority.after(Boundary.class, "forward", Bridge.class);
         }
     }
 
     private static final class Bridge {
+        static CallerAuthority.Caller direct() { return Boundary.direct(); }
         static CallerAuthority.Caller nativeCall() { return Boundary.forward(); }
 
     }
@@ -87,6 +136,26 @@ class CallerAuthorityTest {
         }
     }
 
+    @Test
+    void cachedOverloadsKeepNativeAndMergedOriginsSeparate() throws Exception {
+        var file = jar(true);
+        try (var loader = new FixtureLoader(file.toUri().toURL())) {
+            var type = loader.define(HOST.replace('/', '.'), hostBytes(), AcademyCraft.class.getProtectionDomain());
+            var nativeMethod = type.getMethod("overloadedCall", int.class);
+            var mergedMethod = type.getMethod("overloadedCall", String.class);
+            var nativeCaller = (CallerAuthority.Caller) nativeMethod.invoke(null, 1);
+            var mergedCaller = (CallerAuthority.Caller) mergedMethod.invoke(null, "value");
+            assertTrue(nativeCaller.isAcademy());
+            assertFalse(nativeCaller.merged());
+            assertFalse(mergedCaller.isAcademy());
+            assertTrue(mergedCaller.merged());
+            assertTrue(CallerAuthority.isMergedFrom(mergedCaller, MIXIN.replace('/', '.')));
+            assertNotEquals(nativeCaller.descriptor(), mergedCaller.descriptor());
+            assertSame(nativeCaller, nativeMethod.invoke(null, 2));
+            assertSame(mergedCaller, mergedMethod.invoke(null, "other"));
+        }
+    }
+
     private Path jar(boolean includeMixin) throws Exception {
         var path = Files.createTempFile(directory, "external-", ".jar");
         try (var output = new JarOutputStream(Files.newOutputStream(path))) {
@@ -123,6 +192,22 @@ class CallerAuthorityTest {
             method.visitMethodInsn(Opcodes.INVOKESTATIC, HOST, "forward", "()" + CALLER, false);
             method.visitInsn(Opcodes.ARETURN);
             method.visitMaxs(1, 0);
+            method.visitEnd();
+        }
+        for (var parameter : new String[]{"I", "Ljava/lang/String;"}) {
+            var method = writer.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
+                    "overloadedCall", "(" + parameter + ")" + CALLER, null, null);
+            if (parameter.equals("Ljava/lang/String;")) {
+                var annotation = method.visitAnnotation("Lorg/spongepowered/asm/mixin/transformer/meta/MixinMerged;", true);
+                annotation.visit("mixin", MIXIN.replace('/', '.'));
+                annotation.visit("priority", 1000);
+                annotation.visit("sessionId", "fixture");
+                annotation.visitEnd();
+            }
+            method.visitCode();
+            method.visitMethodInsn(Opcodes.INVOKESTATIC, HOST, "forward", "()" + CALLER, false);
+            method.visitInsn(Opcodes.ARETURN);
+            method.visitMaxs(1, 1);
             method.visitEnd();
         }
         var forward = writer.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,

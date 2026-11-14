@@ -17,7 +17,9 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 /** Artifact ownership for runtime mutations; merged handlers retain their original Mixin owner. */
 public final class CallerAuthority {
@@ -66,6 +68,43 @@ public final class CallerAuthority {
             }
         }
     };
+    private record MethodCallers(Caller unique, Map<String, Caller> signatures) {}
+
+    private static final ClassValue<Map<String, MethodCallers>> CALLERS = new ClassValue<>() {
+        @Override protected Map<String, MethodCallers> computeValue(Class<?> type) {
+            var methods = new HashMap<String, Map<String, Caller>>();
+            try {
+                for (var method : type.getDeclaredMethods()) {
+                    var name = method.getName();
+                    var descriptor = MethodType.methodType(method.getReturnType(),
+                            method.getParameterTypes()).descriptorString();
+                    methods.computeIfAbsent(name, ignored -> new HashMap<>())
+                            .put(descriptor, caller(type, name, descriptor));
+                }
+                for (var constructor : type.getDeclaredConstructors()) {
+                    var descriptor = MethodType.methodType(void.class, constructor.getParameterTypes()).descriptorString();
+                    methods.computeIfAbsent("<init>", ignored -> new HashMap<>())
+                            .put(descriptor, caller(type, "<init>", descriptor));
+                }
+                methods.put("<clinit>", Map.of("()V", caller(type, "<clinit>", "()V")));
+            } catch (LinkageError | SecurityException error) {
+                return Map.of();
+            }
+            var result = new HashMap<String, MethodCallers>();
+            methods.forEach((name, signatures) -> result.put(name, new MethodCallers(
+                    signatures.size() == 1 ? signatures.values().iterator().next() : null, Map.copyOf(signatures))));
+            return Map.copyOf(result);
+        }
+    };
+    private static final ClassValue<Map<String, Function<Stream<StackWalker.StackFrame>, Caller>>> BOUNDARIES = new ClassValue<>() {
+        @Override protected Map<String, Function<Stream<StackWalker.StackFrame>, Caller>> computeValue(Class<?> type) {
+            var result = new HashMap<String, Function<Stream<StackWalker.StackFrame>, Caller>>();
+            CALLERS.get(type).keySet().forEach(method -> result.put(method, boundaryWalk(type, method, NO_BRIDGES)));
+            return Map.copyOf(result);
+        }
+    };
+    private static final Class<?>[] NO_BRIDGES = new Class<?>[0];
+    private static final Caller UNKNOWN_CALLER = new Caller(null, "", "", false, UNKNOWN);
 
     private CallerAuthority() {}
 
@@ -82,13 +121,24 @@ public final class CallerAuthority {
 
     public static Caller frame(StackWalker.StackFrame frame) {
         var type = frame.getDeclaringClass();
+        var method = frame.getMethodName();
+        var cached = CALLERS.get(type).get(method);
+        if (cached != null) {
+            if (cached.unique != null) return cached.unique;
+            var exact = cached.signatures.get(frame.getDescriptor());
+            if (exact != null) return exact;
+        }
+        return caller(type, method, frame.getDescriptor());
+    }
+
+    private static Caller caller(Class<?> type, String method, String descriptor) {
         var methods = MERGED_METHODS.get(type);
-        var name = methods.get(frame.getMethodName() + frame.getDescriptor());
+        var name = methods.get(method + descriptor);
         if (name != null || methods.containsKey("*")) {
-            return new Caller(type, frame.getMethodName(), frame.getDescriptor(), true,
+            return new Caller(type, method, descriptor, true,
                     name == null ? UNKNOWN : MERGED_ORIGINS.get(type).getOrDefault(name, UNKNOWN));
         }
-        return new Caller(type, frame.getMethodName(), frame.getDescriptor(), false, CLASS_ORIGINS.get(type));
+        return new Caller(type, method, descriptor, false, CLASS_ORIGINS.get(type));
     }
 
     public static Caller first(Predicate<StackWalker.StackFrame> skip) {
@@ -101,8 +151,20 @@ public final class CallerAuthority {
     }
 
     /** Skip only exact native API forwarding frames, never handlers merged into those classes. */
+    public static Caller after(Class<?> boundary, String method) {
+        var walks = BOUNDARIES.get(boundary);
+        var walk = walks.get(method);
+        if (walk == null) walk = boundaryWalk(boundary, method, NO_BRIDGES);
+        return WALKER.walk(walk);
+    }
+
     public static Caller after(Class<?> boundary, String method, Class<?>... bridges) {
-        return WALKER.walk(frames -> {
+        return WALKER.walk(boundaryWalk(boundary, method, bridges));
+    }
+
+    private static Function<Stream<StackWalker.StackFrame>, Caller> boundaryWalk(
+            Class<?> boundary, String method, Class<?>[] bridges) {
+        return frames -> {
             var iterator = frames.iterator();
             boolean foundBoundary = false;
             while (iterator.hasNext()) {
@@ -123,7 +185,7 @@ public final class CallerAuthority {
                 return frame(candidate);
             }
             return unknownCaller();
-        });
+        };
     }
 
     public static boolean sameOwner(Caller caller, Origin owner) {
@@ -160,7 +222,7 @@ public final class CallerAuthority {
     }
 
     private static Caller unknownCaller() {
-        return new Caller(null, "", "", false, UNKNOWN);
+        return UNKNOWN_CALLER;
     }
 
     private static Origin mixinOrigin(Class<?> target, String mixinName) {

@@ -4,6 +4,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.server.ability.AbilityResourceAccount;
 import org.academy.api.server.entity.EntityExecutionService;
+import org.academy.internal.common.util.WeakIdentityMap;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -11,9 +12,6 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
-import java.util.HashMap;
-import java.lang.ref.WeakReference;
-import java.lang.ref.ReferenceQueue;
 import java.util.function.DoublePredicate;
 import java.util.function.Consumer;
 import java.util.function.BooleanSupplier;
@@ -21,8 +19,7 @@ import java.util.function.Supplier;
 
 /** Resource-backed protection at health submission, shared by normal and true-health writers. */
 public final class HealthLossGuards {
-    private static final Map<SubjectKey, Map<Identifier, Protection>> PROTECTIONS = new HashMap<>();
-    private static final ReferenceQueue<LivingEntity> COLLECTED = new ReferenceQueue<>();
+    private static final WeakIdentityMap<LivingEntity, Map<Identifier, Protection>> PROTECTIONS = new WeakIdentityMap<>();
     private static final ThreadLocal<Set<LivingEntity>> WRITING = ThreadLocal.withInitial(
             () -> Collections.newSetFromMap(new IdentityHashMap<>()));
     private static final ThreadLocal<Map<LivingEntity, java.util.List<DeathProtection>>> DEATH_PROTECTIONS =
@@ -33,8 +30,11 @@ public final class HealthLossGuards {
     /** Pure capability query for compatible custom-health getter and setter adapters. */
     public static boolean hasProtection(LivingEntity subject) {
         var protections = protections(subject);
-        return !subject.level().isClientSide() && !EntityExecutionService.isTerminal(subject)
-                && protections != null && protections.values().stream().anyMatch(protection -> protection.active.getAsBoolean());
+        if (subject.level().isClientSide() || EntityExecutionService.isTerminal(subject) || protections == null) return false;
+        for (var protection : protections.values()) {
+            if (protection.active.getAsBoolean()) return true;
+        }
+        return false;
     }
 
     public record Resolution(double health, double absorbed, double cost, boolean fullyAbsorbed) {}
@@ -93,13 +93,12 @@ public final class HealthLossGuards {
             var protections = protections(subject);
             if (protections != null) {
                 protections.remove(source);
-                if (protections.isEmpty()) PROTECTIONS.remove(new SubjectKey(subject, null));
+                if (protections.isEmpty()) PROTECTIONS.remove(subject);
             }
             return;
         }
         if (!Double.isFinite(costPerHealth) || costPerHealth <= 0) throw new IllegalArgumentException("Invalid health cost");
-        drainCollected();
-        PROTECTIONS.computeIfAbsent(new SubjectKey(subject, COLLECTED), _ -> new LinkedHashMap<>())
+        PROTECTIONS.computeIfAbsent(subject, _ -> new LinkedHashMap<>())
                 .put(source, new Protection(account, costPerHealth, onAbsorbed, active));
     }
 
@@ -194,24 +193,7 @@ public final class HealthLossGuards {
     }
 
     private static Map<Identifier, Protection> protections(LivingEntity subject) {
-        drainCollected();
-        return PROTECTIONS.get(new SubjectKey(subject, null));
-    }
-
-    private static void drainCollected() {
-        for (var key = COLLECTED.poll(); key != null; key = COLLECTED.poll()) PROTECTIONS.remove(key);
-    }
-
-    private static final class SubjectKey extends WeakReference<LivingEntity> {
-        private final int hash;
-        SubjectKey(LivingEntity subject, ReferenceQueue<LivingEntity> queue) {
-            super(subject, queue);
-            hash = System.identityHashCode(subject);
-        }
-        @Override public int hashCode() { return hash; }
-        @Override public boolean equals(Object other) {
-            return this == other || other instanceof SubjectKey key && get() != null && get() == key.get();
-        }
+        return PROTECTIONS.get(subject);
     }
 
     private record Protection(AbilityResourceAccount account, double costPerHealth, Consumer<Resolution> onAbsorbed,
