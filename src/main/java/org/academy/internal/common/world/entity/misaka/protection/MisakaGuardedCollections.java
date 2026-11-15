@@ -149,13 +149,19 @@ public final class MisakaGuardedCollections {
                 @Override public int size() { return source.size(); }
                 @Override public void clear() { GuardedMap.this.clear(); }
                 @Override public Iterator<Map.Entry<K, V>> iterator() {
-                    var keys = new ArrayList<>(source.keySet()).iterator();
+                    var keys = new ArrayList<>(source.keySet());
                     return new Iterator<>() {
+                        private int cursor;
                         private K current;
                         private boolean removable;
-                        @Override public boolean hasNext() { return keys.hasNext(); }
+                        @Override public boolean hasNext() {
+                            // Entity callbacks can remove later keys while this snapshot is being visited.
+                            while (cursor < keys.size() && !source.containsKey(keys.get(cursor))) cursor++;
+                            return cursor < keys.size();
+                        }
                         @Override public Map.Entry<K, V> next() {
-                            current = keys.next();
+                            if (!hasNext()) throw new java.util.NoSuchElementException();
+                            current = keys.get(cursor++);
                             removable = true;
                             K key = current;
                             return new SimpleEntry<>(key, source.get(key)) {
@@ -215,7 +221,10 @@ public final class MisakaGuardedCollections {
                         private int cursor;
                         private int current;
                         private boolean removable;
-                        @Override public boolean hasNext() { return cursor < keys.length; }
+                        @Override public boolean hasNext() {
+                            while (cursor < keys.length && !source.containsKey(keys[cursor])) cursor++;
+                            return cursor < keys.length;
+                        }
                         @Override public Int2ObjectMap.Entry<V> next() {
                             if (!hasNext()) throw new java.util.NoSuchElementException();
                             current = keys[cursor++];
@@ -343,7 +352,10 @@ public final class MisakaGuardedCollections {
                         private int cursor;
                         private long current;
                         private boolean removable;
-                        @Override public boolean hasNext() { return cursor < keys.length; }
+                        @Override public boolean hasNext() {
+                            while (cursor < keys.length && !source.containsKey(keys[cursor])) cursor++;
+                            return cursor < keys.length;
+                        }
                         @Override public Long2ObjectMap.Entry<V> next() {
                             if (!hasNext()) throw new java.util.NoSuchElementException();
                             current = keys[cursor++];

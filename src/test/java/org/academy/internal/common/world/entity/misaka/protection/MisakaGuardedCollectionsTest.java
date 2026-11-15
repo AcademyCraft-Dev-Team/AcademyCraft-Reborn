@@ -1,20 +1,197 @@
 package org.academy.internal.common.world.entity.misaka.protection;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongAVLTreeSet;
+import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class MisakaGuardedCollectionsTest {
+    static Stream<Arguments> guardedMaps() {
+        var objects = new LinkedHashMap<Integer, String>();
+        var ints = new Int2ObjectLinkedOpenHashMap<String>();
+        var longs = new Long2ObjectLinkedOpenHashMap<String>();
+        var values = List.of("first", "second", "third", "fourth", "fifth");
+        for (int index = 0; index < values.size(); index++) {
+            objects.put(index, values.get(index));
+            ints.put(index, values.get(index));
+            longs.put(index, values.get(index));
+        }
+        return Stream.of(
+                Arguments.of(Named.of("objects", MisakaGuardedCollections.map(objects, value -> !"protected".equals(value))),
+                        List.of(0, 1, 2, 3, 4)),
+                Arguments.of(Named.of("ints", MisakaGuardedCollections.ints(ints, value -> !"protected".equals(value))),
+                        List.of(0, 1, 2, 3, 4)),
+                Arguments.of(Named.of("longs", MisakaGuardedCollections.longs(longs, value -> !"protected".equals(value))),
+                        List.of(0L, 1L, 2L, 3L, 4L)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("guardedMaps")
+    <K> void valuesIteratorSkipsRemovedSnapshotKeys(Map<K, String> map, List<K> keys) {
+        var iterator = map.values().iterator();
+        map.remove(keys.get(0));
+        assertTrue(iterator.hasNext());
+        assertTrue(iterator.hasNext());
+        assertEquals("second", iterator.next());
+        map.remove(keys.get(2));
+        map.remove(keys.get(3));
+        assertTrue(iterator.hasNext());
+        assertEquals("fifth", iterator.next());
+        assertFalse(iterator.hasNext());
+        assertThrows(NoSuchElementException.class, iterator::next);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("guardedMaps")
+    <K> void nextRechecksSnapshotKeysRemovedAfterHasNext(Map<K, String> map, List<K> keys) {
+        var iterator = map.values().iterator();
+        assertEquals("first", iterator.next());
+        assertTrue(iterator.hasNext());
+        map.remove(keys.get(1));
+        map.remove(keys.get(2));
+        assertEquals("fourth", iterator.next());
+        assertTrue(iterator.hasNext());
+        map.remove(keys.get(4));
+        assertThrows(NoSuchElementException.class, iterator::next);
+        assertFalse(iterator.hasNext());
+        assertFalse(iterator.hasNext());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("guardedMaps")
+    <K> void clearingDuringIterationExhaustsEveryMapView(Map<K, String> map, List<K> keys) {
+        var entries = map.entrySet().iterator();
+        var values = map.values().iterator();
+        var keyIterator = map.keySet().iterator();
+        assertEquals(keys.get(0), entries.next().getKey());
+        assertEquals("first", values.next());
+        assertEquals(keys.get(0), keyIterator.next());
+        map.clear();
+        assertFalse(entries.hasNext());
+        assertFalse(values.hasNext());
+        assertFalse(keyIterator.hasNext());
+        assertThrows(NoSuchElementException.class, entries::next);
+        assertThrows(NoSuchElementException.class, values::next);
+        assertThrows(NoSuchElementException.class, keyIterator::next);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("guardedMaps")
+    <K> void lookaheadKeepsRemoveTargetingLastReturnedEntry(Map<K, String> map, List<K> keys) {
+        var iterator = map.entrySet().iterator();
+        assertThrows(IllegalStateException.class, iterator::remove);
+        assertEquals(keys.get(0), iterator.next().getKey());
+        map.remove(keys.get(1));
+        map.remove(keys.get(2));
+        assertTrue(iterator.hasNext());
+        assertTrue(iterator.hasNext());
+        iterator.remove();
+        assertFalse(map.containsKey(keys.get(0)));
+        assertTrue(map.containsKey(keys.get(3)));
+        assertThrows(IllegalStateException.class, iterator::remove);
+        assertEquals(keys.get(3), iterator.next().getKey());
+        map.remove(keys.get(4));
+        assertFalse(iterator.hasNext());
+        assertThrows(NoSuchElementException.class, iterator::next);
+        iterator.remove();
+        assertTrue(map.isEmpty());
+        assertThrows(IllegalStateException.class, iterator::remove);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("guardedMaps")
+    <K> void iteratorMutationsCheckCurrentValuePermissions(Map<K, String> map, List<K> keys) {
+        var iterator = map.entrySet().iterator();
+        var protectedEntry = iterator.next();
+        map.put(keys.get(0), "protected");
+        assertEquals("protected", protectedEntry.setValue("replacement"));
+        assertEquals("protected", protectedEntry.getValue());
+        map.remove(keys.get(1));
+        assertTrue(iterator.hasNext());
+        iterator.remove();
+        assertEquals("protected", map.get(keys.get(0)));
+        assertThrows(IllegalStateException.class, iterator::remove);
+        var ordinaryEntry = iterator.next();
+        assertEquals(keys.get(2), ordinaryEntry.getKey());
+        assertEquals("third", ordinaryEntry.setValue("replacement"));
+        assertEquals("replacement", map.get(keys.get(2)));
+        iterator.remove();
+        assertFalse(map.containsKey(keys.get(2)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("guardedMaps")
+    <K> void presentNullValuesRemainVisibleInSnapshot(Map<K, String> map, List<K> keys) {
+        var iterator = map.values().iterator();
+        map.put(keys.get(0), null);
+        map.put(keys.get(1), null);
+        map.remove(keys.get(1));
+        assertTrue(iterator.hasNext());
+        assertNull(iterator.next());
+        assertEquals("third", iterator.next());
+    }
+
+    @Test
+    void objectMapSnapshotSupportsNullKeysAndIgnoresNewKeys() {
+        var source = new LinkedHashMap<Integer, String>();
+        source.put(null, "null key");
+        source.put(1, "removed");
+        source.put(2, "last");
+        var map = MisakaGuardedCollections.map(source, value -> true);
+        var iterator = map.entrySet().iterator();
+        source.remove(1);
+        source.put(3, "new");
+        assertNull(iterator.next().getKey());
+        iterator.remove();
+        assertFalse(source.containsKey(null));
+        assertEquals(2, iterator.next().getKey());
+        assertFalse(iterator.hasNext());
+        assertEquals("new", map.get(3));
+    }
+
+    @Test
+    void primitiveSnapshotsDistinguishMissingKeysFromDefaultReturnValues() {
+        var ints = new Int2ObjectLinkedOpenHashMap<String>();
+        ints.defaultReturnValue("default");
+        ints.put(0, "default");
+        ints.put(1, "removed");
+        var guardedInts = MisakaGuardedCollections.ints(ints, value -> true);
+        var intIterator = guardedInts.values().iterator();
+        ints.remove(1);
+        assertEquals("default", intIterator.next());
+        assertFalse(intIterator.hasNext());
+        assertThrows(NoSuchElementException.class, intIterator::next);
+
+        var longs = new Long2ObjectLinkedOpenHashMap<String>();
+        longs.defaultReturnValue("default");
+        longs.put(0, "default");
+        longs.put(1, "removed");
+        var guardedLongs = MisakaGuardedCollections.longs(longs, value -> true);
+        var longIterator = guardedLongs.values().iterator();
+        longs.remove(1);
+        assertEquals("default", longIterator.next());
+        assertFalse(longIterator.hasNext());
+        assertThrows(NoSuchElementException.class, longIterator::next);
+    }
+
     @Test
     void typeCachesProtectListsCreatedByVanillaAndOverwriteImplementations() {
         var initial = new ArrayList<>(List.of("protected", "ordinary"));
