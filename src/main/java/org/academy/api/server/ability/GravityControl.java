@@ -13,6 +13,12 @@ public final class GravityControl {
     private static final Map<Entity, State> STATES = new WeakHashMap<>();
     private GravityControl() {}
 
+    /** Temporary gravity leases must not become the entity's permanent saved baseline. */
+    public static boolean savedNoGravity(Entity subject, boolean current) {
+        var state = STATES.get(subject);
+        return state == null ? current : state.previous;
+    }
+
     public static void set(Entity subject, Identifier source, boolean enabled) {
         if (subject.level().isClientSide()) return;
         if (enabled) {

@@ -23,6 +23,17 @@ import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.mixin.common.LivingHealthDataAccessor;
+import org.academy.api.server.ability.GravityControl;
+import org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWing;
+import org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWingActionsRuntime;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.neoforged.neoforge.common.CommonHooks;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.minecraft.world.level.Level;
 
 import java.util.List;
 
@@ -57,6 +68,19 @@ public final class VectorHealthCoremodGameTests {
     }
 
     private static void run(GameTestHelper helper, ServerPlayer player) {
+        try {
+            var bridge = Class.forName("org.academy.internal.coremod.transform.VectorVitalityInstrumentation", false,
+                    VectorHealthCoremodGameTests.class.getClassLoader());
+            var session = (java.util.Map<?, ?>) bridge.getMethod("newSession").invoke(null);
+            check(helper, session.get("discover") instanceof java.util.function.Function<?, ?>
+                    && session.get("transform") instanceof java.util.function.UnaryOperator<?>, "Agent bytecode bridge is not visible");
+            if (Boolean.getBoolean("academy.requireVitalityAgent")) {
+                var agent = Class.forName("org.academy.inverse.agent.InverseReasoningAgent", false, ClassLoader.getSystemClassLoader());
+                var state = (java.util.Map<?, ?>) agent.getMethod("inspectVitalityFields").invoke(null);
+                check(helper, ((Number) state.get("targets")).intValue() > 0
+                        && ((Number) state.get("failures")).longValue() == 0, "Agent field hooks were not prepared");
+            }
+        } catch (ReflectiveOperationException failure) { throw new IllegalStateException(failure); }
         var system = AbilitySystemServer.getSystem(player);
         var id = player.getUUID();
         system.setPlayerAbilityCategory(id, AbilityCategories.ACCELERATOR.get());
@@ -68,12 +92,14 @@ public final class VectorHealthCoremodGameTests {
         data.getCpData().setAvailableCP(1000);
         player.getAttribute(Attributes.MAX_HEALTH).setBaseValue(40);
         player.setHealth(20);
+        player.invulnerableTime = 5;
 
         var skill = Skills.VECTOR_REFLECTION.get();
         skill.toggle(player);
         check(helper, VectorReflection.Server.usesFullInstanceProtection(player),
                 "Vector Reflection did not activate");
         VectorReflection.Server.maintainProtection(player);
+        check(helper, player.invulnerableTime == 0, "death-admission candidates blocked native state maintenance");
         near(helper, 20, player.getHealth(), "initial guarded health");
 
         player.setHealth(5);
@@ -88,10 +114,113 @@ public final class VectorHealthCoremodGameTests {
         VectorReflection.Server.imaginebreaker(player, 4);
         near(helper, 26, player.getHealth(), "authorized skill damage");
 
+        var auxiliary = new AuxiliaryVitals(player);
+        auxiliary.set(0);
+        check(helper, auxiliary.health == 20, "auxiliary health field lost protection");
+        auxiliary.set(25);
+        check(helper, auxiliary.health == 25, "auxiliary healing was rejected");
+        auxiliary.set(Double.NaN);
+        check(helper, auxiliary.health == 25, "auxiliary nonfinite health was accepted");
+        auxiliary.increasing = 100;
+        check(helper, auxiliary.increasing == 0, "increasing death counter bypassed protection");
+        auxiliary.increasing = -5;
+        check(helper, auxiliary.increasing == -5, "safe decreasing counter write was rejected");
+        auxiliary.negative = -100;
+        check(helper, auxiliary.negative == 10, "negative death threshold bypassed protection");
+        auxiliary.negative = 50;
+        check(helper, auxiliary.negative == 50, "safe increasing pool write was rejected");
+        auxiliary.coded = 37;
+        check(helper, auxiliary.coded == 0, "undirected death state bypassed protection");
+        auxiliary.narrow = 100;
+        auxiliary.small = -100;
+        auxiliary.unsigned = 500;
+        check(helper, auxiliary.narrow == 0 && auxiliary.small == 10 && auxiliary.unsigned == 0,
+                "narrow numeric death states bypassed protection");
+        var deathEvents = new int[1];
+        java.util.function.Consumer<LivingDeathEvent> listener = event -> {
+            if (event.getEntity() == player) { deathEvents[0]++; event.setCanceled(true); }
+        };
+        NeoForge.EVENT_BUS.addListener(listener);
+        try {
+            player.die(player.damageSources().generic());
+            check(helper, CommonHooks.onLivingDeath(player, player.damageSources().generic()),
+                    "direct death hook was admitted");
+            check(helper, deathEvents[0] == 0 && player.isAlive(), "protected death reached observers");
+        } finally { NeoForge.EVENT_BUS.unregister(listener); }
+
+        verifyWingLifecycle(helper, player);
+
         skill.toggle(player);
         VectorReflection.Server.clearProtection(player);
         player.setHealth(5);
         near(helper, 5, player.getHealth(), "ordinary health after deactivation");
+        auxiliary.set(0);
+        check(helper, auxiliary.health == 0, "auxiliary health stayed guarded after deactivation");
+    }
+
+    private static void verifyWingLifecycle(GameTestHelper helper, ServerPlayer player) {
+        player.setNoGravity(false);
+        var first = AcademyCraft.academy("gravity_test_one");
+        var second = AcademyCraft.academy("gravity_test_two");
+        GravityControl.set(player, first, true);
+        GravityControl.set(player, second, true);
+        var output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, player.registryAccess());
+        player.saveWithoutId(output);
+        check(helper, !output.buildResult().getBooleanOr("NoGravity", false), "temporary gravity leaked into save");
+        check(helper, player.isNoGravity(), "saving interrupted active gravity ownership");
+        GravityControl.set(player, first, false);
+        check(helper, player.isNoGravity(), "releasing one lease removed another");
+        GravityControl.set(player, second, false);
+        check(helper, !player.isNoGravity(), "gravity baseline was not restored");
+
+        var skill = Skills.WHITE_WING.get();
+        AbilitySystemServer.getSystem(player).setPlayerLevel(player.getUUID(), 5);
+        AbilitySystemServer.getSystem(player).addPlayerSkill(player, skill.getKeyString());
+        skill.toggle(player);
+        WhiteWing.Events.onPlayerTick(new PlayerTickEvent.Post(player));
+        check(helper, WhiteWing.Server.isActive(player), "white wing did not activate");
+        WhiteWing.Events.onLogout(new PlayerEvent.PlayerLoggedOutEvent(player));
+        check(helper, skill.isEnabled(player) && !player.isNoGravity(), "logout lost enable state or retained gravity");
+        WhiteWing.Events.onPlayerTick(new PlayerTickEvent.Post(player));
+        check(helper, WhiteWing.Server.isActive(player), "white wing did not rebuild after suspension");
+        long epoch = WhiteWingActionsRuntime.epoch(player);
+        WhiteWing.Events.onDimension(new PlayerEvent.PlayerChangedDimensionEvent(player, Level.OVERWORLD, Level.NETHER));
+        check(helper, WhiteWing.Server.isActive(player) && WhiteWingActionsRuntime.epoch(player) > epoch,
+                "dimension switch lost enable state or reused stale controls");
+        WhiteWing.Server.forceDeactivate(player);
+        check(helper, !player.isNoGravity(), "white wing retained gravity after deactivation");
+    }
+
+    private static final class AuxiliaryVitals {
+        private final Object owner;
+        private double health = 20;
+        private int increasing;
+        private double negative = 10;
+        private long coded;
+        private byte narrow;
+        private short small = 10;
+        private char unsigned;
+        AuxiliaryVitals(ServerPlayer owner) { this.owner = owner; }
+        void set(double value) { health = value; }
+        void inspectDeath() {
+            var player = (ServerPlayer) owner;
+            if (increasing >= 100 || negative <= -100) player.die(player.damageSources().generic());
+        }
+        void inspectCodedDeath() {
+            var player = (ServerPlayer) owner;
+            if (coded == 37) player.die(player.damageSources().generic());
+        }
+        void inspectNarrowDeath() {
+            var player = (ServerPlayer) owner;
+            if (narrow >= 100 || small <= -100 || unsigned == 500) player.die(player.damageSources().generic());
+        }
+        void damage(double amount) {
+            health = Math.max(0, health - amount);
+            if (health <= 0) {
+                var player = (ServerPlayer) owner;
+                player.die(player.damageSources().generic());
+            }
+        }
     }
 
     private static final class Instance extends GameTestInstance {
@@ -108,6 +237,7 @@ public final class VectorHealthCoremodGameTests {
                 VectorHealthCoremodGameTests.run(helper, subject);
                 helper.succeed();
             } finally {
+                WhiteWing.Server.forceDeactivate(subject);
                 VectorReflection.Server.clearProtection(subject);
                 helper.getLevel().getServer().getPlayerList().remove(subject);
             }

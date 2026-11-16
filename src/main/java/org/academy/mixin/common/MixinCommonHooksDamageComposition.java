@@ -3,10 +3,12 @@ package org.academy.mixin.common;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.damagesource.DamageSource;
 import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.internal.common.ability.mentalout.skills.lv4.PainSuppression;
+import org.academy.internal.common.ability.accelerator.reflection.VectorReflectionRuntime;
 import org.academy.internal.common.world.damagesource.AcademyDamageRules;
 import org.academy.internal.common.world.damagesource.CategoryDamageRuntime;
 import org.academy.internal.common.world.damagesource.DamageTypes;
@@ -14,6 +16,14 @@ import org.spongepowered.asm.mixin.Mixin;
 
 @Mixin(CommonHooks.class)
 public abstract class MixinCommonHooksDamageComposition {
+    @WrapMethod(method = "onLivingDeath")
+    private static boolean academy$admitDeath(LivingEntity entity,
+                                              DamageSource source,
+                                              Operation<Boolean> original) {
+        if (VectorReflectionRuntime.preventDeath(entity)) return true;
+        return original.call(entity, source);
+    }
+
     @WrapMethod(method = "onEntityIncomingDamage")
     private static boolean academy$incoming(LivingEntity entity, DamageContainer container, Operation<Boolean> original) {
         PainSuppression.Server.sync(entity);

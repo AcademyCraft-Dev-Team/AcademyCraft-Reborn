@@ -7,6 +7,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.internal.server.entity.EntityDeathRuntime;
+import org.academy.internal.common.ability.accelerator.reflection.VectorReflectionRuntime;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -17,6 +18,10 @@ public abstract class MixinServerPlayerExecution {
     @Inject(method = "die", at = @At("HEAD"), cancellable = true)
     private void academy$observeExecutionDeath(DamageSource source, CallbackInfo ci) {
         var player = (ServerPlayer) (Object) this;
+        if (VectorReflectionRuntime.preventDeath(player)) {
+            ci.cancel();
+            return;
+        }
         if (!EntityExecutionService.tryBeginDeathProcedure(player)) {
             ci.cancel();
             return;

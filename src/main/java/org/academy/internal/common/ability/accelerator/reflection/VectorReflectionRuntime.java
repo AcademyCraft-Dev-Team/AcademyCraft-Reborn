@@ -2,12 +2,15 @@ package org.academy.internal.common.ability.accelerator.reflection;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.server.entity.SurvivalDefense;
 import org.academy.api.server.entity.SurvivalDefenseLease;
 import org.academy.api.server.entity.SurvivalDefenseProfile;
+import org.academy.api.server.entity.EntityExecutionService;
+import org.academy.internal.server.entity.EntityDeathRuntime;
 import org.academy.api.server.time.TemporalApi;
 import org.academy.api.server.time.TemporalImmunityLease;
 import org.academy.api.server.vanilla.MinecraftServerContext;
@@ -36,6 +39,15 @@ public final class VectorReflectionRuntime {
 
     public VectorReflectionRuntime(MinecraftServer server) {
         this.server = Objects.requireNonNull(server);
+    }
+
+    /** Rejects a death attempt before death observers can perform irreversible side effects. */
+    public static boolean preventDeath(LivingEntity entity) {
+        if (!(entity instanceof ServerPlayer player) || EntityExecutionService.isTerminal(player)
+                || EntityExecutionService.isDeathCommit(player) || EntityDeathRuntime.isLethal(player)
+                || !VectorReflection.Server.usesFullInstanceProtection(player)) return false;
+        VectorReflection.Server.maintainProtection(player);
+        return true;
     }
 
     public static void maintain(ServerPlayer player) {

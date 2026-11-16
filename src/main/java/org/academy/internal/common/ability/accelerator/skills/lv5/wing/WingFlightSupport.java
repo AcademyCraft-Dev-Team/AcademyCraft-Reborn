@@ -42,6 +42,11 @@ final class WingFlightSupport {
     }
 
     static boolean tick(ServerPlayer player, Skill skill, AttachmentType<Boolean> attachment) {
+        if (player.hasDisconnected()) {
+            WingFlightRuntime.clear(player, skill);
+            sync(player, attachment, false);
+            return false;
+        }
         var active = skill.isEnabled(player) && player.isAlive() && !player.hasDisconnected();
         if (active) {
             var system = AbilitySystemServer.getSystem(player);

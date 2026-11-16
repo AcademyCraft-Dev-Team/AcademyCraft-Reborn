@@ -36,6 +36,12 @@ import java.util.Set;
 
 @Mixin(Entity.class)
 public abstract class MixinEntity {
+    @ModifyExpressionValue(method = "saveWithoutId", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/Entity;isNoGravity()Z"))
+    private boolean academy$saveGravityBaseline(boolean current) {
+        return org.academy.api.server.ability.GravityControl.savedNoGravity((Entity) (Object) this, current);
+    }
+
     @ModifyExpressionValue(
             method = "startRiding(Lnet/minecraft/world/entity/Entity;ZZ)Z",
             at = @At(

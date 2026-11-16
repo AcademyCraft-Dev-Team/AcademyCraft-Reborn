@@ -25,6 +25,29 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
         collector.add(new WorldWeaverConfigProcessor());
         collector.add(new HealthReadProcessor());
         collector.add(new MisakaEntityProcessor());
+        collector.add(new AuxiliaryHealthProcessor());
+    }
+
+    private static final class AuxiliaryHealthProcessor implements net.neoforged.neoforgespi.transformation.ClassProcessor {
+        private VectorHealthFieldIndex index;
+        private Set<String> targets = Set.of();
+        @Override public void link(LinkContext context) {
+            index = VectorHealthFieldIndex.load();
+            targets = index.targets();
+        }
+        @Override public ProcessorName name() { return new ProcessorName("academy", "auxiliary_health_fields"); }
+        @Override public Set<ProcessorName> runsAfter() {
+            return Set.of(ClassProcessorIds.MIXIN, ClassProcessorIds.SIMPLE_PROCESSORS_GROUP,
+                    ClassProcessorIds.COMPUTING_FRAMES, VectorMixinIntegrity.RESTORE);
+        }
+        @Override public boolean handlesClass(SelectionContext context) {
+            return !context.empty() && targets.contains(context.type().getInternalName());
+        }
+        @Override public ComputeFlags processClass(TransformationContext context) {
+            int changed = VectorHealthFieldTransformer.apply(context.node(), index::protects, index::direction);
+            if (changed > 0) context.audit("auxiliary-health-fields", Integer.toString(changed));
+            return changed == 0 ? ComputeFlags.NO_REWRITE : ComputeFlags.COMPUTE_FRAMES;
+        }
     }
 
     private abstract static class AfterMixinProcessor extends SimpleClassProcessor {

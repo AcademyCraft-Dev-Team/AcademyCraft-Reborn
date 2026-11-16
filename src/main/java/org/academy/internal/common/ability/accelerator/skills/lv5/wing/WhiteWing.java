@@ -250,12 +250,21 @@ public final class WhiteWing extends Skill {
             WhiteWingActionsRuntime.stop(player);
         }
 
+        private static void suspend(ServerPlayer player) {
+            WhiteWingActionsRuntime.stop(player);
+            WingFlightRuntime.clear(player, Skills.WHITE_WING.get());
+            WingFlightSupport.sync(player, AttachmentTypes.ACTIVATED_WHITE_WING.get(), false);
+            AbilitySystemServer.getSystem(player).releaseMaintenanceOccupation(
+                    player.getUUID(), Skills.WHITE_WING.get().getKeyString());
+        }
+
         public static void onLeftClickSwing(ServerPlayer player) {
             if (!isActive(player)) return;
             WhiteWingActionsRuntime.tryAction(player, WhiteWingAction.SWEEP, null, 1);
         }
 
         private static void tick(ServerPlayer player) {
+            if (player.hasDisconnected()) { suspend(player); return; }
             var skill = Skills.WHITE_WING.get();
             boolean active = skill.isEnabled(player) && player.isAlive() && !player.hasDisconnected()
                     && !player.isSpectator() && !player.isPassenger()
@@ -284,13 +293,16 @@ public final class WhiteWing extends Skill {
                 WhiteWingActionsRuntime.stop(subject);
         }
         @SubscribeEvent public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-            if (event.getEntity() instanceof ServerPlayer player) Server.forceDeactivate(player);
+            if (event.getEntity() instanceof ServerPlayer player) Server.suspend(player);
         }
         @SubscribeEvent public static void onOverload(org.academy.api.common.ability.event.AbilityOverloadEvent event) {
             if (event.getEntity() instanceof ServerPlayer player) Server.forceDeactivate(player);
         }
         @SubscribeEvent public static void onDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-            if (event.getEntity() instanceof ServerPlayer player) Server.forceDeactivate(player);
+            if (event.getEntity() instanceof ServerPlayer player) {
+                Server.suspend(player);
+                Server.tick(player);
+            }
         }
         @SubscribeEvent public static void onStop(ServerStoppedEvent event) { WhiteWingActionsRuntime.clear(); }
 
