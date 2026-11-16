@@ -34,6 +34,24 @@ public final class DamageCompletionDeclaration {
         snapshot.setNewDamage(healthDamage);
         snapshot.setPostAttackInvulnerabilityTicks(0);
         snapshot.setShouldCauseSideEffects(false);
+        if (org.academy.api.server.damage.HealthDamageObservations.deferDamageCompletion(target, snapshot, false)) return;
+        complete(target, snapshot, false);
+    }
+
+    /** Emits receipts after settlement, with isolated notification failures. */
+    public static void complete(LivingEntity target, DamageContainer snapshot, boolean notifyTaken) {
+        float inflictedDamage = snapshot.getInflictedDamage();
+        float healthDamage = snapshot.getNewDamage();
+        if (notifyTaken) {
+            try {
+                target.onDamageTaken(snapshot);
+            } catch (Throwable error) {
+                LOGGER.warn("Completed damage callback failed for {}", target.getUUID(), error);
+            }
+        }
+        snapshot.setNewDamage(inflictedDamage);
+        snapshot.captureInflictedDamage();
+        snapshot.setNewDamage(healthDamage);
         try {
             CommonHooks.onLivingDamagePost(target, snapshot);
         } catch (Throwable error) {
@@ -42,6 +60,20 @@ public final class DamageCompletionDeclaration {
                     target.getStringUUID(),
                     error
             );
+        }
+        if (notifyTaken && snapshot.getInflictedDamage() > 0) {
+            try {
+                var source = snapshot.getSource();
+                if (org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeaponAttackContext
+                        .onHurt(source, target, snapshot.getInflictedDamage())) return;
+                if (source instanceof org.academy.api.common.damage.SkillDamageSource skillSource
+                        && source.getEntity() instanceof net.minecraft.server.level.ServerPlayer attacker) {
+                    if (source instanceof ReflectedSkillDamageSource reflected && !reflected.shouldTriggerSkillCallbacks()) return;
+                    skillSource.getSkill().onHurt(attacker, target, snapshot.getInflictedDamage());
+                }
+            } catch (RuntimeException error) {
+                LOGGER.warn("Completed skill damage callback failed for {}", target.getUUID(), error);
+            }
         }
     }
 

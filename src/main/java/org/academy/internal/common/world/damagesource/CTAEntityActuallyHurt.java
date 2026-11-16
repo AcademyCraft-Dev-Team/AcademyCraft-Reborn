@@ -142,21 +142,18 @@ public final class CTAEntityActuallyHurt {
             }
 
             entity.getCombatTracker().recordDamage(source, inflicted);
-            entity.invulnerableTime = 0;
-            entity.hurtDuration = 10;
-            entity.hurtTime = entity.hurtDuration;
-            entity.hurtMarked = true;
-            entity.walkAnimation.setSpeed(1.5f);
-            entity.gameEvent(GameEvent.ENTITY_DAMAGE);
-            if (entity instanceof Player player) {
-                player.getFoodData().addExhaustion(source.getFoodExhaustion());
-            }
             var attacker = resolveOwnerPlayer(source);
             var skill = source instanceof SkillDamageSource skillSource ? skillSource.getSkill() : null;
             SkillDamageUtil.completeDirectDamage(
                     level, entity, source, amount, inflicted, attacker, skill,
                     expected == 0.0f, true
             );
+            try {
+                entity.gameEvent(GameEvent.ENTITY_DAMAGE);
+                if (entity instanceof Player player) player.getFoodData().addExhaustion(source.getFoodExhaustion());
+            } catch (RuntimeException error) {
+                org.academy.AcademyCraft.LOGGER.warn("Completed true-health feedback failed for {}", entity.getUUID(), error);
+            }
             DamageCompletionDeclaration.publish(entity, source, amount, declarationDamage);
             return true;
         }

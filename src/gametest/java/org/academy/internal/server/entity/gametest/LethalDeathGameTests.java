@@ -137,6 +137,9 @@ public final class LethalDeathGameTests {
         Consumer<LivingDeathEvent> death = event -> {
             if (event.getEntity() != victim) return;
             helper.assertTrue(event.getSource() == source, "Death lost the original damage source");
+            helper.assertTrue(((LivingEntityDamageInvoker) victim).academy$isDead()
+                            && victim.getStats().getValue(Stats.CUSTOM.get(Stats.DEATHS)) == 1,
+                    "Death declaration preceded the committed death and its statistics");
             counts[event instanceof SimulatedLivingDeathEvent ? 1 : 0]++;
             if (cancel) {
                 event.setCanceled(true);
@@ -164,7 +167,7 @@ public final class LethalDeathGameTests {
                     : EntityDeathService.completeLethalDamage(level, victim, source);
             helper.assertTrue(applied, "Player death was incomplete");
             EntityDeathService.completeLethalDamage(level, victim, source);
-            helper.assertTrue(counts[0] == 1 && counts[1] == (cancel ? 1 : 0) && counts[2] == (cancel ? 1 : 0),
+            helper.assertTrue(counts[0] == 0 && counts[1] == 1 && counts[2] == 1,
                     "Normal/simulated notification delivery differs: " + java.util.Arrays.toString(counts));
             helper.assertTrue(counts[3] == (keep ? 0 : 7), "Death loot was lost or duplicated");
             helper.assertTrue(victim.getInventory().countItem(Items.DIAMOND) == (keep ? 7 : 0),

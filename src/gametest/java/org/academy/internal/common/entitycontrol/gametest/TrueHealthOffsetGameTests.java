@@ -107,9 +107,11 @@ public final class TrueHealthOffsetGameTests {
         protectedCow.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,
                 new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TOTEM_OF_UNDYING));
         helper.assertTrue(SkillDamageUtil.applyVerifiedTrueHealth(protectedCow, cta, 100), "Totem hit must commit");
-        helper.assertTrue(protectedCow.getHealth() > 0 && !protectedCow.isDeadOrDying(), "Totem must restore life");
-        helper.assertTrue(((HealthOffsetAccess) protectedCow).academy$getHealthOffset() == null,
-                "Totem must clear zero projection");
+        helper.assertTrue(protectedCow.getHealth() == 0 && protectedCow.isDeadOrDying(),
+                "Confirmed true-health death must remain committed after the totem callback");
+        var protectedState = ((HealthOffsetAccess) protectedCow).academy$getHealthOffset();
+        helper.assertTrue(protectedState == null || protectedState.dead,
+                "Completed true-health death freezes any retained offset");
 
 
         var canceled = helper.spawn(EntityTypes.COW, 12, 2, 5);
@@ -118,10 +120,11 @@ public final class TrueHealthOffsetGameTests {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(cancelDeath);
         try {
             SkillDamageUtil.applyVerifiedTrueHealth(canceled, cta, 100);
-            helper.assertTrue(canceled.getHealth() > 0 && !canceled.isDeadOrDying(),
-                    "Canceled death restores life and releases zero projection");
-            helper.assertTrue(((HealthOffsetAccess) canceled).academy$getHealthOffset() == null,
-                    "Canceled death clears offset state");
+            helper.assertTrue(canceled.getHealth() == 0 && canceled.isDeadOrDying(),
+                    "Completed death remains committed after notification cancellation");
+            var canceledState = ((HealthOffsetAccess) canceled).academy$getHealthOffset();
+            helper.assertTrue(canceledState == null || canceledState.dead,
+                    "Death notification cancellation retains the terminal offset state");
         } finally {
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.unregister(cancelDeath);
         }

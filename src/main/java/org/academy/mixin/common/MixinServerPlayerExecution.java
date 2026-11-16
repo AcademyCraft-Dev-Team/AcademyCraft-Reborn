@@ -21,7 +21,6 @@ public abstract class MixinServerPlayerExecution {
             ci.cancel();
             return;
         }
-        if (EntityDeathRuntime.isLethal(player)) EntityDeathRuntime.notifySkillKill(player, source);
     }
 
     @Inject(method = "die", at = @At("TAIL"))
@@ -34,6 +33,8 @@ public abstract class MixinServerPlayerExecution {
     private boolean academy$commitAuthorizedPlayerDeath(LivingEntity target, DamageSource source,
                                                         Operation<Boolean> original) {
         EntityExecutionService.onDeathEvent(target);
+        if (EntityDeathRuntime.deferDeathNotification(target)
+                || org.academy.api.server.damage.HealthDamageObservations.deferDeathNotification(target, source)) return false;
         boolean cancelled = original.call(target, source);
         EntityDeathRuntime.onVanillaDeathEvent(target, cancelled);
         return cancelled;

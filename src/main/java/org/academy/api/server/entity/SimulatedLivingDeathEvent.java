@@ -5,8 +5,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 
 /**
- * Notification of an irrevocable lethal settlement after the normal death callback was bypassed
- * or cancelled. Existing LivingDeathEvent listeners also receive this event. Loot events retain
+ * Notification after an irrevocable lethal settlement completes. Existing LivingDeathEvent
+ * listeners also receive this event. Loot events retain
  * their normal cancellation and gamerule semantics. Cancellation attempts cannot hide this
  * notification from subsequent listeners or prevent the settlement.
  */

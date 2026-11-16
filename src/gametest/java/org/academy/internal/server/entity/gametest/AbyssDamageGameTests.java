@@ -171,10 +171,10 @@ public final class AbyssDamageGameTests {
             NeoForge.EVENT_BUS.addListener(cancelDeath);
             try {
                 new CTAEntityActuallyHurt(deathCanceled).actuallyHurt(skillSource, 40, true);
-                helper.assertTrue(deathCanceled.getHealth() == 0 && deathCanceled.isRemoved()
+                helper.assertTrue(deathCanceled.getHealth() == 0 && !deathCanceled.isAlive()
                                 && org.academy.api.server.entity.EntityExecutionService.isTerminal(deathCanceled)
-                                && level.getEntity(deathCanceled.getUUID()) == null,
-                        "Cancelled death retained the instance after authorized lethal damage completion");
+                                && !deathCanceled.isRemoved(),
+                        "Cancelled death changed the committed kill or skipped its death animation");
             } finally { NeoForge.EVENT_BUS.unregister(cancelDeath); }
 
             var unrelated = cow(helper, entities);
@@ -323,15 +323,15 @@ public final class AbyssDamageGameTests {
 
         var normal = lethalCow(helper, entities);
         new CTAEntityActuallyHurt(normal).actuallyHurt(source, 50, true);
-        helper.assertTrue(normal.lootCalls == 1 && normal.deathCalls == 1 && normal.isRemoved(),
-                "Lethal completion repeated normal death/loot or retained the target");
+        helper.assertTrue(normal.lootCalls == 1 && normal.deathCalls == 1 && !normal.isAlive() && !normal.isRemoved(),
+                "Lethal completion repeated normal death/loot or skipped its death animation");
         normal.die(source);
         helper.assertTrue(normal.lootCalls == 1, "A terminal instance emitted duplicate loot");
 
         var resetsDead = lethalCow(helper, entities);
         resetsDead.resetDeadAfterDeath = true;
         new CTAEntityActuallyHurt(resetsDead).actuallyHurt(source, 50, true);
-        helper.assertTrue(resetsDead.deathCalls == 1 && resetsDead.lootCalls == 1 && resetsDead.isRemoved(),
+        helper.assertTrue(resetsDead.deathCalls == 1 && resetsDead.lootCalls == 1 && !resetsDead.isAlive(),
                 "A rewritten dead flag replayed a death/loot procedure already completed in this hit");
 
         var refused = lethalCow(helper, entities);
@@ -344,8 +344,7 @@ public final class AbyssDamageGameTests {
         }
         helper.assertTrue(refused.deathCalls == 1 && refused.lootCalls == 1
                         && org.academy.api.server.entity.EntityExecutionService.isTerminal(refused)
-                        && helper.getLevel().getEntity(refused.getId()) == null
-                        && helper.getLevel().getEntity(refused.getUUID()) == null,
+                        && !refused.isAlive() && !refused.isRemoved(),
                 "Lethal projection did not finish a refusing death/removal implementation exactly once");
         helper.assertTrue(org.academy.api.server.entity.EntityExecutionService.authorize(
                 player, refused, source, TYPE, 5) == null, "Terminal target entered active separation preparation");

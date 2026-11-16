@@ -4,6 +4,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import net.neoforged.neoforge.common.NeoForge;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
@@ -60,7 +61,10 @@ public final class HealthDamageObservations {
         }
         Intent intent = null;
         for (var existing : scopes) {
-            if (existing.subject == subject && existing.source == source) { intent = existing.intent; break; }
+            if (existing.subject == subject && existing.source == source && !existing.intent.finishing) {
+                intent = existing.intent;
+                break;
+            }
         }
         boolean ownsIntent = intent == null;
         if (ownsIntent) intent = new Intent(before, subject.getAbsorptionAmount(), intendedDamage,
@@ -74,16 +78,124 @@ public final class HealthDamageObservations {
                 throw new IllegalStateException("Health observations must close in stack order on their opening thread");
             }
             try {
-                if (ownsIntent) commitIntendedDamage(subject, source);
+                if (ownsIntent) {
+                    commitIntendedDamage(subject, source);
+                    if (observation.intent.lethal != null) {
+                        observation.intent.lethal.ready = true;
+                        org.academy.api.server.entity.EntityExecutionService.completeLethalDamage(observation.intent.lethal);
+                    }
+                    if (observation.intent.deferredDeath && observation.intent.deathCompleted
+                            && !observation.intent.deathDeclared) {
+                        observation.intent.deathDeclared = true;
+                        try {
+                            NeoForge.EVENT_BUS.post(new org.academy.api.server.entity.SimulatedLivingDeathEvent(subject, source));
+                        } catch (RuntimeException error) {
+                            org.academy.AcademyCraft.LOGGER.warn("Completed projected death notification failed for {}",
+                                    subject.getUUID(), error);
+                        }
+                    }
+                    completeObservation(subject, source, observation.intent);
+                }
             } finally {
                 stack.pop();
                 if (stack.isEmpty()) ACTIVE.remove();
-                if (ownsIntent && observation.intent.lethal != null) {
-                    observation.intent.lethal.ready = true;
-                    org.academy.api.server.entity.EntityExecutionService.completeLethalDamage(observation.intent.lethal);
-                }
             }
         };
+    }
+
+    /** Queues output until the owning writer and any lethal settlement have returned. */
+    public static boolean deferDamageCompletion(LivingEntity subject, DamageContainer completion, boolean notifyTaken) {
+        var observation = observation(subject, completion.getSource());
+        if (observation == null || observation.intent.finishing) return false;
+        observation.intent.completion = completion;
+        observation.intent.notifyTaken |= notifyTaken;
+        return true;
+    }
+
+    public static void recordDamageLifecycle(LivingEntity subject, DamageSource source) {
+        var observation = observation(subject, source);
+        if (observation != null) observation.intent.lifecycleCompleted = true;
+    }
+
+    public static void recordDamageFeedback(LivingEntity subject, DamageSource source) {
+        var observation = observation(subject, source);
+        if (observation != null) observation.intent.feedbackCompleted = true;
+    }
+
+    public static boolean claimDamageFeedback(LivingEntity subject, DamageSource source) {
+        var observation = observation(subject, source);
+        if (observation == null) return true;
+        if (observation.intent.feedbackCompleted) return false;
+        observation.intent.feedbackCompleted = true;
+        return true;
+    }
+
+    /** Ordinary hurt may reach die before its projected damage receipt is finalized. */
+    public static boolean deferDeathNotification(LivingEntity subject, DamageSource source) {
+        var observation = observation(subject, source);
+        if (observation == null) return false;
+        commitIntendedDamage(subject, source);
+        boolean owned = source instanceof org.academy.api.common.damage.SkillDamageSource
+                || org.academy.internal.common.world.damagesource.DamageTypes.isAcademyDamage(source);
+        if (observation.intent.lethal == null && (!owned || !(observation.intent.beforeHealth > 0)
+                || TrueHealthOffsetRuntime.effectiveHealth(subject) > 0)) return false;
+        observation.intent.deferredDeath = true;
+        return true;
+    }
+
+    public static void recordDeathDeclaration(LivingEntity subject, DamageSource source) {
+        var observation = observation(subject, source);
+        if (observation != null) observation.intent.deathDeclared = true;
+    }
+
+    public static boolean hasLethalDamageReceipt(LivingEntity subject) {
+        var scopes = ACTIVE.get();
+        if (scopes != null) for (var observation : scopes) {
+            if (observation.subject == subject) {
+                return observation.intent.lethal != null || observation.intent.deferredDeath;
+            }
+        }
+        return false;
+    }
+
+    public static boolean claimSkillKillNotification(LivingEntity subject) {
+        var scopes = ACTIVE.get();
+        if (scopes != null) for (var observation : scopes) {
+            if (observation.subject != subject) continue;
+            var intent = observation.intent;
+            if (!intent.deathCompleted || intent.skillKillDeclared) return false;
+            intent.skillKillDeclared = true;
+            return true;
+        }
+        return false;
+    }
+
+    private static void completeObservation(LivingEntity subject, DamageSource source, Intent intent) {
+        float healthDamage = Math.max(0, intent.beforeHealth - intent.settledHealth);
+        float absorptionDamage = Math.max(0, intent.beforeAbsorption - intent.settledAbsorption);
+        if (intent.enforced && healthDamage > 0 && Float.isFinite(healthDamage)
+                && (intent.lethal == null || intent.deathCompleted)) {
+            if (!intent.lifecycleCompleted) {
+                org.academy.internal.common.world.damagesource.SkillDamageUtil.completeProjectedDamage(
+                        subject, source, intent.damage, healthDamage + absorptionDamage);
+            } else {
+                org.academy.internal.common.world.damagesource.SkillDamageUtil.completeDamageFeedback(
+                        subject, source, intent.deathCompleted);
+            }
+        }
+        var completion = intent.completion;
+        if (completion == null) return;
+        boolean owned = source instanceof org.academy.api.common.damage.SkillDamageSource
+                || org.academy.internal.common.world.damagesource.DamageTypes.isAcademyDamage(source);
+        if ((intent.enforced || owned && (healthDamage > 0 || absorptionDamage > 0))
+                && Float.isFinite(healthDamage) && Float.isFinite(absorptionDamage)) {
+            completion.setNewDamage(healthDamage + absorptionDamage);
+            completion.captureInflictedDamage();
+            completion.setNewDamage(healthDamage);
+        }
+        intent.finishing = true;
+        org.academy.internal.common.world.damagesource.DamageCompletionDeclaration.complete(
+                subject, completion, intent.notifyTaken);
     }
 
     public interface Scope extends AutoCloseable { @Override void close(); }
@@ -153,6 +265,8 @@ public final class HealthDamageObservations {
             intent.event = event;
             NeoForge.EVENT_BUS.post(event);
             intent.enforced = event.projectionApplied();
+            intent.settledHealth = TrueHealthOffsetRuntime.effectiveHealth(subject);
+            intent.settledAbsorption = subject.getAbsorptionAmount();
         }
         return intent.enforced ? TrueHealthOffsetRuntime.effectiveHealth(subject) : Float.NaN;
     }
@@ -212,7 +326,8 @@ public final class HealthDamageObservations {
         for (var observation : scopes) {
             if (observation.subject != subject) continue;
             if (observation.source != source) return Float.NaN;
-            float observed = TrueHealthOffsetRuntime.effectiveHealth(subject);
+            float observed = Float.isFinite(observation.intent.settledHealth)
+                    ? observation.intent.settledHealth : TrueHealthOffsetRuntime.effectiveHealth(subject);
             float committed = Float.isFinite(observed) ? Math.min(observation.committed, observed) : observation.committed;
             return Float.isFinite(observation.before) && Float.isFinite(committed)
                     && committed >= 0 && committed < observation.before ? committed : Float.NaN;
@@ -240,7 +355,11 @@ public final class HealthDamageObservations {
     private static final class Intent {
         final float beforeHealth, beforeAbsorption;
         float damage;
+        float settledHealth = Float.NaN, settledAbsorption = Float.NaN;
         boolean bypassAbsorption, published, enforced, formulaFinal, deathCompleted;
+        boolean lifecycleCompleted, feedbackCompleted, notifyTaken, finishing;
+        boolean deferredDeath, deathDeclared, skillKillDeclared;
+        DamageContainer completion;
         LivingDamageIntentEvent event;
         LethalReceipt lethal;
         Intent(float health, float absorption, float damage, boolean bypassAbsorption) {

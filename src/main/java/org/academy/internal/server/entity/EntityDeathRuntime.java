@@ -52,11 +52,11 @@ public final class EntityDeathRuntime {
         if (target.level() != level || !level.getServer().isSameThread()) {
             throw new IllegalStateException("Lethal death settlement requires the owning server thread");
         }
+        if (attempt(target) != null) return false;
         if (COMPLETED.contains(target)) {
             enforceDepletedHealth(target);
             return true;
         }
-        if (attempt(target) != null) return false;
 
         prepareAttribution(level, target, source);
         var previous = ACTIVE.get();
@@ -75,28 +75,43 @@ public final class EntityDeathRuntime {
                 // Keep the lethal receipt and its captured attribution authoritative.
                 enforceDepletedHealth(target);
                 attempt.simulating = true;
-                try {
-                    NeoForge.EVENT_BUS.post(new SimulatedLivingDeathEvent(target, source));
-                } catch (RuntimeException error) {
-                    AcademyCraft.LOGGER.warn("Simulated death listener failed for {}; completing vanilla effects",
-                            target.getUUID(), error);
-                }
-                enforceDepletedHealth(target);
-                notifySkillKill(target, source);
+                ((LivingEntityDamageInvoker) target).academy$setDead(true);
+                target.setPose(Pose.DYING);
                 var deathLevel = (ServerLevel) target.level();
-                if (target instanceof ServerPlayer player) simulatePlayerDeath(deathLevel, player, attempt);
-                else simulateEntityDeath(deathLevel, target, attempt);
+                try {
+                    if (target instanceof ServerPlayer player) simulatePlayerDeath(deathLevel, player, attempt);
+                    else simulateEntityDeath(deathLevel, target, attempt);
+                } catch (RuntimeException error) {
+                    AcademyCraft.LOGGER.warn("Committed death effects failed for {}", target.getUUID(), error);
+                }
                 onVanillaDeathCompleted(target);
             }
             ((LivingEntityDamageInvoker) target).academy$setDead(true);
             target.setPose(Pose.DYING);
             enforceDepletedHealth(target);
             HealthDamageObservations.recordDeathCompleted(target);
+            notifySkillKill(target, source);
+            HealthDamageObservations.recordDeathDeclaration(target, source);
+            try {
+                NeoForge.EVENT_BUS.post(new SimulatedLivingDeathEvent(target, source));
+            } catch (RuntimeException error) {
+                AcademyCraft.LOGGER.warn("Completed death notification failed for {}", target.getUUID(), error);
+            }
+            enforceDepletedHealth(target);
             return COMPLETED.contains(target);
         } finally {
             if (previous == null) ACTIVE.remove();
             else ACTIVE.set(previous);
         }
+    }
+
+    /** The owning settlement publishes its death receipt after vanilla death effects finish. */
+    public static boolean deferDeathNotification(LivingEntity target) {
+        var attempt = attempt(target);
+        if (attempt == null) return false;
+        attempt.accepted = true;
+        attempt.playerGameEvent = target instanceof ServerPlayer;
+        return true;
     }
 
     /** Records acceptance at the actual NeoForge hook, including ServerPlayer's independent path. */
@@ -115,8 +130,13 @@ public final class EntityDeathRuntime {
                 .after(EntityDeathRuntime.class, "onVanillaDeathCompleted").isAcademy()) return;
         var attempt = attempt(target);
         if (attempt != null && !attempt.accepted && !attempt.simulating) return;
-        if (attempt != null) COMPLETED.add(target);
+        boolean projected = HealthDamageObservations.hasLethalDamageReceipt(target);
+        if (attempt != null || projected) COMPLETED.add(target);
         HealthDamageObservations.recordDeathCompleted(target);
+        if (attempt == null && projected) {
+            var source = HealthDamageObservations.currentSource(target);
+            if (source != null) notifySkillKill(target, source);
+        }
         if (target instanceof ServerPlayer player) {
             org.academy.internal.server.effect.EntityCutEffectRuntime.playerDeathAccepted(player);
         }
@@ -132,17 +152,22 @@ public final class EntityDeathRuntime {
 
     public static void notifySkillKill(LivingEntity target, DamageSource source) {
         var attempt = attempt(target);
-        if (attempt == null && COMPLETED.contains(target)) return;
+        boolean claimed = HealthDamageObservations.claimSkillKillNotification(target);
+        if (attempt == null && COMPLETED.contains(target) && !claimed) return;
         if (attempt != null) {
             if (attempt.skillKillSent) return;
             attempt.skillKillSent = true;
         }
-        if (MagneticWeaponAttackContext.onKill(source, target)) return;
-        if (source instanceof SkillDamageSource skillSource
-                && skillSource.getEntity() instanceof ServerPlayer player) {
-            if (skillSource instanceof ReflectedSkillDamageSource reflected
-                    && !reflected.shouldTriggerSkillCallbacks()) return;
-            skillSource.getSkill().onKill(player, target);
+        try {
+            if (MagneticWeaponAttackContext.onKill(source, target)) return;
+            if (source instanceof SkillDamageSource skillSource
+                    && skillSource.getEntity() instanceof ServerPlayer player) {
+                if (skillSource instanceof ReflectedSkillDamageSource reflected
+                        && !reflected.shouldTriggerSkillCallbacks()) return;
+                skillSource.getSkill().onKill(player, target);
+            }
+        } catch (RuntimeException error) {
+            AcademyCraft.LOGGER.warn("Completed skill kill notification failed for {}", target.getUUID(), error);
         }
     }
 

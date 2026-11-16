@@ -261,6 +261,7 @@ public final class EntityExecutionRuntime {
         private boolean providerFailure;
         private boolean removalBroadcastStarted;
         private long lastCleanupTick = Long.MIN_VALUE;
+        private long cleanupAfterTick;
 
         private Session(EntityExecutionContext context, ServerLevel level, long commitTick,
                         BooleanSupplier authorizationStillValid) {
@@ -355,10 +356,17 @@ public final class EntityExecutionRuntime {
                     reports.add(provider.id() + " commit failed: " + exception.getClass().getSimpleName());
                 }
             }
+            if (lethalCompletion && !(target instanceof ServerPlayer)) {
+                cleanupAfterTick = level.getServer().getTickCount() + 20L;
+                lastCleanupTick = level.getServer().getTickCount();
+                receipt = new EntityExecutionReceipt(executionId(), target.getUUID(), deathSettled,
+                        true, List.of("Death animation pending"));
+            }
             cleanup();
         }
 
         private void cleanup() {
+            if (level.getServer().getTickCount() < cleanupAfterTick) return;
             lastCleanupTick = level.getServer().getTickCount();
             var target = context.target();
             boolean worldRemaining = false;

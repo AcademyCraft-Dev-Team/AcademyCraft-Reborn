@@ -505,18 +505,14 @@ public abstract class MixinLivingEntity {
         }
     }
 
-    @Inject(
-            method = "hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;actuallyHurt(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)V")
-    )
-    private void academy$onSkillHurt(ServerLevel level, DamageSource source, float damage, CallbackInfoReturnable<Boolean> cir) {
-        if (MagneticWeaponAttackContext.onHurt(source, (LivingEntity) (Object) this, damage)) return;
-        if (source instanceof SkillDamageSource skillSource) {
-            if (skillSource.getEntity() instanceof ServerPlayer player) {
-                if (skillSource instanceof ReflectedSkillDamageSource reflected
-                        && !reflected.shouldTriggerSkillCallbacks()) return;
-                skillSource.getSkill().onHurt(player, (LivingEntity) (Object) this, damage);
-            }
+    @WrapOperation(method = "hurtServer", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/LivingEntity;onDamageTaken(Lnet/neoforged/neoforge/common/damagesource/DamageContainer;)V"))
+    private void academy$deferDamageReceipt(LivingEntity entity,
+            net.neoforged.neoforge.common.damagesource.DamageContainer completion, Operation<Void> original) {
+        org.academy.api.server.damage.HealthDamageObservations.recordDamageLifecycle(entity, completion.getSource());
+        org.academy.api.server.damage.HealthDamageObservations.commitIntendedDamage(entity, completion.getSource());
+        if (!org.academy.api.server.damage.HealthDamageObservations.deferDamageCompletion(entity, completion, true)) {
+            original.call(entity, completion);
         }
     }
 
@@ -539,6 +535,8 @@ public abstract class MixinLivingEntity {
     private boolean academy$commitExecutionDeath(LivingEntity entity, DamageSource source,
                                                  Operation<Boolean> original) {
         EntityExecutionService.onDeathEvent(entity);
+        if (EntityDeathRuntime.deferDeathNotification(entity)
+                || org.academy.api.server.damage.HealthDamageObservations.deferDeathNotification(entity, source)) return false;
         boolean canceled = original.call(entity, source);
         EntityDeathRuntime.onVanillaDeathEvent(entity, canceled);
         return canceled;
@@ -551,9 +549,12 @@ public abstract class MixinLivingEntity {
                 || !EntityDeathRuntime.tryBeginDeathLoot(entity)) ci.cancel();
     }
 
-    @Inject(method = "die", at = @At("HEAD"))
+    @Inject(method = "die", at = @At("TAIL"))
     private void academy$onSkillKill(DamageSource source, CallbackInfo ci) {
-        EntityDeathRuntime.notifySkillKill((LivingEntity) (Object) this, source);
+        var entity = (LivingEntity) (Object) this;
+        if (((LivingEntityDamageInvoker) entity).academy$isDead() && !EntityDeathRuntime.isLethal(entity)) {
+            EntityDeathRuntime.notifySkillKill(entity, source);
+        }
     }
 
     @Inject(method = "canBeAffected", at = @At("HEAD"), cancellable = true)

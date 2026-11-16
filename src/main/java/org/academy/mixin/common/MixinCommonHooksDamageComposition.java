@@ -24,10 +24,15 @@ public abstract class MixinCommonHooksDamageComposition {
     @WrapMethod(method = "onLivingDamagePost")
     private static void academy$completed(LivingEntity entity, DamageContainer container, Operation<Void> original) {
         org.academy.api.server.damage.HealthDamageObservations.commitIntendedDamage(entity, container.getSource());
+        if (org.academy.api.server.damage.HealthDamageObservations.deferDamageCompletion(entity, container, false)) return;
         org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime.afterOrdinaryDamage(entity);
         PainSuppression.Server.afterDamage(entity, container);
         CategoryDamageRuntime.completed(entity, container);
-        original.call(entity, container);
+        try {
+            original.call(entity, container);
+        } catch (RuntimeException error) {
+            org.academy.AcademyCraft.LOGGER.warn("Completed damage listener failed for {}", entity.getUUID(), error);
+        }
     }
 
     @WrapMethod(method = "onLivingDamagePre")
