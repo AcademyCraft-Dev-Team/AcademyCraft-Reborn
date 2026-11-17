@@ -11,10 +11,12 @@ import org.objectweb.asm.tree.analysis.SourceInterpreter;
 import org.objectweb.asm.tree.analysis.SourceValue;
 
 import java.util.*;
+import java.util.function.Predicate;
 
 /** Separates death-controlling branches from branches which reconverge before a shared death. */
 final class DeathControlFlow {
     private final MethodNode method;
+    private final Predicate<AbstractInsnNode> terminal;
     private final List<Set<Integer>> successors = new ArrayList<>();
     private BitSet[] postDominators;
     private final BitSet returnOutcomes = new BitSet();
@@ -22,7 +24,12 @@ final class DeathControlFlow {
     private int booleanOutcome = -2;
 
     DeathControlFlow(MethodNode method) {
+        this(method, VectorHealthFieldIndex::isDeath);
+    }
+
+    DeathControlFlow(MethodNode method, Predicate<AbstractInsnNode> terminal) {
         this.method = method;
+        this.terminal = terminal;
         for (int i = 0; i <= method.instructions.size(); i++) successors.add(new HashSet<>());
     }
 
@@ -106,6 +113,10 @@ final class DeathControlFlow {
         return result;
     }
 
+    boolean mustTerminate() {
+        return mustReachDeath(-1).get(0);
+    }
+
     void markBooleanOutcome(int value) {
         if (booleanOutcome == value) return;
         booleanOutcome = value;
@@ -145,6 +156,6 @@ final class DeathControlFlow {
     }
 
     private boolean death(int instruction) {
-        return returnOutcomes.get(instruction) || VectorHealthFieldIndex.isDeath(method.instructions.get(instruction));
+        return returnOutcomes.get(instruction) || terminal.test(method.instructions.get(instruction));
     }
 }

@@ -27,8 +27,8 @@ import org.academy.api.server.damage.ShieldDamageCommitEvent;
 import org.academy.api.server.damage.ShieldDamageIntentEvent;
 import org.academy.api.server.entity.ShieldSuppressionLease;
 import org.academy.api.server.entity.ShieldSuppressionService;
-import org.academy.internal.common.compat.IronsShieldAccess;
-import org.academy.internal.common.compat.IronsShieldPoolAdapter;
+import org.academy.api.server.entity.AnalyzedShieldPools;
+import org.academy.api.common.damage.DamageComposition;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -66,13 +66,13 @@ public final class IronsShieldGameTests {
         var receipts = new ArrayList<ShieldDamageCommitEvent>();
         var intents = new ArrayList<ShieldDamageIntentEvent>();
         Consumer<ShieldDamageCommitEvent> listener = event -> {
-            if (!event.pool().equals(IronsShieldPoolAdapter.POOL) || event.source().getEntity() != actor) return;
+            if (!event.pool().equals(AnalyzedShieldPools.POOL) || event.source().getEntity() != actor) return;
             receipts.add(event);
             leases.add(ShieldSuppressionService.acquireCommitted(event.getEntity(), SOURCE, 40,
                     event.pool(), event.remaining()));
         };
         Consumer<ShieldDamageIntentEvent> authorizeIntent = event -> {
-            if (!event.pool().equals(IronsShieldPoolAdapter.POOL) || event.source().getEntity() != actor) return;
+            if (!event.pool().equals(AnalyzedShieldPools.POOL) || event.source().getEntity() != actor) return;
             intents.add(event);
             leases.add(ShieldSuppressionService.acquireCommitted(event.getEntity(), SOURCE, 40,
                     event.pool(), Math.max(0f, event.before() - event.damage())));
@@ -86,20 +86,20 @@ public final class IronsShieldGameTests {
             shield = (Entity) shieldClass.getConstructor(Level.class, float.class).newInstance(helper.getLevel(), 100f);
             shield.setPos(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(4, 4, 4))));
             helper.getLevel().addFreshEntity(shield);
-            helper.assertTrue(shield instanceof IronsShieldAccess, "Optional Iron shield mixin was not applied");
-            var adapter = IronsShieldPoolAdapter.INSTANCE;
+            var adapter = AnalyzedShieldPools.ADAPTER;
+            helper.assertTrue(adapter.supports(shield), "Generic lifecycle analysis did not discover the real shield storage");
             var parts = (PartEntity<?>[]) shieldClass.getMethod("getParts").invoke(shield);
             helper.assertTrue(parts.length == 25 && adapter.canonicalSubject(parts[0]) == shield,
                     "Real multipart shield was not resolved to its one storage pool");
             var source = actor.damageSources().mobAttack(actor);
-            parts[0].hurtServer(helper.getLevel(), source, 17f);
+            DamageComposition.hurt(parts[0], helper.getLevel(), source, 17f, 0);
             helper.assertTrue(receipts.size() == 1 && receipts.getFirst().before() == 100f
                             && receipts.getFirst().remaining() == 83f && adapter.current(shield) == 83f,
                     "Real shield damage did not publish one attributed 100 -> 83 receipt");
             baseClass.getMethod("setHealth", float.class).invoke(shield, 300f);
             helper.assertTrue(adapter.current(shield) == 83f, "Real shield setter bypassed the ceiling");
-            shieldClass.getMethod("takeDamage", DamageSource.class, float.class, Vec3.class)
-                    .invoke(shield, source, 8f, null);
+            shield.tick();
+            DamageComposition.hurt(parts[0], helper.getLevel(), source, 8f, 0);
             helper.assertTrue(receipts.size() == 2 && adapter.current(shield) == 75f,
                     "Second committed hit failed to lower the shield ceiling");
             var storageField = baseClass.getDeclaredField("DATA_HEALTH_ID");
@@ -115,20 +115,20 @@ public final class IronsShieldGameTests {
             helper.assertTrue(adapter.current(shield) == 55f,
                     "A direct committed shield reduction did not lower the replenishment ceiling");
             shield.setInvulnerable(true);
-            shieldClass.getMethod("takeDamage", DamageSource.class, float.class, Vec3.class)
-                    .invoke(shield, source, 10f, null);
-            helper.assertTrue(adapter.current(shield) == 45f && receipts.size() == 2 && intents.size() == 3,
-                    "A refused original shield write did not settle the authorized expected damage exactly once");
+            shield.tick();
+            DamageComposition.hurt(parts[0], helper.getLevel(), source, 10f, 0);
+            helper.assertTrue(adapter.current(shield) == 55f && receipts.size() == 2 && intents.isEmpty(),
+                    "An uncommitted shield hit was incorrectly treated as committed damage");
             shield.setInvulnerable(false);
             helper.assertTrue(actor.getHealth() == actorHealth, "Shield-only settlement changed the actor's health");
             leases.forEach(ShieldSuppressionLease::close);
             baseClass.getMethod("setHealth", float.class).invoke(shield, 100f);
             helper.assertTrue(adapter.current(shield) == 100f, "Closing suppression did not unlock the real shield pool");
-            shieldClass.getMethod("takeDamage", DamageSource.class, float.class, Vec3.class)
-                    .invoke(shield, source, 150f, null);
+            shield.tick();
+            DamageComposition.hurt(parts[0], helper.getLevel(), source, 150f, 0);
             helper.assertTrue(adapter.current(shield) == 0f
                             && (float) baseClass.getMethod("getHealth").invoke(shield) == 0f
-                            && receipts.size() == 3 && intents.size() == 4,
+                            && receipts.size() == 3 && intents.isEmpty(),
                     "Real negative overkill storage was not settled as one depleted shield pool");
             baseClass.getMethod("setHealth", float.class).invoke(shield, 100f);
             helper.assertTrue(adapter.current(shield) == 0f, "A depleted suppressed shield refilled before its removal tick");

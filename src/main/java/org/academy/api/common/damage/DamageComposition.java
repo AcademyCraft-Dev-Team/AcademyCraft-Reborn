@@ -20,7 +20,8 @@ public final class DamageComposition {
                 () -> target instanceof net.minecraft.world.entity.LivingEntity living
                         ? org.academy.api.server.damage.HealthDamageObservations.dispatch(living, source, total,
                                 () -> target.hurtServer(level, source, total))
-                        : target.hurtServer(level, source, total));
+                        : org.academy.api.server.entity.ShieldSuppressionService.observeDamage(target, source,
+                                () -> target.hurtServer(level, source, total)));
     }
 
     public static boolean withMaximumHealthPart(Entity target, DamageSource source,

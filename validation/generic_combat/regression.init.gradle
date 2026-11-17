@@ -1,0 +1,25 @@
+allprojects {
+    afterEvaluate {
+        def fixtureRoot = providers.gradleProperty('academyCombatFixtureRoot')
+                .getOrElse('../NotEnoughBandwidthfork/runs/pack-server/mods')
+        def fixtures = [
+                'twilightforest.re26-26.2-4.8.4208-universal.jar',
+                'irons_spellbooks-26.2.0-3.16.2.jar',
+                'PlayerAnimationLibMerged-1.2.6+mc.26.2.jar',
+                'curios-neoforge-16.0.0+26.2.jar'
+        ].collect { rootProject.file("${fixtureRoot}/${it}") }
+        fixtures.each { fixture ->
+            if (!fixture.isFile()) throw new GradleException("Missing combat regression fixture ${fixture}")
+            dependencies.add('runtimeOnly', files(fixture))
+        }
+        neoForge.runs.named('gameTestServer') {
+            gameDirectory.set(rootProject.file('run/generic-combat-gametest'))
+            systemProperty 'academy.requireHydraRegression', 'true'
+        }
+        neoForge.runs.named('clientDev') {
+            gameDirectory.set(rootProject.file('run/generic-combat-client'))
+            systemProperty 'academy.genericCombatSmoke', 'true'
+            programArguments.addAll('--quickPlaySingleplayer', 'Generic Combat Smoke', '--width', '1280', '--height', '720')
+        }
+    }
+}

@@ -7,17 +7,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class VectorProjectileCollisionPolicyTest {
     @Test
-    void blocksOnlyConfiguredOwnerfulHitsAgainstOwnerlessSameTypePeers() {
+    void blocksOwnerfulHitsAgainstOwnerlessSameTypePeersWithoutAnIdentityProfile() {
         assertTrue(VectorProjectileCollisionPolicy.blocksOwnerlessPeerCollision(
-                true, true, false, true));
+                true, true, false));
 
         assertFalse(VectorProjectileCollisionPolicy.blocksOwnerlessPeerCollision(
-                false, true, false, true));
+                false, true, false));
         assertFalse(VectorProjectileCollisionPolicy.blocksOwnerlessPeerCollision(
-                true, false, false, true));
+                true, false, false));
         assertFalse(VectorProjectileCollisionPolicy.blocksOwnerlessPeerCollision(
-                true, true, true, true));
+                true, true, true));
         assertFalse(VectorProjectileCollisionPolicy.blocksOwnerlessPeerCollision(
-                true, true, false, false));
+                true, false, true));
     }
 }

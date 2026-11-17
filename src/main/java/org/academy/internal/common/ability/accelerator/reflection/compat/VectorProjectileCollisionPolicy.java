@@ -15,17 +15,15 @@ public final class VectorProjectileCollisionPolicy {
         return blocksOwnerlessPeerCollision(
                 projectile.getType() == peer.getType(),
                 projectile.getOwner() != null,
-                peer.getOwner() != null,
-                VectorProjectileCompatRegistry.suppressesOwnerlessPeerCollision(projectile.getType())
+                peer.getOwner() != null
         );
     }
 
     static boolean blocksOwnerlessPeerCollision(
             boolean sameType,
             boolean ownerPresent,
-            boolean peerOwnerPresent,
-            boolean configured
+            boolean peerOwnerPresent
     ) {
-        return configured && sameType && ownerPresent && !peerOwnerPresent;
+        return sameType && ownerPresent && !peerOwnerPresent;
     }
 }

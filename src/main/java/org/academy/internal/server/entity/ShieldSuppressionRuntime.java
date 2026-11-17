@@ -42,6 +42,7 @@ public final class ShieldSuppressionRuntime {
     private static final ThreadLocal<Set<LivingEntity>> WRITING = new ThreadLocal<>();
     private static final ThreadLocal<ArrayDeque<Observation>> OBSERVATIONS = new ThreadLocal<>();
     static {
+        register(AnalyzedShieldPools.ADAPTER);
         register(new ShieldPoolAdapter() {
             public Identifier id() { return ShieldSuppressionService.ABSORPTION; }
             public boolean supports(Entity subject) { return subject instanceof LivingEntity; }

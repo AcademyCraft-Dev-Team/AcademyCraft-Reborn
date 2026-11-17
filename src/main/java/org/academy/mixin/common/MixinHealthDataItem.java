@@ -11,6 +11,10 @@ import org.academy.api.server.entity.VitalSuppressionService;
 import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.entitycontrol.HealthDataOwner;
+import org.academy.internal.common.entitycontrol.ShieldDataOwner;
+import org.academy.api.server.entity.AnalyzedShieldPools;
+import org.academy.api.server.entity.ShieldSuppressionService;
+import net.minecraft.world.entity.Entity;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState;
 import org.academy.internal.server.entity.EntityDeathRuntime;
 import org.jspecify.annotations.Nullable;
@@ -22,13 +26,18 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /** Protects the actual data value, including writes that bypass LivingEntity.setHealth. */
 @Mixin(SynchedEntityData.DataItem.class)
-public abstract class MixinHealthDataItem implements HealthDataOwner {
+public abstract class MixinHealthDataItem implements HealthDataOwner, ShieldDataOwner {
     @Unique private @Nullable LivingEntity academy$healthOwner;
+    @Unique private @Nullable Entity academy$shieldOwner;
 
     @Override public void academy$bindHealthOwner(LivingEntity owner) { academy$healthOwner = owner; }
+    @Override public void academy$bindShieldOwner(Entity owner) { academy$shieldOwner = owner; }
 
     @ModifyVariable(method = "setValue", at = @At("HEAD"), argsOnly = true)
     private Object academy$boundHealthValue(Object requested) {
+        if (academy$shieldOwner != null && requested instanceof Float shield) {
+            return AnalyzedShieldPools.clampWrite(academy$shieldOwner, shield);
+        }
         return academy$healthOwner != null && requested instanceof Float health
                 ? VitalSuppressionService.clampHealthWrite(academy$healthOwner, health) : requested;
     }
@@ -36,6 +45,13 @@ public abstract class MixinHealthDataItem implements HealthDataOwner {
     @WrapOperation(method = "setValue", at = @At(value = "FIELD", opcode = Opcodes.PUTFIELD,
             target = "Lnet/minecraft/network/syncher/SynchedEntityData$DataItem;value:Ljava/lang/Object;"))
     private void academy$submitHealth(SynchedEntityData.DataItem<?> item, Object requested, Operation<Void> original) {
+        if (academy$shieldOwner != null && requested instanceof Float shield) {
+            original.call(item, AnalyzedShieldPools.clampWrite(academy$shieldOwner, shield));
+            if (!academy$shieldOwner.level().isClientSide() && item.getValue() instanceof Float stored) {
+                ShieldSuppressionService.recordCommitted(academy$shieldOwner, AnalyzedShieldPools.POOL, Math.max(0, stored));
+            }
+            return;
+        }
         if (academy$healthOwner != null && (EntityExecutionService.isTerminal(academy$healthOwner)
                 || EntityDeathRuntime.isLethal(academy$healthOwner))) {
             original.call(item, Float.valueOf(0));
