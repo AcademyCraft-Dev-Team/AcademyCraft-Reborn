@@ -93,10 +93,28 @@ public final class LethalDeathGameTests {
             level.addFreshEntity(bypass);
             entities.add(bypass);
             var deathEvents = new int[1];
+            var nestedCallbacks = new ArrayList<String>();
+            var replacementSource = level.damageSources().playerAttack(owner);
+            var listeners = List.<DeathCallback>of((target, damage) -> {
+                nestedCallbacks.add("first");
+                return Reply.STOP;
+            }, (target, damage) -> {
+                nestedCallbacks.add("second");
+                return Reply.KEEP_GOING;
+            });
             Consumer<LivingDeathEvent> death = event -> {
                 if (event.getEntity() != bypass) return;
                 helper.assertTrue(event instanceof SimulatedLivingDeathEvent, "Bypassed callback posted a normal death");
                 event.setCanceled(true);
+                helper.assertTrue(dispatch(listeners, bypass, source) == Reply.KEEP_GOING,
+                        "A callback veto truncated committed death delivery");
+                helper.assertTrue(dispatch(listeners, owner, source) == Reply.STOP
+                                && dispatch(listeners, bypass, replacementSource) == Reply.STOP,
+                        "Unrelated death arguments escaped ordinary cancellation");
+                helper.assertTrue(dispatchBoolean(List.of((target, damage) -> false, (target, damage) -> {
+                    nestedCallbacks.add("boolean");
+                    return true;
+                }), bypass, source), "A boolean callback veto truncated committed death delivery");
                 deathEvents[0]++;
             };
             NeoForge.EVENT_BUS.addListener(death);
@@ -105,6 +123,10 @@ public final class LethalDeathGameTests {
                 helper.assertTrue(bypass.getHealth() == 0 && ((LivingEntityDamageInvoker) (Object) bypass).academy$isDead(),
                         "Entity simulation did not commit zero health and death");
                 helper.assertTrue(deathEvents[0] == 1 && bypass.calls == 1, "Bypassed death was dispatched twice");
+                helper.assertTrue(nestedCallbacks.equals(List.of("first", "second", "first", "first", "boolean")),
+                        "Nested callbacks were skipped or duplicated: " + nestedCallbacks);
+                helper.assertTrue(dispatch(listeners, bypass, source) == Reply.STOP,
+                        "The committed death notification leaked past event delivery");
                 EntityDeathService.completeLethalDamage(level, bypass, source);
                 helper.assertTrue(deathEvents[0] == 1, "Repeated lethal receipt repeated death effects");
                 var advancement = level.getServer().getAdvancements().get(
@@ -122,6 +144,35 @@ public final class LethalDeathGameTests {
             for (var player : players) level.getServer().getPlayerList().remove(player);
             scoreboard.removeObjective(deathObjective);
         }
+    }
+
+    private static Reply dispatch(List<DeathCallback> callbacks, LivingEntity target, DamageSource source) {
+        for (var callback : callbacks) {
+            var reply = callback.call(target, source);
+            if (reply.finished()) return reply;
+        }
+        return Reply.KEEP_GOING;
+    }
+
+    private static boolean dispatchBoolean(List<BooleanDeathCallback> callbacks, LivingEntity target,
+                                           DamageSource source) {
+        for (var callback : callbacks) {
+            if (!callback.call(source, target)) return false;
+        }
+        return true;
+    }
+
+    private interface DeathCallback {
+        Reply call(LivingEntity target, DamageSource source);
+    }
+
+    private interface BooleanDeathCallback {
+        boolean call(DamageSource source, LivingEntity target);
+    }
+
+    private record Reply(boolean finished) {
+        private static final Reply STOP = new Reply(true);
+        private static final Reply KEEP_GOING = new Reply(false);
     }
 
     private static void verifyPlayer(GameTestHelper helper, List<ServerPlayer> players, ServerPlayer owner,

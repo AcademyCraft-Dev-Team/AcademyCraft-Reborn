@@ -9,6 +9,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
 import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
+import org.academy.internal.server.entity.CommittedDeathNotifications;
 import org.academy.mixin.common.LivingHealthDataAccessor;
 
 import java.util.ArrayDeque;
@@ -87,12 +88,7 @@ public final class HealthDamageObservations {
                     if (observation.intent.deferredDeath && observation.intent.deathCompleted
                             && !observation.intent.deathDeclared) {
                         observation.intent.deathDeclared = true;
-                        try {
-                            NeoForge.EVENT_BUS.post(new org.academy.api.server.entity.SimulatedLivingDeathEvent(subject, source));
-                        } catch (RuntimeException error) {
-                            org.academy.AcademyCraft.LOGGER.warn("Completed projected death notification failed for {}",
-                                    subject.getUUID(), error);
-                        }
+                        CommittedDeathNotifications.post(subject, source);
                     }
                     completeObservation(subject, source, observation.intent);
                 }

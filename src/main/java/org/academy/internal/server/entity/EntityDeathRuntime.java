@@ -18,12 +18,10 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.scores.ScoreAccess;
 import net.minecraft.world.scores.Team;
 import net.minecraft.world.scores.criteria.ObjectiveCriteria;
-import net.neoforged.neoforge.common.NeoForge;
 import org.academy.AcademyCraft;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.damage.HealthDamageObservations;
 import org.academy.api.server.damage.HealthLossGuards;
-import org.academy.api.server.entity.SimulatedLivingDeathEvent;
 import org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeaponAttackContext;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
@@ -92,11 +90,7 @@ public final class EntityDeathRuntime {
             HealthDamageObservations.recordDeathCompleted(target);
             notifySkillKill(target, source);
             HealthDamageObservations.recordDeathDeclaration(target, source);
-            try {
-                NeoForge.EVENT_BUS.post(new SimulatedLivingDeathEvent(target, source));
-            } catch (RuntimeException error) {
-                AcademyCraft.LOGGER.warn("Completed death notification failed for {}", target.getUUID(), error);
-            }
+            CommittedDeathNotifications.post(target, source);
             enforceDepletedHealth(target);
             return COMPLETED.contains(target);
         } finally {
