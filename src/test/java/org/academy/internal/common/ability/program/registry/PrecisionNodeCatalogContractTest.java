@@ -47,6 +47,8 @@ class PrecisionNodeCatalogContractTest {
     private static final Set<net.minecraft.resources.Identifier> DECLARED_ADDITIONS = Set.of(
             CommonProgramNodeIds.SAMPLE_VALUE,
             org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.ENTITY_TRANSFER,
+            org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.SPATIAL_ADDRESS,
+            org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.DIMENSION_CUT,
             org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.BLOCK_TRANSFER,
             org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.SEPARATE_ENTITY,
             org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.WING_SWEEP,

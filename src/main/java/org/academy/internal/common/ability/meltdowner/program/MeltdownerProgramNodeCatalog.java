@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.StringRepresentable;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.AbilityCategoryNames;
@@ -25,6 +26,12 @@ public final class MeltdownerProgramNodeCatalog implements ProgramNodeLookup {
 
     private MeltdownerProgramNodeCatalog() {
         var result = new HashMap<Identifier, ProgramNodeType<?>>();
+        put(result, MeltdownerProgramNodeIds.SPATIAL_ADDRESS, new FixedNodeType<>(
+                AddressSource.CODEC, source -> new ProgramNodeSchema(
+                        source == AddressSource.BOOKMARK ? List.of(ProgramPortDefinition.optionalInput("index", ProgramValueTypes.INTEGER)) : List.of(),
+                        List.of(ProgramPortDefinition.output("position", ProgramValueTypes.WORLD_POSITION),
+                                ProgramPortDefinition.output("available", ProgramValueTypes.BOOLEAN))),
+                ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY, capabilityScope(MeltdownerProgramCapabilities.SPATIAL_TRANSFER)));
         put(result, MeltdownerProgramNodeIds.CASTER, unitType(
                 querySchema(), ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY,
                 categoryScope()));
@@ -43,6 +50,13 @@ public final class MeltdownerProgramNodeCatalog implements ProgramNodeLookup {
         put(result, MeltdownerProgramNodeIds.ATOMIC_JET, beamType(
                 AtomicJetConfiguration.CODEC, _ -> atomicJetSchema(),
                 MeltdownerProgramCapabilities.ATOMIC_JET));
+        put(result, MeltdownerProgramNodeIds.DIMENSION_CUT, unitType(
+                new ProgramNodeSchema(List.of(
+                        ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
+                        ProgramPortDefinition.requiredInput("direction", ProgramValueTypes.DIRECTION),
+                        ProgramPortDefinition.optionalInput("plane_normal", ProgramValueTypes.DIRECTION)
+                ), List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW))),
+                ProgramNodeRole.ACTION, ProgramNodePurity.ACTION, capabilityScope(MeltdownerProgramCapabilities.ZERO_DIMENSION_POINT)));
         put(result, MeltdownerProgramNodeIds.ENTITY_TRANSFER, beamType(
                 TransferConfiguration.ENTITY_CODEC, _ -> transferSchema(true), MeltdownerProgramCapabilities.SPATIAL_TRANSFER));
         put(result, MeltdownerProgramNodeIds.BLOCK_TRANSFER, beamType(
@@ -59,6 +73,15 @@ public final class MeltdownerProgramNodeCatalog implements ProgramNodeLookup {
         return types;
     }
 
+    public enum AddressSource implements StringRepresentable {
+        REMOTE, LANDING, BOOKMARK, FIRST_CORNER, SECOND_CORNER;
+
+        static final Codec<AddressSource> CODEC = StringRepresentable.fromEnum(AddressSource::values)
+                .optionalFieldOf("address_source", REMOTE).codec();
+
+        @Override public String getSerializedName() { return name().toLowerCase(Locale.ROOT); }
+    }
+
     private static ProgramNodeSchema querySchema() {
         return new ProgramNodeSchema(
                 List.of(),
@@ -73,6 +96,7 @@ public final class MeltdownerProgramNodeCatalog implements ProgramNodeLookup {
         inputs.add(ProgramPortDefinition.requiredInput("source_position", ProgramValueTypes.WORLD_POSITION));
         inputs.add(ProgramPortDefinition.requiredInput("target_position", ProgramValueTypes.WORLD_POSITION));
         if (entity) inputs.add(ProgramPortDefinition.optionalInput("entity", ProgramValueTypes.ENTITY_REFERENCE));
+        else inputs.add(ProgramPortDefinition.optionalInput("second_corner", ProgramValueTypes.WORLD_POSITION));
         return new ProgramNodeSchema(inputs, List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)));
     }
 

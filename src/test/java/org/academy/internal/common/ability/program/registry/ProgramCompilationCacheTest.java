@@ -201,8 +201,8 @@ class ProgramCompilationCacheTest {
                 checked++;
             }
         }
-        assertEquals(1476 + 7 + 1 + 3 + 2, checked,
-                "Original inventory, sample, Abyss, white-wing and two spatial transfer actions");
+        assertEquals(1476 + 7 + 1 + 3 + 4, checked,
+                "Original inventory, sample, Abyss, white-wing, four zero-dimension nodes");
         assertEquals(Set.of(), unsupported, "All unsupported native defaults are reported together for explicit audit");
     }
 

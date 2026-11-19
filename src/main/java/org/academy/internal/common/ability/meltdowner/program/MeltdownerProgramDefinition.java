@@ -35,6 +35,9 @@ public final class MeltdownerProgramDefinition {
                 );
         MeltdownerProgramNodeCatalog.INSTANCE.types().forEach((id, type) -> {
             var configuration = new JsonObject();
+            if (id.equals(MeltdownerProgramNodeIds.SPATIAL_ADDRESS)) {
+                configuration.addProperty("address_source", "remote");
+            }
             if (id.equals(MeltdownerProgramNodeIds.ELECTRON_BEAM)
                     || id.equals(MeltdownerProgramNodeIds.MINING_BEAM)) {
                 configuration.addProperty("power", 1.0f);
@@ -55,6 +58,15 @@ public final class MeltdownerProgramDefinition {
                 configuration.addProperty("destroy_blocks", true);
             }
             var suffix = id.getPath().substring(id.getPath().lastIndexOf('/') + 1);
+            if (id.equals(MeltdownerProgramNodeIds.ENTITY_TRANSFER) || id.equals(MeltdownerProgramNodeIds.BLOCK_TRANSFER)) {
+                configuration.addProperty("fetch", false);
+                if (id.equals(MeltdownerProgramNodeIds.BLOCK_TRANSFER)) {
+                    configuration.addProperty("width", 1);
+                    configuration.addProperty("height", 1);
+                    configuration.addProperty("depth", 1);
+                    configuration.addProperty("rotation", 0);
+                }
+            }
             editor.add(
                     id,
                     type,

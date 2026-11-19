@@ -25,6 +25,24 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProgramConfigurationOptionsTest {
     @Test
+    void transferInspectorExposesDirectionAndBoundedBlockGeometry() {
+        var catalog = AbilityProgramDefinitions.require(MeltdownerProgramNodeCatalog.MELTDOWNER).editorCatalog();
+        for (var id : List.of(MeltdownerProgramNodeIds.BLOCK_TRANSFER, MeltdownerProgramNodeIds.ENTITY_TRANSFER)) {
+            var entry = catalog.entry(id);
+            var defaults = entry.defaultConfiguration().getAsJsonObject();
+            assertEquals(false, defaults.get("fetch").getAsBoolean());
+            assertEquals(List.of("false", "true"), values(ProgramConfigurationOptions.options(entry, "fetch", defaults.get("fetch"))));
+            if (id.equals(MeltdownerProgramNodeIds.BLOCK_TRANSFER)) {
+                for (var field : List.of("width", "height", "depth")) {
+                    assertEquals(1, defaults.get(field).getAsInt());
+                    assertEquals(List.of("1", "2", "3", "4"), values(ProgramConfigurationOptions.options(entry, field, defaults.get(field))));
+                }
+                assertEquals(List.of("0", "1", "2", "3"), values(ProgramConfigurationOptions.options(entry, "rotation", defaults.get("rotation"))));
+            }
+        }
+    }
+
+    @Test
     void structureOrientationModesUseStableFiniteOptionsInAllThreeCategories() {
         for (var category : List.of("accelerator", "electromaster", "aeromanip")) {
             var catalog = AbilityProgramDefinitions.require(

@@ -28,6 +28,7 @@ import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTarget
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -101,14 +102,18 @@ public final class ZeroDimensionPoint extends Skill {
 
         /** Direction is admitted server-side, with the caster's eye position as origin. */
         public static boolean tryCast(ServerPlayer player, Vec3 direction) {
+            return tryCast(player, direction, null, 1.0f);
+        }
+
+        /** A supplied normal sets blade roll around the firing axis. A parallel normal cannot define a cut. */
+        public static boolean tryCast(ServerPlayer player, Vec3 direction, @Nullable Vec3 planeNormal, float costMultiplier) {
             if (direction == null || !Double.isFinite(direction.lengthSqr())
-                    || direction.lengthSqr() < 1.0e-8) return false;
+                    || direction.lengthSqr() < 1.0e-8 || !Float.isFinite(costMultiplier) || costMultiplier <= 0) return false;
             var forward = direction.normalize();
-            var right = forward.cross(new Vec3(0, 1, 0));
-            if (right.lengthSqr() < 1.0e-8) right = Vec3.directionFromRotation(0, player.getYRot() + 90);
-            var across = right.normalize();
+            var across = bladeAcross(forward, planeNormal, player.getYRot());
+            if (across == null) return false;
             var skill = Skills.ZERO_DIMENSION_POINT.get();
-            return skill.executeActive(player, (context, cost) -> {
+            return skill.executeActive(player, context -> skill.getCpCost(context.level()) * costMultiplier, (context, cost) -> {
                 var level = player.level();
                 var origin = player.getEyePosition();
                 var range = skill.scaledRange(player, RANGE);
@@ -129,6 +134,15 @@ public final class ZeroDimensionPoint extends Skill {
                 org.academy.internal.server.vfx.SkillVfxRuntime.emit(level,
                         new org.academy.api.common.vfx.SkillVfxState.DimensionCut(end, origin, across, 18));
             });
+        }
+
+        static @Nullable Vec3 bladeAcross(Vec3 forward, @Nullable Vec3 planeNormal, float yaw) {
+            if (planeNormal != null) {
+                var across = planeNormal.normalize().cross(forward);
+                return Double.isFinite(across.lengthSqr()) && across.lengthSqr() >= 1.0e-8 ? across.normalize() : null;
+            }
+            var across = forward.cross(new Vec3(0, 1, 0));
+            return across.lengthSqr() < 1.0e-8 ? Vec3.directionFromRotation(0, yaw + 90) : across.normalize();
         }
     }
 

@@ -1,10 +1,12 @@
 package org.academy.internal.common.ability.program;
 
 import net.minecraft.resources.Identifier;
+import net.minecraft.core.BlockPos;
 import org.academy.api.server.ability.spatial.SpatialTransferOperations;
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramCapabilities;
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeCatalog;
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds;
+import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferData;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.junit.jupiter.api.Test;
 
@@ -28,8 +30,24 @@ class ProgramSpatialTransferExecutorsTest {
             assertTrue(schema.input("source_position").orElseThrow().required());
             assertTrue(schema.input("target_position").orElseThrow().required());
             assertEquals(id.equals(MeltdownerProgramNodeIds.ENTITY_TRANSFER), schema.input("entity").isPresent());
+            if (id.equals(MeltdownerProgramNodeIds.BLOCK_TRANSFER)) {
+                assertFalse(schema.input("second_corner").orElseThrow().required());
+                assertTrue(definition.editorCatalog().schema(id, new com.google.gson.JsonObject()).input("second_corner").isPresent());
+            } else assertTrue(schema.input("second_corner").isEmpty());
             assertTrue(entry.visible());
         }
+    }
+
+    @Test void selectionIncludesBothCornersInEitherOrderAndChecksExtentBeforeEnumeration() {
+        var first = new BlockPos(10, 2, -3);
+        var last = first.offset(-2, 1, -1);
+        var cells = ZeroDimensionTransferData.selection(first, last, 3);
+        assertEquals(12, Set.copyOf(cells).size());
+        assertTrue(cells.contains(first) && cells.contains(last));
+        assertEquals(cells, ZeroDimensionTransferData.selection(last, first, 3));
+        assertThrows(IllegalArgumentException.class, () -> ZeroDimensionTransferData.selection(first, last, 2));
+        assertThrows(IllegalArgumentException.class, () -> ZeroDimensionTransferData.selection(
+                new BlockPos(Integer.MIN_VALUE, 0, 0), new BlockPos(Integer.MAX_VALUE, 0, 0), 4));
     }
 
     @Test void retryPreparesOnlyOnceAndAbortCancelsThePendingHandle() {

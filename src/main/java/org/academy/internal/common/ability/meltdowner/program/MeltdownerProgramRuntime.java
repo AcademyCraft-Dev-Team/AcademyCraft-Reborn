@@ -15,6 +15,7 @@ import java.util.Optional;
 public interface MeltdownerProgramRuntime extends ProgramTargetResolver {
     default org.academy.api.server.ability.spatial.SpatialTransferOperations.Handle prepareTransfer(
             boolean blocks, ProgramWorldPosition source, ProgramWorldPosition destination, @Nullable Object entity,
+            @Nullable ProgramWorldPosition secondCorner,
             MeltdownerProgramNodeCatalog.TransferConfiguration configuration, java.util.function.BooleanSupplier active) {
         throw new UnsupportedOperationException("Spatial transfer is unavailable in this runtime");
     }
@@ -22,6 +23,12 @@ public interface MeltdownerProgramRuntime extends ProgramTargetResolver {
     Object caster();
 
     Optional<Object> lookTarget();
+
+    default Optional<ProgramWorldPosition> spatialAddress(MeltdownerProgramNodeCatalog.AddressSource source, int index) {
+        return Optional.empty();
+    }
+
+    ProgramActionTransaction.ProgramAction dimensionCut(ProgramDirection direction, @Nullable ProgramDirection planeNormal);
 
     ProgramActionTransaction.ProgramAction fireElectronBeam(
             @Nullable ProgramWorldPosition origin,

@@ -69,6 +69,7 @@ public final class ZeroDimensionMigrationClientSmoke {
     private static volatile Point expected;
     private static LivingEntity subject;
     private static Entity decoy;
+    private static ZeroDimensionProgramProbe programProbe;
     private static VitalSuppressionLease lease;
     private static VitalSuppressionLease permanent;
 
@@ -216,6 +217,25 @@ public final class ZeroDimensionMigrationClientSmoke {
                 next(10);
             } else if (stage == 10 && !capturePending && stageTicks > 10) {
                 verifyScrolling((ZeroDimensionTransferScreen) mc.gui.screen());
+                ZeroDimensionTransferClient.send(new Command(Action.LOAD_MARK, null, "", 7, null, null));
+                mc.gui.setScreen(null);
+                next(26);
+            } else if (stage == 26) {
+                var state = ZeroDimensionTransferClient.state();
+                if (state == null || state.settings().remote().x() != HOME.x + 7 || stageTicks < 5) return;
+                ZeroDimensionProgramProbe.checkEditor();
+                verified = false;
+                server(player -> programProbe = ZeroDimensionProgramProbe.start(player, HOME));
+                next(27);
+            } else if (stage == 27) {
+                require(stageTicks < 400, "Precision program did not settle");
+                if (!verified) {
+                    if (stageTicks % 10 == 0) server(player -> {
+                        if (!verified) verified = programProbe.settled(player);
+                    });
+                    return;
+                }
+                PASSED.add("editor_graph_migrates_entity_to_saved_address_moves_two_blocks_and_cuts");
                 long vfxFrames = org.academy.internal.client.render.vfx.ZeroDimensionCutVfx.sampledFrames();
                 require(vfxFrames > 0, "Transfer endpoints did not submit their green cut VFX");
                 var report = java.util.Map.of("passed", true, "language", mc.options.languageCode, "cases", PASSED,
@@ -427,6 +447,11 @@ public final class ZeroDimensionMigrationClientSmoke {
         });
     }
     @FunctionalInterface private interface CheckedAction { void accept(ServerPlayer player) throws Exception; }
+
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
+    public static void observeProgramCut(org.academy.api.server.damage.LivingDamageIntentEvent event) {
+        if (ENABLED && !event.getEntity().level().isClientSide() && programProbe != null) programProbe.observeCut(event);
+    }
 
     @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
     public static void observeLeave(net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent event) {

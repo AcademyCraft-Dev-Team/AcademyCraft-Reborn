@@ -40,6 +40,7 @@ import static org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensi
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class ZeroDimensionTransferServer {
     private static final String PROFILE = "academy_zero_dimension_transfer";
+    private static final Set<UUID> MANUAL_OPERATIONS = new HashSet<>();
     private ZeroDimensionTransferServer() {}
 
     public static void init() { MisakaNetworkServer.NETWORK_MANAGER.register(ZeroDimensionTransferServer.class); }
@@ -79,7 +80,7 @@ public final class ZeroDimensionTransferServer {
                     return;
                 }
                 case COMMIT, CANCEL, SELECT -> {
-                    var handle = SpatialTransferOperations.current(player);
+                    var handle = manualOperation(player);
                     if (handle == null || command.operation() == null && command.action() != Action.CANCEL
                             || command.operation() != null && !handle.id().equals(command.operation())) {
                         send(player, false, "plan_expired", null);
@@ -122,7 +123,7 @@ public final class ZeroDimensionTransferServer {
     public static void press(ServerPlayer player) {
         var current = SpatialTransferOperations.current(player);
         if (current != null) {
-            if (current.status() == SpatialTransferOperations.Status.READY) current.commit();
+            if (MANUAL_OPERATIONS.contains(current.id()) && current.status() == SpatialTransferOperations.Status.READY) current.commit();
             return;
         }
         if (profile(player).settings().mode() == Mode.CUT) {
@@ -131,8 +132,13 @@ public final class ZeroDimensionTransferServer {
     }
 
     public static void release(ServerPlayer player) {
-        var current = SpatialTransferOperations.current(player);
+        var current = manualOperation(player);
         if (current != null) current.commit();
+    }
+
+    private static SpatialTransferOperations.Handle manualOperation(ServerPlayer player) {
+        var handle = SpatialTransferOperations.current(player);
+        return handle != null && MANUAL_OPERATIONS.contains(handle.id()) ? handle : null;
     }
 
     public static SpatialTransferOperations.Handle prepare(ServerPlayer player) {
@@ -160,6 +166,18 @@ public final class ZeroDimensionTransferServer {
     /** Shared player policy for manual input and precision programs. Non-player casters use the public operations API. */
     public static SpatialTransferOperations.Handle prepareAuthorized(ServerPlayer player, SpatialTransferOperations.Request request,
                                                                      java.util.function.BooleanSupplier active, float costMultiplier) {
+        return prepareAuthorized(player, request, active, costMultiplier, true);
+    }
+
+    /** The VM owns selection, confirmation and cancellation of this operation. */
+    public static SpatialTransferOperations.Handle prepareProgram(ServerPlayer player, SpatialTransferOperations.Request request,
+                                                                  java.util.function.BooleanSupplier active, float costMultiplier) {
+        return prepareAuthorized(player, request, active, costMultiplier, false);
+    }
+
+    private static SpatialTransferOperations.Handle prepareAuthorized(ServerPlayer player, SpatialTransferOperations.Request request,
+                                                                      java.util.function.BooleanSupplier active, float costMultiplier,
+                                                                      boolean manual) {
         if (!Float.isFinite(costMultiplier) || costMultiplier <= 0) throw new IllegalArgumentException("Cost multiplier");
         var skill = Skills.ZERO_DIMENSION_POINT.get();
         var pre = new SkillExecutionPreEvent(skill, player, false);
@@ -172,7 +190,11 @@ public final class ZeroDimensionTransferServer {
                         .debit(system.quoteTimedOccupation(player, base, skill) * SkillTuning.costMultiplier(player, skill) * costMultiplier),
                 entity -> canTarget(player, entity), entity -> cooperative(player, entity),
                 (level, position) -> true, maximumSpan(player), handle -> {
-                    send(player, false, handle.detail(), handle);
+                    if (manual) {
+                        if (SpatialTransferOperations.current(player) == handle) MANUAL_OPERATIONS.add(handle.id());
+                        else MANUAL_OPERATIONS.remove(handle.id());
+                        send(player, false, handle.detail(), handle);
+                    }
                     if (previousStatus[0] != handle.status()) {
                         ZeroDimensionTransferVisuals.emit(player, handle);
                         if (handle.status() == SpatialTransferOperations.Status.TRANSFERRED) {
@@ -184,40 +206,37 @@ public final class ZeroDimensionTransferServer {
         return SpatialTransferOperations.prepare(player, request, authority);
     }
 
-    private static SpatialTransferOperations.Request request(ServerPlayer player, Settings settings) {
-        boolean fetch = settings.mode() == Mode.FETCH;
-        var remote = settings.remote().address();
+    /** The fetch destination shared by manual targeting and precision address queries. */
+    public static EntitySpatialTransfers.Address landingAddress(ServerPlayer player, Settings settings) {
         var front = new Vec3(player.getLookAngle().x, 0, player.getLookAngle().z);
         if (front.lengthSqr() < 1.0e-8) front = Vec3.directionFromRotation(0, player.getYRot());
         front = front.normalize();
         var right = front.cross(new Vec3(0, 1, 0));
-        var near = new EntitySpatialTransfers.Address(player.level().dimension(), player.position().add(front.scale(settings.forward()))
+        return new EntitySpatialTransfers.Address(player.level().dimension(), player.position().add(front.scale(settings.forward()))
                 .add(right.scale(settings.side())).add(0, settings.up(), 0));
-        var destination = fetch ? near : remote;
+    }
+
+    private static SpatialTransferOperations.Request request(ServerPlayer player, Settings settings) {
+        boolean fetch = settings.mode() == Mode.FETCH;
+        var remote = settings.remote().address();
+        var destination = fetch ? landingAddress(player, settings) : remote;
         UUID entity = null;
         EntitySpatialTransfers.Address source;
-        var blocks = new ArrayList<BlockPos>();
+        List<BlockPos> blocks = List.of();
         if (settings.target() == Target.BLOCKS) {
             if (fetch) {
                 source = remote;
                 var corner = settings.remote().block();
-                for (var cell : BlockPos.betweenClosed(corner, corner.offset(settings.width() - 1, settings.height() - 1, settings.depth() - 1))) {
-                    blocks.add(cell.immutable());
-                }
+                blocks = selection(corner, corner.offset(settings.width() - 1, settings.height() - 1, settings.depth() - 1), maximumSpan(player));
             } else {
                 var first = settings.first() == null ? aimedBlock(player) : settings.first();
                 var second = settings.second() == null ? first : settings.second();
                 if (!first.dimension().equals(player.level().dimension().identifier().toString()) || !first.dimension().equals(second.dimension())) {
                     throw new IllegalArgumentException("selection_dimension");
                 }
-                var a = first.block();
-                var b = second.block();
-                int span = maximumSpan(player);
-                if (Math.abs((long) a.getX() - b.getX()) >= span || Math.abs((long) a.getY() - b.getY()) >= span
-                        || Math.abs((long) a.getZ() - b.getZ()) >= span) throw new IllegalArgumentException("selection_span");
-                for (var cell : BlockPos.betweenClosed(a, b)) {
+                blocks = selection(first.block(), second.block(), maximumSpan(player));
+                for (var cell : blocks) {
                     if (Vec3.atCenterOf(cell).distanceToSqr(player.getEyePosition()) > 32 * 32) throw new IllegalArgumentException("out_of_range");
-                    blocks.add(cell.immutable());
                 }
                 source = first.address();
             }
@@ -289,7 +308,7 @@ public final class ZeroDimensionTransferServer {
     public static void send(ServerPlayer player, boolean open, String message, SpatialTransferOperations.Handle handle) {
         if (player.hasDisconnected()) return;
         var profile = profile(player);
-        if (handle == null) handle = SpatialTransferOperations.current(player);
+        if (handle == null) handle = manualOperation(player);
         var dimensions = player.level().getServer().levelKeys().stream()
                 .filter(key -> !org.academy.internal.common.structure.space.NativeStructureDimensions.isStorageLevel(key))
                 .map(key -> key.identifier().toString()).sorted().limit(128).toList();

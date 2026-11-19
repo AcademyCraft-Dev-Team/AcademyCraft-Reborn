@@ -3,10 +3,12 @@ package org.academy.internal.common.ability.meltdowner.program;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.Identifier;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.GameMasterBlock;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.Skill;
@@ -21,7 +23,10 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.api.server.ability.spatial.EntitySpatialTransfers;
 import org.academy.api.server.ability.spatial.SpatialTransferOperations;
 import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferServer;
+import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferData;
+import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferData.Point;
 import org.academy.internal.common.ability.meltdowner.skills.lv1.SingleHighSpeedElectronBeam;
+import org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
 import org.academy.internal.common.ability.program.registry.AbilityProgramSpatialRanges;
 import org.academy.internal.common.ability.program.ProgramPowerScale;
@@ -34,7 +39,6 @@ import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
-import java.util.ArrayList;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -77,8 +81,37 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
     }
 
     @Override
+    public Optional<ProgramWorldPosition> spatialAddress(MeltdownerProgramNodeCatalog.AddressSource source, int index) {
+        requireCasterReady(Skills.ZERO_DIMENSION_POINT.get());
+        var profile = ZeroDimensionTransferServer.profile(player);
+        var settings = profile.settings();
+        Point address = switch (source) {
+            case REMOTE -> settings.remote();
+            case FIRST_CORNER -> settings.first();
+            case SECOND_CORNER -> settings.second();
+            case BOOKMARK -> index >= 1 && index <= profile.marks().size() ? profile.marks().get(index - 1).point() : null;
+            case LANDING -> Point.of(ZeroDimensionTransferServer.landingAddress(player, settings));
+        };
+        return Optional.ofNullable(address).map(p -> new ProgramWorldPosition(Identifier.parse(p.dimension()), p.x(), p.y(), p.z()));
+    }
+
+    @Override
+    public ProgramActionTransaction.ProgramAction dimensionCut(ProgramDirection direction, @Nullable ProgramDirection planeNormal) {
+        var forward = normalize(direction);
+        var normal = planeNormal == null ? null : normalize(planeNormal);
+        return () -> {
+            requireCasterReady(Skills.ZERO_DIMENSION_POINT.get());
+            if (!ZeroDimensionPoint.Server.tryCast(player, forward, normal, costMultiplier)) {
+                throw new IllegalStateException("Zero-Dimension cut was rejected");
+            }
+            return ProgramActionTransaction.Undo.NONE;
+        };
+    }
+
+    @Override
     public SpatialTransferOperations.Handle prepareTransfer(boolean blocks, ProgramWorldPosition source,
             ProgramWorldPosition destination, @Nullable Object entityReference,
+            @Nullable ProgramWorldPosition secondCorner,
             MeltdownerProgramNodeCatalog.TransferConfiguration configuration, java.util.function.BooleanSupplier active) {
         requireCasterReady(Skills.ZERO_DIMENSION_POINT.get());
         var sourceAddress = address(source);
@@ -92,27 +125,29 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
                 || sourceAddress.position().distanceToSqr(player.getEyePosition()) > 32 * 32) {
             throw new IllegalArgumentException("Send source must be within the caster's local range");
         }
-        var cells = new ArrayList<BlockPos>();
+        List<BlockPos> cells = List.of();
         if (blocks) {
-            var corner = BlockPos.containing(sourceAddress.position());
-            for (var position : BlockPos.betweenClosed(corner, corner.offset(configuration.width() - 1,
-                    configuration.height() - 1, configuration.depth() - 1))) {
-                if (!configuration.fetch() && Vec3.atCenterOf(position).distanceToSqr(player.getEyePosition()) > 32 * 32) {
-                    throw new IllegalArgumentException("Send block selection exceeds local range");
-                }
-                cells.add(position.immutable());
+            if (secondCorner != null && !source.dimension().equals(secondCorner.dimension())) {
+                throw new IllegalArgumentException("Block corners must share the source dimension");
+            }
+            var first = BlockPos.containing(sourceAddress.position());
+            var last = secondCorner == null ? first.offset(configuration.width() - 1, configuration.height() - 1, configuration.depth() - 1)
+                    : BlockPos.containing(secondCorner.x(), secondCorner.y(), secondCorner.z());
+            cells = ZeroDimensionTransferData.selection(first, last, ZeroDimensionTransferServer.maximumSpan(player));
+            if (!configuration.fetch() && cells.stream().anyMatch(pos -> Vec3.atCenterOf(pos).distanceToSqr(player.getEyePosition()) > 32 * 32)) {
+                throw new IllegalArgumentException("Send block selection exceeds local range");
             }
         }
         java.util.UUID target = null;
         if (entityReference != null) {
-            if (!(entityReference instanceof Entity entity) || entity.isRemoved()
+            if (!(entityReference instanceof LivingEntity entity) || !entity.isAlive() || entity.isRemoved()
                     || entity.level().dimension() != sourceAddress.dimension()
                     || entity.position().distanceToSqr(sourceAddress.position()) > 4) {
                 throw new IllegalArgumentException("Spatial entity reference does not belong to the selected source");
             }
             target = entity.getUUID();
         }
-        return ZeroDimensionTransferServer.prepareAuthorized(player, new SpatialTransferOperations.Request(
+        return ZeroDimensionTransferServer.prepareProgram(player, new SpatialTransferOperations.Request(
                 blocks ? SpatialTransferOperations.Kind.BLOCKS : SpatialTransferOperations.Kind.ENTITY,
                 sourceAddress, destinationAddress, target, cells, net.minecraft.world.level.block.Rotation.values()[configuration.rotation()],
                 configuration.fetch(), !blocks && !configuration.fetch() && entityReference != player, configuration.fetch()), active, costMultiplier);

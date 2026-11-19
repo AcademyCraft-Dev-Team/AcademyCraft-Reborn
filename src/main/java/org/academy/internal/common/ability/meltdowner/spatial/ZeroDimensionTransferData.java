@@ -25,6 +25,14 @@ public final class ZeroDimensionTransferData {
     public enum Mode { CUT, SEND, FETCH }
     public enum Target { ENTITY, BLOCKS, SELF }
 
+    /** Inclusive corners in either order, with a bounded volume before enumeration. */
+    public static List<BlockPos> selection(BlockPos first, BlockPos second, int maximumSpan) {
+        if (maximumSpan < 1 || maximumSpan > 4 || Math.abs((long) first.getX() - second.getX()) >= maximumSpan
+                || Math.abs((long) first.getY() - second.getY()) >= maximumSpan
+                || Math.abs((long) first.getZ() - second.getZ()) >= maximumSpan) throw new IllegalArgumentException("selection_span");
+        return BlockPos.betweenClosedStream(first, second).map(BlockPos::immutable).toList();
+    }
+
     public record Point(String dimension, double x, double y, double z) {
         public Point {
             Objects.requireNonNull(dimension);

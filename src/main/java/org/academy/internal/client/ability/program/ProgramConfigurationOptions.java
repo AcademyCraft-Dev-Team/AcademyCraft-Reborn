@@ -112,6 +112,16 @@ public final class ProgramConfigurationOptions {
                         .toList())
                 .orElse(List.of());
         if (!extensionOptions.isEmpty()) return extensionOptions;
+        boolean blockTransfer = entry.id().equals(MeltdownerProgramNodeIds.BLOCK_TRANSFER);
+        if (field.equals("fetch") && (blockTransfer || entry.id().equals(MeltdownerProgramNodeIds.ENTITY_TRANSFER))) {
+            return List.of(option(false, "screen.academy.zero_transfer.mode.send"), option(true, "screen.academy.zero_transfer.mode.fetch"));
+        }
+        if (blockTransfer && field.equals("rotation")) {
+            return IntStream.range(0, 4).mapToObj(i -> new Option(new JsonPrimitive(i), Component.literal(i * 90 + "°"))).toList();
+        }
+        if (blockTransfer && (field.equals("width") || field.equals("height") || field.equals("depth"))) {
+            return IntStream.rangeClosed(1, 4).mapToObj(i -> new Option(new JsonPrimitive(i), Component.literal(Integer.toString(i)))).toList();
+        }
         if (currentValue != null
                 && currentValue.isJsonPrimitive()
                 && currentValue.getAsJsonPrimitive().isBoolean()) {
@@ -258,6 +268,10 @@ public final class ProgramConfigurationOptions {
                     "screen.academy.program.configuration.health_threshold.",
                     "below", "above"
             );
+        }
+        if (id.equals(MeltdownerProgramNodeIds.SPATIAL_ADDRESS) && field.equals("address_source")) {
+            return stringOptions("screen.academy.program.configuration.address_source.",
+                    "remote", "landing", "bookmark", "first_corner", "second_corner");
         }
         if ((id.equals(MeltdownerProgramNodeIds.ELECTRON_BEAM)
                 || id.equals(MeltdownerProgramNodeIds.MINING_BEAM))

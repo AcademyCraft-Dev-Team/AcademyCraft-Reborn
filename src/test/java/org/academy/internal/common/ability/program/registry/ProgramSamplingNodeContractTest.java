@@ -52,13 +52,15 @@ class ProgramSamplingNodeContractTest {
         legacy.getAsJsonArray("nodes").forEach(row -> allExpected.add(row.getAsJsonObject().get("id").getAsString()));
         allExpected.add(CommonProgramNodeIds.SAMPLE_VALUE.toString());
         allExpected.add(org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.ENTITY_TRANSFER.toString());
+        allExpected.add(org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.DIMENSION_CUT.toString());
+        allExpected.add(org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.SPATIAL_ADDRESS.toString());
         allExpected.add(org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.BLOCK_TRANSFER.toString());
         allExpected.add(org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.SEPARATE_ENTITY.toString());
         allExpected.add(org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.WING_SWEEP.toString());
         allExpected.add(org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.WING_DASH.toString());
         allExpected.add(org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.GUARD_ENTITY.toString());
         assertEquals(allExpected, actual, "Every new ID requires its own explicit contract");
-        assertEquals(349, actual.size());
+        assertEquals(351, actual.size());
     }
 
     @Test
