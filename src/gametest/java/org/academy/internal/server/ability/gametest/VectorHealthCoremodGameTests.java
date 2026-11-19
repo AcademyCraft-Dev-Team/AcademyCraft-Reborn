@@ -121,6 +121,15 @@ public final class VectorHealthCoremodGameTests {
         check(helper, auxiliary.health == 25, "auxiliary healing was rejected");
         auxiliary.set(Double.NaN);
         check(helper, auxiliary.health == 25, "auxiliary nonfinite health was accepted");
+        var capacity = player.getAttribute(Attributes.ATTACK_DAMAGE);
+        capacity.setBaseValue(7);
+        check(helper, capacity.getValue() == 7, "reflection blocked initializing a shared attribute cache");
+        capacity.setBaseValue(4);
+        check(helper, capacity.getValue() == 4, "reflection blocked lowering a shared attribute");
+        auxiliary.reserve(0);
+        check(helper, auxiliary.reserve == 20, "a writable component of a computed death pool lost protection");
+        auxiliary.reserve(30);
+        check(helper, auxiliary.reserve == 30, "replenishing a computed death pool was rejected");
         auxiliary.increasing = 100;
         check(helper, auxiliary.increasing == 0, "increasing death counter bypassed protection");
         auxiliary.increasing = -5;
@@ -156,6 +165,8 @@ public final class VectorHealthCoremodGameTests {
         near(helper, 5, player.getHealth(), "ordinary health after deactivation");
         auxiliary.set(0);
         check(helper, auxiliary.health == 0, "auxiliary health stayed guarded after deactivation");
+        auxiliary.reserve(0);
+        check(helper, auxiliary.reserve == 0, "computed death pool stayed guarded after deactivation");
     }
 
     private static void verifyWingLifecycle(GameTestHelper helper, ServerPlayer player) {
@@ -191,9 +202,15 @@ public final class VectorHealthCoremodGameTests {
         check(helper, !player.isNoGravity(), "white wing retained gravity after deactivation");
     }
 
-    private static final class AuxiliaryVitals {
+    private interface VitalBalance {
+        double available();
+    }
+
+    private static final class AuxiliaryVitals implements VitalBalance {
         private final Object owner;
         private double health = 20;
+        private double reserve = 20;
+        private double buffer = 10;
         private int increasing;
         private double negative = 10;
         private long coded;
@@ -202,6 +219,9 @@ public final class VectorHealthCoremodGameTests {
         private char unsigned;
         AuxiliaryVitals(ServerPlayer owner) { this.owner = owner; }
         void set(double value) { health = value; }
+        void reserve(double value) { reserve = value; }
+        @Override
+        public double available() { return reserve + buffer; }
         void inspectDeath() {
             var player = (ServerPlayer) owner;
             if (increasing >= 100 || negative <= -100) player.die(player.damageSources().generic());
@@ -213,6 +233,11 @@ public final class VectorHealthCoremodGameTests {
         void inspectNarrowDeath() {
             var player = (ServerPlayer) owner;
             if (narrow >= 100 || small <= -100 || unsigned == 500) player.die(player.damageSources().generic());
+        }
+        static void inspectBalanceDeath(VitalBalance balance, ServerPlayer player) {
+            if (balance.available() <= 0 || player.getAttributeValue(Attributes.ATTACK_DAMAGE) <= 0) {
+                player.die(player.damageSources().generic());
+            }
         }
         void damage(double amount) {
             health = Math.max(0, health - amount);

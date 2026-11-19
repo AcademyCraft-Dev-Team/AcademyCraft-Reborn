@@ -25,12 +25,10 @@ final class VectorHealthFieldIndex {
     private record MethodKey(String owner, String name, String descriptor) {}
     private record Candidate(String owner, MethodNode method) {}
     private record Analysis(DeathControlFlow flow, Frame<SourceValue>[] frames) {}
-    private record Accessor(String owner, String name, String descriptor, FieldKey field) {}
+    private record OriginVisit(AbstractInsnNode instruction, int direction) {}
     private final Map<String, List<String>> parents = new HashMap<>();
-    private final List<Accessor> accessors = new ArrayList<>();
-    private final Map<MethodKey, Set<FieldKey>> readers = new HashMap<>();
-    private final Set<MethodKey> simpleReaders = new HashSet<>();
-    private final Set<MethodKey> ambiguousReaders = new HashSet<>();
+    private final Map<MethodKey, Map<FieldKey, Integer>> readers = new HashMap<>();
+    private final Map<MethodKey, Set<MethodKey>> virtualReaders = new HashMap<>();
     private final Map<String, Set<FieldKey>> fieldWrites = new HashMap<>();
     private final List<Candidate> candidates = new ArrayList<>();
     private final List<Candidate> queries = new ArrayList<>();
@@ -58,24 +56,14 @@ final class VectorHealthFieldIndex {
     void inspect(byte[] bytes) {
         var node = new ClassNode();
         new ClassReader(bytes).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
-        accessors.removeIf(accessor -> accessor.owner.equals(node.name));
         candidates.removeIf(candidate -> candidate.owner.equals(node.name));
         queries.removeIf(candidate -> candidate.owner.equals(node.name));
         fieldWrites.remove(node.name);
         var ancestry = new ArrayList<>(node.interfaces);
         if (node.superName != null) ancestry.add(node.superName);
         parents.put(node.name, ancestry);
+        if (attributeStorage(node.name)) return;
         for (var method : node.methods) {
-            var code = Arrays.stream(method.instructions.toArray()).filter(insn -> insn.getOpcode() >= 0).toList();
-            if ((method.access & Opcodes.ACC_STATIC) == 0) {
-                if (code.size() == 3 && code.get(0) instanceof VarInsnNode self
-                        && self.getOpcode() == Opcodes.ALOAD && self.var == 0
-                        && code.get(1) instanceof FieldInsnNode field && field.getOpcode() == Opcodes.GETFIELD
-                        && numeric(field.desc) && method.desc.equals("()" + field.desc)
-                        && code.get(2).getOpcode() == Type.getType(field.desc).getOpcode(Opcodes.IRETURN)) {
-                    accessors.add(new Accessor(node.name, method.name, method.desc, key(field)));
-                }
-            }
             boolean death = false;
             for (var instruction : method.instructions) {
                 if (instruction instanceof FieldInsnNode field && field.getOpcode() == Opcodes.PUTFIELD
@@ -83,8 +71,8 @@ final class VectorHealthFieldIndex {
                 if (isDeath(instruction)) death = true;
             }
             if (death) candidates.add(new Candidate(node.name, method));
-            if (method.instructions.size() > 0 && (numeric(Type.getReturnType(method.desc).getDescriptor())
-                    || Type.getReturnType(method.desc).getDescriptor().equals("Z")))
+            var returnType = Type.getReturnType(method.desc).getDescriptor();
+            if (numeric(returnType) || returnType.equals("Z"))
                 queries.add(new Candidate(node.name, method));
         }
     }
@@ -92,38 +80,48 @@ final class VectorHealthFieldIndex {
     void finish() {
         var analyses = new HashMap<Candidate, Analysis>();
         readers.clear();
-        simpleReaders.clear();
-        ambiguousReaders.clear();
-        for (var accessor : accessors) {
-            var pending = new ArrayDeque<String>();
-            var visited = new HashSet<String>();
-            pending.add(accessor.owner);
-            while (!pending.isEmpty()) {
-                var owner = pending.remove();
-                if (!visited.add(owner)) continue;
-                readers.computeIfAbsent(new MethodKey(owner, accessor.name, accessor.descriptor), ignored -> new HashSet<>())
-                        .add(accessor.field);
-                pending.addAll(parents.getOrDefault(owner, List.of()));
-            }
-        }
-        readers.forEach((method, fields) -> {
-            if (fields.size() == 1) simpleReaders.add(method);
-            else ambiguousReaders.add(method);
-        });
+        indexVirtualReaders();
         boolean changed;
         do {
             changed = false;
-            for (var query : queries) changed |= summarize(query, analyses);
+            for (var query : queries) {
+                if (query.method.instructions.size() > 0) changed |= summarize(query, analyses);
+            }
         } while (changed);
         var policies = new HashMap<FieldKey, Integer>();
         for (var candidate : candidates) analyze(candidate, policies, analyses);
         for (var query : queries) {
-            if (entityType(query.owner, new HashSet<>()) && query.method.desc.equals("()Z")
+            if (query.method.instructions.size() > 0 && query.method.desc.equals("()Z")
+                    && entityType(query.owner, new HashSet<>())
                     && (query.method.name.equals("isAlive") || query.method.name.equals("isDeadOrDying")))
                 analyze(query, policies, analyses);
         }
         policies.keySet().removeIf(field -> field.owner.equals("@argument"));
         protectedFields = Map.copyOf(policies);
+    }
+
+    private void indexVirtualReaders() {
+        virtualReaders.clear();
+        for (var query : queries) {
+            var method = query.method;
+            if ((method.access & (Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE)) == 0)
+                virtualReaders.put(new MethodKey(query.owner, method.name, method.desc), new HashSet<>());
+        }
+        for (var query : queries) {
+            var method = query.method;
+            if ((method.access & (Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE | Opcodes.ACC_ABSTRACT)) != 0) continue;
+            var implementation = new MethodKey(query.owner, method.name, method.desc);
+            var pending = new ArrayDeque<String>();
+            var visited = new HashSet<String>();
+            pending.add(query.owner);
+            while (!pending.isEmpty()) {
+                var owner = pending.remove();
+                if (!visited.add(owner)) continue;
+                var targets = virtualReaders.get(new MethodKey(owner, method.name, method.desc));
+                if (targets != null) targets.add(implementation);
+                pending.addAll(parents.getOrDefault(owner, List.of()));
+            }
+        }
     }
 
     Set<String> targets() {
@@ -142,7 +140,6 @@ final class VectorHealthFieldIndex {
     VectorHealthFieldIndex copy() {
         var result = new VectorHealthFieldIndex();
         result.parents.putAll(parents);
-        result.accessors.addAll(accessors);
         result.candidates.addAll(candidates);
         result.queries.addAll(queries);
         fieldWrites.forEach((owner, fields) -> result.fieldWrites.put(owner, new HashSet<>(fields)));
@@ -195,22 +192,28 @@ final class VectorHealthFieldIndex {
             var frames = analysis.frames;
             boolean booleanResult = Type.getReturnType(method.desc).getDescriptor().equals("Z");
             flow.markBooleanOutcome(booleanResult ? 1 : -1);
-            var fields = new HashSet<FieldKey>();
+            var fields = new HashMap<FieldKey, Integer>();
             for (int i = 0; i < method.instructions.size(); i++) {
                 var frame = frames[i];
                 if (frame == null) continue;
                 int opcode = method.instructions.get(i).getOpcode();
                 if (opcode >= Opcodes.IRETURN && opcode <= Opcodes.DRETURN)
-                    fields.addAll(origins(top(frame), method, frames, new HashSet<>()));
+                    collectOrigins(top(frame), booleanResult ? 0 : 1, method, frames, new HashSet<>(), fields);
                 if (booleanResult && conditional(opcode) && flow.fatalSuccessor(i) >= 0) {
-                    fields.addAll(origins(top(frame), method, frames, new HashSet<>()));
+                    collectOrigins(top(frame), 0, method, frames, new HashSet<>(), fields);
                     if (opcode >= Opcodes.IF_ICMPEQ)
-                        fields.addAll(origins(frame.getStack(frame.getStackSize() - 2), method, frames, new HashSet<>()));
+                        collectOrigins(frame.getStack(frame.getStackSize() - 2), 0, method, frames, new HashSet<>(), fields);
                 }
             }
             if (fields.isEmpty()) return false;
             var key = new MethodKey(candidate.owner, method.name, method.desc);
-            return readers.computeIfAbsent(key, ignored -> new HashSet<>()).addAll(fields);
+            var known = readers.get(key);
+            if (known != null) {
+                known.forEach((field, direction) -> mergeDirection(fields, field, direction));
+                if (known.equals(fields)) return false;
+            }
+            readers.put(key, fields);
+            return true;
         } catch (AnalyzerException error) {
             return false;
         }
@@ -231,38 +234,77 @@ final class VectorHealthFieldIndex {
         return parents.getOrDefault(type, List.of()).stream().anyMatch(parent -> entityType(parent, visited));
     }
 
-    private Set<FieldKey> origins(SourceValue value, MethodNode method, Frame<SourceValue>[] frames,
-                                  Set<AbstractInsnNode> visited) {
-        var result = new HashSet<FieldKey>();
+    private void collectOrigins(SourceValue value, int direction, MethodNode method, Frame<SourceValue>[] frames,
+                                Set<OriginVisit> visited, Map<FieldKey, Integer> result) {
         for (var source : value.insns) {
-            if (!visited.add(source)) continue;
+            if (!visited.add(new OriginVisit(source, direction))) continue;
             if (source instanceof VarInsnNode variable) {
                 var argument = parameter(variable, method, frames);
-                if (argument != null) { result.add(argument); continue; }
+                if (argument != null) {
+                    mergeDirection(result, argument, direction);
+                    continue;
+                }
             }
             if (source instanceof IincInsnNode increment
                     && frames[method.instructions.indexOf(source)].getLocal(increment.var).insns.isEmpty()) {
                 var argument = argument(method, increment.var);
-                if (argument != null) { result.add(argument); continue; }
+                if (argument != null) {
+                    mergeDirection(result, argument, 0);
+                    continue;
+                }
             }
-            if (source instanceof FieldInsnNode field && source.getOpcode() == Opcodes.GETFIELD && numeric(field.desc))
-                result.add(key(field));
-            else if (source instanceof MethodInsnNode call && readers.containsKey(new MethodKey(call.owner, call.name, call.desc))) {
-                var called = new MethodKey(call.owner, call.name, call.desc);
-                if (!ambiguousReaders.contains(called)) {
+            if (source instanceof FieldInsnNode field && source.getOpcode() == Opcodes.GETFIELD && numeric(field.desc)) {
+                if (!attributeStorage(field.owner)) mergeDirection(result, key(field), direction);
+                continue;
+            }
+            if (source instanceof MethodInsnNode call) {
+                var summary = reader(call);
+                if (summary != null) {
                     var frame = frames[method.instructions.indexOf(source)];
                     int arguments = Type.getArgumentTypes(call.desc).length;
-                    for (var field : readers.get(called)) {
+                    summary.forEach((field, sign) -> {
                         if (field.owner.equals("@argument")) {
                             int argument = Integer.parseInt(field.name);
-                            result.addAll(origins(frame.getStack(frame.getStackSize() - arguments + argument),
-                                    method, frames, visited));
-                        } else result.add(field);
-                    }
+                            collectOrigins(frame.getStack(frame.getStackSize() - arguments + argument),
+                                    direction * sign, method, frames, visited, result);
+                        } else {
+                            mergeDirection(result, field, direction * sign);
+                        }
+                    });
+                    continue;
                 }
-            } else for (var input : inputs(source, method, frames)) result.addAll(origins(input, method, frames, visited));
+            }
+            var inputs = inputs(source, method, frames);
+            for (int i = 0; i < inputs.size(); i++)
+                collectOrigins(inputs.get(i), direction * inputDirection(source, i), method, frames, visited, result);
         }
-        return result;
+    }
+
+    private Map<FieldKey, Integer> reader(MethodInsnNode call) {
+        var method = new MethodKey(call.owner, call.name, call.desc);
+        if (call.getOpcode() == Opcodes.INVOKEVIRTUAL || call.getOpcode() == Opcodes.INVOKEINTERFACE) {
+            var candidates = virtualReaders.get(method);
+            if (candidates != null) {
+                if (candidates.size() != 1) return null;
+                method = candidates.iterator().next();
+            }
+        }
+        return readers.get(method);
+    }
+
+    private static int inputDirection(AbstractInsnNode source, int input) {
+        // Stack inputs are visited from right to left. Preserve direction only for value copies and signed sums.
+        if (source instanceof VarInsnNode) return 1;
+        return switch (source.getOpcode()) {
+            case Opcodes.FADD, Opcodes.DADD -> 1;
+            case Opcodes.FSUB, Opcodes.DSUB -> input == 0 ? -1 : 1;
+            case Opcodes.FNEG, Opcodes.DNEG -> -1;
+            default -> 0;
+        };
+    }
+
+    private static void mergeDirection(Map<FieldKey, Integer> fields, FieldKey field, int direction) {
+        fields.merge(field, direction, (previous, next) -> previous.equals(next) ? previous : 0);
     }
 
     private static FieldKey parameter(VarInsnNode variable, MethodNode method, Frame<SourceValue>[] frames) {
@@ -290,13 +332,7 @@ final class VectorHealthFieldIndex {
                 var comparison = frames[method.instructions.indexOf(source)];
                 collectCondition(comparison.getStack(comparison.getStackSize() - 2), direction, method, frames, policies);
                 collectCondition(top(comparison), -direction, method, frames, policies);
-            } else {
-                boolean direct = source instanceof FieldInsnNode || source instanceof MethodInsnNode call
-                        && simpleReaders.contains(new MethodKey(call.owner, call.name, call.desc));
-                int provenDirection = direct ? direction : 0;
-                for (var field : origins(new SourceValue(value.getSize(), source), method, frames, new HashSet<>()))
-                    policies.merge(field, provenDirection, (previous, next) -> previous.equals(next) ? previous : 0);
-            }
+            } else collectOrigins(new SourceValue(value.getSize(), source), direction, method, frames, new HashSet<>(), policies);
         }
     }
 
@@ -347,5 +383,9 @@ final class VectorHealthFieldIndex {
         };
     }
     private static FieldKey key(FieldInsnNode field) { return new FieldKey(field.owner, field.name, field.desc); }
+    private static boolean attributeStorage(String owner) {
+        // Attribute slots share the same backing fields across registry keys, including computed caches.
+        return owner.startsWith("net/minecraft/world/entity/ai/attributes/");
+    }
     private static boolean numeric(String descriptor) { return Set.of("B", "S", "C", "F", "D", "I", "J").contains(descriptor); }
 }

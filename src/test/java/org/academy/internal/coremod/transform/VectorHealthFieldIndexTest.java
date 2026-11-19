@@ -1,6 +1,7 @@
 package org.academy.internal.coremod.transform;
 
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
@@ -72,6 +73,17 @@ class VectorHealthFieldIndexTest {
         assertTrue(selected(index, "increasing", "I"));
         assertTrue(selected(index, "negative", "D"));
         assertFalse(selected(index, "energy", "D"));
+    }
+
+    @Test
+    void followsComputedInterfacePoolsWithoutGuardingSharedAttributeStorage() throws Exception {
+        var index = index(AttributeInstance.class, Pools.class, Balance.class, CombinedPool.class, BalanceDeath.class);
+        assertEquals(-1, index.direction(field("reserve", "D")));
+        assertEquals(-1, index.direction(field("energy", "D")));
+        assertEquals(1, index.direction(field("negative", "D")));
+        assertFalse(index.targets().contains(Type.getInternalName(AttributeInstance.class)));
+        assertFalse(index.protects(new FieldInsnNode(Opcodes.PUTFIELD, Type.getInternalName(AttributeInstance.class),
+                "cachedValue", "D")));
     }
 
     @Test
@@ -245,6 +257,27 @@ class VectorHealthFieldIndexTest {
         static boolean low(double state, double threshold) { return state <= threshold; }
         static void apply(Pools pool, LivingEntity victim) {
             if (high(pool.increasing, 100) || low(pool.negative, -100)) victim.die(victim.damageSources().generic());
+        }
+    }
+
+    interface Balance {
+        double remaining();
+    }
+
+    static class CombinedPool implements Balance {
+        private final Pools pools = new Pools();
+
+        public double remaining() {
+            double available = pools.reserve + pools.energy;
+            return available - pools.negative;
+        }
+    }
+
+    static class BalanceDeath {
+        static void inspect(Balance pool, AttributeInstance capacity, LivingEntity victim) {
+            if (pool.remaining() <= 0 || capacity.getValue() <= 0) {
+                victim.die(victim.damageSources().generic());
+            }
         }
     }
 
