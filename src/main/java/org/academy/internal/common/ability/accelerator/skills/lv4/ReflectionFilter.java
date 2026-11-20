@@ -93,8 +93,10 @@ public final class ReflectionFilter extends Skill {
     }
 
     public static boolean isForcedMovementProtectionEnabled(ServerPlayer player) {
-        return Skills.REFLECTION_FILTER.get().isEnabled(player)
-                && Server.getOrCreateData(player).isForcedMovementProtectionEnabled();
+        var skill = Skills.REFLECTION_FILTER.get();
+        return skill.isEnabled(player)
+                && skill.getRuntimeData(player).orElse(null) instanceof Data data
+                && data.isForcedMovementProtectionEnabled();
     }
 
     public static float getReflectionMaintenanceCost(ServerPlayer player) {
