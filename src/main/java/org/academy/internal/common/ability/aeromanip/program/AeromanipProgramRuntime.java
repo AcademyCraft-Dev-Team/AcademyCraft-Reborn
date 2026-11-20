@@ -49,6 +49,14 @@ public interface AeromanipProgramRuntime extends ProgramTargetResolver,
             AeromanipProgramNodeCatalog.NozzleTargetType targetType
     );
 
+    default ProgramActionTransaction.ProgramAction vortexPull(ProgramWorldPosition position) {
+        throw new UnsupportedOperationException("Vortex pull is unavailable");
+    }
+
+    default ProgramActionTransaction.ProgramAction adiabaticCompression(ProgramWorldPosition position, int ticks) {
+        throw new UnsupportedOperationException("Adiabatic compression is unavailable");
+    }
+
     ProgramActionTransaction.ProgramAction fireJets(int durationSeconds);
 
     int ownedJetNozzleCount(

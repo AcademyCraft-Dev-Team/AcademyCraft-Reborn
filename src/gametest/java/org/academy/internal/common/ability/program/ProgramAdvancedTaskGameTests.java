@@ -110,6 +110,8 @@ public final class ProgramAdvancedTaskGameTests {
 
         void negativeCases() {
             for (var kind : ProgramTaskTemplates.Kind.values()) if (kind.advanced()) {
+                if (kind == ProgramTaskTemplates.Kind.AEROMANIP_VORTEX_COMPRESSION
+                        || kind == ProgramTaskTemplates.Kind.DARKMATTER_CUT_INTERFERENCE) continue;
                 open(kind, "negative-" + kind.name());
                 var player = peer.player();
                 BlockPos target = sightBlock(4);

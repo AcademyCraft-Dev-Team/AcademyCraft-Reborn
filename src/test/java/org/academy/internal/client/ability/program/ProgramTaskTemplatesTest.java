@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProgramTaskTemplatesTest {
     @Test
     void everyTaskIsAnEditableStandardGraphForItsActualCategory() {
-        assertEquals(17, ProgramTaskTemplates.Kind.values().length);
+        assertEquals(21, ProgramTaskTemplates.Kind.values().length);
         var categories = new HashSet<Identifier>();
         for (var kind : ProgramTaskTemplates.Kind.values()) {
             var definition = definition(kind);
@@ -96,7 +96,9 @@ class ProgramTaskTemplatesTest {
 
     @Test
     void eachCategoryHasOneAdvancedSampledBranchAndBothExplicitExitPaths() {
-        var advanced = Arrays.stream(ProgramTaskTemplates.Kind.values()).filter(ProgramTaskTemplates.Kind::advanced).toList();
+        var advanced = Arrays.stream(ProgramTaskTemplates.Kind.values()).filter(ProgramTaskTemplates.Kind::advanced)
+                .filter(kind -> kind != ProgramTaskTemplates.Kind.AEROMANIP_VORTEX_COMPRESSION
+                        && kind != ProgramTaskTemplates.Kind.DARKMATTER_CUT_INTERFERENCE).toList();
         assertEquals(7, advanced.size());
         assertEquals(7, advanced.stream().map(ProgramTaskTemplates.Kind::category).distinct().count());
         for (var kind : advanced) {

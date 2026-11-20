@@ -33,6 +33,10 @@ public interface DarkmatterProgramRuntime extends ProgramTargetResolver {
             float power
     );
 
+    default ProgramActionTransaction.ProgramAction darkmatterInterference(ProgramDirection direction, int ticks) {
+        throw new UnsupportedOperationException("Darkmatter interference is unavailable");
+    }
+
     ProgramActionTransaction.ProgramAction createBeetle(
             ProgramWorldPosition position,
             float power

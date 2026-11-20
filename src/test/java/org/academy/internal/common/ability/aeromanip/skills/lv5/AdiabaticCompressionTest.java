@@ -31,8 +31,12 @@ class AdiabaticCompressionTest {
 
     @Test
     void milestoneThreeIncreasesEveryStacksDamage() {
+        assertEquals(3.0f, AdiabaticCompression.damageForStacks(1, 0.5f, 0));
+        assertEquals(0.0f, AdiabaticCompression.damageForStacks(1, 0.0f, 0));
         assertEquals(5.0f, AdiabaticCompression.damageForStacks(10, 0.5f, 0));
         assertEquals(6.25f, AdiabaticCompression.damageForStacks(10, 0.5f, 3));
+        assertEquals(1.0f, AdiabaticCompression.healthBonus(100.0f));
+        assertEquals(12.0f, AdiabaticCompression.healthBonus(2000.0f));
     }
 
     @Test

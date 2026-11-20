@@ -586,6 +586,9 @@ public final class PacketTypes {
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, DarkmatterPhaseTuning.ControlPacket>>
             DARKMATTER_PHASE_TUNING_CONTROL = PACKET_TYPES.register("darkmatter_phase_tuning_control",
             () -> new PacketType<>(DarkmatterPhaseTuning.ControlPacket.class, DarkmatterPhaseTuning.ControlPacket.CODEC));
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, DarkmatterPhaseTuning.PresetPacket>>
+            DARKMATTER_PHASE_PRESET = PACKET_TYPES.register("darkmatter_phase_preset",
+            () -> new PacketType<>(DarkmatterPhaseTuning.PresetPacket.class, DarkmatterPhaseTuning.PresetPacket.CODEC));
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, DarkmatterDisassemble.CastPacket>>
             DARKMATTER_DISASSEMBLE_CAST = PACKET_TYPES.register("darkmatter_disassemble_cast",
             () -> new PacketType<>(DarkmatterDisassemble.CastPacket.class, DarkmatterDisassemble.CastPacket.CODEC));
@@ -598,6 +601,12 @@ public final class PacketTypes {
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, DarkmatterRadiation.StopPacket>>
             DARKMATTER_RADIATION_STOP = PACKET_TYPES.register("darkmatter_radiation_stop",
             () -> new PacketType<>(DarkmatterRadiation.StopPacket.class, DarkmatterRadiation.StopPacket.CODEC));
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, DarkmatterRadiation.TogglePacket>>
+            DARKMATTER_RADIATION_TOGGLE = PACKET_TYPES.register("darkmatter_radiation_toggle",
+            () -> new PacketType<>(DarkmatterRadiation.TogglePacket.class, DarkmatterRadiation.TogglePacket.CODEC));
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, DarkmatterRadiation.ExposurePacket>>
+            DARKMATTER_RADIATION_EXPOSURE = PACKET_TYPES.register("darkmatter_radiation_exposure",
+            () -> new PacketType<>(DarkmatterRadiation.ExposurePacket.class, DarkmatterRadiation.ExposurePacket.CODEC));
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, DarkmatterRepair.TogglePacket>>
             DARKMATTER_REPAIR_TOGGLE = PACKET_TYPES.register("darkmatter_repair_toggle",
             () -> new PacketType<>(DarkmatterRepair.TogglePacket.class, DarkmatterRepair.TogglePacket.CODEC));

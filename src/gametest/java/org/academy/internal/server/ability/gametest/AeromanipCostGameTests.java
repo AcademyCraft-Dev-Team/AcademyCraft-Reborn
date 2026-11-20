@@ -32,6 +32,7 @@ import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeTier;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeCatalog;
 import org.academy.internal.common.ability.aeromanip.program.ServerAeromanipProgramRuntime;
 import org.academy.internal.common.ability.aeromanip.skills.lv3.LaminarCutter;
+import org.academy.internal.common.ability.aeromanip.skills.lv5.AdiabaticCompression;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.ability.program.ProgramPowerScale;
 import org.academy.internal.common.skilldata.OutputControlData;
@@ -88,9 +89,9 @@ public final class AeromanipCostGameTests {
 
             for (var tier : AeromanipChargeTier.values()) {
                 var baseAir = switch (tier) {
-                    case INSTANT -> 10.0f;
-                    case HALF -> 18.0f;
-                    case FULL -> 28.0f;
+                    case INSTANT -> 8.0f;
+                    case HALF -> 15.0f;
+                    case FULL -> 24.0f;
                 };
                 for (var power : List.of(0.01f, 0.5f, 1.0f, 2.0f)) {
                     resetResources(player, capacity);
@@ -100,7 +101,7 @@ public final class AeromanipCostGameTests {
                             "Shared manual/default cast must succeed: " + tier + " power=" + power);
                     closeTo(helper, capacity - system.getAeromanipResourceManager().getCurrent(player),
                             baseAir * ProgramPowerScale.costMultiplier(power),
-                            "Shared cast uses halved air cost and global output: " + tier);
+                            "Shared cast uses the tier air cost and global output: " + tier);
                 }
 
                 // Real program execution bypasses global output and prices each node's own power.
@@ -144,8 +145,8 @@ public final class AeromanipCostGameTests {
             helper.assertTrue(LaminarCutter.Server.tryProgramCast(
                     player, new Vec3(0, 1, 0), -1, 1, -1, AeromanipChargeTier.INSTANT),
                     "Cast without output control must succeed");
-            closeTo(helper, capacity - system.getAeromanipResourceManager().getCurrent(player), 10,
-                    "Disabled output control retains the halved base air cost");
+            closeTo(helper, capacity - system.getAeromanipResourceManager().getCurrent(player), 8,
+                    "Disabled output control uses the base air cost");
 
             output.setEnabled(true);
             output.setAbilityOutput(0.01f);
@@ -158,6 +159,25 @@ public final class AeromanipCostGameTests {
                     "Failed cast must not consume partial air");
             closeTo(helper, system.getPlayerAvailableCP(player.getUUID()), beforeCp,
                     "Failed cast must not occupy CP");
+
+            var compression = Skills.ADIABATIC_COMPRESSION.get();
+            system.addPlayerSkill(player, compression.getKeyString());
+            system.getPlayerData(player.getUUID()).getSkillDataMap().get(compression.getKeyString()).setEnabled(true);
+            resetResources(player, capacity);
+            var center = player.getEyePosition();
+            var first = AdiabaticCompression.Server.startAt(player, center, 20);
+            helper.assertTrue(first != null, "Paid point compression should start");
+            closeTo(helper, capacity - system.getAeromanipResourceManager().getCurrent(player), 8,
+                    "Point compression pays standard output even when manual output is low");
+            helper.assertTrue(AdiabaticCompression.Server.startAt(player, center, 20) == null,
+                    "A second compression must share the same channel");
+            first.run();
+            var next = AdiabaticCompression.Server.startAt(player, center, 20);
+            helper.assertTrue(next != null, "Ending the first compression frees the channel");
+            first.run();
+            helper.assertTrue(AdiabaticCompression.Server.startAt(player, center, 20) == null,
+                    "An old cancellation cannot close the replacement channel");
+            next.run();
         } finally {
             level.getServer().getPlayerList().remove(player);
         }

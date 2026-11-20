@@ -10,6 +10,8 @@ import org.academy.api.common.ability.program.ProgramValueType;
 import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.api.common.entitycontrol.ControlCapability;
 import org.academy.internal.common.ability.SkillNames;
+import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds;
+import org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds;
 import org.academy.internal.common.ability.mentalout.precision.PrecisionGraph;
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
@@ -36,9 +38,11 @@ public final class ProgramTaskTemplates {
         ELECTROMASTER_ROTATE_STRUCTURE("electromaster", "structure/rotate_group", Shape.STRUCTURE),
         AEROMANIP_GUIDE_STRUCTURE("aeromanip", "structure/move_group", Shape.STRUCTURE),
         AEROMANIP_ROTATE_STRUCTURE("aeromanip", "structure/rotate_group", Shape.STRUCTURE),
+        AEROMANIP_LAMINAR_CUT("aeromanip", "laminar_cut", Shape.LOOK_DIRECTION),
         TELEPORT_FORWARD("teleport", "self_teleport", Shape.TELEPORT),
         MELTDOWNER_MINING_BEAM("meltdowner", "mining_beam", Shape.MINING),
         DARKMATTER_DISASSEMBLE_BLOCK("darkmatter", "disassemble_block", Shape.BLOCK_TARGET),
+        DARKMATTER_DISASSEMBLE_ENTITY("darkmatter", "disassemble_entity", Shape.ENTITY_TARGET),
         MENTALOUT_MENTAL_STUPOR("mentalout", "mental_stupor", Shape.ENTITY_SET_TARGET),
         ACCELERATOR_GUIDE_OWNED_NEARBY("accelerator", "structure/move_group", Shape.OWNED_STRUCTURE_SET),
         ELECTROMASTER_RECHARGE_LOW_BATTERY("electromaster", "current_recharge", Shape.LOW_BATTERY),
@@ -46,7 +50,9 @@ public final class ProgramTaskTemplates {
         TELEPORT_CHECKED_FORWARD("teleport", "self_teleport", Shape.CHECKED_TELEPORT),
         MELTDOWNER_LOCKED_MINING("meltdowner", "mining_beam", Shape.LOCKED_MINING),
         DARKMATTER_FILTERED_BLOCK("darkmatter", "disassemble_block", Shape.FILTERED_BLOCK),
-        MENTALOUT_ROSTER_GUARD("mentalout", "guard_mode", Shape.ROSTER_GUARD);
+        MENTALOUT_ROSTER_GUARD("mentalout", "guard_mode", Shape.ROSTER_GUARD),
+        AEROMANIP_VORTEX_COMPRESSION("aeromanip", "adiabatic_compression", Shape.VORTEX_COMPRESSION),
+        DARKMATTER_CUT_INTERFERENCE("darkmatter", "darkmatter_interference", Shape.CUT_INTERFERENCE);
 
         private final Identifier category;
         private final Identifier action;
@@ -67,9 +73,9 @@ public final class ProgramTaskTemplates {
     }
 
     private enum Shape {
-        STRUCTURE, TELEPORT, MINING, BLOCK_TARGET, ENTITY_SET_TARGET,
+        STRUCTURE, TELEPORT, MINING, BLOCK_TARGET, ENTITY_SET_TARGET, LOOK_DIRECTION, ENTITY_TARGET,
         OWNED_STRUCTURE_SET, LOW_BATTERY, NOZZLE_STRUCTURE_SET, CHECKED_TELEPORT,
-        LOCKED_MINING, FILTERED_BLOCK, ROSTER_GUARD
+        LOCKED_MINING, FILTERED_BLOCK, ROSTER_GUARD, VORTEX_COMPRESSION, CUT_INTERFERENCE
     }
 
     /** Category membership is independent of whether the player has learned the required skills. */
@@ -130,6 +136,43 @@ public final class ProgramTaskTemplates {
                         config -> config.addProperty("target_type", "block"));
                 builder.connect(entry, "flow", action, "flow");
                 builder.connect(target, "block", action, "block");
+            }
+            case LOOK_DIRECTION, CUT_INTERFERENCE -> {
+                int caster = builder.add(CommonProgramNodeIds.CASTER, 24, 220);
+                int direction = builder.add(CommonProgramNodeIds.ENTITY_LOOK_DIRECTION, 270, 220);
+                int action = builder.add(kind.action, kind.shape == Shape.CUT_INTERFERENCE ? 790 : 530, 48);
+                builder.connect(caster, "entity", direction, "entity");
+                builder.connect(direction, "direction", action, "direction");
+                if (kind.shape == Shape.CUT_INTERFERENCE) {
+                    int cut = builder.add(DarkmatterProgramNodeIds.DARKMATTER_CUT, 530, 48);
+                    builder.connect(entry, "flow", cut, "flow");
+                    builder.connect(cut, "flow", action, "flow");
+                    builder.connect(direction, "direction", cut, "direction");
+                } else {
+                    builder.connect(entry, "flow", action, "flow");
+                }
+            }
+            case VORTEX_COMPRESSION -> {
+                int target = builder.add(CommonProgramNodeIds.LOOK_TARGET, 24, 230,
+                        config -> config.addProperty("target_type", "entity"));
+                int position = builder.add(CommonProgramNodeIds.ENTITY_POSITION, 270, 230);
+                int sample = builder.sample(ProgramValueTypes.WORLD_POSITION, 520, 48);
+                int vortex = builder.add(AeromanipProgramNodeIds.VORTEX_PULL, 760, 48);
+                int compression = builder.add(kind.action, 1010, 48);
+                builder.connect(entry, "flow", sample, "flow");
+                builder.connect(target, "entity", position, "entity");
+                builder.connect(position, "position", sample, "value");
+                builder.connect(sample, "value", vortex, "position");
+                builder.connect(sample, "value", compression, "position");
+                builder.connect(sample, "flow", vortex, "flow");
+                builder.connect(vortex, "flow", compression, "flow");
+            }
+            case ENTITY_TARGET -> {
+                int action = builder.add(kind.action, 340, 48);
+                int target = builder.add(CommonProgramNodeIds.LOOK_TARGET, 24, 220,
+                        config -> config.addProperty("target_type", "entity"));
+                builder.connect(entry, "flow", action, "flow");
+                builder.connect(target, "entity", action, "entity");
             }
             case ENTITY_SET_TARGET -> {
                 int action = builder.add(kind.action, 560, 48);
@@ -355,7 +398,14 @@ public final class ProgramTaskTemplates {
     private static List<Identifier> nodeTypes(Kind kind) {
         return switch (kind.shape) {
             case STRUCTURE, MINING -> List.of(kind.action);
-            case BLOCK_TARGET -> List.of(kind.action, CommonProgramNodeIds.LOOK_TARGET);
+            case BLOCK_TARGET, ENTITY_TARGET -> List.of(kind.action, CommonProgramNodeIds.LOOK_TARGET);
+            case LOOK_DIRECTION -> List.of(kind.action, CommonProgramNodeIds.CASTER,
+                    CommonProgramNodeIds.ENTITY_LOOK_DIRECTION);
+            case CUT_INTERFERENCE -> List.of(kind.action, CommonProgramNodeIds.CASTER,
+                    CommonProgramNodeIds.ENTITY_LOOK_DIRECTION, DarkmatterProgramNodeIds.DARKMATTER_CUT);
+            case VORTEX_COMPRESSION -> List.of(kind.action, AeromanipProgramNodeIds.VORTEX_PULL,
+                    CommonProgramNodeIds.LOOK_TARGET, CommonProgramNodeIds.ENTITY_POSITION,
+                    CommonProgramNodeIds.SAMPLE_VALUE);
             case ENTITY_SET_TARGET -> List.of(kind.action, CommonProgramNodeIds.LOOK_TARGET,
                     CommonProgramNodeIds.collection("entity", "singleton"));
             case TELEPORT -> List.of(kind.action, CommonProgramNodeIds.CASTER, CommonProgramNodeIds.ENTITY_POSITION,

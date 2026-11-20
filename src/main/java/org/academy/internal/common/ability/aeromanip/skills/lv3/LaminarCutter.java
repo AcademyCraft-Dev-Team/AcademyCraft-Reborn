@@ -2,6 +2,7 @@ package org.academy.internal.common.ability.aeromanip.skills.lv3;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
@@ -31,6 +32,10 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillProficiencyProfile;
+import org.academy.api.server.ability.SkillTuning;
+import org.academy.internal.common.ability.level0.skills.OutputControl;
+import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeSync;
 import org.academy.api.common.damage.AbilityHitEffects;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
@@ -76,6 +81,7 @@ import java.util.WeakHashMap;
 public final class LaminarCutter extends Skill {
     private static final double BLADE_HALF_WIDTH = 2.5;
     private static final double BLADE_HALF_THICKNESS = 0.55;
+    private static final double ENTITY_BLADE_HALF_THICKNESS = 0.8;
     private static final Identifier LAMINAR_FRACTURE_ID = AcademyCraft.academy("laminar_fracture");
 
     public LaminarCutter() {
@@ -109,6 +115,10 @@ public final class LaminarCutter extends Skill {
         }
         InputSystem.addMaintainedKeyBinding(
                 Client.KEY_NAME_CAST, binding, _ -> Client.start(), _ -> Client.stop());
+        InputSystem.addKeyBinding(Client.KEY_DOWNGRADE, Client.CONFIG.getKeyBinding(Client.KEY_DOWNGRADE,
+                InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_V, InputConstants.PRESS,
+                        InputConstants.MOD_ALT | InputConstants.MOD_SHIFT)), _ -> Client.toggleDowngrade());
+        AcademyCraftClient.Config.INSTANCE.save();
         Client.SKILL_INFO = AbilitySystemClient.addSkillInfo(
                 AbilityCategories.AEROMANIP.get(),
                 new AbilitySystemClient.SkillInfo(
@@ -124,14 +134,25 @@ public final class LaminarCutter extends Skill {
 
     public static final class Client {
         public static final String KEY_NAME_CAST = SkillNames.LAMINAR_CUTTER + "_cast";
+        public static final String KEY_DOWNGRADE = SkillNames.LAMINAR_CUTTER + "_downgrade";
         public static AbilitySystemClient.SkillInfo SKILL_INFO;
         public static Config CONFIG = new Config();
 
         private static void start() {
             if (AbilitySystemClient.canUseSkill(Skills.LAMINAR_CUTTER.get())) {
                 AeromanipChargeHud.begin(Skills.LAMINAR_CUTTER.get());
-                MisakaNetworkClient.send(StartPacket.INSTANCE);
+                MisakaNetworkClient.send(new StartPacket(CONFIG.downgrade));
             }
+        }
+
+        private static void toggleDowngrade() {
+            if (!AbilitySystemClient.canUseSkill(Skills.LAMINAR_CUTTER.get())) return;
+            CONFIG.downgrade = !CONFIG.downgrade;
+            AcademyCraftClient.Config.INSTANCE.save();
+            var player = net.minecraft.client.Minecraft.getInstance().player;
+            if (player != null) player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable(
+                    CONFIG.downgrade ? "message.academy.aeromanip.downgrade_enabled"
+                            : "message.academy.aeromanip.downgrade_disabled"));
         }
 
         private static void stop() {
@@ -140,6 +161,8 @@ public final class LaminarCutter extends Skill {
         }
 
         public static final class Config extends KeyBindingConfig {
+            private boolean downgrade;
+
             public static final class Action implements TypeHandler<Config> {
                 public static final TypeHandler<Config> INSTANCE = new Action();
 
@@ -167,7 +190,7 @@ public final class LaminarCutter extends Skill {
             var player = packet.getPacketListener().getPlayer();
             var skill = Skills.LAMINAR_CUTTER.get();
             if (CHARGES.containsKey(player) || !skill.isEnabled(player)) return;
-            var context = new ChargeContext(player);
+            var context = new ChargeContext(player, packet.downgrade);
             CHARGES.put(player, context);
             AbilitySystemServer.registerContext(context);
         }
@@ -250,9 +273,25 @@ public final class LaminarCutter extends Skill {
 
         static float baseDamage(AeromanipChargeTier tier) {
             return switch (tier) {
-                case INSTANT -> 4.0f;
-                case HALF -> 6.0f;
-                case FULL -> 8.0f;
+                case INSTANT -> 6.0f;
+                case HALF -> 9.0f;
+                case FULL -> 12.0f;
+            };
+        }
+
+        public static float baseCpCost(AeromanipChargeTier tier) {
+            return switch (tier) {
+                case INSTANT -> 20.0f;
+                case HALF -> 35.0f;
+                case FULL -> 50.0f;
+            };
+        }
+
+        public static float baseAirCost(AeromanipChargeTier tier) {
+            return switch (tier) {
+                case INSTANT -> 8.0f;
+                case HALF -> 15.0f;
+                case FULL -> 24.0f;
             };
         }
 
@@ -272,14 +311,66 @@ public final class LaminarCutter extends Skill {
         }
 
         private static final class ChargeContext extends AeromanipChargeContext {
-            private ChargeContext(ServerPlayer player) {
+            private final boolean downgrade;
+            private AeromanipChargeSync.@Nullable Quote lastQuote;
+
+            private ChargeContext(ServerPlayer player, boolean downgrade) {
                 super(player, Skills.LAMINAR_CUTTER.get());
+                this.downgrade = downgrade;
+                onChargeUpdate(chargeTier());
+            }
+
+            @Override
+            protected boolean releaseTierAcknowledgedAutomatically() {
+                return false;
             }
 
             @Override
             protected void onReleased(AeromanipChargeTier tier, long chargeTicks) {
-                tryCast(player, player.getEyePosition(), player.getLookAngle(),
-                        -1.0f, 1.0f, -1.0f, tier, null);
+                var quote = quote(tier);
+                var selected = quote.castTier() < 0 ? tier : AeromanipChargeTier.values()[quote.castTier()];
+                if (tryCast(player, player.getEyePosition(), player.getLookAngle(),
+                        -1.0f, 1.0f, -1.0f, selected, null)) acknowledgeRelease(selected);
+            }
+
+            @Override
+            protected void onChargeUpdate(AeromanipChargeTier tier) {
+                var quote = quote(tier);
+                if (quote.equals(lastQuote)) return;
+                lastQuote = quote;
+                sendQuote(tier, quote);
+            }
+
+            private AeromanipChargeSync.Quote quote(AeromanipChargeTier reached) {
+                var skill = Skills.LAMINAR_CUTTER.get();
+                var system = AbilitySystemServer.getSystem(player);
+                var uuid = player.getUUID();
+                var air = system.getAeromanipResourceManager();
+                var own = air.getIntrinsicAmount(player);
+                var availableAir = air.getCurrent(player);
+                var availableCp = system.getPlayerAvailableCP(uuid);
+                var tiers = AeromanipChargeTier.values();
+                var selected = -1;
+                for (var index = reached.ordinal(); index >= (downgrade ? 0 : reached.ordinal()); index--) {
+                    if (availableCp + 1.0e-4f >= estimatedCp(skill, system, tiers[index])
+                            && availableAir + 1.0e-4f >= OutputControl.adjustResourceCost(
+                            system, uuid, skill, baseAirCost(tiers[index]))) {
+                        selected = index;
+                        break;
+                    }
+                }
+                var next = reached == AeromanipChargeTier.FULL ? null : tiers[reached.ordinal() + 1];
+                return new AeromanipChargeSync.Quote(selected, own, Math.max(0.0f, availableAir - own),
+                        next == null ? -1.0f : estimatedCp(skill, system, next),
+                        next == null ? -1.0f : OutputControl.adjustResourceCost(system, uuid, skill, baseAirCost(next)));
+            }
+
+            private float estimatedCp(Skill skill, AbilitySystemServer system, AeromanipChargeTier tier) {
+                var uuid = player.getUUID();
+                var base = skill.adjustProficiencyCost(player, SkillProficiencyProfile.CostKind.CAST, baseCpCost(tier))
+                        * SkillTuning.costMultiplier(player, skill);
+                return Math.max(0.0f, OutputControl.adjustCpCost(system, uuid, skill, base)
+                        * system.getPlayerCalculationIntensity(uuid));
             }
 
             @Override
@@ -343,16 +434,8 @@ public final class LaminarCutter extends Skill {
             }
             var skill = Skills.LAMINAR_CUTTER.get();
             var normalizedDirection = direction.normalize();
-            var tierCp = switch (tier) {
-                case INSTANT -> 20.0f;
-                case HALF -> 35.0f;
-                case FULL -> 50.0f;
-            };
-            var tierAir = switch (tier) {
-                case INSTANT -> 10.0f;
-                case HALF -> 18.0f;
-                case FULL -> 28.0f;
-            };
+            var tierCp = baseCpCost(tier);
+            var tierAir = baseAirCost(tier);
             return skill.executeActiveWithResource(player, context -> (baseCost < 0.0f
                             ? tierCp : baseCost),
                     _ -> tierAir * airCostMultiplier,
@@ -523,7 +606,7 @@ public final class LaminarCutter extends Skill {
                 }
                 if (Math.abs(relative.dot(bladeRight)) > halfWidth + targetWidth * 0.5
                         || Math.abs(relative.dot(bladeNormal))
-                        > BLADE_HALF_THICKNESS + targetBounds.getYsize() * 0.5) {
+                        > ENTITY_BLADE_HALF_THICKNESS + targetBounds.getYsize() * 0.5) {
                     return Double.POSITIVE_INFINITY;
                 }
                 return Math.max(0.0, forward);
@@ -607,10 +690,12 @@ public final class LaminarCutter extends Skill {
 
     @PacketTarget(ThreadType.SERVER)
     public static final class StartPacket extends Packet<ServerGamePacketListenerImpl, StartPacket> {
-        public static final StartPacket INSTANCE = new StartPacket();
-        public static final StreamCodec<ByteBuf, StartPacket> CODEC = StreamCodec.unit(INSTANCE);
+        public static final StreamCodec<ByteBuf, StartPacket> CODEC =
+                ByteBufCodecs.BOOL.map(StartPacket::new, packet -> packet.downgrade);
+        private final boolean downgrade;
 
-        private StartPacket() {
+        private StartPacket(boolean downgrade) {
+            this.downgrade = downgrade;
         }
 
         @Override

@@ -229,9 +229,24 @@ public final class VortexPull extends Skill {
             }
         }
 
+        /** Uses the regular instantaneous vortex at a reachable, explicitly selected point. */
+        public static boolean pullAt(ServerPlayer player, Vec3 center, float cpMultiplier) {
+            var eye = player.getEyePosition();
+            if (!Double.isFinite(eye.distanceToSqr(center)) || eye.distanceToSqr(center) > TARGET_RANGE * TARGET_RANGE
+                    || !Float.isFinite(cpMultiplier) || cpMultiplier <= 0.0f) return false;
+            var hit = WorldBlockTargets.clip(player, eye, center, ClipContext.Block.COLLIDER);
+            if (hit.hit() && hit.position().distanceToSqr(center) > 1.0e-6) return false;
+            var skill = Skills.VORTEX_PULL.get();
+            return skill.executeActiveWithResource(player, _ -> 24.0f * cpMultiplier, _ -> 24.0f,
+                    (_, _) -> cast(player, skill, AeromanipChargeTier.INSTANT, center));
+        }
+
         private static void cast(ServerPlayer player, VortexPull skill, AeromanipChargeTier tier) {
-            if (!(player.level() instanceof ServerLevel level)) return;
-            var center = targetCenter(player, level);
+            cast(player, skill, tier, targetCenter(player));
+        }
+
+        private static void cast(ServerPlayer player, VortexPull skill, AeromanipChargeTier tier, Vec3 center) {
+            var level = player.level();
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var radius = baseRadius(tier)
                     * (milestone >= 2 ? 1.2 : 1.0)
@@ -257,7 +272,7 @@ public final class VortexPull extends Skill {
                     (owner, activeField, age) -> capture.release(owner));
         }
 
-        private static Vec3 targetCenter(ServerPlayer player, ServerLevel level) {
+        private static Vec3 targetCenter(ServerPlayer player) {
             var eye = player.getEyePosition();
             var look = player.getLookAngle().normalize();
             var end = eye.add(look.scale(TARGET_RANGE));

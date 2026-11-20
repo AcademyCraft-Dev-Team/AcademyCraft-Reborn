@@ -12,7 +12,11 @@ import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeTier;
 import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeSync;
 import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeProgress;
 import org.academy.api.common.ability.AirMobility;
+import org.academy.internal.common.ability.aeromanip.skills.lv3.LaminarCutter;
 import org.misaka.MisakaNetworkClient;
+
+import java.util.List;
+import java.util.Locale;
 
 /** Local progress with server-confirmed release tiers, correlated to the current gesture. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
@@ -22,6 +26,7 @@ public final class AeromanipChargeHud {
     private static long gesture;
     private static final AeromanipChargeProgress PROGRESS = new AeromanipChargeProgress();
     private static Skill lastSkill;
+    private static AeromanipChargeSync.Quote quote;
 
     private AeromanipChargeHud() {
     }
@@ -31,6 +36,7 @@ public final class AeromanipChargeHud {
         if (player == null || skill == null) return;
         activeSkill = skill;
         lastSkill = skill;
+        quote = null;
         PROGRESS.begin(++gesture);
         MisakaNetworkClient.send(new AeromanipChargeSync.Request(skill.getKeyString(), gesture));
         startTick = player.tickCount;
@@ -56,18 +62,18 @@ public final class AeromanipChargeHud {
 
     private static void show(int currentTick) {
         var player = Minecraft.getInstance().player;
-        if (player == null || activeSkill == null) return;
+        if (player == null || activeSkill == null || activeSkill instanceof LaminarCutter) return;
         var tier = PROGRESS.tier();
         var label = Component.translatable(tierTranslationKey(tier));
         player.sendOverlayMessage(Component.translatable(
                 "hud.academy.aeromanip_charge",
                 activeSkill.getTranslatedName(),
-                PROGRESS.awaitingConfirmation(Math.max(0, currentTick - startTick))
+                PROGRESS.awaitingConfirmation(Math.max(0, currentTick - startTick), activeSkill instanceof LaminarCutter)
                         ? Component.translatable("hud.academy.aeromanip_charge.confirming", label) : label
         ));
     }
 
-    public static void confirm(long serverGesture, int tier, boolean released) {
+    public static void confirm(long serverGesture, int tier, boolean released, AeromanipChargeSync.Quote update) {
         if (!PROGRESS.matches(serverGesture)) return;
         if (tier == -1) {
             clear();
@@ -76,11 +82,30 @@ public final class AeromanipChargeHud {
             return;
         }
         if (!PROGRESS.accept(serverGesture, tier)) return;
+        if (update != null) quote = update;
         var player = Minecraft.getInstance().player;
         if (released && player != null && lastSkill != null) {
             player.sendOverlayMessage(Component.translatable("message.academy.aeromanip.released",
                     lastSkill.getTranslatedName(), Component.translatable(tierTranslationKey(AeromanipChargeTier.values()[tier]))));
         }
+    }
+
+    public static List<String> laminarStatus() {
+        if (!(activeSkill instanceof LaminarCutter)) return List.of();
+        if (quote == null) return List.of(Component.translatable("hud.academy.laminar_status.waiting").getString());
+        var cast = quote.castTier() < 0
+                ? Component.translatable("hud.academy.laminar_status.unavailable")
+                : Component.translatable(tierTranslationKey(AeromanipChargeTier.values()[quote.castTier()]));
+        var stage = Component.translatable("hud.academy.laminar_status.release", cast).getString();
+        var air = Component.translatable("hud.academy.laminar_status.air",
+                format(quote.ownAir()), format(quote.reserveAir())).getString();
+        if (quote.nextCp() < 0) return List.of(stage, air);
+        return List.of(stage, air, Component.translatable("hud.academy.laminar_status.next_cost",
+                format(quote.nextCp()), format(quote.nextAir())).getString());
+    }
+
+    private static String format(float amount) {
+        return String.format(Locale.ROOT, "%.1f", amount);
     }
 
     private static String tierTranslationKey(AeromanipChargeTier tier) {
@@ -93,7 +118,9 @@ public final class AeromanipChargeHud {
 
     private static void clear() {
         var player = Minecraft.getInstance().player;
+        var usedActionBar = activeSkill != null && !(activeSkill instanceof LaminarCutter);
         activeSkill = null;
-        if (player != null) player.sendOverlayMessage(Component.empty());
+        quote = null;
+        if (player != null && usedActionBar) player.sendOverlayMessage(Component.empty());
     }
 }

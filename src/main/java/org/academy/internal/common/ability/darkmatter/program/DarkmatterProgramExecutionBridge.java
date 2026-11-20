@@ -146,6 +146,12 @@ public final class DarkmatterProgramExecutionBridge {
                             direction(inputs, "direction"), configuration.power()));
                     return ProgramNodeStep.next("flow");
                 });
+        put(result, DarkmatterProgramNodeIds.DARKMATTER_INTERFERENCE,
+                (ProgramVmContext context, Integer seconds, ProgramInputView inputs) -> {
+                    var ticks = seconds * 20;
+                    stage(context, runtime(context).darkmatterInterference(direction(inputs, "direction"), ticks));
+                    return ProgramNodeStep.yield("flow", ticks);
+                });
         put(result, DarkmatterProgramNodeIds.CREATE_BEETLE,
                 (ProgramVmContext context,
                  DarkmatterProgramNodeCatalog.PowerConfiguration configuration,

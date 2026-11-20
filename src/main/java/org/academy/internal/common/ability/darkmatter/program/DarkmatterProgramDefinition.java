@@ -40,6 +40,8 @@ public final class DarkmatterProgramDefinition {
                     || id.equals(DarkmatterProgramNodeIds.DARKMATTER_CUT)
                     || id.equals(DarkmatterProgramNodeIds.CREATE_BEETLE)) {
                 configuration.addProperty("power", 1.0f);
+            } else if (id.equals(DarkmatterProgramNodeIds.DARKMATTER_INTERFERENCE)) {
+                configuration.addProperty("duration_seconds", 2);
             } else if (id.equals(DarkmatterProgramNodeIds.DISASSEMBLY_FIELD)) {
                 configuration.addProperty("power", 1.0f);
                 configuration.addProperty("maximum_targets", 4);

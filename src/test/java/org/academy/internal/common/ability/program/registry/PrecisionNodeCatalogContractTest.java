@@ -45,6 +45,9 @@ class PrecisionNodeCatalogContractTest {
     // New runtime contracts are checked separately; this test continues to freeze all original 342 IDs.
     // Unknown additions still fail the exact-set checks below.
     private static final Set<net.minecraft.resources.Identifier> DECLARED_ADDITIONS = Set.of(
+            org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds.VORTEX_PULL,
+            org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds.ADIABATIC_COMPRESSION,
+            org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds.DARKMATTER_INTERFERENCE,
             CommonProgramNodeIds.SAMPLE_VALUE,
             org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.ENTITY_TRANSFER,
             org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.SPATIAL_ADDRESS,

@@ -12,6 +12,8 @@ public final class AeromanipProgramNodeIds {
     public static final Identifier AIRFLOW_PUSH = id("action/airflow_push");
     public static final Identifier CONVERGING_AIRFLOW = id("action/converging_airflow");
     public static final Identifier LAMINAR_CUT = id("action/laminar_cut");
+    public static final Identifier VORTEX_PULL = id("action/vortex_pull");
+    public static final Identifier ADIABATIC_COMPRESSION = id("action/adiabatic_compression");
     public static final Identifier PLACE_TEMPORARY_JET_NOZZLE =
             id("action/place_temporary_jet_nozzle");
     public static final Identifier FIRE_JETS = id("action/fire_jets");

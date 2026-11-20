@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.darkmatter.program;
 
+import org.academy.internal.common.ability.SkillNames;
+
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -42,6 +44,10 @@ public final class DarkmatterProgramNodeCatalog implements ProgramNodeLookup {
                 disassembleEntitySchema(), DarkmatterProgramCapabilities.DISASSEMBLE_ENTITY));
         put(result, DarkmatterProgramNodeIds.DARKMATTER_CUT, powerType(
                 darkmatterCutSchema(), DarkmatterProgramCapabilities.DARKMATTER_CUT));
+        put(result, DarkmatterProgramNodeIds.DARKMATTER_INTERFERENCE, new FixedNodeType<>(
+                Codec.intRange(1, 3).optionalFieldOf("duration_seconds", 2).codec(),
+                darkmatterCutSchema(), ProgramNodeRole.ACTION, ProgramNodePurity.ACTION,
+                capabilityScope(AcademyCraft.academy(SkillNames.DARKMATTER_RADIATION))));
         put(result, DarkmatterProgramNodeIds.CREATE_BEETLE, powerType(
                 createBeetleSchema(), DarkmatterProgramCapabilities.CREATE_BEETLE));
         put(result, DarkmatterProgramNodeIds.DISASSEMBLY_FIELD, fieldType());

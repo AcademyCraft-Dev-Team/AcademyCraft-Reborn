@@ -36,7 +36,7 @@ class DarkmatterCutTest {
 
     @Test
     void sixWingsAreaBonusStacksWithCutMilestone() {
-        assertEquals(7.27375, DarkmatterCut.Server.effectiveRadius(
+        assertEquals(9.91875, DarkmatterCut.Server.effectiveRadius(
                 0.5f, 2, true, 2), 0.0001);
     }
 
@@ -50,11 +50,11 @@ class DarkmatterCutTest {
 
     @Test
     void alphaAndBetaProduceDistinctCombatNumbers() {
-        assertEquals(8.0f, DarkmatterCut.Server.directDamage(1.0f, 0.0f), 0.0001f);
-        assertEquals(12.0f, DarkmatterCut.Server.directDamage(3.0f, 0.0f), 0.0001f);
-        assertEquals(16.0f, DarkmatterCut.Server.directDamage(5.0f, 0.0f), 0.0001f);
-        assertEquals(4.56f, DarkmatterCut.Server.directDamage(0.0f, 3.0f), 0.0001f);
-        assertEquals(3.6f, DarkmatterCut.Server.directDamage(0.0f, 5.0f), 0.0001f);
+        assertEquals(10.0f, DarkmatterCut.Server.directDamage(1.0f, 0.0f), 0.0001f);
+        assertEquals(14.0f, DarkmatterCut.Server.directDamage(3.0f, 0.0f), 0.0001f);
+        assertEquals(18.0f, DarkmatterCut.Server.directDamage(5.0f, 0.0f), 0.0001f);
+        assertEquals(6.08f, DarkmatterCut.Server.directDamage(0.0f, 3.0f), 0.0001f);
+        assertEquals(4.8f, DarkmatterCut.Server.directDamage(0.0f, 5.0f), 0.0001f);
         assertEquals(0.56, DarkmatterCut.Server.knockback(3.0f), 0.0001);
         assertEquals(0.3f, DarkmatterCut.Server.penetration(3.0f), 0.0001f);
         assertEquals(2.7f, DarkmatterCut.Server.matterCost(3.0f, 1), 0.0001f);

@@ -15,6 +15,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.darkmatter.resource.DarkmatterPhase;
 import org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterDisassemble;
 import org.academy.internal.common.ability.darkmatter.skills.lv2.DarkmatterCut;
+import org.academy.internal.common.ability.darkmatter.skills.lv3.DarkmatterRadiation;
 import org.academy.internal.common.ability.darkmatter.skills.lv4.DarkmatterCreation;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
 import org.academy.internal.common.ability.program.registry.AbilityProgramSpatialRanges;
@@ -112,6 +113,17 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
                 }
                 return ProgramActionTransaction.Undo.NONE;
             }
+        };
+    }
+
+    @Override
+    public ProgramActionTransaction.ProgramAction darkmatterInterference(ProgramDirection direction, int ticks) {
+        return () -> {
+            requireCasterReady(Skills.DARKMATTER_RADIATION.get());
+            var close = DarkmatterRadiation.Server.startDirected(player,
+                    new Vec3(direction.x(), direction.y(), direction.z()), ticks);
+            if (close == null) throw new IllegalStateException("Darkmatter interference was rejected");
+            return close::run;
         };
     }
 

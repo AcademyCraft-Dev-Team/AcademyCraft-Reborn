@@ -5,6 +5,7 @@ import org.academy.internal.common.ability.darkmatter.targeting.DarkmatterTarget
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.LawDetonationDamageSource;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.internal.common.ability.Skills;
@@ -50,11 +51,19 @@ public final class DarkmatterLawMark {
     public static boolean damageDetonation(LivingEntity target,
                                            SkillDamageSource source,
                                            float amount) {
+        return damageDetonation(target, source, amount, 0.0f);
+    }
+
+    public static boolean damageDetonation(LivingEntity target,
+                                           SkillDamageSource source,
+                                           float amount,
+                                           float maximumHealthPart) {
         if (!DarkmatterTargeting.isDarkmatterDamage(source) || DarkmatterTargeting.isNetworkMember(target)) return false;
         if (source.getEntity() instanceof ServerPlayer owner && !DarkmatterTargeting.isAttackableBy(owner, target)) return false;
         if (DarkmatterTargeting.areAllied(source.getEntity(), target)) return false;
-        return SkillDamageUtil.applyVerifiedTrueHealth(
-                target, new LawDetonationDamageSource(source), amount);
+        var detonation = new LawDetonationDamageSource(source);
+        return DamageComposition.withMaximumHealthPart(target, detonation, maximumHealthPart,
+                () -> SkillDamageUtil.applyVerifiedTrueHealth(target, detonation, amount));
     }
 
     public static boolean isMarkedBy(ServerPlayer owner, LivingEntity target) {

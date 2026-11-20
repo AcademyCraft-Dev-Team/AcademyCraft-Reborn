@@ -741,6 +741,10 @@ public final class DarkmatterResourceGameTests {
                 helper.assertTrue(DarkmatterRadiation.Server.beginChannel(player),
                         "Server rejected interference channel start");
                 DarkmatterRadiation.Server.tick(player);
+                assertClose(helper, 170.5f, manager.getView(player).totalMatter(),
+                        "The first interference payment is 1.5 MP");
+                helper.assertTrue(DarkmatterRadiation.Server.startDirected(player, new Vec3(1, 0, 0), 20) == null,
+                        "Precision interference cannot start over an active manual channel");
                 helper.assertTrue(DarkmatterRadiation.Server.isChanneling(player),
                         "Interference channel ended after its first paid tick");
                 helper.assertTrue(alphaTarget.getHealth() < alphaTarget.getMaxHealth(),
@@ -790,13 +794,16 @@ public final class DarkmatterResourceGameTests {
                                             && betaTarget.hasEffect(
                                             MobEffects.WEAKNESS),
                                     "Beta interference did not apply glowing and weakness");
-                            var remaining = manager.getView(player).totalMatter();
-                            helper.assertTrue(remaining >= 168.9f && remaining <= 170.1f,
-                                    "Interference maintenance did not charge 2 MP/second: "
-                                            + remaining);
                             DarkmatterRadiation.Server.endChannel(player);
                             helper.assertTrue(!DarkmatterRadiation.Server.isChanneling(player),
                                     "Interference remained active after release");
+                            var scripted = DarkmatterRadiation.Server.startDirected(player, new Vec3(1, 0, 0), 20);
+                            helper.assertTrue(scripted != null, "Expected precision interference to start");
+                            helper.assertTrue(!DarkmatterRadiation.Server.beginChannel(player),
+                                    "Manual interference cannot renew a precision channel");
+                            scripted.run();
+                            helper.assertTrue(!DarkmatterRadiation.Server.isChanneling(player),
+                                    "Cancelling a precision action must end its channel");
                             removePlayer(helper, player);
                         }).thenSucceed();
             }

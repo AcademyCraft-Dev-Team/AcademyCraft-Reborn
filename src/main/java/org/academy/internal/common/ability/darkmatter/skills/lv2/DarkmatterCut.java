@@ -59,7 +59,7 @@ import java.util.List;
 import java.util.UUID;
 
 public final class DarkmatterCut extends Skill {
-    static final double RADIUS = 5.0;
+    static final double RADIUS = 7.0;
     static final double SIX_WINGS_RADIUS = 24.0;
     static final double MIN_DOT = 0.5;
     static final float BASE_DAMAGE = 12.0f;
@@ -362,7 +362,7 @@ public final class DarkmatterCut extends Skill {
         }
 
         static float directDamage(float alpha, float beta) {
-            return (6.0f + 2.0f * Math.max(0.0f, alpha))
+            return (8.0f + 2.0f * Math.max(0.0f, alpha))
                     * Math.max(0.6f, 1.0f - 0.08f * Math.max(0.0f, beta));
         }
 

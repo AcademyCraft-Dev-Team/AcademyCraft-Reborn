@@ -59,8 +59,11 @@ class ProgramSamplingNodeContractTest {
         allExpected.add(org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.WING_SWEEP.toString());
         allExpected.add(org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.WING_DASH.toString());
         allExpected.add(org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.GUARD_ENTITY.toString());
+        allExpected.add(org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds.VORTEX_PULL.toString());
+        allExpected.add(org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds.ADIABATIC_COMPRESSION.toString());
+        allExpected.add(org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds.DARKMATTER_INTERFERENCE.toString());
         assertEquals(allExpected, actual, "Every new ID requires its own explicit contract");
-        assertEquals(351, actual.size());
+        assertEquals(354, actual.size());
     }
 
     @Test

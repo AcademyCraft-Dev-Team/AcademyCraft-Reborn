@@ -25,6 +25,10 @@ public final class AeromanipChargeProgress {
     }
 
     public boolean awaitingConfirmation(long predictedTicks) {
-        return confirmedTier < AeromanipChargeTier.fromTicks(predictedTicks).ordinal();
+        return awaitingConfirmation(predictedTicks, false);
+    }
+
+    public boolean awaitingConfirmation(long predictedTicks, boolean laminarCut) {
+        return confirmedTier < AeromanipChargeTier.fromTicks(predictedTicks, laminarCut).ordinal();
     }
 }

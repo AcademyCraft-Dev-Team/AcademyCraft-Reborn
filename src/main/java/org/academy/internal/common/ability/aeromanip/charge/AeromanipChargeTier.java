@@ -10,9 +10,20 @@ public enum AeromanipChargeTier {
     public static final int FULL_CHARGE_TICKS = 24;
 
     public static AeromanipChargeTier fromTicks(long chargeTicks) {
-        var ticks = Math.max(0L, chargeTicks);
-        if (ticks >= FULL_CHARGE_TICKS) return FULL;
-        if (ticks >= HALF_CHARGE_TICKS) return HALF;
+        return fromTicks(chargeTicks, false);
+    }
+
+    public static AeromanipChargeTier fromTicks(long chargeTicks, boolean laminarCut) {
+        if (chargeTicks >= FULL.minimumTicks(laminarCut)) return FULL;
+        if (chargeTicks >= HALF.minimumTicks(laminarCut)) return HALF;
         return INSTANT;
+    }
+
+    public int minimumTicks(boolean laminarCut) {
+        return switch (this) {
+            case INSTANT -> 0;
+            case HALF -> laminarCut ? 6 : HALF_CHARGE_TICKS;
+            case FULL -> laminarCut ? 16 : FULL_CHARGE_TICKS;
+        };
     }
 }

@@ -54,7 +54,16 @@ class DarkmatterRadiationTest {
         assertEquals(2, DarkmatterRadiation.Server.alphaFeatherCount(3));
         assertEquals(3, DarkmatterRadiation.Server.alphaFeatherCount(5));
         assertEquals(1.8f, DarkmatterRadiation.Server.alphaFeatherDamage(3), 0.0001f);
-        assertEquals(2.0f, DarkmatterRadiation.Server.maintenanceCost(0), 0.0001f);
-        assertEquals(1.8f, DarkmatterRadiation.Server.maintenanceCost(1), 0.0001f);
+        assertEquals(1.5f, DarkmatterRadiation.Server.maintenanceCost(0), 0.0001f);
+        assertEquals(1.35f, DarkmatterRadiation.Server.maintenanceCost(1), 0.0001f);
+    }
+
+    @Test
+    void exposureResumesWithinGraceAndDropsProgressAfterExpiry() {
+        var initial = DarkmatterRadiation.Server.Exposure.contact(null, 100, 5);
+        assertEquals(10, DarkmatterRadiation.Server.Exposure.contact(initial, 110, 5).ticks());
+        assertEquals(5, DarkmatterRadiation.Server.Exposure.contact(initial, 111, 5).ticks());
+        assertEquals(0.75f, DarkmatterRadiation.Server.exposureHealthBonus(100, 0.5f), 0.0001f);
+        assertEquals(15.0f, DarkmatterRadiation.Server.exposureHealthBonus(2000, 1.0f));
     }
 }

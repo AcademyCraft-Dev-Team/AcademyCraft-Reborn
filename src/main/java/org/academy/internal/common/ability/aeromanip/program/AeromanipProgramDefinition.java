@@ -47,6 +47,8 @@ public final class AeromanipProgramDefinition {
                 configuration.addProperty("charge_tier", "instant");
                 configuration.addProperty("charge_acceleration", "standard");
                 configuration.addProperty("plane_mode", "disabled");
+            } else if (id.equals(AeromanipProgramNodeIds.ADIABATIC_COMPRESSION)) {
+                configuration.addProperty("duration_seconds", 2);
             } else if (id.equals(AeromanipProgramNodeIds.PLACE_TEMPORARY_JET_NOZZLE)) {
                 configuration.addProperty("target_type", "entity");
             } else if (id.equals(AeromanipProgramNodeIds.FIRE_JETS)) {

@@ -31,6 +31,8 @@ import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.ability.aeromanip.movement.HighSpeedJetStructureService;
 import org.academy.internal.common.ability.aeromanip.skills.lv3.LaminarCutter;
 import org.academy.internal.common.ability.aeromanip.skills.lv4.HighSpeedJet;
+import org.academy.internal.common.ability.aeromanip.skills.lv4.VortexPull;
+import org.academy.internal.common.ability.aeromanip.skills.lv5.AdiabaticCompression;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
 import org.academy.internal.common.ability.program.ProgramStructureCaptureMonitor;
 import org.academy.internal.common.ability.program.StructureProgramActions;
@@ -157,6 +159,27 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
                 spawnPushEffect(target);
                 return () -> restoreVelocity(target, previous);
             }
+        };
+    }
+
+    @Override
+    public ProgramActionTransaction.ProgramAction vortexPull(ProgramWorldPosition position) {
+        return () -> {
+            requireCasterReady(Skills.VORTEX_PULL.get());
+            if (!VortexPull.Server.pullAt(player, targets.requireLocalPosition(position), costMultiplier)) {
+                throw new IllegalStateException("Vortex pull was rejected");
+            }
+            return ProgramActionTransaction.Undo.NONE;
+        };
+    }
+
+    @Override
+    public ProgramActionTransaction.ProgramAction adiabaticCompression(ProgramWorldPosition position, int ticks) {
+        return () -> {
+            requireCasterReady(Skills.ADIABATIC_COMPRESSION.get());
+            var close = AdiabaticCompression.Server.startAt(player, targets.requireLocalPosition(position), ticks);
+            if (close == null) throw new IllegalStateException("Adiabatic compression was rejected");
+            return close::run;
         };
     }
 

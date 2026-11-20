@@ -1,0 +1,14 @@
+allprojects {
+    afterEvaluate {
+        def directory = rootProject.file('run/combat-balance-client').canonicalFile
+        if (!new File(directory, 'saves/Combat Balance Smoke/level.dat').isFile()) {
+            throw new GradleException('Prepare an isolated Combat Balance Smoke save first')
+        }
+        neoForge.runs.named('clientDev') {
+            gameDirectory.set(directory)
+            systemProperty 'academy.combatBalanceSmoke', 'true'
+            programArguments.addAll('--width', '1280', '--height', '720',
+                    '--quickPlaySingleplayer', 'Combat Balance Smoke')
+        }
+    }
+}

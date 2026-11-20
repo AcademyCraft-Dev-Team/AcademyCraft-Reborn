@@ -166,6 +166,16 @@ public final class AeromanipProgramExecutionBridge {
                             ? ProgramNodeStep.next("flow")
                             : ProgramNodeStep.yield("flow", delay);
                 });
+        put(result, AeromanipProgramNodeIds.VORTEX_PULL, (context, _, inputs) -> {
+            stage(context, runtime(context).vortexPull(worldPosition(inputs, "position")));
+            return ProgramNodeStep.next("flow");
+        });
+        put(result, AeromanipProgramNodeIds.ADIABATIC_COMPRESSION,
+                (ProgramVmContext context, Integer seconds, ProgramInputView inputs) -> {
+                    var ticks = seconds * 20;
+                    stage(context, runtime(context).adiabaticCompression(worldPosition(inputs, "position"), ticks));
+                    return ProgramNodeStep.yield("flow", ticks);
+                });
         put(result, AeromanipProgramNodeIds.PLACE_TEMPORARY_JET_NOZZLE,
                 (ProgramVmContext context,
                  AeromanipProgramNodeCatalog.TemporaryNozzleConfiguration configuration,
@@ -453,11 +463,7 @@ public final class AeromanipProgramExecutionBridge {
             AeromanipProgramNodeCatalog.ChargeTier tier,
             AeromanipProgramNodeCatalog.ChargeAcceleration acceleration
     ) {
-        var baseTicks = switch (tier) {
-            case INSTANT -> 0;
-            case HALF -> AeromanipChargeTier.HALF_CHARGE_TICKS;
-            case FULL -> AeromanipChargeTier.FULL_CHARGE_TICKS;
-        };
+        var baseTicks = chargeTier(tier).minimumTicks(true);
         return switch (acceleration) {
             case STANDARD -> baseTicks;
             case ACCELERATED -> (baseTicks + 1L) / 2L;

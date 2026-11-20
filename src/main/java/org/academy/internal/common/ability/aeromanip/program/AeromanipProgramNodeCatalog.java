@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.aeromanip.program;
 
+import org.academy.internal.common.ability.SkillNames;
+
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
@@ -47,6 +49,12 @@ public final class AeromanipProgramNodeCatalog implements ProgramNodeLookup {
                 ProgramNodeRole.ACTION,
                 ProgramNodePurity.ACTION,
                 capabilityScope(AeromanipProgramCapabilities.LAMINAR_CUT)));
+        put(result, AeromanipProgramNodeIds.VORTEX_PULL, unitType(
+                pointActionSchema(), ProgramNodeRole.ACTION, ProgramNodePurity.ACTION,
+                capabilityScope(AcademyCraft.academy(SkillNames.VORTEX_PULL))));
+        put(result, AeromanipProgramNodeIds.ADIABATIC_COMPRESSION, fixedType(
+                Codec.intRange(1, 3).optionalFieldOf("duration_seconds", 2).codec(),
+                pointActionSchema(), AcademyCraft.academy(SkillNames.ADIABATIC_COMPRESSION)));
         put(result, AeromanipProgramNodeIds.PLACE_TEMPORARY_JET_NOZZLE, dynamicType(
                 TemporaryNozzleConfiguration.CODEC,
                 configuration -> temporaryNozzleSchema(configuration.targetType()),
@@ -123,6 +131,13 @@ public final class AeromanipProgramNodeCatalog implements ProgramNodeLookup {
                 List.of(ProgramPortDefinition.output(
                         "entity", ProgramValueTypes.ENTITY_REFERENCE))
         );
+    }
+
+    private static ProgramNodeSchema pointActionSchema() {
+        return new ProgramNodeSchema(
+                List.of(ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
+                        ProgramPortDefinition.requiredInput("position", ProgramValueTypes.WORLD_POSITION)),
+                List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)));
     }
 
     private static ProgramNodeSchema airflowPushSchema() {

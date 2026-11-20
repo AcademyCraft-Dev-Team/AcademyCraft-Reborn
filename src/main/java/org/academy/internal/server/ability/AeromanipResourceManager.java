@@ -65,6 +65,10 @@ public final class AeromanipResourceManager implements AbilitySubsystem {
     }
 
     public float getCurrent(ServerPlayer player) {
+        return getIntrinsicAmount(player);
+    }
+
+    public float getIntrinsicAmount(ServerPlayer player) {
         var data = playerDataManager.getData(player.getUUID());
         return data == null ? 0.0f : data.getCpData().getCurrMP();
     }

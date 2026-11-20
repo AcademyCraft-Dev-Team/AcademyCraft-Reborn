@@ -8,6 +8,7 @@ import com.mojang.blaze3d.textures.GpuSampler
 import com.mojang.blaze3d.textures.GpuTextureView
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.Minecraft
+import net.minecraft.network.chat.Component
 import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.neoforge.common.NeoForge
 import org.academy.AcademyCraftClient
@@ -32,7 +33,10 @@ import org.academy.api.client.vanilla.ResizeDisplayEvent
 import org.academy.api.common.ability.AbilityCategory
 import org.academy.api.common.util.L10n
 import org.academy.internal.client.hud.HudLayout
+import org.academy.internal.client.ability.aeromanip.AeromanipChargeHud
 import org.academy.internal.common.ability.AbilityCategories
+import org.academy.internal.common.ability.darkmatter.skills.lv2.DarkmatterPhaseTuning
+import org.academy.internal.common.ability.darkmatter.skills.lv3.DarkmatterRadiation
 import org.joml.Vector3f
 import kotlin.math.roundToInt
 
@@ -63,10 +67,6 @@ private const val MP_LABEL_HEIGHT = 8f
 private const val MP_LABEL_MARGIN_RIGHT = 156f
 private const val MP_LABEL_MARGIN_BOTTOM = 1f
 
-private const val DARKMATTER_LABEL_WIDTH = 92f
-private const val DARKMATTER_LABEL_HEIGHT = 8f
-private const val DARKMATTER_LABEL_OFFSET_Y = 18f
-
 internal fun shouldShowAbilityResource(category: AbilityCategory, maximum: Float): Boolean {
     return category.resourceSpec.isPresent && maximum.isFinite() && maximum > 0f
 }
@@ -92,19 +92,21 @@ private fun autoLerpColor(progress: Float): Color {
 class AbilityInfoHud private constructor() {
     private val context = Context()
     private val uiContext = UiContext()
+    private val combatUiContext = UiContext()
     private var activeSelectedSkill: SkillInfo? = null
 
     val root: WidgetContainer
         get() = context.get()
 
     fun perform(mouseX: Double, mouseY: Double, deltaPartialTick: Float) {
+        combatUiContext.perform(context.combatRoot, mouseX, mouseY, deltaPartialTick)
         if (context.get().alpha == 0f) return
         uiContext.perform(context.get(), mouseX, mouseY, deltaPartialTick)
     }
 
     fun render(target: RenderTarget) {
-        if (context.get().alpha == 0f) return
-        uiContext.upload(target, false)
+        if (context.get().alpha != 0f) uiContext.upload(target, false)
+        combatUiContext.upload(target, false)
     }
 
     fun toggleActive() {
@@ -281,10 +283,12 @@ class AbilityInfoHud private constructor() {
         private lateinit var cp: FrameLayoutWidget
         lateinit var skillWheel: SkillWheelWidget
         private val root: FrameLayoutWidget = standaloneFrame { alpha = 0f }
+        val combatRoot: FrameLayoutWidget = standaloneFrame {}
 
         init {
             buildContent()
             root.dispatchAttached()
+            combatRoot.dispatchAttached()
         }
 
         override fun get(): WidgetContainer {
@@ -293,8 +297,10 @@ class AbilityInfoHud private constructor() {
 
         fun rebuildLayout() {
             root.clearChildren()
+            combatRoot.clearChildren()
             buildContent()
             root.requestLayout()
+            combatRoot.requestLayout()
         }
 
         private fun buildContent() {
@@ -361,32 +367,22 @@ class AbilityInfoHud private constructor() {
                 }
             }
 
-            root.text("") {
-                setFrameUpdate {
-                    val isDarkmatter = AbilitySystemClient.getCategory() == AbilityCategories.DARKMATTER.get()
-                    visibility = if (isDarkmatter) {
-                        Widget.Visibility.VISIBLE
-                    } else {
-                        Widget.Visibility.GONE
+            addCombatStatus(HudLayout.Region.AEROMANIP_CHARGE, AeromanipChargeHud::laminarStatus)
+            addCombatStatus(HudLayout.Region.DARKMATTER_COMBAT) {
+                if (AbilitySystemClient.getCategory() != AbilityCategories.DARKMATTER.get()) return@addCombatStatus emptyList()
+                val alpha = (AbilitySystemClient.getDarkmatterAlpha() * 100f).roundToInt()
+                val target = DarkmatterPhaseTuning.Client.activePresetTarget()
+                val exposure = DarkmatterRadiation.Client.aimedExposure()
+                val channeling = DarkmatterRadiation.Client.channelActive()
+                if (!AbilitySystemClient.isActiveHUD() && target < 0 && !channeling) return@addCombatStatus emptyList()
+                buildList {
+                    add("α $alpha%   β ${100 - alpha}%")
+                    if (target >= 0) {
+                        add(Component.translatable("hud.academy.darkmatter_status.preset", target, 100 - target).string)
                     }
-                    text = if (isDarkmatter) {
-                        val alphaValue = (AbilitySystemClient.getDarkmatterAlpha() * 100f).roundToInt()
-                        val betaValue = (AbilitySystemClient.getDarkmatterBeta() * 100f).roundToInt()
-                        "α$alphaValue%  β$betaValue%"
-                    } else {
-                        ""
-                    }
-                    true
+                    if (exposure >= 0) add(Component.translatable("hud.academy.darkmatter_status.exposure", exposure).string)
+                    else if (channeling) add(Component.translatable("hud.academy.darkmatter_status.channeling").string)
                 }
-
-                textSize = 7f
-                rgb(0.84f, 0.80f, 1.0f)
-                layoutParams = FrameLayoutWidget.LayoutParams().apply {
-                    size(DARKMATTER_LABEL_WIDTH, DARKMATTER_LABEL_HEIGHT)
-                    gravity(Gravity.CENTER)
-                }
-                gravity = Gravity.CENTER
-                translationY = DARKMATTER_LABEL_OFFSET_Y
             }
 
             val wheelBase = HudLayout.Region.SKILL_WHEEL.baseRect(minecraft)
@@ -416,6 +412,47 @@ class AbilityInfoHud private constructor() {
                     MeasureSpec(MeasureSpec.Mode.EXACTLY, region.nominalHeight)
                 )
                 HudLayout.Rect(0f, 0f, skillWheel.measuredWidth, skillWheel.measuredHeight)
+            }
+        }
+
+        private fun addCombatStatus(region: HudLayout.Region, getLines: () -> List<String>) {
+            val bounds = region.rect(Minecraft.getInstance())
+            combatRoot.frame(region.configKey) {
+                layoutParams = FrameLayoutWidget.LayoutParams().apply {
+                    size(region.nominalWidth, region.nominalHeight)
+                    gravity(Gravity.TOP_LEFT)
+                    marginLeft = bounds.x
+                    marginTop = bounds.y
+                }
+                origin = 0f
+                scaleX = region.scaleXY
+                scaleY = region.scaleXY
+                var lines = emptyList<String>()
+                setFrameUpdate {
+                    lines = if (region.hidden) emptyList() else getLines()
+                    visibility = if (lines.isEmpty()) Widget.Visibility.GONE else Widget.Visibility.VISIBLE
+                    true
+                }
+                for (shadow in listOf(true, false)) {
+                    repeat(3) { row ->
+                        text("") {
+                            val offset = if (shadow) 1f else 0f
+                            layoutParams = FrameLayoutWidget.LayoutParams().apply {
+                                size(region.nominalWidth, 9f)
+                                gravity(Gravity.TOP_LEFT)
+                                marginLeft = offset
+                                marginTop = row * 9f + offset
+                            }
+                            gravity = Gravity.CENTER
+                            textSize = 8f
+                            if (shadow) textColor = 0xb0000000.toInt()
+                            setFrameUpdate {
+                                text = lines.getOrNull(row).orEmpty()
+                                true
+                            }
+                        }
+                    }
+                }
             }
         }
     }

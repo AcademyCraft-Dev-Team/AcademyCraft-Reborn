@@ -13,6 +13,7 @@ import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -35,6 +36,7 @@ import org.academy.api.server.ability.AreaEffectTargets;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.ServerContext;
+import org.academy.api.server.damage.AbilityDamageService;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
@@ -45,6 +47,7 @@ import org.academy.internal.common.ability.aeromanip.config.AeromanipConfig;
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
 import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.ability.aeromanip.skills.lv4.VortexPull;
+import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.server.ability.AeromanipResourceManager;
@@ -55,6 +58,7 @@ import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
 import java.util.HashMap;
@@ -76,6 +80,7 @@ public final class AdiabaticCompression extends Skill {
     private static final Identifier JUMP_SLOW_ID =
             AcademyCraft.academy("adiabatic_compression_jump");
     private static final Map<UUID, SlowState> SLOWED_TARGETS = new HashMap<>();
+    private static final Map<LivingEntity, Integer> LAST_HEALTH_BONUS = new WeakHashMap<>();
     private static int serverTicks;
 
     public AdiabaticCompression() {
@@ -104,8 +109,13 @@ public final class AdiabaticCompression extends Skill {
 
     static float damageForStacks(int stacks, float damagePerStack, int milestone) {
         var milestoneMultiplier = milestone >= 3 ? 1.25 : 1.0;
-        var damage = Math.max(0, stacks) * Math.max(0.0, damagePerStack) * milestoneMultiplier;
+        if (stacks <= 0 || !(damagePerStack > 0.0f)) return 0.0f;
+        var damage = Math.max(3.0, stacks * (double) damagePerStack) * milestoneMultiplier;
         return (float) Math.min(Float.MAX_VALUE, damage);
+    }
+
+    static float healthBonus(float maximumHealth) {
+        return Math.clamp(maximumHealth * 0.01f, 0.0f, 12.0f);
     }
 
     static boolean contains(Vec3 center, Vec3 target, double radius) {
@@ -199,30 +209,74 @@ public final class AdiabaticCompression extends Skill {
         @SubscribePacket
         public static void handle(StartPacket packet) {
             var player = packet.getPacketListener().getPlayer();
+            start(player, null, Integer.MAX_VALUE);
+        }
+
+        /** Starts the same paid channel at a validated world point for 20 to 60 ticks. */
+        public static @Nullable Runnable startAt(ServerPlayer player, Vec3 center, int durationTicks) {
+            if (durationTicks < 20 || durationTicks > 60 || !pointReachable(player, center)) return null;
+            var context = start(player, center, durationTicks);
+            return context == null ? null : context::end;
+        }
+
+        private static @Nullable Context start(ServerPlayer player, @Nullable Vec3 center, int durationTicks) {
             var skill = Skills.ADIABATIC_COMPRESSION.get();
-            if (ACTIVE.containsKey(player) || !skill.isEnabled(player)) return;
-            var context = new Context(player);
+            if (ACTIVE.containsKey(player) || !skill.isEnabled(player)) return null;
+            if (center != null && !OutputControl.callWithoutOutputAdjustment(() -> payMaintenance(player, skill))) {
+                return null;
+            }
+            var context = new Context(player, center, durationTicks);
             ACTIVE.put(player, context);
             AbilitySystemServer.registerContext(context);
             skill.reportTrigger(player);
+            return context;
+        }
+
+        private static boolean payMaintenance(ServerPlayer player, AdiabaticCompression skill) {
+            return skill.executeContinuousWithResource(player,
+                    _ -> skill.getCpCost(player),
+                    _ -> Math.max(0.0f, AeromanipConfig.skillFloat(
+                            player, SkillNames.ADIABATIC_COMPRESSION, "compressedAirPerInterval", 8.0f)),
+                    (_, _) -> { }, true);
+        }
+
+        private static boolean pointReachable(ServerPlayer player, Vec3 center) {
+            if (!Double.isFinite(center.x) || !Double.isFinite(center.y) || !Double.isFinite(center.z)) return false;
+            var eye = player.getEyePosition();
+            var range = BloodflowReverse.targetRange(player, 0.0);
+            if (eye.distanceToSqr(center) > range * range + 1.0e-6) return false;
+            var hit = WorldBlockTargets.clip(player, eye, center, ClipContext.Block.COLLIDER);
+            return !hit.hit() || hit.position().distanceToSqr(center) <= 1.0e-6;
         }
 
         @SubscribePacket
         public static void handle(StopPacket packet) {
             var context = ACTIVE.get(packet.getPacketListener().getPlayer());
-            if (context != null) context.end();
+            if (context != null && context.durationTicks == Integer.MAX_VALUE) context.end();
         }
 
         private static final class Context extends ServerContext {
             private final ResourceKey<Level> dimension;
+            private final @Nullable LivingEntity lockedTarget;
+            private final Vec3 lockedPoint;
+            private final int durationTicks;
             private final AeromanipResourceManager.UsageLease usageLease;
             private final Map<UUID, DamageStack> damageStacks = new HashMap<>();
             private int activeTicks;
             private boolean ended;
 
-            private Context(ServerPlayer player) {
+            private Context(ServerPlayer player, @Nullable Vec3 center, int durationTicks) {
                 super(player);
                 dimension = player.level().dimension();
+                this.durationTicks = durationTicks;
+                var eye = player.getEyePosition();
+                var look = player.getLookAngle();
+                lockedTarget = center == null
+                        ? BloodflowReverse.findTarget(player, eye, look, 0.0, this::canAffect) : null;
+                var end = eye.add(look.normalize().scale(BloodflowReverse.targetRange(player, 0.0)));
+                lockedPoint = center != null ? center : lockedTarget == null
+                        ? WorldBlockTargets.clip(player, eye, end, ClipContext.Block.COLLIDER).position()
+                        : lockedTarget.getBoundingBox().getCenter();
                 usageLease = AbilitySystemServer.getSystem(player)
                         .getAeromanipResourceManager().beginUse(player);
             }
@@ -241,40 +295,33 @@ public final class AdiabaticCompression extends Skill {
                     end();
                     return;
                 }
+                var center = lockedTarget == null ? lockedPoint : lockedTarget.getBoundingBox().getCenter();
+                var range = BloodflowReverse.targetRange(player, 0.0);
+                if (player.getEyePosition().distanceToSqr(center) > range * range + 1.0e-6
+                        || durationTicks != Integer.MAX_VALUE && !pointReachable(player, center)
+                        || (lockedTarget != null && (lockedTarget.level() != player.level()
+                        || !canAffect(lockedTarget) || !player.hasLineOfSight(lockedTarget)))) {
+                    end();
+                    return;
+                }
                 activeTicks++;
                 var costInterval = Math.max(1, Math.round(AeromanipConfig.skillFloat(
                         player, SkillNames.ADIABATIC_COMPRESSION,
                         "compressedAirIntervalTicks", 10.0f)));
-                if ((activeTicks - 1) % costInterval == 0 && !skill.executeContinuousWithResource(
-                        player,
-                        _ -> skill.getCpCost(player),
-                        _ -> Math.max(0.0f, AeromanipConfig.skillFloat(
-                                player, SkillNames.ADIABATIC_COMPRESSION,
-                                "compressedAirPerInterval", 8.0f)),
-                        (_, _) -> { },
-                        true)) {
+                if (durationTicks == Integer.MAX_VALUE) tickChannel(skill, center, costInterval);
+                else OutputControl.runWithoutOutputAdjustment(() -> tickChannel(skill, center, costInterval));
+            }
+
+            private void tickChannel(AdiabaticCompression skill, Vec3 center, int costInterval) {
+                var paidAtStart = activeTicks == 1 && durationTicks != Integer.MAX_VALUE;
+                if (!paidAtStart && (activeTicks - 1) % costInterval == 0 && !payMaintenance(player, skill)) {
                     end();
                     return;
                 }
                 var milestone = skill.getEffectiveProficiencyMilestone(player);
-                var center = resolveTargetPoint(player);
                 affectArea(skill, center, milestone);
                 skill.reportActivity(player, true);
-            }
-
-            private Vec3 resolveTargetPoint(ServerPlayer owner) {
-                var eye = owner.getEyePosition();
-                var look = owner.getLookAngle();
-                var target = BloodflowReverse.findTarget(
-                        owner,
-                        eye,
-                        look,
-                        0.0
-                );
-                if (target != null) return target.getBoundingBox().getCenter();
-                var distance = BloodflowReverse.targetRange(owner, 0.0);
-                var end = eye.add(look.normalize().scale(distance));
-                return WorldBlockTargets.clip(owner, eye, end, ClipContext.Block.COLLIDER).position();
+                if (activeTicks >= durationTicks) end();
             }
 
             private void affectArea(AdiabaticCompression skill, Vec3 center, int milestone) {
@@ -325,11 +372,18 @@ public final class AdiabaticCompression extends Skill {
                 var damage = damageForStacks(stacks, baseDamage, milestone)
                         * system.getPlayerAbilityPowerMultiplier(player.getUUID())
                         * system.getPlayerDamageMultiplier(player.getUUID());
-                target.hurtServer(
-                        level,
-                        SkillDamageSource.of(
-                                player, skill, DamageTypes.ADIABATIC_COMPRESSION),
-                        damage);
+                var healthPart = 0.0f;
+                if (damage > 0.0f && !(target instanceof Player)
+                        && !(target instanceof TamableAnimal pet && pet.isTame())) {
+                    var last = LAST_HEALTH_BONUS.get(target);
+                    if (last == null || target.tickCount - last >= DAMAGE_INTERVAL_TICKS) {
+                        healthPart = healthBonus(target.getMaxHealth());
+                        LAST_HEALTH_BONUS.put(target, target.tickCount);
+                    }
+                }
+                AbilityDamageService.applySource(level, target,
+                        SkillDamageSource.of(player, skill, DamageTypes.ADIABATIC_COMPRESSION),
+                        damage + healthPart, healthPart);
             }
 
             private void spawnVisual(ServerLevel level, Vec3 center, double radius) {
