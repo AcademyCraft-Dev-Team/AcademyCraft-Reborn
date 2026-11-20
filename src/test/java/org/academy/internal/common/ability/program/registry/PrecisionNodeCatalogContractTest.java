@@ -48,6 +48,8 @@ class PrecisionNodeCatalogContractTest {
             org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds.VORTEX_PULL,
             org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds.ADIABATIC_COMPRESSION,
             org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds.DARKMATTER_INTERFERENCE,
+            PrecisionProgramNodeIds.FILTER_MENTAL_IMMUNITY,
+            org.academy.internal.common.ability.teleport.program.TeleportProgramNodeIds.FILTER_SPATIAL_IMMUNITY,
             CommonProgramNodeIds.SAMPLE_VALUE,
             org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.ENTITY_TRANSFER,
             org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.SPATIAL_ADDRESS,

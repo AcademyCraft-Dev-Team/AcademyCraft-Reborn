@@ -1,0 +1,9 @@
+allprojects {
+    afterEvaluate {
+        neoForge.runs.named('clientDev') {
+            gameDirectory.set(rootProject.file('run/precision-immunity-client'))
+            systemProperty 'academy.precisionImmunitySmoke', 'true'
+            programArguments.addAll('--width', '1600', '--height', '900', '--quickPlaySingleplayer', 'Precision Immunity Smoke')
+        }
+    }
+}

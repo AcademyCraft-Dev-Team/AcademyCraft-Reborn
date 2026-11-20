@@ -1,6 +1,7 @@
 package org.academy.internal.common.entitycontrol;
 
 import org.academy.internal.server.time.TemporalMutationProtection;
+import org.academy.internal.server.time.TemporalBoundaryProtection;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -12,6 +13,7 @@ import org.academy.api.server.ability.VectorDefenseProtection;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionFilter;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
+import org.academy.internal.common.ability.darkmatter.modifier.DarkmatterModifierRuntime;
 import org.academy.internal.common.world.effect.StatusEffects;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 
@@ -61,12 +63,26 @@ public final class EntityMotionGuard {
     }
 
     public static boolean shouldBlockTeleport(Entity entity) {
-        return shouldBlockMotion(entity);
+        return entity != null && !isInternalCorrection(entity) && DarkmatterModifierRuntime.isTeleportSuppressed(entity)
+                || shouldBlockMotion(entity);
     }
 
     public static boolean shouldBlockTeleport(Entity entity, Vec3 destination) {
         noteAttemptedPosition(entity, destination);
-        return shouldBlockMotion(entity);
+        return shouldBlockTeleport(entity);
+    }
+
+    /** Mirrors teleport admission without settling vector protection or displacement reactions. */
+    public static boolean wouldBlockTeleportFrom(Entity source, Entity target) {
+        if (target == null) return true;
+        if (target.level().isClientSide()) return false;
+        return DarkmatterModifierRuntime.isTeleportSuppressed(target)
+                || source != target && TemporalBoundaryProtection.isProtected(target)
+                || target instanceof LivingEntity living && isImprisoned(living)
+                || source instanceof ServerPlayer player && target instanceof LivingEntity living
+                && !isCooperativeMotion(source, target)
+                && PvpSetting.protectionReason(player, living) != PvpSetting.ProtectionReason.NONE
+                || source != target && hasForcedMovementProtection(target);
     }
 
     public static boolean shouldBlockPositionSnap(Entity entity) {

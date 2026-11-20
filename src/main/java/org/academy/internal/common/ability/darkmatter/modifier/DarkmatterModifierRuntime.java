@@ -19,6 +19,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -90,6 +91,13 @@ public final class DarkmatterModifierRuntime {
     private static final Map<UUID, Long> MAGNETIC_UNTIL = new ConcurrentHashMap<>();
 
     private DarkmatterModifierRuntime() {
+    }
+
+    /** Current teleport-suppression state without triggering a teleport or consuming resources. */
+    public static boolean isTeleportSuppressed(Entity entity) {
+        if (entity.level().isClientSide()) return false;
+        var expiry = TELEPORT_SUPPRESSED_UNTIL.get(entity.getUUID());
+        return expiry != null && entity.level().getGameTime() < expiry;
     }
 
     public static void applyMelee(ServerPlayer attacker, LivingEntity target, ItemStack weapon) {
@@ -252,10 +260,11 @@ public final class DarkmatterModifierRuntime {
 
         @SubscribeEvent
         public static void onTeleport(EntityTeleportEvent event) {
-            var expiry = TELEPORT_SUPPRESSED_UNTIL.get(event.getEntity().getUUID());
+            var entity = event.getEntity();
+            var expiry = TELEPORT_SUPPRESSED_UNTIL.get(entity.getUUID());
             if (expiry == null) return;
-            if (event.getEntity().level().getGameTime() < expiry) event.setCanceled(true);
-            else TELEPORT_SUPPRESSED_UNTIL.remove(event.getEntity().getUUID(), expiry);
+            if (isTeleportSuppressed(entity)) event.setCanceled(true);
+            else TELEPORT_SUPPRESSED_UNTIL.remove(entity.getUUID(), expiry);
         }
 
         @SubscribeEvent

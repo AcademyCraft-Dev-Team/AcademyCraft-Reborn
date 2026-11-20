@@ -201,8 +201,8 @@ class ProgramCompilationCacheTest {
                 checked++;
             }
         }
-        assertEquals(1476 + 7 + 1 + 3 + 4 + 3, checked,
-                "Original inventory plus sample, Abyss, white-wing, zero-dimension and combat nodes");
+        assertEquals(1476 + 7 + 1 + 3 + 4 + 2 + 3, checked,
+                "Original inventory plus sample, Abyss, white-wing, zero-dimension, immunity and combat nodes");
         assertEquals(Set.of(), unsupported, "All unsupported native defaults are reported together for explicit audit");
     }
 

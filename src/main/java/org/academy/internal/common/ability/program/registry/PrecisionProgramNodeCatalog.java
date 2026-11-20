@@ -6,6 +6,7 @@ import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.mentalout.precision.PrecisionGraph;
+import org.academy.internal.common.ability.program.ProgramImmunityFilter;
 
 import java.util.HashMap;
 import java.util.List;
@@ -23,6 +24,7 @@ public final class PrecisionProgramNodeCatalog implements ProgramNodeLookup {
 
     private PrecisionProgramNodeCatalog() {
         var mutable = new HashMap<Identifier, ProgramNodeType<?>>();
+        mutable.put(PrecisionProgramNodeIds.FILTER_MENTAL_IMMUNITY, new ProgramImmunityFilter(MENTALOUT));
         mutable.put(PrecisionProgramNodeIds.ON_CAST, new EntryNodeType());
         for (var kind : PrecisionGraph.NodeKind.values()) {
             mutable.put(PrecisionProgramNodeIds.id(kind), new PrecisionNodeType(kind));

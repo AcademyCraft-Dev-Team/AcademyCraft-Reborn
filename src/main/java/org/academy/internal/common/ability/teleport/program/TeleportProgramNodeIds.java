@@ -13,6 +13,7 @@ public final class TeleportProgramNodeIds {
     public static final Identifier ENTITY_TELEPORT = id("action/entity_teleport");
     public static final Identifier BLOCK_ITEM_TELEPORT = id("action/block_item_teleport");
     public static final Identifier SPACE_SAFETY = id("logic/space_safety");
+    public static final Identifier FILTER_SPATIAL_IMMUNITY = id("filter/spatial_immunity");
 
     private TeleportProgramNodeIds() {
     }

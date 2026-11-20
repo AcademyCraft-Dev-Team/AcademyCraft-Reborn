@@ -568,13 +568,8 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                     }
                     damageAtTarget(damagePlan);
                     player.getInventory().setChanged();
-                    return () -> {
-                        spawned.forEach(Entity::discard);
-                        level.setBlock(target, replacedState,
-                                Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
-                        restoreBlockEntity(target, replacedState, replacedBlockEntityTag);
-                        restoreInventory(inventory);
-                    };
+                    // Completed inventory/world transfers survive a later node's CP failure.
+                    return ProgramActionTransaction.Undo.NONE;
                 } catch (RuntimeException exception) {
                     spawned.forEach(Entity::discard);
                     level.setBlock(target, replacedState,
@@ -626,13 +621,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                     for (var stack : collected) addToInventory(stack);
                     nearby.forEach(Entity::discard);
                     player.getInventory().setChanged();
-                    return () -> {
-                        restoreInventory(inventory);
-                        level.setBlock(target, state,
-                                Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
-                        restoreBlockEntity(target, state, blockEntityTag);
-                        removed.forEach(this::respawn);
-                    };
+                    return ProgramActionTransaction.Undo.NONE;
                 } catch (RuntimeException exception) {
                     restoreInventory(inventory);
                     level.setBlock(target, state,

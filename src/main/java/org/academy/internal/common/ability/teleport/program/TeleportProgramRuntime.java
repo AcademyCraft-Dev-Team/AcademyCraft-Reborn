@@ -32,6 +32,7 @@ public interface TeleportProgramRuntime extends ProgramTargetResolver {
 
     boolean isSpaceSafe(Object entity, ProgramWorldPosition position);
 
+    /** Successful block/item transfers are final. Implementations restore their own partial failures. */
     default ProgramActionTransaction.ProgramAction teleportBlockOrItem(
             ProgramBlockPosition position,
             int hotbarSlot,

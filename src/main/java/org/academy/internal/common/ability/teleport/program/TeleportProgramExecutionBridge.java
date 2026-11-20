@@ -2,6 +2,8 @@ package org.academy.internal.common.ability.teleport.program;
 
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import org.academy.api.server.ability.spatial.SpatialTransferProtection;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.program.*;
 import org.academy.internal.common.ability.program.compile.CompiledProgram;
@@ -104,6 +106,11 @@ public final class TeleportProgramExecutionBridge {
 
     private static Map<Identifier, ProgramNodeExecutor<?>> createExecutors() {
         var result = new HashMap<Identifier, ProgramNodeExecutor<?>>();
+        put(result, TeleportProgramNodeIds.FILTER_SPATIAL_IMMUNITY, (context, _, inputs) -> {
+            var caster = (Entity) runtime(context).caster();
+            return ProgramImmunityFilter.execute(inputs, target -> target instanceof Entity entity
+                    && SpatialTransferProtection.isTeleportBlocked(caster, entity));
+        });
         put(result, TeleportProgramNodeIds.CASTER, (context, _, _) -> data(
                 "entity", ProgramValueTypes.ENTITY_REFERENCE, runtime(context).caster()));
         put(result, TeleportProgramNodeIds.LOOK_TARGET, (context, _, _) ->

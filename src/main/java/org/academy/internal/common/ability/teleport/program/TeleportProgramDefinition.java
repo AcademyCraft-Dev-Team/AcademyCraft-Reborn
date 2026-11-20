@@ -48,6 +48,8 @@ public final class TeleportProgramDefinition {
             var suffix = id.getPath().substring(id.getPath().lastIndexOf('/') + 1);
             var group = id.getPath().contains("/target/")
                     ? ProgramEditorNodeCatalog.Group.TARGET
+                    : id.getPath().contains("/filter/")
+                    ? ProgramEditorNodeCatalog.Group.FILTER
                     : id.getPath().contains("/logic/")
                     ? ProgramEditorNodeCatalog.Group.LOGIC
                     : ProgramEditorNodeCatalog.Group.ACTION;

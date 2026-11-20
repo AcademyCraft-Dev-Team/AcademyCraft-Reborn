@@ -7,6 +7,7 @@ import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.AbilityCategoryNames;
+import org.academy.internal.common.ability.program.ProgramImmunityFilter;
 import org.academy.internal.common.ability.program.registry.ProgramNodeLookup;
 
 import java.util.*;
@@ -23,6 +24,7 @@ public final class TeleportProgramNodeCatalog implements ProgramNodeLookup {
 
     private TeleportProgramNodeCatalog() {
         var result = new HashMap<Identifier, ProgramNodeType<?>>();
+        put(result, TeleportProgramNodeIds.FILTER_SPATIAL_IMMUNITY, new ProgramImmunityFilter(TELEPORT));
         put(result, TeleportProgramNodeIds.CASTER, unitType(
                 querySchema(), ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY,
                 categoryScope()));

@@ -12,6 +12,7 @@ import java.util.Map;
  */
 public final class PrecisionProgramNodeIds {
     public static final Identifier ON_CAST = AcademyCraft.academy("program/entry/on_cast");
+    public static final Identifier FILTER_MENTAL_IMMUNITY = AcademyCraft.academy("program/mentalout/filter/mental_immunity");
 
     private static final String[] PATHS = {
             "target/caster",

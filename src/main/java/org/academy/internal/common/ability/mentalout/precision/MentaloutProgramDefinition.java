@@ -36,7 +36,8 @@ public final class MentaloutProgramDefinition {
                     configuration,
                     group(id, kind),
                     "screen.academy.precision_operation.node." + suffix,
-                    "screen.academy.precision_operation.port.",
+                    id.equals(PrecisionProgramNodeIds.FILTER_MENTAL_IMMUNITY)
+                            ? "screen.academy.program.port." : "screen.academy.precision_operation.port.",
                     kind == null || !PrecisionProgramAliases.isLegacyAlias(kind),
                     kind
             );
@@ -55,6 +56,7 @@ public final class MentaloutProgramDefinition {
             PrecisionGraph.@Nullable NodeKind kind
     ) {
         if (id.equals(PrecisionProgramNodeIds.ON_CAST)) return ProgramEditorNodeCatalog.Group.FLOW;
+        if (id.equals(PrecisionProgramNodeIds.FILTER_MENTAL_IMMUNITY)) return ProgramEditorNodeCatalog.Group.FILTER;
         if (kind == null) return ProgramEditorNodeCatalog.Group.VALUE;
         if (kind == PrecisionGraph.NodeKind.SIGHT_POSITION
                 || kind == PrecisionGraph.NodeKind.ENTITY_POSITION

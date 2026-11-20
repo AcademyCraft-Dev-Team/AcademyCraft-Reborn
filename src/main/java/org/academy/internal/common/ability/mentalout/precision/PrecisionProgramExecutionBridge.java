@@ -1,6 +1,8 @@
 package org.academy.internal.common.ability.mentalout.precision;
 
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.LivingEntity;
+import org.academy.api.common.entitycontrol.MentalControlApi;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.program.*;
 import org.academy.internal.common.ability.program.compile.CompiledProgram;
@@ -161,6 +163,9 @@ final class PrecisionProgramExecutionBridge {
 
     private static Map<Identifier, ProgramNodeExecutor<?>> createPrecisionExecutors() {
         var result = new HashMap<Identifier, ProgramNodeExecutor<?>>();
+        result.put(PrecisionProgramNodeIds.FILTER_MENTAL_IMMUNITY,
+                (context, _, inputs) -> ProgramImmunityFilter.execute(inputs,
+                        target -> target instanceof LivingEntity living && MentalControlApi.hasMentalProtection(living)));
         for (var kind : PrecisionGraph.NodeKind.values()) {
             result.put(PrecisionProgramNodeIds.id(kind), new TraceExecutor(kind));
         }

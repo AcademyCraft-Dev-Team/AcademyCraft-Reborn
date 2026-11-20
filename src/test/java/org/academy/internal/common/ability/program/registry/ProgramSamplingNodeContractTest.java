@@ -51,6 +51,8 @@ class ProgramSamplingNodeContractTest {
         var allExpected = new HashSet<String>();
         legacy.getAsJsonArray("nodes").forEach(row -> allExpected.add(row.getAsJsonObject().get("id").getAsString()));
         allExpected.add(CommonProgramNodeIds.SAMPLE_VALUE.toString());
+        allExpected.add(PrecisionProgramNodeIds.FILTER_MENTAL_IMMUNITY.toString());
+        allExpected.add(org.academy.internal.common.ability.teleport.program.TeleportProgramNodeIds.FILTER_SPATIAL_IMMUNITY.toString());
         allExpected.add(org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.ENTITY_TRANSFER.toString());
         allExpected.add(org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.DIMENSION_CUT.toString());
         allExpected.add(org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.SPATIAL_ADDRESS.toString());
@@ -63,7 +65,7 @@ class ProgramSamplingNodeContractTest {
         allExpected.add(org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds.ADIABATIC_COMPRESSION.toString());
         allExpected.add(org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds.DARKMATTER_INTERFERENCE.toString());
         assertEquals(allExpected, actual, "Every new ID requires its own explicit contract");
-        assertEquals(354, actual.size());
+        assertEquals(356, actual.size());
     }
 
     @Test
