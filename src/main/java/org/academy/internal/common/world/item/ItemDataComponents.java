@@ -27,6 +27,10 @@ public final class ItemDataComponents {
                     .persistent(Codec.INT)
                     .networkSynchronized(ByteBufCodecs.VAR_INT));
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> EQUIPMENT_ENABLED =
+            DATA_COMPONENTS.registerComponentType("equipment_enabled", builder -> builder
+                    .persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL));
+
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Float>> STORED_MP =
             DATA_COMPONENTS.registerComponentType("stored_mp", builder -> builder
                     .persistent(Codec.FLOAT).networkSynchronized(ByteBufCodecs.FLOAT));

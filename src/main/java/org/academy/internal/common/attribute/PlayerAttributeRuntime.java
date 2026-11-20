@@ -53,7 +53,10 @@ public final class PlayerAttributeRuntime {
     }
 
     public static void syncPlayer(ServerPlayer player) {
+        syncLiving(player);
+    }
 
+    public static void syncLiving(LivingEntity player) {
         var muscle = value(player, PlayerAttributes.MUSCLE_STRENGTH);
         var endurance = value(player, PlayerAttributes.ENDURANCE);
         var dexterity = value(player, PlayerAttributes.DEXTERITY);
@@ -253,8 +256,9 @@ public final class PlayerAttributeRuntime {
         return Math.clamp(newMaxHealth, 0.0f, health);
     }
 
-    private static double value(Player player, Holder<Attribute> attribute) {
-        return Math.max(0.0, player.getAttributeValue(attribute));
+    private static double value(LivingEntity player, Holder<Attribute> attribute) {
+        var instance = player.getAttribute(attribute);
+        return instance == null ? 0 : Math.max(0.0, instance.getValue());
     }
 
     private static double nonNegative(double value) {

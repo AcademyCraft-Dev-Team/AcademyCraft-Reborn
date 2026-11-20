@@ -96,6 +96,9 @@ object TutorialUi {
         networkPage("satellites"),
         networkPage("charging"),
         networkPage("compute"),
+        networkPage("electrode"),
+        networkPage("goggles"),
+        networkPage("bandage"),
         networkPage("air_canister").copy(eyebrowKey = "app.academy.tutorial.eyebrow.portable_resources"),
         networkPage("iron_sand_unit").copy(eyebrowKey = "app.academy.tutorial.eyebrow.portable_resources"),
         recipePage(

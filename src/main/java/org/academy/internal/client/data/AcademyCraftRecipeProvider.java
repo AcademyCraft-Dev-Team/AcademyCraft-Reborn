@@ -129,6 +129,30 @@ public final class AcademyCraftRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_iron_ingot", has(IRON_INGOT))
                 .save(output);
 
+        shaped(RecipeCategory.TOOLS, Items.CALCULATION_ASSIST_ELECTRODE.get())
+                .define('P', Items.IMAG_PHASE_PLATE.get())
+                .define('C', Items.IMAG_PHASE_CIRCUIT.get())
+                .define('R', REDSTONE)
+                .pattern("PCP").pattern("R R").pattern("PPP")
+                .unlockedBy("has_imag_phase_circuit", has(Items.IMAG_PHASE_CIRCUIT.get()))
+                .save(output);
+
+        shaped(RecipeCategory.TOOLS, Items.ELECTROMAGNETIC_LOCKING_GOGGLES.get())
+                .define('P', Items.IMAG_PHASE_PLATE.get())
+                .define('C', Items.IMAG_PHASE_CIRCUIT.get())
+                .define('G', GLASS).define('R', REDSTONE)
+                .pattern("PCP").pattern("GRG").pattern("P P")
+                .unlockedBy("has_imag_phase_circuit", has(Items.IMAG_PHASE_CIRCUIT.get()))
+                .save(output);
+
+        shaped(RecipeCategory.TOOLS, Items.CLOCKWORK_BANDAGE.get())
+                .define('S', STRING).define('L', LEATHER)
+                .define('C', Items.IMAG_PHASE_CIRCUIT.get())
+                .define('P', Items.IMAG_PHASE_POLYMER.get())
+                .pattern("SPS").pattern("LCL").pattern("SPS")
+                .unlockedBy("has_imag_phase_circuit", has(Items.IMAG_PHASE_CIRCUIT.get()))
+                .save(output);
+
         shaped(RecipeCategory.TOOLS, Items.COMPRESSED_AIR_CANISTER.get())
                 .define('P', Items.IMAG_PHASE_PLATE.get()).define('I', IRON_INGOT)
                 .define('L', LEVER).define('G', GLASS)

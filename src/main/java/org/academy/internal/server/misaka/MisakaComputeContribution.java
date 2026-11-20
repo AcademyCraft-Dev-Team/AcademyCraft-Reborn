@@ -91,7 +91,6 @@ public final class MisakaComputeContribution {
         index.rebuildIfDirty(server);
 
         float ratio = cpPerMsk(server);
-        var chargeByUuid = MisakaComputeUsageTracker.chargeSnapshot();
         var networkUsageById = new HashMap<>(MisakaComputeUsageTracker.networkSnapshot());
         var playerByName = new HashMap<String, ServerPlayer>();
 
@@ -101,27 +100,9 @@ public final class MisakaComputeContribution {
             index.putPlayerName(name, player.getUUID());
         }
 
-        var activeDataEarly = MisakaActiveNetworkData.get(server);
-        for (var entry : chargeByUuid.entrySet()) {
-            float charge = entry.getValue() == null ? 0.0f : entry.getValue();
-            if (!(charge > 0.0f)) {
-                continue;
-            }
-            ServerPlayer owner = null;
-            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                if (player.getUUID().equals(entry.getKey())) {
-                    owner = player;
-                    break;
-                }
-            }
-            if (owner == null) {
-                continue;
-            }
-            var active = activeDataEarly.getActive(owner).orElse(null);
-            if (active != null) {
-                networkUsageById.merge(active, charge, Float::sum);
-            }
-        }
+        // Device grants already spent the closing window's allocated pools. New per-second
+        // supply renews independently. The device ledger remains relevant to mid-window
+        // budget refreshes in computeDeviceBudgetMsk, until it is cleared below.
 
         var groupsByNetwork = new HashMap<UUID, List<MisakaComputeSettle.GroupBucket>>();
         var namesNeeded = new HashSet<String>();

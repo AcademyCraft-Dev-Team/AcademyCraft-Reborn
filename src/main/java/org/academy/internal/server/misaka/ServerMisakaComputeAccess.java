@@ -83,6 +83,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         MisakaDailyTicker.clearRuntime();
         MisakaLoadedSisterIndex.clearRuntime();
         MisakaOrbitalCharge.clearRuntime();
+        MisakaEquipmentRuntime.clearRuntime();
         MisakaComputeContribution.clearRuntime();
         MisakaComputeUsageTracker.clear();
         MisakaNetworkCoverage.invalidate();
@@ -130,8 +131,10 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
             return;
         }
         refreshPresence(player);
+        MisakaEquipmentRuntime.requestTick(player);
         flushPendingCalls(player);
         commitActualBurn(player);
+        MisakaEquipmentRuntime.finalizeTick(player);
         MisakaOrbitalCharge.finalizeTickGrant(player);
         touchedThisTick.remove(player.getUUID());
         pendingCalls.remove(player.getUUID());

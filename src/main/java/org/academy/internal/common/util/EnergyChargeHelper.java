@@ -3,7 +3,6 @@ package org.academy.internal.common.util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.Container;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -22,13 +21,6 @@ import java.util.IdentityHashMap;
 import java.util.OptionalDouble;
 
 public final class EnergyChargeHelper {
-    private static final EquipmentSlot[] ARMOR_SLOTS = {
-            EquipmentSlot.HEAD,
-            EquipmentSlot.CHEST,
-            EquipmentSlot.LEGS,
-            EquipmentSlot.FEET
-    };
-
     private EnergyChargeHelper() {
     }
 
@@ -143,10 +135,19 @@ public final class EnergyChargeHelper {
     }
 
     public static boolean chargeEquipment(LivingEntity entity) {
-        var charged = chargeItem(entity.getMainHandItem());
-        charged |= chargeItem(entity.getOffhandItem());
-        for (var slot : ARMOR_SLOTS) {
-            charged |= chargeItem(entity.getItemBySlot(slot));
+        var charged = false;
+        for (var slot : EquippedItemSlots.of(entity)) {
+            if (isEnergyItemFull(slot.get())) continue;
+            var container = slot.chargingContainer();
+            var stack = container.getItem(0);
+            var accepted = stack.getItem() instanceof AcademyEnergyItem item
+                    ? item.receiveEnergy(stack, Integer.MAX_VALUE, false)
+                    : charge(ItemAccess.forHandlerIndex(VanillaContainerWrapper.of(container), 0)
+                            .getCapability(Capabilities.Energy.ITEM));
+            if (accepted > 0) {
+                slot.set(container.getItem(0));
+                charged = true;
+            }
         }
         return charged;
     }
@@ -160,9 +161,7 @@ public final class EnergyChargeHelper {
     public static boolean hasFullyChargedEquipment(Player player, boolean includeHotbar) {
         var found = false;
         var stacks = new ArrayList<ItemStack>();
-        stacks.add(player.getMainHandItem());
-        stacks.add(player.getOffhandItem());
-        for (var slot : ARMOR_SLOTS) stacks.add(player.getItemBySlot(slot));
+        for (var slot : EquippedItemSlots.of(player)) stacks.add(slot.get());
         if (includeHotbar) {
             for (var slot = 0; slot < 9; slot++) stacks.add(player.getInventory().getItem(slot));
         }
@@ -223,12 +222,8 @@ public final class EnergyChargeHelper {
         var handlers = new ArrayList<EnergyHandler>();
         var entityHandler = entity.getCapability(Capabilities.Energy.ENTITY, null);
         if (entityHandler != null) handlers.add(entityHandler);
-        var stacks = new ArrayList<ItemStack>();
-        stacks.add(entity.getMainHandItem());
-        stacks.add(entity.getOffhandItem());
-        for (var slot : ARMOR_SLOTS) stacks.add(entity.getItemBySlot(slot));
-        for (var stack : stacks) {
-            if (stack.isEmpty()) continue;
+        for (var slot : EquippedItemSlots.of(entity)) {
+            var stack = slot.get();
             if (stack.getItem() instanceof AcademyEnergyItem energyItem) {
                 stored += Math.max(0, energyItem.getEnergyStored(stack));
                 capacity += Math.max(0, energyItem.getMaxEnergyStored(stack));

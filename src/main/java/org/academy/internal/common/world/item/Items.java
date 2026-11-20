@@ -107,6 +107,15 @@ public final class Items {
             ITEMS.registerItem("paper_airplane", properties -> new PaperAirplaneItem(properties.stacksTo(64)));
     public static final DeferredHolder<Item, MagneticHookItem> MAGNETIC_HOOK =
             ITEMS.registerItem("magnetic_hook", MagneticHookItem::new);
+    public static final DeferredHolder<Item, MisakaEquipmentItem> CALCULATION_ASSIST_ELECTRODE =
+            ITEMS.registerItem("calculation_assist_electrode", properties ->
+                    new MisakaEquipmentItem(properties, MisakaEquipmentItem.Kind.ELECTRODE));
+    public static final DeferredHolder<Item, MisakaEquipmentItem> ELECTROMAGNETIC_LOCKING_GOGGLES =
+            ITEMS.registerItem("electromagnetic_locking_goggles", properties ->
+                    new MisakaEquipmentItem(properties, MisakaEquipmentItem.Kind.GOGGLES));
+    public static final DeferredHolder<Item, MisakaEquipmentItem> CLOCKWORK_BANDAGE =
+            ITEMS.registerItem("clockwork_bandage", properties ->
+                    new MisakaEquipmentItem(properties, MisakaEquipmentItem.Kind.BANDAGE));
     public static final DeferredHolder<Item, ResourceContainerItem> COMPRESSED_AIR_CANISTER =
             ITEMS.registerItem("compressed_air_canister", properties -> new ResourceContainerItem(properties,
                     org.academy.api.common.ability.AbilityResourceItem.Type.COMPRESSED_AIR));

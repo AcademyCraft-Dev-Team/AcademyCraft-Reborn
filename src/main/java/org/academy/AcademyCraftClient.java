@@ -168,6 +168,7 @@ public final class AcademyCraftClient {
         ClientSyncManager.init();
         ImagPhaseDowsingRodClient.init();
         MisakaPackets.initClient();
+        org.academy.internal.client.misaka.MisakaEquipmentClient.init();
         MisakaPickupClient.init();
         BeamVfxClient.register();
         SmokeVfxClient.register();

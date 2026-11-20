@@ -9,7 +9,7 @@ import java.util.UUID;
  * {@link MisakaComputeContribution#settleAndApply} clears it every
  * {@link MisakaComputeContribution#SETTLE_INTERVAL_TICKS} ticks).
  * <ul>
- *   <li>Charge usage: ACTUAL {@code consumeRate} grants + FORCE {@code onCompute} totals → burn supply.</li>
+ *   <li>Charge usage: ACTUAL grants + FORCE totals already spent from this window's device budgets.</li>
  *   <li>Network usage: direct network draws → burn supply before budget settle.</li>
  * </ul>
  * Skill CP demand is no longer tracked here; compute is device-only.
@@ -29,7 +29,7 @@ public final class MisakaComputeUsageTracker {
         USAGE_MSK.merge(playerUuid, msk, Float::sum);
     }
 
-    /** ACTUAL/FORCE device spend this settle window (burns network supply; no CP grant). */
+    /** ACTUAL/FORCE spend used to reconcile remaining capacity within this settle window. */
     public static void addChargeUsage(UUID playerUuid, float msk) {
         if (playerUuid == null || !Float.isFinite(msk) || msk == 0.0f) {
             return;

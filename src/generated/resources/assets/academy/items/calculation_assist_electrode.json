@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "academy:item/calculation_assist_electrode"
+  }
+}

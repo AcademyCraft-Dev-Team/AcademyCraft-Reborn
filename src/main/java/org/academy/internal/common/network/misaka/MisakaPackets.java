@@ -19,6 +19,7 @@ public final class MisakaPackets {
         DisconnectMisakaFromNetworkPacket.initServer();
         TransferDeviceOwnerPacket.initServer();
         MisakaEquipmentChargingPacket.initServer();
+        MisakaEquipmentActionPacket.initServer();
     }
 
     public static void initClient() {
@@ -27,5 +28,6 @@ public final class MisakaPackets {
         MisakaOrbitalChargePacket.initClient();
         MisakaDeviceQuotaSyncPacket.initClient();
         MisakaEquipmentEnergyPacket.initClient();
+        MisakaEquipmentStatePacket.initClient();
     }
 }

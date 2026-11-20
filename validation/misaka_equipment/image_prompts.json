@@ -1,0 +1,24 @@
+{
+  "mode": "built-in image_gen",
+  "transparent_background": true,
+  "prompt_prefix": "Use case: stylized-concept. Asset type: Minecraft mod inventory item texture, a single square transparent PNG. ",
+  "prompt_suffix": " Style: crisp hand-pixeled 32 by 32 pixel grid sprite, low resolution pixel art, hard square pixel edges, limited muted palette, readable silhouette at tiny icon size, three-quarter view. Object centered and fills 80 percent of square. Genuine transparent background, no floor, no shadow outside object, no text, no frame, no watermark. Save the image as {name}.png",
+  "assets": [
+    {
+      "name": "calculation_assist_electrode",
+      "subject": "A wearable calculation-assistance electrode collar/headband from the scientific side of A Certain Magical Index Academy City. Slim charcoal neck ring opened at the front, two silver temple electrode pads, tiny restrained cyan status lights, small rectangular battery at the back.",
+      "output": "src/main/resources/assets/academy/textures/item/calculation_assist_electrode.png"
+    },
+    {
+      "name": "electromagnetic_locking_goggles",
+      "subject": "Wearable electromagnetic targeting goggles inspired by Academy City scientific equipment. Dark grey rectangular double lens goggles, translucent muted amber lenses, angular silver frame and black elastic strap, small electronic sensor on the right temple.",
+      "output": "src/main/resources/assets/academy/textures/item/electromagnetic_locking_goggles.png"
+    },
+    {
+      "name": "clockwork_bandage",
+      "subject": "Wearable Clockwork bandage inspired by Academy City scientific equipment. A tightly rolled off-white medical bandage with a trailing folded strip, fine graphite conductive traces sewn through the fabric and a small steel mechanical tension buckle with a tiny amber indicator.",
+      "output": "src/main/resources/assets/academy/textures/item/clockwork_bandage.png"
+    }
+  ],
+  "import": "Nearest-neighbor downsampling to 64x64 RGBA PNG, preserving transparency."
+}

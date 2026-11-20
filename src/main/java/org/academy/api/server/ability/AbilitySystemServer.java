@@ -1422,6 +1422,16 @@ public final class AbilitySystemServer {
         return playerCPManager.getMaxCP(uuid);
     }
 
+    /** Sets a runtime source contribution without changing the player's developed CP capacity. */
+    public void setPlayerEquipmentMaxCpBonus(UUID uuid, Identifier source, float bonus) {
+        playerCPManager.setEquipmentMaxCpBonus(uuid, source, bonus);
+    }
+
+    /** Atomically updates multiple sources so redistributing compute cannot create an intermediate overload. */
+    public void setPlayerEquipmentMaxCpBonuses(UUID uuid, Map<Identifier, Float> bonuses) {
+        playerCPManager.setEquipmentMaxCpBonuses(uuid, bonuses);
+    }
+
     public void refreshPlayerCommonSkillBonuses(UUID uuid) {
         playerCPManager.refreshCommonSkillBonuses(uuid);
     }

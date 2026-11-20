@@ -6,8 +6,9 @@ import org.academy.api.common.misaka.MisakaComputeDevices;
 import org.academy.api.common.misaka.MisakaComputePresence;
 import org.academy.api.common.misaka.MisakaComputeSpendMode;
 import org.academy.internal.common.world.item.LaserDesignatorItem;
+import org.academy.internal.common.world.item.MisakaEquipmentItem;
 
-/** Registers built-in Misaka compute devices (no new items). */
+/** Registers built-in Misaka compute devices. */
 public final class MisakaComputeDevicesBootstrap {
     private static boolean registered;
 
@@ -25,5 +26,13 @@ public final class MisakaComputeDevicesBootstrap {
                 .spendMode(MisakaComputeSpendMode.ACTUAL)
                 .matches(LaserDesignatorItem::isDesignator)
                 .build());
+        for (var kind : MisakaEquipmentItem.Kind.values()) {
+            MisakaComputeDevices.register(MisakaComputeDevices.builder(kind.id)
+                    .displayName(Component.translatable(kind.descriptionId()))
+                    .presence(MisakaComputePresence.WORN)
+                    .spendMode(MisakaComputeSpendMode.ACTUAL)
+                    .matches(stack -> stack.getItem() instanceof MisakaEquipmentItem item && item.kind() == kind)
+                    .build());
+        }
     }
 }

@@ -379,6 +379,8 @@ object SettingsApp : App {
                 .getConfig<AbilitySystemClient.Config>(AbilitySystemClient.CONFIG_KEY_ABILITY_SYSTEM)
             val outputControlConfig = AcademyCraftClient.Config.INSTANCE
                 .getConfig<OutputControl.Client.Config>(OutputControl.Client.CONFIG_KEY)
+            val equipmentConfig = AcademyCraftClient.Config.INSTANCE
+                .getConfig<InputSystem.Config>(InputSystem.CONFIG_KEY)
             val sections = mutableListOf(
                 BindingSection(
                     "general_terminal",
@@ -399,6 +401,14 @@ object SettingsApp : App {
                         updated
                     )
                 },
+                BindingSection(
+                    "general_network_equipment",
+                    L10n["app.academy.settings.keybind.group.network_equipment"],
+                    R.textures.gui.terminal.icon,
+                    equipmentConfig
+                ) { updated ->
+                    AcademyCraftClient.Config.INSTANCE.setConfig(InputSystem.CONFIG_KEY, updated)
+                }.copy(hiddenBindings = equipmentConfig.keyBindings.keys.filterNot { it.startsWith("equipment.") }.toSet()),
                 BindingSection(
                     "general_output_control",
                     L10n["app.academy.settings.keybind.group.output_control"],

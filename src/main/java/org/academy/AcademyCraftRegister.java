@@ -52,6 +52,7 @@ import org.academy.internal.common.world.inventory.MenuTypes;
 import org.academy.internal.common.world.item.AbilityControlTabletItem;
 import org.academy.internal.common.world.item.ItemDataComponents;
 import org.academy.internal.common.world.item.Items;
+import org.academy.internal.common.world.item.MisakaEquipmentItem;
 import org.academy.internal.common.world.item.crafting.RecipeSerializers;
 import org.academy.internal.common.world.level.block.Blocks;
 import org.academy.internal.common.world.level.block.entity.BlockEntityTypes;
@@ -141,9 +142,11 @@ public final class AcademyCraftRegister {
     private static void onCommonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
             AbilityRegistrationFinalizer.resolve();
+            org.academy.internal.server.misaka.MisakaComputeDevicesBootstrap.registerBuiltins();
             if (ModList.get().isLoaded("curios")) {
                 MagneticHookCuriosCompat.register();
                 SpatialStorageCuriosCompat.register();
+                org.academy.internal.common.compatibility.MisakaEquipmentCuriosCompat.register();
             }
             MentalControlApi.registerAdapter(
                     Identifier.fromNamespaceAndPath(MOD_ID, "warden"),
@@ -210,5 +213,10 @@ public final class AcademyCraftRegister {
                 ),
                 Items.ABILITY_CONTROL_TABLET.get()
         );
+        event.registerItem(Capabilities.Energy.ITEM, (_, access) -> new ItemAccessEnergyHandler(
+                        access, ItemDataComponents.ENERGY.get(), MisakaEquipmentItem.ENERGY_CAPACITY,
+                        MisakaEquipmentItem.ENERGY_CAPACITY, MisakaEquipmentItem.ENERGY_CAPACITY),
+                Items.CALCULATION_ASSIST_ELECTRODE.get(), Items.ELECTROMAGNETIC_LOCKING_GOGGLES.get(),
+                Items.CLOCKWORK_BANDAGE.get());
     }
 }

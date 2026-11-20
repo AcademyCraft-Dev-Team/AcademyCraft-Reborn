@@ -7,6 +7,8 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.network.misaka.MisakaEquipmentChargingPacket;
 import org.academy.internal.common.network.misaka.MisakaEquipmentEnergyPacket;
+import org.academy.internal.common.network.misaka.MisakaEquipmentActionPacket;
+import org.academy.internal.common.network.misaka.MisakaEquipmentStatePacket;
 import org.academy.api.common.ability.*;
 import org.academy.api.common.ability.pakcet.SyncAbilityCategoryPacket;
 import org.academy.api.common.ability.pakcet.SyncAbilityDataPacket;
@@ -782,6 +784,13 @@ public final class PacketTypes {
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, MagneticHookActionPacket>>
             MAGNETIC_HOOK_ACTION = PACKET_TYPES.register("magnetic_hook_action",
             () -> new PacketType<>(MagneticHookActionPacket.class, MagneticHookActionPacket.CODEC));
+
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, MisakaEquipmentActionPacket>>
+            MISAKA_EQUIPMENT_ACTION = PACKET_TYPES.register("misaka_equipment_action",
+            () -> new PacketType<>(MisakaEquipmentActionPacket.class, MisakaEquipmentActionPacket.CODEC));
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, MisakaEquipmentStatePacket>>
+            MISAKA_EQUIPMENT_STATE = PACKET_TYPES.register("misaka_equipment_state",
+            () -> new PacketType<>(MisakaEquipmentStatePacket.class, MisakaEquipmentStatePacket.CODEC));
 
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, AdvancedWingSweepPacket>>
             ADVANCED_WING_SWEEP = PACKET_TYPES.register("advanced_wing_sweep",

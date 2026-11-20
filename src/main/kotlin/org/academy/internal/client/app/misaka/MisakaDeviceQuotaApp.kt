@@ -16,6 +16,9 @@ import org.academy.api.common.misaka.MisakaComputeDevices
 import org.academy.api.common.util.L10n
 import org.academy.internal.client.misaka.MisakaDeviceQuotaClient
 import org.academy.internal.client.misaka.MisakaEquipmentEnergyClient
+import org.academy.internal.client.misaka.MisakaEquipmentClient
+import org.academy.internal.common.network.misaka.MisakaEquipmentActionPacket
+import org.academy.internal.common.world.item.MisakaEquipmentItem
 import org.academy.internal.common.network.misaka.MisakaEquipmentChargingPacket
 import org.academy.internal.common.network.misaka.MisakaEquipmentEnergyPacket
 import org.academy.internal.common.network.misaka.MisakaDeviceQuotaSyncPacket
@@ -23,6 +26,7 @@ import org.academy.internal.common.network.misaka.SetMisakaDeviceAllocationPacke
 import org.misaka.MisakaNetworkClient
 import kotlin.math.max
 import kotlin.math.roundToInt
+import java.util.Locale
 
 /**
  * Terminal app: allocate the player's Misaka compute budget across present devices.
@@ -187,7 +191,19 @@ object MisakaDeviceQuotaApp : App {
                     .height(0f)
             }
             scroll.setContent(rowsHost)
-            computePage.addChild("scroll", scroll)
+            val scrollRow = LinearLayoutWidget().apply {
+                orientation = Orientation.HORIZONTAL
+                spacing = 2f
+                layoutParams = LinearLayoutWidget.LayoutParams().weight(1f)
+                    .widthMode(SizeMode.MATCH_PARENT).height(0f)
+            }
+            scroll.layoutParams = LinearLayoutWidget.LayoutParams().weight(1f)
+                .width(0f).heightMode(SizeMode.MATCH_PARENT)
+            scrollRow.addChild("scroll", scroll)
+            scrollRow.addChild("scrollbar", ScrollBarWidget(scroll, Orientation.VERTICAL).apply {
+                layoutParams = LinearLayoutWidget.LayoutParams().width(3f).heightMode(SizeMode.MATCH_PARENT)
+            })
+            computePage.addChild("compute_scroll", scrollRow)
             root.addChild("column", column)
             rebuildFromCache()
         }
@@ -273,7 +289,7 @@ object MisakaDeviceQuotaApp : App {
             inputs.clear()
             rowsHost.clearChildren()
 
-            val rows = MisakaDeviceQuotaClient.allRows()
+            val rows = MisakaDeviceQuotaClient.allRows().sortedBy { it.id().toString() }
             if (rows.isEmpty()) {
                 rowsHost.addChild("empty", TextWidget(L10n["app.academy.misaka_device_quota.empty"]).apply {
                     textSize = 8f * (0.72f)
@@ -293,13 +309,14 @@ object MisakaDeviceQuotaApp : App {
         }
 
         private fun deviceRow(row: MisakaDeviceQuotaSyncPacket.DeviceQuotaRow): FrameLayoutWidget {
+            val equipmentKind = MisakaEquipmentItem.Kind.entries.firstOrNull { it.id == row.id() }
             val device = MisakaComputeDevices.get(row.id())
             val name = device?.displayName()?.string ?: row.id().toString()
             val frame = FrameLayoutWidget().apply {
                 background = ColorDrawable(ROW_PLANE)
                 layoutParams = LinearLayoutWidget.LayoutParams()
                     .widthMode(SizeMode.MATCH_PARENT)
-                    .height(ROW_HEIGHT)
+                    .height(if (equipmentKind == null) ROW_HEIGHT else 48f)
             }
             val column = LinearLayoutWidget().apply {
                 orientation = Orientation.VERTICAL
@@ -358,6 +375,40 @@ object MisakaDeviceQuotaApp : App {
             }
             seekBars[row.id()] = seek
             column.addChild("seek", seek)
+
+            if (equipmentKind != null) {
+                val controls = LinearLayoutWidget().apply {
+                    orientation = Orientation.HORIZONTAL
+                    spacing = 4f
+                    layoutParams = LinearLayoutWidget.LayoutParams().widthMode(SizeMode.MATCH_PARENT).height(14f)
+                }
+                val status = energyLabel("").apply {
+                    layoutParams = LinearLayoutWidget.LayoutParams().weight(1f).height(14f)
+                    setFrameUpdate {
+                        val current = MisakaEquipmentClient.state().rows()[equipmentKind.ordinal]
+                        text = Component.translatable("app.academy.misaka_equipment.rate",
+                            String.format(Locale.ROOT, "%.1f", current.mskPerSecond())).string
+                        true
+                    }
+                }
+                controls.addChild("rate", status)
+                val button = action("") {
+                    val current = MisakaEquipmentClient.state().rows()[equipmentKind.ordinal]
+                    MisakaNetworkClient.send(MisakaEquipmentActionPacket(equipmentKind.ordinal, !current.enabled()))
+                }.apply {
+                    layoutParams = LinearLayoutWidget.LayoutParams().size(42f, 14f)
+                    setFrameUpdate {
+                        val current = MisakaEquipmentClient.state().rows()[equipmentKind.ordinal]
+                        isEnabled = current.worn()
+                        (children["label"] as? TextWidget)?.text = L10n[if (current.enabled())
+                            "message.academy.equipment.on" else "message.academy.equipment.off"]
+                        alpha = if (current.worn()) 1f else 0.4f
+                        true
+                    }
+                }
+                controls.addChild("enabled", button)
+                column.addChild("equipment", controls)
+            }
 
             seek.setOnSeekBarChangeListener(object : SeekBarWidget.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBarWidget, progress: Float, fromUser: Boolean) {

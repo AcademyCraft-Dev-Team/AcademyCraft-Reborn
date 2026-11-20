@@ -1,0 +1,14 @@
+allprojects {
+    afterEvaluate {
+        def directory = rootProject.file('run/misaka-equipment-client').canonicalFile
+        if (!new File(directory, 'saves/Misaka Equipment Smoke/level.dat').isFile()
+                || !new File(directory, 'saves/Misaka Equipment Smoke/data/minecraft/world_gen_settings.dat').isFile()) {
+            throw new GradleException('Prepare the isolated Misaka Equipment Smoke save first')
+        }
+        neoForge.runs.named('clientDev') {
+            gameDirectory.set(directory)
+            systemProperty 'academy.misakaEquipmentSmoke', 'true'
+            programArguments.addAll('--width', '1600', '--height', '900', '--quickPlaySingleplayer', 'Misaka Equipment Smoke')
+        }
+    }
+}

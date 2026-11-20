@@ -73,6 +73,10 @@ public final class MisakaDevicePresence {
     }
 
     private static boolean hasWorn(ServerPlayer player, MisakaComputeDevice device) {
+        for (var slot : net.minecraft.world.entity.EquipmentSlot.values()) {
+            if (slot.getType() == net.minecraft.world.entity.EquipmentSlot.Type.HUMANOID_ARMOR
+                    && safeMatches(device, player.getItemBySlot(slot))) return true;
+        }
         if (!ModList.get().isLoaded("curios")) {
             return false;
         }

@@ -70,5 +70,6 @@ public final class MisakaEquipmentCharging {
 
     public static void sync(ServerPlayer player) {
         MisakaNetworkServer.send(player, status(player));
+        MisakaEquipmentRuntime.sync(player);
     }
 }
