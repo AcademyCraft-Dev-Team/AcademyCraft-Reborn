@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import java.nio.IntBuffer;
 import java.util.BitSet;
 
-/** Only enabled for the fingerprint-audited Sable storage layout. */
+/** Enabled for the maintained Sable storage layout. */
 @Pseudo
 @Mixin(targets = "dev.ryanhcode.sable.sublevel.storage.region.SubLevelStorageFile", remap = false)
 public abstract class MixinSableStorageClear {

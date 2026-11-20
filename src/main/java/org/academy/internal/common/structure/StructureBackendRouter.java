@@ -29,12 +29,6 @@ import org.academy.internal.common.sublevel.SubLevelId;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.jspecify.annotations.Nullable;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -42,12 +36,10 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiPredicate;
 
-/** Optional linkage is confined to a bridge constructed after the installed artifact is verified. */
+/** Optional linkage is confined to a bridge constructed after its dependencies are present. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class StructureBackendRouter {
     public static final Identifier SABLE_ID = AcademyCraft.academy("sable");
-    public static final String SABLE_VERSION = "2.0.6-port.26.2.0.70";
-    public static final String SABLE_SHA256 = "21a22bcd6b0dd5bc742472e332f7e8a17dd83cbbd471ebe97087e153acc206ca";
     private static final Map<MinecraftServer, Selection> SERVERS = new IdentityHashMap<>();
 
     private StructureBackendRouter() {}
@@ -397,21 +389,13 @@ public final class StructureBackendRouter {
         Bridge bridge = null;
         String reason;
         try {
-            var version = file.getMods().stream().filter(info -> info.getModId().equals("sable"))
-                    .findFirst().orElseThrow().getVersion().toString();
-            if (!SABLE_VERSION.equals(version)) throw new IllegalStateException("untested_sable_version:" + version);
-            if (!matchesArtifact(file.getFile().getFilePath(), SABLE_SHA256)) {
-                throw new IllegalStateException("untested_sable_artifact");
-            }
-            requireDependency(mods, "sablecompanion", "1.6.0-port.26.2.0.70",
-                    "91e4fe9ef30994904bfa18bf140e804714700cd89d272a337b3ecaea9df5cad4");
-            requireDependency(mods, "veil", "4.3.2-port.26.2.0.70",
-                    "b666125341e774dd13c57ace5b6a0b7a4a164d7249bb1d5413f98b383680c71d");
+            requireDependency(mods, "sablecompanion");
+            requireDependency(mods, "veil");
             bridge = (Bridge) Class.forName("org.academy.internal.common.structure.sable.SableStructureBridge")
                     .getConstructor().newInstance();
             reason = preflight.requiresMigration() ? "native_content_retained_migration_required"
-                    : "sable_loaded_queries_and_traction;capture_and_materialization_unavailable";
-        } catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) {
+                    : "sable_loaded";
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
             reason = "sable_bridge_unavailable:" + unavailable.getClass().getSimpleName() + ":" + unavailable.getMessage();
             AcademyCraft.LOGGER.warn("Sable bridge disabled; native structures remain inactive", unavailable);
         }
@@ -424,23 +408,10 @@ public final class StructureBackendRouter {
                 : StructureBackendStatus.Mode.SABLE, compatible, preflight.structures(), reason);
     }
 
-    private static void requireDependency(ModList mods, String id, String version, String hash) throws IOException {
-        var file = mods.getModFileById(id);
-        if (file == null || file.getMods().stream().noneMatch(info -> info.getModId().equals(id)
-                && info.getVersion().toString().equals(version))
-                || !matchesArtifact(file.getFile().getFilePath(), hash)) {
-            throw new IllegalStateException("untested_sable_dependency:" + id);
+    private static void requireDependency(ModList mods, String id) {
+        if (mods.getModFileById(id) == null) {
+            throw new IllegalStateException("missing_sable_dependency:" + id);
         }
-    }
-
-    static boolean matchesArtifact(Path path, String expected) throws IOException {
-        if (!Files.isRegularFile(path)) return false;
-        try (var input = Files.newInputStream(path)) {
-            var digest = MessageDigest.getInstance("SHA-256");
-            var buffer = new byte[65_536];
-            for (int count; (count = input.read(buffer)) >= 0;) if (count != 0) digest.update(buffer, 0, count);
-            return HexFormat.of().formatHex(digest.digest()).equalsIgnoreCase(expected);
-        } catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
     }
 
     private static void requireThread(MinecraftServer server) {

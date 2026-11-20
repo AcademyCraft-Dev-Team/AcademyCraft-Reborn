@@ -1,7 +1,6 @@
 package org.academy.internal.common.compat;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.ClassNode;
@@ -9,8 +8,6 @@ import org.objectweb.asm.tree.FieldInsnNode;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -18,44 +15,33 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Runs without Sable: inspects class bytes without loading either optional mixin target. */
 class SableStaffCompatibilityContractTest {
-    @TempDir Path directory;
-
     @Test
-    void fingerprintDoesNotAcceptVersionAloneOrMissingArtifacts() throws IOException {
-        var impostor = directory.resolve("same-version.jar");
-        Files.writeString(impostor, "not the audited nested Simulated artifact");
-        assertFalse(SableStaffMixinGate.matches(impostor, SableStaffMixinGate.VERSION));
-        assertFalse(SableStaffMixinGate.matches(impostor, "1.3.2"));
-        assertFalse(SableStaffMixinGate.matches(directory.resolve("missing.jar"), SableStaffMixinGate.VERSION));
-        assertFalse(SableStaffMixinGate.matches(directory, SableStaffMixinGate.VERSION));
+    void maintainedStaffRequiresItsDependenciesButNoBuildFingerprint() {
+        assertEquals(SableStaffMixinGate.State.VERIFIED, SableStaffMixinGate.inspect(true, true, true));
+        assertEquals(SableStaffMixinGate.State.UNSUPPORTED, SableStaffMixinGate.inspect(true, false, true));
+        assertEquals(SableStaffMixinGate.State.UNSUPPORTED, SableStaffMixinGate.inspect(true, true, false));
+        assertEquals(SableStaffMixinGate.State.UNSUPPORTED, SableStaffMixinGate.inspect(true, false, false));
+        for (var sable : new boolean[]{false, true}) {
+            for (var companion : new boolean[]{false, true}) {
+                assertEquals(SableStaffMixinGate.State.ABSENT, SableStaffMixinGate.inspect(false, sable, companion));
+            }
+        }
     }
 
     @Test
-    void knownStaffCannotEnableMixinsAgainstUnknownSableOrCompanion() {
-        for (var fingerprint : new String[]{SableStaffMixinGate.SHA256,
-                SableStaffMixinGate.SABLE_SHA256, SableStaffMixinGate.COMPANION_SHA256}) {
-            assertTrue(fingerprint.matches("[0-9a-f]{64}"), "Artifact SHA-256 must contain exactly 64 hexadecimal digits");
+    void maintainedForkMixinsDoNotReadArtifactVersionsOrHashes() throws IOException {
+        for (var name : new String[]{"SableStaffMixinGate", "SableContainerMixinGate"}) {
+            var pool = new String(bytes("org.academy.internal.common.compat." + name), StandardCharsets.ISO_8859_1);
+            assertFalse(pool.contains("getVersion"), name);
+            assertFalse(pool.contains("getFilePath"), name);
+            assertFalse(pool.contains("java/security/MessageDigest"), name);
         }
-        var staff = new SableStaffMixinGate.Fingerprint(SableStaffMixinGate.VERSION, SableStaffMixinGate.SHA256);
-        var sable = new SableStaffMixinGate.Fingerprint(SableStaffMixinGate.SABLE_VERSION, SableStaffMixinGate.SABLE_SHA256);
-        var companion = new SableStaffMixinGate.Fingerprint(SableStaffMixinGate.COMPANION_VERSION,
-                SableStaffMixinGate.COMPANION_SHA256);
-        assertTrue(SableStaffMixinGate.compatible(staff, sable, companion));
-        assertFalse(SableStaffMixinGate.compatible(staff, null, companion));
-        assertFalse(SableStaffMixinGate.compatible(staff, sable, null));
-        assertFalse(SableStaffMixinGate.compatible(staff,
-                new SableStaffMixinGate.Fingerprint("unknown", sable.sha256()), companion));
-        assertFalse(SableStaffMixinGate.compatible(staff,
-                new SableStaffMixinGate.Fingerprint(sable.version(), "0".repeat(64)), companion));
-        assertFalse(SableStaffMixinGate.compatible(staff, sable,
-                new SableStaffMixinGate.Fingerprint("unknown", companion.sha256())));
-        assertFalse(SableStaffMixinGate.compatible(staff, sable,
-                new SableStaffMixinGate.Fingerprint(companion.version(), "0".repeat(64))));
     }
 
     @Test
     void earlyLoaderAndNeutralViewsContainNoOptionalModTypeLinkage() throws IOException {
         for (var name : new String[]{"org.academy.internal.common.compat.SableStaffMixinGate",
+                "org.academy.internal.common.compat.SableContainerMixinGate",
                 "org.academy.internal.common.compat.PhysicsStaffHandlerAccess",
                 "org.academy.internal.common.compat.PhysicsStaffDragAccess",
                 "org.academy.mixin.plugin.MixinPlugin"}) {
@@ -97,7 +83,7 @@ class SableStaffCompatibilityContractTest {
                             required = Integer.valueOf(1).equals(annotation.values.get(i + 1));
                         }
                     }
-                    assertTrue(required, "Pinned compatibility must fail if its injection stops matching");
+                    assertTrue(required, "Maintained compatibility must fail if its injection stops matching");
                 }
             }
         }

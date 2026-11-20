@@ -64,6 +64,7 @@ import org.academy.internal.common.ability.aeromanip.movement.HighSpeedJetStruct
 import org.academy.internal.common.ability.aeromanip.skills.lv2.PneumaticGrasp;
 import org.academy.internal.common.ability.electromaster.magnet.MagneticStructureService;
 import org.academy.internal.common.structure.NativeStructureRuntime;
+import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.sable.SableContainerGuard;
 import org.academy.internal.common.structure.sable.SableStructureAccess;
 import org.academy.internal.common.structure.sable.SableStaffCompatibility;
@@ -348,11 +349,11 @@ public final class SableStructureSmoke {
 
     private void startCapture() {
         captureStarted = true;
-        // A heavy real fixture (>128 mass) proves the H-press throw bypasses the traction mass gate.
+        // Stay within the 128-box flight budget while exceeding the 128-mass traction gate.
         // It sits outside the default spawn protection radius so the permission check stays real.
         var origin = BASE.offset(0, 0, 7);
         var cells = new ArrayList<BlockPos>();
-        for (int x = 0; x < 6; x++) for (int z = 0; z < 6; z++) for (int y = 0; y < 4; y++) {
+        for (int x = 0; x < 6; x++) for (int z = 0; z < 6; z++) for (int y = 0; y < 3; y++) {
             cells.add(origin.offset(x, y, z));
         }
         for (var cell : cells) {
@@ -397,14 +398,14 @@ public final class SableStructureSmoke {
         var cell = BASE.offset(-2, 0, -4);
         require(host.getBlockState(cell).isAir() && host.getBlockEntity(cell) == null,
                 "Sable rejection fixture must start empty: " + cell);
-        host.setBlockAndUpdate(cell, Blocks.CHEST.defaultBlockState());
-        require(host.getBlockEntity(cell) instanceof ChestBlockEntity,
+        host.setBlockAndUpdate(cell, Blocks.FURNACE.defaultBlockState());
+        require(host.getBlockEntity(cell) instanceof net.minecraft.world.level.block.entity.FurnaceBlockEntity,
                 "Sable rejection fixture lost its block entity");
         var result = StructureTransactions.capture(host, StructureCaptureRequest.of(List.of(cell)));
         require(result.status() == StructureCaptureResult.Status.REJECTED
                         && result.detail().equals("block_entity_not_supported"),
                 "Sable block-entity capture must be rejected: " + result.status() + "/" + result.detail());
-        require(host.getBlockState(cell).is(Blocks.CHEST) && host.getBlockEntity(cell) != null,
+        require(host.getBlockState(cell).is(Blocks.FURNACE) && host.getBlockEntity(cell) != null,
                 "Rejected Sable capture must preserve its source");
         require(!captureJournalExists(result.transactionId()), "Rejected Sable capture must not journal");
         host.removeBlockEntity(cell);
@@ -653,6 +654,12 @@ public final class SableStructureSmoke {
                 require(StructureTraction.tryAcquire(player, UUID.randomUUID(), hit, budgetSettings, (_, _) -> true)
                                 .status() == StructureTraction.Status.TOO_HEAVY,
                         "Sable heavy fixture was not rejected by the traction mass gate");
+                var flightBody = StructureBackendRouter.orientationAccess(host, captureRef)
+                        .flatMap(access -> access.observe(host, captureRef));
+                evidence.append("kinetic_source_alive=").append(player.isAlive())
+                        .append("\nkinetic_source_disconnected=").append(player.hasDisconnected())
+                        .append("\nkinetic_source_boxes=").append(flightBody.map(value -> value.localBoxes().size()).orElse(-1))
+                        .append('\n');
                 require(KineticThrow.Server.pressHeld(player), "Sable H-press heavy throw was rejected");
                 var launched = StructureDynamics.motion(host, captureRef).orElseThrow(() ->
                         new IllegalStateException("Sable heavy throw lost its motion"));

@@ -98,6 +98,12 @@ public class SableReflectionTest {
         Class.forName("org.academy.internal.common.structure.sable.reflect.api.companion.math.Pose3d", true, loader);
     }
 
+    @Test void collisionContextFactoryPreservesItsSableReturnDescriptor() throws Exception {
+        var view = org.academy.internal.common.structure.sable.reflect.api.api.physics.collider.SableCollisionContext.class;
+        assertEquals(view, view.getMethod("get").getReturnType());
+        assertTrue(net.minecraft.world.phys.shapes.CollisionContext.class.isAssignableFrom(view));
+    }
+
     @Test void compiledBridgeAndMixinsContainOnlyStringReferencesToOptionalTypes() throws IOException {
         var root = java.nio.file.Path.of("build/classes/java/main/org/academy");
         assertTrue(java.nio.file.Files.isDirectory(root));

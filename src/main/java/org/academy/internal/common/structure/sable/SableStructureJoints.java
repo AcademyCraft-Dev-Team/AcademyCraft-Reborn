@@ -22,7 +22,7 @@ public final class SableStructureJoints {
         }
     }
 
-    /** Implemented only by the fingerprint-gated audited Rapier pipeline mixin. */
+    /** Implemented by the maintained Sable Rapier pipeline mixin. */
     public interface TrackedPipeline {
         boolean academy$hasJoint(Object source);
     }

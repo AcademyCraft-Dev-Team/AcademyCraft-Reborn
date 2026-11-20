@@ -12,7 +12,7 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Objects;
 
-/** Cooperative exclusivity with the pinned Suite physics staff; never loads its SavedData. */
+/** Cooperative exclusivity with the maintained Suite physics staff; never loads its SavedData. */
 public final class SableStaffCompatibility {
     private static final Map<MinecraftServer, Map<ServerLevel, PhysicsStaffHandlerAccess>> HANDLERS = new IdentityHashMap<>();
 

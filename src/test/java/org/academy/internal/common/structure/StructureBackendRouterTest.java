@@ -3,18 +3,11 @@ package org.academy.internal.common.structure;
 import org.academy.api.common.structure.StructureBackendStatus;
 import org.academy.internal.common.structure.space.NativeStructureManifest;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.util.HexFormat;
+import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class StructureBackendRouterTest {
-    @TempDir Path directory;
-
     @Test void installationPreflightRetainsEveryKindOfNativeOwnership() {
         var empty = new NativeStructureManifest.Preflight(0, false, true);
         var selected = StructureBackendRouter.decide(true, empty, "tested");
@@ -29,20 +22,19 @@ class StructureBackendRouterTest {
             assertEquals(existing.structures(), result.storedNativeStructures());
             assertTrue(result.sableQueriesAvailable());
         }
-        var unavailable = StructureBackendRouter.decide(false, empty, "unknown artifact");
+        var unavailable = StructureBackendRouter.decide(false, empty, "bridge initialization failed");
         assertEquals(StructureBackendStatus.Mode.INCOMPATIBLE, unavailable.mode());
         assertFalse(unavailable.sableQueriesAvailable());
     }
 
-    @Test void identicalVersionAndLengthCannotBypassTheArtifactContract() throws Exception {
-        var path = directory.resolve("sable.jar");
-        byte[] audited = {1, 2, 3, 4};
-        var hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(audited));
-        Files.write(path, audited);
-        assertTrue(StructureBackendRouter.matchesArtifact(path, hash));
-        Files.write(path, new byte[] {1, 2, 3, 5});
-        assertFalse(StructureBackendRouter.matchesArtifact(path, hash));
-        assertFalse(StructureBackendRouter.matchesArtifact(directory.resolve("missing.jar"), hash));
-        assertFalse(StructureBackendRouter.matchesArtifact(directory, hash));
+    @Test void maintainedForkRoutingDoesNotReadArtifactVersionsOrHashes() throws Exception {
+        try (var input = StructureBackendRouterTest.class.getResourceAsStream("StructureBackendRouter.class")) {
+            assertNotNull(input);
+            var pool = new String(input.readAllBytes(), StandardCharsets.ISO_8859_1);
+            assertFalse(pool.contains("getVersion"));
+            assertFalse(pool.contains("getFilePath"));
+            assertFalse(pool.contains("java/security/MessageDigest"));
+            assertFalse(pool.contains("capture_and_materialization_unavailable"));
+        }
     }
 }

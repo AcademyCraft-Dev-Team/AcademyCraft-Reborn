@@ -124,7 +124,7 @@ public final class SableStructureTraction {
         return true;
     }
 
-    /** Called only after the optional bridge's exact version/hash compatibility gate succeeds. */
+    /** Called only after the optional bridge's dependencies have been found. */
     public static synchronized void initialize() {
         if (initialized) return;
         SableReflection.listen(ForgeSablePrePhysicsTickEvent.class, SableStructureTraction::beforePhysics);

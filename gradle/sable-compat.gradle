@@ -1,5 +1,4 @@
 import groovy.json.JsonSlurper
-import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
@@ -12,41 +11,29 @@ if (lock.format != 'academy-sable-compat-v1') throw new GradleException('Unsuppo
 def forkRoot = file(providers.gradleProperty('academySableFork').getOrElse('../create-fork'))
 def mavenRoot = file(providers.gradleProperty('academySableMaven').getOrElse(new File(forkRoot, '.porting/maven').path))
 def artifactFile = { String role ->
+    def override = providers.gradleProperty("academySable${role.capitalize()}Jar")
+    if (override.isPresent()) return file(override.get())
     def artifact = lock.artifacts[role]
-    if (role == 'suite') return file(providers.gradleProperty('academySableSuiteJar')
-            .getOrElse(new File(forkRoot, artifact.forkPath).path))
+    if (role == 'suite') return new File(forkRoot, artifact.forkPath)
     def (group, name, version) = artifact.coordinate.split(':')
     new File(mavenRoot, "${group.replace('.', '/')}/${name}/${version}/${name}-${version}.jar")
 }
-def sha256 = { byte[] bytes -> MessageDigest.getInstance('SHA-256').digest(bytes).encodeHex().toString().toUpperCase(Locale.ROOT) }
-def verifyFile = { File jar, Map artifact ->
-    def hint = "Expected ${artifact.sha256} (${artifact.bytes} bytes). Set -PacademySableMaven=<fixed local Maven repository> " +
-            'or -PacademySableFork=<create-fork checkout>; Suite can use -PacademySableSuiteJar=<finished bundle>. ' +
-            'Provision the exact artifacts listed in docs/sable_compat_artifacts.json; the bridge is never silently omitted.'
-    if (!jar.isFile()) throw new GradleException("Missing fixed Sable compatibility input: ${jar.absolutePath}. ${hint}")
-    if (jar.length() != artifact.bytes || sha256(jar.bytes) != artifact.sha256) {
-        throw new GradleException("Sable compatibility artifact differs from the audited build: ${jar.absolutePath}. ${hint}")
+def verifyFile = { File jar ->
+    if (!jar.isFile()) {
+        throw new GradleException("Missing Sable compatibility input: ${jar.absolutePath}. " +
+                'Set academySableSableJar, academySableCreateJar or academySableSuiteJar to a maintained build.')
     }
-}
-def verifyArtifact = { String role ->
-    def jar = artifactFile(role)
-    def artifact = lock.artifacts[role]
-    verifyFile(jar, artifact)
-    if (artifact.embedded) new ZipFile(jar).withCloseable { zip ->
-        artifact.embedded.each { path, nestedRole ->
-            def entry = zip.getEntry(path)
-            if (entry == null) throw new GradleException("Missing pinned embedded dependency ${jar}!${path}")
-            byte[] bytes = zip.getInputStream(entry).withCloseable { it.bytes }
-            def nested = lock.artifacts[nestedRole]
-            if (bytes.length != nested.bytes || sha256(bytes) != nested.sha256) {
-                throw new GradleException("Embedded Sable dependency differs from ${nested.coordinate}: ${jar}!${path}")
-            }
+    try {
+        new ZipFile(jar).withCloseable { zip ->
+            if (zip.size() == 0) throw new GradleException("Empty Sable compatibility archive: ${jar.absolutePath}")
         }
+    } catch (IOException failure) {
+        throw new GradleException("Invalid Sable compatibility archive: ${jar.absolutePath}", failure)
     }
 }
 
-// Normal builds and tests have no Sable inputs. Explicit local runs below retain
-// fingerprint checks for the privately provisioned runtime, without downloading it.
+// Normal builds and tests have no Sable inputs. Local runs use explicitly provisioned
+// maintained builds; NeoForge resolves their declared and embedded dependencies.
 def sableCompatTest = tasks.register('sableCompatTest', Test) {
     group = 'verification'
     description = 'Runs dependency-free Sable adapter and control tests.'
@@ -112,19 +99,20 @@ def buildChecks = tasks.register('testSableCompatBuildChecks') {
         }
         def directory = temporaryDir
         def missing = new File(directory, "missing-${UUID.randomUUID()}.jar")
-        rejected('Missing fixed', { verifyFile(missing, lock.artifacts.sable) })
+        rejected('Missing Sable', { verifyFile(missing) })
         def fixture = new File(directory, 'fixture.jar')
         def classes = bridgeEntries.collectEntries { [(it): new byte[]{1}] }
         fixture.bytes = zipBytes(classes)
         verifyPackage(fixture)
-        def wrongHash = [bytes: fixture.length(), sha256: '0' * 64]
-        rejected('differs from the audited', { verifyFile(fixture, wrongHash) })
+        verifyFile(fixture)
+        fixture.setText('not a JAR', 'UTF-8')
+        rejected('Invalid Sable', { verifyFile(fixture) })
         fixture.bytes = zipBytes([(bridgeEntries.first()): new byte[]{1}])
         rejected('Missing always-built', { verifyPackage(fixture) })
         classes['META-INF/jarjar/hidden.jar'] = zipBytes(['dev/ryanhcode/sable/companion/math/Pose3d.class': new byte[]{1}])
         fixture.bytes = zipBytes(classes)
         rejected('External Sable dependency', { verifyPackage(fixture) })
-        logger.lifecycle('Sable build checks passed: missing input, wrong hash, missing bridge, nested dependency rejection.')
+        logger.lifecycle('Sable build checks passed: maintained archive, missing/corrupt input, missing bridge, nested dependency rejection.')
     }
 }
 tasks.named('check') { dependsOn packaging, buildChecks }
@@ -156,7 +144,7 @@ if (runtimeMode != 'none') {
         description = 'Verifies the explicitly selected runtime closure before an isolated Sable launch.'
         notCompatibleWithConfigurationCache('Rechecks runtime artifacts and isolated mod directories for every launch')
         doLast {
-            roles.each { verifyArtifact(it) }
+            runtimeJars.each { verifyFile(it) }
             def permitted = runtimeJars.collect { it.canonicalFile }.toSet()
             configurations.runtimeClasspath.files.findAll { it.isFile() && it.name.endsWith('.jar') }.each { jar ->
                 if (permitted.contains(jar.canonicalFile)) return
@@ -229,7 +217,7 @@ if (runtimeMode != 'none') {
     }
     tasks.matching { it.name in ['runClientSable', 'runServerSable'] }.configureEach {
         dependsOn verifyRuntime
-        notCompatibleWithConfigurationCache('Revalidates the fixed external JARs and isolated runtime directory')
+        notCompatibleWithConfigurationCache('Revalidates external JARs and isolated runtime directory')
     }
     tasks.matching { it.name == 'runClientSable' }.configureEach {
         doFirst { if (retentionEnabled) throw new GradleException('academySableRetention is a server-only fixture') }
