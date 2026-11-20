@@ -1,0 +1,16 @@
+allprojects {
+    afterEvaluate {
+        def directory = rootProject.file('run/entity-cut-smoke-20261108').canonicalFile
+        if (!directory.toPath().startsWith(rootProject.file('run').canonicalFile.toPath())
+                || !new File(directory, 'saves/test/level.dat').isFile()) {
+            throw new GradleException('Frozen model validation requires an isolated copied saves/test world')
+        }
+        neoForge.runs.named('clientDev') {
+            gameDirectory.set(directory)
+            systemProperty 'academy.frozenCutSmoke', 'true'
+            systemProperty 'academy.entityCutSmoke', 'false'
+            systemProperty 'academy.zeroTransferSmoke', 'false'
+            programArguments.addAll('--width', '1280', '--height', '720', '--quickPlaySingleplayer', 'test')
+        }
+    }
+}

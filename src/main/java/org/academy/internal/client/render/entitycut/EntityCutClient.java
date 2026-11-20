@@ -25,6 +25,7 @@ import org.academy.api.client.render.cut.CutVertex;
 import org.academy.api.client.render.cut.MeshBisector;
 import org.academy.api.client.render.entitycut.EntityVisualSnapshot;
 import org.academy.api.client.render.entitycut.EntityVisualSnapshotProvider;
+import org.academy.api.client.render.entitycut.EntityVisualSnapshots;
 import org.academy.api.client.render.entitycut.physics.FragmentBody;
 import org.academy.api.client.render.entitycut.physics.CollisionWorld;
 import org.academy.api.common.effect.EntityCutEffectRequest;
@@ -37,20 +38,19 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 
 /** Bounded, ephemeral two-piece visuals. Server death and loot never depend on this client service. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
 public final class EntityCutClient {
-    private static final int MAX_PENDING = 8;
-    private static final int MAX_ACTIVE = 4;
+    private static final int MAX_PENDING = 128;
+    private static final int MAX_ACTIVE = 16;
+    private static final int FREEZE_TICKS = 6;
     private static final int MAX_COLLISION_QUERY_BLOCKS = 4096;
-    private static final List<EntityVisualSnapshotProvider> PROVIDERS = new ArrayList<>();
-    private static final VanillaEntitySnapshot VANILLA = new VanillaEntitySnapshot();
     private static final Map<UUID, Pending> PENDING = new LinkedHashMap<>();
     private static final Map<UUID, Effect> ACTIVE = new LinkedHashMap<>();
     private static final Map<UUID, Long> FINISHED = new HashMap<>();
+    private static final Map<UUID, RetainedTarget> RETAINED = new LinkedHashMap<>();
     private static ClientLevel scene;
     private static long prepared, committed, renderedFrames;
     private static int lastCapTriangles, lastInputTriangles, lastOutputTriangles, lastOmittedSubmissions;
@@ -67,7 +67,7 @@ public final class EntityCutClient {
     }
 
     public static void registerProvider(EntityVisualSnapshotProvider provider) {
-        PROVIDERS.add(Objects.requireNonNull(provider));
+        EntitySnapshotCapture.register(provider);
     }
 
     public record Diagnostics(long prepared, long committed, long renderedFrames, int activeEffects,
@@ -75,7 +75,7 @@ public final class EntityCutClient {
                               int lastOutputTriangles, int lastOmittedSubmissions) {}
 
     public static Diagnostics diagnostics() {
-        return new Diagnostics(prepared, committed, renderedFrames, ACTIVE.size(), ACTIVE.size() * 2,
+        return new Diagnostics(prepared, committed, renderedFrames, ACTIVE.size(), (int) ACTIVE.values().stream().filter(Effect::split).count() * 2,
                 lastCapTriangles, lastInputTriangles, lastOutputTriangles, lastOmittedSubmissions);
     }
 
@@ -87,7 +87,7 @@ public final class EntityCutClient {
             if (effect.positive.body.isSleeping()) sleeping++;
             if (effect.negative.body.isSleeping()) sleeping++;
         }
-        return new PhysicsDiagnostics(ACTIVE.size() * 2, sleeping, collisionContacts, maximumSpeed);
+        return new PhysicsDiagnostics((int) ACTIVE.values().stream().filter(Effect::split).count() * 2, sleeping, collisionContacts, maximumSpeed);
     }
 
     public static boolean hasSnapshot(UUID targetId) {
@@ -115,26 +115,15 @@ public final class EntityCutClient {
             }
             case COMMIT -> {
                 if (ACTIVE.containsKey(request.sessionId())) return;
-                var pending = PENDING.remove(request.sessionId());
-                FINISHED.put(request.sessionId(), scene.getGameTime() + 80);
-                if (ACTIVE.size() >= MAX_ACTIVE || ACTIVE.values().stream()
-                        .anyMatch(effect -> effect.request.targetId().equals(request.targetId()))) return;
-                if (pending == null) pending = new Pending(request);
-                if (pending.snapshot == null) capture(pending);
-                if (pending.snapshot == null) return;
-                var snapshot = pending.snapshot;
-                try {
-                    var split = MeshBisector.split(snapshot.mesh(), request.plane().point().subtract(snapshot.origin()), request.plane().normal());
-                    if (!split.intersects() || split.positive().isEmpty() || split.negative().isEmpty()) return;
-                    ACTIVE.put(request.sessionId(), Effect.prepare(request, snapshot, split.positive(), split.negative(), scene.getGameTime()));
-                    lastCapTriangles = split.capTriangleCount();
-                    lastInputTriangles = snapshot.mesh().triangles().size();
-                    lastOutputTriangles = split.positive().triangles().size() + split.negative().triangles().size();
-                    lastOmittedSubmissions = snapshot.omittedSubmissions();
-                    committed++;
-                } catch (IllegalArgumentException failure) {
-                    AcademyCraft.LOGGER.debug("Entity cut declined unsupported geometry: {}", failure.getMessage());
+                var pending = PENDING.get(request.sessionId());
+                if (pending == null) {
+                    if (PENDING.size() >= MAX_PENDING) return;
+                    pending = new Pending(request);
+                    PENDING.put(request.sessionId(), pending);
                 }
+                pending.commit = request;
+                if (pending.snapshot == null) capture(pending);
+                present(pending);
             }
         }
     }
@@ -142,20 +131,58 @@ public final class EntityCutClient {
     private static void capture(Pending pending) {
         if (scene == null) return;
         var entity = scene.getEntity(pending.request.entityId());
-        if (!(entity instanceof LivingEntity living) || !entity.getUUID().equals(pending.request.targetId())) return;
-        for (var provider : PROVIDERS) {
-            try {
-                var snapshot = provider.capture(living, 1);
-                if (snapshot.isPresent()) { pending.snapshot = snapshot.get(); return; }
-            } catch (RuntimeException | LinkageError error) {
-                AcademyCraft.LOGGER.debug("Entity cut snapshot provider declined {}", living.getType(), error);
+        if (entity instanceof LivingEntity living && entity.getUUID().equals(pending.request.targetId())) pending.target = living;
+        if (pending.target == null) {
+            var retained = RETAINED.get(pending.request.targetId());
+            if (retained != null && retained.target.getId() == pending.request.entityId()) pending.target = retained.target;
+        }
+        if (pending.target != null && pending.target.level() == scene) {
+            EntityVisualSnapshots.capture(pending.target, 1).ifPresent(snapshot -> pending.snapshot = snapshot);
+        }
+    }
+
+    /** Retains the exact source object before authoritative cleanup removes its client indexes. */
+    public static void retainBeforeRemoval(Entity entity) {
+        updateScene();
+        if (!(entity instanceof LivingEntity living) || entity.level() != scene) return;
+        RETAINED.put(entity.getUUID(), new RetainedTarget(living, scene.getGameTime() + 40));
+        while (RETAINED.size() > MAX_PENDING) RETAINED.remove(RETAINED.keySet().iterator().next());
+        for (var pending : PENDING.values()) {
+            if (pending.request.targetId().equals(entity.getUUID()) && pending.request.entityId() == entity.getId()) {
+                pending.target = living;
+                if (pending.snapshot == null) capture(pending);
             }
         }
+    }
+
+    private static void present(Pending pending) {
+        if (pending.commit == null || pending.snapshot == null) return;
+        if (ACTIVE.values().stream().anyMatch(effect -> effect.request.targetId().equals(pending.request.targetId()))) {
+            PENDING.remove(pending.request.sessionId());
+            FINISHED.put(pending.request.sessionId(), scene.getGameTime() + 160);
+            return;
+        }
+        if (ACTIVE.size() >= MAX_ACTIVE) {
+            var oldest = ACTIVE.entrySet().stream().filter(entry -> entry.getValue().split()
+                    && entry.getValue().presentation.ready() && scene.getGameTime() - entry.getValue().splitStarted >= 6).findFirst().orElse(null);
+            if (oldest == null) return;
+            ACTIVE.remove(oldest.getKey());
+        }
+        var request = pending.commit;
+        var snapshot = pending.snapshot;
         try {
-            VANILLA.capture(living, 1).ifPresent(snapshot -> pending.snapshot = snapshot);
-        } catch (RuntimeException | LinkageError error) {
-            // Unsupported/custom renderers must not break the world render or change entity visibility.
-            AcademyCraft.LOGGER.debug("Entity cut capture unavailable for {}", living.getType(), error);
+            var split = MeshBisector.split(snapshot.mesh(), request.plane().point().subtract(snapshot.origin()), request.plane().normal());
+            if (!split.intersects() || split.positive().isEmpty() || split.negative().isEmpty()) return;
+            ACTIVE.put(request.sessionId(), Effect.prepare(request, snapshot, split.positive(), split.negative(), scene.getGameTime()));
+            PENDING.remove(request.sessionId());
+            FINISHED.put(request.sessionId(), scene.getGameTime() + 160);
+            lastCapTriangles = split.capTriangleCount();
+            lastInputTriangles = snapshot.mesh().triangles().size();
+            lastOutputTriangles = split.positive().triangles().size() + split.negative().triangles().size();
+            lastOmittedSubmissions = snapshot.omittedSubmissions();
+            committed++;
+        } catch (IllegalArgumentException failure) {
+            AcademyCraft.LOGGER.debug("Entity cut declined unsupported geometry: {}", failure.getMessage());
         }
     }
 
@@ -167,7 +194,17 @@ public final class EntityCutClient {
 
     public static boolean hasRenderedReplacement(UUID targetId) {
         return ACTIVE.values().stream().anyMatch(effect -> effect.request.targetId().equals(targetId)
-                && effect.presentation.ready());
+                && (effect.frozen.ready() || effect.presentation.ready()));
+    }
+
+    public static boolean hasFrozenReplacement(UUID targetId) {
+        return ACTIVE.values().stream().anyMatch(effect -> effect.request.targetId().equals(targetId)
+                && !effect.split() && effect.frozen.ready());
+    }
+
+    public static boolean hasSplitReplacement(UUID targetId) {
+        return ACTIVE.values().stream().anyMatch(effect -> effect.request.targetId().equals(targetId)
+                && effect.split() && effect.presentation.ready());
     }
 
     @SubscribeEvent
@@ -175,17 +212,13 @@ public final class EntityCutClient {
         updateScene();
         if (scene == null || Minecraft.getInstance().isPaused()) return;
         long now = scene.getGameTime();
-        PENDING.values().removeIf(pending -> pending.request.expiresAtGameTime() <= now);
-        for (var pending : PENDING.values()) {
-            var target = scene.getEntity(pending.request.entityId());
-            if (pending.snapshot == null || target instanceof LivingEntity living && living.isAlive()) capture(pending);
+        PENDING.values().removeIf(pending -> (pending.commit == null ? pending.request : pending.commit).expiresAtGameTime() <= now);
+        for (var pending : List.copyOf(PENDING.values())) {
+            if (pending.snapshot == null) capture(pending);
+            present(pending);
         }
-        ACTIVE.values().removeIf(effect -> {
-            var target = scene.getEntity(effect.request.entityId());
-            return effect.presentation.failed() || effect.request.expiresAtGameTime() <= now || now - effect.started >= 160
-                    || (now - effect.started > 10 && target != null
-                    && target.getUUID().equals(effect.request.targetId()) && target.isAlive());
-        });
+        ACTIVE.values().removeIf(effect -> effect.presentation.failed() || effect.frozen.failed()
+                || effect.request.expiresAtGameTime() <= now || now - effect.started >= 160);
         CollisionWorld world = bounds -> {
             // BlockCollisions also visits empty cells and a one-block border around the bounds.
             double cellsX = Math.floor(bounds.maxX + 1.0e-7) - Math.floor(bounds.minX - 1.0e-7) + 3;
@@ -208,6 +241,13 @@ public final class EntityCutClient {
         };
         ACTIVE.values().removeIf(effect -> {
             try {
+                if (!effect.split()) {
+                    if (effect.frozen.ready()) {
+                        if (effect.freezePresentedAt < 0) effect.freezePresentedAt = now;
+                        if (now - effect.freezePresentedAt >= FREEZE_TICKS) effect.splitStarted = now;
+                    }
+                    return false;
+                }
                 effect.positive.body.step(0.05, world);
                 effect.negative.body.step(0.05, world);
                 maximumSpeed = Math.max(maximumSpeed, Math.max(effect.positive.body.snapshot().linearVelocity().length(),
@@ -216,10 +256,13 @@ public final class EntityCutClient {
                 return false;
             } catch (IllegalArgumentException exhausted) {
                 AcademyCraft.LOGGER.debug("Entity cut physics budget exhausted", exhausted);
-                return true;
+                effect.positive.body.suspend();
+                effect.negative.body.suspend();
+                return false;
             }
         });
         FINISHED.values().removeIf(expiry -> expiry <= now);
+        RETAINED.values().removeIf(retained -> retained.expires <= now);
     }
 
     @SubscribeEvent
@@ -228,7 +271,9 @@ public final class EntityCutClient {
         if (scene == null || ACTIVE.isEmpty()) return;
         for (var effect : ACTIVE.values()) {
             if (effect.presentation.failed()) continue;
-            float age = (float) (scene.getGameTime() - effect.started + event.getPartialTick()) / 20;
+            if (!effect.split() || !effect.presentation.ready()) effect.frozen.render(event, false, 0);
+            if (!effect.split()) continue;
+            float age = (float) (scene.getGameTime() - effect.splitStarted + event.getPartialTick()) / 20;
             submitHalf(event, effect, effect.positive, age, 0);
             submitHalf(event, effect, effect.negative, age, effect.positive.groups.size());
         }
@@ -299,6 +344,7 @@ public final class EntityCutClient {
 
     private static void forgetPlayer(UUID targetId) {
         if (scene == null) return;
+        RETAINED.remove(targetId);
         PENDING.values().removeIf(pending -> {
             if (!pending.request.targetId().equals(targetId)) return false;
             FINISHED.put(pending.request.sessionId(), scene.getGameTime() + 160);
@@ -317,13 +363,17 @@ public final class EntityCutClient {
                 (shared, preparation, barrier, apply) -> barrier.wait(null).thenRunAsync(EntityCutClient::clear, apply));
     }
 
-    public static void clear() { PENDING.clear(); ACTIVE.clear(); FINISHED.clear(); }
+    public static void clear() { PENDING.clear(); ACTIVE.clear(); FINISHED.clear(); RETAINED.clear(); }
 
     private static final class Pending {
         final EntityCutEffectRequest request;
         EntityVisualSnapshot snapshot;
+        LivingEntity target;
+        EntityCutEffectRequest commit;
         Pending(EntityCutEffectRequest request) { this.request = request; }
     }
+
+    private record RetainedTarget(LivingEntity target, long expires) {}
 
     private record MaterialGroup(RenderType material, boolean cap, boolean quads, List<CutTriangle> triangles) {
         private MaterialGroup {
@@ -364,14 +414,30 @@ public final class EntityCutClient {
         }
     }
 
-    private record Effect(EntityCutEffectRequest request, EntityVisualSnapshot snapshot,
-                          HalfGeometry positive, HalfGeometry negative, long started, CutRenderReadiness presentation) {
+    private static final class Effect {
+        final EntityCutEffectRequest request;
+        final HalfGeometry positive, negative;
+        final long started;
+        final CutRenderReadiness presentation;
+        final FrozenEntityVisual frozen;
+        long splitStarted = -1;
+        long freezePresentedAt = -1;
+
+        Effect(EntityCutEffectRequest request, EntityVisualSnapshot snapshot, HalfGeometry positive, HalfGeometry negative, long started) {
+            this.request = request;
+            this.positive = positive;
+            this.negative = negative;
+            this.started = started;
+            presentation = new CutRenderReadiness(positive.groups.size() + negative.groups.size());
+            frozen = new FrozenEntityVisual(snapshot);
+        }
+
+        boolean split() { return splitStarted >= 0; }
         static Effect prepare(EntityCutEffectRequest request, EntityVisualSnapshot snapshot,
                               CutMesh positiveMesh, CutMesh negativeMesh, long started) {
             var positive = HalfGeometry.prepare(positiveMesh, snapshot);
             var negative = HalfGeometry.prepare(negativeMesh, snapshot);
-            var effect = new Effect(request, snapshot, positive, negative, started,
-                    new CutRenderReadiness(positive.groups.size() + negative.groups.size()));
+            var effect = new Effect(request, snapshot, positive, negative, started);
             double totalMass = positive.body.mass() + negative.body.mass();
             double reducedMass = positive.body.mass() * negative.body.mass() / totalMass;
             var positiveCenter = positive.body.snapshot().position();

@@ -22,6 +22,20 @@ class FragmentBodyTest {
     private static final AABB FLOOR = new AABB(-100, -2, -100, 100, 0, 100);
 
     @Test
+    void queryFailureCanSuspendWithoutDroppingOrMovingVisibleGeometry() {
+        var body = FragmentBody.create(cube(), new Vec3(0, 10, 0), new Vec3(2, 0, 0));
+        body.step(.05, EMPTY);
+        var position = body.snapshot().position();
+        body.suspend();
+        body.step(.05, EMPTY);
+        assertTrue(body.isSleeping());
+        assertTrue(body.isBudgetLimited());
+        assertEquals(position, body.snapshot().position());
+        assertEquals(position, body.interpolated(.5f).position());
+        assertEquals(Vec3.ZERO, body.snapshot().linearVelocity());
+    }
+
+    @Test
     void freeFallUsesGravityAndInheritedVelocityWithoutInventingSpin() {
         var body = FragmentBody.create(cube(), new Vec3(0, 10, 0), new Vec3(2, 0, 0));
         for (int i = 0; i < 20; i++) body.step(.05, EMPTY);

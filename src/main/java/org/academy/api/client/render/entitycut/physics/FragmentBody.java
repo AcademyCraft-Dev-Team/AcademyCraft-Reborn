@@ -105,6 +105,14 @@ public final class FragmentBody {
     public boolean isBudgetLimited() { return budgetLimited; }
     public int lastContactCount() { return lastContactCount; }
 
+    /** Retains the current visible fragment when its terrain query cannot be evaluated safely. */
+    public void suspend() {
+        previousPosition = position;
+        previousOrientation.set(orientation);
+        linearVelocity = angularVelocity = Vec3.ZERO;
+        sleeping = budgetLimited = true;
+    }
+
     /** Applies a world impulse at a world point, with the corresponding angular impulse. */
     public void addImpulse(Vec3 impulse, Vec3 worldPoint) {
         requireFinite(impulse);

@@ -5,6 +5,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import org.academy.internal.client.render.vfx.PlatinumExecutionVfxClient;
+import org.academy.internal.client.render.entitycut.FrozenExecutionClient;
 import org.academy.internal.common.network.EntityExecutionAckPacket;
 import org.academy.internal.common.network.EntityExecutionStatePacket;
 import org.academy.internal.server.entity.EntityExecutionRuntime;
@@ -67,15 +68,17 @@ public final class EntityExecutionClient {
         }
         if (level == null || !level.dimension().identifier().equals(packet.dimension)) return;
         if (packet.phase == EntityExecutionStatePacket.PREPARING) {
-            PlatinumExecutionVfxClient.enqueuePreparing(packet.executionId, packet.position.x, packet.position.y,
-                    packet.position.z, packet.yaw, packet.width, packet.height, packet.delayTicks);
+            FrozenExecutionClient.prepare(packet.executionId, packet.targetId, packet.entityId, packet.delayTicks);
         } else if (packet.phase == EntityExecutionStatePacket.CANCELLED) {
+            FrozenExecutionClient.stop(packet.executionId);
             PlatinumExecutionVfxClient.stop(packet.executionId);
         } else {
+            FrozenExecutionClient.stop(packet.executionId);
             PlatinumExecutionVfxClient.stop(packet.executionId);
             boolean clean;
             try {
                 for (var target : findSubjects(level, packet.targetId)) {
+                    org.academy.internal.client.render.entitycut.EntityCutClient.retainBeforeRemoval(target);
                     TERMINAL.put(packet.targetId, new WeakReference<>(target));
                     cleanSubject(level, target);
                 }
