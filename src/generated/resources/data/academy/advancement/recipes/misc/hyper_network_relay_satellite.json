@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_network_relay_satellite": {
+      "conditions": {
+        "items": [
+          {
+            "items": "academy:network_relay_satellite"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "academy:hyper_network_relay_satellite"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_network_relay_satellite"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "academy:hyper_network_relay_satellite"
+    ]
+  }
+}

@@ -114,8 +114,11 @@ public final class ImagPhaseDowsingRodSpecialRenderer
     private static void applyModelTransform(ItemDisplayContext displayContext, PoseStack poseStack) {
         if (isHeld(displayContext)) {
             poseStack.translate(0.5F, 0.5F, 0.5F);
-            poseStack.mulPose(Axis.XP.rotationDegrees(180.0F));
-            if (!displayContext.firstPerson()) {
+            if (displayContext.firstPerson()) {
+                poseStack.mulPose(Axis.XP.rotationDegrees(180.0F));
+            } else {
+                // The raised crossbow pose carries the grip with the forearm and the muzzle slightly down.
+                poseStack.mulPose(Axis.XP.rotationDegrees(168.0F));
                 poseStack.mulPose(Axis.YP.rotationDegrees(90.0F));
             }
             var modelScale = displayContext.firstPerson()

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "A": "minecraft:amethyst_shard",
+    "C": "academy:imag_phase_circuit",
+    "P": "academy:imag_phase_plate",
+    "U": "academy:empty_unit"
+  },
+  "pattern": [
+    "ACP",
+    " PU"
+  ],
+  "result": {
+    "id": "academy:laser_designator"
+  }
+}

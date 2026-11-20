@@ -1,7 +1,7 @@
 {
   "model": {
     "type": "minecraft:special",
-    "base": "minecraft:block/block",
+    "base": "academy:item/omni_crafting_table",
     "model": {
       "type": "academy:omni_crafting_table"
     }

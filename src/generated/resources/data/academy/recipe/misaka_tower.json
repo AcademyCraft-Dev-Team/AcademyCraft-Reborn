@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bread",
+    "minecraft:cooked_beef",
+    "minecraft:baked_potato",
+    "minecraft:carrot"
+  ],
+  "result": {
+    "id": "academy:misaka_tower"
+  }
+}

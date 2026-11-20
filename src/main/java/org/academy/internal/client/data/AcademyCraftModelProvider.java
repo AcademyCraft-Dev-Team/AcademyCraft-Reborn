@@ -14,6 +14,7 @@ import net.minecraft.client.renderer.item.properties.select.DisplayContext;
 import net.minecraft.client.renderer.special.TridentSpecialRenderer;
 import net.minecraft.client.resources.model.UnbakedModel;
 import net.minecraft.client.resources.model.sprite.Material;
+import net.minecraft.core.Holder;
 import net.minecraft.data.PackOutput;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.Item;
@@ -28,6 +29,7 @@ import org.academy.internal.common.world.item.Items;
 import org.academy.internal.common.world.level.block.Blocks;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 import static net.minecraft.client.data.models.model.TexturedModel.createDefault;
 import static org.academy.AcademyCraft.academy;
@@ -35,6 +37,14 @@ import static org.academy.AcademyCraft.academy;
 public final class AcademyCraftModelProvider extends ModelProvider {
     public AcademyCraftModelProvider(PackOutput output) {
         super(output, AcademyCraft.MOD_ID);
+    }
+
+    @Override
+    protected Stream<? extends Holder<Block>> getKnownBlocks() {
+        // These blockstates are maintained in src/main/resources.
+        return super.getKnownBlocks().filter(holder ->
+                holder.value() != Blocks.PHASED_IRON.get()
+                        && holder.value() != Blocks.INERT_AIM_DIFFUSION_FIELD.get());
     }
 
     @Override
@@ -385,7 +395,7 @@ public final class AcademyCraftModelProvider extends ModelProvider {
         itemModels.itemModelOutput.accept(
                 Items.OMNI_CRAFTING_TABLE.get(),
                 ItemModelUtils.specialModel(
-                        AcademyCraft.vanilla("block").withPrefix("block/"),
+                        academy("item/omni_crafting_table"),
                         OmniCraftingTableSpecialRenderer.Unbaked.INSTANCE
                 )
         );

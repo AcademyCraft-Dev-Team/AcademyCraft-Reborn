@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "academy:imag_phase_crystal",
+    "E": "minecraft:ender_eye",
+    "R": "academy:imag_phase_circuit",
+    "S": "academy:network_relay_satellite"
+  },
+  "pattern": [
+    " E ",
+    "CSC",
+    " R "
+  ],
+  "result": {
+    "id": "academy:hyper_network_relay_satellite"
+  }
+}

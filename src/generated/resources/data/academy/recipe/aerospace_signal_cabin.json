@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "C": "academy:imag_phase_circuit",
+    "I": "academy:imag_phase_ingot",
+    "P": "academy:imag_phase_plate",
+    "S": "academy:wind_gen_base_screen",
+    "T": "academy:data_terminal"
+  },
+  "pattern": [
+    "PSP",
+    "CTC",
+    "III"
+  ],
+  "result": {
+    "id": "academy:aerospace_signal_cabin"
+  }
+}

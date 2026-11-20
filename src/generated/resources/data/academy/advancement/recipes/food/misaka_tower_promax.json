@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_misaka_tower": {
+      "conditions": {
+        "items": [
+          {
+            "items": "academy:misaka_tower"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "academy:misaka_tower_promax"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_misaka_tower"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "academy:misaka_tower_promax"
+    ]
+  }
+}

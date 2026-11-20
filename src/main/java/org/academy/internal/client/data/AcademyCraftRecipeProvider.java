@@ -5,6 +5,7 @@ import net.minecraft.data.PackOutput;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.RecipeProvider;
+import net.minecraft.world.item.Item;
 import org.academy.internal.common.world.item.Items;
 
 import java.util.concurrent.CompletableFuture;
@@ -18,6 +19,9 @@ public final class AcademyCraftRecipeProvider extends RecipeProvider {
 
     @Override
     protected void buildRecipes() {
+        buildMisakaNetworkRecipes();
+        buildLaboratoryRecipes();
+
         shaped(RecipeCategory.TOOLS, Items.SPATIAL_STORAGE_UNIT.get())
                 .define('P', Items.IMAG_PHASE_PLATE.get())
                 .define('E', ENDER_PEARL)
@@ -267,6 +271,146 @@ public final class AcademyCraftRecipeProvider extends RecipeProvider {
                 .pattern("IGI")
                 .pattern(" I ")
                 .unlockedBy("has_iron_ingot", has(IRON_INGOT))
+                .save(output);
+    }
+
+    private void buildMisakaNetworkRecipes() {
+        shapeless(RecipeCategory.FOOD, Items.MISAKA_TOWER.get())
+                .requires(BREAD)
+                .requires(COOKED_BEEF)
+                .requires(BAKED_POTATO)
+                .requires(CARROT)
+                .unlockedBy("has_cooked_beef", has(COOKED_BEEF))
+                .save(output);
+
+        shapeless(RecipeCategory.FOOD, Items.MISAKA_TOWER_PROMAX.get())
+                .requires(Items.MISAKA_TOWER.get())
+                .requires(CHORUS_FRUIT)
+                .requires(PITCHER_PLANT)
+                .unlockedBy("has_misaka_tower", has(Items.MISAKA_TOWER.get()))
+                .save(output);
+
+        shaped(RecipeCategory.REDSTONE, Items.SATELLITE_LAUNCH_PAD.get())
+                .define('P', Items.IMAG_PHASE_PLATE.get())
+                .define('C', Items.IMAG_PHASE_CIRCUIT.get())
+                .define('I', IRON_BLOCK)
+                .define('T', PISTON)
+                .pattern("PPP")
+                .pattern("ITI")
+                .pattern("ICI")
+                .unlockedBy("has_imag_phase_circuit", has(Items.IMAG_PHASE_CIRCUIT.get()))
+                .save(output);
+
+        shaped(RecipeCategory.REDSTONE, Items.AEROSPACE_SIGNAL_CABIN.get())
+                .define('P', Items.IMAG_PHASE_PLATE.get())
+                .define('C', Items.IMAG_PHASE_CIRCUIT.get())
+                .define('S', Items.WIND_GEN_BASE_SCREEN.get())
+                .define('T', Items.DATA_TERMINAL.get())
+                .define('I', Items.IMAG_PHASE_INGOT.get())
+                .pattern("PSP")
+                .pattern("CTC")
+                .pattern("III")
+                .unlockedBy("has_imag_phase_circuit", has(Items.IMAG_PHASE_CIRCUIT.get()))
+                .save(output);
+
+        shaped(RecipeCategory.REDSTONE, Items.ENERGY_LASER_TOWER.get())
+                .define('A', AMETHYST_SHARD)
+                .define('G', GLASS)
+                .define('C', Items.IMAG_PHASE_CIRCUIT.get())
+                .define('I', Items.IMAG_PHASE_INGOT.get())
+                .define('N', Items.WIRELESS_NODE.get())
+                .pattern("GAG")
+                .pattern("ICI")
+                .pattern("INI")
+                .unlockedBy("has_wireless_node", has(Items.WIRELESS_NODE.get()))
+                .save(output);
+
+        shaped(RecipeCategory.MISC, Items.NETWORK_RELAY_SATELLITE.get())
+                .define('R', LIGHTNING_ROD.weathering().unaffected())
+                .define('S', Items.SOLAR_GEN.get())
+                .define('C', Items.IMAG_PHASE_CIRCUIT.get())
+                .define('I', Items.IMAG_PHASE_INGOT.get())
+                .define('P', Items.IMAG_PHASE_PLATE.get())
+                .pattern(" R ")
+                .pattern("SCS")
+                .pattern("PIP")
+                .unlockedBy("has_solar_gen", has(Items.SOLAR_GEN.get()))
+                .save(output);
+
+        shaped(RecipeCategory.MISC, Items.HYPER_NETWORK_RELAY_SATELLITE.get())
+                .define('E', ENDER_EYE)
+                .define('C', Items.IMAG_PHASE_CRYSTAL.get())
+                .define('R', Items.IMAG_PHASE_CIRCUIT.get())
+                .define('S', Items.NETWORK_RELAY_SATELLITE.get())
+                .pattern(" E ")
+                .pattern("CSC")
+                .pattern(" R ")
+                .unlockedBy("has_network_relay_satellite", has(Items.NETWORK_RELAY_SATELLITE.get()))
+                .save(output);
+
+        shaped(RecipeCategory.TOOLS, Items.LASER_DESIGNATOR.get())
+                .define('A', AMETHYST_SHARD)
+                .define('C', Items.IMAG_PHASE_CIRCUIT.get())
+                .define('P', Items.IMAG_PHASE_PLATE.get())
+                .define('U', Items.EMPTY_UNIT.get())
+                .pattern("ACP")
+                .pattern(" PU")
+                .unlockedBy("has_imag_phase_circuit", has(Items.IMAG_PHASE_CIRCUIT.get()))
+                .save(output);
+    }
+
+    private void buildLaboratoryRecipes() {
+        laboratoryWallPanel(Items.LABORATORY_LIGHT_WALL_PANEL.get(), DYE.white());
+        laboratoryWallPanel(Items.LABORATORY_GRAY_WALL_PANEL.get(), DYE.gray());
+        laboratoryWallPanel(Items.LABORATORY_DARK_WALL_PANEL.get(), DYE.black());
+
+        laboratoryGrate(Items.LABORATORY_LIGHT_GRATE.get(), DYE.white());
+        laboratoryGrate(Items.LABORATORY_GRAY_GRATE.get(), DYE.gray());
+        laboratoryGrate(Items.LABORATORY_DARK_GRATE.get(), DYE.black());
+
+        laboratoryBricks(Items.LABORATORY_LIGHT_BRICKS.get(), DYE.white());
+        laboratoryBricks(Items.LABORATORY_DARK_BRICKS.get(), DYE.black());
+
+        shaped(RecipeCategory.REDSTONE, Items.LABORATORY_METAL_TRAPDOOR.get(), 2)
+                .define('P', Items.LABORATORY_GRAY_WALL_PANEL.get())
+                .define('I', IRON_INGOT)
+                .pattern("PP")
+                .pattern("II")
+                .unlockedBy("has_laboratory_gray_wall_panel", has(Items.LABORATORY_GRAY_WALL_PANEL.get()))
+                .save(output);
+    }
+
+    private void laboratoryWallPanel(Item panel, Item dye) {
+        shaped(RecipeCategory.BUILDING_BLOCKS, panel, 4)
+                .define('S', SMOOTH_STONE)
+                .define('I', IRON_NUGGET)
+                .define('D', dye)
+                .pattern("ISI")
+                .pattern("SDS")
+                .pattern("ISI")
+                .unlockedBy("has_smooth_stone", has(SMOOTH_STONE))
+                .save(output);
+    }
+
+    private void laboratoryGrate(Item grate, Item dye) {
+        shaped(RecipeCategory.BUILDING_BLOCKS, grate, 4)
+                .define('I', IRON_NUGGET)
+                .define('D', dye)
+                .pattern("III")
+                .pattern(" D ")
+                .pattern("III")
+                .unlockedBy("has_iron_nugget", has(IRON_NUGGET))
+                .save(output);
+    }
+
+    private void laboratoryBricks(Item bricks, Item dye) {
+        shaped(RecipeCategory.BUILDING_BLOCKS, bricks, 4)
+                .define('B', STONE_BRICKS)
+                .define('D', dye)
+                .pattern(" B ")
+                .pattern("BDB")
+                .pattern(" B ")
+                .unlockedBy("has_stone_bricks", has(STONE_BRICKS))
                 .save(output);
     }
 
