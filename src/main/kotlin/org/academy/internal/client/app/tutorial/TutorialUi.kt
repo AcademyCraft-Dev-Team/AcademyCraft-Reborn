@@ -96,6 +96,8 @@ object TutorialUi {
         networkPage("satellites"),
         networkPage("charging"),
         networkPage("compute"),
+        networkPage("air_canister").copy(eyebrowKey = "app.academy.tutorial.eyebrow.portable_resources"),
+        networkPage("iron_sand_unit").copy(eyebrowKey = "app.academy.tutorial.eyebrow.portable_resources"),
         recipePage(
             "probe", AcademyItems.IMAG_PHASE_DOWSING_ROD.get(),
             listOf(

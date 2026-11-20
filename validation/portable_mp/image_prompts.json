@@ -1,0 +1,17 @@
+{
+  "mode": "built-in image_gen",
+  "transparent_background": true,
+  "import": "Nearest-neighbor downsampling to 64x64 RGBA PNG.",
+  "assets": [
+    {
+      "name": "compressed_air_canister",
+      "prompt": "Use case: stylized-concept. Asset type: Minecraft mod inventory item texture, a single square transparent PNG. A compact portable compressed-air canister from the scientific side of A Certain Magical Index Academy City. A short upright silver-grey pressure cylinder, charcoal protective ribs, a small brass valve and a circular pressure gauge at the top, one restrained cyan blue band, tiny carrying eyelet. No hose. Style: crisp low-resolution hand-pixeled inventory sprite, pixel art with hard square pixel edges, limited muted palette, readable silhouette at tiny icon size, three-quarter view matching existing AcademyCraft scientific item icons. Object centered and fills 80 percent of square. Genuine transparent background, no floor, no shadow outside object, no text, no frame, no watermark. Save the image as compressed_air_canister.png",
+      "output": "src/main/resources/assets/academy/textures/item/compressed_air_canister.png"
+    },
+    {
+      "name": "iron_sand_unit",
+      "prompt": "Use case: stylized-concept. Asset type: Minecraft mod inventory item texture, a single square transparent PNG. A compact portable iron-sand storage unit from the scientific side of A Certain Magical Index Academy City. A squat rectangular graphite and silver cartridge with a visible narrow transparent window filled with dark iron-sand grains, a small magnetic coil housing, two strong latch clips, tiny carrying eyelet and restrained amber status indicator. Style: crisp low-resolution hand-pixeled inventory sprite, pixel art with hard square pixel edges, limited muted palette, readable silhouette at tiny icon size, three-quarter view matching existing AcademyCraft scientific item icons. Object centered and fills 80 percent of square. Genuine transparent background, no floor, no shadow outside object, no text, no frame, no watermark. Save the image as iron_sand_unit.png",
+      "output": "src/main/resources/assets/academy/textures/item/iron_sand_unit.png"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "C": "academy:imag_phase_circuit",
+    "I": "minecraft:iron_ingot",
+    "P": "academy:imag_phase_plate",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "PCP",
+    "IRI",
+    "PPP"
+  ],
+  "result": {
+    "id": "academy:iron_sand_unit"
+  }
+}

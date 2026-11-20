@@ -16,8 +16,6 @@ import org.academy.internal.server.world.level.storage.MisakaSavedDataCodecs;
 
 import java.util.UUID;
 
-import java.util.UUID;
-
 import static org.academy.AcademyCraft.MOD_ID;
 
 public final class ItemDataComponents {
@@ -28,6 +26,10 @@ public final class ItemDataComponents {
             DATA_COMPONENTS.registerComponentType("energy", builder -> builder
                     .persistent(Codec.INT)
                     .networkSynchronized(ByteBufCodecs.VAR_INT));
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Float>> STORED_MP =
+            DATA_COMPONENTS.registerComponentType("stored_mp", builder -> builder
+                    .persistent(Codec.FLOAT).networkSynchronized(ByteBufCodecs.FLOAT));
 
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<DarkmatterIntegrity>>
             DARKMATTER_INTEGRITY = DATA_COMPONENTS.registerComponentType(

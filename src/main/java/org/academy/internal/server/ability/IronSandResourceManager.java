@@ -126,34 +126,14 @@ public final class IronSandResourceManager implements AbilitySubsystem, IronSand
 
     @Override
     public AbilityResourceAccount account(ServerPlayer player) {
-        var uuid = player.getUUID();
+        if (dataManager.getPlayerAbilityCategory(player.getUUID()) == AbilityCategories.ELECTROMASTER.get()) {
+            return cpManager.mpAccount(player);
+        }
         return new AbilityResourceAccount() {
-            @Override public double current() {
-                return dataManager.getPlayerAbilityCategory(uuid) == AbilityCategories.ELECTROMASTER.get()
-                        ? cpManager.getCurrMP(uuid) : 0;
-            }
-            @Override public double capacity() {
-                return dataManager.getPlayerAbilityCategory(uuid) == AbilityCategories.ELECTROMASTER.get()
-                        ? cpManager.getMaxMP(uuid) : 0;
-            }
-            @Override public boolean tryConsume(double amount) {
-                if (!Double.isFinite(amount) || amount < 0 || amount > current() + 1.0e-6) return false;
-                if (amount > 0) {
-                    cpManager.setCurrMP(uuid, (float) Math.max(0, current() - amount));
-                    changed(uuid);
-                }
-                return true;
-            }
-            @Override public double recover(double amount) {
-                if (!Double.isFinite(amount) || amount <= 0) return 0;
-                var before = current();
-                var after = Math.min(capacity(), before + amount);
-                if (after > before) {
-                    cpManager.setCurrMP(uuid, (float) after);
-                    changed(uuid);
-                }
-                return Math.max(0, after - before);
-            }
+            @Override public double current() { return 0; }
+            @Override public double capacity() { return 0; }
+            @Override public boolean tryConsume(double amount) { return Double.isFinite(amount) && amount == 0; }
+            @Override public double recover(double amount) { return 0; }
         };
     }
 
@@ -161,7 +141,7 @@ public final class IronSandResourceManager implements AbilitySubsystem, IronSand
                            int iterationTicks, String stackGroup, int stackLimit) {
         if (!available(player)) return false;
         reconcileCapacity(player);
-        if (!cpManager.tryOccupationAndConsumeMP(player.getUUID(), cpCost, massCost, skill,
+        if (!cpManager.tryOccupationAndConsumeMP(player, cpCost, massCost, skill,
                 iterationTicks, false, stackGroup, stackLimit)) return false;
         changed(player.getUUID());
         return true;

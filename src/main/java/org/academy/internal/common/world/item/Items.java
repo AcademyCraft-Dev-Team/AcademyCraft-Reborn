@@ -107,6 +107,12 @@ public final class Items {
             ITEMS.registerItem("paper_airplane", properties -> new PaperAirplaneItem(properties.stacksTo(64)));
     public static final DeferredHolder<Item, MagneticHookItem> MAGNETIC_HOOK =
             ITEMS.registerItem("magnetic_hook", MagneticHookItem::new);
+    public static final DeferredHolder<Item, ResourceContainerItem> COMPRESSED_AIR_CANISTER =
+            ITEMS.registerItem("compressed_air_canister", properties -> new ResourceContainerItem(properties,
+                    org.academy.api.common.ability.AbilityResourceItem.Type.COMPRESSED_AIR));
+    public static final DeferredHolder<Item, ResourceContainerItem> IRON_SAND_UNIT =
+            ITEMS.registerItem("iron_sand_unit", properties -> new ResourceContainerItem(properties,
+                    org.academy.api.common.ability.AbilityResourceItem.Type.IRON_SAND));
     public static final DeferredHolder<Item, BlockItem> LABORATORY_LIGHT_WALL_PANEL =
             ITEMS.registerSimpleBlockItem("laboratory_light_wall_panel", Blocks.LABORATORY_LIGHT_WALL_PANEL);
     public static final DeferredHolder<Item, BlockItem> LABORATORY_GRAY_WALL_PANEL =

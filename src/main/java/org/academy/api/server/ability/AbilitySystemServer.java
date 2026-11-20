@@ -1506,7 +1506,7 @@ public final class AbilitySystemServer {
     }
 
     public float getPlayerCurrMP(UUID uuid) {
-        return playerCPManager.getCurrMP(uuid);
+        return playerCPManager.getAvailableMP(uuid);
     }
 
     public void setPlayerCurrMP(UUID uuid, float currMP) {
@@ -1524,7 +1524,15 @@ public final class AbilitySystemServer {
     }
 
     public float getPlayerMaxMP(UUID uuid) {
-        return playerCPManager.getMaxMP(uuid);
+        return playerCPManager.getTotalMaxMP(uuid);
+    }
+
+    public AbilityResourceAccount portableMpAccount(ServerPlayer player) {
+        return playerCPManager.mpAccount(player);
+    }
+
+    public AbilityResourceAccount itemCpAccount(ServerPlayer player, net.minecraft.world.item.Item item, int iterationPoints) {
+        return playerCPManager.itemCpAccount(player, item, iterationPoints);
     }
 
     public void setPlayerMaxMP(UUID uuid, float maxMP) {

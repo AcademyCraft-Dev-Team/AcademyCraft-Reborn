@@ -1,0 +1,14 @@
+allprojects {
+    afterEvaluate {
+        def directory = rootProject.file('run/portable-mp-client').canonicalFile
+        if (!new File(directory, 'saves/Portable MP Smoke/level.dat').isFile()
+                || !new File(directory, 'saves/Portable MP Smoke/data/minecraft/world_gen_settings.dat').isFile()) {
+            throw new GradleException('Prepare the isolated Portable MP Smoke save first')
+        }
+        neoForge.runs.named('clientDev') {
+            gameDirectory.set(directory)
+            systemProperty 'academy.portableMpSmoke', 'true'
+            programArguments.addAll('--width', '1600', '--height', '900', '--quickPlaySingleplayer', 'Portable MP Smoke')
+        }
+    }
+}

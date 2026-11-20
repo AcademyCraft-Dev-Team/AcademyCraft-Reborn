@@ -65,7 +65,7 @@ public final class AeromanipResourceManager implements AbilitySubsystem {
     }
 
     public float getCurrent(ServerPlayer player) {
-        return getIntrinsicAmount(player);
+        return (float) playerCPManager.mpAccount(player).current();
     }
 
     public float getIntrinsicAmount(ServerPlayer player) {
@@ -74,7 +74,7 @@ public final class AeromanipResourceManager implements AbilitySubsystem {
     }
 
     public float getCapacity(ServerPlayer player) {
-        return configuredCapacity(player);
+        return (float) playerCPManager.mpAccount(player).capacity();
     }
 
     public boolean tryConsume(ServerPlayer player, float amount) {
@@ -82,9 +82,7 @@ public final class AeromanipResourceManager implements AbilitySubsystem {
         reconcile(player, false);
         var data = playerDataManager.getData(player.getUUID());
         if (data == null) return false;
-        var cpData = data.getCpData();
-        if (cpData.getCurrMP() + EPSILON < amount) return false;
-        if (amount > 0.0f) cpData.setCurrMP(Math.max(0.0f, cpData.getCurrMP() - amount));
+        if (!playerCPManager.mpAccount(player).tryConsume(amount)) return false;
         commitUse(player, data);
         return true;
     }
@@ -104,7 +102,7 @@ public final class AeromanipResourceManager implements AbilitySubsystem {
                 || !Float.isFinite(compressedAirCost) || compressedAirCost < 0.0f) return false;
         reconcile(player, false);
         if (!playerCPManager.tryOccupationAndConsumeMP(
-                player.getUUID(), actualCpCost, compressedAirCost, skill,
+                player, actualCpCost, compressedAirCost, skill,
                 iterationTicks, false, stackGroup, stackLimit)) return false;
         var data = playerDataManager.getData(player.getUUID());
         if (data != null) commitUse(player, data);

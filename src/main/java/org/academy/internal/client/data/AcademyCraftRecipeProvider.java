@@ -129,6 +129,20 @@ public final class AcademyCraftRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_iron_ingot", has(IRON_INGOT))
                 .save(output);
 
+        shaped(RecipeCategory.TOOLS, Items.COMPRESSED_AIR_CANISTER.get())
+                .define('P', Items.IMAG_PHASE_PLATE.get()).define('I', IRON_INGOT)
+                .define('L', LEVER).define('G', GLASS)
+                .pattern(" L ").pattern("PGP").pattern("PIP")
+                .unlockedBy("has_imag_phase_plate", has(Items.IMAG_PHASE_PLATE.get()))
+                .save(output);
+
+        shaped(RecipeCategory.TOOLS, Items.IRON_SAND_UNIT.get())
+                .define('P', Items.IMAG_PHASE_PLATE.get()).define('C', Items.IMAG_PHASE_CIRCUIT.get())
+                .define('I', IRON_INGOT).define('R', REDSTONE)
+                .pattern("PCP").pattern("IRI").pattern("PPP")
+                .unlockedBy("has_imag_phase_circuit", has(Items.IMAG_PHASE_CIRCUIT.get()))
+                .save(output);
+
         shaped(RecipeCategory.REDSTONE, Items.WIRELESS_NODE.get())
                 .define('E', ENDER_PEARL)
                 .define('I', Items.IMAG_PHASE_INGOT.get())
