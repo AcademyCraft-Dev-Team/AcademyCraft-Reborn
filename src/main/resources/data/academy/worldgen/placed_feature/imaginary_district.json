@@ -1,0 +1,6 @@
+{
+  "feature": "academy:imaginary_district",
+  "placement": [
+    { "type": "minecraft:biome" }
+  ]
+}

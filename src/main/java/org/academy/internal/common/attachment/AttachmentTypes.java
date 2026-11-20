@@ -12,6 +12,7 @@ import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
 import org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeapon;
 import org.academy.internal.common.ability.electromaster.skills.lv4.IronSandArsenal;
 import org.academy.internal.common.ability.electromaster.skills.lv4.Railgun;
+import org.academy.internal.server.world.imaginarydistrict.ImaginaryDistrictAnchor;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -21,6 +22,9 @@ import static org.academy.AcademyCraft.MOD_ID;
 
 public final class AttachmentTypes {
     public static final DeferredRegister<AttachmentType<?>> REGISTER = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, MOD_ID);
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<java.util.Optional<ImaginaryDistrictAnchor>>> IMAGINARY_DISTRICT_ANCHOR =
+            REGISTER.register("imaginary_district_anchor", () -> AttachmentType.<java.util.Optional<ImaginaryDistrictAnchor>>builder(java.util.Optional::empty)
+                    .serialize(ImaginaryDistrictAnchor.CODEC.optionalFieldOf("anchor")).build());
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<java.util.Optional<org.academy.api.common.ability.AbilityActorState>>> ABILITY_ACTOR = REGISTER.register(
             "ability_actor", () -> AttachmentType.<java.util.Optional<org.academy.api.common.ability.AbilityActorState>>builder(java.util.Optional::empty)
                     .serialize(org.academy.api.common.ability.AbilityActorState.CODEC.optionalFieldOf("state")).build());

@@ -28,6 +28,7 @@ import org.academy.internal.common.world.entity.misaka.MisakaDayTime;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.level.block.HibernationPodBlock;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
+import org.academy.internal.server.world.imaginarydistrict.ImaginaryDistrict;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
@@ -97,6 +98,7 @@ public final class HibernationPodBlockEntity extends MultiBlockEntity implements
         main.setChanged();
         level.sendBlockUpdated(main.getBlockPos(), main.getBlockState(), main.getBlockState(), Block.UPDATE_ALL);
         HibernationPodVfx.opening(serverLevel, main.getBlockPos(), main.doorFacing());
+        if (player instanceof ServerPlayer serverPlayer) ImaginaryDistrict.promptEscort(serverPlayer);
         return true;
     }
 
@@ -216,6 +218,7 @@ public final class HibernationPodBlockEntity extends MultiBlockEntity implements
                 walkTarget.getZ() + 0.5,
                 EXIT_WALK_SPEED
         );
+        ImaginaryDistrict.trackReleasedSister(level, sister, pos);
         setChanged();
     }
 

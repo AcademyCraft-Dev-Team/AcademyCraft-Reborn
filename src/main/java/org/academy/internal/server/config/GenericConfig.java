@@ -56,6 +56,9 @@ public class GenericConfig {
         /** 是否生成想象相位湖（academy:lake_imag_phase）。 */
         @SerializedName("generateImagPhaseLakes")
         public boolean generateImagPhaseLakes = true;
+
+        public int imaginaryDistrictRegionChunks = 160;
+        public double imaginaryDistrictCandidateChance = 0.5;
     }
 
     /** 友伤相关设置。 */

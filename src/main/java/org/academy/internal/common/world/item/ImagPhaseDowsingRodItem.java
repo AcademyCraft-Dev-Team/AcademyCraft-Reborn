@@ -13,10 +13,16 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.level.material.Fluids;
+import org.academy.internal.server.world.imaginarydistrict.ImaginaryDistrict;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -25,6 +31,7 @@ import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 public final class ImagPhaseDowsingRodItem extends Item {
     private static final int MAX_SCAN_RADIUS_CHUNKS = 12;
@@ -36,9 +43,28 @@ public final class ImagPhaseDowsingRodItem extends Item {
     }
 
     @Override
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
+                                Consumer<Component> tooltip, TooltipFlag flag) {
+        tooltip.accept(Component.translatable("item.academy.imag_phase_dowsing_rod.fragment"));
+    }
+
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        if (context.getPlayer() instanceof ServerPlayer player) {
+            return ImaginaryDistrict.useEntrance(player, new BlockHitResult(
+                    context.getClickLocation(), context.getClickedFace(), context.getClickedPos(), context.isInside()));
+        }
+        return InteractionResult.PASS;
+    }
+
+    @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         var stack = player.getItemInHand(hand);
         if (level instanceof ServerLevel serverLevel && player instanceof ServerPlayer serverPlayer) {
+            if (player.isShiftKeyDown()) {
+                ImaginaryDistrict.scan(serverPlayer);
+                return InteractionResult.SUCCESS;
+            }
             if (player.getCooldowns().isOnCooldown(stack)) return InteractionResult.SUCCESS;
             var scan = scanImagPhase(serverLevel, serverPlayer);
             MisakaNetworkServer.send(serverPlayer, new SyncPacket(scan.sections()));
