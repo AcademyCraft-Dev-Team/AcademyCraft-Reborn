@@ -40,7 +40,7 @@ public final class SkillProficiencyProfiles {
     private static final Map<String, String> CUSTOM_PROFILE_REASONS = Map.ofEntries(
             Map.entry("zero_dimension_point", "entity cutting uses fixed cost, reach and damage at every proficiency tier"),
             Map.entry("pain_suppression", "fixed resistance, maintenance and final-damage cost have no proficiency scaling"),
-            Map.entry("airflow_jet", "release-tier damage, movement, and duration milestones are resolved together"),
+            Map.entry("airflow_jet", "charge-tier damage, movement, and upkeep milestones are resolved together"),
             Map.entry("laminar_buffer", "sharing, hover duration, and platform lifetime milestones are resolved together"),
             Map.entry("flow_sense", "range, cadence and synchronization budgets are resolved together"),
             Map.entry("pneumatic_grasp", "continuous costs depend on the selected entity class"),

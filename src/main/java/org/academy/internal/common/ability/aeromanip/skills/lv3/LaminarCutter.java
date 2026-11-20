@@ -38,6 +38,7 @@ import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeSync;
 import org.academy.api.common.damage.AbilityHitEffects;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.common.effect.CutPlane;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.util.ViewTargetScanner;
 import org.academy.api.common.structure.upgrade.StructureCutDamage;
@@ -46,6 +47,7 @@ import org.academy.api.common.structure.upgrade.StructureDamages;
 import org.academy.api.common.structure.upgrade.StructureOperation;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.WorldBlockTargets;
+import org.academy.api.server.effect.EntityCutEffects;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
@@ -483,6 +485,7 @@ public final class LaminarCutter extends Skill {
                     * context.system().getPlayerAbilityPowerMultiplier(player.getUUID())
                     * context.system().getPlayerDamageMultiplier(player.getUUID())
                     * damageScale;
+            var cutPlane = new CutPlane(origin, bladeNormal);
             for (var target : ViewTargetScanner.scan(
                     level,
                     LivingEntity.class,
@@ -499,8 +502,7 @@ public final class LaminarCutter extends Skill {
                                     origin,
                                     living.getBoundingBox().getCenter())
             )) {
-                var hurt = org.academy.api.server.effect.EntityCutEffects.apply(target,
-                        new org.academy.api.common.effect.CutPlane(origin, bladeNormal),
+                var hurt = EntityCutEffects.apply(target, cutPlane,
                         () -> tier == AeromanipChargeTier.FULL
                         ? SkillDamageUtil.applyDirect(level, target, source, damage)
                         : target.hurtServer(level, source, damage));
@@ -512,7 +514,7 @@ public final class LaminarCutter extends Skill {
                     if (force > 0.0) {
                         EntityMotionGuard.runWithMotionSource(player, () ->
                                 AeromanipTargeting.addClampedVelocity(
-                                        target, direction.scale(knockback(tier) * force)));
+                                        target, direction.scale(knockback(tier) * force), cutPlane));
                     }
                     if (tier == AeromanipChargeTier.FULL) {
                         damageEquipment(target, 80);

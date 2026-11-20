@@ -11,6 +11,7 @@ import org.academy.api.common.ability.Skill;
 import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeTier;
 import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeSync;
 import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeProgress;
+import org.academy.internal.common.ability.aeromanip.skills.lv1.AirflowJet;
 import org.academy.api.common.ability.AirMobility;
 import org.academy.internal.common.ability.aeromanip.skills.lv3.LaminarCutter;
 import org.misaka.MisakaNetworkClient;
@@ -27,6 +28,7 @@ public final class AeromanipChargeHud {
     private static final AeromanipChargeProgress PROGRESS = new AeromanipChargeProgress();
     private static Skill lastSkill;
     private static AeromanipChargeSync.Quote quote;
+    private static boolean jetPropelling;
 
     private AeromanipChargeHud() {
     }
@@ -37,6 +39,7 @@ public final class AeromanipChargeHud {
         activeSkill = skill;
         lastSkill = skill;
         quote = null;
+        jetPropelling = false;
         PROGRESS.begin(++gesture);
         MisakaNetworkClient.send(new AeromanipChargeSync.Request(skill.getKeyString(), gesture));
         startTick = player.tickCount;
@@ -64,7 +67,8 @@ public final class AeromanipChargeHud {
         var player = Minecraft.getInstance().player;
         if (player == null || activeSkill == null || activeSkill instanceof LaminarCutter) return;
         var tier = PROGRESS.tier();
-        var label = Component.translatable(tierTranslationKey(tier));
+        var label = Component.translatable(jetPropelling
+                ? "hud.academy.aeromanip_charge.propelling" : tierTranslationKey(tier));
         player.sendOverlayMessage(Component.translatable(
                 "hud.academy.aeromanip_charge",
                 activeSkill.getTranslatedName(),
@@ -83,6 +87,10 @@ public final class AeromanipChargeHud {
         }
         if (!PROGRESS.accept(serverGesture, tier)) return;
         if (update != null) quote = update;
+        if (released && lastSkill instanceof AirflowJet && tier == AeromanipChargeTier.FULL.ordinal()) {
+            jetPropelling = activeSkill == lastSkill;
+            return;
+        }
         var player = Minecraft.getInstance().player;
         if (released && player != null && lastSkill != null) {
             player.sendOverlayMessage(Component.translatable("message.academy.aeromanip.released",
@@ -121,6 +129,7 @@ public final class AeromanipChargeHud {
         var usedActionBar = activeSkill != null && !(activeSkill instanceof LaminarCutter);
         activeSkill = null;
         quote = null;
+        jetPropelling = false;
         if (player != null && usedActionBar) player.sendOverlayMessage(Component.empty());
     }
 }

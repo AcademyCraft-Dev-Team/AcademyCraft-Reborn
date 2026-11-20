@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
@@ -17,7 +16,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.AcademyCraft;
 import org.academy.AcademyCraftClient;
@@ -34,7 +32,6 @@ import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.structure.BlockStructure;
 import org.academy.api.server.ability.AbilitySystemServer;
-import org.academy.api.server.ability.ServerContext;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
@@ -52,7 +49,6 @@ import org.academy.internal.client.ability.aeromanip.AeromanipChargeHud;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.entity.projectile.PaperAirplane;
-import org.academy.internal.server.ability.AeromanipResourceManager;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -67,8 +63,8 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 /**
- * Three-stage air burst: tap attacks, half charge launches the caster, and full charge
- * clears nearby creatures before entering a short high-speed propulsion state.
+ * Three-stage air burst: tap attacks, half charge launches the caster, and reaching
+ * full charge starts continuous propulsion while the key is held.
  */
 public final class AirflowJet extends Skill {
     static final float INSTANT_CP_COST = 8.0f;
@@ -80,10 +76,10 @@ public final class AirflowJet extends Skill {
     private static final double INSTANT_RANGE = 12.0;
     private static final double FULL_RADIUS = 6.0;
     private static final double HALF_LAUNCH_SPEED = 1.35;
-    private static final double FULL_PROPULSION_SPEED = 2.35;
+    private static final double FULL_PROPULSION_SPEED = 2.35 * 0.90;
     private static final double SUBMERGED_SPEED_MULTIPLIER = 0.4;
-    private static final int FULL_DURATION_TICKS = 30;
-    private static final int MILESTONE_TWO_DURATION_TICKS = 40;
+    private static final int FULL_PAYMENT_INTERVAL_TICKS = 30;
+    private static final int MILESTONE_TWO_PAYMENT_INTERVAL_TICKS = 40;
 
     public AirflowJet() {
         super(Builder
@@ -110,8 +106,8 @@ public final class AirflowJet extends Skill {
         return fullySubmerged ? speed * SUBMERGED_SPEED_MULTIPLIER : speed;
     }
 
-    static int fullPropulsionDuration(boolean milestoneTwo) {
-        return milestoneTwo ? MILESTONE_TWO_DURATION_TICKS : FULL_DURATION_TICKS;
+    static int fullPropulsionPaymentInterval(boolean milestoneTwo) {
+        return milestoneTwo ? MILESTONE_TWO_PAYMENT_INTERVAL_TICKS : FULL_PAYMENT_INTERVAL_TICKS;
     }
 
     private static boolean isFullySubmerged(ServerPlayer player) {
@@ -222,10 +218,6 @@ public final class AirflowJet extends Skill {
 
     public static final class Server {
         private static final Map<ServerPlayer, ChargeContext> CHARGES = new WeakHashMap<>();
-        private static final Map<ServerPlayer, PropulsionContext> PROPULSION = new WeakHashMap<>();
-        private static final Map<ServerPlayer, BufferedChargeInput> BUFFERED_INPUTS =
-                new WeakHashMap<>();
-        private static final Map<ServerPlayer, Long> BUFFERED_GESTURES = new WeakHashMap<>();
         private static final Map<ServerPlayer, Double> MACE_MOMENTUM = new WeakHashMap<>();
 
         private Server() {
@@ -236,23 +228,7 @@ public final class AirflowJet extends Skill {
             var player = packet.getPacketListener().getPlayer();
             var skill = Skills.AIRFLOW_JET.get();
             if (CHARGES.containsKey(player) || !skill.isEnabled(player)) return;
-            if (PROPULSION.containsKey(player)) {
-                var gesture = AeromanipChargeSync.takeGesture(player, skill);
-                if (BUFFERED_INPUTS.containsKey(player)) {
-                    AeromanipChargeSync.cancel(player, gesture);
-                    return;
-                }
-                BUFFERED_INPUTS.put(player, BufferedChargeInput.pressed(player.level().getGameTime()));
-                BUFFERED_GESTURES.put(player, gesture);
-                AeromanipChargeSync.send(player, gesture, AeromanipChargeTier.INSTANT, false);
-                return;
-            }
-            beginCharge(player, player.level().getGameTime());
-        }
-
-        private static void beginCharge(ServerPlayer player, long startGameTime) {
-            if (CHARGES.containsKey(player)) return;
-            var context = new ChargeContext(player, startGameTime);
+            var context = new ChargeContext(player, skill);
             CHARGES.put(player, context);
             AbilitySystemServer.registerContext(context);
         }
@@ -261,18 +237,11 @@ public final class AirflowJet extends Skill {
         public static void handleStop(StopPacket packet) {
             var player = packet.getPacketListener().getPlayer();
             var context = CHARGES.get(player);
-            if (context != null) {
-                context.release();
-                return;
-            }
-            if (PROPULSION.containsKey(player)) {
-                BUFFERED_INPUTS.computeIfPresent(player, (_, input) ->
-                        input.release(player.level().getGameTime()));
-            }
+            if (context != null) context.release();
         }
 
         public static boolean isActive(ServerPlayer player) {
-            return CHARGES.containsKey(player) || PROPULSION.containsKey(player);
+            return CHARGES.containsKey(player);
         }
 
         public static double getEffectiveMaceFallDistance(Entity entity) {
@@ -305,72 +274,78 @@ public final class AirflowJet extends Skill {
         }
 
         private static final class ChargeContext extends AeromanipChargeContext {
-            private ChargeContext(ServerPlayer player, long startGameTime) {
-                super(player, Skills.AIRFLOW_JET.get(), startGameTime);
+            private final AirflowJet skill;
+            private long propulsionTicks;
+            private int paymentInterval;
+
+            private ChargeContext(ServerPlayer player, AirflowJet skill) {
+                super(player, skill);
+                this.skill = skill;
+            }
+
+            @Override
+            protected boolean releaseTierAcknowledgedAutomatically() {
+                return false;
             }
 
             @Override
             protected void onReleased(AeromanipChargeTier tier, long chargeTicks) {
-                castReleasedTier(player, Skills.AIRFLOW_JET.get(), tier);
+                if (propulsionTicks > 0) return;
+                // A release can arrive before the server tick that starts full propulsion.
+                var releaseTier = tier == AeromanipChargeTier.FULL ? AeromanipChargeTier.HALF : tier;
+                var released = releaseTier == AeromanipChargeTier.INSTANT
+                        ? skill.executeActiveWithResource(player, _ -> INSTANT_CP_COST, _ -> INSTANT_AIR_COST,
+                                (_, _) -> castInstant(player, skill))
+                        : skill.executeActiveWithResource(player, _ -> HALF_CP_COST, _ -> HALF_AIR_COST,
+                                (_, _) -> castHalf(player, skill));
+                if (released) acknowledgeRelease(releaseTier);
             }
 
             @Override
             protected void onTierReached(AeromanipChargeTier tier) {
-                var pitch = tier == AeromanipChargeTier.FULL ? 1.45f : 1.2f;
+                if (tier != AeromanipChargeTier.HALF) return;
                 player.level().playSound(null, player.blockPosition(), SoundEvents.AIRFLOW_JET.get(),
-                        SoundSource.PLAYERS, 0.45f, pitch);
-                AeromanipVfx.ring(player.level(),
-                        player.position().add(0.0, 0.15, 0.0),
-                        tier == AeromanipChargeTier.FULL ? 1.2 : 0.7);
+                        SoundSource.PLAYERS, 0.45f, 1.2f);
+                AeromanipVfx.ring(player.level(), player.position().add(0.0, 0.15, 0.0), 0.7);
+            }
+
+            @Override
+            protected void onChargeUpdate(AeromanipChargeTier tier) {
+                if (tier != AeromanipChargeTier.FULL) return;
+                if (propulsionTicks == 0) {
+                    if (!skill.executeActiveWithResource(player, _ -> FULL_CP_COST, _ -> FULL_AIR_COST,
+                            (_, _) -> startFull(player))) {
+                        cancel();
+                        return;
+                    }
+                    if (CHARGES.get(player) != this) return;
+                    paymentInterval = fullPropulsionPaymentInterval(skill.hasProficiencyMilestone(player, 2));
+                    acknowledgeRelease(AeromanipChargeTier.FULL);
+                } else if (propulsionTicks % paymentInterval == 0
+                        && !skill.executeContinuousWithResource(player, _ -> FULL_CP_COST, _ -> FULL_AIR_COST,
+                        (_, _) -> { }, true)) {
+                    cancel();
+                    return;
+                }
+                if (CHARGES.get(player) != this) return;
+                var direction = player.getLookAngle().add(0.0, 0.08, 0.0);
+                AeromanipTargeting.steerVelocity(player, direction, 0.48,
+                        fullPropulsionSpeed(skill.hasProficiencyMilestone(player, 3), isFullySubmerged(player)));
+                recordMaceMomentum(player);
+                player.resetFallDistance();
+                skill.reportActivity(player, true);
+                if (propulsionTicks % 6 == 0) {
+                    AeromanipVfx.stream(player.level(),
+                            player.position().add(0.0, player.getBbHeight() * 0.45, 0.0),
+                            direction.scale(-1.0), 2.8);
+                }
+                propulsionTicks++;
             }
 
             @Override
             protected void onChargeEnded(boolean released) {
                 CHARGES.remove(player, this);
             }
-        }
-
-        private static void castReleasedTier(
-                ServerPlayer player,
-                AirflowJet skill,
-                AeromanipChargeTier tier
-        ) {
-            switch (tier) {
-                case INSTANT -> skill.executeActiveWithResource(
-                        player,
-                        _ -> cpCost(player, INSTANT_CP_COST),
-                        _ -> INSTANT_AIR_COST,
-                        (_, _) -> castInstant(player, skill));
-                case HALF -> skill.executeActiveWithResource(
-                        player,
-                        _ -> cpCost(player, HALF_CP_COST),
-                        _ -> HALF_AIR_COST,
-                        (_, _) -> castHalf(player, skill));
-                case FULL -> skill.executeActiveWithResource(
-                        player,
-                        _ -> cpCost(player, FULL_CP_COST),
-                        _ -> FULL_AIR_COST,
-                        (_, _) -> castFull(player, skill));
-            }
-        }
-
-        private static void consumeBufferedInput(ServerPlayer player, AirflowJet skill) {
-            var input = BUFFERED_INPUTS.remove(player);
-            var gesture = BUFFERED_GESTURES.getOrDefault(player, 0L);
-            BUFFERED_GESTURES.remove(player);
-            if (input == null || player.hasDisconnected() || !player.isAlive()
-                    || !skill.isEnabled(player)) return;
-            if (input.isReleased()) {
-                AeromanipChargeSync.send(player, gesture, input.releaseTier(), true);
-                castReleasedTier(player, skill, input.releaseTier());
-            } else {
-                AeromanipChargeSync.bind(player, skill, gesture);
-                beginCharge(player, input.startGameTime());
-            }
-        }
-
-        private static float cpCost(ServerPlayer player, float baseCost) {
-            return baseCost;
         }
 
         private static void castInstant(ServerPlayer player, AirflowJet skill) {
@@ -443,7 +418,7 @@ public final class AirflowJet extends Skill {
                     SoundSource.PLAYERS, 0.8f, 1.0f);
         }
 
-        private static void castFull(ServerPlayer player, AirflowJet skill) {
+        private static void startFull(ServerPlayer player) {
             AirMobility.prioritizePropulsion(player, 20);
             var level = player.level();
             var center = player.position().add(0.0, player.getBbHeight() * 0.5, 0.0);
@@ -469,109 +444,6 @@ public final class AirflowJet extends Skill {
             AeromanipVfx.ring(level, center, range);
             level.playSound(null, player.blockPosition(), SoundEvents.AIRFLOW_JET.get(),
                     SoundSource.PLAYERS, 1.0f, 0.8f);
-            var previous = PROPULSION.remove(player);
-            if (previous != null) previous.stop(false);
-            BUFFERED_INPUTS.remove(player);
-            var propulsion = new PropulsionContext(player, skill);
-            PROPULSION.put(player, propulsion);
-            AbilitySystemServer.registerContext(propulsion);
-        }
-
-        private static final class PropulsionContext extends ServerContext {
-            private final ServerLevel initialLevel;
-            private final AirflowJet skill;
-            private final AeromanipResourceManager.UsageLease usageLease;
-            private final int durationTicks;
-            private int ticks;
-            private boolean ended;
-            private boolean consumeBufferedInput;
-
-            private PropulsionContext(ServerPlayer player, AirflowJet skill) {
-                super(player);
-                this.skill = skill;
-                initialLevel = player.level();
-                usageLease = AbilitySystemServer.getSystem(player)
-                        .getAeromanipResourceManager().beginUse(player);
-                durationTicks = fullPropulsionDuration(skill.hasProficiencyMilestone(player, 2));
-            }
-
-            private void stop(boolean consumeBufferedInput) {
-                if (ended) return;
-                ended = true;
-                this.consumeBufferedInput = consumeBufferedInput;
-                unregister();
-            }
-
-            @SubscribeEvent
-            public void onTick(ServerTickEvent.Pre event) {
-                if (ended) return;
-                if (player.hasDisconnected() || !player.isAlive()
-                        || player.level() != initialLevel || !skill.isEnabled(player)) {
-                    stop(false);
-                    return;
-                }
-                if (ticks >= durationTicks) {
-                    stop(true);
-                    return;
-                }
-                var direction = player.getLookAngle().add(0.0, 0.08, 0.0);
-                AeromanipTargeting.steerVelocity(
-                        player,
-                        direction,
-                        0.48,
-                        fullPropulsionSpeed(skill.hasProficiencyMilestone(player, 3),
-                                isFullySubmerged(player)));
-                recordMaceMomentum(player);
-                player.resetFallDistance();
-                skill.reportActivity(player, true);
-                if (ticks % 6 == 0) {
-                    AeromanipVfx.stream(initialLevel,
-                            player.position().add(0.0, player.getBbHeight() * 0.45, 0.0),
-                            direction.scale(-1.0), 2.8);
-                }
-                ticks++;
-            }
-
-            @Override
-            protected void onUnregistered() {
-                ended = true;
-                usageLease.close();
-                PROPULSION.remove(player, this);
-                if (consumeBufferedInput) {
-                    consumeBufferedInput(player, skill);
-                } else {
-                    BUFFERED_INPUTS.remove(player);
-                    var gesture = BUFFERED_GESTURES.remove(player);
-                    if (gesture != null && !player.hasDisconnected()) AeromanipChargeSync.cancel(player, gesture);
-                }
-            }
-        }
-
-        static record BufferedChargeInput(long startGameTime, long releaseGameTime) {
-            private static final long HELD = Long.MIN_VALUE;
-
-            static BufferedChargeInput pressed(long gameTime) {
-                return new BufferedChargeInput(gameTime, HELD);
-            }
-
-            BufferedChargeInput release(long gameTime) {
-                if (isReleased()) return this;
-                return new BufferedChargeInput(startGameTime, Math.max(startGameTime, gameTime));
-            }
-
-            boolean isReleased() {
-                return releaseGameTime != HELD;
-            }
-
-            long chargeTicks() {
-                return isReleased()
-                        ? AeromanipChargeContext.elapsedTicks(startGameTime, releaseGameTime)
-                        : 0L;
-            }
-
-            AeromanipChargeTier releaseTier() {
-                return AeromanipChargeTier.fromTicks(chargeTicks());
-            }
         }
     }
 
@@ -583,11 +455,6 @@ public final class AirflowJet extends Skill {
         @SubscribeEvent
         public static void onPlayerTick(PlayerTickEvent.Post event) {
             if (!(event.getEntity() instanceof ServerPlayer player)) return;
-            var input = Server.BUFFERED_INPUTS.get(player);
-            if (input != null && !input.isReleased()) {
-                AeromanipChargeSync.send(player, Server.BUFFERED_GESTURES.getOrDefault(player, 0L),
-                        AeromanipChargeTier.fromTicks(AeromanipChargeContext.elapsedTicks(input.startGameTime(), player.level().getGameTime())), false);
-            }
             if (!player.isAlive() || player.hasDisconnected() || player.onGround() || player.isInWater()) {
                 Server.clearMaceMomentum(player);
             }

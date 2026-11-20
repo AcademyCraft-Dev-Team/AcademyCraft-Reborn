@@ -1,11 +1,22 @@
 package org.academy.internal.common.ability.aeromanip.movement;
 
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.effect.CutPlane;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class AeromanipDisplacementTrackerTest {
+    @Test
+    void aDelayedCavitationCutRetainsItsHeightRelativeToTheMovingTarget() {
+        var plane = new CutPlane(new Vec3(0, 1, 0), new Vec3(0, 1, 0));
+        var impact = new Vec3(3, 0, 2);
+        var displaced = impact.add(5, 2, -1);
+        var inherited = new AeromanipDisplacementTracker.DisplacementCut(plane, impact).at(displaced);
+        assertEquals(plane.normal(), inherited.normal());
+        assertEquals(plane.signedDistance(impact), inherited.signedDistance(displaced), 1.0e-9);
+    }
+
     @Test
     void cavitationCombinesTravelBeforeApplyingPointTwoBlockSteps() {
         assertEquals(0.0f, AeromanipDisplacementTracker.damageForDistance(0.19), 1.0e-6f);

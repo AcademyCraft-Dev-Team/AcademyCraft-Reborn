@@ -13,7 +13,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -23,12 +26,17 @@ import org.academy.AcademyCraft;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.common.ability.SyncTypes;
+import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.client.ability.aeromanip.AeromanipChargeHud;
 import org.academy.internal.client.hud.HudLayout;
 import org.academy.internal.client.hud.HudLayoutEditorScreen;
+import org.academy.internal.client.render.entitycut.EntityCutClient;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeTier;
+import org.academy.internal.common.ability.aeromanip.skills.lv1.AirflowJet;
+import org.academy.internal.common.ability.aeromanip.skills.lv3.LaminarCutter;
 import org.academy.internal.common.ability.darkmatter.skills.lv3.DarkmatterRadiation;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
@@ -36,7 +44,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
-/** Exercises the live charge feedback and both editable layout regions in an isolated client. */
+/** Exercises aeromanip jet and cutting, live HUD feedback, and both editable layout regions. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
 public final class CombatBalanceClientSmoke {
     private static final boolean ENABLED = Boolean.getBoolean("academy.combatBalanceSmoke");
@@ -48,6 +56,11 @@ public final class CombatBalanceClientSmoke {
     private static int channelStartAt;
     private static float expectedReserve;
     private static UUID exposureTarget;
+    private static UUID immediateCutTarget;
+    private static UUID delayedCutTarget;
+    private static int jetStartedAt;
+    private static int jetReleasedAt;
+    private static int cutAt;
     private static volatile String capture;
     private static volatile boolean waitingForCapture;
 
@@ -78,10 +91,21 @@ public final class CombatBalanceClientSmoke {
                     expectedReserve = equipReserve(player);
                     ability.addPlayerSkill(player, skill.getKeyString());
                     ability.getPlayerData(owner).getSkillDataMap().get(skill.getKeyString()).setEnabled(true);
+                    for (var extra : Set.of(Skills.AIRFLOW_JET.get(), Skills.TURBULENT_CAVITATION.get())) {
+                        ability.addPlayerSkill(player, extra.getKeyString());
+                        ability.getPlayerData(owner).getSkillDataMap().get(extra.getKeyString()).setEnabled(true);
+                    }
+                    player.teleportTo(player.level(), 8.5, 230, 8.5, Set.of(), 0f, 0f, true);
+                    player.setNoGravity(true);
+                    player.setDeltaMovement(Vec3.ZERO);
                     ability.schedulePlayerSync(owner, SyncTypes.SKILL_DATA);
                     ability.schedulePlayerSync(owner, SyncTypes.CP_DATA);
                 }, server);
-                stage = 1;
+                stage = 8;
+                return;
+            }
+            if (stage >= 8) {
+                verifyJetAndCavitation(client);
                 return;
             }
             if (stage == 1) {
@@ -180,6 +204,115 @@ public final class CombatBalanceClientSmoke {
             AcademyCraft.LOGGER.error("COMBAT_BALANCE_CLIENT_FAILED", failure);
             client.stop();
         }
+    }
+
+    private static void verifyJetAndCavitation(Minecraft client) {
+        if (!prepared.isDone()) return;
+        prepared.join();
+        var server = client.getSingleplayerServer();
+        var owner = client.player.getUUID();
+        switch (stage) {
+            case 8 -> {
+                if (!AbilitySystemClient.canUseSkillSilently(Skills.AIRFLOW_JET.get())) return;
+                jet(InputConstants.PRESS);
+                jetStartedAt = ticks;
+                stage = 9;
+            }
+            case 9 -> {
+                if (ticks - jetStartedAt < 75) return;
+                prepared = CompletableFuture.runAsync(() -> {
+                    var player = server.getPlayerList().getPlayer(owner);
+                    var air = AbilitySystemServer.getSystem(player).getAeromanipResourceManager();
+                    require(AirflowJet.Server.isActive(player) && air.getIntrinsicAmount(player) <= 96.0f
+                                    && player.getZ() > 18.5,
+                            "Held full charge must thrust automatically and continue past its first payment");
+                }, server);
+                stage = 10;
+            }
+            case 10 -> {
+                jet(InputConstants.RELEASE);
+                jetReleasedAt = ticks;
+                stage = 11;
+            }
+            case 11 -> {
+                if (ticks - jetReleasedAt < 4) return;
+                prepared = CompletableFuture.runAsync(() -> {
+                    var player = server.getPlayerList().getPlayer(owner);
+                    require(!AirflowJet.Server.isActive(player), "Releasing the key must stop thrust");
+                    player.teleportTo(player.level(), 8.5, 200, 8.5, Set.of(), 0f, 0f, true);
+                    player.setDeltaMovement(Vec3.ZERO);
+                    var ability = AbilitySystemServer.getSystem(player);
+                    var multiplier = ability.getPlayerDamageMultiplier(owner);
+                    var cutDamage = 6.0f * ability.getPlayerAbilityPowerMultiplier(owner) * multiplier;
+                    immediateCutTarget = spawnCutTarget(player, 7.4, cutDamage + multiplier);
+                    delayedCutTarget = spawnCutTarget(player, 9.6, cutDamage + 3 * multiplier);
+                }, server);
+                stage = 12;
+            }
+            case 12 -> {
+                if (client.level.getEntitiesOfClass(LivingEntity.class, client.player.getBoundingBox().inflate(12),
+                        target -> target.getUUID().equals(immediateCutTarget)
+                                || target.getUUID().equals(delayedCutTarget)).size() < 2) return;
+                prepared = CompletableFuture.runAsync(() -> {
+                    var player = server.getPlayerList().getPlayer(owner);
+                    var immediate = (LivingEntity) player.level().getEntity(immediateCutTarget);
+                    var delayed = (LivingEntity) player.level().getEntity(delayedCutTarget);
+                    var origin = player.getEyePosition().add(0, -0.8, 0);
+                    require(LaminarCutter.Server.tryProgramCast(player, origin, new Vec3(0, 0, 1),
+                            12, 1, -1, AeromanipChargeTier.INSTANT), "Laminar Cutter must cast");
+                    require(killedByCavitation(immediate) && delayed.isAlive(),
+                            "The first target must die to initial cavitation and the second survive it");
+                }, server);
+                cutAt = ticks;
+                stage = 13;
+            }
+            case 13 -> {
+                var immediateRendered = EntityCutClient.hasRenderedReplacement(immediateCutTarget);
+                var delayedRendered = EntityCutClient.hasRenderedReplacement(delayedCutTarget);
+                if (!immediateRendered || !delayedRendered) {
+                    if (ticks - cutAt < 40) return;
+                    var diagnostics = EntityCutClient.diagnostics();
+                    throw new IllegalStateException("Cavitation cuts did not render: immediate=" + immediateRendered
+                            + ", delayed=" + delayedRendered + ", " + diagnostics);
+                }
+                prepared = CompletableFuture.runAsync(() -> {
+                    var player = server.getPlayerList().getPlayer(owner);
+                    var delayed = (LivingEntity) player.level().getEntity(delayedCutTarget);
+                    require(killedByCavitation(delayed), "The displaced target must die to delayed cavitation");
+                    player.setNoGravity(false);
+                    AbilitySystemServer.getSystem(player).setPlayerCurrMP(owner, 128);
+                }, server);
+                stage = 14;
+            }
+            case 14 -> {
+                AcademyCraft.LOGGER.info("AEROMANIP_JET_AND_CAVITATION_SMOKE_PASSED");
+                stage = 1;
+            }
+        }
+    }
+
+    private static UUID spawnCutTarget(ServerPlayer player, double x, float health) {
+        var level = player.level();
+        var target = EntityTypes.COW.create(level, EntitySpawnReason.COMMAND);
+        require(target != null, "Could not prepare the cavitation target");
+        target.setNoGravity(true);
+        target.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
+        target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+        target.setHealth(health);
+        target.setPos(x, 200, 13);
+        require(level.addFreshEntity(target), "Could not add the cavitation target");
+        return target.getUUID();
+    }
+
+    private static boolean killedByCavitation(LivingEntity target) {
+        return target != null && !target.isAlive() && target.getLastDamageSource() instanceof SkillDamageSource source
+                && source.getSkill() == Skills.TURBULENT_CAVITATION.get();
+    }
+
+    private static void jet(int action) {
+        require(InputSystem.triggerPrimaryBindingForSkill(Skills.AIRFLOW_JET.get(),
+                new InputSystem.BindingContext(InputSystem.InputType.KEYBOARD, InputConstants.KEY_R,
+                        action, 0)), "Airflow Jet key did not execute");
     }
 
     private static void charge(int action) {

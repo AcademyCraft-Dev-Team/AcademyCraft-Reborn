@@ -26,15 +26,11 @@ public abstract class AeromanipChargeContext extends ServerContext {
     private boolean released;
 
     protected AeromanipChargeContext(ServerPlayer player, Skill skill) {
-        this(player, skill, player.level().getGameTime());
-    }
-
-    protected AeromanipChargeContext(ServerPlayer player, Skill skill, long startGameTime) {
         super(player);
         this.skill = skill;
         gesture = AeromanipChargeSync.takeGesture(player, skill);
         initialLevel = player.level();
-        this.startGameTime = Math.min(startGameTime, initialLevel.getGameTime());
+        startGameTime = initialLevel.getGameTime();
         usageLease = AbilitySystemServer.getSystem(player)
                 .getAeromanipResourceManager()
                 .beginUse(player);

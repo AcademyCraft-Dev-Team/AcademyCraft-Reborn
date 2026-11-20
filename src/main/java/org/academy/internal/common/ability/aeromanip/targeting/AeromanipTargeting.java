@@ -16,10 +16,12 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.AirMobility;
+import org.academy.api.common.effect.CutPlane;
 import org.academy.api.common.util.ViewTargetScanner;
 import org.academy.api.server.team.TeamRelations;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.jspecify.annotations.Nullable;
 
 import java.util.function.Predicate;
 
@@ -50,8 +52,12 @@ public final class AeromanipTargeting {
     }
 
     public static void addClampedVelocity(Entity entity, Vec3 delta) {
+        addClampedVelocity(entity, delta, null);
+    }
+
+    public static void addClampedVelocity(Entity entity, Vec3 delta, @Nullable CutPlane cutPlane) {
         if (!finite(delta)) return;
-        setClampedVelocity(entity, entity.getDeltaMovement().add(delta));
+        setClampedVelocity(entity, entity.getDeltaMovement().add(delta), MAX_SPEED, cutPlane);
     }
 
     public static void accelerateAlong(Entity entity, Vec3 direction, double acceleration, double maxForwardSpeed) {
@@ -186,11 +192,15 @@ public final class AeromanipTargeting {
     }
 
     private static void setClampedVelocity(Entity entity, Vec3 velocity, double maxSpeed) {
+        setClampedVelocity(entity, velocity, maxSpeed, null);
+    }
+
+    private static void setClampedVelocity(Entity entity, Vec3 velocity, double maxSpeed, @Nullable CutPlane cutPlane) {
         if (entity == null || !finite(velocity)) return;
         var previousVelocity = entity.getDeltaMovement();
         var appliedVelocity = clampVelocity(velocity, maxSpeed);
         if (EntityMotionGuard.currentMotionSourceEntity() instanceof ServerPlayer owner) {
-            AeromanipDisplacementTracker.mark(owner, entity, previousVelocity, appliedVelocity);
+            AeromanipDisplacementTracker.mark(owner, entity, previousVelocity, appliedVelocity, cutPlane);
         }
         if (entity instanceof LivingEntity living
                 && appliedVelocity.subtract(previousVelocity).lengthSqr() > 1.0e-8) {

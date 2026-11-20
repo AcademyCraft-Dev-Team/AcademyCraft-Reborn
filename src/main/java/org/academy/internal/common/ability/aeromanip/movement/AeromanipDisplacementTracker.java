@@ -21,9 +21,12 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.damage.AbilityHitEffects;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.common.effect.CutPlane;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.effect.EntityCutEffects;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -52,14 +55,15 @@ public final class AeromanipDisplacementTracker {
     public static void mark(ServerPlayer owner, Entity target) {
         if (target == null) return;
         var velocity = target.getDeltaMovement();
-        mark(owner, target, velocity, velocity);
+        mark(owner, target, velocity, velocity, null);
     }
 
     public static void mark(
             ServerPlayer owner,
             Entity target,
             Vec3 previousVelocity,
-            Vec3 appliedVelocity
+            Vec3 appliedVelocity,
+            @Nullable CutPlane cutPlane
     ) {
         if (owner == null || target == null || target == owner || target.isRemoved()
                 || !(target instanceof LivingEntity) || owner.level() != target.level()
@@ -67,23 +71,26 @@ public final class AeromanipDisplacementTracker {
                 || !Skills.TURBULENT_CAVITATION.get().isEnabled(owner)
                 || !AeromanipTargeting.canAffectNegatively(owner, target)) return;
         var now = target.level().getGameTime();
+        var cut = cutPlane == null ? null : new DisplacementCut(cutPlane, target.position());
         var current = TICKETS.get(target.getUUID());
         if (current != null && current.ownerId.equals(owner.getUUID())
                 && current.dimension.equals(target.level().dimension())) {
             current.expiresAt = now + MARK_DURATION_TICKS;
             current.recordAppliedMotion(previousVelocity, appliedVelocity);
+            current.cut = cut;
             return;
         }
         var ticket = new Ticket(
                 owner.getUUID(), target.level().dimension(), target.position(),
                 now + MARK_DURATION_TICKS, now + SETTLEMENT_INTERVAL_TICKS);
         ticket.recordAppliedMotion(previousVelocity, appliedVelocity);
+        ticket.cut = cut;
         TICKETS.put(target.getUUID(), ticket);
         var living = (LivingEntity) target;
         var lastHit = INITIAL_HITS.get(living);
         if (lastHit == null || now - lastHit >= INITIAL_HIT_INTERVAL_TICKS || now < lastHit) {
             INITIAL_HITS.put(living, now);
-            applyHit(owner, living, INITIAL_DAMAGE, false);
+            applyHit(owner, living, INITIAL_DAMAGE, false, cutPlane);
         }
     }
 
@@ -162,7 +169,8 @@ public final class AeromanipDisplacementTracker {
 
         var accumulatedDistance = ticket.accumulatedDistance;
         var baseDamage = settlementDamage(accumulatedDistance, ticket.collisionSpeed);
-        if (applyHit(owner, target, baseDamage, ticket.collisionSpeed > 0.0)) {
+        if (applyHit(owner, target, baseDamage, ticket.collisionSpeed > 0.0,
+                ticket.cut == null || baseDamage <= 0.0f ? null : ticket.cut.at(current))) {
             damageArmor(target, armorWearForDistance(
                     accumulatedDistance - distanceRemainder(accumulatedDistance),
                     skill.getEffectiveProficiencyMilestone(owner)));
@@ -179,6 +187,11 @@ public final class AeromanipDisplacementTracker {
     }
 
     public static boolean applyHit(ServerPlayer owner, LivingEntity target, float baseDamage, boolean collision) {
+        return applyHit(owner, target, baseDamage, collision, null);
+    }
+
+    private static boolean applyHit(ServerPlayer owner, LivingEntity target, float baseDamage,
+                                    boolean collision, @Nullable CutPlane cutPlane) {
         if (owner == null || target == null || owner.level() != target.level()
                 || !Float.isFinite(baseDamage) || baseDamage <= 0.0f
                 || !AeromanipTargeting.canAffectNegatively(owner, target)) return false;
@@ -186,8 +199,13 @@ public final class AeromanipDisplacementTracker {
         // The damage pipeline applies the skill's configured damage multiplier centrally.
         var damage = baseDamage
                 * org.academy.api.server.ability.AbilitySystemServer.getSystem(owner).getPlayerDamageMultiplier(owner.getUUID());
-        if (!Float.isFinite(damage) || damage <= 0.0f
-                || !SkillDamageUtil.applyDirect(owner.level(), target, SkillDamageSource.of(owner, skill), damage)) return false;
+        if (!Float.isFinite(damage) || damage <= 0.0f) return false;
+        var source = SkillDamageSource.of(owner, skill);
+        var applied = cutPlane == null
+                ? SkillDamageUtil.applyDirect(owner.level(), target, source, damage)
+                : EntityCutEffects.apply(target, cutPlane,
+                        () -> SkillDamageUtil.applyDirect(owner.level(), target, source, damage));
+        if (!applied) return false;
         var center = target.position().add(0.0, target.getBbHeight() * 0.5, 0.0);
         AeromanipVfx.burst(owner.level(), center, collision ? 1.2 : 0.65);
         if (collision) AeromanipVfx.ring(owner.level(), center, 1.4);
@@ -213,6 +231,12 @@ public final class AeromanipDisplacementTracker {
                 && Double.isFinite(value.z);
     }
 
+    record DisplacementCut(CutPlane plane, Vec3 impactPosition) {
+        CutPlane at(Vec3 position) {
+            return new CutPlane(plane.point().add(position.subtract(impactPosition)), plane.normal());
+        }
+    }
+
     private static final class Ticket {
         private final UUID ownerId;
         private final ResourceKey<Level> dimension;
@@ -223,6 +247,7 @@ public final class AeromanipDisplacementTracker {
         private double collisionSpeed;
         private Vec3 requestedVelocity = Vec3.ZERO;
         private Vec3 airflowDelta = Vec3.ZERO;
+        private @Nullable DisplacementCut cut;
 
         private Ticket(
                 UUID ownerId,

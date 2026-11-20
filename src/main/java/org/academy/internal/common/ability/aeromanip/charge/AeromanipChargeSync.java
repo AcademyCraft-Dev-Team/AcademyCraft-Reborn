@@ -37,10 +37,6 @@ public final class AeromanipChargeSync {
         return request != null && skill.getKeyString().equals(request.skill) ? request.gesture : 0L;
     }
 
-    public static void bind(ServerPlayer player, Skill skill, long gesture) {
-        REQUESTS.put(player, new Pending(skill.getKeyString(), gesture));
-    }
-
     public static void cancel(ServerPlayer player, long gesture) {
         MisakaNetworkServer.send(player, new State(gesture, -1, true, null));
     }
