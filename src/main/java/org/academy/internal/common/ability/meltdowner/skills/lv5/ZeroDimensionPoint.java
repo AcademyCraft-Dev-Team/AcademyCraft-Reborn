@@ -24,12 +24,12 @@ import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.client.ability.meltdowner.ZeroDimensionTransferClient;
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.jspecify.annotations.Nullable;
-import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -59,18 +59,17 @@ public final class ZeroDimensionPoint extends Skill {
     @Override public void initClient() {
         AcademyCraftConfig.registerTypeHandler(getKey(), Client.Config.Action.INSTANCE);
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(getKey());
-        org.academy.internal.client.ability.meltdowner.ZeroDimensionTransferClient.init();
+        ZeroDimensionTransferClient.init();
         InputSystem.addMaintainedKeyBinding(Client.KEY, Client.CONFIG.getKeyBinding(Client.KEY,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_V,
                         InputConstants.PRESS, InputConstants.MOD_ALT | InputConstants.MOD_SHIFT)),
-                ignored -> {
-                    if (AbilitySystemClient.canUseSkill(this)) MisakaNetworkClient.send(UsePacket.INSTANCE);
-                }, ignored -> org.academy.internal.client.ability.meltdowner.ZeroDimensionTransferClient.release(),
-                () -> AbilitySystemClient.canUseSkill(this) && net.minecraft.client.Minecraft.getInstance().gui.screen() == null);
+                ignored -> ZeroDimensionTransferClient.press(), ignored -> ZeroDimensionTransferClient.release(),
+                () -> net.minecraft.client.Minecraft.getInstance().gui.screen() == null
+                        && (ZeroDimensionTransferClient.picking() || AbilitySystemClient.canUseSkill(this)));
         InputSystem.addKeyBinding(Client.SETTINGS, Client.CONFIG.getKeyBinding(Client.SETTINGS,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_M,
                         InputConstants.PRESS, InputConstants.MOD_ALT | InputConstants.MOD_SHIFT)),
-                ignored -> org.academy.internal.client.ability.meltdowner.ZeroDimensionTransferClient.open());
+                ignored -> ZeroDimensionTransferClient.open());
     }
 
     @Override public void initServer(MinecraftServerContext context) {

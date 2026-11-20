@@ -1,362 +1,559 @@
 package org.academy.internal.client.ability.meltdowner;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.gui.screen.UiScreen;
 import org.academy.api.client.gui.widget.BlendQuadWidget;
 import org.academy.api.client.gui.widget.FrameLayoutWidget;
+import org.academy.api.server.ability.spatial.SpatialTransferOperations.Status;
+import org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
-import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 import static org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferData.*;
 import static org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.*;
 
-/** Compact neutral instrument panel over UiScreen's shared world blur. */
 public final class ZeroDimensionTransferScreen extends UiScreen {
-    private enum Page { ADDRESS, SELECTION, MARKS, CONSENT, TARGETS }
-    private static final int ROW = 24;
+    private enum Page { HOME, DIMENSIONS, MARKS, SELECTION, CONSENT, REVIEW }
+    private enum Style { ACTION, SELECTED, PRIMARY }
+    private static final int ROW = 22;
     private State state;
     private Settings draft;
     private Page page;
-    private int left, top, panelWidth, panelHeight, bodyTop, bodyBottom, rows, scroll;
-    private final Map<String, EditBox> fields = new HashMap<>();
+    private Action pending;
+    private final Map<String, String> edits = new HashMap<>();
     private final List<Field> inputs = new ArrayList<>();
-    private final List<ActionButton> buttons = new ArrayList<>();
+    private final List<Control> controls = new ArrayList<>();
     private final List<Label> labels = new ArrayList<>();
-    private String localError = "";
-    private String markName = "";
-    private String playerName = "";
-    private int selectedMark = -1;
+    private Component error;
+    private int confirmDelete = -1;
+    private int left, top, panelWidth, panelHeight, bodyTop, bodyBottom, rows, scroll;
 
     public ZeroDimensionTransferScreen(State state) {
-        super(Component.translatable("screen.academy.zero_transfer.title"));
+        super(text("title"));
         this.state = state;
-        draft = state.settings();
-        page = state.session() != null && state.session().status()
-                == org.academy.api.server.ability.spatial.SpatialTransferOperations.Status.SELECTING ? Page.TARGETS : Page.ADDRESS;
+        draft = editable(state.settings());
+        page = inSession(state) ? Page.REVIEW : Page.HOME;
+    }
+
+    private static boolean inSession(State state) {
+        if (state.session() == null) return false;
+        return switch (state.session().status()) {
+            case LOADING, SELECTING, CHARGING, READY -> true;
+            default -> false;
+        };
+    }
+
+    private static Settings withTarget(Settings s, Target target) {
+        return new Settings(s.mode(), target, s.remote(), s.width(), s.height(), s.depth(),
+                s.rotation(), s.forward(), s.up(), s.side(), s.first(), s.second());
+    }
+
+    private static Settings editable(Settings s) {
+        return s.mode() == Mode.FETCH && s.target() == Target.SELF ? withTarget(s, Target.ENTITY) : s;
     }
 
     public void accept(State next) {
-        boolean changed = !state.settings().equals(next.settings()) || !state.marks().equals(next.marks())
-                || !state.consent().equals(next.consent()) || state.session() == null && next.session() != null
-                || state.session() != null && next.session() != null && !state.session().candidates().equals(next.session().candidates());
-        if (!state.settings().equals(next.settings())) draft = next.settings();
+        var previous = state;
         state = next;
-        localError = "";
-        if (next.session() != null && next.session().status()
-                == org.academy.api.server.ability.spatial.SpatialTransferOperations.Status.SELECTING && page != Page.TARGETS) {
-            page = Page.TARGETS;
-            changed = true;
+        // OPEN and SYNC carry no command result. They can arrive while an edit is pending.
+        var acknowledged = next.message().isEmpty() ? null : pending;
+        if (acknowledged != null) pending = null;
+        boolean success = "settings_saved".equals(next.message());
+        // Coordinate and corner commands also persist the draft and may echo the previous value.
+        if (!previous.settings().equals(next.settings()) || success) {
+            draft = editable(next.settings());
+            edits.keySet().removeIf(key -> !key.equals("mark_name") && !key.equals("player"));
         }
-        if (changed && minecraft != null) rebuild();
+        if (success && acknowledged == Action.SAVE) {
+            super.onClose();
+            return;
+        }
+        Page nextPage = page;
+        if (inSession(next)) nextPage = Page.REVIEW;
+        else if (page == Page.REVIEW || success && acknowledged == Action.LOAD_MARK) nextPage = Page.HOME;
+        boolean sessionChanged = !Objects.equals(previous.session() == null ? null : previous.session().status(),
+                next.session() == null ? null : next.session().status());
+        if (nextPage != page || sessionChanged) scroll = 0;
+        page = nextPage;
+        boolean choicesChanged = previous.session() != null && next.session() != null
+                && !previous.session().candidates().equals(next.session().candidates());
+        if (acknowledged != null || success || sessionChanged || choicesChanged || !previous.settings().equals(next.settings())
+                || !previous.marks().equals(next.marks()) || !previous.consent().equals(next.consent())
+                || !previous.dimensions().equals(next.dimensions()) || previous.enabled() != next.enabled()) {
+            error = null;
+            confirmDelete = -1;
+            if (minecraft != null && minecraft.gui.screen() == this) rebuild();
+        }
     }
 
-    @Override protected void onInit() {
-        left = 8;
-        panelWidth = Math.min(580, width - 16);
-        panelHeight = Math.min(350, height - 16);
-        left = (width - panelWidth) / 2;
-        top = (height - panelHeight) / 2;
-        bodyTop = top + 54;
-        bodyBottom = top + panelHeight - 46;
-        var background = new BlendQuadWidget();
-        background.setAlpha(.45f);
-        background.setDrawLine(false);
-        background.setLayoutParams(new FrameLayoutWidget.LayoutParams().width(panelWidth).height(panelHeight).marginLeft(left).marginTop(top));
-        getRoot().addChild("zero_transfer_panel", background);
-        rebuild();
-    }
+    @Override protected void onInit() { rebuild(); }
 
     private void rebuild() {
+        setFocused(null);
         clearWidgets();
-        fields.clear(); inputs.clear(); buttons.clear(); labels.clear();
+        getRoot().clearChildren();
+        controls.clear();
+        inputs.clear();
+        labels.clear();
         rows = 0;
-        int tabWidth = (panelWidth - 20) / Page.values().length;
-        for (var tab : Page.values()) {
-            int index = tab.ordinal();
-            fixed(left + 10 + index * tabWidth, top + 27, tabWidth - 2, 18,
-                    text("page." + tab.name().toLowerCase(java.util.Locale.ROOT)), () -> true, () -> changePage(tab));
+        panelWidth = Math.min(432, width - 12);
+        panelHeight = Math.min(height - 12, page == Page.HOME && draft.mode() == Mode.CUT ? 146 : 256);
+        left = (width - panelWidth) / 2;
+        top = (height - panelHeight) / 2;
+        bodyTop = top + (page == Page.HOME ? 53 : 30);
+        bodyBottom = top + panelHeight - 43;
+        var background = new BlendQuadWidget();
+        background.setDrawLine(false);
+        background.setAlpha(.50f);
+        background.setLayoutParams(new FrameLayoutWidget.LayoutParams().width(panelWidth).height(panelHeight).marginLeft(left).marginTop(top));
+        getRoot().addChild("zero_transfer_panel", background);
+
+        if (page == Page.HOME) {
+            for (var mode : Mode.values()) {
+                fixed(mode.ordinal(), 3, top + 27, name("mode", mode), mode == draft.mode() ? Style.SELECTED : Style.ACTION, () -> chooseMode(mode));
+            }
+            home();
+        } else {
+            switch (page) {
+                case DIMENSIONS -> dimensions();
+                case MARKS -> marks();
+                case SELECTION -> selection();
+                case CONSENT -> consent();
+                case REVIEW -> review();
+            }
         }
-        switch (page) {
-            case ADDRESS -> address();
-            case SELECTION -> selection();
-            case MARKS -> marks();
-            case CONSENT -> consent();
-            case TARGETS -> targets();
+        footer();
+        scroll = Math.clamp(scroll, 0, maxScroll());
+        if (maxScroll() > 0) {
+            scrollButton(false);
+            scrollButton(true);
         }
-        int controlWidth = (panelWidth - 26) / 4;
-        fixed(left + 10, top + panelHeight - 25, controlWidth, 18, text("save"),
-                () -> state.enabled() && !ZeroDimensionTransferClient.active(), () -> command(Action.SAVE, "", -1, null));
-        fixed(left + 14 + controlWidth, top + panelHeight - 25, controlWidth, 18, text("prepare"),
-                () -> state.enabled() && !ZeroDimensionTransferClient.active(), () -> command(Action.PREPARE, "", -1, null));
-        fixed(left + 18 + controlWidth * 2, top + panelHeight - 25, controlWidth, 18, text("commit"),
-                () -> state.session() != null && state.session().status()
-                        == org.academy.api.server.ability.spatial.SpatialTransferOperations.Status.READY,
-                () -> command(Action.COMMIT, "", -1, null));
-        fixed(left + 22 + controlWidth * 3, top + panelHeight - 25, controlWidth, 18, text("cancel"),
-                ZeroDimensionTransferClient::active, () -> command(Action.CANCEL, "", -1, null));
-        scroll = Math.min(scroll, Math.max(0, rows - visibleRows()));
         layout();
     }
 
-    private void changePage(Page next) {
-        try {
-            draft = read();
-            page = next;
-            scroll = 0;
-            rebuild();
-        } catch (IllegalArgumentException invalid) { localError = "invalid_settings"; }
+    private void go(Page next) {
+        page = next;
+        scroll = 0;
+        confirmDelete = -1;
+        error = null;
+        rebuild();
     }
 
-    private void address() {
-        action(0, 0, 2, Component.translatable("screen.academy.zero_transfer.mode." + draft.mode().name().toLowerCase(java.util.Locale.ROOT)), () -> {
-            draft = read().mode(Mode.values()[(draft.mode().ordinal() + 1) % Mode.values().length]); rebuild();
-        });
-        action(0, 1, 2, Component.translatable("screen.academy.zero_transfer.target." + draft.target().name().toLowerCase(java.util.Locale.ROOT)), () -> {
-            var value = read();
-            draft = new Settings(value.mode(), Target.values()[(value.target().ordinal() + 1) % Target.values().length], value.remote(),
-                    value.width(), value.height(), value.depth(), value.rotation(), value.forward(), value.up(), value.side(), value.first(), value.second());
-            rebuild();
-        });
-        input("dimension", 1, 0, 1, draft.remote().dimension(), 128);
-        input("x", 2, 0, 3, number(draft.remote().x()), 24);
-        input("y", 2, 1, 3, number(draft.remote().y()), 24);
-        input("z", 2, 2, 3, number(draft.remote().z()), 24);
-        input("forward", 3, 0, 3, number(draft.forward()), 16);
-        input("up", 3, 1, 3, number(draft.up()), 16);
-        input("side", 3, 2, 3, number(draft.side()), 16);
-        action(4, 0, 2, text("record_current"), () -> command(Action.RECORD_CURRENT, "", -1, null));
-        action(4, 1, 2, text("record_aim"), () -> command(Action.RECORD_AIM, "", -1, null));
-        action(5, 0, 1, text("cycle_dimension"), () -> {
-            var value = read();
-            var dimensions = state.dimensions();
-            if (dimensions.isEmpty()) return;
-            var dimension = dimensions.get((dimensions.indexOf(value.remote().dimension()) + 1) % dimensions.size());
-            draft = value.remote(new Point(dimension, value.remote().x(), value.remote().y(), value.remote().z()));
-            rebuild();
-        });
+    private void chooseMode(Mode mode) {
+        draft = editable(draft.mode(mode));
+        go(Page.HOME);
+    }
+
+    private void chooseTarget(Target target) {
+        draft = withTarget(draft, target);
+        go(Page.HOME);
+    }
+
+    private void home() {
+        if (draft.mode() == Mode.CUT) {
+            label(0, text("cut_hint", InputSystem.formatKeyBinding(ZeroDimensionPoint.Client.KEY)));
+            action(1, 0, 1, text("page.consent"), () -> go(Page.CONSENT));
+            return;
+        }
+        boolean fetch = draft.mode() == Mode.FETCH;
+        int count = fetch ? 2 : 3;
+        for (int i = 0; i < count; i++) {
+            var target = Target.values()[i];
+            control(0, i, count, name("target", target), target == draft.target() ? Style.SELECTED : Style.ACTION, () -> chooseTarget(target));
+        }
+        label(1, routeHint());
+        input("dimension", 2, 0, 2, draft.remote().dimension(), 128, text(fetch ? "remote_source" : "remote_destination"));
+        action(2, 1, 2, text("dimensions"), () -> go(Page.DIMENSIONS));
+        input("x", 3, 0, 3, number(draft.remote().x()), 24);
+        input("y", 3, 1, 3, number(draft.remote().y()), 24);
+        input("z", 3, 2, 3, number(draft.remote().z()), 24);
+        action(4, 0, 3, text("page.marks"), () -> go(Page.MARKS));
+        action(4, 1, 3, text("record_current"), () -> send(Action.RECORD_CURRENT, "", -1, null));
+        action(4, 2, 3, text("record_aim"), () -> pick(Action.RECORD_AIM));
+        boolean geometry = fetch || draft.target() == Target.BLOCKS;
+        if (geometry) action(5, 0, 2, text("page.selection"), () -> go(Page.SELECTION));
+        action(5, geometry ? 1 : 0, geometry ? 2 : 1, text("page.consent"), () -> go(Page.CONSENT));
+    }
+
+    private Component routeHint() {
+        return text(draft.mode().name().toLowerCase(Locale.ROOT) + "_" + draft.target().name().toLowerCase(Locale.ROOT) + "_hint");
+    }
+
+    private void dimensions() {
+        for (int i = 0; i < state.dimensions().size(); i++) {
+            String dimension = state.dimensions().get(i);
+            boolean current = dimension.equals(edits.getOrDefault("dimension", draft.remote().dimension()));
+            control(i, 0, 1, Component.literal(dimension), current ? Style.SELECTED : Style.ACTION, () -> {
+                edits.put("dimension", dimension);
+                go(Page.HOME);
+            });
+        }
     }
 
     private void selection() {
-        input("width", 0, 0, 3, Integer.toString(draft.width()), 1);
-        input("height", 0, 1, 3, Integer.toString(draft.height()), 1);
-        input("depth", 0, 2, 3, Integer.toString(draft.depth()), 1);
-        action(1, 0, 1, Component.translatable("screen.academy.zero_transfer.rotation", draft.rotation() * 90), () -> {
-            var value = read();
-            draft = new Settings(value.mode(), value.target(), value.remote(), value.width(), value.height(), value.depth(),
-                    (value.rotation() + 1) % 4, value.forward(), value.up(), value.side(), value.first(), value.second()); rebuild();
+        int row = 0;
+        boolean fetch = draft.mode() == Mode.FETCH;
+        if (fetch) {
+            label(row++, text("offsets"));
+            input("forward", row, 0, 3, number(draft.forward()), 16);
+            input("up", row, 1, 3, number(draft.up()), 16);
+            input("side", row++, 2, 3, number(draft.side()), 16);
+        }
+        if (draft.target() != Target.BLOCKS) return;
+        int span = state.maximumSpan();
+        label(row++, text("capacity", span + "×" + span + "×" + span));
+        if (fetch) {
+            input("width", row, 0, 3, Integer.toString(draft.width()), 1);
+            input("height", row, 1, 3, Integer.toString(draft.height()), 1);
+            input("depth", row++, 2, 3, Integer.toString(draft.depth()), 1);
+        } else {
+            label(row++, text("first", coordinate(draft.first())));
+            label(row++, text("second", coordinate(draft.second())));
+            action(row, 0, 2, text("pick_first"), () -> pick(Action.CORNER_FIRST));
+            action(row++, 1, 2, text("pick_second"), () -> pick(Action.CORNER_SECOND));
+            action(row++, 0, 1, text("clear_selection"), () -> send(Action.CLEAR_CORNERS, "", -1, null));
+        }
+        action(row, 0, 1, text("rotation", draft.rotation() * 90), () -> {
+            draft = new Settings(draft.mode(), draft.target(), draft.remote(), draft.width(), draft.height(), draft.depth(),
+                    (draft.rotation() + 1) % 4, draft.forward(), draft.up(), draft.side(), draft.first(), draft.second());
+            rebuild();
         });
-        label(2, "first", coordinate(draft.first()));
-        label(3, "second", coordinate(draft.second()));
-        action(4, 0, 2, text("pick_first"), () -> command(Action.CORNER_FIRST, "", -1, null));
-        action(4, 1, 2, text("pick_second"), () -> command(Action.CORNER_SECOND, "", -1, null));
-        action(5, 0, 1, text("clear_selection"), () -> command(Action.CLEAR_CORNERS, "", -1, null));
-        label(6, "capacity", state.maximumSpan() + "×" + state.maximumSpan() + "×" + state.maximumSpan());
     }
 
     private void marks() {
-        input("mark_name", 0, 0, 1, markName, 32);
-        action(1, 0, 1, text("save_mark"), () -> {
-            int slot = selectedMark >= 0 && selectedMark < state.marks().size() ? selectedMark : state.marks().size();
-            if (slot >= 8) { localError = "mark_full"; return; }
-            command(Action.SAVE_MARK, fields.get("mark_name").getValue(), slot, null);
-        });
-        for (int index = 0; index < state.marks().size(); index++) {
-            int slot = index;
-            var mark = state.marks().get(index);
-            bodyButton(index + 2, left + 12, panelWidth - 62,
-                    Component.literal("#" + (index + 1) + " " + mark.name() + "  " + coordinate(mark.point())),
-                    () -> { selectedMark = slot; command(Action.LOAD_MARK, "", slot, null); });
-            bodyButton(index + 2, left + panelWidth - 42, 26, Component.literal("×"),
-                    () -> command(Action.DELETE_MARK, "", slot, null));
+        input("mark_name", 0, 0, 2, "", 32);
+        var add = control(0, 1, 2, text("add_mark"), Style.ACTION,
+                () -> send(Action.SAVE_MARK, edits.getOrDefault("mark_name", ""), state.marks().size(), null));
+        add.available = state.marks().size() < 8 && state.enabled();
+        if (state.marks().isEmpty()) label(1, text("marks_empty"));
+        for (int i = 0; i < state.marks().size(); i++) {
+            int slot = i;
+            var mark = state.marks().get(slot);
+            int row = 1 + i;
+            addControl(row, x(0, 1), cell(1) - 2 * cell(5) - 4,
+                    Component.literal(mark.name() + "   " + coordinate(mark.point())), Style.ACTION,
+                    () -> send(Action.LOAD_MARK, "", slot, null));
+            action(row, 3, 5, text("replace_mark"), () -> {
+                String title = edits.getOrDefault("mark_name", "");
+                send(Action.SAVE_MARK, title.isBlank() ? mark.name() : title, slot, null);
+            });
+            action(row, 4, 5, text(confirmDelete == slot ? "confirm_delete" : "delete_mark"), () -> {
+                if (confirmDelete == slot) send(Action.DELETE_MARK, "", slot, null);
+                else { confirmDelete = slot; rebuild(); }
+            });
         }
-        if (state.marks().isEmpty()) label(2, "marks_empty");
     }
 
     private void consent() {
-        input("player", 0, 0, 1, playerName, 32);
-        action(1, 0, 1, text("consent_toggle"), () -> command(Action.CONSENT, fields.get("player").getValue(), -1, null));
-        label(2, "consent_hint");
-        for (int index = 0; index < state.consent().size(); index++) label(index + 3, "", state.consent().get(index));
+        input("player", 0, 0, 2, "", 32);
+        action(0, 1, 2, text("consent_toggle"), () -> send(Action.CONSENT, edits.getOrDefault("player", "").trim(), -1, null));
+        label(1, text("consent_hint"));
+        if (state.consent().isEmpty()) label(2, text("permissions_empty"));
+        for (int i = 0; i < state.consent().size(); i++) label(i + 2, Component.literal(state.consent().get(i)));
     }
 
-    private void targets() {
+    private void review() {
         var session = state.session();
-        if (session == null) { label(0, "targets_empty"); return; }
-        if (session.quote() != null) label(0, "quote", (int) session.quote().cp() + " CP / " + session.quote().iterationPoints());
-        label(1, "source", coordinate(session.source()));
-        label(2, "destination", coordinate(session.destination()));
-        for (int index = 0; index < session.candidates().size(); index++) {
-            var candidate = session.candidates().get(index);
-            action(index + 3, 0, 1, Component.literal(candidate.name()), () -> command(Action.SELECT, "", -1, candidate.id()));
+        label(0, () -> text("source", coordinate(state.session().source())));
+        label(1, () -> text("destination", coordinate(state.session().destination())));
+        int row = 2;
+        if (session.quote() != null) label(row++, text("quote", number(session.quote().cp()), session.quote().iterationPoints()));
+        if (session.status() == Status.SELECTING) {
+            label(row++, text("candidate_hint"));
+            for (var candidate : session.candidates()) {
+                action(row++, 0, 1, Component.literal(candidate.name()), () -> send(Action.SELECT, "", -1, candidate.id()));
+            }
         }
     }
 
-    private void command(Action action, String argument, int slot, UUID target) {
+    private void footer() {
+        int y = top + panelHeight - 24;
+        if (page == Page.REVIEW) {
+            fixed(0, 2, y, text("cancel"), Style.ACTION, () -> send(Action.CANCEL, "", -1, null));
+            if (state.session().status() == Status.READY) {
+                fixed(1, 2, y, text("commit"), Style.PRIMARY, () -> send(Action.COMMIT, "", -1, null));
+            }
+        } else if (page == Page.HOME) {
+            boolean transfer = draft.mode() != Mode.CUT;
+            fixed(0, transfer ? 2 : 1, y, text("equip"), transfer ? Style.ACTION : Style.PRIMARY,
+                    () -> send(Action.SAVE, "", -1, null)).available = state.enabled();
+            if (transfer) {
+                var preview = fixed(1, 2, y, text("prepare"), Style.PRIMARY, () -> send(Action.PREPARE, "", -1, null));
+                preview.available = state.enabled();
+                preview.setTooltip(Tooltip.create(text("prepare_fee")));
+            }
+        } else fixed(0, 1, y, text("back"), Style.ACTION, () -> go(Page.HOME));
+    }
+
+    private void pick(Action action) {
+        draft = settings(action);
+        ZeroDimensionTransferClient.beginPick(action, draft);
+    }
+
+    void submitWorldPick(Action action, Settings settings) {
+        pending = action;
+        layout();
+        ZeroDimensionTransferClient.send(new Command(action, settings, "", -1, null, null));
+    }
+
+    private void send(Action action, String argument, int slot, UUID target) {
+        if (pending != null) return;
+        boolean usesDraft = page != Page.REVIEW && action != Action.CONSENT;
+        Settings settings = usesDraft ? settings(action) : null;
+        pending = action;
+        layout();
+        ZeroDimensionTransferClient.send(new Command(action, settings, argument, slot,
+                state.session() == null ? null : state.session().id(), target));
+    }
+
+    private Settings settings(Action action) {
+        if (draft.mode() == Mode.CUT) return draft;
+        boolean fetch = draft.mode() == Mode.FETCH;
+        var remote = draft.remote();
+        if (action != Action.LOAD_MARK && action != Action.RECORD_CURRENT && action != Action.RECORD_AIM) {
+            String dimension = edits.getOrDefault("dimension", remote.dimension()).trim();
+            if (dimension.isEmpty() || Identifier.tryParse(dimension) == null) throw invalid("dimension");
+            remote = new Point(dimension, numeric("x", remote.x(), -30000000, 30000000),
+                    numeric("y", remote.y(), -1000000, 1000000), numeric("z", remote.z(), -30000000, 30000000));
+        }
+        double forward = draft.forward(), up = draft.up(), side = draft.side();
+        int w = draft.width(), h = draft.height(), d = draft.depth();
+        if (fetch) {
+            forward = numeric("forward", forward, 1, 8);
+            up = numeric("up", up, -8, 8);
+            side = numeric("side", side, -8, 8);
+            if (forward * forward + up * up + side * side > 64) throw invalid("offsets");
+            if (draft.target() == Target.BLOCKS) {
+                w = span("width", w); h = span("height", h); d = span("depth", d);
+            }
+        }
+        return new Settings(draft.mode(), draft.target(), remote, w, h, d, draft.rotation(), forward, up, side, draft.first(), draft.second());
+    }
+
+    private double numeric(String key, double fallback, double min, double max) {
         try {
-            draft = read();
-            ZeroDimensionTransferClient.send(new Command(action, draft, argument, slot,
-                    state.session() == null ? null : state.session().id(), target));
-        } catch (IllegalArgumentException invalid) { localError = "invalid_settings"; }
+            double value = Double.parseDouble(edits.getOrDefault(key, Double.toString(fallback)).trim());
+            if (Double.isFinite(value) && value >= min && value <= max) return value;
+        } catch (NumberFormatException ignored) {}
+        throw invalid(key);
     }
 
-    private Settings read() {
-        if (fields.containsKey("mark_name")) markName = fields.get("mark_name").getValue();
-        if (fields.containsKey("player")) playerName = fields.get("player").getValue();
-        var remote = new Point(value("dimension", draft.remote().dimension()), numeric("x", draft.remote().x()),
-                numeric("y", draft.remote().y()), numeric("z", draft.remote().z()));
-        var result = new Settings(draft.mode(), draft.target(), remote,
-                integer("width", draft.width()), integer("height", draft.height()), integer("depth", draft.depth()), draft.rotation(),
-                numeric("forward", draft.forward()), numeric("up", draft.up()), numeric("side", draft.side()), draft.first(), draft.second());
-        localError = "";
-        return result;
+    private int span(String key, int fallback) {
+        double value = numeric(key, fallback, 1, state.maximumSpan());
+        if (value != Math.rint(value)) throw invalid(key);
+        return (int) value;
     }
 
-    private String value(String name, String fallback) { return fields.containsKey(name) ? fields.get(name).getValue().trim() : fallback; }
-    private double numeric(String name, double fallback) { return Double.parseDouble(value(name, Double.toString(fallback))); }
-    private int integer(String name, int fallback) { return Integer.parseInt(value(name, Integer.toString(fallback))); }
+    private IllegalArgumentException invalid(String key) {
+        return new IllegalArgumentException(text("field_error", text(key)).getString());
+    }
+
     private static String number(double value) { return value == Math.rint(value) ? Long.toString((long) value) : Double.toString(value); }
-    private static Component text(String name) { return Component.translatable("screen.academy.zero_transfer." + name); }
-    private static String coordinate(Point point) { return point == null ? "—" : point.dimension() + " " + number(point.x()) + ", " + number(point.y()) + ", " + number(point.z()); }
+    private static Component text(String key, Object... args) { return Component.translatable("screen.academy.zero_transfer." + key, args); }
+    private static Component name(String key, Enum<?> value) { return text(key + "." + value.name().toLowerCase(Locale.ROOT)); }
+    private static String coordinate(Point p) { return p == null ? "—" : p.dimension() + "  " + number(p.x()) + ", " + number(p.y()) + ", " + number(p.z()); }
 
-    private void label(int row, String key) { label(row, key, ""); }
-    private void label(int row, String key, String value) {
-        labels.add(new Label(row, key.isEmpty() ? Component.literal(value) : value.isEmpty() ? text(key) : Component.translatable("screen.academy.zero_transfer." + key, value)));
+    private int cell(int columns) { return (panelWidth - 32) / columns; }
+    private int x(int column, int columns) { return left + 11 + column * cell(columns); }
+    private int visibleRows() { return Math.max(1, (bodyBottom - bodyTop) / ROW); }
+    private int maxScroll() { return Math.max(0, rows - visibleRows()); }
+
+    private void label(int row, Component text) {
+        label(row, () -> text);
+    }
+    private void label(int row, Supplier<Component> text) {
+        labels.add(new Label(row, text));
         rows = Math.max(rows, row + 1);
     }
-
-    private void input(String name, int row, int column, int columns, String value, int length) {
-        int cellWidth = (panelWidth - 24) / columns;
-        var input = new EditBox(font, left + 12 + column * cellWidth, 0, cellWidth - 6, 16, text(name));
-        input.setMaxLength(length);
+    private void input(String key, int row, int col, int cols, String fallback, int limit) {
+        input(key, row, col, cols, fallback, limit, text(key));
+    }
+    private void input(String key, int row, int col, int cols, String fallback, int limit, Component label) {
+        var input = new EditBox(font, x(col, cols), 0, cell(cols) - 6, 12, text(key));
+        input.setMaxLength(limit);
         input.setBordered(false);
         input.setTextColor(0xFFFFFFFF);
-        input.setValue(value);
-        fields.put(name, input);
-        inputs.add(new Field(input, row, text(name)));
+        input.setValue(edits.getOrDefault(key, fallback));
+        input.setResponder(value -> { edits.put(key, value); error = null; });
+        inputs.add(new Field(input, row, label));
         addRenderableWidget(input);
         rows = Math.max(rows, row + 1);
     }
 
-    private void action(int row, int column, int columns, Component title, Runnable action) {
-        int cellWidth = (panelWidth - 24) / columns;
-        bodyButton(row, left + 12 + column * cellWidth, cellWidth - 6, title, action);
+    private void action(int row, int col, int cols, Component title, Runnable run) {
+        control(row, col, cols, title, Style.ACTION, run);
+    }
+    private Control control(int row, int col, int cols, Component title, Style style, Runnable run) {
+        return addControl(row, x(col, cols), cell(cols) - 4, title, style, run);
+    }
+    private Control fixed(int col, int cols, int y, Component title, Style style, Runnable run) {
+        var button = addControl(-1, x(col, cols), cell(cols) - 4, title, style, run);
+        button.setY(y);
+        return button;
+    }
+    private Control addControl(int row, int x, int width, Component title, Style style, Runnable run) {
+        var control = new Control(x, Math.max(8, width), title, style, row, () -> {
+            try { error = null; run.run(); }
+            catch (IllegalArgumentException invalid) { error = Component.literal(invalid.getMessage()); }
+        });
+        controls.add(control);
+        addRenderableWidget(control);
+        if (row >= 0) rows = Math.max(rows, row + 1);
+        return control;
     }
 
-    private void bodyButton(int row, int x, int width, Component title, Runnable action) {
-        var button = new ActionButton(x, 0, width, 18, title, () -> checked(action), () -> true, row);
-        buttons.add(button);
-        addRenderableWidget(button);
-        rows = Math.max(rows, row + 1);
+    private void scrollButton(boolean down) {
+        var button = addControl(-1, left + panelWidth - 19, 14, text(down ? "scroll_down" : "scroll_up"), Style.ACTION, () -> scrollBy(down ? 1 : -1));
+        button.symbol = down ? "▾" : "▴";
+        button.setTooltip(Tooltip.create(button.getMessage()));
+        button.setY(down ? bodyBottom - 17 : bodyTop);
     }
 
-    private void fixed(int x, int y, int width, int height, Component title, BooleanSupplier enabled, Runnable action) {
-        var button = new ActionButton(x, y, width, height, title, () -> checked(action), enabled, -1);
-        buttons.add(button);
-        addRenderableWidget(button);
+    private void scrollBy(int delta) {
+        scroll = Math.clamp(scroll + delta, 0, maxScroll());
+        layout();
     }
-
-    private int visibleRows() { return Math.max(1, (bodyBottom - bodyTop) / ROW); }
-
-    private void checked(Runnable action) {
-        try { action.run(); }
-        catch (IllegalArgumentException invalid) { localError = "invalid_settings"; }
-    }
-
     private void layout() {
         for (var field : inputs) {
-            field.input.setY(bodyTop + (field.row - scroll) * ROW + 8);
-            field.input.visible = field.row >= scroll && field.row < scroll + visibleRows();
-            field.input.active = field.input.visible;
-            if (!field.input.visible) {
-                field.input.setFocused(false);
-                if (getFocused() == field.input) setFocused(null);
-            }
+            var input = field.input;
+            input.setY(bodyTop + (field.row - scroll) * ROW + 10);
+            input.visible = visible(field.row);
+            input.active = input.visible && pending == null;
         }
-        for (var button : buttons) {
-            if (button.row >= 0) {
-                button.setY(bodyTop + (button.row - scroll) * ROW + 3);
-                button.visible = button.row >= scroll && button.row < scroll + visibleRows();
+        for (var control : controls) {
+            if (control.row >= 0) {
+                control.setY(bodyTop + (control.row - scroll) * ROW + 2);
+                control.visible = visible(control.row);
             }
-            button.active = button.visible && button.enabled.getAsBoolean();
+            control.active = control.visible && control.available && pending == null;
+            if (control.symbol != null) control.active &= control.symbol.equals("▴") ? scroll > 0 : scroll < maxScroll();
         }
+        if (getFocused() instanceof net.minecraft.client.gui.components.AbstractWidget widget && !widget.visible) setFocused(null);
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        layout();
-        graphics.fill(left + 8, top + 22, left + panelWidth - 8, top + 23, 0xA0FFFFFF);
-        graphics.text(font, getTitle(), left + 12, top + 9, 0xFFFFFFFF, false);
-        graphics.enableScissor(left + 8, bodyTop, left + panelWidth - 8, bodyBottom);
-        for (var label : labels) {
-            if (label.row < scroll || label.row >= scroll + visibleRows()) continue;
-            graphics.text(font, font.plainSubstrByWidth(label.text.getString(), panelWidth - 28), left + 12,
-                    bodyTop + (label.row - scroll) * ROW + 6, 0xBFFFFFFF, false);
+    private boolean visible(int row) { return row >= scroll && row < scroll + visibleRows(); }
+
+    @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        boolean handled = super.mouseClicked(event, doubleClick);
+        // Vanilla focuses the clicked widget after its callback, which may have rebuilt the page.
+        if (getFocused() != null && !children().contains(getFocused())) {
+            setFocused(null);
+            setDragging(false);
         }
-        for (var field : inputs) if (field.input.visible) {
-            var input = field.input;
-            graphics.text(font, field.label, input.getX(), input.getY() - 8, 0x9FFFFFFF, false);
-            graphics.fill(input.getX() - 2, input.getY() - 1, input.getX() + input.getWidth() + 2, input.getY() + 15, 0x30000000);
-            graphics.fill(input.getX() - 2, input.getY() + 14, input.getX() + input.getWidth() + 2, input.getY() + 15,
-                    input.isFocused() ? 0xFFFFFFFF : 0x60FFFFFF);
-            input.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        }
-        for (var button : buttons) if (button.row >= 0 && button.visible) button.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        graphics.disableScissor();
-        for (var button : buttons) if (button.row < 0) button.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        int tabWidth = (panelWidth - 20) / Page.values().length;
-        int selectedX = left + 10 + page.ordinal() * tabWidth;
-        graphics.fill(selectedX, top + 45, selectedX + tabWidth - 2, top + 46, 0xFFFFFFFF);
-        String message = !localError.isEmpty() ? Component.translatable("message.academy.zero_transfer." + localError).getString()
-                : state.session() != null ? ZeroDimensionTransferClient.statusText()
-                : Component.translatable("message.academy.zero_transfer." + (state.message().isEmpty() ? "settings_hint" : state.message())).getString();
-        graphics.text(font, font.plainSubstrByWidth(message, panelWidth - 24), left + 12, top + panelHeight - 40, 0xCFFFFFFF, false);
+        return handled;
     }
 
     @Override public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
-        if (x >= left && x <= left + panelWidth && y >= bodyTop && y <= bodyBottom) {
-            scroll = Math.clamp(scroll - (int) Math.signum(vertical), 0, Math.max(0, rows - visibleRows()));
-            layout();
+        if (maxScroll() > 0 && x >= left && x < left + panelWidth && y >= bodyTop && y < bodyBottom && vertical != 0) {
+            scrollBy(-(int) Math.signum(vertical));
             return true;
         }
         return super.mouseScrolled(x, y, horizontal, vertical);
     }
 
-    @Override public boolean isPauseScreen() { return false; }
+    @Override public boolean keyPressed(KeyEvent event) {
+        if (event.key() == InputConstants.KEY_ESCAPE && page != Page.HOME && page != Page.REVIEW) {
+            go(Page.HOME);
+            return true;
+        }
+        if (event.key() == InputConstants.KEY_PAGEUP || event.key() == InputConstants.KEY_PAGEDOWN) {
+            scrollBy((event.key() == InputConstants.KEY_PAGEUP ? -1 : 1) * visibleRows());
+            return true;
+        }
+        return super.keyPressed(event);
+    }
 
     @Override public void onClose() {
-        if (ZeroDimensionTransferClient.active()) ZeroDimensionTransferClient.send(Command.action(Action.CANCEL));
+        if (inSession(state) || pending == Action.PREPARE) ZeroDimensionTransferClient.send(Command.action(Action.CANCEL));
         super.onClose();
+    }
+    @Override public boolean isPauseScreen() { return false; }
+
+    private Component heading() {
+        return switch (page) {
+            case HOME -> getTitle();
+            case MARKS -> text("page.marks");
+            case REVIEW -> text("review");
+            case CONSENT -> text("page.consent");
+            case SELECTION -> text("page.selection");
+            case DIMENSIONS -> text("dimensions");
+        };
+    }
+
+    @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
+        int contentX = x(0, 1);
+        int right = left + panelWidth - 12;
+        g.text(font, heading(), contentX, top + 9, 0xFFFFFFFF, false);
+        String meter = number(Math.floor(state.availableCp())) + " CP";
+        g.text(font, meter, right - font.width(meter), top + 9, 0xCCFFFFFF, false);
+        g.fill(contentX, top + 21, right, top + 22, 0x88FFFFFF);
+        for (var label : labels) if (visible(label.row)) {
+            g.text(font, font.plainSubstrByWidth(label.text.get().getString(), cell(1) - 4), contentX,
+                    bodyTop + (label.row - scroll) * ROW + 6, 0xE0FFFFFF, false);
+        }
+        for (var field : inputs) if (field.input.visible) {
+            var input = field.input;
+            g.text(font, field.label, input.getX(), input.getY() - 10, 0xCCFFFFFF, false);
+            g.fill(input.getX() - 1, input.getY() - 1, input.getX() + input.getWidth(), input.getY() + 10, 0x42000000);
+            g.fill(input.getX() - 1, input.getY() + 10, input.getX() + input.getWidth(), input.getY() + 11,
+                    input.isFocused() ? 0xFFFFFFFF : 0x80FFFFFF);
+            input.extractRenderState(g, mouseX, mouseY, partialTick);
+        }
+        for (var control : controls) if (control.visible) control.extractRenderState(g, mouseX, mouseY, partialTick);
+        g.fill(contentX, bodyBottom + 1, right, bodyBottom + 2, 0x50FFFFFF);
+        Component status = error;
+        if (status == null && !state.message().isEmpty()) status = Component.translatable("message.academy.zero_transfer." + state.message());
+        if (page == Page.REVIEW && status == null) status = Component.translatable("message.academy.zero_transfer." + state.session().detail());
+        if (page == Page.REVIEW && state.session().status() == Status.CHARGING)
+            status = text("review_progress", ZeroDimensionTransferClient.remaining());
+        if (status == null && page == Page.HOME && draft.mode() != Mode.CUT) status = text("prepare_fee");
+        if (status != null) g.text(font, font.plainSubstrByWidth(status.getString(), panelWidth - 24), contentX, bodyBottom + 5, 0xFFFFFFFF, false);
     }
 
     private record Field(EditBox input, int row, Component label) {}
-    private record Label(int row, Component text) {}
+    private record Label(int row, Supplier<Component> text) {}
 
-    private static final class ActionButton extends Button {
-        private final BooleanSupplier enabled;
-        private final int row;
-        ActionButton(int x, int y, int width, int height, Component label, Runnable action, BooleanSupplier enabled, int row) {
-            super(x, y, width, height, label, ignored -> action.run(), DEFAULT_NARRATION);
-            this.enabled = enabled;
+    private static final class Control extends Button {
+        final int row;
+        final Style style;
+        boolean available = true;
+        String symbol;
+        Control(int x, int width, Component title, Style style, int row, Runnable run) {
+            super(x, 0, width, 17, title, ignored -> run.run(), DEFAULT_NARRATION);
+            this.style = style;
             this.row = row;
-            setTooltip(Tooltip.create(label));
+            if (Minecraft.getInstance().font.width(title) > width - 6) setTooltip(Tooltip.create(title));
         }
-        @Override protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-            int color = !active ? 0x45FFFFFF : isHoveredOrFocused() ? 0xFFFFFFFF : 0xBFFFFFFF;
-            graphics.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), isHoveredOrFocused() ? 0x35FFFFFF : 0x18000000);
-            graphics.fill(getX(), getY() + getHeight() - 1, getX() + getWidth(), getY() + getHeight(), color);
+        @Override protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+            boolean focus = isHoveredOrFocused();
+            boolean selected = style != Style.ACTION;
+            int color = !active ? 0x66FFFFFF : selected || focus ? 0xFFFFFFFF : 0xD0FFFFFF;
+            g.fill(getX(), getY(), getRight(), getBottom(), selected ? 0x50FFFFFF : focus ? 0x38FFFFFF : 0x38000000);
+            if (selected || focus) g.fill(getX(), getBottom() - 1, getRight(), getBottom(),
+                    selected && active ? 0xFFABEFCA : color);
             var font = Minecraft.getInstance().font;
-            graphics.centeredText(font, Component.literal(font.plainSubstrByWidth(getMessage().getString(), getWidth() - 8)),
-                    getX() + getWidth() / 2, getY() + (getHeight() - 8) / 2, color);
+            String value = symbol == null ? getMessage().getString() : symbol;
+            int limit = getWidth() - 6;
+            if (font.width(value) > limit) value = font.plainSubstrByWidth(value, Math.max(0, limit - font.width("…"))) + "…";
+            g.centeredText(font, Component.literal(value), getX() + getWidth() / 2, getY() + 5, color);
         }
     }
 }

@@ -3,10 +3,13 @@ package org.academy.internal.client.validation;
 import com.google.gson.GsonBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.TitleScreen;
-import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -28,6 +31,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.client.input.InputSystem;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.spatial.SpatialTransferOperations;
 import org.academy.api.server.entity.VitalSuppressionLease;
@@ -40,6 +44,7 @@ import org.academy.internal.common.ability.teleport.chunk.ChunkLeapRegion;
 import org.academy.internal.common.ability.teleport.chunk.ChunkTicketLeaseManager;
 import org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint;
 import org.misaka.MisakaNetworkClient;
+import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -57,19 +62,22 @@ public final class ZeroDimensionMigrationClientSmoke {
     private static final Vec3 HOME = new Vec3(2048.5, 201, 2042.5);
     private static final Point REMOTE = new Point("minecraft:the_nether", 2080.5, 201, 2048.5);
     private static final BlockPos CHEST = new BlockPos(2048, 201, 2047);
+    private static final BlockPos FIRST_CORNER = new BlockPos(2048, 200, 2045);
+    private static final BlockPos SECOND_CORNER = FIRST_CORNER.east();
     private static final List<String> PASSED = new ArrayList<>();
     private static final List<String> PICTURES = new ArrayList<>();
     private static Path directory;
     private static boolean opened, started, finished, capturePending;
     private static int ticks, stage, caseIndex, stageTicks, scene;
-    private static UUID lastOperation;
+    private static int readyTicks;
+    private static UUID lastOperation, selectedOperation;
     private static volatile String failure;
     private static volatile boolean ready, verified;
     private static volatile Settings settings;
     private static volatile Point expected;
     private static LivingEntity subject;
-    private static Entity decoy;
     private static ZeroDimensionProgramProbe programProbe;
+    private static Entity decoy;
     private static VitalSuppressionLease lease;
     private static VitalSuppressionLease permanent;
 
@@ -97,7 +105,13 @@ public final class ZeroDimensionMigrationClientSmoke {
                         net.minecraft.network.protocol.game.ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
                 return;
             }
-            if (!started) { started = true; server(ZeroDimensionMigrationClientSmoke::setup); return; }
+            if (!started) {
+                started = true;
+                Files.deleteIfExists(directory.resolve("zero-transfer-smoke-" + mc.options.languageCode + ".json"));
+                Files.deleteIfExists(directory.resolve("zero-transfer-smoke-failed.txt"));
+                server(ZeroDimensionMigrationClientSmoke::setup);
+                return;
+            }
             stageTicks++;
             if (stage == 0) {
                 if (!ready || stageTicks < 60) return;
@@ -107,7 +121,9 @@ public final class ZeroDimensionMigrationClientSmoke {
             } else if (stage == 1) {
                 if (!ready) return;
                 mc.gui.setScreen(null);
-                ZeroDimensionTransferClient.send(new Command(Action.SAVE, settings, "", -1, null, null));
+                // An interrupted previous run can leave one or both block corners in the saved profile.
+                var action = caseIndex == 0 ? Action.CLEAR_CORNERS : Action.SAVE;
+                ZeroDimensionTransferClient.send(new Command(action, settings, "", -1, null, null));
                 next(2);
             } else if (stage == 2) {
                 var state = ZeroDimensionTransferClient.state();
@@ -121,19 +137,22 @@ public final class ZeroDimensionMigrationClientSmoke {
                 require(session.status() != SpatialTransferOperations.Status.FAILED && session.status() != SpatialTransferOperations.Status.CANCELLED,
                         "Skill rejected case " + caseIndex + " " + session.detail());
                 if (session.status() == SpatialTransferOperations.Status.SELECTING) {
+                    if (session.id().equals(selectedOperation) || capturePending) return;
+                    if (stageTicks < 6) return;
                     var candidate = session.candidates().stream().filter(value -> value.id().equals(subject.getUUID())).findFirst().orElseThrow();
                     require(mc.gui.screen() instanceof ZeroDimensionTransferScreen, "Candidate selection did not open its panel");
                     var screen = (ZeroDimensionTransferScreen) mc.gui.screen();
-                    var button = screen.children().stream().filter(Button.class::isInstance).map(Button.class::cast)
-                            .filter(value -> value.getMessage().getString().equals(candidate.name())).findFirst().orElseThrow();
-                    button.onPress(new InputWithModifiers() { public int input() { return 257; } public int modifiers() { return 0; } });
+                    String view = "candidates-" + caseIndex;
+                    if (!hasPicture(view)) { capture(mc, view); return; }
+                    click(screen, buttonNamed(screen, candidate.name()));
+                    selectedOperation = session.id();
                     return;
                 }
                 if (session.status() != SpatialTransferOperations.Status.READY) return;
                 expected = session.destination();
                 lastOperation = session.id();
                 if (mc.gui.screen() instanceof ZeroDimensionTransferScreen screen) {
-                    press(screen, "screen.academy.zero_transfer.commit");
+                    press(screen, "commit");
                     PASSED.add("explicit_remote_candidate_selection_" + caseIndex);
                 } else ZeroDimensionTransferClient.release();
                 next(4);
@@ -189,45 +208,47 @@ public final class ZeroDimensionMigrationClientSmoke {
             } else if (stage == 6) {
                 if (!(mc.gui.screen() instanceof ZeroDimensionTransferScreen screen) || stageTicks < 10 || capturePending) return;
                 verifyPanel(screen);
-                capture(mc, "address");
-                next(7);
-            } else if (stage == 7) {
-                if (capturePending || stageTicks < 5) return;
-                var screen = (ZeroDimensionTransferScreen) mc.gui.screen();
-                String[] pages = {"page.selection", "page.marks", "page.consent", "page.targets"};
-                if (scene < pages.length) {
-                    press(screen, "screen.academy.zero_transfer." + pages[scene]);
-                    scene++;
-                    next(8);
+                panelStep(mc, screen);
+            } else if (stage == 7 && mc.gui.screen() == null && stageTicks >= 2) {
+                require(ZeroDimensionTransferClient.picking(), "World-pick mode was lost before input");
+                if (scene == 7) {
+                    for (int action : List.of(GLFW.GLFW_PRESS, GLFW.GLFW_RELEASE)) {
+                        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new org.academy.api.client.input.KeyInputEvent(
+                                GLFW.GLFW_KEY_ESCAPE, 0, action, 0));
+                    }
+                    PASSED.add("world_pick_escape_returns_to_draft");
                 } else {
-                    press((ZeroDimensionTransferScreen) mc.gui.screen(), "screen.academy.zero_transfer.page.address");
-                    mc.options.guiScale().set(4);
-                    mc.resizeGui();
-                    next(9);
+                    require(mc.isWindowActive(), "World-pick confirmation requires client focus");
+                    if (scene == 20 || scene == 21) {
+                        var block = scene == 20 ? FIRST_CORNER : SECOND_CORNER;
+                        var delta = Vec3.atBottomCenterOf(block.above()).subtract(mc.player.getEyePosition());
+                        mc.player.setYRot((float) Math.toDegrees(Math.atan2(-delta.x, delta.z)));
+                        mc.player.setXRot((float) -Math.toDegrees(Math.atan2(delta.y, Math.hypot(delta.x, delta.z))));
+                        var eye = mc.player.getEyePosition();
+                        var hit = mc.level.clip(new net.minecraft.world.level.ClipContext(eye,
+                                eye.add(mc.player.getLookAngle().scale(32)), net.minecraft.world.level.ClipContext.Block.OUTLINE,
+                                net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player));
+                        require(hit.getBlockPos().equals(block), "Client reticle hit " + hit.getBlockPos() + " instead of " + block);
+                        AcademyCraft.LOGGER.info("ZERO_UI_CORNER_AIM expected={} eye={} yaw={} pitch={} hit={}", block, eye,
+                                mc.player.getYRot(), mc.player.getXRot(), hit.getLocation());
+                    }
+                    for (int action : List.of(GLFW.GLFW_PRESS, GLFW.GLFW_RELEASE)) {
+                        require(InputSystem.triggerPrimaryBindingForSkill(Skills.ZERO_DIMENSION_POINT.get(),
+                                new InputSystem.BindingContext(InputSystem.InputType.KEYBOARD, GLFW.GLFW_KEY_V, action, 0)),
+                                "Skill binding did not accept world-pick confirmation");
+                    }
                 }
-            } else if (stage == 8) {
-                if (stageTicks < 10 || capturePending) return;
-                verifyPanel((ZeroDimensionTransferScreen) mc.gui.screen());
-                capture(mc, "page-" + scene);
-                next(7);
-            } else if (stage == 9) {
-                if (stageTicks < 10 || capturePending) return;
-                verifyPanel((ZeroDimensionTransferScreen) mc.gui.screen());
-                capture(mc, "scale-4");
-                next(10);
+                require(mc.gui.screen() instanceof ZeroDimensionTransferScreen, "World pick did not return to the panel");
+                next(6);
             } else if (stage == 10 && !capturePending && stageTicks > 10) {
-                verifyScrolling((ZeroDimensionTransferScreen) mc.gui.screen());
-                ZeroDimensionTransferClient.send(new Command(Action.LOAD_MARK, null, "", 7, null, null));
-                mc.gui.setScreen(null);
-                next(26);
-            } else if (stage == 26) {
-                var state = ZeroDimensionTransferClient.state();
-                if (state == null || state.settings().remote().x() != HOME.x + 7 || stageTicks < 5) return;
+                require(mc.gui.screen() == null && ZeroDimensionTransferClient.state().settings().mode() == Mode.CUT,
+                        "Equipping cut did not save the mode and return to play");
+                PASSED.add("equip_cut_returns_to_play");
                 ZeroDimensionProgramProbe.checkEditor();
                 verified = false;
                 server(player -> programProbe = ZeroDimensionProgramProbe.start(player, HOME));
-                next(27);
-            } else if (stage == 27) {
+                next(26);
+            } else if (stage == 26) {
                 require(stageTicks < 400, "Precision program did not settle");
                 if (!verified) {
                     if (stageTicks % 10 == 0) server(player -> {
@@ -387,46 +408,220 @@ public final class ZeroDimensionMigrationClientSmoke {
     }
 
     private static void verifyPanel(ZeroDimensionTransferScreen screen) {
-        for (var child : screen.children()) {
-            if (child instanceof net.minecraft.client.gui.components.AbstractWidget widget && widget.visible) {
-                require(widget.getX() >= 0 && widget.getY() >= 0 && widget.getRight() <= screen.width && widget.getBottom() <= screen.height,
-                        "Visible control outside screen " + widget.getMessage().getString());
+        var controls = screen.children().stream().filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast)
+                .filter(control -> control.visible).toList();
+        for (int i = 0; i < controls.size(); i++) {
+            var widget = controls.get(i);
+            require(widget.getX() >= 0 && widget.getY() >= 0 && widget.getRight() <= screen.width && widget.getBottom() <= screen.height,
+                    "Visible control outside screen " + widget.getMessage().getString());
+            for (var other : controls.subList(0, i)) {
+                boolean overlap = widget.getX() < other.getRight() && other.getX() < widget.getRight()
+                        && widget.getY() < other.getBottom() && other.getY() < widget.getBottom();
+                require(!overlap, "Control hit areas overlap: " + widget.getMessage().getString() + " / " + other.getMessage().getString());
             }
         }
-        if (scene == 0) {
-            var field = screen.children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast).skip(1).findFirst().orElseThrow();
-            var before = field.getValue();
-            field.setValue("invalid");
-            press(screen, "screen.academy.zero_transfer.cycle_dimension");
-            field.setValue(before);
-        }
-        PASSED.add("panel_" + scene + "_scale_" + Minecraft.getInstance().options.guiScale().get());
     }
 
-    private static void verifyScrolling(ZeroDimensionTransferScreen screen) {
-        press(screen, "screen.academy.zero_transfer.page.marks");
-        var field = screen.children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast)
-                .filter(value -> value.visible).findFirst().orElseThrow();
-        screen.setFocused(field);
-        field.setFocused(true);
-        for (int index = 0; index < 5; index++) screen.mouseScrolled(screen.width / 2.0, screen.height / 2.0, 0, -1);
-        require(!field.visible && !field.active && !field.isFocused() && screen.getFocused() != field,
-                "Hidden field retained keyboard focus");
-        PASSED.add("scroll_hides_and_unfocuses_fields");
+    private static void panelStep(Minecraft mc, ZeroDimensionTransferScreen screen) {
+        switch (scene) {
+            case 0 -> {
+                PASSED.add("layout_" + screen.width + "x" + screen.height);
+                capture(mc, "send");
+            }
+            case 1 -> {
+                var input = field(screen, "x");
+                String before = input.getValue();
+                input.setValue("invalid");
+                press(screen, "prepare");
+                require(!ZeroDimensionTransferClient.active() && input.active && input.getValue().equals("invalid"),
+                        "Invalid coordinate left the editable panel");
+                input.setValue(before);
+                PASSED.add("invalid_coordinate_stays_editable");
+                press(screen, "mode.cut");
+            }
+            case 2 -> {
+                require(screen.children().stream().noneMatch(EditBox.class::isInstance), "Cut mode still exposes migration inputs");
+                capture(mc, "cut");
+            }
+            case 3 -> { press(screen, "mode.fetch"); press(screen, "target.blocks"); }
+            case 4 -> {
+                press(screen, "dimensions");
+                click(screen, buttonNamed(screen, "minecraft:the_nether"));
+                require(field(screen, "dimension").getValue().equals("minecraft:the_nether"), "Dimension choice not applied");
+                var x = field(screen, "x");
+                click(screen, x);
+                x.setValue("2093.25");
+                press(screen, "page.selection");
+            }
+            case 5 -> capture(mc, "block-options");
+            case 6 -> {
+                press(screen, "back");
+                require(field(screen, "x").getValue().equals("2093.25"), "Navigating discarded the address draft");
+                PASSED.add("navigate_preserves_coordinate_draft");
+                press(screen, "record_aim");
+                next(7);
+            }
+            case 7 -> {
+                require(field(screen, "x").getValue().equals("2093.25"), "World pick cancellation discarded the draft");
+                press(screen, "record_aim");
+                next(7);
+            }
+            case 8 -> {
+                var settings = ZeroDimensionTransferClient.state().settings();
+                require(settings.mode() == Mode.FETCH && settings.target() == Target.BLOCKS
+                        && settings.remote().dimension().equals("minecraft:overworld") && settings.remote().x() != 2093.25
+                        && Double.parseDouble(field(screen, "x").getValue()) == settings.remote().x(),
+                        "Confirmed world pick did not apply the server address to the draft");
+                PASSED.add("world_pick_confirm_returns_to_draft");
+                press(screen, "page.marks");
+            }
+            case 9 -> capture(mc, "bookmarks");
+            case 10 -> {
+                var mark = screen.children().stream().filter(Button.class::isInstance).map(Button.class::cast)
+                        .filter(button -> button.getMessage().getString().startsWith("Home 6")).findFirst().orElseThrow();
+                click(screen, mark);
+            }
+            case 11 -> {
+                var state = ZeroDimensionTransferClient.state().settings();
+                require(state.mode() == Mode.FETCH && state.target() == Target.BLOCKS && state.remote().x() == HOME.x + 5,
+                        "Loading a bookmark discarded the operation or failed to update the address");
+                PASSED.add("one_click_bookmark_preserves_operation");
+                press(screen, "mode.send");
+                press(screen, "target.self");
+                press(screen, "prepare");
+            }
+            case 12 -> {
+                var state = ZeroDimensionTransferClient.state();
+                require(stageTicks < 300, "Preparation did not reach READY: " + state.message());
+                if (state.session() == null || state.session().status() != SpatialTransferOperations.Status.READY) return;
+                // The framebuffer can still hold the last charging frame when READY first arrives.
+                if (++readyTicks < 4) return;
+                require(buttonNamed(screen, translated("commit")).active, "Ready plan has no confirmation control");
+                capture(mc, "ready");
+            }
+            case 13 -> press(screen, "cancel");
+            case 14 -> {
+                require(!ZeroDimensionTransferClient.active(), "Panel cancellation retained a live plan");
+                PASSED.add("prepare_review_cancel");
+                mc.options.guiScale().set(4);
+                mc.resizeGui();
+            }
+            case 15 -> {
+                PASSED.add("compact_layout_" + screen.width + "x" + screen.height);
+                capture(mc, "compact");
+            }
+            case 16 -> press(screen, "page.consent");
+            case 17 -> capture(mc, "compact-consent");
+            case 18 -> {
+                pressWithKeyboard(screen, "back");
+                press(screen, "target.blocks");
+                press(screen, "page.selection");
+            }
+            case 19 -> {
+                press(screen, "pick_first");
+                next(7);
+            }
+            case 20 -> {
+                var first = ZeroDimensionTransferClient.state().settings().first();
+                require(first != null && first.block().equals(FIRST_CORNER), "First corner was not the confirmed world block: " + first);
+                press(screen, "pick_second");
+                next(7);
+            }
+            case 21 -> {
+                var settings = ZeroDimensionTransferClient.state().settings();
+                require(settings.first() != null && settings.first().block().equals(FIRST_CORNER)
+                                && settings.second() != null && settings.second().block().equals(SECOND_CORNER),
+                        "Server recorded different corners from the client reticle: " + settings);
+                server(player -> ZeroDimensionProgramProbe.checkSelectedCorners(player, FIRST_CORNER, SECOND_CORNER));
+                capture(mc, "block-corners");
+            }
+            case 22 -> press(screen, "clear_selection");
+            case 23 -> {
+                var settings = ZeroDimensionTransferClient.state().settings();
+                require(settings.first() == null && settings.second() == null, "Clearing the selection retained a corner");
+                PASSED.add("aim_two_corners_return_and_clear");
+                press(screen, "back");
+                press(screen, "page.marks");
+            }
+            case 24 -> {
+                var name = field(screen, "mark_name");
+                click(screen, name);
+                var lastMark = screen.children().stream().filter(Button.class::isInstance).map(Button.class::cast)
+                        .filter(button -> button.getMessage().getString().startsWith("Home 8")).findFirst().orElseThrow();
+                require(!lastMark.visible, "Compact list should initially place the last bookmark below the viewport");
+                for (int step = 0; step < 8 && !lastMark.visible; step++) {
+                    screen.mouseScrolled(screen.width / 2.0, screen.height / 2.0, 0, -1);
+                }
+                require(lastMark.visible && !name.visible && screen.getFocused() != name, "Scrolling did not expose the last bookmark and release input focus");
+                click(screen, lastMark);
+            }
+            case 25 -> {
+                var settings = ZeroDimensionTransferClient.state().settings();
+                require(settings.remote().x() == HOME.x + 7 && settings.mode() == Mode.SEND && settings.target() == Target.BLOCKS,
+                        "Compact last bookmark did not load into the active block transfer");
+                PASSED.add("compact_scroll_and_load_eighth_bookmark");
+                press(screen, "mode.cut");
+                pressWithKeyboard(screen, "equip");
+                PASSED.add("compact_keyboard_navigation");
+                next(10);
+            }
+        }
+        scene++;
+        stageTicks = 0;
+    }
+
+    private static EditBox field(ZeroDimensionTransferScreen screen, String key) {
+        String label = translated(key);
+        return screen.children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast)
+                .filter(input -> input.getMessage().getString().equals(label)).findFirst().orElseThrow();
+    }
+
+    private static String translated(String key) {
+        return Component.translatable("screen.academy.zero_transfer." + key).getString();
     }
 
     private static void press(ZeroDimensionTransferScreen screen, String key) {
-        String text = Component.translatable(key).getString();
-        var button = screen.children().stream().filter(Button.class::isInstance).map(Button.class::cast)
-                .filter(value -> value.getMessage().getString().equals(text)).findFirst().orElseThrow();
-        button.onPress(new InputWithModifiers() { public int input() { return 257; } public int modifiers() { return 0; } });
+        click(screen, buttonNamed(screen, translated(key)));
+    }
+
+    private static Button buttonNamed(ZeroDimensionTransferScreen screen, String name) {
+        return screen.children().stream().filter(Button.class::isInstance).map(Button.class::cast)
+                .filter(button -> button.getMessage().getString().equals(name)).findFirst()
+                .orElseThrow(() -> new IllegalStateException("Missing control " + name + " at stage " + stage + "/" + scene));
+    }
+
+    private static void click(ZeroDimensionTransferScreen screen, AbstractWidget widget) {
+        // Locate off-screen rows using the same scroll input a player would use.
+        for (int step = 0; !widget.visible && step < 96; step++) {
+            screen.mouseScrolled(screen.width / 2.0, screen.height / 2.0, 0, step < 32 ? 1 : -1);
+        }
+        require(widget.visible && widget.active, "Unreachable control " + widget.getMessage().getString());
+        var event = new MouseButtonEvent(widget.getX() + widget.getWidth() / 2.0, widget.getY() + widget.getHeight() / 2.0,
+                new MouseButtonInfo(GLFW.GLFW_MOUSE_BUTTON_LEFT, 0));
+        require(screen.mouseClicked(event, false), "Control did not accept mouse click " + widget.getMessage().getString());
+        screen.mouseReleased(event);
+    }
+
+    private static void pressWithKeyboard(ZeroDimensionTransferScreen screen, String key) {
+        var button = buttonNamed(screen, translated(key));
+        for (int step = 0; screen.getFocused() != button && step <= screen.children().size() + 1; step++) {
+            screen.keyPressed(new KeyEvent(GLFW.GLFW_KEY_TAB, 0, 0));
+        }
+        require(button.active && button.visible && screen.getFocused() == button, "Tab did not reach " + key);
+        require(screen.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0)), "Enter did not activate " + key);
+    }
+
+    private static boolean hasPicture(String view) {
+        return PICTURES.stream().anyMatch(path -> path.endsWith("-" + view + ".png"));
     }
 
     private static void capture(Minecraft mc, String view) {
         capturePending = true;
         var name = "zero-transfer-" + mc.options.languageCode + "-" + view + ".png";
+        var path = directory.resolve("screenshots").resolve(name);
+        try { Files.deleteIfExists(path); }
+        catch (java.io.IOException error) { throw new IllegalStateException("Cannot replace fixture screenshot " + path, error); }
         Screenshot.grab(mc.gameDirectory, name, mc.gameRenderer.mainRenderTarget(), 1, message -> {
-            var path = directory.resolve("screenshots").resolve(name);
             mc.execute(() -> {
                 if (!Files.isRegularFile(path)) failure = "Missing screenshot " + message.getString();
                 else PICTURES.add(path.toString());

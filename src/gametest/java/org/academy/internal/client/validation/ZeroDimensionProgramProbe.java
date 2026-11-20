@@ -116,6 +116,15 @@ record ZeroDimensionProgramProbe(ServerProgramScheduler.SessionKey session, Livi
                 invocation.programId(), invocation.slot()), cow, endpoint, blocks, landing, new ArrayList<>());
     }
 
+    static void checkSelectedCorners(ServerPlayer player, BlockPos first, BlockPos second) {
+        var runtime = new ServerMeltdownerProgramRuntime(player);
+        var a = runtime.spatialAddress(FIRST_CORNER, 1).orElseThrow();
+        var b = runtime.spatialAddress(SECOND_CORNER, 1).orElseThrow();
+        check(BlockPos.containing(a.x(), a.y(), a.z()).equals(first) && BlockPos.containing(b.x(), b.y(), b.z()).equals(second)
+                && a.dimension().equals(player.level().dimension().identifier()) && b.dimension().equals(a.dimension()),
+                "Spatial queries did not read the two GUI-selected blocks");
+    }
+
     void observeCut(LivingDamageIntentEvent event) {
         if (event.getEntity().getUUID().equals(cow.getUUID()) && event.source().is(DamageTypes.ZERO_DIMENSION_POINT)
                 && event.source().getEntity() instanceof ServerPlayer caster && caster.getUUID().equals(session.ownerId())) {

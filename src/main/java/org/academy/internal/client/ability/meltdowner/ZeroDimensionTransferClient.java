@@ -13,7 +13,7 @@ import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.renderer.LineBoxRenderer;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferData;
+import org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint;
 import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.annotation.SubscribePacket;
@@ -28,6 +28,8 @@ public final class ZeroDimensionTransferClient {
     private static State state;
     private static long receivedAt;
     private static boolean initialized;
+    private static boolean awaitingOpen;
+    private static boolean pickGesture;
     private ZeroDimensionTransferClient() {}
 
     public static void init() {
@@ -54,12 +56,32 @@ public final class ZeroDimensionTransferClient {
     }
 
     public static void open() {
-        if (Minecraft.getInstance().gui.screen() == null) send(Command.action(Action.OPEN));
+        if (ZeroDimensionWorldPick.active()) {
+            ZeroDimensionWorldPick.finish(false);
+            return;
+        }
+        var minecraft = Minecraft.getInstance();
+        if (!awaitingOpen && minecraft.player != null && minecraft.gui.screen() == null) {
+            awaitingOpen = true;
+            send(Command.action(Action.OPEN));
+        }
+    }
+
+    public static void beginPick(Action action, Settings draft) { ZeroDimensionWorldPick.begin(action, draft); }
+
+    public static boolean picking() { return ZeroDimensionWorldPick.active(); }
+
+    /** Also supports invoking the selected skill through the ability HUD. */
+    public static void press() {
+        pickGesture = picking();
+        if (pickGesture) ZeroDimensionWorldPick.finish(true);
+        else MisakaNetworkClient.send(ZeroDimensionPoint.UsePacket.INSTANCE);
     }
 
     public static void release() {
+        if (pickGesture) { pickGesture = false; return; }
         var minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.gui.screen() instanceof ZeroDimensionTransferScreen) return;
+        if (picking() || minecraft.player == null || minecraft.gui.screen() instanceof ZeroDimensionTransferScreen) return;
         send(Command.action(minecraft.gui.screen() == null ? Action.RELEASE : Action.CANCEL));
     }
 
@@ -67,11 +89,18 @@ public final class ZeroDimensionTransferClient {
         state = packet.state;
         var minecraft = Minecraft.getInstance();
         receivedAt = minecraft.level == null ? 0 : minecraft.level.getGameTime();
-        if (state.open() || state.session() != null && state.session().status()
-                == org.academy.api.server.ability.spatial.SpatialTransferOperations.Status.SELECTING
-                && minecraft.gui.screen() == null) {
+        if (state.open()) awaitingOpen = false;
+        if (picking()) {
+            // A passive sync or delayed OPEN must not steal the cursor during aiming.
+            if (state.enabled() && !active()) return;
+            ZeroDimensionWorldPick.finish(false);
+        }
+        if (minecraft.gui.screen() instanceof ZeroDimensionTransferScreen screen) {
+            screen.accept(state);
+        } else if (minecraft.gui.screen() == null && (state.open() || state.session() != null && state.session().status()
+                == org.academy.api.server.ability.spatial.SpatialTransferOperations.Status.SELECTING)) {
             minecraft.gui.setScreen(new ZeroDimensionTransferScreen(state));
-        } else if (minecraft.gui.screen() instanceof ZeroDimensionTransferScreen screen) screen.accept(state);
+        }
         if (!state.message().isEmpty() && minecraft.player != null && minecraft.gui.screen() == null) {
             minecraft.player.sendOverlayMessage(Component.translatable("message.academy.zero_transfer." + state.message()));
         }
@@ -93,7 +122,11 @@ public final class ZeroDimensionTransferClient {
     }
 
     @SubscribeEvent public static void login(ClientPlayerNetworkEvent.LoggingIn event) { send(Command.action(Action.SYNC)); }
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { state = null; }
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
+        state = null;
+        awaitingOpen = false;
+        pickGesture = false;
+    }
 
     @SubscribeEvent public static void render(LevelRenderEvent event) {
         var minecraft = Minecraft.getInstance();
