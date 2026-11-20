@@ -1,5 +1,25 @@
+def conflictNeoForge = gradle.startParameter.projectProperties['inputConflictNeoForge']
+if (conflictNeoForge) {
+    gradle.settingsEvaluated { settings ->
+        settings.dependencyResolutionManagement.versionCatalogs.maybeCreate('libs')
+                .version('neoforge', conflictNeoForge)
+    }
+}
+
 allprojects {
     afterEvaluate {
+        def conflictProfile = project.hasProperty('inputConflictMods')
+        if (conflictProfile) {
+            dependencies.add('runtimeOnly', fileTree(project.property('inputConflictMods')) { include '*.jar' })
+            if (conflictNeoForge == '26.2.0.93') {
+                tasks.named('createMinecraftArtifacts') {
+                    // The decompiled HolderSet override cannot be recompiled with NeoForge's access rules.
+                    disableRecompilation.set(true)
+                    gameSourcesArtifact.unset()
+                    gameJarWithSourcesArtifact.unset()
+                }
+            }
+        }
         def fixture = sourceSets.create('temporalForeignFixture') {
             java.srcDir(file('validation/temporal-input/fixture/java'))
             resources.srcDir(file('validation/temporal-input/fixture/resources'))
@@ -23,14 +43,16 @@ allprojects {
             into(layout.projectDirectory.dir('run/temporal-input-client-smoke/mods'))
         }
         neoForge.runs.named('clientDev') {
-            gameDirectory.set(file(project.hasProperty('actualTemporalProfile')
-                    ? 'run/temporal-input-client-smoke-actual' : 'run/temporal-input-client-smoke'))
+            gameDirectory.set(file(conflictProfile ? 'run/temporal-input-client-smoke-conflicts'
+                    : project.hasProperty('actualTemporalProfile')
+                        ? 'run/temporal-input-client-smoke-actual' : 'run/temporal-input-client-smoke'))
             systemProperty('academy.temporalInputSmoke', 'true')
             systemProperty('academy.temporalActualAddons', project.hasProperty('actualTemporalProfile').toString())
+            systemProperty('academy.sharedInputActualMods', conflictProfile.toString())
             programArguments.addAll('--width', '960', '--height', '540')
         }
         tasks.named('runClientDev') {
-            if (!project.hasProperty('actualTemporalProfile')) dependsOn(fixtureInstall)
+            if (!conflictProfile && !project.hasProperty('actualTemporalProfile')) dependsOn(fixtureInstall)
         }
     }
 }

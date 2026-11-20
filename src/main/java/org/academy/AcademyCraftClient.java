@@ -491,6 +491,7 @@ public final class AcademyCraftClient {
 
     @SubscribeEvent
     public static void onClientLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        InputSystem.resetInputState();
         TemporalClientRuntime.reset();
     }
 

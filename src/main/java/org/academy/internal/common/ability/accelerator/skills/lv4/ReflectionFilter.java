@@ -202,7 +202,7 @@ public final class ReflectionFilter extends Skill {
                 Client.KEY_NAME_OPEN, defaultOpenKey(), legacyDefaultOpenKey());
         AcademyCraftClient.Config.INSTANCE.setConfig(key, Client.CONFIG);
         AcademyCraftClient.Config.INSTANCE.save();
-        InputSystem.addKeyBinding(Client.KEY_NAME_OPEN, openKey, _ -> Client.open());
+        InputSystem.addScreenKeyBinding(Client.KEY_NAME_OPEN, openKey, _ -> Client.open());
         MisakaNetworkClient.NETWORK_MANAGER.register(Client.class);
     }
 

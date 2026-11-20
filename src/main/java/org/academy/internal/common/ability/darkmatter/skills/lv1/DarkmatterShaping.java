@@ -82,7 +82,7 @@ public final class DarkmatterShaping extends Skill {
                 configured.type(), configured.keys(), InputConstants.PRESS,
                 configured.modifiers(), true, configured.unbound());
         Client.CONFIG.setKeyBinding(Client.KEY_NAME_CAST, configured);
-        InputSystem.addKeyBinding(Client.KEY_NAME_CAST, configured, _ -> Client.cast());
+        InputSystem.addScreenKeyBinding(Client.KEY_NAME_CAST, configured, _ -> Client.cast());
         MisakaNetworkClient.NETWORK_MANAGER.register(ClientPackets.class);
     }
 

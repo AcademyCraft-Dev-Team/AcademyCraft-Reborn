@@ -14,7 +14,6 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.api.client.config.KeyBindingConfig;
-import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.gson.TypeHandler;
 import org.jspecify.annotations.Nullable;
@@ -33,6 +32,8 @@ public final class InputSystem {
     public static final String CONFIG_KEY = "input_system_keybindings";
 
     private static final Map<String, KeyBinding> KEY_BINDINGS = new LinkedHashMap<>();
+    private static final Set<String> TAP_BINDINGS = new HashSet<>();
+    private static final Map<String, BindingContext> PENDING_TAPS = new HashMap<>();
     private static final Map<String, MaintainedBinding> MAINTAINED_BINDINGS = new HashMap<>();
     private static final Map<String, BooleanSupplier> EXCLUSIVE_BINDINGS = new LinkedHashMap<>();
     private static final Map<String, ActiveMaintainedBinding> ACTIVE_MAINTAINED_BINDINGS = new HashMap<>();
@@ -66,9 +67,27 @@ public final class InputSystem {
         rememberDefaultKeyBinding(keyName, combo);
         cancelMaintainedKeyBinding(keyName);
         cancelPairedBindingsFor(keyName);
+        PENDING_TAPS.remove(keyName);
+        TAP_BINDINGS.remove(keyName);
         MAINTAINED_BINDINGS.remove(keyName);
         KEY_BINDINGS.put(keyName, new KeyBinding(combo, handler, true));
         bindingRevision++;
+    }
+
+    /** Completes a gesture only when the input that matched on press is released. */
+    public static void addTapKeyBinding(String keyName, KeyCombination combo, Consumer<BindingContext> onTap) {
+        addKeyBinding(keyName, combo, onTap);
+        TAP_BINDINGS.add(keyName);
+    }
+
+    /** Gives vanilla and other mods the current input before a shared binding opens a screen. */
+    public static void addScreenKeyBinding(String keyName, KeyCombination combo, Consumer<BindingContext> handler) {
+        addKeyBinding(keyName, combo, context -> {
+            var binding = KEY_BINDINGS.get(keyName);
+            afterSharedInput(() -> {
+                if (KEY_BINDINGS.get(keyName) == binding) handler.accept(context);
+            });
+        });
     }
 
     public static void addConfiguredKeyBinding(
@@ -99,6 +118,8 @@ public final class InputSystem {
         var maintainedCombo = withAction(combo, ANY_ACTION);
         rememberDefaultKeyBinding(keyName, maintainedCombo);
         cancelMaintainedKeyBinding(keyName);
+        PENDING_TAPS.remove(keyName);
+        TAP_BINDINGS.remove(keyName);
         MAINTAINED_BINDINGS.put(
                 keyName,
                 new MaintainedBinding(onStart, onStop, onHeartbeat, canRemainActive)
@@ -146,6 +167,8 @@ public final class InputSystem {
         EXCLUSIVE_BINDINGS.remove(keyName);
         cancelMaintainedKeyBinding(keyName);
         cancelPairedBindingsFor(keyName);
+        PENDING_TAPS.remove(keyName);
+        TAP_BINDINGS.remove(keyName);
         MAINTAINED_BINDINGS.remove(keyName);
         KEY_BINDINGS.remove(keyName);
         bindingRevision++;
@@ -184,6 +207,7 @@ public final class InputSystem {
         if (binding == null) return;
         cancelMaintainedKeyBinding(keyName);
         cancelPairedBindingsFor(keyName);
+        PENDING_TAPS.remove(keyName);
         if (MAINTAINED_BINDINGS.containsKey(keyName) || EXCLUSIVE_BINDINGS.containsKey(keyName)) combo = withAction(combo, ANY_ACTION);
         KEY_BINDINGS.put(keyName, new KeyBinding(combo, binding.handler, binding.enabled));
         bindingRevision++;
@@ -204,6 +228,7 @@ public final class InputSystem {
 
     public static void beginRebind(String keyName, Runnable onFinished) {
         if (!KEY_BINDINGS.containsKey(keyName)) return;
+        cancelPendingTaps();
         rebindSession = new RebindSession(keyName, onFinished);
         bindingRevision++;
     }
@@ -392,6 +417,7 @@ public final class InputSystem {
             if (!enabled) {
                 cancelMaintainedKeyBinding(keyName);
                 cancelPairedBindingsFor(keyName);
+                PENDING_TAPS.remove(keyName);
             }
             KEY_BINDINGS.put(keyName, new KeyBinding(existing.combo, existing.handler, enabled));
             bindingRevision++;
@@ -482,7 +508,8 @@ public final class InputSystem {
     public static void tickMaintainedKeyBindings() {
         var minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.level == null
-                || minecraft.gui.screen() != null || !minecraft.isWindowActive()) {
+                || minecraft.gui.screen() != null || minecraft.gui.overlay() != null || !minecraft.isWindowActive()) {
+            cancelPendingTaps();
             cancelMaintainedKeyBindings();
             return;
         }
@@ -509,6 +536,41 @@ public final class InputSystem {
         }
     }
 
+    public static void cancelPendingTaps() {
+        PENDING_TAPS.clear();
+    }
+
+    public static void resetInputState() {
+        cancelPendingTaps();
+        cancelMaintainedKeyBindings();
+        KEYBOARD_STATE.clear();
+        MOUSE_STATE.clear();
+        PRESS_MODIFIER_SNAPSHOTS.clear();
+        SUPPRESSED_RELEASES.clear();
+        SUPPRESSED_PAIRED_RELEASES.clear();
+        currentMouseButton = currentMouseAction = currentMouseModifier = -1;
+    }
+
+    /** Defers a UI change until vanilla and other mods have processed the shared event. */
+    public static void afterSharedInput(Runnable action) {
+        var raw = RAW_INPUT.get();
+        if (raw == null) {
+            action.run();
+        } else {
+            var client = Minecraft.getInstance();
+            var screen = client.gui.screen();
+            var overlay = client.gui.overlay();
+            var player = client.player;
+            var level = client.level;
+            raw.afterInput.add(() -> {
+                if (client.isWindowActive() && client.gui.screen() == screen && client.gui.overlay() == overlay
+                        && client.player == player && client.level == level) {
+                    action.run();
+                }
+            });
+        }
+    }
+
     public static void handleMouseMove(double xpos, double ypos, CallbackInfo ci) {
         var event = new MouseMoveEvent(xpos, ypos);
         NeoForge.EVENT_BUS.post(event);
@@ -525,11 +587,10 @@ public final class InputSystem {
 
     public static void handleKey(@KeyEvent.Action int action, KeyEvent event, CallbackInfo ci) {
         var key = event.key();
-        KEYBOARD_STATE.put(key, action);
+        updateInputState(InputType.KEYBOARD, key, action);
+        var dispatchModifiers = modifiersForDispatch(InputType.KEYBOARD, key, action, event.modifiers());
 
         if (handleRebindInput(InputType.KEYBOARD, key, action, event.modifiers(), ci)) return;
-
-        var dispatchModifiers = modifiersForDispatch(InputType.KEYBOARD, key, action, event.modifiers());
 
         var inputEvent = new KeyInputEvent(key, event.scancode(), action, event.modifiers());
         NeoForge.EVENT_BUS.post(inputEvent);
@@ -540,18 +601,17 @@ public final class InputSystem {
             return;
         }
 
-        dispatch(InputType.KEYBOARD, key, action, dispatchModifiers);
+        if (!inputEvent.isHandledByUi()) dispatch(InputType.KEYBOARD, key, action, dispatchModifiers);
     }
 
     public static void handleMouseButton(int button, int action, int modifiers, CallbackInfo ci) {
         currentMouseButton = button;
         currentMouseAction = action;
         currentMouseModifier = modifiers;
-        MOUSE_STATE.put(button, action);
+        updateInputState(InputType.MOUSE, button, action);
+        var dispatchModifiers = modifiersForDispatch(InputType.MOUSE, button, action, modifiers);
 
         if (handleRebindInput(InputType.MOUSE, button, action, modifiers, ci)) return;
-
-        var dispatchModifiers = modifiersForDispatch(InputType.MOUSE, button, action, modifiers);
 
         var event = new MouseButtonEvent(button, action, modifiers);
         NeoForge.EVENT_BUS.post(event);
@@ -564,7 +624,7 @@ public final class InputSystem {
             return;
         }
 
-        dispatch(InputType.MOUSE, button, action, dispatchModifiers);
+        if (!event.isHandledByUi()) dispatch(InputType.MOUSE, button, action, dispatchModifiers);
     }
 
     public static void handleMouseScroll(double xOffset, double yOffset, CallbackInfo ci) {
@@ -599,6 +659,10 @@ public final class InputSystem {
             if (rawInput != null && rawInput.matches(eventType, input, action)
                     && rawInput.dispatched.contains(keyName)) continue;
             var combo = binding.combo;
+            if (TAP_BINDINGS.contains(keyName)) {
+                dispatchTap(keyName, binding, context);
+                continue;
+            }
             if (action == InputConstants.RELEASE
                     && consumeSuppressedPairedRelease(keyName, eventType, input)) {
                 continue;
@@ -616,6 +680,27 @@ public final class InputSystem {
             binding.handler.accept(context);
             if (action == InputConstants.PRESS) armPairedReleaseBindings(keyName, combo, context);
         }
+    }
+
+    private static void dispatchTap(String keyName, KeyBinding binding, BindingContext context) {
+        if (context.action == InputConstants.PRESS
+                && matches(withAction(binding.combo, InputConstants.PRESS),
+                        context.type, context.input, context.action, context.modifiers)) {
+            PENDING_TAPS.putIfAbsent(keyName, context);
+        } else if (context.action == InputConstants.RELEASE) {
+            var pressed = PENDING_TAPS.get(keyName);
+            if (pressed != null && sameInput(pressed, context.type, context.input)) {
+                PENDING_TAPS.remove(keyName);
+                if (binding.combo.availableWhenScreen || !screenBlocksBindings()) {
+                    binding.handler.accept(new BindingContext(
+                            pressed.type, pressed.input, InputConstants.RELEASE, pressed.modifiers));
+                }
+            }
+        }
+    }
+
+    private static boolean sameInput(BindingContext pressed, InputType type, int input) {
+        return pressed.type == type && pressed.input == input;
     }
 
     /**
@@ -864,7 +949,14 @@ public final class InputSystem {
     private static boolean matches(KeyCombination combo, InputType eventType, int input, int action, int modifiers) {
         if (combo.unbound || combo.type != eventType) return false;
         return matches(combo, eventType, input, action, modifiers,
-                !combo.availableWhenScreen && ClientUtil.hasScreen());
+                !combo.availableWhenScreen && screenBlocksBindings());
+    }
+
+    private static boolean screenBlocksBindings() {
+        var raw = RAW_INPUT.get();
+        if (raw != null) return raw.screenBlocksBindings;
+        var client = Minecraft.getInstance();
+        return client != null && (client.gui.screen() != null || client.gui.overlay() != null);
     }
 
     private static boolean matches(KeyCombination combo, InputType eventType, int input, int action,
@@ -889,13 +981,21 @@ public final class InputSystem {
         return type == InputType.KEYBOARD ? KEYBOARD_STATE : MOUSE_STATE;
     }
 
+    private static void updateInputState(InputType type, int input, int action) {
+        var raw = RAW_INPUT.get();
+        if (raw == null || !raw.matches(type, input, action)) stateOf(type).put(input, action);
+    }
+
     /** Called at the raw vanilla key/mouse boundary, before any external merged handler. */
     public static TemporalDispatchScope beginTimeIndependentInput(
             InputType type, int input, int action, int modifiers, boolean gameplayInput
     ) {
         stateOf(type).put(input, action);
         var dispatchModifiers = modifiersForDispatch(type, input, action, modifiers);
-        var scope = new RawInputScope(new BindingContext(type, input, action, dispatchModifiers), RAW_INPUT.get());
+        var client = Minecraft.getInstance();
+        var screenBlocksBindings = client != null && (client.gui.screen() != null || client.gui.overlay() != null);
+        var scope = new RawInputScope(new BindingContext(type, input, action, dispatchModifiers), RAW_INPUT.get(),
+                screenBlocksBindings);
         RAW_INPUT.set(scope);
         try {
             if (!gameplayInput || UiInputContext.isActive() || rebindSession != null) return scope;
@@ -913,24 +1013,28 @@ public final class InputSystem {
             }
             return scope;
         } catch (RuntimeException | Error failure) {
-            scope.close();
+            scope.abort();
             throw failure;
         }
     }
 
     public interface TemporalDispatchScope extends AutoCloseable {
         @Override void close();
+        void abort();
     }
 
     private static final class RawInputScope implements TemporalDispatchScope {
         private final BindingContext context;
         private final @Nullable RawInputScope previous;
+        private final boolean screenBlocksBindings;
         private final Set<String> dispatched = new HashSet<>();
+        private final List<Runnable> afterInput = new ArrayList<>();
         private boolean closed;
 
-        private RawInputScope(BindingContext context, @Nullable RawInputScope previous) {
+        private RawInputScope(BindingContext context, @Nullable RawInputScope previous, boolean screenBlocksBindings) {
             this.context = context;
             this.previous = previous;
+            this.screenBlocksBindings = screenBlocksBindings;
         }
 
         private boolean matches(InputType type, int input, int action) {
@@ -938,6 +1042,12 @@ public final class InputSystem {
         }
 
         @Override public void close() {
+            if (closed) return;
+            abort();
+            afterInput.forEach(Runnable::run);
+        }
+
+        @Override public void abort() {
             if (closed) return;
             closed = true;
             if (previous == null) RAW_INPUT.remove();

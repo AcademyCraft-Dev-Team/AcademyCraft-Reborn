@@ -2,6 +2,7 @@ package org.academy.validation;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.input.KeyEvent;
@@ -16,6 +17,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.client.ability.AbilitySystemClient;
+import org.academy.api.client.hud.terminal.TerminalHud;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.input.UiInputContext;
 import org.academy.api.server.ability.AbilitySystemServer;
@@ -26,12 +28,15 @@ import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflecti
 
 import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
 
 /** Only compiled by this validation init script; uses an isolated copied world and real raw callbacks. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
 public final class TemporalInputClientSmoke {
     private static final boolean ENABLED = Boolean.getBoolean("academy.temporalInputSmoke");
     private static final boolean ACTUAL = Boolean.getBoolean("academy.temporalActualAddons");
+    private static final boolean SHARED_MODS = Boolean.getBoolean("academy.sharedInputActualMods");
     private static final String ORDINARY = "temporal_fixture_ordinary";
     private static final String TOGGLE = VectorReflection.Client.KEY_NAME_TOGGLE;
     private static final int KEY = 297; // F8, deliberately different from the configured default.
@@ -55,6 +60,13 @@ public final class TemporalInputClientSmoke {
             if (client.level == null) { openWorld(client); return; }
             if (client.player == null || client.getSingleplayerServer() == null || client.gui.overlay() != null) return;
             require(++ticks < 1200, "Timed out in phase " + phase);
+            if (SHARED_MODS) {
+                if (!client.isWindowActive() || ticks < 20) return;
+                verifyRealSharedInput(client);
+                finished = true;
+                client.stop();
+                return;
+            }
             if (!configured) {
                 configured = true;
                 client.options.pauseOnLostFocus = false;
@@ -81,6 +93,7 @@ public final class TemporalInputClientSmoke {
                         next(7);
                         return;
                     }
+                    verifySharedInput(client);
                     fixture("TemporalFixtureMod", "attack", new Class<?>[]{boolean.class}, true);
                     fixture("ForeignInputEventWriter", "lockBindings", new Class<?>[0]);
                     require(InputSystem.isKeyBindingEnabled(TOGGLE), "External lock disabled the escape binding");
@@ -205,6 +218,141 @@ public final class TemporalInputClientSmoke {
         client.player.input.tick();
     }
 
+    private static void verifySharedInput(Minecraft client) throws ReflectiveOperationException {
+        var scan = new ArrayList<Integer>();
+        var shared = (KeyMapping) fixture("TemporalFixtureMod", "sharedMapping", new Class<?>[0]);
+        var ordinaryKey = InputConstants.KEY_R;
+        var modifierKey = InputConstants.KEY_RALT;
+        var binding = "temporal_fixture_shared";
+        var screenBinding = "temporal_fixture_screen";
+        var heldBinding = "temporal_fixture_alt_g";
+        var type = InputSystem.InputType.KEYBOARD;
+        var previousTerminal = InputSystem.getKeyBinding(TerminalHud.KEY_NAME_TOGGLE);
+        var screenClicks = new ArrayList<Boolean>();
+        try {
+            InputSystem.addKeyBinding(binding, InputSystem.combo(type, ordinaryKey, InputSystem.ANY_ACTION, 0),
+                    event -> scan.add(event.action()));
+            key(client, ordinaryKey, InputConstants.PRESS, 0);
+            require(shared.isDown() && shared.consumeClick(), "Foreign KeyMapping did not receive the shared press");
+            key(client, ordinaryKey, InputConstants.RELEASE, 0);
+            require(!shared.isDown() && scan.equals(List.of(InputConstants.PRESS, InputConstants.RELEASE)),
+                    "Shared press/release was lost or repeated");
+
+            InputSystem.addScreenKeyBinding(screenBinding, InputSystem.combo(type, ordinaryKey, InputConstants.PRESS, 0),
+                    event -> {
+                        screenClicks.add(shared.consumeClick());
+                        client.gui.setScreen(new PauseScreen(false));
+                    });
+            key(client, ordinaryKey, InputConstants.PRESS, 0);
+            require(screenClicks.equals(List.of(true)) && client.gui.screen() instanceof PauseScreen,
+                    "Academy screen binding ran before the foreign mapping received the input");
+            key(client, ordinaryKey, InputConstants.RELEASE, 0);
+            client.gui.setScreen(null);
+            InputSystem.removeKeyBinding(screenBinding);
+
+            scan.clear();
+            fixture("TemporalFixtureMod", "blockKey", new Class<?>[]{int.class}, ordinaryKey);
+            key(client, ordinaryKey, 0);
+            require(scan.equals(List.of(InputConstants.PRESS, InputConstants.RELEASE)),
+                    "Earlier foreign cancellation swallowed or duplicated an ordinary binding");
+
+            scan.clear();
+            InputSystem.addMaintainedKeyBinding(heldBinding,
+                    InputSystem.combo(type, InputConstants.KEY_G, InputConstants.PRESS, InputConstants.MOD_ALT),
+                    event -> scan.add(event.action()), event -> scan.add(event.action()));
+            fixture("TemporalFixtureMod", "blockKey", new Class<?>[]{int.class}, InputConstants.KEY_G);
+            key(client, InputConstants.KEY_LALT, InputConstants.PRESS, InputConstants.MOD_ALT);
+            key(client, InputConstants.KEY_G, InputConstants.PRESS, InputConstants.MOD_ALT);
+            key(client, InputConstants.KEY_LALT, InputConstants.RELEASE, 0);
+            key(client, InputConstants.KEY_G, InputConstants.RELEASE, 0);
+            require(scan.equals(List.of(InputConstants.PRESS, InputConstants.RELEASE)),
+                    "Alt+G did not stop after the modifier was released first");
+
+            require(previousTerminal != null, "Missing terminal key binding");
+            InputSystem.updateKeyBinding(TerminalHud.KEY_NAME_TOGGLE,
+                    InputSystem.combo(type, modifierKey, InputConstants.PRESS));
+            fixture("TemporalFixtureMod", "blockKey", new Class<?>[]{int.class}, modifierKey);
+            var terminal = TerminalHud.Companion.getINSTANCE();
+            if (TerminalHud.Companion.isActive()) terminal.toggleActive();
+            key(client, modifierKey, InputConstants.PRESS, InputConstants.MOD_ALT);
+            key(client, modifierKey, InputConstants.REPEAT, InputConstants.MOD_ALT);
+            key(client, InputConstants.KEY_F10, InputConstants.MOD_ALT);
+            require(!TerminalHud.Companion.isActive(), "An interleaved key opened the terminal");
+            key(client, modifierKey, InputConstants.RELEASE, 0);
+            require(TerminalHud.Companion.isActive(), "The right Alt release did not finish the gesture");
+            key(client, modifierKey, InputConstants.PRESS, InputConstants.MOD_ALT);
+            key(client, modifierKey, InputConstants.RELEASE, 0);
+            require(!TerminalHud.Companion.isActive(), "Closing the terminal caused it to reopen on release");
+
+            key(client, modifierKey, InputConstants.PRESS, InputConstants.MOD_ALT);
+            client.gui.setScreen(new PauseScreen(false));
+            client.gui.setScreen(null);
+            key(client, modifierKey, InputConstants.RELEASE, 0);
+            require(!TerminalHud.Companion.isActive(), "A gesture survived a screen transition");
+
+            key(client, modifierKey, InputConstants.PRESS, InputConstants.MOD_ALT);
+            var window = client.getWindow();
+            var focus = window.getClass().getDeclaredMethod("onFocus", long.class, boolean.class);
+            focus.setAccessible(true);
+            focus.invoke(window, window.handle(), false);
+            key(client, modifierKey, InputConstants.RELEASE, 0);
+            focus.invoke(window, window.handle(), true);
+            key(client, modifierKey, InputConstants.RELEASE, 0);
+            require(!TerminalHud.Companion.isActive(), "An unfocused gesture opened the terminal");
+            AcademyCraft.LOGGER.info("SHARED_INPUT_CLIENT_SMOKE_PASSED ordinary_press_release=true terminal_tap=true");
+        } finally {
+            fixture("TemporalFixtureMod", "blockKey", new Class<?>[]{int.class}, InputConstants.UNKNOWN.getValue());
+            InputSystem.removeKeyBinding(binding);
+            InputSystem.removeKeyBinding(screenBinding);
+            InputSystem.removeKeyBinding(heldBinding);
+            if (previousTerminal != null) InputSystem.updateKeyBinding(TerminalHud.KEY_NAME_TOGGLE, previousTerminal);
+        }
+    }
+
+    private static void verifyRealSharedInput(Minecraft client) throws ReflectiveOperationException {
+        client.gui.setScreen(null);
+        var dmz = "com.dragonminez.client.util.KeyBinds";
+        var tensura = "io.github.manasmods.tensura.client.TensuraKeybinds";
+        verifySharedMappings(client, InputConstants.KEY_R,
+                mapping(dmz, "DASH_KEY"), mapping(tensura, "RACE_ABILITY"));
+        verifySharedMappings(client, InputConstants.KEY_C,
+                mapping(dmz, "KI_CHARGE"), mapping(tensura, "ACTIVATE_SLOT_3"));
+
+        var hudBefore = AbilitySystemClient.isActiveHUD();
+        key(client, InputConstants.KEY_V, InputConstants.PRESS, 0);
+        require(AbilitySystemClient.isActiveHUD() != hudBefore, "Academy HUD did not receive the shared V press");
+        require(client.gui.screen() != null && client.gui.screen().getClass().getName().startsWith("com.dragonminez."),
+                "DragonMineZ did not open its screen on the shared V press");
+        key(client, InputConstants.KEY_V, InputConstants.RELEASE, 0);
+        client.gui.setScreen(null);
+        AbilitySystemClient.setActiveHUD(hudBefore);
+        AcademyCraft.LOGGER.info("SHARED_INPUT_ACTUAL_MODS_PASSED shared_r=true shared_c=true shared_v=true");
+    }
+
+    private static void verifySharedMappings(Minecraft client, int key, KeyMapping first, KeyMapping second)
+            throws ReflectiveOperationException {
+        require(first.getKey().getValue() == key && second.getKey().getValue() == key,
+                "Actual overlap no longer uses the expected default key " + key);
+        var actions = new ArrayList<Integer>();
+        var binding = "temporal_actual_shared";
+        InputSystem.addKeyBinding(binding, InputSystem.combo(InputSystem.InputType.KEYBOARD, key,
+                InputSystem.ANY_ACTION, 0), context -> actions.add(context.action()));
+        try {
+            key(client, key, InputConstants.PRESS, 0);
+            require(first.isDown() && second.isDown(), "Actual mappings did not both see the press for " + key);
+            key(client, key, InputConstants.RELEASE, 0);
+            require(!first.isDown() && !second.isDown()
+                            && actions.equals(List.of(InputConstants.PRESS, InputConstants.RELEASE)),
+                    "Actual shared press/release was lost or repeated for " + key);
+        } finally {
+            InputSystem.removeKeyBinding(binding);
+        }
+    }
+
+    private static KeyMapping mapping(String owner, String field) throws ReflectiveOperationException {
+        return (KeyMapping) Class.forName(owner).getField(field).get(null);
+    }
+
     private static void writeForeignInput(Minecraft client) throws ReflectiveOperationException {
         if (ACTUAL) ActualTemporalProfile.writeInput();
         else fixture("ForeignInputEventWriter", "writeInput", new Class<?>[]{ClientInput.class}, client.player.input);
@@ -234,10 +382,14 @@ public final class TemporalInputClientSmoke {
     }
 
     private static void key(Minecraft client, int key, int modifiers) throws ReflectiveOperationException {
+        key(client, key, InputConstants.PRESS, modifiers);
+        key(client, key, InputConstants.RELEASE, modifiers);
+    }
+
+    private static void key(Minecraft client, int key, int action, int modifiers) throws ReflectiveOperationException {
         var method = client.keyboardHandler.getClass().getDeclaredMethod("keyPress", long.class, int.class, KeyEvent.class);
         method.setAccessible(true);
-        method.invoke(client.keyboardHandler, client.getWindow().handle(), InputConstants.PRESS, new KeyEvent(key, 0, modifiers));
-        method.invoke(client.keyboardHandler, client.getWindow().handle(), InputConstants.RELEASE, new KeyEvent(key, 0, modifiers));
+        method.invoke(client.keyboardHandler, client.getWindow().handle(), action, new KeyEvent(key, 0, modifiers));
     }
 
     private static void mouse(Minecraft client) throws ReflectiveOperationException {

@@ -97,7 +97,7 @@ public final class WideAreaInterference extends Skill {
         var key = getKey();
         AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
-        InputSystem.addKeyBinding(Client.KEY_NAME_OPEN, Client.CONFIG.getKeyBinding(
+        InputSystem.addScreenKeyBinding(Client.KEY_NAME_OPEN, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_OPEN,
                 InputSystem.combo(
                         InputSystem.InputType.KEYBOARD,

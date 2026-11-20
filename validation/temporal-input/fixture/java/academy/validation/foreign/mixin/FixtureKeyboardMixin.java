@@ -12,7 +12,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class FixtureKeyboardMixin {
     @Inject(method = "keyPress", at = @At("HEAD"), cancellable = true)
     private void fixture$cancelKey(long handle, int action, KeyEvent event, CallbackInfo callback) {
-        if ((TemporalFixtureMod.attacking || TemporalFixtureMod.consumeRawInput) && action != 0) {
+        if (event.key() == TemporalFixtureMod.blockedKey
+                || (TemporalFixtureMod.attacking || TemporalFixtureMod.consumeRawInput) && action != 0) {
             TemporalFixtureMod.rawKeyAttempts++;
             callback.cancel();
         }

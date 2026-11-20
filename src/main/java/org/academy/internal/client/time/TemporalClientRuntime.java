@@ -122,20 +122,26 @@ public final class TemporalClientRuntime {
     /** Starts before every merged key handler; the matching binding is dispatched at most once. */
     public static InputBoundaryScope beginKeyboardInput(long handle, int action, KeyEvent event) {
         var minecraft = Minecraft.getInstance();
-        if (minecraft == null || handle != minecraft.getWindow().handle()) return InputBoundaryScope.EMPTY;
+        if (minecraft == null || handle != minecraft.getWindow().handle() || !minecraft.isWindowActive()) {
+            return InputBoundaryScope.EMPTY;
+        }
         AbilityAttackInput.observeInput(minecraft, InputConstants.getKey(event), action);
-        return new InputBoundaryScope(InputSystem.beginTimeIndependentInput(
+        var scope = new InputBoundaryScope(InputSystem.beginTimeIndependentInput(
                 InputSystem.InputType.KEYBOARD, event.key(), action, event.modifiers(),
-                minecraft.player != null && minecraft.gui.screen() == null));
+                minecraft.player != null && minecraft.gui.screen() == null && minecraft.gui.overlay() == null));
+        return scope.route(callback -> InputSystem.handleKey(action, event, callback));
     }
 
     public static InputBoundaryScope beginMouseInput(long handle, MouseButtonInfo button, int action) {
         var minecraft = Minecraft.getInstance();
-        if (minecraft == null || handle != minecraft.getWindow().handle()) return InputBoundaryScope.EMPTY;
+        if (minecraft == null || handle != minecraft.getWindow().handle() || !minecraft.isWindowActive()) {
+            return InputBoundaryScope.EMPTY;
+        }
         AbilityAttackInput.observeInput(minecraft, InputConstants.Type.MOUSE.getOrCreate(button.button()), action);
-        return new InputBoundaryScope(InputSystem.beginTimeIndependentInput(
+        var scope = new InputBoundaryScope(InputSystem.beginTimeIndependentInput(
                 InputSystem.InputType.MOUSE, button.button(), action, button.modifiers(),
-                minecraft.player != null && minecraft.gui.screen() == null));
+                minecraft.player != null && minecraft.gui.screen() == null && minecraft.gui.overlay() == null));
+        return scope.route(callback -> InputSystem.handleMouseButton(button.button(), action, button.modifiers(), callback));
     }
 
     /** Preserves the already computed local input against direct external field writes. */
@@ -169,9 +175,32 @@ public final class TemporalClientRuntime {
     public static final class InputBoundaryScope implements AutoCloseable {
         private static final InputBoundaryScope EMPTY = new InputBoundaryScope(null);
         private InputSystem.TemporalDispatchScope dispatch;
+        private boolean consumed;
 
         private InputBoundaryScope(InputSystem.TemporalDispatchScope dispatch) {
             this.dispatch = dispatch;
+        }
+
+        private InputBoundaryScope route(java.util.function.Consumer<CallbackInfo> routeInput) {
+            var callback = new CallbackInfo("academyInput", true);
+            try {
+                routeInput.accept(callback);
+                consumed = callback.isCancelled();
+                return this;
+            } catch (RuntimeException | Error failure) {
+                abort();
+                throw failure;
+            }
+        }
+
+        public boolean consumed() {
+            return consumed;
+        }
+
+        public void abort() {
+            var active = dispatch;
+            dispatch = null;
+            if (active != null) active.abort();
         }
 
         @Override public void close() {

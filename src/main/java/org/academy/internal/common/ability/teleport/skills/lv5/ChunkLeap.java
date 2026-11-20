@@ -74,7 +74,7 @@ public final class ChunkLeap extends Skill {
                 .<org.academy.internal.client.ability.teleport.ChunkLeapClientConfig>getConfig(key);
         config.registerSettings(this);
         ChunkLeapPackets.initClient();
-        InputSystem.addKeyBinding(Client.KEY_NAME_OPEN, config.getKeyBinding(
+        InputSystem.addScreenKeyBinding(Client.KEY_NAME_OPEN, config.getKeyBinding(
                 Client.KEY_NAME_OPEN,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_C,
                         InputConstants.PRESS, InputConstants.MOD_ALT)

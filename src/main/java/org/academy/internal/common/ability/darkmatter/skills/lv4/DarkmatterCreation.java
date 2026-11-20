@@ -129,7 +129,7 @@ public final class DarkmatterCreation extends Skill {
         var key = getKey();
         AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
-        InputSystem.addKeyBinding(Client.KEY_NAME_EDITOR, Client.CONFIG.getKeyBinding(
+        InputSystem.addScreenKeyBinding(Client.KEY_NAME_EDITOR, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_EDITOR,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, GLFW.GLFW_KEY_EQUAL,
                         InputConstants.RELEASE, 0)), _ -> Client.openEditor());

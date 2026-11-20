@@ -120,6 +120,7 @@ final class TemporalInputTransformer {
         var start = new LabelNode();
         var end = new LabelNode();
         var failed = new LabelNode();
+        var proceed = new LabelNode();
         var entry = new InsnList();
         int local = (method.access & Opcodes.ACC_STATIC) == 0 ? 1 : 0;
         for (var argument : Type.getArgumentTypes(method.desc)) {
@@ -131,22 +132,28 @@ final class TemporalInputTransformer {
         entry.add(new VarInsnNode(Opcodes.ASTORE, scopeLocal));
         entry.add(start);
         for (var instruction : method.instructions.toArray()) if (instruction.getOpcode() == Opcodes.RETURN)
-            method.instructions.insertBefore(instruction, close(scopeLocal));
+            method.instructions.insertBefore(instruction, finishScope(scopeLocal, "close"));
+        entry.add(new VarInsnNode(Opcodes.ALOAD, scopeLocal));
+        entry.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, SCOPE, "consumed", "()Z", false));
+        entry.add(new JumpInsnNode(Opcodes.IFEQ, proceed));
+        entry.add(finishScope(scopeLocal, "close"));
+        entry.add(new InsnNode(Opcodes.RETURN));
+        entry.add(proceed);
         method.instructions.insert(entry);
         method.instructions.add(end);
         method.instructions.add(failed);
         method.instructions.add(new VarInsnNode(Opcodes.ASTORE, failureLocal));
-        method.instructions.add(close(scopeLocal));
+        method.instructions.add(finishScope(scopeLocal, "abort"));
         method.instructions.add(new VarInsnNode(Opcodes.ALOAD, failureLocal));
         method.instructions.add(new InsnNode(Opcodes.ATHROW));
         method.tryCatchBlocks.add(new TryCatchBlockNode(start, end, failed, null));
         return 1;
     }
 
-    private static InsnList close(int local) {
+    private static InsnList finishScope(int local, String method) {
         var result = new InsnList();
         result.add(new VarInsnNode(Opcodes.ALOAD, local));
-        result.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, SCOPE, "close", "()V", false));
+        result.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, SCOPE, method, "()V", false));
         return result;
     }
 }

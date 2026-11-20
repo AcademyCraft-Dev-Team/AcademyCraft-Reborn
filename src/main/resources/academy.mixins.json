@@ -200,6 +200,7 @@
     "client.MixinPlayerModel",
     "client.MixinItemInHandRenderer",
     "client.MixinKeyboardHandler",
+    "client.MixinWindowInputFocus",
     "client.MixinLevelExtractor",
     "client.MixinLevelExtractorNativeStructureProjection",
     "client.MixinLevelRenderer",

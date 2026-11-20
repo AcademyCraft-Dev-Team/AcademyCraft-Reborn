@@ -322,7 +322,7 @@ public final class OutputControl extends Skill {
         private static void initialize() {
             AcademyCraftConfig.registerTypeHandler(CONFIG_KEY, Config.Action.INSTANCE);
             var config = AcademyCraftClient.Config.INSTANCE.<Config>getConfig(CONFIG_KEY);
-            InputSystem.addKeyBinding(
+            InputSystem.addScreenKeyBinding(
                     KEY_NAME_OPEN,
                     config.getKeyBinding(KEY_NAME_OPEN, InputSystem.combo(
                             InputSystem.InputType.KEYBOARD,

@@ -120,6 +120,12 @@ public class TemporalInputTransformerTest {
         assertEquals(3, Hooks.opened);
         assertEquals(3, Hooks.closed);
         assertEquals(2, Hooks.body);
+        Hooks.block = true;
+        if (keyboard) call.invoke(sample, 9L, 1, new Object());
+        else call.invoke(sample, 9L, new Object(), 1);
+        assertEquals(4, Hooks.opened);
+        assertEquals(4, Hooks.closed);
+        assertEquals(2, Hooks.body, "UI consumption must skip the underlying input handler");
     }
 
     private static void write(ClassNode owner, String name, String receiver, String field, String descriptor) {
@@ -175,7 +181,11 @@ public class TemporalInputTransformerTest {
 
     public static final class InputBox { public Object keyPresses; public Object moveVector; }
     public static final class CameraBox { public boolean detached; }
-    public static final class Scope { public void close() { Hooks.closed++; } }
+    public static final class Scope {
+        public boolean consumed() { return Hooks.block; }
+        public void close() { Hooks.closed++; }
+        public void abort() { Hooks.closed++; }
+    }
     public static final class Hooks {
         static boolean block;
         static int opened, closed, body;
