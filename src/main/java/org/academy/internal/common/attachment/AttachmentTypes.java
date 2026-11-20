@@ -1,6 +1,7 @@
 package org.academy.internal.common.attachment;
 
 import com.mojang.serialization.Codec;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -12,19 +13,25 @@ import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
 import org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeapon;
 import org.academy.internal.common.ability.electromaster.skills.lv4.IronSandArsenal;
 import org.academy.internal.common.ability.electromaster.skills.lv4.Railgun;
-import org.academy.internal.server.world.imaginarydistrict.ImaginaryDistrictAnchor;
+import org.academy.internal.common.world.level.levelgen.structure.ImaginaryDistrictFragmentChunk;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import static org.academy.AcademyCraft.MOD_ID;
 
 public final class AttachmentTypes {
     public static final DeferredRegister<AttachmentType<?>> REGISTER = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, MOD_ID);
-    public static final DeferredHolder<AttachmentType<?>, AttachmentType<java.util.Optional<ImaginaryDistrictAnchor>>> IMAGINARY_DISTRICT_ANCHOR =
-            REGISTER.register("imaginary_district_anchor", () -> AttachmentType.<java.util.Optional<ImaginaryDistrictAnchor>>builder(java.util.Optional::empty)
-                    .serialize(ImaginaryDistrictAnchor.CODEC.optionalFieldOf("anchor")).build());
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Optional<ImaginaryDistrictFragmentChunk>>> IMAGINARY_DISTRICT_FRAGMENT =
+            REGISTER.register("imaginary_district_fragment", () -> AttachmentType.<Optional<ImaginaryDistrictFragmentChunk>>builder(Optional::empty)
+                    .serialize(ImaginaryDistrictFragmentChunk.CODEC.optionalFieldOf("fragment")).build());
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Set<BlockPos>>> IMAGINARY_DISTRICT_TEMPLATE_BLOCKS =
+            REGISTER.register("imaginary_district_template_blocks", () -> AttachmentType.<Set<BlockPos>>builder(() -> Set.of())
+                    .serialize(BlockPos.CODEC.listOf().xmap(Set::copyOf,
+                            blocks -> blocks.stream().sorted().toList()).fieldOf("blocks")).build());
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<java.util.Optional<org.academy.api.common.ability.AbilityActorState>>> ABILITY_ACTOR = REGISTER.register(
             "ability_actor", () -> AttachmentType.<java.util.Optional<org.academy.api.common.ability.AbilityActorState>>builder(java.util.Optional::empty)
                     .serialize(org.academy.api.common.ability.AbilityActorState.CODEC.optionalFieldOf("state")).build());
@@ -33,6 +40,10 @@ public final class AttachmentTypes {
             "true_health_ceiling", () -> AttachmentType.builder(() -> -1.0f).sync(ByteBufCodecs.FLOAT).build());
     public static final Supplier<Boolean> DEFAULT_FALSE = () -> false;
     public static final Supplier<Boolean> DEFAULT_TRUE = () -> true;
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Boolean>> IMAGINARY_DISTRICT_PERCEPTION =
+            REGISTER.register("imaginary_district_perception", () -> AttachmentType.builder(DEFAULT_FALSE)
+                    .serialize(Codec.BOOL.fieldOf("perception")).copyOnDeath()
+                    .sync((holder, player) -> holder == player, ByteBufCodecs.BOOL).build());
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Boolean>> FRIENDLY_FIRE_ENABLED = REGISTER.register(
             "friendly_fire_enabled",
             () -> AttachmentType

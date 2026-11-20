@@ -23,12 +23,13 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.misaka.MisakaDayTime;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.level.block.HibernationPodBlock;
+import org.academy.internal.common.world.level.block.ImaginaryDistrictPhase;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
-import org.academy.internal.server.world.imaginarydistrict.ImaginaryDistrict;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
@@ -90,6 +91,8 @@ public final class HibernationPodBlockEntity extends MultiBlockEntity implements
         if (!(level instanceof ServerLevel serverLevel)) {
             return false;
         }
+        if (ImaginaryDistrictPhase.isTemplateBlock(serverLevel, main.getBlockPos())
+                && !ImaginaryDistrictPhase.canPerceive(player)) return false;
         if (!main.spawnContainedSister(serverLevel, player)) {
             return false;
         }
@@ -98,7 +101,6 @@ public final class HibernationPodBlockEntity extends MultiBlockEntity implements
         main.setChanged();
         level.sendBlockUpdated(main.getBlockPos(), main.getBlockState(), main.getBlockState(), Block.UPDATE_ALL);
         HibernationPodVfx.opening(serverLevel, main.getBlockPos(), main.doorFacing());
-        if (player instanceof ServerPlayer serverPlayer) ImaginaryDistrict.promptEscort(serverPlayer);
         return true;
     }
 
@@ -121,6 +123,9 @@ public final class HibernationPodBlockEntity extends MultiBlockEntity implements
         }
         Direction door = doorFacing();
         BlockPos pos = getBlockPos();
+        if (ImaginaryDistrictPhase.isTemplateBlock(level, pos)) {
+            sister.setData(AttachmentTypes.IMAGINARY_DISTRICT_PERCEPTION, true);
+        }
         placeSisterInCabin(sister, pos, door);
         sister.bindToRecord(record);
         sister.setNoAi(true);
@@ -182,7 +187,7 @@ public final class HibernationPodBlockEntity extends MultiBlockEntity implements
         sister.setInvulnerable(true);
         sister.noPhysics = true;
         sister.clearFire();
-        if (openingProgress >= REVEAL_TICKS) {
+        if (openingProgress >= REVEAL_TICKS && !ImaginaryDistrictPhase.isTemplateBlock(level, pos)) {
             sister.setInvisible(false);
         }
     }
@@ -218,7 +223,6 @@ public final class HibernationPodBlockEntity extends MultiBlockEntity implements
                 walkTarget.getZ() + 0.5,
                 EXIT_WALK_SPEED
         );
-        ImaginaryDistrict.trackReleasedSister(level, sister, pos);
         setChanged();
     }
 

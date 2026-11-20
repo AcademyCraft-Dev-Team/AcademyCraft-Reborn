@@ -28,6 +28,7 @@ import org.slf4j.Logger;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.IntFunction;
+import java.util.function.Predicate;
 
 /**
  * 通用 VFX 图 spawn 包（M20，A4）：服务端指定图资产、世界坐标、局部 +Y 朝向、寿命与可选跟随实体，客户端经
@@ -155,12 +156,19 @@ public final class SpawnVfxGraphPacket extends Packet<ClientPacketListener, Spaw
     public static void broadcast(ServerLevel level, Identifier assetId, Vec3 position,
             Vec3 direction, Vec3 localXDirection, int followEntityId, float scale,
             float lifetimeSeconds, Map<String, Float> floatParams) {
+        broadcast(level, assetId, position, direction, localXDirection, followEntityId, scale,
+                lifetimeSeconds, floatParams, observer -> true);
+    }
+
+    public static void broadcast(ServerLevel level, Identifier assetId, Vec3 position,
+            Vec3 direction, Vec3 localXDirection, int followEntityId, float scale,
+            float lifetimeSeconds, Map<String, Float> floatParams, Predicate<ServerPlayer> canSee) {
         var packet = new SpawnVfxGraphPacket(assetId, position, direction, localXDirection,
                 followEntityId, scale, lifetimeSeconds, floatParams);
         var broadcastRange = BROADCAST_RANGE + Math.clamp(scale, 0.0, 128.0);
         var rangeSquared = broadcastRange * broadcastRange;
         for (var observer : level.players()) {
-            if (packet.distanceToEffectSquared(observer.position()) <= rangeSquared) {
+            if (packet.distanceToEffectSquared(observer.position()) <= rangeSquared && canSee.test(observer)) {
                 MisakaNetworkServer.send(observer, packet);
             }
         }

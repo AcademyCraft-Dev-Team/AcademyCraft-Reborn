@@ -20,6 +20,7 @@
     "academy:wireless_node",
     "academy:aerospace_signal_cabin",
     "academy:energy_laser_tower",
-    "academy:hibernation_pod"
+    "academy:hibernation_pod",
+    "academy:phased_iron_block"
   ]
 }

@@ -2,7 +2,6 @@ package org.academy.internal.common.world.level.levelgen.feature;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.levelgen.feature.Feature;
-import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -16,8 +15,6 @@ public final class Features {
                     "imag_phase_lake",
                     () -> new ImagPhaseLakeFeature(ImagPhaseLakeFeature.Configuration.CODEC)
             );
-    public static final DeferredHolder<Feature<?>, ImaginaryDistrictFeature> IMAGINARY_DISTRICT =
-            FEATURES.register("imaginary_district", () -> new ImaginaryDistrictFeature(NoneFeatureConfiguration.CODEC));
 
     private Features() {
     }

@@ -1,0 +1,6 @@
+{
+  "type": "academy:imaginary_district_fragment",
+  "biomes": "#academy:has_structure/imaginary_district_fragment",
+  "spawn_overrides": {},
+  "step": "underground_decoration"
+}

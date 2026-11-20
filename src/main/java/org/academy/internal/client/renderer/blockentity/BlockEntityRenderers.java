@@ -38,5 +38,7 @@ public final class BlockEntityRenderers {
                 SatelliteLaunchPadRenderer::new);
         event.registerBlockEntityRenderer(BlockEntityTypes.HIBERNATION_POD.get(),
                 HibernationPodRenderer::new);
+        event.registerBlockEntityRenderer(BlockEntityTypes.INERT_AIM_DIFFUSION_FIELD.get(),
+                _ -> new InertAimDiffusionFieldRenderer());
     }
 }

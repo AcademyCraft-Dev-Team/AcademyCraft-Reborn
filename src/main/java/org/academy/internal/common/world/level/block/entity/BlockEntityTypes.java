@@ -116,6 +116,10 @@ public final class BlockEntityTypes {
                     )
             );
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<InertAimDiffusionFieldBlockEntity>> INERT_AIM_DIFFUSION_FIELD =
+            BLOCK_ENTITY_TYPES.register("inert_aim_diffusion_field", () -> new BlockEntityType<>(
+                    InertAimDiffusionFieldBlockEntity::new, Blocks.INERT_AIM_DIFFUSION_FIELD.get()));
+
     private BlockEntityTypes() {
     }
 }

@@ -72,6 +72,12 @@ public final class Blocks {
             BLOCKS.registerBlock("energy_laser_tower", EnergyLaserTowerBlock::new, Blocks::machineProperties);
     public static final DeferredHolder<Block, HibernationPodBlock> HIBERNATION_POD =
             BLOCKS.registerBlock("hibernation_pod", HibernationPodBlock::new, Blocks::machineProperties);
+    public static final DeferredHolder<Block, PhasedIronBlock> PHASED_IRON =
+            BLOCKS.registerBlock("phased_iron_block", PhasedIronBlock::new,
+                    () -> phaseProperties().strength(5.0F, 3_600_000.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
+    public static final DeferredHolder<Block, InertAimDiffusionFieldBlock> INERT_AIM_DIFFUSION_FIELD =
+            BLOCKS.registerBlock("inert_aim_diffusion_field", InertAimDiffusionFieldBlock::new,
+                    () -> phaseProperties().strength(-1.0F, 3_600_000.0F).sound(SoundType.EMPTY).noLootTable());
     public static final DeferredHolder<Block, ImagPhaseLiquidBlock> IMAG_PHASE =
             BLOCKS.registerBlock(
                     "imag_phase",
@@ -137,6 +143,14 @@ public final class Blocks {
                 .strength(3.0F, 6.0F)
                 .sound(SoundType.METAL)
                 .requiresCorrectToolForDrops();
+    }
+
+    private static BlockBehaviour.Properties phaseProperties() {
+        return BlockBehaviour.Properties.of().dynamicShape().noOcclusion()
+                .pushReaction(PushReaction.BLOCK)
+                .isSuffocating((state, level, pos) -> false)
+                .isViewBlocking((state, level, pos) -> false)
+                .isRedstoneConductor((state, level, pos) -> false);
     }
 
     private static BlockBehaviour.Properties laboratoryGrateProperties() {

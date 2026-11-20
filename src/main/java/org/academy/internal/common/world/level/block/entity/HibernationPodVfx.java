@@ -9,6 +9,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.network.SpawnVfxGraphPacket;
+import org.academy.internal.common.world.level.block.ImaginaryDistrictPhase;
 
 /**
  * 休眠舱开舱冷气：前半段只铺舱内软雾；开盖放出御坂时才从舱心向前喷，像把人推出来。
@@ -70,8 +71,8 @@ public final class HibernationPodVfx {
         RandomSource random = level.getRandom();
         Vec3 lower = cabinPos(mainPos, 0.75 + random.nextDouble() * 0.2);
         Vec3 upper = cabinPos(mainPos, 1.55 + random.nextDouble() * 0.25);
-        spawn(level, MIST_FIELD, lower, UP, FIELD_SCALE, life);
-        spawn(level, MIST_FIELD, upper, UP, FIELD_SCALE * 0.9f, life);
+        spawn(level, mainPos, MIST_FIELD, lower, UP, FIELD_SCALE, life);
+        spawn(level, mainPos, MIST_FIELD, upper, UP, FIELD_SCALE * 0.9f, life);
     }
 
     /**
@@ -81,12 +82,12 @@ public final class HibernationPodVfx {
         Vec3 outward = outward(doorFacing);
         // 舱心 / 躯干：主推力。
         Vec3 torso = cabinPos(mainPos, TORSO_Y);
-        spawn(level, MIST_BURST, torso, outward, PUSH_BURST_SCALE, LIFE_PUSH);
-        spawn(level, MIST_STREAM, torso, outward, PUSH_STREAM_SCALE, LIFE_PUSH);
+        spawn(level, mainPos, MIST_BURST, torso, outward, PUSH_BURST_SCALE, LIFE_PUSH);
+        spawn(level, mainPos, MIST_STREAM, torso, outward, PUSH_STREAM_SCALE, LIFE_PUSH);
         // 门口接住外溢，避免推力停在舱内。
         Vec3 door = doorPos(mainPos, doorFacing, TORSO_Y);
-        spawn(level, MIST_STREAM, door, outward, STREAM_SCALE, LIFE_PUFF);
-        spawn(level, MIST_BURST, door, outward, BURST_SCALE, LIFE_PUFF);
+        spawn(level, mainPos, MIST_STREAM, door, outward, STREAM_SCALE, LIFE_PUFF);
+        spawn(level, mainPos, MIST_BURST, door, outward, BURST_SCALE, LIFE_PUFF);
     }
 
     private static Vec3 cabinPos(BlockPos mainPos, double y) {
@@ -105,10 +106,12 @@ public final class HibernationPodVfx {
         return new Vec3(door.getStepX(), 0.06, door.getStepZ()).normalize();
     }
 
-    private static void spawn(ServerLevel level, Identifier graph, Vec3 position,
+    private static void spawn(ServerLevel level, BlockPos mainPos, Identifier graph, Vec3 position,
             Vec3 direction, float scale, float lifetimeSeconds) {
         var safe = direction.lengthSqr() > 1.0e-8 ? direction.normalize() : UP;
-        SpawnVfxGraphPacket.broadcast(level, graph, position, safe, -1, scale, lifetimeSeconds, Map.of());
+        boolean phased = ImaginaryDistrictPhase.isTemplateBlock(level, mainPos);
+        SpawnVfxGraphPacket.broadcast(level, graph, position, safe, Vec3.ZERO, -1, scale, lifetimeSeconds, Map.of(),
+                observer -> !phased || ImaginaryDistrictPhase.canPerceive(observer));
     }
 
     private static Identifier graph(String name) {
