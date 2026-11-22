@@ -7,6 +7,7 @@ import org.academy.internal.common.ability.teleport.chunk.ChunkLeapRegion;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -87,7 +88,7 @@ public final class ChunkMapClientState {
                              List<ChunkLeapRegion> affected) {
     }
 
-    public record TeleportResult(boolean success, String reasonKey) {
+    public record TeleportResult(@Nullable UUID opId, boolean success, String reasonKey) {
     }
 
     public static void addListener(Listener listener) {
@@ -223,7 +224,7 @@ public final class ChunkMapClientState {
 
     public static void handleTeleportResult(ChunkLeapPackets.TeleportResultPacket packet) {
         synchronized (PENDING_TELEPORTS) {
-            PENDING_TELEPORTS.add(new TeleportResult(packet.success(), packet.reasonKey()));
+            PENDING_TELEPORTS.add(new TeleportResult(packet.opId(), packet.success(), packet.reasonKey()));
         }
         notifyListeners();
     }

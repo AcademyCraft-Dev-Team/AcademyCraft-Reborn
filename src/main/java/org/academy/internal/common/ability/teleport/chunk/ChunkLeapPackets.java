@@ -28,6 +28,7 @@ import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -276,11 +277,22 @@ public final class ChunkLeapPackets {
             return PacketTypes.CHUNK_LEAP_PLAYER_TELEPORT.get();
         }
     }
-    /** Teleports one entity to a target block position; the map picks both. */
+    /** Moves an advertised entity by UUID, or uses the legacy physical structure request. */
     @PacketTarget(ThreadType.SERVER)
     public static final class EntityTeleportPacket extends Packet<ServerGamePacketListenerImpl, EntityTeleportPacket> {
         public static final StreamCodec<ByteBuf, EntityTeleportPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
+                    var entityUuid = packet.entityUuid;
+                    buf.writeBoolean(entityUuid != null);
+                    if (entityUuid != null) {
+                        writeUuid(buf, Objects.requireNonNull(packet.opId));
+                        writeUuid(buf, entityUuid);
+                        ByteBufCodecs.STRING_UTF8.encode(buf, Objects.requireNonNull(packet.sourceDimensionId));
+                        ByteBufCodecs.STRING_UTF8.encode(buf, packet.dimensionId);
+                        ByteBufCodecs.VAR_INT.encode(buf, packet.targetX);
+                        ByteBufCodecs.VAR_INT.encode(buf, packet.targetZ);
+                        return;
+                    }
                     ByteBufCodecs.VAR_INT.encode(buf, packet.entityId);
                     ByteBufCodecs.STRING_UTF8.encode(buf, packet.dimensionId);
                     ByteBufCodecs.VAR_INT.encode(buf, packet.targetX);
@@ -288,14 +300,28 @@ public final class ChunkLeapPackets {
                     ByteBufCodecs.VAR_INT.encode(buf, packet.targetZ);
                     writeStructure(buf, packet.structure);
                     buf.writeBoolean(packet.alignDirection);
+                    writeNullableUuid(buf, packet.opId);
                 },
-                buf -> new EntityTeleportPacket(
-                        ByteBufCodecs.VAR_INT.decode(buf),
-                        ByteBufCodecs.STRING_UTF8.decode(buf),
-                        clampCoord(ByteBufCodecs.VAR_INT.decode(buf)),
-                        clampCoord(ByteBufCodecs.VAR_INT.decode(buf)),
-                        clampCoord(ByteBufCodecs.VAR_INT.decode(buf)), readStructure(buf), buf.readBoolean()));
+                buf -> {
+                    if (buf.readBoolean()) {
+                        return forEntity(readUuid(buf), readUuid(buf), ByteBufCodecs.STRING_UTF8.decode(buf),
+                                ByteBufCodecs.STRING_UTF8.decode(buf), clampCoord(ByteBufCodecs.VAR_INT.decode(buf)),
+                                clampCoord(ByteBufCodecs.VAR_INT.decode(buf)));
+                    }
+                    var id = ByteBufCodecs.VAR_INT.decode(buf);
+                    var dimension = ByteBufCodecs.STRING_UTF8.decode(buf);
+                    var x = clampCoord(ByteBufCodecs.VAR_INT.decode(buf));
+                    var y = clampCoord(ByteBufCodecs.VAR_INT.decode(buf));
+                    var z = clampCoord(ByteBufCodecs.VAR_INT.decode(buf));
+                    var structure = readStructure(buf);
+                    var align = buf.readBoolean();
+                    return new EntityTeleportPacket(readNullableUuid(buf), null, null, id, dimension,
+                            x, y, z, structure, align);
+                });
 
+        private final @Nullable UUID opId;
+        private final @Nullable UUID entityUuid;
+        private final @Nullable String sourceDimensionId;
         private final int entityId;
         private final String dimensionId;
         private final int targetX;
@@ -304,12 +330,35 @@ public final class ChunkLeapPackets {
         private final @Nullable ProgramStructureReference structure;
         private final boolean alignDirection;
 
+        public static EntityTeleportPacket forEntity(UUID opId, UUID entityUuid, String sourceDimensionId,
+                                                     String targetDimensionId, int targetX, int targetZ) {
+            return new EntityTeleportPacket(Objects.requireNonNull(opId), Objects.requireNonNull(entityUuid),
+                    Objects.requireNonNull(sourceDimensionId), -1, Objects.requireNonNull(targetDimensionId),
+                    targetX, 0, targetZ, null, false);
+        }
+
+        public static EntityTeleportPacket forStructure(UUID opId, int entityId, String dimensionId,
+                                                         int targetX, int targetZ, ProgramStructureReference structure,
+                                                         boolean alignDirection) {
+            return new EntityTeleportPacket(opId, null, null, entityId, dimensionId,
+                    targetX, 0, targetZ, structure, alignDirection);
+        }
+
         public EntityTeleportPacket(int entityId, String dimensionId, int targetX, int targetY, int targetZ) {
             this(entityId, dimensionId, targetX, targetY, targetZ, null, false);
         }
 
         public EntityTeleportPacket(int entityId, String dimensionId, int targetX, int targetY, int targetZ,
                                     @Nullable ProgramStructureReference structure, boolean alignDirection) {
+            this(null, null, null, entityId, dimensionId, targetX, targetY, targetZ, structure, alignDirection);
+        }
+
+        private EntityTeleportPacket(@Nullable UUID opId, @Nullable UUID entityUuid, @Nullable String sourceDimensionId,
+                                     int entityId, String dimensionId, int targetX, int targetY, int targetZ,
+                                     @Nullable ProgramStructureReference structure, boolean alignDirection) {
+            this.opId = opId;
+            this.entityUuid = entityUuid;
+            this.sourceDimensionId = sourceDimensionId;
             this.entityId = entityId;
             this.dimensionId = dimensionId;
             this.targetX = targetX;
@@ -319,13 +368,27 @@ public final class ChunkLeapPackets {
             this.alignDirection = alignDirection;
         }
 
+        public @Nullable UUID opId() {
+            return opId;
+        }
+
+        public @Nullable UUID entityUuid() {
+            return entityUuid;
+        }
+
+        public @Nullable String sourceDimensionId() {
+            return sourceDimensionId;
+        }
+
         public @Nullable ProgramStructureReference structure() { return structure; }
         public boolean alignDirection() { return alignDirection; }
 
+        /** Legacy marker ID; ordinary requests must be resolved by {@link #entityUuid()}. */
         public int entityId() {
             return entityId;
         }
 
+        /** Destination dimension in both request forms. */
         public String dimensionId() {
             return dimensionId;
         }
@@ -427,12 +490,12 @@ public final class ChunkLeapPackets {
     /**
      * One entity on the map.
      *
-     * <p>Carries the disposition category for colouring, the type for the hover name and client-side model
-     * thumbnail, and — for players only — the UUID used to resolve their real skin from the tab list. Unsupported
-     * entity types retain the category-colour fallback.
+     * <p>Ordinary entities carry a UUID for teleport selection; physical structures carry a structure reference
+     * instead. The separate player ID remains available for skin lookup.
      */
     public record Marker(int entityId, byte category, int typeId, int blockX, int blockZ,
-                         @Nullable UUID playerId, @Nullable ProgramStructureReference structure) {
+                         @Nullable UUID playerId, @Nullable ProgramStructureReference structure,
+                         @Nullable UUID entityUuid) {
         public static final StreamCodec<ByteBuf, Marker> CODEC = StreamCodec.of(
                 (buf, marker) -> {
                     ByteBufCodecs.VAR_INT.encode(buf, marker.entityId);
@@ -440,12 +503,9 @@ public final class ChunkLeapPackets {
                     ByteBufCodecs.VAR_INT.encode(buf, marker.typeId);
                     ByteBufCodecs.VAR_INT.encode(buf, marker.blockX);
                     ByteBufCodecs.VAR_INT.encode(buf, marker.blockZ);
-                    ByteBufCodecs.BOOL.encode(buf, marker.playerId != null);
-                    if (marker.playerId != null) {
-                        buf.writeLong(marker.playerId.getMostSignificantBits());
-                        buf.writeLong(marker.playerId.getLeastSignificantBits());
-                    }
+                    writeNullableUuid(buf, marker.playerId);
                     writeStructure(buf, marker.structure);
+                    writeNullableUuid(buf, marker.entityUuid);
                 },
                 buf -> {
                     var entityId = ByteBufCodecs.VAR_INT.decode(buf);
@@ -453,19 +513,24 @@ public final class ChunkLeapPackets {
                     var typeId = ByteBufCodecs.VAR_INT.decode(buf);
                     var blockX = clampCoord(ByteBufCodecs.VAR_INT.decode(buf));
                     var blockZ = clampCoord(ByteBufCodecs.VAR_INT.decode(buf));
-                    UUID playerId = null;
-                    if (ByteBufCodecs.BOOL.decode(buf)) {
-                        playerId = new UUID(buf.readLong(), buf.readLong());
-                    }
-                    return new Marker(entityId, category, typeId, blockX, blockZ, playerId, readStructure(buf));
+                    var playerId = readNullableUuid(buf);
+                    var structure = readStructure(buf);
+                    return new Marker(entityId, category, typeId, blockX, blockZ, playerId, structure,
+                            readNullableUuid(buf));
                 });
 
-        /** Convenience for a non-player marker. */
         public Marker(int entityId, byte category, int typeId, int blockX, int blockZ) {
             this(entityId, category, typeId, blockX, blockZ, null, null);
         }
+
         public Marker(int entityId, byte category, int typeId, int blockX, int blockZ, @Nullable UUID playerId) {
             this(entityId, category, typeId, blockX, blockZ, playerId, null);
+        }
+
+        public Marker(int entityId, byte category, int typeId, int blockX, int blockZ, @Nullable UUID playerId,
+                      @Nullable ProgramStructureReference structure) {
+            this(entityId, category, typeId, blockX, blockZ, playerId, structure,
+                    structure == null ? playerId : null);
         }
     }
     /** Entity markers for the currently viewed area; rate-limited server-side. */
@@ -573,24 +638,34 @@ public final class ChunkLeapPackets {
         }
     }
 
-    /** Result of a single-entity teleport. */
+    /** Teleport result, correlated by operation ID for ordinary entity requests. */
     @PacketTarget(ThreadType.CLIENT)
     public static final class TeleportResultPacket extends Packet<ClientPacketListener, TeleportResultPacket> {
         public static final StreamCodec<ByteBuf, TeleportResultPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
+                    writeNullableUuid(buf, packet.opId);
                     ByteBufCodecs.BOOL.encode(buf, packet.success);
                     ByteBufCodecs.STRING_UTF8.encode(buf, packet.reasonKey);
                 },
                 buf -> new TeleportResultPacket(
-                        ByteBufCodecs.BOOL.decode(buf),
-                        ByteBufCodecs.STRING_UTF8.decode(buf)));
+                        readNullableUuid(buf), ByteBufCodecs.BOOL.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf)));
 
+        private final @Nullable UUID opId;
         private final boolean success;
         private final String reasonKey;
 
         public TeleportResultPacket(boolean success, String reasonKey) {
+            this(null, success, reasonKey);
+        }
+
+        public TeleportResultPacket(@Nullable UUID opId, boolean success, String reasonKey) {
+            this.opId = opId;
             this.success = success;
             this.reasonKey = reasonKey == null ? "" : reasonKey;
+        }
+
+        public @Nullable UUID opId() {
+            return opId;
         }
 
         public boolean success() {
@@ -1075,7 +1150,13 @@ public final class ChunkLeapPackets {
 
         @SubscribePacket
         public static void handleEntityTeleport(EntityTeleportPacket packet) {
-            ChunkSwapService.onEntityTeleport(packet.getPacketListener().getPlayer(), packet);
+            var player = packet.getPacketListener().getPlayer();
+            if (packet.entityUuid() == null && packet.structure() == null) {
+                // A numeric marker ID alone is never enough to select an ordinary entity.
+                MisakaNetworkServer.send(player, new TeleportResultPacket(false, "chunk_leap.reason.entity_missing"));
+                return;
+            }
+            ChunkSwapService.onEntityTeleport(player, packet);
         }
 
         @SubscribePacket
@@ -1114,6 +1195,15 @@ public final class ChunkLeapPackets {
         var dimension = net.minecraft.resources.Identifier.STREAM_CODEC.decode(buf);
         var backend = net.minecraft.resources.Identifier.STREAM_CODEC.decode(buf);
         return new ProgramStructureReference(new StructureRef(id, dimension, backend, buf.readLong()), readUuid(buf));
+    }
+
+    private static void writeNullableUuid(ByteBuf buf, @Nullable UUID uuid) {
+        buf.writeBoolean(uuid != null);
+        if (uuid != null) writeUuid(buf, uuid);
+    }
+
+    private static @Nullable UUID readNullableUuid(ByteBuf buf) {
+        return buf.readBoolean() ? readUuid(buf) : null;
     }
 
     static void writeUuid(ByteBuf buf, UUID uuid) {

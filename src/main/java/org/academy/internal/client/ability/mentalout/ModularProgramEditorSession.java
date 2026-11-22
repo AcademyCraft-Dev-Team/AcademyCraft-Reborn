@@ -50,6 +50,10 @@ public interface ModularProgramEditorSession {
     default void dismissStarterForWorld() {
     }
 
+    default boolean usesPrecisionChrome() {
+        return precisionRules();
+    }
+
     default boolean precisionRules() {
         return false;
     }

@@ -109,6 +109,88 @@ internal fun buildProgramEditorLayout(variant: ProgramEditorVariant): ProgramEdi
     )
 }
 
+// Ordered as in the task editor's existing toolbar. Precision uses a subset in the header.
+internal enum class ProgramEditorTool(val label: String, val glyph: String) {
+    DELETE("delete", "X"),
+    COPY("copy", "C"),
+    PASTE("paste", "P"),
+    UNDO("undo", "<"),
+    REDO("redo", ">"),
+    AUTO_LAYOUT("auto_layout", "A"),
+    FIT("fit", "F"),
+    EXPORT("export", "E"),
+    IMPORT("import", "I"),
+    SAVE("save", "S"),
+    RESTORE("restore", "R"),
+    UPGRADE("upgrade_numeric", "U")
+}
+
+internal data class ProgramEditorBounds(val x: Int, val y: Int, val width: Int, val height: Int) {
+    val right: Int get() = x + width
+    val bottom: Int get() = y + height
+
+    fun contains(x: Double, y: Double): Boolean = x >= this.x && x < right && y >= this.y && y < bottom
+}
+
+internal data class ProgramEditorToolPlacement(val tool: ProgramEditorTool, val bounds: ProgramEditorBounds)
+
+internal class PrecisionEditorChrome(
+    val panel: ProgramEditorBounds,
+    val title: ProgramEditorBounds?,
+    val titleY: Int,
+    val slots: List<ProgramEditorBounds>,
+    val tools: List<ProgramEditorToolPlacement>,
+    val more: ProgramEditorBounds,
+    val menu: ProgramEditorBounds,
+    val menuTools: List<ProgramEditorToolPlacement>,
+    val footer: ProgramEditorBounds,
+    val activeSlot: ProgramEditorBounds,
+    val status: ProgramEditorBounds,
+    val save: ProgramEditorBounds
+)
+
+internal fun buildPrecisionEditorChrome(
+    panel: ProgramEditorBounds,
+    slotCount: Int,
+    guideWidth: Int
+): PrecisionEditorChrome {
+    require(slotCount > 0)
+    val titleY = panel.y + 5
+    val title = if (panel.width >= 620) ProgramEditorBounds(panel.x + 12, titleY, 84, 12) else null
+    val slotsX = panel.x + if (title == null) 4 else 100
+    val more = ProgramEditorBounds(panel.right - guideWidth - 44, panel.y + 2, 44, 16)
+    val toolsX = more.x - precisionTopTools.size * 16
+    val tools = precisionTopTools.mapIndexed { index, tool ->
+        ProgramEditorToolPlacement(tool, ProgramEditorBounds(toolsX + index * 16, panel.y + 3, 14, 14))
+    }
+    val slotWidth = ((toolsX - slotsX - slotCount * 2) / slotCount).coerceIn(1, 38)
+    val slots = List(slotCount) { index ->
+        ProgramEditorBounds(slotsX + index * (slotWidth + 2), panel.y + 2, slotWidth, 16)
+    }
+
+    // Match the existing workspace bottom margin, without reducing the canvas or drawers.
+    val footer = ProgramEditorBounds(panel.x + 1, panel.bottom - 18, panel.width - 2, 17)
+    val save = ProgramEditorBounds(panel.right - 62, footer.y + 2, 58, 14)
+    val activeSlot = ProgramEditorBounds(panel.x + 5, footer.y + 2, 52, 14)
+    val status = ProgramEditorBounds(activeSlot.right + 4, footer.y + 2, save.x - activeSlot.right - 8, 14)
+
+    val menuY = panel.y + 22
+    val menuWidth = minOf(154, more.right - panel.x - 4)
+    val rowHeight = ((footer.y - menuY - 4) / precisionMenuTools.size).coerceIn(1, 14)
+    val menu = ProgramEditorBounds(more.right - menuWidth, menuY, menuWidth, precisionMenuTools.size * rowHeight + 4)
+    val menuTools = precisionMenuTools.mapIndexed { index, tool ->
+        ProgramEditorToolPlacement(tool, ProgramEditorBounds(menu.x + 2, menu.y + 2 + index * rowHeight,
+            menu.width - 4, rowHeight))
+    }
+    return PrecisionEditorChrome(panel, title, titleY, slots, tools, more, menu, menuTools, footer, activeSlot, status, save)
+}
+
+private val precisionTopTools = listOf(ProgramEditorTool.UNDO, ProgramEditorTool.REDO, ProgramEditorTool.FIT)
+private val precisionMenuTools = listOf(
+    ProgramEditorTool.DELETE, ProgramEditorTool.COPY, ProgramEditorTool.PASTE, ProgramEditorTool.AUTO_LAYOUT,
+    ProgramEditorTool.EXPORT, ProgramEditorTool.IMPORT, ProgramEditorTool.RESTORE, ProgramEditorTool.UPGRADE
+)
+
 private const val PANEL_BACKGROUND = 0x28000000
 private const val PANEL_EDGE = 0xD9FFFFFF.toInt()
 private const val PANEL_EDGE_DIM = 0x55FFFFFF.toInt()

@@ -2,537 +2,582 @@ package org.academy.internal.client.gui.screen
 
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.components.EditBox
+import net.minecraft.client.input.KeyEvent
 import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.network.chat.Component
-import net.minecraft.util.Mth
+import org.academy.api.client.gui.imgui.ImGuiUtilApi
 import org.academy.api.client.gui.screen.UiScreen
 import org.academy.api.client.gui.util.border
-import org.academy.api.client.gui.widget.Widget
+import org.academy.internal.client.gui.OperationGuideOverlay
+import org.academy.internal.client.gui.layout.LocationTeleportDetailLayout
+import org.academy.internal.client.gui.layout.LocationTeleportFormLayout
 import org.academy.internal.client.gui.layout.LocationTeleportLayout
+import org.academy.internal.client.gui.layout.LocationTeleportListLayout
+import org.academy.internal.client.gui.layout.LocationTeleportPage
+import org.academy.internal.client.gui.layout.LocationTeleportRect
 import org.academy.internal.client.gui.layout.buildLocationTeleportLayout
 import org.academy.internal.common.ability.teleport.skills.lv3.LocationTeleport
 import org.academy.internal.common.skilldata.LocationTeleportData.Mark
+import org.lwjgl.glfw.GLFW
 import org.misaka.MisakaNetworkClient
-import java.util.ArrayList
-import kotlin.math.roundToInt
 
-class LocationTeleportScreen : UiScreen(Component.translatable("skill.academy.location_teleport")) {
-    private val marks = ArrayList<Mark>()
+class LocationTeleportScreen : UiScreen(label("title")) {
+    private val book = LocationTeleportBook()
+    private val guide = OperationGuideOverlay()
     private lateinit var layout: LocationTeleportLayout
     private lateinit var nameBox: EditBox
-    private lateinit var xBox: EditBox
-    private lateinit var yBox: EditBox
-    private lateinit var zBox: EditBox
-    private var panelX = 0
-    private var panelY = 0
-    private var panelWidth = PANEL_W
-    private var listTop = 0
-    private var listBottom = 0
-    private var quickMarkIndex = -1
-    private var defensiveMarkIndex = -1
+    private var coordinateBoxes = emptyList<EditBox>()
+    private var page = LocationTeleportPage.LIST
+    private var returnPage = LocationTeleportPage.LIST
+    private var useCurrent = true
+    private var invalidAxes = emptySet<Int>()
     private var scroll = 0
 
-    private fun place(box: EditBox, frame: Rect) {
-        box.x = frame.x + INPUT_INSET_X
-        box.y = frame.y + INPUT_INSET_Y
-        box.width = kotlin.math.max(1, frame.width - INPUT_INSET_X * 2)
-    }
-
-    private fun configureInput(box: EditBox) {
-        box.isBordered = false
-        box.setTextColor(TEXT)
-    }
-
-    private fun renderInputFrame(graphics: GuiGraphicsExtractor, frame: Rect, box: EditBox) {
-        graphics.fill(
-            frame.x, frame.y, frame.x + frame.width, frame.y + frame.height,
-            if (box.isFocused) INPUT_FOCUSED else INPUT
-        )
-        border(
-            graphics, frame.x, frame.y, frame.width, frame.height,
-            if (box.isFocused) ACTIVE else BORDER_DIM
-        )
-        if (box.isFocused) {
-            renderFocusBrackets(graphics, frame)
-        }
-    }
-
-    private fun inside(mouseX: Double, mouseY: Double, x: Int, y: Int, width: Int, height: Int): Boolean {
-        return mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + height
-    }
-
-    private fun inside(mouseX: Double, mouseY: Double, bounds: Rect): Boolean {
-        return inside(mouseX, mouseY, bounds.x, bounds.y, bounds.width, bounds.height)
-    }
-
-    private fun rect(widget: Widget): Rect {
-        return Rect(
-            widget.getAbsoluteX().roundToInt(),
-            widget.getAbsoluteY().roundToInt(),
-            widget.width.roundToInt(),
-            widget.height.roundToInt()
-        )
-    }
-
-    private fun coordinateFrames(bounds: Rect): Array<Rect> {
-        val width = (bounds.width - 8) / 3
-        return arrayOf(
-            Rect(bounds.x, bounds.y, width, bounds.height),
-            Rect(bounds.x + width + 4, bounds.y, width, bounds.height),
-            Rect(
-                bounds.x + (width + 4) * 2, bounds.y,
-                bounds.width - (width + 4) * 2, bounds.height
-            )
-        )
-    }
-
-    private fun integer(value: String): Int {
-        return try {
-            value.trim().toInt()
-        } catch (_: RuntimeException) {
-            0
-        }
-    }
-
     override fun onInit() {
-        val built = buildLocationTeleportLayout()
-        layout = built
-        root.addChild("location_teleport_layout", built.root)
-
-        panelX = (width - PANEL_W) / 2
-        panelY = (height - PANEL_H) / 2
-        val left = panelX + PANEL_INSET
-        val contentWidth = PANEL_W - PANEL_INSET * 2
-        val nameFrame = Rect(left, panelY + NAME_Y, contentWidth, CONTROL_H)
-        nameBox = EditBox(font, 0, 0, 1, 16, Component.empty())
-        place(nameBox, nameFrame)
-        nameBox.setHint(Component.translatable("academy.location_teleport.name"))
-        nameBox.setMaxLength(64)
-        configureInput(nameBox)
-        addRenderableWidget(nameBox)
-        val coordinates = coordinateFrames(
-            Rect(left, panelY + COORDINATES_Y, contentWidth, CONTROL_H)
-        )
-        xBox = coordinateBox(coordinates[0], "X")
-        yBox = coordinateBox(coordinates[1], "Y")
-        zBox = coordinateBox(coordinates[2], "Z")
-        listTop = panelY + MARKS_Y + 2
-        listBottom = panelY + MARKS_Y + MARKS_H - 2
-        MisakaNetworkClient.send(LocationTeleport.RequestMarksPacket.INSTANCE)
+        val firstInit = !::nameBox.isInitialized
+        val name = if (firstInit) "" else nameBox.value
+        val coordinates = coordinateBoxes.map { it.value }
+        nameBox = input(label("name"), 64, name).also { it.setHint(label("name")) }
+        coordinateBoxes = AXES.mapIndexed { axis, name ->
+            // Do not let a length cap truncate a pasted invalid value into a valid coordinate.
+            input(Component.literal(name), Int.MAX_VALUE, coordinates.getOrElse(axis) { "" }).also { box ->
+                box.setResponder { if (invalidAxes.isNotEmpty()) validateCoordinates() }
+            }
+        }
+        repositionElements()
+        if (firstInit) requestMarks()
     }
 
-    private fun syncLayout() {
-        if (layout.panel.width <= 0.0f) return
-        val panel = rect(layout.panel)
-        panelX = panel.x
-        panelY = panel.y
-        panelWidth = panel.width
-        val name = rect(layout.nameInput)
-        place(nameBox, name)
-        val coordinates = coordinateFrames(rect(layout.coordinates))
-        place(xBox, coordinates[0])
-        place(yBox, coordinates[1])
-        place(zBox, coordinates[2])
-        val marks = rect(layout.marks)
-        listTop = marks.y + 2
-        listBottom = marks.y + marks.height - 2
+    override fun repositionElements() {
+        if (!::nameBox.isInitialized) return
+        book.cancelRemoval()
+        updateLayout()
     }
 
-    private fun coordinateBox(frame: Rect, hint: String): EditBox {
-        val box = EditBox(font, 0, 0, 1, 16, Component.empty())
-        place(box, frame)
-        box.setHint(Component.literal(hint))
-        box.setMaxLength(12)
-        configureInput(box)
-        addRenderableWidget(box)
-        return box
+    override fun removed() {
+        guide.reset()
+        super.removed()
+    }
+
+    private fun input(name: Component, maxLength: Int, value: String): EditBox =
+        addWidget(EditBox(font, 0, 0, 1, 10, name).also {
+            it.isBordered = false
+            it.setTextColor(TEXT)
+            it.setTextShadow(false)
+            it.setMaxLength(maxLength)
+            it.value = value
+        })
+
+    private fun updateLayout() {
+        layout = buildLocationTeleportLayout(width, height, page)
+        guide.reset()
+        val form = layout.form
+        placeInput(nameBox, form?.name, 5)
+        coordinateBoxes.forEachIndexed { index, box ->
+            placeInput(box, if (useCurrent) null else form?.coordinates?.get(index), 16)
+        }
+        clampScroll()
+    }
+
+    private fun placeInput(box: EditBox, frame: LocationTeleportRect?, padding: Int) {
+        if (frame == null && focused === box) clearInputFocus()
+        box.visible = frame != null
+        box.active = box.visible
+        if (frame != null) {
+            box.x = frame.x + padding
+            box.y = frame.y + (frame.height - 8) / 2
+            box.width = frame.width - padding - 4
+        }
     }
 
     override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) {
         super.extractRenderState(graphics, mouseX, mouseY, a)
-        syncLayout()
-        val panel = rect(layout.panel)
-        val marks = rect(layout.marks)
-        fillSection(graphics, marks)
-        val coordinates = coordinateFrames(rect(layout.coordinates))
-        renderInputFrame(graphics, rect(layout.nameInput), nameBox)
-        renderInputFrame(graphics, coordinates[0], xBox)
-        renderInputFrame(graphics, coordinates[1], yBox)
-        renderInputFrame(graphics, coordinates[2], zBox)
-        nameBox.extractRenderState(graphics, mouseX, mouseY, a)
-        xBox.extractRenderState(graphics, mouseX, mouseY, a)
-        yBox.extractRenderState(graphics, mouseX, mouseY, a)
-        zBox.extractRenderState(graphics, mouseX, mouseY, a)
-        graphics.centeredText(font, title, panel.x + panel.width / 2, panel.y + 8, TEXT)
-        button(
-            graphics,
-            rect(layout.markCurrent),
-            Component.translatable("academy.location_teleport.mark_current"),
-            mouseX,
-            mouseY
-        )
-        button(
-            graphics,
-            rect(layout.addMark),
-            Component.translatable("academy.location_teleport.add_mark"),
-            mouseX,
-            mouseY
-        )
-        button(
-            graphics,
-            rect(layout.refresh),
-            Component.translatable("academy.location_teleport.refresh"),
-            mouseX,
-            mouseY
-        )
-        button(graphics, rect(layout.done), Component.translatable("gui.done"), mouseX, mouseY)
-        renderMarks(graphics, mouseX, mouseY)
+        if (!::layout.isInitialized) return
+        val panel = layout.panel
+        if (layout.title.width <= 0 || panel.height < 48) return
+        surface(graphics, panel, PANEL, RULE)
+        val titleFrame = if (layout.restricted) layout.title else layout.title.copy(width = layout.title.width - 94)
+        text(graphics, titleFrame, title, TEXT, mouseX, mouseY)
+        graphics.fill(layout.title.x, panel.y + 23, layout.title.right, panel.y + 24, RULE)
+
+        if (layout.restricted) {
+            guide.reset()
+            if (panel.height >= 66) {
+                text(graphics, layout.title.copy(y = panel.y + 29), label("small_window"), MUTED, mouseX, mouseY)
+            }
+            action(graphics, layout.footer.single(), Component.translatable("gui.done"), mouseX, mouseY)
+            return
+        }
+
+        layout.tabs.getOrNull(0)?.let {
+            action(graphics, it, label("marks"), mouseX, mouseY, selected = page == LocationTeleportPage.LIST)
+            action(graphics, layout.tabs[1], label("details"), mouseX, mouseY, selected = page == LocationTeleportPage.DETAIL)
+        }
+        layout.marks?.let { renderMarks(graphics, it, mouseX, mouseY) }
+        layout.detail?.let { renderDetail(graphics, it, mouseX, mouseY) }
+        layout.form?.let { renderForm(graphics, it, mouseX, mouseY, a) }
+        renderFooter(graphics, mouseX, mouseY)
+        if (book.confirmingIndex != null) guide.reset()
+        else guide.render(graphics, font, mouseX, mouseY, panel.right, layout.title.y, label("guide"))
     }
 
-    private fun renderMarks(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
-        val content = marksContent()
-        val left = content.x
-        val right = content.x + content.width
-        val visible = kotlin.math.max(1, (listBottom - listTop) / ROW_H)
-        scroll = Mth.clamp(scroll, 0, kotlin.math.max(0, marks.size - visible))
-        graphics.enableScissor(left, listTop, right, listBottom)
-        var row = 0
-        while (row < visible && scroll + row < marks.size) {
-            val index = scroll + row
-            val mark = marks[index]
-            val y = listTop + row * ROW_H
-            val hover = mouseX in left..right && mouseY in y until y + ROW_H - 1
-            val quickSelected = index == quickMarkIndex
-            val defensiveSelected = index == defensiveMarkIndex
-            graphics.fill(
-                left, y, right, y + ROW_H - 1,
-                if (quickSelected || defensiveSelected) ROW_SELECTED
-                else if (hover) ROW_HOVER
-                else if (index % 2 == 0) ROW else ROW_ALTERNATE
-            )
-            renderSelectionMarker(graphics, left, y, quickSelected, defensiveSelected)
-            val name = mark.name().ifBlank { "Mark ${index + 1}" }
-            val removeLeft = right - REMOVE_ACTION_WIDTH
-            val teleportLeft = removeLeft - TELEPORT_ACTION_WIDTH
-            val defensiveLeft = teleportLeft - DEFENSIVE_ACTION_WIDTH
-            val quickLeft = defensiveLeft - QUICK_ACTION_WIDTH
-            val textLeft = left + 6
-            val textRight = quickLeft - 6
-            val availableTextWidth = kotlin.math.max(2, textRight - textLeft - 6)
-            val nameWidth = kotlin.math.max(1, availableTextWidth * 3 / 5)
-            val coordinateWidth = kotlin.math.max(1, availableTextWidth - nameWidth)
-            graphics.text(font, font.plainSubstrByWidth(name, nameWidth), textLeft, y + 5, TEXT, false)
-            val coords = mark.x().toString() + ", " + mark.y() + ", " + mark.z()
-            val clippedCoords = font.plainSubstrByWidth(coords, coordinateWidth)
-            graphics.text(font, clippedCoords, textRight - font.width(clippedCoords), y + 5, DIM, false)
-            rowAction(
-                graphics, quickLeft, y, QUICK_ACTION_WIDTH,
-                Component.translatable("academy.location_teleport.quick_point"),
-                mouseX, mouseY, quickSelected, SelectionForm.RAIL
-            )
-            rowAction(
-                graphics, defensiveLeft, y, DEFENSIVE_ACTION_WIDTH,
-                Component.translatable("academy.location_teleport.defensive_point"),
-                mouseX, mouseY, defensiveSelected, SelectionForm.BRACKETS
-            )
-            iconButton(graphics, teleportLeft, y, TELEPORT_ACTION_WIDTH, ">", TELEPORT, mouseX, mouseY)
-            iconButton(graphics, removeLeft, y, REMOVE_ACTION_WIDTH, "x", DANGER, mouseX, mouseY)
-            row++
+    private fun renderMarks(graphics: GuiGraphicsExtractor, list: LocationTeleportListLayout, mouseX: Int, mouseY: Int) {
+        surface(graphics, list.panel, SECTION, RULE)
+        val status = when {
+            book.awaitingRemoval -> label("waiting_update")
+            !book.hasSnapshot -> label("loading")
+            book.marks.isEmpty() -> Component.translatable("academy.location_teleport.empty")
+            else -> label("marks")
+        }
+        val heading = LocationTeleportRect(list.panel.x + 6, list.panel.y + 5, list.panel.width - 12, 10)
+        text(graphics, heading, status, MUTED, mouseX, mouseY)
+
+        val rows = list.rows
+        graphics.enableScissor(rows.x, rows.y, rows.right, rows.bottom)
+        for (slot in 0 until list.visibleRows) {
+            val index = scroll + slot
+            val mark = book.marks.getOrNull(index) ?: break
+            val row = list.row(slot)
+            val selected = index == book.selectedIndex
+            val hovered = book.canUseIndices && contains(row, mouseX, mouseY)
+            val confirming = index == book.confirmingIndex
+            val color = when {
+                selected -> SELECTED
+                hovered -> HOVER
+                slot % 2 == 0 -> ROW
+                else -> ROW_ALTERNATE
+            }
+            fill(graphics, row, color)
+            if (selected) graphics.fill(row.x, row.y + 1, row.x + 2, row.bottom - 1, TEXT)
+            val actions = if (selected) list.removeActions(row, confirming) else emptyList()
+            val textRight = actions.firstOrNull()?.x ?: row.right
+            val name = LocationTeleportRect(row.x + 5, row.y + 4, textRight - row.x - 8, 10)
+            text(graphics, name, displayName(mark, index), if (selected || hovered) TEXT else MUTED, mouseX, mouseY)
+            if (actions.isNotEmpty()) {
+                action(graphics, actions[0], label(if (confirming) "confirm_remove" else "remove"), mouseX, mouseY)
+                if (confirming) action(graphics, actions[1], Component.translatable("gui.cancel"), mouseX, mouseY)
+            }
         }
         graphics.disableScissor()
-        renderScrollIndicator(graphics, rect(layout.marks), visible)
-        if (marks.isEmpty()) {
-            graphics.centeredText(
-                font, Component.translatable("academy.location_teleport.empty"),
-                panelX + panelWidth / 2, listTop + 6, DIM
-            )
+
+        val maxScroll = maxScroll(list)
+        if (maxScroll > 0) {
+            val track = list.track
+            val thumb = (track.height * list.visibleRows / book.marks.size).coerceIn(8, track.height)
+            fill(graphics, track, SECTION)
+            fill(graphics, track.copy(y = track.y + (track.height - thumb) * scroll / maxScroll, height = thumb), MUTED)
         }
     }
 
-    private fun rowAction(
-        graphics: GuiGraphicsExtractor,
-        x: Int,
-        y: Int,
-        width: Int,
-        label: Component,
-        mouseX: Int,
-        mouseY: Int,
-        selected: Boolean,
-        selectionForm: SelectionForm
-    ) {
-        val hovered = inside(mouseX.toDouble(), mouseY.toDouble(), x, y, width, ROW_H - 1)
-        buttonSurface(graphics, x, y, width, ROW_H - 1, selected, hovered, selectionForm)
-        graphics.centeredText(
-            font,
-            font.plainSubstrByWidth(label.string, width - 4),
-            x + width / 2,
-            y + 5,
-            if (selected || hovered) TEXT else DIM
-        )
+    private fun renderDetail(graphics: GuiGraphicsExtractor, detail: LocationTeleportDetailLayout, mouseX: Int, mouseY: Int) {
+        surface(graphics, detail.panel, SECTION, RULE)
+        val index = book.selectedIndex
+        val mark = index?.let { book.marks[it] }
+        if (index == null || mark == null) {
+            val status = if (book.awaitingRemoval) "waiting_update" else if (!book.hasSnapshot) "loading" else "select_mark"
+            text(graphics, detail.name, label(status), MUTED, mouseX, mouseY)
+            return
+        }
+        text(graphics, detail.name, displayName(mark, index), TEXT, mouseX, mouseY)
+        text(graphics, detail.dimension, label("dimension", mark.dimension()), MUTED, mouseX, mouseY)
+        val values = listOf(mark.x(), mark.y(), mark.z())
+        detail.coordinates.forEachIndexed { axis, frame ->
+            fill(graphics, frame, ROW)
+            graphics.text(font, AXES[axis], frame.x + 3, frame.y + 1, MUTED, false)
+            coordinate(graphics, frame, values[axis])
+        }
+        renderSwitch(graphics, detail.switches[0], label("quick"), index == book.quickIndex, mouseX, mouseY)
+        renderSwitch(graphics, detail.switches[1], label("defensive"), index == book.defensiveIndex, mouseX, mouseY)
     }
 
-    private fun iconButton(
-        graphics: GuiGraphicsExtractor,
-        x: Int,
-        y: Int,
-        width: Int,
-        glyph: String,
-        semanticColor: Int,
-        mouseX: Int,
-        mouseY: Int
-    ) {
-        val hovered = inside(mouseX.toDouble(), mouseY.toDouble(), x, y, width, ROW_H - 1)
-        buttonSurface(graphics, x, y, width, ROW_H - 1, false, hovered, SelectionForm.NONE)
-        graphics.centeredText(font, glyph, x + width / 2, y + 5, if (hovered) TEXT else semanticColor)
+    private fun coordinate(graphics: GuiGraphicsExtractor, frame: LocationTeleportRect, value: Int) {
+        val text = value.toString()
+        val scale = minOf(1f, (frame.width - 6).toFloat() / font.width(text).coerceAtLeast(1))
+        val pose = graphics.pose()
+        pose.pushMatrix()
+        pose.translate((frame.x + 3).toFloat(), (frame.y + 12).toFloat())
+        pose.scale(scale, scale)
+        graphics.text(font, text, 0, 0, TEXT, false)
+        pose.popMatrix()
     }
 
-    private fun button(graphics: GuiGraphicsExtractor, bounds: Rect, text: Component, mouseX: Int, mouseY: Int) {
-        val x = bounds.x
-        val y = bounds.y
-        val width = bounds.width
-        val height = bounds.height
-        val hover = inside(mouseX.toDouble(), mouseY.toDouble(), x, y, width, height)
-        buttonSurface(graphics, x, y, width, height, false, hover, SelectionForm.NONE)
-        graphics.centeredText(
-            font, font.plainSubstrByWidth(text.string, width - 8),
-            x + width / 2, y + (height - 8) / 2, if (hover) TEXT else DIM
-        )
+    private fun renderSwitch(
+        graphics: GuiGraphicsExtractor, bounds: LocationTeleportRect, name: Component,
+        selected: Boolean, mouseX: Int, mouseY: Int
+    ) {
+        val hovered = contains(bounds, mouseX, mouseY)
+        controlSurface(graphics, bounds, true, selected, hovered)
+        val tick = LocationTeleportRect(bounds.x + 5, bounds.y + 6, 8, 8)
+        surface(graphics, tick, if (selected) TEXT else SECTION, if (selected) TEXT else MUTED)
+        text(graphics, LocationTeleportRect(tick.right + 5, bounds.y + 6, bounds.width - 22, 10),
+            name, if (selected || hovered) TEXT else MUTED, mouseX, mouseY)
+    }
+
+    private fun renderForm(graphics: GuiGraphicsExtractor, form: LocationTeleportFormLayout, mouseX: Int, mouseY: Int, a: Float) {
+        surface(graphics, form.panel, SECTION, RULE)
+        action(graphics, form.mode[0], label("current_position"), mouseX, mouseY, selected = useCurrent)
+        action(graphics, form.mode[1], label("manual_coordinates"), mouseX, mouseY, selected = !useCurrent)
+        renderInput(graphics, form.name, nameBox, mouseX, mouseY, a)
+        if (!useCurrent) {
+            form.coordinates.forEachIndexed { axis, frame ->
+                renderInput(graphics, frame, coordinateBoxes[axis], mouseX, mouseY, a, AXES[axis], axis in invalidAxes)
+            }
+            if (invalidAxes.isNotEmpty()) text(graphics, form.error, label("invalid_coordinates"), ERROR, mouseX, mouseY)
+        }
+    }
+
+    private fun renderInput(
+        graphics: GuiGraphicsExtractor, bounds: LocationTeleportRect, box: EditBox,
+        mouseX: Int, mouseY: Int, a: Float, axis: String? = null, invalid: Boolean = false
+    ) {
+        val edge = if (invalid) ERROR else if (box.isFocused) TEXT else RULE
+        surface(graphics, bounds, if (box.isFocused) HOVER else SECTION, edge)
+        if (axis != null) graphics.text(font, axis, bounds.x + 5, box.y, if (invalid) ERROR else MUTED, false)
+        val content = bounds.inset(2, 1)
+        graphics.enableScissor(content.x, content.y, content.right, content.bottom)
+        box.extractRenderState(graphics, mouseX, mouseY, a)
+        graphics.disableScissor()
+    }
+
+    private fun renderFooter(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
+        val bounds = layout.footer
+        if (layout.form != null) {
+            action(graphics, bounds[0], Component.translatable("gui.cancel"), mouseX, mouseY)
+            action(graphics, bounds[1], label("save"), mouseX, mouseY, primary = true)
+            return
+        }
+        action(graphics, bounds[0], label("add"), mouseX, mouseY, enabled = !book.awaitingRemoval)
+        action(graphics, bounds[1], Component.translatable("academy.location_teleport.refresh"), mouseX, mouseY)
+        action(graphics, bounds[2], Component.translatable("gui.done"), mouseX, mouseY)
+        action(graphics, bounds[3], label("teleport"), mouseX, mouseY, enabled = book.selectedIndex != null, primary = true)
+    }
+
+    private fun action(
+        graphics: GuiGraphicsExtractor, bounds: LocationTeleportRect, label: Component, mouseX: Int, mouseY: Int,
+        enabled: Boolean = true, selected: Boolean = false, primary: Boolean = false
+    ) {
+        val hovered = enabled && contains(bounds, mouseX, mouseY)
+        controlSurface(graphics, bounds, enabled, selected, hovered, primary)
+        val text = clipped(label.string, bounds.width - 4)
+        val color = when {
+            !enabled -> DISABLED
+            selected || hovered || primary -> TEXT
+            else -> MUTED
+        }
+        graphics.text(font, text, bounds.x + (bounds.width - font.width(text)) / 2,
+            bounds.y + (bounds.height - 8) / 2, color, false)
+        if (hovered && text != label.string) graphics.setTooltipForNextFrame(font, label, mouseX, mouseY)
+    }
+
+    private fun controlSurface(
+        graphics: GuiGraphicsExtractor, bounds: LocationTeleportRect, enabled: Boolean,
+        selected: Boolean, hovered: Boolean, primary: Boolean = false
+    ) {
+        val color = when {
+            selected -> SELECTED
+            hovered -> HOVER
+            primary && enabled -> ROW
+            else -> SECTION
+        }
+        val edge = when {
+            !enabled -> RULE
+            selected -> TEXT
+            hovered || primary -> MUTED
+            else -> RULE
+        }
+        surface(graphics, bounds, color, edge)
+    }
+
+    private fun text(
+        graphics: GuiGraphicsExtractor, frame: LocationTeleportRect, label: Component,
+        color: Int, mouseX: Int, mouseY: Int
+    ) {
+        val text = clipped(label.string, frame.width)
+        graphics.text(font, text, frame.x, frame.y, color, false)
+        if (text != label.string && contains(frame, mouseX, mouseY)) {
+            graphics.setTooltipForNextFrame(font, label, mouseX, mouseY)
+        }
+    }
+
+    private fun clipped(text: String, width: Int): String {
+        if (font.width(text) <= width) return text
+        val available = width - font.width("…")
+        return if (available < 0) "" else font.plainSubstrByWidth(text, available) + "…"
     }
 
     override fun mouseClicked(e: MouseButtonEvent, isDoubleClick: Boolean): Boolean {
-        val mouseX = e.x()
-        val mouseY = e.y()
-        syncLayout()
-        if (e.button() == 0) {
-            val coordinates = coordinateFrames(rect(layout.coordinates))
-            if (focusInputAt(e, isDoubleClick, nameBox, rect(layout.nameInput))
-                || focusInputAt(e, isDoubleClick, xBox, coordinates[0])
-                || focusInputAt(e, isDoubleClick, yBox, coordinates[1])
-                || focusInputAt(e, isDoubleClick, zBox, coordinates[2])
-            ) {
-                return true
-            }
-            focused = null
-            if (inside(mouseX, mouseY, rect(layout.markCurrent))) {
-                MisakaNetworkClient.send(LocationTeleport.SaveMarkPacket(true, nameBox.value, 0, 0, 0))
-                return true
-            }
-            if (inside(mouseX, mouseY, rect(layout.addMark))) {
-                MisakaNetworkClient.send(
-                    LocationTeleport.SaveMarkPacket(
-                        false, nameBox.value,
-                        integer(xBox.value), integer(yBox.value), integer(zBox.value)
-                    )
-                )
-                return true
-            }
-            if (inside(mouseX, mouseY, rect(layout.refresh))) {
-                MisakaNetworkClient.send(LocationTeleport.RequestMarksPacket.INSTANCE)
-                return true
-            }
-            if (inside(mouseX, mouseY, rect(layout.done))) {
+        if (ImGuiUtilApi.wantCaptureMouse()) return true
+        if (e.button() != 0 || !::layout.isInitialized) return super.mouseClicked(e, isDoubleClick)
+        val footer = layout.footer
+        if (layout.restricted) {
+            if (layout.panel.height >= 48 && hit(footer.single(), e)) {
                 onClose()
                 return true
             }
-            if (mouseY >= listTop && mouseY < listBottom) {
-                val index = scroll + ((mouseY - listTop) / ROW_H).toInt()
-                if (index >= 0 && index < marks.size) {
-                    val content = marksContent()
-                    val right = content.x + content.width
-                    val removeLeft = right - REMOVE_ACTION_WIDTH
-                    val teleportLeft = removeLeft - TELEPORT_ACTION_WIDTH
-                    val defensiveLeft = teleportLeft - DEFENSIVE_ACTION_WIDTH
-                    val quickLeft = defensiveLeft - QUICK_ACTION_WIDTH
-                    if (mouseX >= removeLeft && mouseX < right) {
-                        MisakaNetworkClient.send(LocationTeleport.RemoveMarkPacket(index))
-                    } else if (mouseX >= teleportLeft && mouseX < removeLeft) {
-                        MisakaNetworkClient.send(LocationTeleport.TeleportToMarkPacket(index))
-                        onClose()
-                    } else if (mouseX >= defensiveLeft && mouseX < teleportLeft) {
-                        defensiveMarkIndex = if (defensiveMarkIndex == index) -1 else index
-                        MisakaNetworkClient.send(
-                            LocationTeleport.SelectMarkPacket(defensiveMarkIndex, true)
-                        )
-                    } else if (mouseX >= quickLeft && mouseX < defensiveLeft) {
-                        quickMarkIndex = if (quickMarkIndex == index) -1 else index
-                        MisakaNetworkClient.send(
-                            LocationTeleport.SelectMarkPacket(quickMarkIndex, false)
-                        )
-                    } else {
-                        nameBox.value = markValue(index).name()
-                        xBox.value = markValue(index).x().toString()
-                        yBox.value = markValue(index).y().toString()
-                        zBox.value = markValue(index).z().toString()
-                    }
-                    return true
+            return super.mouseClicked(e, isDoubleClick)
+        }
+        val form = layout.form
+        if (form != null) {
+            if (clickInput(form.name, nameBox, e, isDoubleClick)) return true
+            if (!useCurrent) {
+                form.coordinates.forEachIndexed { axis, frame ->
+                    if (clickInput(frame, coordinateBoxes[axis], e, isDoubleClick)) return true
                 }
             }
+            clearInputFocus()
+            when {
+                hit(form.mode[0], e) -> setSaveMode(true)
+                hit(form.mode[1], e) -> setSaveMode(false)
+                hit(footer[0], e) -> changePage(returnPage)
+                hit(footer[1], e) -> saveMark()
+                else -> return super.mouseClicked(e, isDoubleClick)
+            }
+            return true
         }
-        return super.mouseClicked(e, isDoubleClick)
-    }
 
-    private fun focusInputAt(e: MouseButtonEvent, isDoubleClick: Boolean, box: EditBox, frame: Rect): Boolean {
-        if (!inside(e.x(), e.y(), frame)) return false
-        focused = box
-        nameBox.isFocused = box === nameBox
-        xBox.isFocused = box === xBox
-        yBox.isFocused = box === yBox
-        zBox.isFocused = box === zBox
-        if (inside(e.x(), e.y(), box.x, box.y, box.width, 16)) {
-            box.mouseClicked(e, isDoubleClick)
+        val list = layout.marks
+        val slot = list?.rowAt(e.x(), e.y())
+        val index = slot?.let { scroll + it }
+        if (list != null && slot != null && index != null && index in book.marks.indices && book.canUseIndices) {
+            if (handleRowClick(list, slot, index, e)) return true
+        }
+        book.cancelRemoval()
+        when {
+            layout.tabs.getOrNull(0)?.let { hit(it, e) } == true -> changePage(LocationTeleportPage.LIST)
+            layout.tabs.getOrNull(1)?.let { hit(it, e) } == true -> changePage(LocationTeleportPage.DETAIL)
+            hit(footer[0], e) -> if (!book.awaitingRemoval) {
+                returnPage = page
+                changePage(LocationTeleportPage.ADD)
+            }
+            hit(footer[1], e) -> requestMarks()
+            hit(footer[2], e) -> onClose()
+            hit(footer[3], e) -> book.selectedIndex?.let {
+                MisakaNetworkClient.send(LocationTeleport.TeleportToMarkPacket(it))
+                onClose() // Preserve the existing cast flow, not a result acknowledgement.
+            }
+            layout.detail?.switches?.get(0)?.let { hit(it, e) } == true -> selectFlag(false)
+            layout.detail?.switches?.get(1)?.let { hit(it, e) } == true -> selectFlag(true)
+            else -> return super.mouseClicked(e, isDoubleClick)
         }
         return true
     }
 
-    private fun marksContent(): Rect {
-        val bounds = rect(layout.marks)
-        return Rect(
-            bounds.x + 2,
-            bounds.y + 2,
-            kotlin.math.max(1, bounds.width - 4 - SCROLLBAR_GAP - SCROLLBAR_WIDTH),
-            kotlin.math.max(1, bounds.height - 4)
-        )
+    private fun handleRowClick(list: LocationTeleportListLayout, slot: Int, index: Int, e: MouseButtonEvent): Boolean {
+        if (book.selectedIndex == index) {
+            val confirming = book.confirmingIndex == index
+            val actions = list.removeActions(list.row(slot), confirming)
+            if (hit(actions[0], e)) {
+                if (confirming) {
+                    book.confirmRemoval()?.let { MisakaNetworkClient.send(LocationTeleport.RemoveMarkPacket(it)) }
+                } else book.beginRemoval(index)
+                guide.reset()
+                return true
+            }
+        }
+        book.select(index) // Selecting (or clicking Cancel on the selected row) sends no packet.
+        return true
     }
 
-    private fun renderScrollIndicator(graphics: GuiGraphicsExtractor, bounds: Rect, visibleRows: Int) {
-        if (marks.size <= visibleRows) return
-        val trackX = bounds.x + bounds.width - 2 - SCROLLBAR_WIDTH
-        val trackHeight = kotlin.math.max(1, listBottom - listTop)
-        graphics.fill(trackX, listTop, trackX + SCROLLBAR_WIDTH, listBottom, SCROLL_TRACK)
-        val thumbHeight = kotlin.math.max(12, trackHeight * visibleRows / marks.size)
-        val maxScroll = marks.size - visibleRows
-        val travel = kotlin.math.max(0, trackHeight - thumbHeight)
-        val thumbY = listTop + travel * scroll / maxScroll
-        graphics.fill(trackX, thumbY, trackX + SCROLLBAR_WIDTH, thumbY + thumbHeight, DIM)
+    private fun clickInput(frame: LocationTeleportRect, box: EditBox, e: MouseButtonEvent, doubleClick: Boolean): Boolean {
+        if (!hit(frame, e)) return false
+        if (!super.mouseClicked(e, doubleClick)) {
+            // Padding and the axis label are part of the visible field as well.
+            focused = box
+        }
+        return true
     }
 
-    private fun markValue(index: Int): Mark = marks[index]
+    private fun clearInputFocus() {
+        clearFocus()
+        setDragging(false)
+    }
+
+    override fun keyPressed(e: KeyEvent): Boolean {
+        if (ImGuiUtilApi.wantCaptureKeyboard()) return true
+        if (e.key() == GLFW.GLFW_KEY_ESCAPE && ::layout.isInitialized && !layout.restricted) {
+            if (page == LocationTeleportPage.ADD) {
+                changePage(returnPage)
+                return true
+            }
+            if (book.confirmingIndex != null) {
+                book.cancelRemoval()
+                return true
+            }
+        }
+        return super.keyPressed(e)
+    }
+
+    private fun changePage(page: LocationTeleportPage) {
+        if (this.page == page) return
+        this.page = page
+        book.cancelRemoval()
+        updateLayout()
+    }
+
+    private fun setSaveMode(current: Boolean) {
+        if (useCurrent == current) return
+        useCurrent = current
+        invalidAxes = emptySet()
+        updateLayout()
+    }
+
+    private fun validateCoordinates(): List<Int?> {
+        val values = parseLocationTeleportCoordinates(coordinateBoxes.map { it.value })
+        invalidAxes = values.indices.filterTo(mutableSetOf()) { values[it] == null }
+        return values
+    }
+
+    private fun saveMark() {
+        val coordinates = if (useCurrent) listOf(0, 0, 0) else validateCoordinates()
+        val (x, y, z) = coordinates
+        if (x == null || y == null || z == null) {
+            focused = coordinateBoxes[invalidAxes.first()]
+            return
+        }
+        MisakaNetworkClient.send(LocationTeleport.SaveMarkPacket(useCurrent, nameBox.value, x, y, z))
+        // Collapse the form, but keep the draft and let setMarks alone change the visible list.
+        changePage(LocationTeleportPage.LIST)
+    }
+
+    private fun selectFlag(defensive: Boolean) {
+        val target = book.flagTarget(defensive) ?: return
+        MisakaNetworkClient.send(LocationTeleport.SelectMarkPacket(target, defensive))
+    }
+
+    private fun requestMarks() {
+        book.cancelRemoval()
+        MisakaNetworkClient.send(LocationTeleport.RequestMarksPacket.INSTANCE)
+    }
 
     override fun mouseScrolled(mouseX: Double, mouseY: Double, scrollX: Double, scrollY: Double): Boolean {
-        if (mouseY >= listTop && mouseY < listBottom) {
-            scroll -= Mth.sign(scrollY)
+        if (ImGuiUtilApi.wantCaptureMouse()) return true
+        val list = if (::layout.isInitialized) layout.marks else null
+        if (list != null && list.panel.contains(mouseX, mouseY) && scrollY != 0.0 && maxScroll(list) > 0) {
+            val old = scroll
+            scroll = (scroll + if (scrollY > 0) -1 else 1).coerceIn(0, maxScroll(list))
+            if (scroll != old) book.cancelRemoval()
             return true
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY)
     }
 
+    private fun maxScroll(list: LocationTeleportListLayout): Int = (book.marks.size - list.visibleRows).coerceAtLeast(0)
+
+    private fun clampScroll() {
+        layout.marks?.let { scroll = scroll.coerceIn(0, maxScroll(it)) }
+    }
+
     fun setMarks(marks: List<Mark>, quickMarkIndex: Int, defensiveMarkIndex: Int) {
-        this.marks.clear()
-        this.marks.addAll(marks)
-        this.quickMarkIndex = quickMarkIndex
-        this.defensiveMarkIndex = defensiveMarkIndex
+        book.setMarks(marks, quickMarkIndex, defensiveMarkIndex)
+        if (::layout.isInitialized) clampScroll()
     }
 
-    private data class Rect(val x: Int, val y: Int, val width: Int, val height: Int)
-
-    private enum class SelectionForm {
-        NONE,
-        RAIL,
-        BRACKETS
-    }
-
-    companion object {
-        private const val ACTIVE = 0xFFFFFFFF.toInt()
-        private const val SECTION = 0x14000000
-        private const val CONTROL = 0x0C000000
-        private const val INPUT = 0x201F1F1F
-        private const val INPUT_FOCUSED = 0x305A5A5A
-        private const val ROW = 0x18FFFFFF
-        private const val ROW_ALTERNATE = 0x10FFFFFF
-        private const val ROW_HOVER = 0x28FFFFFF
-        private const val ROW_SELECTED = 0x30FFFFFF
-        private const val BORDER = 0x99FFFFFF.toInt()
-        private const val BORDER_DIM = 0x60FFFFFF
+    private companion object {
+        private val AXES = listOf("X", "Y", "Z")
+        private const val PANEL = 0x70000000
+        private const val SECTION = 0x40000000
+        private const val ROW = 0x16FFFFFF
+        private const val ROW_ALTERNATE = 0x0BFFFFFF
+        private const val HOVER = 0x28FFFFFF
+        private const val SELECTED = 0x3BFFFFFF
+        private const val RULE = 0x60FFFFFF
         private const val TEXT = 0xFFFFFFFF.toInt()
-        private const val DIM = 0xBFFFFFFF.toInt()
-        private const val TELEPORT = 0xFF25C4FF.toInt()
-        private const val DANGER = 0xFFFF6C00.toInt()
-        private const val SCROLL_TRACK = 0x28000000
-        private const val PANEL_W = 420
-        private const val PANEL_H = 236
-        private const val ROW_H = 18
-        private const val PANEL_INSET = 12
-        private const val CONTROL_H = 20
-        private const val NAME_Y = 32
-        private const val COORDINATES_Y = 58
-        private const val MARKS_Y = 108
-        private const val MARKS_H = 94
-        private const val INPUT_INSET_X = 4
-        private const val INPUT_INSET_Y = 2
-        private const val TELEPORT_ACTION_WIDTH = 24
-        private const val QUICK_ACTION_WIDTH = 50
-        private const val DEFENSIVE_ACTION_WIDTH = 50
-        private const val REMOVE_ACTION_WIDTH = 18
-        private const val SCROLLBAR_WIDTH = 5
-        private const val SCROLLBAR_GAP = 2
+        private const val MUTED = 0xC4FFFFFF.toInt()
+        private const val DISABLED = 0x66FFFFFF
+        private const val ERROR = 0xFFFFB278.toInt()
 
-        private fun renderFocusBrackets(graphics: GuiGraphicsExtractor, frame: Rect) {
-            val left = frame.x + 1
-            val right = frame.x + frame.width - 1
-            val top = frame.y + 2
-            val bottom = frame.y + frame.height - 2
-            graphics.fill(left, top, left + 2, bottom, ACTIVE)
-            graphics.fill(left + 2, top, left + 6, top + 1, ACTIVE)
-            graphics.fill(left + 2, bottom - 1, left + 6, bottom, ACTIVE)
-            graphics.fill(right - 2, top, right, bottom, ACTIVE)
-            graphics.fill(right - 6, top, right - 2, top + 1, ACTIVE)
-            graphics.fill(right - 6, bottom - 1, right - 2, bottom, ACTIVE)
+        private fun label(key: String, vararg args: Any): Component =
+            Component.translatable("screen.academy.location_teleport.$key", *args)
+
+        private fun displayName(mark: Mark, index: Int): Component =
+            if (mark.name().isBlank()) label("unnamed", index + 1) else Component.literal(mark.name())
+
+        private fun contains(rect: LocationTeleportRect, mouseX: Int, mouseY: Int): Boolean =
+            rect.contains(mouseX.toDouble(), mouseY.toDouble())
+
+        private fun hit(rect: LocationTeleportRect, e: MouseButtonEvent): Boolean = rect.contains(e.x(), e.y())
+
+        private fun fill(graphics: GuiGraphicsExtractor, rect: LocationTeleportRect, color: Int) {
+            graphics.fill(rect.x, rect.y, rect.right, rect.bottom, color)
         }
 
-        private fun renderSelectionMarker(
-            graphics: GuiGraphicsExtractor,
-            x: Int,
-            y: Int,
-            quickSelected: Boolean,
-            defensiveSelected: Boolean
-        ) {
-            if (!quickSelected && !defensiveSelected) return
-            if (quickSelected) {
-                graphics.fill(x, y + 2, x + 2, y + ROW_H - 3, ACTIVE)
-            }
-            if (defensiveSelected) {
-                val markerX = if (quickSelected) x + 2 else x
-                graphics.fill(markerX, y + 2, markerX + 4, y + 3, ACTIVE)
-                graphics.fill(markerX, y + ROW_H - 4, markerX + 4, y + ROW_H - 3, ACTIVE)
-            }
+        private fun surface(graphics: GuiGraphicsExtractor, rect: LocationTeleportRect, color: Int, edge: Int) {
+            fill(graphics, rect, color)
+            border(graphics, rect.x, rect.y, rect.width, rect.height, edge)
         }
+    }
+}
 
-        private fun fillSection(graphics: GuiGraphicsExtractor, bounds: Rect) {
-            graphics.fill(
-                bounds.x,
-                bounds.y,
-                bounds.x + bounds.width,
-                bounds.y + bounds.height,
-                SECTION
-            )
-            border(graphics, bounds.x, bounds.y, bounds.width, bounds.height, BORDER_DIM)
+internal fun parseLocationTeleportCoordinates(values: List<String>): List<Int?> = values.map { it.trim().toIntOrNull() }
+
+internal class LocationTeleportBook {
+    private class Snapshot(val marks: List<Mark>, val quickIndex: Int, val defensiveIndex: Int)
+    private data class Removal(val snapshot: Snapshot, val index: Int)
+    private data class PendingRemoval(val mark: Mark, val oldOccurrences: Int)
+
+    private var snapshot: Snapshot? = null
+    private var confirmation: Removal? = null
+    private var pendingRemoval: PendingRemoval? = null
+
+    val marks: List<Mark> get() = snapshot?.marks.orEmpty()
+    val quickIndex: Int get() = snapshot?.quickIndex ?: -1
+    val defensiveIndex: Int get() = snapshot?.defensiveIndex ?: -1
+    val hasSnapshot: Boolean get() = snapshot != null
+    val awaitingRemoval: Boolean get() = pendingRemoval != null
+    val canUseIndices: Boolean get() = hasSnapshot && !awaitingRemoval
+    val confirmingIndex: Int? get() = confirmation?.index
+    var selectedIndex: Int? = null
+        private set
+
+    fun setMarks(marks: List<Mark>, quickIndex: Int, defensiveIndex: Int) {
+        val previousMarks = this.marks
+        val previousIndex = selectedIndex
+        cancelRemoval()
+        // A refresh, save, or flag sync may already be in flight. A sync still showing all
+        // occurrences of the deleted mark does not make the old server indices safe again.
+        pendingRemoval?.let { pending ->
+            if (marks.count { it == pending.mark } < pending.oldOccurrences) pendingRemoval = null
         }
-
-        private fun buttonSurface(
-            graphics: GuiGraphicsExtractor,
-            x: Int,
-            y: Int,
-            width: Int,
-            height: Int,
-            selected: Boolean,
-            hovered: Boolean,
-            selectionForm: SelectionForm
-        ) {
-            graphics.fill(
-                x, y, x + width, y + height,
-                if (selected) ROW_SELECTED else if (hovered) ROW_HOVER else CONTROL
-            )
-            border(
-                graphics, x, y, width, height,
-                if (selected) ACTIVE else if (hovered) BORDER else BORDER_DIM
-            )
-            if (selected && selectionForm == SelectionForm.RAIL) {
-                graphics.fill(x + 1, y + 2, x + 3, y + height - 2, ACTIVE)
-            } else if (selected && selectionForm == SelectionForm.BRACKETS) {
-                graphics.fill(x + 1, y + 2, x + 6, y + 3, ACTIVE)
-                graphics.fill(x + 1, y + height - 3, x + 6, y + height - 2, ACTIVE)
+        snapshot = Snapshot(marks.toList(), quickIndex, defensiveIndex)
+        selectedIndex = when {
+            !canUseIndices || previousIndex == null -> null
+            previousMarks == marks -> previousIndex
+            else -> {
+                val previousMark = previousMarks[previousIndex]
+                if (previousMarks.count { it == previousMark } == 1 && marks.count { it == previousMark } == 1) {
+                    marks.indexOf(previousMark)
+                } else null
             }
         }
+    }
 
+    fun select(index: Int) {
+        cancelRemoval()
+        if (canUseIndices && index in marks.indices) selectedIndex = index
+    }
+
+    fun beginRemoval(index: Int) {
+        val current = snapshot ?: return
+        if (canUseIndices && selectedIndex == index) confirmation = Removal(current, index)
+    }
+
+    fun cancelRemoval() {
+        confirmation = null
+    }
+
+    fun confirmRemoval(): Int? {
+        val removal = confirmation ?: return null
+        cancelRemoval()
+        if (!canUseIndices || removal.snapshot !== snapshot || removal.index != selectedIndex) return null
+        val mark = removal.snapshot.marks[removal.index]
+        pendingRemoval = PendingRemoval(mark, removal.snapshot.marks.count { it == mark })
+        selectedIndex = null
+        return removal.index
+    }
+
+    fun flagTarget(defensive: Boolean): Int? {
+        if (!canUseIndices) return null
+        val index = selectedIndex ?: return null
+        return if (index == (if (defensive) defensiveIndex else quickIndex)) -1 else index
     }
 }

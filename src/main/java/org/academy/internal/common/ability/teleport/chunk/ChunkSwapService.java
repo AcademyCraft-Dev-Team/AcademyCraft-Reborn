@@ -2,6 +2,7 @@ package org.academy.internal.common.ability.teleport.chunk;
 
 import org.academy.internal.common.ability.teleport.map.ChunkMapViewService;
 import org.academy.internal.common.ability.teleport.map.MapTileBuilder;
+import org.academy.internal.common.ability.teleport.targeting.TeleportEntityLookup;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSafety;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.ability.teleport.targeting.TeleportStructures;
@@ -13,21 +14,31 @@ import org.academy.internal.common.structure.teleport.StructureTeleportMath;
 import org.academy.internal.common.structure.upgrade.control.TranslationSweep;
 
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.network.protocol.game.ClientboundSetChunkCacheCenterPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.server.ability.spatial.SpatialTransferProtection;
+import org.academy.api.server.entity.EntityVitalTransfers;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.teleport.skills.lv5.ChunkLeap;
+import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
 import java.util.ArrayDeque;
@@ -40,6 +51,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Validates and commits 区块跃迁 operations: chunk-region swaps, entity teleports, player point-and-go,
@@ -437,39 +449,170 @@ public final class ChunkSwapService {
         var server = player.level().getServer();
         if (server == null) return;
 
+        if (packet.structure() == null) {
+            onOrdinaryEntityTeleport(player, skill, server, packet);
+            return;
+        }
+        var op = packet.opId();
         var id = Identifier.tryParse(packet.dimensionId());
         var level = id == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
         if (level == null) {
-            MisakaNetworkServer.send(player, new ChunkLeapPackets.TeleportResultPacket(
-                    false, "chunk_leap.reason.dimension_missing"));
+            sendEntityResult(player, op, "chunk_leap.reason.dimension_missing");
             return;
         }
-        if (packet.structure() != null) {
-            if (level != player.level() || !packet.structure().reference().dimension().equals(level.dimension().identifier())) {
-                MisakaNetworkServer.send(player, new ChunkLeapPackets.TeleportResultPacket(false, "chunk_leap.reason.structure_dimension"));
-                return;
-            }
-            if (!ChunkMapViewService.advertisedStructure(player, packet.structure())) {
-                MisakaNetworkServer.send(player, new ChunkLeapPackets.TeleportResultPacket(false, "chunk_leap.reason.structure_stale"));
-                return;
-            }
+        if (level != player.level() || !packet.structure().reference().dimension().equals(level.dimension().identifier())) {
+            sendEntityResult(player, op, "chunk_leap.reason.structure_dimension");
+            return;
         }
-        var target = new net.minecraft.core.BlockPos(packet.targetX(), packet.targetY(), packet.targetZ());
+        if (!ChunkMapViewService.advertisedStructure(player, packet.structure())) {
+            sendEntityResult(player, op, "chunk_leap.reason.structure_stale");
+            return;
+        }
+        var target = new BlockPos(packet.targetX(), packet.targetY(), packet.targetZ());
         var region = ChunkLeapRegion.ofChunks(level.dimension(), target.getX() >> 4, target.getZ() >> 4, 1, 1);
         var structureRotation = packet.alignDirection() ? TeleportStructures.facing(player.getYRot(), player.getXRot()) : null;
-        runAfterPreload(player, ChunkTicketLeaseManager.acquireAndLoad(level,
-                ChunkTicketLeaseManager.preloadOwner(player.getUUID()), region),
-                () -> commitEntityTeleport(player, skill, packet, level, target, structureRotation),
-                () -> reportPreloadFailure(player));
-    }
-
-    private static void commitEntityTeleport(ServerPlayer player, ChunkLeap skill,
-                                             ChunkLeapPackets.EntityTeleportPacket packet,
-                                             ServerLevel level, net.minecraft.core.BlockPos target, StructurePose structureRotation) {
-        if (player.isRemoved() || player.hasDisconnected()) {
-            releasePreloadLeases(player);
+        var requester = player.getUUID();
+        var owner = ChunkTicketLeaseManager.preloadOwner(requester) + ":structure:" + UUID.randomUUID();
+        if (ENTITY_PRELOADS.putIfAbsent(requester, owner) != null) {
+            sendEntityResult(player, op, "chunk_leap.validate.preparing");
             return;
         }
+        try {
+            runAfterPreload(player, ChunkTicketLeaseManager.acquireAndLoad(level, owner, region)
+                    .orTimeout(25, TimeUnit.SECONDS), () -> {
+                if (!owner.equals(ENTITY_PRELOADS.get(requester))) return;
+                try {
+                    commitStructureTeleport(player, packet, level, target, structureRotation);
+                } catch (RuntimeException failure) {
+                    AcademyCraft.LOGGER.error("Chunk leap structure operation {} failed", op, failure);
+                    sendEntityResult(player, op, "chunk_leap.reason.structure_unsafe");
+                } finally {
+                    releaseEntityPreload(requester, owner);
+                }
+            }, () -> {
+                if (releaseEntityPreload(requester, owner)) sendEntityResult(player, op, "chunk_leap.reason.load_failed");
+            });
+        } catch (RuntimeException failure) {
+            releaseEntityPreload(requester, owner);
+            AcademyCraft.LOGGER.error("Chunk leap structure preload {} failed", op, failure);
+            sendEntityResult(player, op, "chunk_leap.reason.load_failed");
+        }
+    }
+
+    private static final Map<UUID, String> ENTITY_PRELOADS = new ConcurrentHashMap<>();
+
+    private static void onOrdinaryEntityTeleport(ServerPlayer player, ChunkLeap skill, MinecraftServer server,
+                                                 ChunkLeapPackets.EntityTeleportPacket packet) {
+        var op = packet.opId();
+        var uuid = packet.entityUuid();
+        var sourceName = packet.sourceDimensionId();
+        if (op == null || uuid == null || sourceName == null) {
+            sendEntityResult(player, op, "chunk_leap.reason.entity_missing");
+            return;
+        }
+        var sourceId = Identifier.tryParse(sourceName);
+        var targetId = Identifier.tryParse(packet.dimensionId());
+        var source = sourceId == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, sourceId));
+        var target = targetId == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, targetId));
+        if (source == null || target == null) {
+            sendEntityResult(player, op, "chunk_leap.reason.dimension_missing");
+            return;
+        }
+        var column = new BlockPos(packet.targetX(), target.getMinY(), packet.targetZ());
+        var subject = source.getEntity(uuid);
+        var reason = entityAdmission(player, skill, source, target, sourceName, uuid, subject, column);
+        if (reason != null) {
+            sendEntityResult(player, op, reason);
+            return;
+        }
+        var requester = player.getUUID();
+        var owner = ChunkTicketLeaseManager.preloadOwner(requester) + ":entity:" + op;
+        if (ENTITY_PRELOADS.putIfAbsent(requester, owner) != null) {
+            sendEntityResult(player, op, "chunk_leap.validate.preparing");
+            return;
+        }
+        var region = ChunkLeapRegion.ofChunks(target.dimension(), (column.getX() >> 4) - 1, (column.getZ() >> 4) - 1, 3, 3);
+        try {
+            runAfterPreload(player, ChunkTicketLeaseManager.acquireAndLoad(target, owner, region)
+                    .orTimeout(25, TimeUnit.SECONDS), () -> {
+                if (!owner.equals(ENTITY_PRELOADS.get(requester))) return;
+                try {
+                    if (player.isRemoved() || player.hasDisconnected()) return;
+                    var denied = entityAdmission(player, skill, source, target, sourceName, uuid, subject, column);
+                    if (denied != null) {
+                        sendEntityResult(player, op, denied);
+                        return;
+                    }
+                    var safe = TeleportSafety.findSafe(subject, target, landingPosition(target, column));
+                    if (safe == null || EntityMotionGuard.shouldBlockTeleport(subject, safe)) {
+                        sendEntityResult(player, op, "chunk_leap.reason.blocked");
+                        return;
+                    }
+                    var charged = skill.executeEntityTeleport(player, () -> {
+                        var arrived = TeleportSync.teleportInstantlyAndResolve(subject, target, safe);
+                        if (arrived != null) arrived.resetFallDistance();
+                        sendEntityResult(player, op, arrived == null ? "chunk_leap.reason.blocked" : "");
+                    });
+                    if (!charged) sendEntityResult(player, op, "chunk_leap.reason.cost");
+                } catch (RuntimeException failure) {
+                    AcademyCraft.LOGGER.error("Chunk leap entity operation {} failed", op, failure);
+                    sendEntityResult(player, op, "chunk_leap.reason.blocked");
+                } finally {
+                    releaseEntityPreload(requester, owner);
+                }
+            }, () -> {
+                if (releaseEntityPreload(requester, owner)) sendEntityResult(player, op, "chunk_leap.reason.load_failed");
+            });
+        } catch (RuntimeException failure) {
+            releaseEntityPreload(requester, owner);
+            AcademyCraft.LOGGER.error("Chunk leap entity preload {} failed", op, failure);
+            sendEntityResult(player, op, "chunk_leap.reason.load_failed");
+        }
+    }
+
+    private static @Nullable String entityAdmission(ServerPlayer player, ChunkLeap skill, ServerLevel source,
+            ServerLevel target, String sourceName, UUID uuid, @Nullable Entity subject, BlockPos column) {
+        if (!skill.isEnabled(player)) return "chunk_leap.reason.cost";
+        if (subject == null || !subject.isAlive() || subject.isRemoved() || subject.level() != source
+                || source.getEntity(uuid) != subject || !ChunkMapViewService.wasEntityAdvertised(player, sourceName, uuid)) {
+            return "chunk_leap.reason.entity_missing";
+        }
+        if (!target.getWorldBorder().isWithinBounds(column)
+                || !net.minecraft.world.level.Level.isInSpawnableBounds(column)
+                || SpatialTransferProtection.isTeleportBlocked(player, subject)
+                || (subject.isPassenger() || subject.isVehicle())) {
+            return "chunk_leap.reason.blocked";
+        }
+        return null;
+    }
+
+    private static void sendEntityResult(ServerPlayer player, @Nullable UUID op, String reason) {
+        if (!player.isRemoved() && !player.hasDisconnected()) {
+            MisakaNetworkServer.send(player, new ChunkLeapPackets.TeleportResultPacket(op, reason.isEmpty(), reason));
+        }
+    }
+
+    private static boolean releaseEntityPreload(UUID requester, String owner) {
+        if (!ENTITY_PRELOADS.remove(requester, owner)) return false;
+        ChunkTicketLeaseManager.release(owner);
+        return true;
+    }
+
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void onEntityTeleportLogout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+        var uuid = event.getEntity().getUUID();
+        var owner = ENTITY_PRELOADS.get(uuid);
+        if (owner != null) releaseEntityPreload(uuid, owner);
+    }
+
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void onEntityTeleportStop(ServerStoppingEvent event) {
+        ENTITY_PRELOADS.forEach(ChunkSwapService::releaseEntityPreload);
+    }
+
+    private static void commitStructureTeleport(ServerPlayer player, ChunkLeapPackets.EntityTeleportPacket packet,
+                                                ServerLevel level, BlockPos target, StructurePose structureRotation) {
+        if (player.isRemoved() || player.hasDisconnected()) return;
         if (packet.structure() != null) {
             var advertised = ChunkMapViewService.advertisedStructure(player, packet.structure());
             var access = StructureBackendRouter.orientationAccess(player.level(), packet.structure().reference()).orElse(null);
@@ -482,39 +625,9 @@ public final class ChunkSwapService {
                 var landing = landingPosition(level, target);
                 ok = teleportStructure(player, packet.structure(), landing.add(0, -minimum + .01, 0), structureRotation);
             }
-            MisakaNetworkServer.send(player, new ChunkLeapPackets.TeleportResultPacket(ok, ok ? "" :
-                    advertised ? "chunk_leap.reason.structure_unsafe" : "chunk_leap.reason.structure_stale"));
-            releasePreloadLeases(player);
-            return;
+            sendEntityResult(player, packet.opId(), ok ? "" :
+                    advertised ? "chunk_leap.reason.structure_unsafe" : "chunk_leap.reason.structure_stale");
         }
-        var entity = level.getEntity(packet.entityId());
-        if (entity == null || entity.isRemoved()) {
-            MisakaNetworkServer.send(player, new ChunkLeapPackets.TeleportResultPacket(
-                    false, "chunk_leap.reason.entity_missing"));
-            releasePreloadLeases(player);
-            return;
-        }
-        // The client sends only the clicked column, so resolve the real surface here. Using the raw packet Y
-        // (always 0) dropped the entity at the world floor and let the safety search walk it up into whatever
-        // block it found first — which looked like arriving at a chunk corner.
-        var destination = landingPosition(level, target);
-        var safe = TeleportSafety.findSafe(entity, level, destination);
-        var finalDestination = safe != null ? safe : destination;
-
-        var charged = skill.executeEntityTeleport(player, () -> {
-            // A ridden entity must move as one unit, so relocate its root vehicle instead.
-            var root = entity.getVehicle() != null ? entity.getRootVehicle() : entity;
-            var moved = root.position().add(finalDestination.subtract(entity.position()));
-            var ok = TeleportSync.teleportInstantly(root, level, moved);
-            entity.resetFallDistance();
-            MisakaNetworkServer.send(player, new ChunkLeapPackets.TeleportResultPacket(
-                    ok, ok ? "" : "chunk_leap.reason.blocked"));
-        });
-        if (!charged) {
-            MisakaNetworkServer.send(player, new ChunkLeapPackets.TeleportResultPacket(
-                    false, "chunk_leap.reason.cost"));
-        }
-        releasePreloadLeases(player);
     }
 
     /** Same skill CP/resource gate as map entity teleport, for server-owned structure selections. */

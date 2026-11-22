@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import org.academy.internal.client.ability.teleport.ChunkMapTexture;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapPackets;
@@ -12,6 +13,7 @@ import org.academy.internal.common.ability.teleport.map.ChunkMapClientState;
 import org.academy.internal.common.ability.teleport.map.MapTileBuilder;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * Draws the 区块跃迁 map: the chunk raster, the chunk grid, selection rectangles and entity markers.
@@ -26,10 +28,10 @@ public final class ChunkMapRenderer {
     private static final int PLACEHOLDER = 0xFF0E0E12;
     private static final int GRID_MINOR = 0x14FFFFFF;
     private static final int GRID_MAJOR = 0x28FFFFFF;
-    private static final int SOURCE_FILL = 0x557B3FA1;
-    private static final int SOURCE_BORDER = 0xFFC77DFF;
-    private static final int TARGET_FILL = 0x5579C58D;
-    private static final int TARGET_BORDER = 0xFF9BE3AE;
+    private static final int SOURCE_FILL = 0x22FFFFFF;
+    private static final int SOURCE_BORDER = 0xFFF4F4F4;
+    private static final int TARGET_FILL = 0x36D1BBF4;
+    private static final int TARGET_BORDER = 0xFFD1BBF4;
     private static final int DANGER_BORDER = 0xFFE16F68;
     private static final int MAJOR_EVERY = 8;
     private static final int MIN_CHUNK_SIZE = 2;
@@ -166,37 +168,51 @@ public final class ChunkMapRenderer {
      * disconnected (ctrl-clicked) and must show exactly which chunks it contains.
      */
     public void renderSelection(GuiGraphicsExtractor graphics, Geometry g,
-                                java.util.Set<net.minecraft.world.level.ChunkPos> sourceChunks,
-                                java.util.Set<net.minecraft.world.level.ChunkPos> targetChunks,
-                                boolean clamped) {
+                                Set<ChunkPos> sourceChunks, Set<ChunkPos> targetChunks, boolean clamped) {
         graphics.enableScissor(g.left(), g.top(), g.right(), g.bottom());
-        var sourceBorder = clamped ? DANGER_BORDER : SOURCE_BORDER;
-        for (var chunk : sourceChunks) {
-            renderChunkCell(graphics, g, chunk, SOURCE_FILL, sourceBorder);
-        }
-        for (var chunk : targetChunks) {
-            renderChunkCell(graphics, g, chunk, TARGET_FILL, TARGET_BORDER);
-        }
+        renderContour(graphics, g, sourceChunks, SOURCE_FILL, clamped ? DANGER_BORDER : SOURCE_BORDER, false);
+        renderContour(graphics, g, targetChunks, TARGET_FILL, TARGET_BORDER, true);
         graphics.disableScissor();
     }
 
-    /** Fills one chunk cell and outlines it, clipped to the viewport. */
-    private void renderChunkCell(GuiGraphicsExtractor graphics, Geometry g,
-                                 net.minecraft.world.level.ChunkPos chunk, int fill, int borderColor) {
-        var x0 = (int) Math.round(g.screenX(chunk.x()));
-        var z0 = (int) Math.round(g.screenZ(chunk.z()));
-        var x1 = (int) Math.round(g.screenX(chunk.x() + 1));
-        var z1 = (int) Math.round(g.screenZ(chunk.z() + 1));
-        var left = Math.max(g.left(), x0);
-        var top = Math.max(g.top(), z0);
-        var right = Math.min(g.right(), x1);
-        var bottom = Math.min(g.bottom(), z1);
-        if (right <= left || bottom <= top) return;
-        graphics.fill(left, top, right, bottom, fill);
-        graphics.fill(left, top, right, top + 1, borderColor);
-        graphics.fill(left, bottom - 1, right, bottom, borderColor);
-        graphics.fill(left, top, left + 1, bottom, borderColor);
-        graphics.fill(right - 1, top, right, bottom, borderColor);
+    public void renderTargetPreview(GuiGraphicsExtractor graphics, Geometry g, List<ChunkPos> chunks) {
+        graphics.enableScissor(g.left(), g.top(), g.right(), g.bottom());
+        renderContour(graphics, g, Set.copyOf(chunks), 0x16D1BBF4, 0xBFD1BBF4, true);
+        graphics.disableScissor();
+    }
+
+    private static void renderContour(GuiGraphicsExtractor graphics, Geometry g, Set<ChunkPos> chunks,
+                                      int fill, int stroke, boolean dashed) {
+        for (var chunk : chunks) {
+            var cx = chunk.x();
+            var cz = chunk.z();
+            var x0 = (int) Math.round(g.screenX(cx));
+            var y0 = (int) Math.round(g.screenZ(cz));
+            var x1 = (int) Math.round(g.screenX(cx + 1));
+            var y1 = (int) Math.round(g.screenZ(cz + 1));
+            if (x1 <= x0 || y1 <= y0 || x1 <= g.left() || x0 >= g.right() || y1 <= g.top() || y0 >= g.bottom()) continue;
+            graphics.fill(x0, y0, x1, y1, fill);
+            if (!chunks.contains(new ChunkPos(cx, cz - 1))) edge(graphics, x0, x1, y0, stroke, false, dashed);
+            if (!chunks.contains(new ChunkPos(cx, cz + 1))) edge(graphics, x0, x1, y1 - 1, stroke, false, dashed);
+            if (!chunks.contains(new ChunkPos(cx - 1, cz))) edge(graphics, y0, y1, x0, stroke, true, dashed);
+            if (!chunks.contains(new ChunkPos(cx + 1, cz))) edge(graphics, y0, y1, x1 - 1, stroke, true, dashed);
+        }
+    }
+
+    private static void edge(GuiGraphicsExtractor graphics, int start, int end, int fixed, int color,
+                             boolean vertical, boolean dashed) {
+        if (!dashed) {
+            if (vertical) graphics.fill(fixed, start, fixed + 1, end, color);
+            else graphics.fill(start, fixed, end, fixed + 1, color);
+            return;
+        }
+        for (var dash = Math.floorDiv(start, 6) * 6; dash < end; dash += 6) {
+            var from = Math.max(start, dash);
+            var to = Math.min(end, dash + 4);
+            if (from >= to) continue;
+            if (vertical) graphics.fill(fixed, from, fixed + 1, to, color);
+            else graphics.fill(from, fixed, to, fixed + 1, color);
+        }
     }
     /**
      * Draws one marker per entity: player skin faces, type-cached living-entity previews, then category squares.

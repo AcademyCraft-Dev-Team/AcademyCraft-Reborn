@@ -535,6 +535,11 @@ public final class AbilityProgramEditorClient {
         }
 
         @Override
+        public boolean usesPrecisionChrome() {
+            return true;
+        }
+
+        @Override
         public boolean showStarter() {
             // Wait for the current world's preference to avoid a prompt flashing on join.
             return Boolean.FALSE.equals(starterDismissed);

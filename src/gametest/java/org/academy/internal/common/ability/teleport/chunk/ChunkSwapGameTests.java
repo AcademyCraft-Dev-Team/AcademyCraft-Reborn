@@ -1,8 +1,5 @@
 package org.academy.internal.common.ability.teleport.chunk;
 
-import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
-
-
 import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.MapCodec;
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -21,9 +18,13 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.TicketStorage;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -34,9 +35,19 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.data.AbilityData;
+import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.internal.common.ability.AbilityCategories;
+import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.program.CapturedProgramPlayer;
+import org.academy.internal.common.ability.teleport.map.ChunkMapViewService;
+import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
+import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -82,6 +93,11 @@ public final class ChunkSwapGameTests {
         event.registerTest(AcademyCraft.academy("chunk_leap_end_player_preload"),
                 new SwapTest(new TestData<>(environment, Identifier.withDefaultNamespace("empty"),
                         12000, 0, true, Rotation.NONE, false, 1, 1, false, 16), SwapScenario.END_PLAYER_PRELOAD));
+        event.registerTest(AcademyCraft.academy("chunk_leap_entity_map_request"),
+                new SwapTest(new TestData<>(environment, Identifier.withDefaultNamespace("empty"),
+                        2000, 0, true, Rotation.NONE, false, 1, 1, false, 16), SwapScenario.ENTITY_MAP_REQUEST));
+        event.registerTest(AcademyCraft.academy("chunk_leap_swap_map_request"),
+                new SwapTest(data(environment), SwapScenario.SWAP_MAP_REQUEST));
     }
 
     private static TestData<Holder<TestEnvironmentDefinition<?>>> data(
@@ -107,7 +123,9 @@ public final class ChunkSwapGameTests {
          * light storage without a DataLayer and killed a light worker.
          */
         CROSS_DIMENSION_LIGHT,
-        END_PLAYER_PRELOAD
+        END_PLAYER_PRELOAD,
+        ENTITY_MAP_REQUEST,
+        SWAP_MAP_REQUEST
     }
 
     private static final class SwapTest extends GameTestInstance {
@@ -126,6 +144,14 @@ public final class ChunkSwapGameTests {
         @Override
         public void run(GameTestHelper helper) {
             var level = helper.getLevel();
+            if (scenario == SwapScenario.SWAP_MAP_REQUEST) {
+                swapMapRequest(helper, level);
+                return;
+            }
+            if (scenario == SwapScenario.ENTITY_MAP_REQUEST) {
+                entityMapRequest(helper, level);
+                return;
+            }
             if (scenario == SwapScenario.END_PLAYER_PRELOAD) {
                 endPlayerPreload(helper, level);
                 return;
@@ -166,6 +192,190 @@ public final class ChunkSwapGameTests {
             });
         }
 
+        private void swapMapRequest(GameTestHelper helper, ServerLevel level) {
+            var start = helper.absolutePos(new BlockPos(2, 4, 2));
+            var from = new ChunkPos(start.getX() >> 4, start.getZ() >> 4);
+            var to = new ChunkPos(from.x() + 24, from.z());
+            var selection = ChunkLeapSelection.rectangle(level.dimension(), from, new ChunkPos(from.x() + 2, from.z() + 1));
+            var target = selection.anchoredAt(level.dimension(), to);
+            var sourceBlock = new BlockPos(from.getMinBlockX() + 8, level.getMaxY() - 10, from.getMinBlockZ() + 8);
+            var targetBlock = sourceBlock.offset(24 * 16, 0, 0);
+            var mock = CapturedProgramPlayer.create(level, UUID.randomUUID(), "leap-swap", Vec3.atBottomCenterOf(start));
+            var player = mock.player();
+            var op = UUID.randomUUID();
+            var result = new ChunkLeapPackets.SwapResultPacket[1];
+            Runnable cleanup = () -> {
+                ChunkMapViewService.releasePlayer(player);
+                mock.close();
+            };
+            helper.runAtTickTime(390, cleanup);
+            try {
+                enableChunkLeap(helper, player);
+                level.setBlock(sourceBlock, Blocks.GOLD_BLOCK.defaultBlockState(), 3);
+                ChunkMapViewService.onViewRequest(player, new ChunkLeapPackets.ViewRequestPacket(target.bounds(), 1, 5));
+                ChunkSwapService.onSwapRequest(player, new ChunkLeapPackets.SwapRequestPacket(
+                        op, selection, level.dimension(), to.x(), to.z(), false));
+                helper.startSequence().thenWaitUntil(() -> {
+                    for (var message : mock.drain(Set.of(ChunkLeapPackets.SwapResultPacket.class))) {
+                        var reply = (ChunkLeapPackets.SwapResultPacket) message.packet();
+                        if (op.equals(reply.opId())) result[0] = reply;
+                    }
+                    helper.assertTrue(result[0] != null, "The three-by-two chunk swap must reply");
+                }).thenExecute(() -> {
+                    try {
+                        helper.assertTrue(result[0].success(), "The swap must succeed: " + result[0].reasonKey());
+                        helper.assertTrue(level.getBlockState(sourceBlock).isAir()
+                                        && level.getBlockState(targetBlock).is(Blocks.GOLD_BLOCK),
+                                "The request must exchange real blocks across the selected chunk pair");
+                    } finally {
+                        cleanup.run();
+                    }
+                }).thenWaitUntil(() -> {
+                    var tickets = level.getDataStorage().computeIfAbsent(TicketStorage.TYPE);
+                    for (var chunks : List.of(selection.chunks(), target.chunks())) {
+                        for (var chunk : chunks) {
+                            helper.assertTrue(tickets.getTickets(chunk.pack()).stream()
+                                            .noneMatch(ticket -> ticket.getType() == ChunkLeapTickets.MAP_VIEW.get()),
+                                    "The swap preload and closed map must release tickets at " + chunk);
+                        }
+                    }
+                }).thenSucceed();
+            } catch (RuntimeException | Error failure) {
+                cleanup.run();
+                throw failure;
+            }
+        }
+
+        private void enableChunkLeap(GameTestHelper helper, ServerPlayer player) {
+            var system = AbilitySystemServer.getSystem(player);
+            var skill = Skills.CHUNK_LEAP.get();
+            system.setPlayerAbilityCategory(player.getUUID(), AbilityCategories.TELEPORT.get());
+            system.setPlayerLevel(player.getUUID(), 5);
+            system.setPlayerBaseMaxCP(player.getUUID(), 100_000);
+            system.setPlayerAvailableCP(player.getUUID(), 100_000);
+            system.setPlayerStatus(player.getUUID(), AbilityData.Status.NORMAL);
+            system.addPlayerSkill(player, skill.getKeyString());
+            if (!skill.isEnabled(player)) system.toggleSkill(player.getUUID(), skill.getKeyString());
+            helper.assertTrue(skill.isEnabled(player), "The fixture must enable Chunk Leap");
+        }
+
+        private void entityMapRequest(GameTestHelper helper, ServerLevel source) {
+            var target = source.getServer().getLevel(Level.END);
+            if (target == null) throw new IllegalStateException("The End must exist for map teleport tests");
+            var position = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(1, 4, 1)));
+            var sourceRegion = ChunkLeapRegion.ofChunks(source.dimension(), (int) Math.floor(position.x) >> 4,
+                    (int) Math.floor(position.z) >> 4, 1, 1);
+            var targetRegion = ChunkLeapRegion.ofChunks(target.dimension(), -1, 3, 1, 1);
+            var sourceId = source.dimension().identifier().toString();
+            var targetId = target.dimension().identifier().toString();
+            var targetX = -4;
+            var targetZ = 54;
+            var mock = CapturedProgramPlayer.create(source, UUID.randomUUID(), "leap-map", position);
+            var player = mock.player();
+            var cow = java.util.Objects.requireNonNull(EntityTypes.COW.create(source, EntitySpawnReason.COMMAND));
+            var uuid = cow.getUUID();
+            var noProof = UUID.randomUUID();
+            var protectedOp = UUID.randomUUID();
+            var crossDimension = UUID.randomUUID();
+            var sameDimension = UUID.randomUUID();
+            var expired = UUID.randomUUID();
+            var results = new HashMap<UUID, ChunkLeapPackets.TeleportResultPacket>();
+            Runnable capture = () -> {
+                for (var message : mock.drain(Set.of(ChunkLeapPackets.TeleportResultPacket.class))) {
+                    var result = (ChunkLeapPackets.TeleportResultPacket) message.packet();
+                    results.put(result.opId(), result);
+                }
+            };
+            Runnable cleanup = () -> {
+                EntityMotionGuard.release(cow, "chunk_leap_test");
+                if (!cow.isRemoved()) cow.discard();
+                var arrived = target.getEntity(uuid);
+                if (arrived != null) arrived.discard();
+                target.setChunkForced(-1, 3, false);
+                mock.close();
+            };
+            helper.runAtTickTime(1990, cleanup);
+            try {
+                enableChunkLeap(helper, player);
+                cow.setPos(position.x, position.y + 2, position.z);
+                cow.setNoGravity(true);
+                cow.setNoAi(true);
+                helper.assertTrue(source.addFreshEntity(cow), "The cow must spawn at the source");
+                ChunkSwapService.onEntityTeleport(player, ChunkLeapPackets.EntityTeleportPacket.forEntity(
+                        noProof, uuid, sourceId, targetId, targetX, targetZ));
+                ChunkMapViewService.onViewRequest(player, new ChunkLeapPackets.ViewRequestPacket(sourceRegion, 1, 5));
+                helper.startSequence()
+                        .thenWaitUntil(() -> helper.assertTrue(ChunkMapViewService.wasEntityAdvertised(player, sourceId, uuid),
+                                "The real map must advertise the cow"))
+                        .thenExecute(() -> {
+                            EntityMotionGuard.imprison(cow, "chunk_leap_test", 40);
+                            ChunkSwapService.onEntityTeleport(player, ChunkLeapPackets.EntityTeleportPacket.forEntity(
+                                    protectedOp, uuid, sourceId, targetId, targetX, targetZ));
+                            EntityMotionGuard.release(cow, "chunk_leap_test");
+                            ChunkMapViewService.onViewRequest(player, new ChunkLeapPackets.ViewRequestPacket(targetRegion, 2, 5));
+                            ChunkSwapService.onEntityTeleport(player, ChunkLeapPackets.EntityTeleportPacket.forEntity(
+                                    crossDimension, uuid, sourceId, targetId, targetX, targetZ));
+                        })
+                        .thenWaitUntil(() -> {
+                            capture.run();
+                            helper.assertTrue(results.containsKey(crossDimension), "The cross-dimension request must finish");
+                        })
+                        .thenExecute(() -> {
+                            assertEntityResult(helper, results.get(noProof), "chunk_leap.reason.entity_missing");
+                            assertEntityResult(helper, results.get(protectedOp), "chunk_leap.reason.blocked");
+                            assertEntityResult(helper, results.get(crossDimension), "");
+                            var arrived = target.getEntity(uuid);
+                            helper.assertTrue(arrived != null && arrived != cow && source.getEntity(uuid) == null,
+                                    "Only the destination instance should retain the entity UUID");
+                            helper.assertTrue(arrived.blockPosition().getX() == targetX && arrived.blockPosition().getZ() == targetZ,
+                                    "The cow must land at the requested destination column");
+                            target.setChunkForced(-1, 3, true);
+                        })
+                        .thenWaitUntil(() -> helper.assertTrue(ChunkMapViewService.wasEntityAdvertised(player, targetId, uuid),
+                                "The destination map must advertise the arrived cow"))
+                        .thenExecute(() -> ChunkSwapService.onEntityTeleport(player, ChunkLeapPackets.EntityTeleportPacket.forEntity(
+                                sameDimension, uuid, targetId, targetId, targetX - 1, targetZ)))
+                        .thenWaitUntil(() -> {
+                            capture.run();
+                            helper.assertTrue(results.containsKey(sameDimension), "The same-dimension request must finish");
+                        })
+                        .thenExecute(() -> {
+                            assertEntityResult(helper, results.get(sameDimension), "");
+                            helper.assertTrue(target.getEntity(uuid).blockPosition().getX() == targetX - 1,
+                                    "Same-dimension travel must move the cow to the new column");
+                            ChunkMapViewService.onViewRelease(player, new ChunkLeapPackets.ViewReleasePacket(targetId));
+                        })
+                        .thenExecuteAfter(601, () -> {
+                            helper.assertTrue(!ChunkMapViewService.wasEntityAdvertised(player, targetId, uuid)
+                                            && target.getEntity(uuid) != null,
+                                    "The proof must expire even though the entity is still live");
+                            ChunkSwapService.onEntityTeleport(player, ChunkLeapPackets.EntityTeleportPacket.forEntity(
+                                    expired, uuid, targetId, targetId, targetX, targetZ));
+                        })
+                        .thenWaitUntil(() -> {
+                            capture.run();
+                            helper.assertTrue(results.containsKey(expired), "The expired request must receive a result");
+                        })
+                        .thenExecute(() -> {
+                            try {
+                                assertEntityResult(helper, results.get(expired), "chunk_leap.reason.entity_missing");
+                                helper.assertTrue(target.getEntity(uuid).blockPosition().getX() == targetX - 1,
+                                        "The expired request must not move the cow");
+                            } finally {
+                                cleanup.run();
+                            }
+                        }).thenSucceed();
+            } catch (RuntimeException | Error failure) {
+                cleanup.run();
+                throw failure;
+            }
+        }
+
+        private void assertEntityResult(GameTestHelper helper, ChunkLeapPackets.TeleportResultPacket result, String reason) {
+            helper.assertTrue(result != null && result.success() == reason.isEmpty() && reason.equals(result.reasonKey()),
+                    "Expected entity result '" + reason + "', got " + (result == null ? "no reply" : result.reasonKey()));
+        }
+
         private void endPlayerPreload(GameTestHelper helper, ServerLevel overworld) {
             var server = overworld.getServer();
             var end = server.getLevel(Level.END);
@@ -201,6 +411,7 @@ public final class ChunkSwapGameTests {
                             server.getPlayerList().placeNewPlayer(connection, player, cookie);
                             player.connection.markClientLoaded();
                             player.setNoGravity(true);
+                            verifyOrdinaryEntityArrival(helper, overworld, end, player.position());
                             helper.assertTrue(TeleportSync.teleportInstantly(player, end,
                                             new Vec3(-1.5, 80.0, -70.5), 0.0f, 0.0f),
                                     "preloaded player teleport to the End must succeed");
@@ -219,6 +430,32 @@ public final class ChunkSwapGameTests {
                             cleanup.run();
                         }
                     }).thenSucceed();
+        }
+
+        private void verifyOrdinaryEntityArrival(GameTestHelper helper, ServerLevel source, ServerLevel target, Vec3 origin) {
+            var cow = net.minecraft.world.entity.EntityTypes.COW.create(source, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+            if (cow == null) throw new IllegalStateException("Could not create the test entity");
+            cow.setPos(origin.x, origin.y + 3, origin.z);
+            cow.setNoGravity(true);
+            helper.assertTrue(source.addFreshEntity(cow), "The source must admit the cow");
+            var uuid = cow.getUUID();
+            try {
+                var desired = new Vec3(-1.5, 100, -70.5);
+                var safe = org.academy.internal.common.ability.teleport.targeting.TeleportSafety.findSafe(cow, target, desired);
+                helper.assertTrue(safe != null, "The preloaded End must offer a clear test position");
+                var arrived = TeleportSync.teleportInstantlyAndResolve(cow, target, safe);
+                helper.assertTrue(arrived != null && arrived != cow && arrived.level() == target
+                                && uuid.equals(arrived.getUUID()) && arrived.position().distanceToSqr(safe) < 1.0e-8,
+                        "An ordinary entity must arrive in the new level with its original UUID");
+                helper.assertTrue(source.getEntity(uuid) == null && target.getEntity(uuid) == arrived,
+                        "Cross-dimension travel must leave exactly one live instance");
+                var again = TeleportSync.teleportInstantlyAndResolve(arrived, target, safe.add(0, 2, 0));
+                helper.assertTrue(again == arrived, "Same-dimension travel must retain the admitted instance");
+            } finally {
+                var remaining = target.getEntity(uuid);
+                if (remaining != null) remaining.discard();
+                if (!cow.isRemoved()) cow.discard();
+            }
         }
 
         private void crossDimensionLight(GameTestHelper helper, ServerLevel overworld) {

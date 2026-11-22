@@ -5,8 +5,12 @@ import net.minecraft.world.effect.MobEffectCategory;
 import org.junit.jupiter.api.Test;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
+import java.util.stream.IntStream;
 
+import static org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionFilterScreenKt.assignReflectionFilterEffect;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ReflectionFilterTest {
@@ -60,6 +64,37 @@ class ReflectionFilterTest {
 
         assertTrue(accept(data, "minecraft:speed", MobEffectCategory.BENEFICIAL));
         assertFalse(accept(data, "minecraft:poison", MobEffectCategory.HARMFUL));
+    }
+
+    @Test
+    void fullDestinationLeavesBothExceptionListsUntouched() {
+        var full = IntStream.range(0, ReflectionFilter.MAX_EFFECT_LIST_SIZE)
+                .mapToObj(i -> "test:effect_" + i).toList();
+        var source = List.of("minecraft:poison", "minecraft:speed");
+        var target = new ArrayList<>(full);
+        var other = new ArrayList<>(source);
+
+        assertFalse(assignReflectionFilterEffect(target, other, "minecraft:speed"));
+        assertEquals(full, target);
+        assertEquals(source, other);
+    }
+
+    @Test
+    void transfersIntoLastFreeSlotAndThenTreatsRepeatsAsNoOps() {
+        var target = new ArrayList<>(IntStream.range(0, ReflectionFilter.MAX_EFFECT_LIST_SIZE - 1)
+                .mapToObj(i -> "test:effect_" + i).toList());
+        var other = new ArrayList<>(List.of("minecraft:poison", "minecraft:speed"));
+
+        assertTrue(assignReflectionFilterEffect(target, other, "minecraft:speed"));
+        assertEquals(ReflectionFilter.MAX_EFFECT_LIST_SIZE, target.size());
+        assertEquals("minecraft:speed", target.getLast());
+        assertEquals(List.of("minecraft:poison"), other);
+
+        target.removeFirst();
+        var afterTransfer = List.copyOf(target);
+        assertFalse(assignReflectionFilterEffect(target, other, "minecraft:speed"));
+        assertEquals(afterTransfer, target);
+        assertEquals(List.of("minecraft:poison"), other);
     }
 
     @Test

@@ -98,6 +98,10 @@ public final class CapturedProgramPlayer implements AutoCloseable {
      * This helper owns drained wrappers and releases their private bodies after observation.
      */
     public List<Captured> drain() {
+        return drain(PROGRAM_PACKETS);
+    }
+
+    public List<Captured> drain(Set<Class<?>> packetTypes) {
         if (closed) return List.of();
         channel.runPendingTasks();
         return ProgramNetworkMetrics.observeUnprofiled(() -> {
@@ -115,7 +119,7 @@ public final class CapturedProgramPlayer implements AutoCloseable {
                         int payloadBytes = buffer.readableBytes();
                         int envelopeBytes = payloadBytes + VarInt.getByteSize(id);
                         var type = NetworkSystem.getPacketTypeById(id);
-                        if (!PROGRAM_PACKETS.contains(type.packetClass())) continue;
+                        if (!packetTypes.contains(type.packetClass())) continue;
                         var packet = (Packet<?, ?>) type.codec().decode(buffer);
                         if (buffer.isReadable()) throw new IllegalStateException("Program capture codec left trailing bytes");
                         bytes += payloadBytes;

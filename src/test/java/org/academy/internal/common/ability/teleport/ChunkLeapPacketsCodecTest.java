@@ -3,6 +3,7 @@ package org.academy.internal.common.ability.teleport;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapPackets;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapRegion;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapSelection;
+import org.academy.internal.common.ability.teleport.map.ChunkMapClientState;
 import org.academy.internal.common.ability.teleport.map.MapTileBuilder;
 
 
@@ -18,6 +19,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -98,17 +100,31 @@ class ChunkLeapPacketsCodecTest {
                 "no shape matching is needed because the target reuses the source offsets");
         assertTrue(decoded.movePlayers());
     }
+
     @Test
-    void entityTeleportPreservesTargetAndClampsCoordinates() {
-        var packet = new ChunkLeapPackets.EntityTeleportPacket(
-                42, "minecraft:overworld", 100, 70, -100);
+    void ordinaryEntityTeleportPreservesIdentityAndBothDimensions() {
+        var opId = UUID.randomUUID();
+        var entityUuid = UUID.randomUUID();
+        var packet = ChunkLeapPackets.EntityTeleportPacket.forEntity(
+                opId, entityUuid, "minecraft:overworld", "minecraft:the_nether", 100, -100);
         var decoded = roundTrip(packet, ChunkLeapPackets.EntityTeleportPacket.CODEC);
-        assertEquals(42, decoded.entityId());
+        assertEquals(opId, decoded.opId());
+        assertEquals(entityUuid, decoded.entityUuid());
+        assertEquals("minecraft:overworld", decoded.sourceDimensionId());
+        assertEquals("minecraft:the_nether", decoded.dimensionId());
         assertEquals(100, decoded.targetX());
-        assertEquals(70, decoded.targetY());
         assertEquals(-100, decoded.targetZ());
-        org.junit.jupiter.api.Assertions.assertNull(decoded.structure());
+        assertNull(decoded.structure());
         assertFalse(decoded.alignDirection());
+    }
+
+    @Test
+    void ordinaryEntityTeleportClampsDestinationColumnsOnDecode() {
+        var packet = ChunkLeapPackets.EntityTeleportPacket.forEntity(UUID.randomUUID(), UUID.randomUUID(),
+                "minecraft:overworld", "minecraft:the_end", Integer.MIN_VALUE, Integer.MAX_VALUE);
+        var decoded = roundTrip(packet, ChunkLeapPackets.EntityTeleportPacket.CODEC);
+        assertEquals(-30_000_000, decoded.targetX());
+        assertEquals(30_000_000, decoded.targetZ());
     }
 
     @Test
@@ -119,11 +135,18 @@ class ChunkLeapPacketsCodecTest {
         var marker = new ChunkLeapPackets.Marker(Integer.MAX_VALUE, ChunkLeapPackets.CAT_OTHER, -1, 30, -40, null, target);
         var markerDecoded = roundTrip(marker, ChunkLeapPackets.Marker.CODEC);
         assertEquals(marker, markerDecoded);
-        var packet = new ChunkLeapPackets.EntityTeleportPacket(Integer.MAX_VALUE, "minecraft:overworld", 80, 0, -20, target, true);
+        assertNull(markerDecoded.entityUuid());
+        var packet = new ChunkLeapPackets.EntityTeleportPacket(Integer.MAX_VALUE, "minecraft:overworld", 80, 70, -20, target, true);
         var decoded = roundTrip(packet, ChunkLeapPackets.EntityTeleportPacket.CODEC);
         assertEquals(target, decoded.structure());
+        assertNull(decoded.opId());
+        assertNull(decoded.entityUuid());
+        assertNull(decoded.sourceDimensionId());
+        assertEquals(Integer.MAX_VALUE, decoded.entityId());
+        assertEquals("minecraft:overworld", decoded.dimensionId());
         assertTrue(decoded.alignDirection());
         assertEquals(80, decoded.targetX());
+        assertEquals(70, decoded.targetY());
         assertEquals(-20, decoded.targetZ());
     }
 
@@ -147,16 +170,41 @@ class ChunkLeapPacketsCodecTest {
     }
 
     @Test
-    void entitiesPreserveMarkers() {
+    void entitiesPreserveMarkerUuidsAndPlayerSkinIds() {
+        var entityUuid = UUID.randomUUID();
+        var playerId = UUID.randomUUID();
         var markers = List.of(
-                new ChunkLeapPackets.Marker(1, ChunkLeapPackets.CAT_HOSTILE, 55, 100, 200),
-                new ChunkLeapPackets.Marker(2, ChunkLeapPackets.CAT_PLAYER, -1, -100, -200));
-        var packet = new ChunkLeapPackets.EntitiesPacket("minecraft:overworld", markers);
+                new ChunkLeapPackets.Marker(1, ChunkLeapPackets.CAT_HOSTILE, 55, 100, 200, null, null, entityUuid),
+                new ChunkLeapPackets.Marker(2, ChunkLeapPackets.CAT_PLAYER, -1, -100, -200, playerId, null, playerId));
+        var packet = new ChunkLeapPackets.EntitiesPacket("minecraft:the_nether", markers);
         var decoded = roundTrip(packet, ChunkLeapPackets.EntitiesPacket.CODEC);
-        assertEquals(2, decoded.markers().size());
-        assertEquals(1, decoded.markers().getFirst().entityId());
-        assertEquals(ChunkLeapPackets.CAT_HOSTILE, decoded.markers().getFirst().category());
-        assertEquals(-200, decoded.markers().get(1).blockZ());
+        assertEquals("minecraft:the_nether", decoded.dimensionId());
+        assertEquals(markers, decoded.markers());
+        assertEquals(entityUuid, decoded.markers().getFirst().entityUuid());
+        assertNull(decoded.markers().getFirst().playerId());
+        assertEquals(playerId, decoded.markers().getLast().playerId());
+    }
+
+    @Test
+    void teleportResultPreservesOptionalOperationIdThroughClientDrain() {
+        var opId = UUID.randomUUID();
+        var reason = "chunk_leap.reason.entity_missing";
+        var correlated = roundTrip(new ChunkLeapPackets.TeleportResultPacket(opId, false, reason),
+                ChunkLeapPackets.TeleportResultPacket.CODEC);
+        var legacy = roundTrip(new ChunkLeapPackets.TeleportResultPacket(true, ""),
+                ChunkLeapPackets.TeleportResultPacket.CODEC);
+        assertEquals(opId, correlated.opId());
+        assertNull(legacy.opId());
+        ChunkMapClientState.drainTeleportResults();
+        try {
+            ChunkMapClientState.handleTeleportResult(correlated);
+            ChunkMapClientState.handleTeleportResult(legacy);
+            assertEquals(List.of(new ChunkMapClientState.TeleportResult(opId, false, reason),
+                    new ChunkMapClientState.TeleportResult(null, true, "")), ChunkMapClientState.drainTeleportResults());
+            assertTrue(ChunkMapClientState.drainTeleportResults().isEmpty());
+        } finally {
+            ChunkMapClientState.drainTeleportResults();
+        }
     }
 
     @Test

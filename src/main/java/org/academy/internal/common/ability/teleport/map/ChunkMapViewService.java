@@ -33,6 +33,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -69,6 +70,9 @@ public final class ChunkMapViewService {
     /** Accepted range for a client-requested entity cadence; the server stays authoritative. */
     private static final int MIN_ENTITY_INTERVAL_TICKS = 5;
     private static final int MAX_ENTITY_INTERVAL_TICKS = 40;
+    /** Allow a selected source marker to survive a switch to the destination page. */
+    private static final int ENTITY_ADVERTISEMENT_TTL_TICKS = 600;
+    private static final int MAX_ENTITY_ADVERTISEMENTS = 4 * ChunkLeapPackets.EntitiesPacket.MAX_MARKERS;
     /** Smallest map rectangle to load, in chunks per axis, regardless of a tiny view distance. */
     private static final int MIN_LOAD_SIDE = 16;
     /** How many not-yet-loaded chunks are re-checked per tick, per player. */
@@ -77,8 +81,13 @@ public final class ChunkMapViewService {
     private static final int MAX_RETRY_TICKS = 200;
 
     private static final Map<UUID, ViewSession> SESSIONS = new HashMap<>();
+    // Separate from the view lease: switching or releasing a page must not discard a selected source.
+    private static final Map<UUID, LinkedHashMap<EntityAdvertisement, Long>> ADVERTISED_ENTITIES = new HashMap<>();
 
     private ChunkMapViewService() {
+    }
+
+    private record EntityAdvertisement(String dimensionId, UUID entityUuid) {
     }
 
     /** One player's current map view. */
@@ -243,8 +252,18 @@ public final class ChunkMapViewService {
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
-        if (SESSIONS.isEmpty()) return;
         var server = event.getServer();
+        var tick = server.getTickCount();
+        ADVERTISED_ENTITIES.entrySet().removeIf(entry -> {
+            if (server.getPlayerList().getPlayer(entry.getKey()) == null) return true;
+            var advertisements = entry.getValue();
+            while (!advertisements.isEmpty()
+                    && tick - advertisements.firstEntry().getValue() >= ENTITY_ADVERTISEMENT_TTL_TICKS) {
+                advertisements.pollFirstEntry();
+            }
+            return advertisements.isEmpty();
+        });
+        if (SESSIONS.isEmpty()) return;
         var snapshot = List.copyOf(SESSIONS.entrySet());
         for (var entry : snapshot) {
             var player = server.getPlayerList().getPlayer(entry.getKey());
@@ -256,9 +275,9 @@ public final class ChunkMapViewService {
             if (session.dimension == null || session.region == null) continue;
             var level = server.getLevel(session.dimension);
             if (level == null) continue;
-            retryAwaiting(session, level, event.getServer().getTickCount());
-            rasterise(player, session, level, event.getServer().getTickCount());
-            maybeSendEntities(player, session, level, event.getServer().getTickCount());
+            retryAwaiting(session, level, tick);
+            rasterise(player, session, level, tick);
+            maybeSendEntities(player, session, level, tick);
         }
     }
 
@@ -332,10 +351,11 @@ public final class ChunkMapViewService {
             var category = categoryOf(entity);
             if (category < 0) continue;
             var pos = entity.blockPosition();
-            // Players carry their UUID for the real skin; other living entities are previewed from their type.
-            var playerId = entity instanceof Player markerPlayer ? markerPlayer.getUUID() : null;
+            var entityUuid = entity.getUUID();
+            var playerId = entity instanceof Player ? entityUuid : null;
             markers.add(new ChunkLeapPackets.Marker(entity.getId(), category,
-                    BuiltInRegistries.ENTITY_TYPE.getId(entity.getType()), pos.getX(), pos.getZ(), playerId));
+                    BuiltInRegistries.ENTITY_TYPE.getId(entity.getType()), pos.getX(), pos.getZ(), playerId, null,
+                    entityUuid));
         }
         session.advertisedStructures.clear();
         var markerIds = new HashSet<>(markers.stream().map(ChunkLeapPackets.Marker::entityId).toList());
@@ -361,8 +381,39 @@ public final class ChunkMapViewService {
             }
         } catch (IllegalStateException unavailable) { session.advertisedStructures.clear(); }
         session.structureMarkerIds.keySet().retainAll(session.advertisedStructures.keySet());
-        MisakaNetworkServer.send(player, new ChunkLeapPackets.EntitiesPacket(
-                session.dimension.identifier().toString(), markers));
+        var dimensionId = level.dimension().identifier().toString();
+        MisakaNetworkServer.send(player, new ChunkLeapPackets.EntitiesPacket(dimensionId, markers));
+        rememberEntityAdvertisements(player.getUUID(), dimensionId, markers, tick);
+    }
+
+    private static void rememberEntityAdvertisements(UUID requester, String dimensionId,
+                                                     List<ChunkLeapPackets.Marker> markers, long tick) {
+        var advertisements = ADVERTISED_ENTITIES.get(requester);
+        for (var marker : markers) {
+            var entityUuid = marker.entityUuid();
+            if (entityUuid == null) continue;
+            if (advertisements == null) {
+                advertisements = new LinkedHashMap<>();
+                ADVERTISED_ENTITIES.put(requester, advertisements);
+            }
+            // Refresh the timestamp and move the key to the end so eviction starts with the oldest proof.
+            advertisements.putLast(new EntityAdvertisement(dimensionId, entityUuid), tick);
+            if (advertisements.size() > MAX_ENTITY_ADVERTISEMENTS) advertisements.pollFirstEntry();
+        }
+    }
+
+    /**
+     * Server-thread admission check for a marker sent to this requester, using the exact dimension ID
+     * from the marker batch and the entity UUID. Does not consume the proof or resolve the entity;
+     * the teleport service must still verify the live entity and whether it may be moved.
+     */
+    public static boolean wasEntityAdvertised(ServerPlayer player, String dimensionId, UUID entityUuid) {
+        var advertisements = ADVERTISED_ENTITIES.get(player.getUUID());
+        if (advertisements == null) return false;
+        var advertisedAt = advertisements.get(new EntityAdvertisement(dimensionId, entityUuid));
+        var server = player.level().getServer();
+        return advertisedAt != null && server != null
+                && server.getTickCount() - advertisedAt < ENTITY_ADVERTISEMENT_TTL_TICKS;
     }
 
     /** A marker is an observation of this player's current server-owned page, never an arbitrary UUID. */
@@ -418,6 +469,7 @@ public final class ChunkMapViewService {
     @SubscribeEvent
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        ADVERTISED_ENTITIES.remove(player.getUUID());
         var session = SESSIONS.remove(player.getUUID());
         if (session != null) releaseSession(session);
         ChunkSwapService.forgetStreamedView(player);
@@ -427,6 +479,7 @@ public final class ChunkMapViewService {
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
         SESSIONS.clear();
+        ADVERTISED_ENTITIES.clear();
         ChunkTicketLeaseManager.releaseAll();
     }
 

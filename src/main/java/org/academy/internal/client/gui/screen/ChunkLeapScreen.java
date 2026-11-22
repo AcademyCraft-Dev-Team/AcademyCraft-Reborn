@@ -9,20 +9,19 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import org.academy.api.client.gui.layout.Gravity;
-import org.academy.api.client.gui.layout.SizeMode;
+import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.gui.screen.UiScreen;
-import org.academy.api.client.gui.widget.BlendQuadWidget;
-import org.academy.api.client.gui.widget.FrameLayoutWidget;
 import org.academy.internal.client.ability.teleport.ChunkLeapClientConfig;
 import org.academy.internal.client.ability.teleport.ChunkLeapTransition;
 import org.academy.internal.client.ability.teleport.ChunkLeapGodView;
 import org.academy.internal.client.ability.teleport.ChunkLeapGodViewClient;
 import org.academy.internal.client.ability.teleport.ChunkMapTexture;
 import org.academy.internal.client.ability.teleport.ChunkMapViewClient;
+import org.academy.internal.client.gui.OperationGuideOverlay;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapCost;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapPackets;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapRegion;
+import org.academy.internal.common.ability.teleport.chunk.ChunkLeapSelection;
 import org.academy.internal.common.ability.teleport.map.ChunkMapClientState;
 import org.academy.internal.gui.map.ChunkMapRenderer;
 import org.academy.internal.gui.map.ChunkMapSelection;
@@ -32,6 +31,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -46,19 +46,19 @@ import java.util.UUID;
  * selection near the viewport's top-left and made panning fly off.
  */
 public final class ChunkLeapScreen extends UiScreen {
-    private static final int PANEL_BORDER = 0xFFC77DFF;
-    private static final int BORDER_DIM = 0x60FFFFFF;
+    private static final int PANEL_BORDER = 0xC0FFFFFF;
+    private static final int BORDER_DIM = 0x45FFFFFF;
+    private static final int PANEL = 0xDD151C20;
+    private static final int INSET = 0x48000000;
     private static final int TEXT = 0xFFFFFFFF;
-    private static final int DIM = 0xBFFFFFFF;
-    private static final int MUTED = 0x8DFFFFFF;
-    private static final int ACCENT = 0xFFC77DFF;
+    private static final int DIM = 0xCFFFFFFF;
+    private static final int MUTED = 0x9FFFFFFF;
+    private static final int ACCENT = 0xFFD1BBF4;
     private static final int GOOD = 0xFF79C58D;
     private static final int DANGER = 0xFFE16F68;
-    private static final int HEADER_H = 22;
-    private static final int FOOTER_H = 24;
-    private static final int ROW_H = 16;
-    private static final int CARD_H = 26;
-    private static final float PANEL_ALPHA = 0.12f;
+    private static final int FOOTER_H = 28;
+    private static final int CONTROL_H = 16;
+    private static final double DRAG_THRESHOLD_SQUARED = 9.0;
     /** How much closer than the full region view the player may zoom in. */
     private static final double ZOOM_IN_FACTOR = 8.0;
     /** Coverage kept in reserve so a re-anchor is not triggered by the last visible row/column. */
@@ -80,36 +80,34 @@ public final class ChunkLeapScreen extends UiScreen {
     private ResourceKey<Level> dimension = ChunkMapViewClient.playerDimension();
 
     private Page page = Page.BLOCKS;
-    /** When true, the next click places the derived target instead of editing the source. */
+    /** When true, a plain click places B; Ctrl gestures still edit A. */
     private boolean placingTarget;
-    private boolean selectionClamped;
-    private boolean panning;
+    private int panButton = -1;
     private double panChunkX;
     private double panChunkZ;
     private double zoom = 1.0;
-    private ChunkPos dragAnchor;
-    private boolean dragging;
-    private String statusMessage = "";
+    private BlockGesture blockGesture;
+    private Component statusMessage = Component.empty();
     private int statusColor = MUTED;
     private UUID pendingOpId;
-    private int confirmTicks;
-    /** Block-resolution preview currently shown over the map, if any. */
-    /**
-     * True while the map shows the real 1:1 view of one chunk instead of the overview raster.
-     *
-     * <p>The overview is for finding a place; this is for judging it. Centred on the hovered chunk and
-     * toggled with C, so inspecting a candidate never means leaving the map.
-     */
+    private UUID pendingTeleportId;
+    private Confirmation confirmation;
+    private long confirmationUntil;
+    private long teleportDeadline;
 
+    private record Confirmation(Page page, ChunkMapSelection.Source source, ChunkMapSelection.Anchor anchor,
+                                boolean movePlayers, ChunkMapSelection.EntityDraft entity, boolean alignDirection) {
+    }
+    private final OperationGuideOverlay operationGuide = new OperationGuideOverlay();
 
-    /** Clickable header control rects, recomputed every frame before use. */
-    private final Map<String, int[]> buttonRects = new HashMap<>();
-    private int[] executeRect = {-1, -1, 0, 0};
-
+    private final Map<String, Rect> buttonRects = new HashMap<>();
+    private Rect executeRect;
+    private Workspace workspace;
 
     /** Independent block-coordinate entries; pressing Enter in either moves the map centre. */
     private EditBox coordinateXBox;
     private EditBox coordinateZBox;
+    private boolean coordinateBoxesVisible;
     /** Remembered per dimension so the loading banner can show that page's own progress. */
     /** Last chunk we asked the server about, so hover does not spam inspect requests. */
     private long inspectedChunk = Long.MIN_VALUE;
@@ -129,7 +127,11 @@ public final class ChunkLeapScreen extends UiScreen {
 
     @Override
     protected void onInit() {
-        getRoot().addChild("chunk_leap_layout", fallbackLayout());
+        workspace = createWorkspace();
+        buttonRects.clear();
+        executeRect = null;
+        coordinateBoxesVisible = false;
+        operationGuide.reset();
 
         coordinateXBox = createCoordinateBox("chunk_leap.coord.x_hint");
         coordinateZBox = createCoordinateBox("chunk_leap.coord.z_hint");
@@ -182,34 +184,11 @@ public final class ChunkLeapScreen extends UiScreen {
         return result;
     }
 
-    private FrameLayoutWidget fallbackLayout() {
-        var layout = new FrameLayoutWidget();
-        layout.setLayoutParams(new FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT));
-        var background = new BlendQuadWidget();
-        background.setAlpha(PANEL_ALPHA);
-        background.setDrawLine(false);
-        background.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.MATCH_PARENT).margin(4, 4, 4, 4));
-        layout.addChild("panel_background", background);
-        // Geometry is computed in code; these slots exist so the debug layout tool has anchors.
-        var canvas = new org.academy.api.client.gui.widget.EmptyWidget();
-        canvas.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.MATCH_PARENT, SizeMode.MATCH_PARENT)
-                .margin(HEADER_H + 4, 4, 210, FOOTER_H));
-        layout.addChild("map_canvas", canvas);
-        var side = new org.academy.api.client.gui.widget.EmptyWidget();
-        side.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.FIXED, SizeMode.MATCH_PARENT)
-                .size(200, 0).gravity(Gravity.RIGHT | Gravity.TOP)
-                .margin(0, HEADER_H + 4, 4, FOOTER_H));
-        layout.addChild("info_panel", side);
-        return layout;
-    }
-
     // ---------------------------------------------------------------- data
 
     private void onDataChanged() {
         for (var result : ChunkMapClientState.drainSwapResults()) {
+            if (!result.opId().equals(pendingOpId)) continue;
             if (result.success()) {
                 flash("chunk_leap.status.swapped", GOOD);
                 viewClient.invalidate();
@@ -224,6 +203,11 @@ public final class ChunkLeapScreen extends UiScreen {
             ChunkLeapTransition.clearPossibleTransition();
         }
         for (var result : ChunkMapClientState.drainTeleportResults()) {
+            if (result.opId() != null) {
+                if (!result.opId().equals(pendingTeleportId)) continue;
+                pendingTeleportId = null;
+                ChunkLeapTransition.clearPossibleTransition();
+            }
             flash(result.success() ? "chunk_leap.status.teleported" : result.reasonKey(),
                     result.success() ? GOOD : DANGER);
         }
@@ -259,8 +243,9 @@ public final class ChunkLeapScreen extends UiScreen {
     }
 
     private EditBox createCoordinateBox(String hintKey) {
-        var box = new EditBox(font, 0, 0, 1, 16, Component.empty());
-        box.setHint(Component.translatable(hintKey));
+        var box = new EditBox(font, 0, 0, 1, 11, Component.translatable(hintKey));
+        box.setHint(Component.literal("0"));
+        box.visible = false;
         box.setMaxLength(12);
         box.setBordered(false);
         box.setTextColor(TEXT);
@@ -294,6 +279,7 @@ public final class ChunkLeapScreen extends UiScreen {
     /** Switches the viewed dimension page, remembering the current centre. */
     private void switchDimension(ResourceKey<Level> next) {
         if (next == null || next.equals(dimension)) return;
+        cancelMapGesture();
         centerByDimension.put(dimension.identifier().toString(), new double[]{panChunkX, panChunkZ});
         dimension = next;
         dimensionIndex = dimensions.indexOf(next);
@@ -324,14 +310,45 @@ public final class ChunkLeapScreen extends UiScreen {
 
     // ---------------------------------------------------------------- geometry
 
-    /** The map viewport rect, computed from the window so the layout adapts. */
-    private int[] canvasRect() {
-        var panelW = panelWidth();
-        return new int[]{6, HEADER_H + 4, Math.max(80, width - panelW - 22), height - HEADER_H - FOOTER_H - 10};
+    private record Rect(int x, int y, int width, int height) {
+        int right() { return x + width; }
+        int bottom() { return y + height; }
+        boolean contains(double mouseX, double mouseY) {
+            return inside(mouseX, mouseY, x, y, width, height);
+        }
     }
 
-    private int panelWidth() {
-        return Math.clamp(width * 28 / 100, 150, 210);
+    private record Workspace(Rect frame, Rect tabs, Rect dimensionPicker, int titleY, int headerBottom,
+                             Rect tools, Rect map, Rect summary, Rect footer) {
+    }
+
+    private Workspace createWorkspace() {
+        var inset = Math.clamp(Math.min(width, height) / 32, 4, 14);
+        var frame = new Rect(inset, inset, width - 2 * inset, height - 2 * inset);
+        var pad = height < 200 ? 4 : 6;
+        var guideWidth = (width >= 350 ? font.width(Component.translatable("screen.academy.operation_guide"))
+                : font.width("?")) + 16;
+        var titleRight = frame.x() + pad + font.width(title) + 8;
+        var tabsWidth = Math.max(font.width(Component.translatable("chunk_leap.page.blocks")),
+                font.width(Component.translatable("chunk_leap.page.entities"))) * 2 + 16;
+        var tabsLeft = (width - tabsWidth) / 2;
+        var pickerRight = frame.right() - guideWidth - 2;
+        var pickerWidth = Math.min(142, Math.max(92, frame.width() / 4));
+        var pickerMinLeft = tabsLeft + tabsWidth + 4;
+        var compactHeader = tabsLeft < titleRight || pickerRight - pickerMinLeft < 78;
+        var titleY = frame.y() + 9;
+        var tabs = new Rect(tabsLeft, frame.y() + (compactHeader ? 22 : 5), tabsWidth, CONTROL_H);
+        var pickerLeft = Math.max(compactHeader ? titleRight : pickerMinLeft, pickerRight - pickerWidth);
+        var picker = new Rect(pickerLeft, frame.y() + 5, Math.max(0, pickerRight - pickerLeft), CONTROL_H);
+        var headerBottom = frame.y() + (compactHeader ? 41 : 26);
+        var footer = new Rect(frame.x(), frame.bottom() - FOOTER_H, frame.width(), FOOTER_H);
+        var sideWidth = Math.min(frame.width() - 92, Math.clamp(frame.width() * 31 / 100, 139, 300));
+        var divider = frame.right() - sideWidth;
+        var tools = new Rect(frame.x() + pad, headerBottom + 1, divider - frame.x() - 2 * pad, 22);
+        var map = new Rect(tools.x(), tools.bottom(), tools.width(), Math.max(1, footer.y() - pad - tools.bottom()));
+        var summary = new Rect(divider + pad, headerBottom + pad + 2, sideWidth - 2 * pad,
+                Math.max(0, footer.y() - headerBottom - 2 * pad - 2));
+        return new Workspace(frame, tabs, picker, titleY, headerBottom, tools, map, summary, footer);
     }
 
     /**
@@ -350,8 +367,8 @@ public final class ChunkLeapScreen extends UiScreen {
      * much as we are willing to load". Zooming in from here trades area for detail.
      */
     private double minZoom() {
-        var r = canvasRect();
-        var largestSide = Math.max(r[2], r[3]);
+        var map = workspace.map();
+        var largestSide = Math.max(map.width(), map.height());
         // Inset by a chunk border: the viewport should sit inside loaded terrain, never on its edge,
         // so the player never sees a placeholder strip at the screen border.
         var usable = Math.max(4, loadableChunksPerAxis() - 2) * 16.0;
@@ -388,8 +405,8 @@ public final class ChunkLeapScreen extends UiScreen {
                 + (mouseY - g.top() - g.height() / 2.0) * 16.0 / g.chunkSize());
     }
     private ChunkMapRenderer.Geometry geometry() {
-        var r = canvasRect();
-        return new ChunkMapRenderer.Geometry(r[0], r[1], r[2], r[3], panChunkX, panChunkZ, zoom);
+        var map = workspace.map();
+        return new ChunkMapRenderer.Geometry(map.x(), map.y(), map.width(), map.height(), panChunkX, panChunkZ, zoom);
     }
 
     /** Chunk coordinates under a screen point. */
@@ -415,7 +432,13 @@ public final class ChunkLeapScreen extends UiScreen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         // God view replaces the whole map: the detached camera renders real terrain behind this screen, so
         // only a small hint bar is drawn. The screen stays open to keep receiving the C and Esc keys.
+        if (pendingTeleportId != null && net.minecraft.util.Util.getMillis() >= teleportDeadline) {
+            pendingTeleportId = null;
+            ChunkLeapTransition.clearPossibleTransition();
+            flash("chunk_leap.status.teleport_timeout", DANGER);
+        }
         if (ChunkLeapGodView.isActive()) {
+            operationGuide.reset();
             renderGodViewOverlay(graphics);
             return;
         }
@@ -431,47 +454,87 @@ public final class ChunkLeapScreen extends UiScreen {
         }
         var g = geometry();
 
+        buttonRects.clear();
         renderHeader(graphics, mouseX, mouseY);
+        renderMapTools(graphics, mouseX, mouseY);
         if (renderer != null) {
             renderer.renderMap(graphics, g);
+            graphics.fill(g.left(), g.top(), g.right(), g.bottom(), 0x26000000);
             renderer.renderGrid(graphics, g);
-            // Each side is drawn only on its own page: a cross-dimension selection lives on two pages,
-            // and drawing it on the wrong one would put chunks over unrelated terrain.
-            var visibleSource = selection.sourceIsIn(dimension)
-                    ? selection.sourceChunks() : java.util.Set.<ChunkPos>of();
-            var visibleTarget = selection.targetIsIn(dimension)
-                    ? selection.targetChunks() : java.util.Set.<ChunkPos>of();
-            renderer.renderSelection(graphics, g, visibleSource, visibleTarget, selectionClamped);
-            if (ChunkLeapClientConfig.showEntities()) {
+            if (page == Page.BLOCKS) renderBlockSelection(graphics, g, mouseX, mouseY);
+            if (ChunkLeapClientConfig.showEntities() || page == Page.ENTITIES) {
                 var hovered = hoveredEntityId(mouseX, mouseY);
-                renderer.renderMarkers(graphics, g, dimension, selection.entityId(), hovered,
+                renderer.renderMarkers(graphics, g, dimension, page == Page.ENTITIES ? selectedEntityId() : -1, hovered,
                         minecraft.player == null ? null : minecraft.player.getUUID());
             }
         }
         updateHoverInspection(g, mouseX, mouseY);
-        renderLoadingBanner(graphics, g, mouseX, mouseY);
-
-        // Viewport frame
-        graphics.fill(g.left(), g.top(), g.right(), g.top() + 1, BORDER_DIM);
-        graphics.fill(g.left(), g.bottom() - 1, g.right(), g.bottom(), BORDER_DIM);
-        graphics.fill(g.left(), g.top(), g.left() + 1, g.bottom(), BORDER_DIM);
-        graphics.fill(g.right() - 1, g.top(), g.right(), g.bottom(), BORDER_DIM);
+        renderCompass(graphics, g);
+        border(graphics, g.left(), g.top(), g.width(), g.height(), BORDER_DIM);
 
         renderSidePanel(graphics, mouseX, mouseY);
-        if (coordinateXBox != null && coordinateZBox != null) {
+        if (coordinateBoxesVisible && coordinateXBox != null && coordinateZBox != null) {
             coordinateXBox.extractRenderState(graphics, mouseX, mouseY, partialTick);
             coordinateZBox.extractRenderState(graphics, mouseX, mouseY, partialTick);
         }
-        renderFooter(graphics);
-
-        if (confirmTicks > 0) {
-            renderConfirmOverlay(graphics);
+        renderFooter(graphics, mouseX, mouseY);
+        if (hasConfirmation()) {
+            operationGuide.reset();
+        } else {
+            operationGuide.render(graphics, font, mouseX, mouseY, workspace.frame().right(), workspace.titleY(),
+                    Component.translatable(page == Page.BLOCKS ? "chunk_leap.guide.blocks" : "chunk_leap.guide.entities"));
         }
-        if (statusTicksInternal > 0) statusTicksInternal--;
+        if (statusFrames > 0) statusFrames--;
         renderEntityTooltip(graphics, mouseX, mouseY);
     }
 
-    private int statusTicksInternal;
+    private int statusFrames;
+
+    private void renderBlockSelection(GuiGraphicsExtractor graphics, ChunkMapRenderer.Geometry g,
+                                      int mouseX, int mouseY) {
+        var candidate = blockGesture == null ? null : blockGesture.candidate;
+        var draft = candidate == null ? selection.source() : candidate.replacement();
+        var source = dimension.equals(draft.dimension()) ? draft.chunks() : Set.<ChunkPos>of();
+        var shape = ChunkMapSelection.wireShape(draft);
+        var anchor = selection.target();
+        var target = anchor != null && dimension.equals(anchor.dimension()) ? anchor.place(shape) : null;
+        var targetChunks = target == null ? Set.<ChunkPos>of() : Set.copyOf(target.chunks());
+        renderer.renderSelection(graphics, g, source, targetChunks, candidate != null && !candidate.valid());
+
+        if (shape != null && placingTarget && panButton == -1 && !hasConfirmation()
+                && (blockGesture == null || blockGesture.sourceEdit == null && !blockGesture.dragged)
+                && workspace.map().contains(mouseX, mouseY)) {
+            var previewAnchor = targetAnchorAt(mouseX, mouseY);
+            if (!previewAnchor.equals(anchor)) renderer.renderTargetPreview(graphics, g, previewAnchor.place(shape).chunks());
+        }
+        var sourceLabel = renderRegionLabel(graphics, g, source, false, null);
+        renderRegionLabel(graphics, g, targetChunks, true, sourceLabel);
+    }
+
+    private Rect renderRegionLabel(GuiGraphicsExtractor graphics, ChunkMapRenderer.Geometry g,
+                                   Set<ChunkPos> chunks, boolean target, Rect avoid) {
+        var visible = chunks.stream().filter(chunk -> chunk.x() >= g.minVisibleChunkX()
+                        && chunk.x() <= g.maxVisibleChunkX() && chunk.z() >= g.minVisibleChunkZ()
+                        && chunk.z() <= g.maxVisibleChunkZ())
+                .min(java.util.Comparator.comparingInt(ChunkPos::z).thenComparingInt(ChunkPos::x)).orElse(null);
+        if (visible == null || g.height() < 16) return null;
+        var label = Component.translatable(target ? "chunk_leap.region.b" : "chunk_leap.region.a");
+        var w = font.width(label) + 6;
+        if (w + 4 >= g.width()) return null;
+        var x = Math.clamp((int) g.screenX(visible.x()), g.left() + 2, g.right() - w - 2);
+        var y = Math.clamp((int) g.screenZ(visible.z()) - 14, g.top() + 2, g.bottom() - 14);
+        if (avoid != null && x < avoid.right() && x + w > avoid.x() && y < avoid.bottom() && y + 12 > avoid.y()) {
+            y = Math.clamp(avoid.bottom() + 2, g.top() + 2, g.bottom() - 14);
+        }
+        var rect = new Rect(x, y, w, 12);
+        fill(graphics, rect, 0xCF151C20);
+        graphics.text(font, label, x + 3, y + 2, target ? ACCENT : TEXT, false);
+        return rect;
+    }
+
+    private ChunkMapSelection.Anchor targetAnchorAt(double mouseX, double mouseY) {
+        return new ChunkMapSelection.Anchor(dimension, chunkAt(mouseX, mouseY));
+    }
 
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
@@ -483,106 +546,110 @@ public final class ChunkLeapScreen extends UiScreen {
     }
 
     private void renderHeader(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        graphics.fill(4, 4, width - 4, HEADER_H + 2, 0x50000000);
-        graphics.fill(4, HEADER_H + 2, width - 4, HEADER_H + 3, PANEL_BORDER);
+        var frame = workspace.frame();
+        fill(graphics, frame, PANEL);
+        border(graphics, frame.x(), frame.y(), frame.width(), frame.height(), BORDER_DIM);
+        graphics.fill(frame.x(), frame.y(), frame.right(), frame.y() + 1, PANEL_BORDER);
+        graphics.fill(frame.x(), workspace.headerBottom(), frame.right(), workspace.headerBottom() + 1, BORDER_DIM);
+        var divider = (workspace.map().right() + workspace.summary().x()) / 2;
+        graphics.fill(divider, workspace.headerBottom() + 1, divider + 1, workspace.footer().y(), BORDER_DIM);
+        graphics.text(font, title, workspace.tools().x(), workspace.titleY(), TEXT, false);
 
-        var x = 10;
-        graphics.text(font, Component.translatable("skill.academy.chunk_leap"), x, 10, TEXT);
-        x += font.width(Component.translatable("skill.academy.chunk_leap")) + 14;
+        var tabs = workspace.tabs();
+        var half = tabs.width() / 2;
+        control(graphics, "page_blocks", new Rect(tabs.x(), tabs.y(), half, tabs.height()),
+                Component.translatable("chunk_leap.page.blocks"), page == Page.BLOCKS, mouseX, mouseY);
+        control(graphics, "page_entities", new Rect(tabs.x() + half, tabs.y(), half, tabs.height()),
+                Component.translatable("chunk_leap.page.entities"), page == Page.ENTITIES, mouseX, mouseY);
 
-        // Dimension cycle: ‹ name ›, clickable arrows.
-        var dimName = Component.literal(dimension.identifier().getPath());
-        var dimW = font.width(dimName);
-        buttonRects.put("dim_prev", new int[]{x, 7, 10, 12});
-        buttonRects.put("dim_next", new int[]{x + 14 + dimW + 4, 7, 10, 12});
-        headerControl(graphics, "‹", x, 7, 10, 12, mouseX, mouseY);
-        graphics.text(font, dimName, x + 14, 10, ACCENT);
-        headerControl(graphics, "›", x + 14 + dimW + 4, 7, 10, 12, mouseX, mouseY);
-        x += 14 + dimW + 4 + 10 + 14;
+        var picker = workspace.dimensionPicker();
+        if (picker.width() < 32) return;
+        control(graphics, "dim_prev", new Rect(picker.x(), picker.y(), 12, picker.height()),
+                Component.literal("‹"), false, mouseX, mouseY);
+        control(graphics, "dim_next", new Rect(picker.right() - 12, picker.y(), 12, picker.height()),
+                Component.literal("›"), false, mouseX, mouseY);
+        var name = dimensionName(dimension);
+        var view = Component.translatable("chunk_leap.view.dimension", name);
+        var textWidth = picker.width() - 28;
+        centered(graphics, font.width(view) <= textWidth ? view : name, picker.x() + 14,
+                workspace.titleY(), textWidth, DIM);
+    }
 
-        // Mode toggle: 区块 / 实体.
-        var blocksLabel = Component.translatable("chunk_leap.page.blocks");
-        var entitiesLabel = Component.translatable("chunk_leap.page.entities");
-        var modeW = Math.max(font.width(blocksLabel), font.width(entitiesLabel)) + 12;
-        buttonRects.put("mode", new int[]{x, 6, modeW, 14});
-        var modeHovered = inside(mouseX, mouseY, x, 6, modeW, 14);
-        graphics.fill(x, 6, x + modeW, 6 + 14, modeHovered ? 0x50C77DFF : 0x28C77DFF);
-        graphics.text(font, page == Page.BLOCKS ? blocksLabel : entitiesLabel,
-                x + 6, 10, page == Page.BLOCKS ? TEXT : MUTED);
-        x += modeW + 8;
-
-        // Slot toggle: 源 / 目标 (blocks page only).
+    private void renderMapTools(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        var tools = workspace.tools();
+        var y = tools.y() + 7;
+        var label = page == Page.BLOCKS
+                ? (placingTarget ? "chunk_leap.tool.place_b" : "chunk_leap.tool.select_a")
+                : (selection.entity().source() == null ? "chunk_leap.tool.select_entity" : "chunk_leap.tool.place_entity");
+        var reselect = Component.translatable("chunk_leap.entity.reselect");
+        var showReselect = page == Page.ENTITIES && selection.entity().source() != null;
+        var controlsWidth = page == Page.BLOCKS ? 36 : showReselect
+                ? Math.min(font.width(reselect) + 8, tools.width() / 2) : 0;
+        var available = tools.width() - controlsWidth - 4;
+        var current = Component.translatable(label);
+        var hint = Component.translatable("chunk_leap.tool.coordinates", current);
+        fitText(graphics, font.width(hint) <= available ? hint : current, tools.x(), y, available, DIM);
         if (page == Page.BLOCKS) {
-            var sourceLabel = Component.translatable("chunk_leap.slot.source");
-            var targetLabel = Component.translatable("chunk_leap.slot.target");
-            var slotW = font.width(sourceLabel) + font.width(targetLabel) + 18;
-            buttonRects.put("slot_source", new int[]{x, 6, slotW / 2, 14});
-            buttonRects.put("slot_target", new int[]{x + slotW / 2, 6, slotW - slotW / 2, 14});
-            var half = slotW / 2;
-            var srcActive = !placingTarget;
-            slotTab(graphics, x, 6, half, sourceLabel, srcActive, mouseX, mouseY);
-            slotTab(graphics, x + half, 6, slotW - half, targetLabel, !srcActive, mouseX, mouseY);
+            control(graphics, "slot_source", new Rect(tools.right() - 36, tools.y() + 3, 17, CONTROL_H),
+                    Component.literal("A"), !placingTarget, mouseX, mouseY);
+            control(graphics, "slot_target", new Rect(tools.right() - 17, tools.y() + 3, 17, CONTROL_H),
+                    Component.literal("B"), placingTarget, mouseX, mouseY);
+        } else if (showReselect) {
+            control(graphics, "entity_reset", new Rect(tools.right() - controlsWidth, tools.y() + 3, controlsWidth,
+                    CONTROL_H), reselect, false, mouseX, mouseY);
+        }
+    }
+
+    private void control(GuiGraphicsExtractor graphics, String id, Rect rect, Component label,
+                         boolean active, int mouseX, int mouseY) {
+        buttonRects.put(id, rect);
+        var hover = rect.contains(mouseX, mouseY);
+        if (active || hover) fill(graphics, rect, active ? 0x28FFFFFF : 0x18FFFFFF);
+        if (active) graphics.fill(rect.x(), rect.bottom() - 1, rect.right(), rect.bottom(), ACCENT);
+        centered(graphics, label, rect.x() + 2, rect.y() + (rect.height() - font.lineHeight + 1) / 2,
+                rect.width() - 4, active || hover ? TEXT : DIM);
+    }
+
+    private void centered(GuiGraphicsExtractor graphics, Component label, int x, int y, int available, int color) {
+        fitText(graphics, label, x + Math.max(0, (available - font.width(label)) / 2), y, available, color);
+    }
+
+    private void fitText(GuiGraphicsExtractor graphics, Component label, int x, int y, int available, int color) {
+        if (available <= 0) return;
+        if (font.width(label) <= available) {
+            graphics.text(font, label, x, y, color, false);
         } else {
-            buttonRects.remove("slot_source");
-            buttonRects.remove("slot_target");
-        }
-
-        // Status message, right-aligned against the panel.
-        if (!statusMessage.isEmpty()) {
-            var msg = Component.translatable(statusMessage);
-            var msgW = font.width(msg);
-            var right = width - panelWidth() - 16;
-            graphics.text(font, msg, right - msgW, 10, statusColor);
+            var ellipsisWidth = font.width("…");
+            if (available < ellipsisWidth) return;
+            var shortened = font.plainSubstrByWidth(label.getString(), available - ellipsisWidth);
+            graphics.text(font, shortened + "…", x, y, color, false);
         }
     }
 
-    private void headerControl(GuiGraphicsExtractor graphics, String glyph, int x, int y, int w, int h,
-                               double mouseX, double mouseY) {
-        var hovered = inside(mouseX, mouseY, x, y, w, h);
-        graphics.fill(x, y, x + w, y + h, hovered ? 0x40FFFFFF : 0x18FFFFFF);
-        graphics.text(font, Component.literal(glyph), x + w / 2 - 2, y + 2, hovered ? TEXT : DIM);
+    private static void fill(GuiGraphicsExtractor graphics, Rect rect, int color) {
+        graphics.fill(rect.x(), rect.y(), rect.right(), rect.bottom(), color);
     }
 
-    private void slotTab(GuiGraphicsExtractor graphics, int x, int y, int w, Component label,
-                         boolean active, double mouseX, double mouseY) {
-        var hovered = inside(mouseX, mouseY, x, y, w, 14);
-        graphics.fill(x, y, x + w, y + 14,
-                active ? (hovered ? 0x50C77DFF : 0x38C77DFF) : 0x14000000);
-        graphics.text(font, label, x + 5, y + 3, active ? TEXT : MUTED);
+    private static Component dimensionName(ResourceKey<Level> dimension) {
+        if (dimension.equals(Level.OVERWORLD)) return Component.translatable("chunk_leap.view.overworld");
+        if (dimension.equals(Level.NETHER)) return Component.translatable("chunk_leap.view.nether");
+        if (dimension.equals(Level.END)) return Component.translatable("chunk_leap.view.end");
+        return Component.literal(dimension.identifier().toString());
     }
 
-    /**
-     * Draws load progress over the map while the viewed region is still filling in.
-     *
-     * <p>Chunks arrive a few per tick, so on a fresh or cross-dimension page the map is visibly
-     * incomplete for a while. Without an explicit indicator that reads as "broken" rather than
-     * "loading" — which is exactly how the blank cross-dimension map was reported.
-     */
-    private void renderLoadingBanner(GuiGraphicsExtractor graphics, ChunkMapRenderer.Geometry g,
-                                     int mouseX, int mouseY) {
-        if (dimension == null) return;
-        var map = ChunkMapClientState.map(dimension.identifier().toString());
-        var total = map.total();
-        var loaded = map.loaded();
-        // Only the server knows the full picture; prefer its counters, fall back to tile coverage.
-        if (total <= 0) {
-            var visible = visibleRegion();
-            total = (int) Math.min(Integer.MAX_VALUE, visible.chunkCount());
-            loaded = total - ChunkMapClientState.missingTileCount(dimension, visible);
+    private void renderCompass(GuiGraphicsExtractor graphics, ChunkMapRenderer.Geometry g) {
+        if (g.height() < 32) return;
+        var x = g.right() - 20;
+        var y = g.top() + 9;
+        graphics.fill(x - 7, y - 3, x + 8, y + 24, INSET);
+        graphics.fill(x, y, x + 1, y + 13, TEXT);
+        for (var step = 1; step <= 3; step++) {
+            graphics.fill(x - step, y + step, x - step + 1, y + step + 1, TEXT);
+            graphics.fill(x + step, y + step, x + step + 1, y + step + 1, TEXT);
         }
-        if (total <= 0 || loaded >= total) return;
-        var ratio = Math.clamp(loaded / (float) total, 0f, 1f);
-        var barW = Math.min(320, g.width() - 40);
-        var barX = g.left() + (g.width() - barW) / 2;
-        var barY = g.top() + 8;
-        graphics.fill(barX - 6, barY - 6, barX + barW + 6, barY + 24, 0xC0101014);
-        border(graphics, barX - 6, barY - 6, barW + 12, 30, BORDER_DIM);
-        var label = Component.translatable("chunk_leap.loading",
-                Math.round(ratio * 100), loaded, total);
-        graphics.text(font, label, barX, barY - 1, TEXT);
-        graphics.fill(barX, barY + 11, barX + barW, barY + 17, 0x40FFFFFF);
-        graphics.fill(barX, barY + 11, barX + (int) (barW * ratio), barY + 17, ACCENT);
+        centered(graphics, Component.translatable("chunk_leap.view.north"), x - 7, y + 14, 15, TEXT);
     }
+
     /**
      * Requests a report for the chunk under the cursor, at most one per hovered chunk and rate-limited.
      *
@@ -615,8 +682,8 @@ public final class ChunkLeapScreen extends UiScreen {
     }
 
     /** Renders the inspection readout for the hovered chunk, if one has arrived. */
-    private int renderInspection(GuiGraphicsExtractor graphics, int x, int y, int inner) {
-        if (hoveredChunk == Long.MIN_VALUE || dimension == null) return y;
+    private void renderInspection(GuiGraphicsExtractor graphics, int x, int y) {
+        if (hoveredChunk == Long.MIN_VALUE || dimension == null) return;
         var chunk = net.minecraft.world.level.ChunkPos.unpack(hoveredChunk);
         var report = ChunkMapClientState.inspection(
                 dimension.identifier().toString(), chunk.x(), chunk.z());
@@ -627,11 +694,11 @@ public final class ChunkLeapScreen extends UiScreen {
         y += 10;
         if (report == null) {
             graphics.text(font, Component.translatable("chunk_leap.inspect.pending"), x, y, MUTED);
-            return y + 11;
+            return;
         }
         if (!report.loaded()) {
             graphics.text(font, Component.translatable("chunk_leap.inspect.unloaded"), x, y, MUTED);
-            return y + 11;
+            return;
         }
         var surface = Component.translatable("chunk_leap.inspect.surface",
                 shortId(report.surfaceBlock()), report.surfaceY());
@@ -650,7 +717,6 @@ public final class ChunkLeapScreen extends UiScreen {
                     x, y, MUTED);
             y += 9;
         }
-        return y + 2;
     }
 
     /** Trims a namespaced id to its path, which is all that fits in the panel. */
@@ -659,151 +725,109 @@ public final class ChunkLeapScreen extends UiScreen {
         return colon < 0 ? id : id.substring(colon + 1);
     }
     private void renderSidePanel(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        var panelW = panelWidth();
-        var x = width - panelW - 6;
-        var y = HEADER_H + 4;
-        var h = height - HEADER_H - FOOTER_H - 10;
-        graphics.fill(x, y, x + panelW, y + h, 0x50000000);
-        graphics.fill(x, y, x + 1, y + h, BORDER_DIM);
-        var inner = panelW - 10;
-        var cursorY = y + 6;
-
-        // Region cards
-        graphics.text(font, Component.translatable("chunk_leap.side.source"), x + 6, cursorY, ACCENT);
-        cursorY = renderRegionCard(graphics, x + 5, cursorY + 10, inner, sourceCardText());
-        graphics.text(font, Component.translatable("chunk_leap.side.target"), x + 6, cursorY + 4, ACCENT);
-        cursorY = renderRegionCard(graphics, x + 5, cursorY + 14, inner, targetCardText());
-        cursorY += 6;
-
-        if (selectionClamped && page == Page.BLOCKS) {
-            graphics.text(font, Component.translatable("chunk_leap.validate.clamped",
-                    ChunkLeapClientConfig.maxRegionChunks()), x + 6, cursorY, DANGER);
-            cursorY += 11;
+        var rail = workspace.summary();
+        var x = rail.x();
+        var y = rail.y();
+        var w = rail.width();
+        var blocks = page == Page.BLOCKS;
+        fitText(graphics, Component.translatable(blocks ? "chunk_leap.side.swap" : "chunk_leap.side.teleport"),
+                x, y, w, TEXT);
+        var rowHeight = rail.height() < 112 ? 20 : 23;
+        var rowA = new Rect(x, y + 13, w, rowHeight);
+        var rowB = new Rect(x, rowA.bottom() + 3, w, rowHeight);
+        if (blocks) {
+            var source = sourceShape();
+            renderRegionRow(graphics, rowA, source, false, mouseX, mouseY);
+            renderRegionRow(graphics, rowB, targetShape(source), true, mouseX, mouseY);
+        } else {
+            renderEntityDetails(graphics, rowA, rowB);
         }
 
-        // Validation
-        var validation = validationMessage();
-        graphics.text(font, validation.component(), x + 6, cursorY,
-                validation.valid() ? GOOD : DANGER);
-        cursorY += 12;
-
-        // Entity mode: name the picked entity and its destination, so the player can confirm the
-        // selection without hunting for the dot again.
-        if (page == Page.ENTITIES) {
-            cursorY = renderEntityDetails(graphics, x + 6, cursorY, inner);
+        var cursor = rowB.bottom() + 5;
+        if (cursor < rail.bottom()) graphics.fill(x, cursor, rail.right(), cursor + 1, BORDER_DIM);
+        cursor += 6;
+        coordinateBoxesVisible = cursor + 29 <= rail.bottom();
+        coordinateXBox.visible = coordinateBoxesVisible;
+        coordinateZBox.visible = coordinateBoxesVisible;
+        if (coordinateBoxesVisible) {
+            fitText(graphics, Component.translatable("chunk_leap.coord.label"), x, cursor, w, DIM);
+            cursor += 12;
+            var half = (w - 4) / 2;
+            renderCoordinateField(graphics, "X", new Rect(x, cursor, half, CONTROL_H), coordinateXBox);
+            renderCoordinateField(graphics, "Z", new Rect(x + half + 4, cursor, w - half - 4, CONTROL_H),
+                    coordinateZBox);
+            cursor += CONTROL_H + 5;
+        } else {
+            clearCoordinateFocus();
         }
 
-        // Cost
-        var cost = page == Page.BLOCKS
-                ? ChunkLeapCost.forSwap(selection.sourceCount(), selection.hasTarget() ? 0 : 0)
-                : ChunkLeapCost.forEntityTeleport();
-        graphics.text(font, Component.translatable("chunk_leap.side.cost", cost), x + 6, cursorY, TEXT);
-        cursorY += 12;
-
-        // View load progress
+        if (cursor + 13 > rail.bottom()) return;
         var map = ChunkMapClientState.map(dimension.identifier().toString());
-        var total = Math.max(1, map.total());
-        var ratio = Math.min(1f, map.loaded() / (float) total);
-        graphics.fill(x + 6, cursorY, x + 6 + inner, cursorY + 4, 0x30FFFFFF);
-        graphics.fill(x + 6, cursorY, x + 6 + (int) (inner * ratio), cursorY + 4, ACCENT);
-        cursorY += 6;
-        graphics.text(font, Component.translatable("chunk_leap.side.loaded", map.loaded(), map.total()),
-                x + 6, cursorY, MUTED);
-        cursorY += 12;
-
-        // Destination preload while an operation is in flight
-        if (pendingOpId != null) {
-            var preload = ChunkMapClientState.preloadProgress(pendingOpId);
-            var preloadRatio = preload == null ? 0f : preload.fraction();
-            graphics.fill(x + 6, cursorY, x + 6 + inner, cursorY + 4, 0x30FFFFFF);
-            graphics.fill(x + 6, cursorY, x + 6 + (int) (inner * preloadRatio), cursorY + 4,
-                    preload != null && preload.ready() ? GOOD : ACCENT);
-            cursorY += 6;
-            graphics.text(font, Component.translatable("chunk_leap.side.preload",
-                    Math.round(preloadRatio * 100)), x + 6, cursorY, MUTED);
-            cursorY += 12;
+        var total = map.total();
+        var loaded = map.loaded();
+        if (total <= 0) {
+            var visible = visibleRegion();
+            total = (int) visible.chunkCount();
+            loaded = total - ChunkMapClientState.missingTileCount(dimension, visible);
         }
-
-        // Inspection readout for the hovered chunk: the real blocks, biome and entity count.
-        cursorY = renderInspection(graphics, x + 6, cursorY, inner);
-
-        // Coordinate entry: the only practical way to reach a far location, since the map only loads
-        // a bounded region around its centre.
-        graphics.text(font, Component.translatable("chunk_leap.coord.label"), x + 6, cursorY, DIM);
-        cursorY += 11;
-        if (coordinateXBox != null && coordinateZBox != null) {
-            var gap = 4;
-            var fieldWidth = (inner - gap) / 2;
-            var zWidth = inner - gap - fieldWidth;
-            var xLeft = x + 6;
-            var zLeft = xLeft + fieldWidth + gap;
-            placeCoordinateBox(coordinateXBox, xLeft, cursorY, fieldWidth);
-            placeCoordinateBox(coordinateZBox, zLeft, cursorY, zWidth);
-            renderCoordinateFrame(graphics, xLeft, cursorY - 2, fieldWidth, coordinateXBox);
-            renderCoordinateFrame(graphics, zLeft, cursorY - 2, zWidth, coordinateZBox);
-            cursorY += 18;
+        fitText(graphics, Component.translatable("chunk_leap.side.loaded", loaded, total), x, cursor, w, DIM);
+        if (loaded < total && total > 0) {
+            graphics.fill(x, cursor + 11, rail.right(), cursor + 12, BORDER_DIM);
+            graphics.fill(x, cursor + 11, x + w * loaded / total, cursor + 12, TEXT);
         }
-
-        // Execute button
-        var canExecute = validation.valid() && pendingOpId == null;
-        var executeHovered = inside(mouseX, mouseY, x + 6, cursorY, inner, ROW_H);
-        graphics.fill(x + 6, cursorY, x + 6 + inner, cursorY + ROW_H,
-                canExecute ? (executeHovered ? 0x50C77DFF : 0x30C77DFF) : 0x20000000);
-        border(graphics, x + 6, cursorY, inner, ROW_H, canExecute ? PANEL_BORDER : BORDER_DIM);
-        var label = page == Page.BLOCKS
-                ? Component.translatable("chunk_leap.action.swap")
-                : Component.translatable("chunk_leap.action.teleport");
-        graphics.text(font, label, x + 6 + (inner - font.width(label)) / 2, cursorY + 4,
-                canExecute ? TEXT : MUTED);
-        executeRect = new int[]{x + 6, cursorY, inner, ROW_H};
-        cursorY += ROW_H + 6;
-
-        // Secondary hints
-        graphics.text(font, Component.translatable("chunk_leap.action.clear_hint"), x + 6, cursorY, MUTED);
+        cursor += 17;
+        if (cursor + font.lineHeight <= rail.bottom()) {
+            graphics.enableScissor(x, cursor, rail.right(), rail.bottom());
+            renderInspection(graphics, x, cursor);
+            graphics.disableScissor();
+        }
     }
 
-    private static void placeCoordinateBox(EditBox box, int frameX, int textY, int frameWidth) {
-        box.setX(frameX + 2);
-        box.setY(textY);
-        box.setWidth(Math.max(1, frameWidth - 4));
+    private void renderCoordinateField(GuiGraphicsExtractor graphics, String axis, Rect rect, EditBox box) {
+        fill(graphics, rect, INSET);
+        if (box.isFocused()) graphics.fill(rect.x(), rect.bottom() - 1, rect.right(), rect.bottom(), PANEL_BORDER);
+        graphics.text(font, axis, rect.x() + 4, rect.y() + 4, DIM, false);
+        box.setX(rect.x() + 14);
+        box.setY(rect.y() + 4);
+        box.setWidth(rect.width() - 16);
     }
 
-    private static void renderCoordinateFrame(GuiGraphicsExtractor graphics, int x, int y, int width,
-                                              EditBox box) {
-        graphics.fill(x, y, x + width, y + 14,
-                box.isFocused() ? 0x40000000 : 0x24000000);
-        border(graphics, x, y, width, 14,
-                box.isFocused() ? PANEL_BORDER : BORDER_DIM);
-    }
-
-    private int renderRegionCard(GuiGraphicsExtractor graphics, int x, int y, int w, RegionCard card) {
-        graphics.fill(x, y, x + w, y + CARD_H, 0x28000000);
-        border(graphics, x, y, w, CARD_H, BORDER_DIM);
-        if (card == null) {
-            graphics.text(font, Component.translatable("chunk_leap.region.none"), x + 4, y + 3, MUTED);
-            graphics.text(font, Component.translatable("chunk_leap.region.none_hint"), x + 4, y + 14, MUTED);
-            return y + CARD_H;
+    private void renderRegionRow(GuiGraphicsExtractor graphics, Rect row, ChunkLeapSelection shape,
+                                 boolean target, int mouseX, int mouseY) {
+        var label = Component.translatable(target ? "chunk_leap.region.b" : "chunk_leap.region.a");
+        if (shape == null) {
+            renderSummaryRow(graphics, row, label, Component.translatable("chunk_leap.region.none"), null,
+                    target, false);
+            return;
         }
-        graphics.text(font, Component.literal(card.dimension().identifier().getPath()), x + 4, y + 3, ACCENT);
-        var bounds = card.bounds();
-        var width = bounds == null ? 1 : bounds.width();
-        var height = bounds == null ? 1 : bounds.height();
-        graphics.text(font, Component.translatable("chunk_leap.region.count", card.count(), width, height),
-                x + 4, y + 14, TEXT);
-        return y + CARD_H;
+        buttonRects.put(target ? "region_target" : "region_source", row);
+        var bounds = shape.bounds();
+        var size = Component.translatable("chunk_leap.region.count", shape.count(), bounds.width(), bounds.height());
+        renderSummaryRow(graphics, row, label, dimensionName(shape.dimension()), size, target,
+                row.contains(mouseX, mouseY));
+    }
+
+    private void renderSummaryRow(GuiGraphicsExtractor graphics, Rect row, Component label, Component value,
+                                  Component detail, boolean target, boolean hover) {
+        fill(graphics, row, hover ? 0x28FFFFFF : INSET);
+        if (target) graphics.fill(row.x(), row.y(), row.x() + 1, row.bottom(), ACCENT);
+        var x = row.x() + 5;
+        var valueX = x + font.width(label) + 6;
+        var remaining = row.right() - valueX - 4;
+        var singleLine = detail == null || font.width(value) + 7 + font.width(detail) <= remaining;
+        var textY = row.y() + (singleLine ? 8 : 3);
+        graphics.text(font, label, x, textY, target ? ACCENT : TEXT, false);
+        fitText(graphics, value, valueX, textY, remaining, DIM);
+        if (detail != null) {
+            var detailX = singleLine ? valueX + font.width(value) + 7 : valueX;
+            fitText(graphics, detail, detailX, singleLine ? textY : textY + 10, row.right() - detailX - 4, TEXT);
+        }
     }
     private record Validation(boolean valid, Component component) {
     }
 
     private Validation validationMessage() {
-        if (page == Page.ENTITIES) {
-            return new Validation(selection.entityId() >= 0 && selection.hasEntityTarget(),
-                    Component.translatable(selection.entityId() < 0
-                            ? "chunk_leap.validate.entity_none"
-                            : selection.hasEntityTarget()
-                                    ? "chunk_leap.validate.entity_ready"
-                                    : "chunk_leap.validate.entity_pick_destination"));
-        }
+        if (pendingTeleportId != null) return new Validation(false, Component.translatable("chunk_leap.validate.preparing"));
         // A swap already in flight locks the button instead of validating a second selection.
         if (pendingOpId != null) {
             var progress = ChunkMapClientState.preloadProgress(pendingOpId);
@@ -816,22 +840,23 @@ public final class ChunkLeapScreen extends UiScreen {
             }
             return new Validation(false, Component.translatable("chunk_leap.validate.committing"));
         }
-        if (selection.isEmpty()) {
-            return new Validation(false, Component.translatable("chunk_leap.validate.no_source"));
+        if (page == Page.ENTITIES) {
+            var draft = selection.entity();
+            if (draft.source() == null) return new Validation(false, Component.translatable("chunk_leap.validate.entity_none"));
+            if (draft.target() == null) return new Validation(false, Component.translatable("chunk_leap.validate.entity_pick_destination"));
+            if (draft.source().structure() != null && !draft.source().dimension().equals(ChunkMapViewClient.playerDimension())) {
+                return new Validation(false, Component.translatable("chunk_leap.reason.structure_dimension"));
+            }
+            return new Validation(true, Component.translatable("chunk_leap.validate.entity_ready"));
         }
-        if (!selection.hasTarget()) {
-            return new Validation(false, Component.translatable("chunk_leap.validate.no_target"));
-        }
-        var max = ChunkLeapClientConfig.maxRegionChunks();
-        if (selection.sourceCount() > max) {
-            return new Validation(false, Component.translatable("chunk_leap.validate.too_large", max));
-        }
-        // Equal size and matching shape are guaranteed: the target is the source shape re-anchored, so
-        // the only remaining checks are load coverage and the size cap.
-        var source = selection.sourceSelection();
-        var target = selection.targetSelection();
-        if (source == null || target == null) {
-            return new Validation(false, Component.translatable("chunk_leap.validate.incomplete"));
+        var source = sourceShape();
+        var target = targetShape(source);
+        if (source == null) return new Validation(false, Component.translatable("chunk_leap.validate.no_source"));
+        if (target == null) return new Validation(false, Component.translatable("chunk_leap.validate.no_target"));
+        var max = ChunkMapSelection.blockLimit(ChunkLeapClientConfig.maxRegionChunks());
+        if (source.count() > max) return new Validation(false, Component.translatable("chunk_leap.validate.too_large", max));
+        if (source.dimension().equals(target.dimension()) && source.chunks().stream().anyMatch(target.chunks()::contains)) {
+            return new Validation(false, Component.translatable("chunk_leap.reason.overlap"));
         }
         // Only the viewed dimension has tile data on this client, so coverage is gated per side and only
         // for the page currently shown. The server load-checks both sides before committing anyway.
@@ -853,49 +878,54 @@ public final class ChunkLeapScreen extends UiScreen {
         return new Validation(true, Component.translatable("chunk_leap.validate.ok"));
     }
 
-    /** Source card text: count plus bounding box, or null when nothing is selected. */
-    private RegionCard sourceCardText() {
-        if (selection.isEmpty()) return null;
-        return new RegionCard(selection.sourceDimension(), selection.sourceCount(), selection.sourceBounds());
+    private ChunkLeapSelection sourceShape() {
+        return ChunkMapSelection.wireShape(selection.source());
     }
 
-    /** Target card text: the derived shape at its placed origin, or null before it is placed. */
-    private RegionCard targetCardText() {
-        var target = selection.targetSelection();
-        if (target == null) return null;
-        return new RegionCard(selection.targetDimension(), target.count(), target.bounds());
+    private ChunkLeapSelection targetShape(ChunkLeapSelection source) {
+        var anchor = selection.target();
+        return anchor == null ? null : anchor.place(source);
     }
 
-    /** What a region card shows: a dimension, a chunk count and a bounding box. */
-    private record RegionCard(ResourceKey<Level> dimension, int count, ChunkLeapRegion bounds) {
-    }
-    private void renderFooter(GuiGraphicsExtractor graphics) {
-        var r = canvasRect();
-        var cx = r[0] + r[2] / 2;
-        var line1 = Component.translatable("chunk_leap.hint.line1");
-        var line2 = Component.translatable("chunk_leap.hint.line2");
-        graphics.text(font, line1, cx - font.width(line1) / 2, height - FOOTER_H + 2, MUTED);
-        graphics.text(font, line2, cx - font.width(line2) / 2, height - FOOTER_H + 13, MUTED);
-    }
+    private void renderFooter(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        var footer = workspace.footer();
+        var confirming = hasConfirmation();
+        var label = Component.translatable(confirming ? "chunk_leap.action.confirm" :
+                page == Page.BLOCKS ? "chunk_leap.action.swap" : "chunk_leap.action.teleport");
+        var actionWidth = Math.min(footer.width() / 2, Math.max(64, font.width(label) + 12));
+        var action = new Rect(footer.right() - actionWidth - 6, footer.y() + 5, actionWidth, 18);
+        executeRect = action;
+        var validation = validationMessage();
+        var hover = action.contains(mouseX, mouseY);
+        graphics.fill(footer.x(), footer.y(), footer.right(), footer.y() + 1, BORDER_DIM);
+        fill(graphics, action, validation.valid() && hover ? 0x32FFFFFF : INSET);
+        border(graphics, action.x(), action.y(), action.width(), action.height(),
+                validation.valid() ? PANEL_BORDER : BORDER_DIM);
+        centered(graphics, label, action.x() + 3, action.y() + 5, action.width() - 6,
+                validation.valid() ? TEXT : MUTED);
 
-    private void renderConfirmOverlay(GuiGraphicsExtractor graphics) {
-        var result = validationMessage();
-        if (!result.valid()) {
-            confirmTicks = 0;
-            return;
+        var source = sourceShape();
+        var cost = page == Page.ENTITIES ? ChunkLeapCost.forEntityTeleport()
+                : ChunkLeapCost.forSwap(source == null ? 0 : source.count(), 0);
+        var info = Component.translatable(page == Page.ENTITIES ? "chunk_leap.cost.entity" : "chunk_leap.cost.minimum", cost);
+        var showFlash = !confirming && pendingOpId == null && pendingTeleportId == null && statusFrames > 0;
+        var status = confirming ? Component.translatable(page == Page.ENTITIES
+                ? "chunk_leap.confirm_entity.title" : "chunk_leap.confirm.title")
+                : showFlash ? statusMessage : validation.component();
+        var x = footer.x() + 10;
+        var available = action.x() - x - 6;
+        var color = showFlash ? statusColor : TEXT;
+        graphics.fill(x - 4, footer.y() + 6, x - 3, footer.bottom() - 6, confirming || validation.valid() ? ACCENT : BORDER_DIM);
+        var inline = !confirming && font.width(status) + font.width(info) + 18 <= available;
+        var textY = footer.y() + (inline ? 10 : 5);
+        fitText(graphics, status, x, textY, available, color);
+        if (confirming) {
+            fitText(graphics, Component.translatable("chunk_leap.confirm.keys"), x, textY + 10, available, DIM);
+        } else {
+            var costX = inline ? x + font.width(status) + 12 : x;
+            if (inline) graphics.fill(costX - 6, textY + 1, costX - 5, textY + 8, BORDER_DIM);
+            fitText(graphics, info, costX, inline ? textY : textY + 10, available - (costX - x), DIM);
         }
-        var boxW = Math.min(300, width - 40);
-        var boxH = 60;
-        var x = (width - boxW) / 2;
-        var y = (height - boxH) / 2;
-        graphics.fill(x, y, x + boxW, y + boxH, 0xE0101014);
-        border(graphics, x, y, boxW, boxH, PANEL_BORDER);
-        // Entity and chunk modes are different operations, so the confirmation must not reuse the
-        // chunk-swap wording for an entity teleport.
-        var prefix = page == Page.ENTITIES ? "chunk_leap.confirm_entity." : "chunk_leap.confirm.";
-        graphics.text(font, Component.translatable(prefix + "title"), x + 10, y + 10, ACCENT);
-        graphics.text(font, Component.translatable(prefix + "body"), x + 10, y + 24, TEXT);
-        graphics.text(font, Component.translatable(prefix + "keys"), x + 10, y + 42, MUTED);
     }
 
     private static void border(GuiGraphicsExtractor graphics, int x, int y, int w, int h, int color) {
@@ -906,7 +936,7 @@ public final class ChunkLeapScreen extends UiScreen {
     }
 
     private static boolean inside(double mouseX, double mouseY, int x, int y, int w, int h) {
-        return mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
+        return mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
     }
 
     // ---------------------------------------------------------------- input
@@ -921,6 +951,14 @@ public final class ChunkLeapScreen extends UiScreen {
             return true;
         }
 
+        var execute = event.button() == 0 && executeRect != null && executeRect.contains(mouseX, mouseY);
+        if (execute) {
+            clearCoordinateFocus();
+            requestExecution();
+            return true;
+        }
+        if (blockGesture != null || panButton != -1) return true;
+
         // Native EditBox input only works when the click itself reaches the box; setting the focus flag
         // without forwarding the click leaves the caret/input handler uninitialised.
         if (event.button() == 0 && (focusCoordinateBox(event, doubleClick, coordinateXBox)
@@ -932,18 +970,20 @@ public final class ChunkLeapScreen extends UiScreen {
         // Header controls first.
         for (var entry : buttonRects.entrySet()) {
             var r = entry.getValue();
-            if (!inside(mouseX, mouseY, r[0], r[1], r[2], r[3])) continue;
+            if (!r.contains(mouseX, mouseY)) continue;
+            if (event.button() != 0) return true;
             switch (entry.getKey()) {
                 case "dim_prev" -> cycleDimension(-1);
                 case "dim_next" -> cycleDimension(1);
-                case "mode" -> page = page == Page.BLOCKS ? Page.ENTITIES : Page.BLOCKS;
-                case "slot_source" -> {
-                    page = Page.BLOCKS;
-                    placingTarget = false;
-                }
-                case "slot_target" -> {
-                    page = Page.BLOCKS;
-                    placingTarget = true;
+                case "page_blocks" -> switchPage(Page.BLOCKS);
+                case "page_entities" -> switchPage(Page.ENTITIES);
+                case "slot_source" -> selectSourceSlot();
+                case "slot_target" -> selectTargetSlot();
+                case "region_source" -> focusRegion(sourceShape());
+                case "region_target" -> focusRegion(targetShape(sourceShape()));
+                case "entity_reset" -> {
+                    selection.selectEntity(null);
+                    cancelConfirmation();
                 }
                 default -> {
                     return super.mouseClicked(event, doubleClick);
@@ -952,72 +992,19 @@ public final class ChunkLeapScreen extends UiScreen {
             return true;
         }
 
-        // An armed confirmation is cancelled by clicking outside the execute button, then the click is
-        // swallowed so it cannot also start a selection drag.
-        if (confirmTicks > 0 && !(executeRect[0] >= 0 && inside(mouseX, mouseY, executeRect[0],
-                executeRect[1], executeRect[2], executeRect[3]))) {
-            confirmTicks = 0;
-            flash("chunk_leap.status.cancelled", MUTED);
-            return true;
-        }
-
-
-
-        // Preview button.
-
-        // Execute button.
-        if (executeRect[0] >= 0 && inside(mouseX, mouseY, executeRect[0], executeRect[1],
-                executeRect[2], executeRect[3])) {
-            if (confirmTicks > 0) {
-                confirmTicks = 0;
-                commit();
-            } else if (validationMessage().valid()) {
-                if (ChunkLeapClientConfig.confirmSwap()) {
-                    confirmTicks = 200;
-                } else {
-                    commit();
-                }
-            } else {
-                flash("chunk_leap.status.invalid", DANGER);
-            }
-            return true;
-        }
-
         var g = geometry();
         if (inside(mouseX, mouseY, g.left(), g.top(), g.width(), g.height())) {
-            if (event.button() == 1 || event.button() == 2 || event.hasShiftDown()) {
-                panning = true;
+            if (event.button() == 0 && page == Page.BLOCKS && event.hasControlDown()) {
+                // Ctrl+Shift must get here before the Shift-only pan binding.
+                beginBlockGesture(mouseX, mouseY, event.hasShiftDown()
+                        ? ChunkMapSelection.SourceGesture.SUBTRACT : ChunkMapSelection.SourceGesture.CONTROL);
+            } else if (event.button() == 1 || event.button() == 2 || event.button() == 0 && event.hasShiftDown()) {
+                panButton = event.button();
             } else if (event.button() == 0) {
                 if (page == Page.ENTITIES) {
                     handleEntityClick(mouseX, mouseY);
-                } else if (event.hasControlDown()) {
-                    // Ctrl-click edits the selection chunk by chunk, so a selection need not be a
-                    // rectangle: isolated chunks can be added or removed individually.
-                    var chunk = chunkAt(mouseX, mouseY);
-                    var atLimit = selection.sourceIsIn(dimension)
-                            && selection.sourceCount() >= ChunkLeapClientConfig.maxRegionChunks();
-                    if (!selection.isSelected(chunk) && atLimit) {
-                        selectionClamped = true;
-                        flash("chunk_leap.status.selection_limit", DANGER);
-                        return true;
-                    }
-                    var added = selection.toggle(dimension, chunk);
-                    selectionClamped = selection.sourceCount() >= ChunkLeapClientConfig.maxRegionChunks();
-                    flash(added ? "chunk_leap.status.chunk_added" : "chunk_leap.status.chunk_removed", MUTED);
-                } else if (placingTarget) {
-                    // One click places the target and the mode STAYS armed, so the player can keep
-                    // clicking to fine-tune the position instead of re-arming after every attempt.
-                    // The shape is the source shape, so nothing needs drawing by hand.
-                    var chunk = chunkAt(mouseX, mouseY);
-                    selection.setTargetOrigin(dimension, chunk);
-                    flash("chunk_leap.status.target_set", MUTED);
                 } else {
-                    // Clicking selects the chunk under the cursor immediately; dragging from here
-                    // grows the same selection into a rectangle, so a single click needs no drag.
-                    dragging = true;
-                    dragAnchor = chunkAt(mouseX, mouseY);
-                    selection.setRectangle(dimension, dragAnchor, dragAnchor);
-                    selectionClamped = false;
+                    beginBlockGesture(mouseX, mouseY, placingTarget ? null : ChunkMapSelection.SourceGesture.REPLACE);
                 }
             }
             return true;
@@ -1025,8 +1012,88 @@ public final class ChunkLeapScreen extends UiScreen {
         return super.mouseClicked(event, doubleClick);
     }
 
+    private void switchPage(Page next) {
+        if (page == next) return;
+        cancelConfirmation();
+        cancelMapGesture();
+        operationGuide.reset();
+        page = next;
+        buttonRects.remove("slot_source");
+        buttonRects.remove("slot_target");
+    }
+
+    private void focusRegion(ChunkLeapSelection shape) {
+        if (shape == null) return;
+        switchDimension(shape.dimension());
+        var bounds = shape.bounds();
+        panChunkX = ((double) bounds.minChunkX() + bounds.maxChunkX() + 1) / 2;
+        panChunkZ = ((double) bounds.minChunkZ() + bounds.maxChunkZ() + 1) / 2;
+        syncAnchor();
+    }
+
+    private void selectSourceSlot() {
+        switchPage(Page.BLOCKS);
+        cancelConfirmation();
+        cancelMapGesture();
+        placingTarget = false;
+    }
+
+    private void selectTargetSlot() {
+        switchPage(Page.BLOCKS);
+        cancelConfirmation();
+        cancelMapGesture();
+        placingTarget = !selection.source().chunks().isEmpty();
+        if (placingTarget) flash("chunk_leap.status.pick_target", MUTED);
+    }
+
+    private void cancelMapGesture() {
+        blockGesture = null;
+        panButton = -1;
+    }
+
+    private void beginBlockGesture(double x, double y, ChunkMapSelection.SourceGesture mode) {
+        blockGesture = new BlockGesture(selection.source(), dimension, chunkAt(x, y), x, y, mode,
+                ChunkLeapClientConfig.maxRegionChunks());
+        blockGesture.update(x, y, blockGesture.anchor);
+    }
+
+    private static final class BlockGesture {
+        private final ChunkMapSelection.Source original;
+        private final ResourceKey<Level> dimension;
+        private final ChunkPos anchor;
+        private final double startX;
+        private final double startY;
+        private final ChunkMapSelection.SourceGesture sourceEdit;
+        private final int limit;
+        private ChunkMapSelection.Candidate candidate;
+        private ChunkPos endpoint;
+        private boolean dragged;
+
+        private BlockGesture(ChunkMapSelection.Source original, ResourceKey<Level> dimension, ChunkPos anchor,
+                             double startX, double startY, ChunkMapSelection.SourceGesture sourceEdit, int limit) {
+            this.original = original;
+            this.dimension = dimension;
+            this.anchor = anchor;
+            this.startX = startX;
+            this.startY = startY;
+            this.sourceEdit = sourceEdit;
+            this.limit = limit;
+        }
+
+        private void update(double mouseX, double mouseY, ChunkPos current) {
+            var dx = mouseX - startX;
+            var dy = mouseY - startY;
+            var wasDragged = dragged;
+            dragged |= dx * dx + dy * dy >= DRAG_THRESHOLD_SQUARED || !anchor.equals(current);
+            if (sourceEdit != null && (candidate == null || wasDragged != dragged || !current.equals(endpoint))) {
+                candidate = sourceEdit.candidate(original, dimension, anchor, current, dragged, limit);
+                endpoint = current;
+            }
+        }
+    }
+
     private boolean focusCoordinateBox(MouseButtonEvent event, boolean doubleClick, EditBox box) {
-        if (box == null || !box.isMouseOver(event.x(), event.y())) return false;
+        if (!coordinateBoxesVisible || box == null || !box.isMouseOver(event.x(), event.y())) return false;
         setCoordinateFocus(box);
         box.mouseClicked(event, doubleClick);
         return true;
@@ -1059,38 +1126,84 @@ public final class ChunkLeapScreen extends UiScreen {
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
         var g = geometry();
-        if (panning) {
+        if (ChunkLeapGodView.isActive()) {
+            cancelMapGesture();
+            return true;
+        }
+        if (event.button() == panButton) {
             panChunkX -= dx / g.chunkSize();
             panChunkZ -= dy / g.chunkSize();
             viewClient.invalidate();
             ensureAnchorCoversView();
             return true;
         }
-        if (dragging) {
-            // Defensive: never let a drag run without its anchor being set.
-            if (dragAnchor == null) dragAnchor = chunkAt(event.x(), event.y());
-            var current = chunkAt(event.x(), event.y());
-            var cap = ChunkLeapClientConfig.maxRegionChunks();
-            var region = ChunkLeapRegion.of(dimension, dragAnchor, current).clampArea(dragAnchor, cap);
-            // The anchor corner stays put while clamping, so the rectangle never jumps under the cursor.
-            selection.setRectangle(dimension,
-                    region.minChunkX() == dragAnchor.x() ? dragAnchor : current,
-                    region.minChunkX() == dragAnchor.x() ? current : dragAnchor);
-            selectionClamped = selection.sourceCount() >= cap;
+        if (event.button() == 0 && blockGesture != null) {
+            updateBlockGesture(blockGesture, event);
             return true;
         }
         return super.mouseDragged(event, dx, dy);
     }
 
+    private void updateBlockGesture(BlockGesture gesture, MouseButtonEvent event) {
+        var g = geometry();
+        var x = Math.clamp(event.x(), g.left(), Math.nextDown((double) g.right()));
+        var y = Math.clamp(event.y(), g.top(), Math.nextDown((double) g.bottom()));
+        gesture.update(event.x(), event.y(), chunkAt(x, y));
+    }
+
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (panning || dragging) {
-            panning = false;
-            dragging = false;
-            dragAnchor = null;
+        if (ChunkLeapGodView.isActive()) {
+            cancelMapGesture();
+            return true;
+        }
+        if (event.button() == panButton) {
+            panButton = -1;
+            return true;
+        }
+        if (event.button() == 0 && blockGesture != null) {
+            var gesture = blockGesture;
+            updateBlockGesture(gesture, event);
+            blockGesture = null;
+            if (gesture.candidate != null) {
+                applySourceGesture(gesture);
+            } else {
+                var g = geometry();
+                if (!gesture.dragged && inside(event.x(), event.y(), g.left(), g.top(), g.width(), g.height())
+                        && selection.setTarget(targetAnchorAt(event.x(), event.y()))) {
+                    flash("chunk_leap.status.target_set", MUTED);
+                }
+            }
             return true;
         }
         return super.mouseReleased(event);
+    }
+
+    private void applySourceGesture(BlockGesture gesture) {
+        var candidate = gesture.candidate;
+        if (!candidate.valid()) {
+            flash(rejectionMessage(candidate.rejection(), gesture.limit), DANGER);
+            return;
+        }
+        var changed = selection.apply(candidate);
+        if (selection.source().chunks().isEmpty()) {
+            placingTarget = false;
+        } else if (gesture.sourceEdit == ChunkMapSelection.SourceGesture.REPLACE
+                || changed && candidate.original().chunks().isEmpty()) {
+            placingTarget = true;
+            flash(selection.target() == null ? "chunk_leap.status.pick_target" : "", MUTED);
+        } else if (changed && gesture.sourceEdit == ChunkMapSelection.SourceGesture.CONTROL && !gesture.dragged) {
+            flash(candidate.replacement().chunks().contains(gesture.anchor)
+                    ? "chunk_leap.status.chunk_added" : "chunk_leap.status.chunk_removed", MUTED);
+        }
+    }
+
+    private static Component rejectionMessage(ChunkMapSelection.Rejection reason, int limit) {
+        return switch (reason) {
+            case WRONG_DIMENSION -> Component.translatable("chunk_leap.validate.source_dimension");
+            case COUNT -> Component.translatable("chunk_leap.validate.too_large", ChunkMapSelection.blockLimit(limit));
+            case SPAN -> Component.translatable("chunk_leap.validate.selection_span", ChunkLeapSelection.MAX_OFFSET);
+        };
     }
 
     @Override
@@ -1152,20 +1265,21 @@ public final class ChunkLeapScreen extends UiScreen {
         // WASD pans whichever view is showing. Handled after the text fields so screen shortcuts can never
         // steal keys from an active editor.
         if (handlePanKey(event.key())) return true;
+        if (ChunkLeapGodView.isActive()) {
+            if (event.key() == InputConstants.KEY_C || event.key() == InputConstants.KEY_ESCAPE) exitGodView();
+            return true;
+        }
         switch (event.key()) {
             case InputConstants.KEY_TAB -> {
-                page = page == Page.BLOCKS ? Page.ENTITIES : Page.BLOCKS;
+                switchPage(page == Page.BLOCKS ? Page.ENTITIES : Page.BLOCKS);
                 return true;
             }
             case InputConstants.KEY_1 -> {
-                page = Page.BLOCKS;
-                placingTarget = false;
+                selectSourceSlot();
                 return true;
             }
             case InputConstants.KEY_2 -> {
-                page = Page.BLOCKS;
-                placingTarget = true;
-                flash("chunk_leap.status.pick_target", MUTED);
+                selectTargetSlot();
                 return true;
             }
             case InputConstants.KEY_LBRACKET -> {
@@ -1189,8 +1303,10 @@ public final class ChunkLeapScreen extends UiScreen {
                 return true;
             }
             case InputConstants.KEY_R -> {
+                cancelConfirmation();
+                cancelMapGesture();
                 selection.clear();
-                selectionClamped = false;
+                placingTarget = false;
                 return true;
             }
             case InputConstants.KEY_F -> {
@@ -1222,21 +1338,7 @@ public final class ChunkLeapScreen extends UiScreen {
                 return true;
             }
             case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> {
-                // Two-stage confirm, matching the execute button. Previously Enter re-armed the confirm
-                // unconditionally, so a second press could never complete it — the gate could be entered
-                // but never passed from the keyboard.
-                if (confirmTicks > 0) {
-                    confirmTicks = 0;
-                    commit();
-                } else if (validationMessage().valid()) {
-                    if (ChunkLeapClientConfig.confirmSwap()) {
-                        confirmTicks = 200;
-                    } else {
-                        commit();
-                    }
-                } else {
-                    flash("chunk_leap.status.invalid", DANGER);
-                }
+                requestExecution();
                 return true;
             }
             case InputConstants.KEY_ESCAPE -> {
@@ -1245,8 +1347,8 @@ public final class ChunkLeapScreen extends UiScreen {
                     exitGodView();
                     return true;
                 }
-                if (confirmTicks > 0) {
-                    confirmTicks = 0;
+                if (hasConfirmation()) {
+                    cancelConfirmation();
                     flash("chunk_leap.status.cancelled", MUTED);
                     return true;
                 }
@@ -1261,23 +1363,67 @@ public final class ChunkLeapScreen extends UiScreen {
 
     // ---------------------------------------------------------------- actions
 
-    private void commit() {
-        if (page == Page.ENTITIES) {
-            var entityId = selection.entityId();
-            var target = selection.entityTarget();
-            if (entityId < 0 || target == null) return;
-            var marker = selectedMarker();
-            if (marker == null) return;
-            MisakaNetworkClient.send(new ChunkLeapPackets.EntityTeleportPacket(
-                    entityId, dimension.identifier().toString(),
-                    target.getX(), target.getY(), target.getZ(), marker.structure(),
-                    org.lwjgl.glfw.GLFW.glfwGetKey(minecraft.getWindow().handle(), org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT)
-                            == org.lwjgl.glfw.GLFW.GLFW_PRESS));
+    private Confirmation fingerprint() {
+        if (page == Page.BLOCKS) {
+            return new Confirmation(page, selection.source(), selection.target(), ChunkLeapClientConfig.movePlayers(), null, false);
+        }
+        var draft = selection.entity();
+        var align = draft.source() != null && draft.source().structure() != null
+                && (InputConstants.isKeyDown(minecraft.getWindow(), InputConstants.KEY_LSHIFT)
+                || InputConstants.isKeyDown(minecraft.getWindow(), InputConstants.KEY_RSHIFT));
+        return new Confirmation(page, null, null, false, draft, align);
+    }
+
+    private boolean hasConfirmation() {
+        if (confirmation != null && (net.minecraft.util.Util.getMillis() >= confirmationUntil
+                || !confirmation.equals(fingerprint()))) cancelConfirmation();
+        return confirmation != null;
+    }
+
+    private void cancelConfirmation() {
+        confirmation = null;
+    }
+
+    private void requestExecution() {
+        if (ChunkLeapGodView.isActive() || blockGesture != null || panButton != -1) return;
+        var result = validationMessage();
+        if (!result.valid()) {
+            statusMessage = result.component();
+            statusColor = DANGER;
+            statusFrames = 90;
+            return;
+        }
+        var operation = fingerprint();
+        if (ChunkLeapClientConfig.confirmSwap() && !hasConfirmation()) {
+            confirmation = operation;
+            confirmationUntil = net.minecraft.util.Util.getMillis() + 10_000;
+            operationGuide.reset();
+            return;
+        }
+        cancelConfirmation();
+        commit(operation);
+    }
+
+    private void commit(Confirmation operation) {
+        if (operation.page() == Page.ENTITIES) {
+            var source = operation.entity().source();
+            var target = operation.entity().target();
+            pendingTeleportId = UUID.randomUUID();
+            teleportDeadline = net.minecraft.util.Util.getMillis() + 30_000;
+            var targetId = target.dimension().identifier().toString();
+            var packet = source.structure() == null
+                    ? ChunkLeapPackets.EntityTeleportPacket.forEntity(pendingTeleportId, source.uuid(),
+                            source.dimension().identifier().toString(), targetId, target.x(), target.z())
+                    : ChunkLeapPackets.EntityTeleportPacket.forStructure(pendingTeleportId, source.markerId(), targetId,
+                            target.x(), target.z(), source.structure(), operation.alignDirection());
+            if (minecraft.player != null && minecraft.player.getUUID().equals(source.uuid())
+                    && !source.dimension().equals(target.dimension())) ChunkLeapTransition.markPossibleTransition();
+            MisakaNetworkClient.send(packet);
             flash("chunk_leap.status.entity_requested", MUTED);
             return;
         }
-        var source = selection.sourceSelection();
-        var target = selection.targetSelection();
+        var source = ChunkMapSelection.wireShape(operation.source());
+        var target = operation.anchor().place(source);
         if (source == null || target == null) return;
         pendingOpId = UUID.randomUUID();
         // A cross-dimension swap will respawn the local player, so arm the attribution window that
@@ -1287,7 +1433,7 @@ public final class ChunkLeapScreen extends UiScreen {
         }
         MisakaNetworkClient.send(new ChunkLeapPackets.SwapRequestPacket(pendingOpId, source,
                 target.dimension(), target.originChunkX(), target.originChunkZ(),
-                ChunkLeapClientConfig.movePlayers()));
+                operation.movePlayers()));
         flash("chunk_leap.status.requested", MUTED);
     }
 
@@ -1300,22 +1446,27 @@ public final class ChunkLeapScreen extends UiScreen {
      */
     private void handleEntityClick(double mouseX, double mouseY) {
         if (renderer == null) return;
-        var picked = renderer.pickMarker(geometry(), mouseX, mouseY, dimension);
-        if (picked != null) {
-            selection.setEntity(picked.entityId());
+        var draft = selection.entity();
+        if (draft.source() == null) {
+            var picked = renderer.pickMarker(geometry(), mouseX, mouseY, dimension);
+            if (picked == null || picked.entityUuid() == null && picked.structure() == null) {
+                flash("chunk_leap.status.entity_none", DANGER);
+                return;
+            }
+            selection.selectEntity(new ChunkMapSelection.EntitySource(dimension, picked.entityUuid(), picked.structure(),
+                    picked.entityId(), picked.typeId(), picked.blockX(), picked.blockZ()));
+            cancelConfirmation();
             flash("chunk_leap.status.entity_picked", MUTED);
             return;
         }
-        if (selection.entityId() < 0) {
-            flash("chunk_leap.status.entity_none", DANGER);
+        if (!draft.acceptsDimension(dimension)) {
+            flash("chunk_leap.reason.structure_dimension", DANGER);
             return;
         }
-        // A destination click stores the exact block column; the Y is filled in server-side from the
-        // real surface there, so the map never has to guess a height.
-        var blockX = blockXAt(mouseX);
-        var blockZ = blockZAt(mouseY);
-        selection.setEntityTarget(blockX, 0, blockZ);
-        flash("chunk_leap.status.target_set", MUTED);
+        if (selection.setEntityTarget(new ChunkMapSelection.EntityTarget(dimension, blockXAt(mouseX), blockZAt(mouseY)))) {
+            cancelConfirmation();
+            flash("chunk_leap.status.target_set", MUTED);
+        }
     }
 
     /** Entity id of the marker under the cursor, or -1; drives the dot highlight. */
@@ -1339,36 +1490,33 @@ public final class ChunkLeapScreen extends UiScreen {
                 : Component.translatable("chunk_leap.entity.physical_structure"), mouseX, mouseY);
     }
 
-    /** Names the selected entity and shows where it will be sent. */
-    private int renderEntityDetails(GuiGraphicsExtractor graphics, int x, int y, int inner) {
-        var marker = selectedMarker();
-        if (marker == null) {
-            graphics.text(font, Component.translatable("chunk_leap.entity.none"), x, y, MUTED);
-            return y + 12;
+    private void renderEntityDetails(GuiGraphicsExtractor graphics, Rect rowA, Rect rowB) {
+        var draft = selection.entity();
+        var source = draft.source();
+        var sourceName = source == null ? Component.translatable("chunk_leap.region.none")
+                : source.structure() == null ? entityName(source.typeId())
+                : Component.translatable("chunk_leap.entity.physical_structure");
+        if (rowA.bottom() <= workspace.summary().bottom()) {
+            renderSummaryRow(graphics, rowA, Component.translatable("chunk_leap.region.a"), sourceName,
+                    source == null ? null : dimensionName(source.dimension()), false, false);
         }
-        graphics.text(font, Component.translatable("chunk_leap.entity.selected", marker.structure() == null ? entityName(marker.typeId())
-                        : Component.translatable("chunk_leap.entity.physical_structure")),
-                x, y, ACCENT);
-        y += 11;
-        var target = selection.entityTarget();
-        if (target != null) {
-            graphics.text(font, Component.translatable("chunk_leap.entity.destination",
-                    target.getX(), target.getZ()), x, y, TEXT);
-            y += 11;
-        } else {
-            graphics.text(font, Component.translatable("chunk_leap.entity.pick_destination"), x, y, MUTED);
-            y += 11;
+        var target = draft.target();
+        var destination = target != null ? dimensionName(target.dimension()) : Component.translatable(source == null
+                ? "chunk_leap.region.none" : draft.acceptsDimension(dimension)
+                ? "chunk_leap.entity.pick_destination" : "chunk_leap.reason.structure_dimension");
+        if (rowB.bottom() <= workspace.summary().bottom()) {
+            renderSummaryRow(graphics, rowB, Component.translatable("chunk_leap.region.b"), destination,
+                    target == null ? null : Component.literal("X " + target.x() + "  Z " + target.z()), true, false);
         }
-        return y + 2;
     }
 
-    /** The marker record for the selected entity id, or null when none is picked. */
-    private ChunkLeapPackets.Marker selectedMarker() {
-        if (selection.entityId() < 0 || dimension == null) return null;
+    private int selectedEntityId() {
+        var source = selection.entity().source();
+        if (source == null || !source.dimension().equals(dimension)) return -1;
         for (var marker : ChunkMapClientState.map(dimension.identifier().toString()).markers()) {
-            if (marker.entityId() == selection.entityId()) return marker;
+            if (source.matches(marker.entityUuid(), marker.structure())) return marker.entityId();
         }
-        return null;
+        return -1;
     }
     /**
      * Enters or leaves the god view for the hovered chunk.
@@ -1476,9 +1624,7 @@ public final class ChunkLeapScreen extends UiScreen {
             flash("chunk_leap.validate.committing", DANGER);
             return;
         }
-        var chunk = ChunkPos.unpack(hoveredChunk);
         // Aim at the block under the cursor, not the chunk corner, so the landing spot matches the click.
-        var r = canvasRect();
         var targetX = blockXAt(lastMouseX);
         var targetZ = blockZAt(lastMouseY);
         MisakaNetworkClient.send(new ChunkLeapPackets.PlayerTeleportPacket(
@@ -1503,9 +1649,17 @@ public final class ChunkLeapScreen extends UiScreen {
         flash("chunk_leap.status.refreshed", MUTED);
     }
     private void flash(String key, int color) {
-        statusMessage = key == null ? "" : key;
+        if (key == null || key.isEmpty()) {
+            statusFrames = 0;
+        } else {
+            flash(Component.translatable(key), color);
+        }
+    }
+
+    private void flash(Component message, int color) {
+        statusMessage = message;
         statusColor = color;
-        statusTicksInternal = 120;
+        statusFrames = 120;
     }
 
     @Override
