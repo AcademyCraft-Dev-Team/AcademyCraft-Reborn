@@ -6,10 +6,12 @@ import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.chat.Component
 import net.minecraft.world.effect.MobEffectCategory
+import org.academy.api.client.gui.imgui.ImGuiUtilApi
 import org.academy.api.client.gui.screen.UiScreen
 import org.academy.api.client.gui.util.border
 import org.academy.internal.client.gui.OperationGuideOverlay
 import org.academy.internal.client.gui.layout.ReflectionFilterLayout
+import org.academy.internal.client.gui.layout.ReflectionFilterLayout.Body
 import org.academy.internal.client.gui.layout.ReflectionFilterLayout.ListBounds
 import org.academy.internal.client.gui.layout.ReflectionFilterLayout.Rect
 import org.academy.internal.client.gui.layout.ReflectionFilterLayout.RulePane
@@ -34,20 +36,33 @@ class ReflectionFilterScreen(data: ReflectionFilter.Data) : UiScreen(label("titl
     private var searchValue = ""
 
     override fun onInit() {
-        guide.reset()
-        layout = buildReflectionFilterLayout(width, height)
-        root.addChild("reflection_filter_layout", layout.root)
-        val frame = layout.search
-        searchBox = EditBox(font, frame.x, frame.y, maxOf(1, frame.width), frame.height, label("search")).apply {
+        searchBox = addWidget(EditBox(font, 0, 0, 1, 10, label("search")).apply {
             setHint(label("search"))
             setMaxLength(64)
             isBordered = false
             setTextColor(TEXT)
-            visible = frame.width > 8 && frame.height >= font.lineHeight
+            setTextShadow(false)
             value = searchValue
             setResponder(::updateSearch)
+        })
+        repositionElements()
+    }
+
+    override fun repositionElements() {
+        if (!::searchBox.isInitialized) return
+        val guideLabel = if (width < 350) Component.literal("?") else Component.translatable("screen.academy.operation_guide")
+        layout = buildReflectionFilterLayout(width, height, font.width(guideLabel) + 20)
+        guide.reset()
+        val frame = layout.body?.search
+        searchBox.visible = frame != null
+        searchBox.active = searchBox.visible
+        if (frame != null) {
+            searchBox.x = frame.x + 4
+            searchBox.y = frame.y + (frame.height - font.lineHeight) / 2
+            searchBox.width = frame.width - 8
+        } else if (focused === searchBox) {
+            clearFocus()
         }
-        addWidget(searchBox)
         clampScrolling()
     }
 
@@ -63,60 +78,73 @@ class ReflectionFilterScreen(data: ReflectionFilter.Data) : UiScreen(label("titl
 
     override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) {
         super.extractRenderState(graphics, mouseX, mouseY, a)
+        if (!::layout.isInitialized || layout.panel.height < 48 || layout.title.width <= 0) return
+        val panel = layout.panel
+        fill(graphics, panel, PANEL)
+        fill(graphics, panel.copy(height = 1), TEXT)
+        fill(graphics, panel.copy(y = panel.bottom - 1, height = 1), RULE)
+        fill(graphics, layout.headerRule, RULE)
+        fill(graphics, layout.footerRule, RULE)
         drawLabel(graphics, layout.title, title, TEXT, centerY = false)
-        renderDefaultRule(graphics, mouseX, mouseY)
-        fillSection(graphics, layout.librarySection)
-        fillSection(graphics, layout.rulesSection)
-        drawLabel(graphics, layout.libraryTitle, label("effects"), TEXT)
-        drawLabel(graphics, layout.rulesTitle, label("exceptions"), TEXT)
-
-        if (searchBox.visible) {
-            val frame = layout.search
-            graphics.fill(frame.x, frame.y, frame.right, frame.bottom, if (searchBox.isFocused) INPUT_FOCUSED else INPUT)
-            border(graphics, frame.x, frame.y, frame.width, frame.height, if (searchBox.isFocused) TEXT else BORDER_DIM)
-            searchBox.extractRenderState(graphics, mouseX, mouseY, a)
+        drawButton(graphics, layout.done, Component.translatable("gui.done"), mouseX, mouseY, primary = true)
+        val body = layout.body
+        if (body == null) {
+            if (panel.height >= 76) drawLabel(graphics, layout.title.copy(y = layout.headerRule.bottom + 7), label("small_window"), DIM)
+            return
         }
-        renderRows(graphics, layout.effects, libraryState, filteredEffects, EffectEntry::id, mouseX, mouseY, "no_matches")
+
+        drawLabel(graphics, body.headerNote, label("header_note"), DIM, alignRight = true, centerY = false)
+        drawLabel(graphics, layout.footerNote, label("immediate"), DIM)
+        renderDefaultRule(graphics, body, mouseX, mouseY)
+        fill(graphics, body.bodyRule, RULE)
+        fill(graphics, body.splitRule, RULE)
+        drawLabel(graphics, body.libraryTitle, label("effects"), TEXT)
+        val frame = body.search
+        fill(graphics, frame, if (searchBox.isFocused) HOVER else ROW)
+        if (searchBox.isFocused) fill(graphics, frame.copy(y = frame.bottom - 1, height = 1), TEXT)
+        searchBox.extractRenderState(graphics, mouseX, mouseY, a)
+        renderRows(graphics, body.effects, libraryState, filteredEffects, EffectEntry::id, mouseX, mouseY, "no_matches")
         for (list in RuleList.entries) {
-            val add = layout.addButtons[list.ordinal]
+            val add = body.addButtons[list.ordinal]
             val target = ids(list)
             val id = libraryState.selected
             val full = target.size >= ReflectionFilter.MAX_EFFECT_LIST_SIZE
             val enabled = id != null && id !in target && !full
-            drawButton(graphics, add, label(list.addKey), mouseX, mouseY, enabled = enabled)
-            if (full && add.contains(mouseX.toDouble(), mouseY.toDouble())) {
-                graphics.setTooltipForNextFrame(label("list_full", label(list.headingKey)), mouseX, mouseY)
+            val fullLabel = label(list.addKey)
+            val addLabel = if (font.width(fullLabel) <= add.width - 6) fullLabel else label(list.shortAddKey)
+            drawButton(graphics, add, addLabel, mouseX, mouseY, enabled = enabled, leftAligned = true)
+            if (add.contains(mouseX.toDouble(), mouseY.toDouble())) {
+                if (full) graphics.setTooltipForNextFrame(label("list_full", label(list.headingKey)), mouseX, mouseY)
+                else if (addLabel != fullLabel) graphics.setTooltipForNextFrame(fullLabel, mouseX, mouseY)
             }
-            if (layout.narrow) {
-                drawButton(graphics, layout.ruleTabs[list.ordinal], label(list.tabKey), mouseX, mouseY, selected = list == shownList)
+            if (body.narrow) {
+                drawButton(
+                    graphics, body.ruleTabs[list.ordinal], label(list.headingKey), mouseX, mouseY,
+                    selected = list == shownList, horizontalPadding = 1
+                )
             }
-            val pane = paneFor(list) ?: continue
+            val pane = paneFor(body, list) ?: continue
             val state = ruleStates.getValue(list)
-            if (!layout.narrow) drawLabel(graphics, pane.heading, label(list.headingKey), DIM)
+            if (!body.narrow) drawLabel(graphics, pane.heading, label(list.headingKey), TEXT)
+            drawLabel(graphics, pane.policy, label(list.policyKey), DIM)
             renderRows(graphics, pane.list, state, target, { it }, mouseX, mouseY, "empty")
-            drawLabel(graphics, pane.count, Component.literal("${target.size}/${ReflectionFilter.MAX_EFFECT_LIST_SIZE}"),
-                if (full) TEXT else DIM)
-            drawButton(graphics, pane.remove, label("remove"), mouseX, mouseY, enabled = state.selected in target)
+            if (state.selected in target) drawButton(graphics, pane.remove, label("remove"), mouseX, mouseY)
         }
-        guide.render(graphics, font, mouseX, mouseY, layout.panel.right, layout.title.y, label("guide"))
+        guide.render(graphics, font, mouseX, mouseY, panel.right, layout.title.y, label("guide"))
     }
 
-    private fun renderDefaultRule(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
-        drawLabel(graphics, layout.defaultMode, label("default_mode"), DIM)
+    private fun renderDefaultRule(graphics: GuiGraphicsExtractor, body: Body, mouseX: Int, mouseY: Int) {
         for (mode in ReflectionFilter.Mode.entries) {
-            drawButton(graphics, layout.modes[mode.ordinal], label(mode.key()), mouseX, mouseY,
-                selected = data.mode == mode)
+            drawButton(graphics, body.modes[mode.ordinal], label(mode.key()), mouseX, mouseY, selected = data.mode == mode)
         }
-        val description = layout.modeDescription
-        if (description.hasArea) {
-            val lines = font.split(label("${data.mode.key()}.desc"), description.width)
-            for ((row, line) in lines.take(description.height / font.lineHeight).withIndex()) {
-                graphics.text(font, line, description.x, description.y + row * font.lineHeight, DIM, false)
-            }
+        val description = body.modeDescription
+        val policy = label("policy_description", label("${data.mode.key()}.desc"))
+        val lines = font.split(policy, description.width)
+        for ((row, line) in lines.take(description.height / font.lineHeight).withIndex()) {
+            graphics.text(font, line, description.x, description.y + row * font.lineHeight, DIM, false)
         }
-        val protection = data.forcedMovementProtectionValue()
-        val protectionKey = if (protection) "forced_movement.on" else "forced_movement.off"
-        drawButton(graphics, layout.forcedMovement, label(protectionKey), mouseX, mouseY, selected = protection)
+        val protectionKey = if (data.forcedMovementProtectionValue()) "forced_movement.on" else "forced_movement.off"
+        drawButton(graphics, body.forcedMovement, label(protectionKey), mouseX, mouseY, leftAligned = true)
     }
 
     private fun <T> renderRows(
@@ -143,17 +171,16 @@ class ReflectionFilterScreen(data: ReflectionFilter.Data) : UiScreen(label("titl
             val name = effect?.name ?: id
             val selected = id == state.selected
             val hover = row.contains(mouseX.toDouble(), mouseY.toDouble())
-            graphics.fill(row.x, row.y, row.right, row.bottom, if (selected || hover) ROW_HOVER else ROW)
-            if (selected) graphics.fill(row.x, row.y, row.x + minOf(2, row.width), row.bottom, TEXT)
-            val marker = effect?.category?.takeIf { state === libraryState && row.width >= 18 }
-            if (marker != null) graphics.fill(row.x + 5, row.y + 7, row.x + 10, row.y + 12, marker.color())
-            val inset = if (marker != null) 14 else 5
-            val textWidth = (row.width - inset - 3).coerceAtLeast(0)
-            graphics.text(font, font.plainSubstrByWidth(name, textWidth), row.x + inset, row.y + 2, TEXT, false)
-            graphics.text(font, font.plainSubstrByWidth(id, textWidth), row.x + inset, row.y + 11, DIM, false)
-            if (hover && (font.width(name) > textWidth || font.width(id) > textWidth || row.height < 20)) {
-                tooltip = Component.literal("$name\n$id")
-            }
+            fill(graphics, row, if (hover) HOVER else ROW)
+            if (selected) fill(graphics, row.copy(width = 1), TEXT)
+            val display = row.insetX(4)
+            val category = effect?.category?.takeIf { state === libraryState }?.let { label(it.categoryKey()) }
+            val suffix = category?.let { " · ${it.string}" }.orEmpty()
+            val shownName = clipped(name, display.width - font.width(suffix))
+            val y = row.y + (row.height - font.lineHeight) / 2
+            graphics.text(font, shownName, display.x, y, TEXT, false)
+            if (category != null) graphics.text(font, suffix, display.x + font.width(shownName), y, DIM, false)
+            if (hover) tooltip = Component.literal("$name\n$id")
         }
         graphics.disableScissor()
         tooltip?.let { graphics.setTooltipForNextFrame(it, mouseX, mouseY) }
@@ -161,14 +188,26 @@ class ReflectionFilterScreen(data: ReflectionFilter.Data) : UiScreen(label("titl
     }
 
     override fun mouseClicked(e: MouseButtonEvent, isDoubleClick: Boolean): Boolean {
-        if (e.button() != 0) return super.mouseClicked(e, isDoubleClick)
+        if (ImGuiUtilApi.wantCaptureMouse()) return true
+        if (e.button() != 0 || !::layout.isInitialized) return super.mouseClicked(e, isDoubleClick)
         val x = e.x()
         val y = e.y()
-        if (searchBox.visible && layout.search.contains(x, y)) return super.mouseClicked(e, isDoubleClick)
-        if (focused === searchBox) focused = null
+        if (layout.panel.height >= 48 && layout.done.contains(x, y)) {
+            onClose()
+            return true
+        }
+        val body = layout.body ?: return super.mouseClicked(e, isDoubleClick)
+        if (body.search.contains(x, y)) {
+            if (!super.mouseClicked(e, isDoubleClick)) focused = searchBox
+            return true
+        }
+        if (focused === searchBox) {
+            clearFocus()
+            setDragging(false)
+        }
 
         for (mode in ReflectionFilter.Mode.entries) {
-            if (layout.modes[mode.ordinal].contains(x, y)) {
+            if (body.modes[mode.ordinal].contains(x, y)) {
                 if (mode != data.mode) {
                     data.rawMode(mode.name)
                     sendUpdate()
@@ -176,26 +215,26 @@ class ReflectionFilterScreen(data: ReflectionFilter.Data) : UiScreen(label("titl
                 return true
             }
         }
-        if (layout.forcedMovement.contains(x, y)) {
+        if (body.forcedMovement.contains(x, y)) {
             data.forcedMovementProtectionValue(!data.forcedMovementProtectionValue())
             sendUpdate()
             return true
         }
-        if (layout.effects.viewport.contains(x, y)) {
-            val row = layout.effects.rowAt(x, y)
+        if (body.effects.viewport.contains(x, y)) {
+            val row = body.effects.rowAt(x, y)
             if (row != null) filteredEffects.getOrNull(libraryState.scroll + row)?.let { libraryState.selected = it.id }
             return true
         }
         for (list in RuleList.entries) {
-            if (layout.addButtons[list.ordinal].contains(x, y)) {
-                assignSelectedEffect(list)
+            if (body.addButtons[list.ordinal].contains(x, y)) {
+                assignSelectedEffect(body, list)
                 return true
             }
-            if (layout.narrow && layout.ruleTabs[list.ordinal].contains(x, y)) {
+            if (body.narrow && body.ruleTabs[list.ordinal].contains(x, y)) {
                 shownList = list
                 return true
             }
-            val pane = paneFor(list) ?: continue
+            val pane = paneFor(body, list) ?: continue
             val ids = ids(list)
             val state = ruleStates.getValue(list)
             if (pane.remove.contains(x, y)) {
@@ -215,26 +254,28 @@ class ReflectionFilterScreen(data: ReflectionFilter.Data) : UiScreen(label("titl
         return super.mouseClicked(e, isDoubleClick)
     }
 
-    private fun assignSelectedEffect(list: RuleList) {
+    private fun assignSelectedEffect(body: Body, list: RuleList) {
         val id = libraryState.selected ?: return
         val target = ids(list)
         if (!assignReflectionFilterEffect(target, ids(list.other()), id)) return
         shownList = list
         val state = ruleStates.getValue(list)
         state.selected = id
-        paneFor(list)?.let { state.scroll = it.list.maxScroll(target.size) }
+        paneFor(body, list)?.let { state.scroll = it.list.maxScroll(target.size) }
         sendUpdate()
     }
 
     override fun mouseScrolled(mouseX: Double, mouseY: Double, scrollX: Double, scrollY: Double): Boolean {
+        if (ImGuiUtilApi.wantCaptureMouse()) return true
         val step = if (scrollY > 0.0) -1 else if (scrollY < 0.0) 1 else 0
-        if (step == 0) return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY)
-        if (layout.effects.viewport.contains(mouseX, mouseY)) {
-            libraryState.scroll = (libraryState.scroll + step).coerceIn(0, layout.effects.maxScroll(filteredEffects.size))
+        val body = if (::layout.isInitialized) layout.body else null
+        if (step == 0 || body == null) return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY)
+        if (body.effects.viewport.contains(mouseX, mouseY)) {
+            libraryState.scroll = (libraryState.scroll + step).coerceIn(0, body.effects.maxScroll(filteredEffects.size))
             return true
         }
         for (list in RuleList.entries) {
-            val bounds = paneFor(list)?.list ?: continue
+            val bounds = paneFor(body, list)?.list ?: continue
             if (bounds.viewport.contains(mouseX, mouseY)) {
                 val state = ruleStates.getValue(list)
                 state.scroll = (state.scroll + step).coerceIn(0, bounds.maxScroll(ids(list).size))
@@ -273,9 +314,10 @@ class ReflectionFilterScreen(data: ReflectionFilter.Data) : UiScreen(label("titl
     }
 
     private fun clampScrolling() {
-        libraryState.scroll = libraryState.scroll.coerceIn(0, layout.effects.maxScroll(filteredEffects.size))
+        val body = layout.body ?: return
+        libraryState.scroll = libraryState.scroll.coerceIn(0, body.effects.maxScroll(filteredEffects.size))
         for (list in RuleList.entries) {
-            val bounds = if (layout.narrow) layout.rulePanes.single() else layout.rulePanes[list.ordinal]
+            val bounds = if (body.narrow) body.rulePanes.single() else body.rulePanes[list.ordinal]
             val state = ruleStates.getValue(list)
             state.scroll = state.scroll.coerceIn(0, bounds.list.maxScroll(ids(list).size))
         }
@@ -286,10 +328,16 @@ class ReflectionFilterScreen(data: ReflectionFilter.Data) : UiScreen(label("titl
         RuleList.BLOCK -> data.mutableBlacklist()
     }
 
-    private fun paneFor(list: RuleList): RulePane? = when {
-        !layout.narrow -> layout.rulePanes[list.ordinal]
-        shownList == list -> layout.rulePanes.single()
+    private fun paneFor(body: Body, list: RuleList): RulePane? = when {
+        !body.narrow -> body.rulePanes[list.ordinal]
+        shownList == list -> body.rulePanes.single()
         else -> null
+    }
+
+    private fun clipped(text: String, width: Int): String {
+        if (font.width(text) <= width) return text
+        val available = width - font.width("…")
+        return if (available < 0) "" else font.plainSubstrByWidth(text, available) + "…"
     }
 
     private fun drawLabel(
@@ -298,14 +346,18 @@ class ReflectionFilterScreen(data: ReflectionFilter.Data) : UiScreen(label("titl
         value: Component,
         color: Int,
         centered: Boolean = false,
+        alignRight: Boolean = false,
         centerY: Boolean = true
     ) {
         if (rect.width <= 0 || rect.height < font.lineHeight) return
-        val maxWidth = if (centered) (rect.width - 6).coerceAtLeast(0) else rect.width
-        val text = font.plainSubstrByWidth(value.string, maxWidth)
+        val text = clipped(value.string, rect.width)
+        val x = when {
+            centered -> rect.x + (rect.width - font.width(text)) / 2
+            alignRight -> rect.right - font.width(text)
+            else -> rect.x
+        }
         val y = rect.y + if (centerY) (rect.height - font.lineHeight) / 2 else 0
-        if (centered) graphics.centeredText(font, text, rect.x + rect.width / 2, y, color)
-        else graphics.text(font, text, rect.x, y, color, false)
+        graphics.text(font, text, x, y, color, false)
     }
 
     private fun drawButton(
@@ -315,47 +367,44 @@ class ReflectionFilterScreen(data: ReflectionFilter.Data) : UiScreen(label("titl
         mouseX: Int,
         mouseY: Int,
         enabled: Boolean = true,
-        selected: Boolean = false
+        selected: Boolean = false,
+        leftAligned: Boolean = false,
+        primary: Boolean = false,
+        horizontalPadding: Int = 3
     ) {
         if (!rect.hasArea) return
         val hover = enabled && rect.contains(mouseX.toDouble(), mouseY.toDouble())
-        val background = when {
-            !enabled -> DISABLED_BACKGROUND
-            selected -> ROW_HOVER
-            hover -> ROW
-            else -> CONTROL
-        }
-        graphics.fill(rect.x, rect.y, rect.right, rect.bottom, background)
-        border(graphics, rect.x, rect.y, rect.width, rect.height, if (selected || hover) DIM else BORDER_DIM)
-        if (selected && rect.width > 2 && rect.height > 2) {
-            graphics.fill(rect.x + 1, rect.y + 1, rect.x + 2, rect.bottom - 1, TEXT)
-        }
-        drawLabel(graphics, rect, value, if (enabled) TEXT else DISABLED, centered = true)
+        if (selected || hover) fill(graphics, rect, if (selected) SELECTED else HOVER)
+        if (primary) border(graphics, rect.x, rect.y, rect.width, rect.height, if (hover) TEXT else DIM)
+        val content = rect.insetX(horizontalPadding)
+        drawLabel(graphics, content, value, when {
+            !enabled -> DISABLED
+            selected || hover || primary -> TEXT
+            else -> DIM
+        }, centered = !leftAligned)
+        if (hover && font.width(value) > content.width) graphics.setTooltipForNextFrame(value, mouseX, mouseY)
     }
 
     private class ListState(var scroll: Int = 0, var selected: String? = null)
 
     private data class EffectEntry(val id: String, val name: String, val category: MobEffectCategory)
 
-    private enum class RuleList(val tabKey: String, val headingKey: String, val addKey: String) {
-        ACCEPT("accept", "accept_list", "add_accept"),
-        BLOCK("block", "block_list", "add_block");
+    private enum class RuleList(val headingKey: String, val policyKey: String, val addKey: String, val shortAddKey: String) {
+        ACCEPT("whitelist", "allow_policy", "add_white", "add_accept"),
+        BLOCK("blacklist", "block_policy", "add_black", "add_block");
 
         fun other(): RuleList = if (this == ACCEPT) BLOCK else ACCEPT
     }
 
     private companion object {
-        const val SECTION = 0x40000000
-        const val CONTROL = 0x28000000
-        const val INPUT = 0x5F1F1F1F
-        const val INPUT_FOCUSED = 0x5F5A5A5A
-        const val ROW = 0x3DFFFFFF
-        const val ROW_HOVER = 0x55FFFFFF
-        const val BORDER_DIM = 0x60FFFFFF
+        const val PANEL = 0x80000000.toInt()
+        const val ROW = 0x40000000
+        const val HOVER = 0x18FFFFFF
+        const val SELECTED = 0x38FFFFFF
+        const val RULE = 0x5EFFFFFF
         const val TEXT = 0xFFFFFFFF.toInt()
-        const val DIM = 0xBFFFFFFF.toInt()
-        const val DISABLED = 0x55FFFFFF
-        const val DISABLED_BACKGROUND = 0x18000000
+        const val DIM = 0xC4FFFFFF.toInt()
+        const val DISABLED = 0x66FFFFFF
 
         fun label(key: String, vararg args: Any): Component =
             Component.translatable("screen.academy.reflection_filter.$key", *args)
@@ -366,21 +415,19 @@ class ReflectionFilterScreen(data: ReflectionFilter.Data) : UiScreen(label("titl
             ReflectionFilter.Mode.NEUTRAL_FILTER -> "mode.neutral"
         }
 
-        fun MobEffectCategory.color(): Int = when (this) {
-            MobEffectCategory.BENEFICIAL -> 0xFF25C4FF.toInt()
-            MobEffectCategory.HARMFUL -> 0xFFFF6C00.toInt()
-            else -> 0xFF7680DE.toInt()
+        fun MobEffectCategory.categoryKey(): String = when (this) {
+            MobEffectCategory.BENEFICIAL -> "category.beneficial"
+            MobEffectCategory.HARMFUL -> "category.harmful"
+            MobEffectCategory.NEUTRAL -> "category.neutral"
         }
 
-        fun fillSection(graphics: GuiGraphicsExtractor, rect: Rect) {
-            if (!rect.hasArea) return
-            graphics.fill(rect.x, rect.y, rect.right, rect.bottom, SECTION)
-            border(graphics, rect.x, rect.y, rect.width, rect.height, BORDER_DIM)
+        fun fill(graphics: GuiGraphicsExtractor, rect: Rect, color: Int) {
+            if (rect.hasArea) graphics.fill(rect.x, rect.y, rect.right, rect.bottom, color)
         }
 
         fun drawScrollBar(graphics: GuiGraphicsExtractor, rect: Rect, scroll: Int, maxScroll: Int) {
             if (!rect.hasArea || maxScroll <= 0) return
-            graphics.fill(rect.x, rect.y, rect.right, rect.bottom, CONTROL)
+            fill(graphics, rect, ROW)
             val thumbHeight = minOf(rect.height, maxOf(8, rect.height / 4))
             val thumbY = rect.y + (rect.height - thumbHeight) * scroll / maxScroll
             graphics.fill(rect.x, thumbY, rect.right, thumbY + thumbHeight, DIM)

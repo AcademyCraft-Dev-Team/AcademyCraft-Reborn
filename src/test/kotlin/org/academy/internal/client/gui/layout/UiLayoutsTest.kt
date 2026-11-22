@@ -38,22 +38,43 @@ class UiLayoutsTest {
     }
 
     @Test
-    fun `reflection filter shows both exception lists only when they fit`() {
-        val compact = buildReflectionFilterLayout(366, 218)
-        assertTrue(compact.narrow)
-        assertEquals(2, compact.ruleTabs.size)
-        assertEquals(1, compact.rulePanes.size)
-        assertTrue(compact.effects.viewport.right < compact.rulePanes.single().list.viewport.x)
-        val wide = buildReflectionFilterLayout(854, 480)
-        assertFalse(wide.narrow)
-        assertEquals(2, wide.rulePanes.size)
-        assertEquals(520, wide.panel.width)
-        assertEquals(260, wide.panel.height)
-        val list = wide.effects
-        val first = list.row(0)!!
-        assertEquals(0, list.rowAt(first.x.toDouble(), first.y.toDouble()))
-        assertEquals(null, list.rowAt(first.x.toDouble(), first.bottom.toDouble()))
-        assertEquals(0x60FFFFFF, fill(wide.root, "title_divider").color)
+    fun `reflection filter keeps the library wide and switches lists when they do not fit`() {
+        for ((width, height) in listOf(328 to 196, 366 to 218, 427 to 240, 854 to 480)) {
+            val guideWidth = if (width < 350) 26 else 104
+            val layout = buildReflectionFilterLayout(width, height, guideWidth)
+            val body = layout.body!!
+            val narrow = width < 390
+            assertEquals(narrow, body.narrow)
+            assertEquals(if (narrow) 1 else 2, body.rulePanes.size)
+            assertEquals(if (narrow) 2 else 0, body.ruleTabs.size)
+            assertEquals(layout.panel.right - guideWidth, body.headerNote.right)
+            assertTrue(layout.title.right < body.headerNote.x)
+            assertTrue(body.modes.last().bottom <= body.modeDescription.y)
+            assertTrue(body.modeDescription.bottom <= body.forcedMovement.y)
+            assertTrue(body.forcedMovement.bottom < body.bodyRule.y)
+            assertTrue(body.search.bottom <= body.effects.viewport.y)
+            assertTrue(body.effects.viewport.right < body.splitRule.x)
+            assertTrue(body.effects.viewport.width > body.rulePanes.sumOf { it.list.viewport.width })
+            val first = body.effects.row(0)!!
+            assertEquals(0, body.effects.rowAt(first.x.toDouble(), first.y.toDouble()))
+            assertEquals(null, body.effects.rowAt(first.x.toDouble(), first.bottom.toDouble()))
+            assertEquals(24 - body.effects.visibleRows, body.effects.maxScroll(24))
+            assertEquals(null, body.effects.row(body.effects.visibleRows))
+            assertTrue(body.effects.viewport.bottom < body.addButtons.first().y)
+            assertTrue(body.addButtons.first().bottom < layout.footerRule.y)
+            for (pane in body.rulePanes) {
+                assertTrue(pane.heading.bottom <= pane.policy.y)
+                assertTrue(pane.policy.bottom <= pane.list.viewport.y)
+                assertTrue(pane.list.viewport.bottom < pane.remove.y)
+                assertTrue(pane.remove.bottom < layout.footerRule.y)
+                assertTrue(pane.remove.right < layout.panel.right)
+            }
+            assertTrue(layout.footerNote.right < layout.done.x)
+            assertTrue(layout.done.bottom < layout.panel.bottom)
+        }
+        val restricted = buildReflectionFilterLayout(210, 146, 26)
+        assertEquals(null, restricted.body)
+        assertTrue(restricted.done.bottom < restricted.panel.bottom)
     }
 
     @Test
