@@ -76,4 +76,24 @@ public final class ElectromasterGraphEffects {
                         "strands", style.strands, "spread", style.spread,
                         "seed", (float) level.getRandom().nextInt(0x1000000)));
     }
+
+    /**
+     * A short body-to-body discharge for touch-range abilities, programs and other non-player emitters.
+     * {@code strength} in [0.25, 1] dims the arc without changing its reach or timing.
+     */
+    public static void spawnContactShock(ServerLevel level, Vec3 start, Vec3 end, float strength) {
+        if (level == null || start == null || end == null) return;
+        var direction = end.subtract(start);
+        double length = direction.length();
+        if (!Double.isFinite(length) || length < 0.05) return;
+        float resolved = Float.isFinite(strength) ? Math.clamp(strength, 0.25f, 1f) : 1f;
+        SpawnVfxGraphPacket.broadcast(level, AcademyCraft.academy("vfxgraph/contact_shock"),
+                start, direction, -1, 1, 0.22f,
+                Map.of("length", (float) length,
+                        "duration", 0.16f + 0.04f * resolved,
+                        "opacity", resolved,
+                        "density", 1.05f + 0.35f * resolved,
+                        "spread", (float) Math.clamp(length * 0.12, 0.15, 0.5),
+                        "seed", (float) level.getRandom().nextInt(0x1000000)));
+    }
 }

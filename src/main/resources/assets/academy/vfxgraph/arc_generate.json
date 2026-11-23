@@ -152,14 +152,17 @@
             "layer": "electricity",
             "thickness": "1",
             "emission": "1.15",
-            "sparks": "0",
+            "sparks": "6",
             "segments": "12",
             "overall_scale": "1",
-            "branch_depth": "0",
-            "branch_count": "0",
-            "noise_strength": "0",
-            "drift_speed": "0",
-            "branch_brightness_scale": "1"
+            "branch_depth": "2",
+            "branch_count": "2",
+            "branch_angle": "1.25",
+            "branch_length_scale": "0.18",
+            "branch_width_scale": "0.35",
+            "noise_strength": "0.30",
+            "drift_speed": "2.4",
+            "branch_brightness_scale": "0.45"
           }
         }
       ]

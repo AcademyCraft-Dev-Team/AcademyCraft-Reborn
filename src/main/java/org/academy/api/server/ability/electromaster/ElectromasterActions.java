@@ -1,6 +1,5 @@
 package org.academy.api.server.ability.electromaster;
 
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -67,8 +66,10 @@ public final class ElectromasterActions {
         if (!target.isAlive() || !allowed.test(target)) return false;
         var level = (ServerLevel) caster.level();
         var applied = target.hurtServer(level, SkillDamageSource.of(caster, skill, DamageTypes.ELECTRO_DAMAGE), damage);
-        if (particles) level.sendParticles(ParticleTypes.ELECTRIC_SPARK, target.getX(), target.getY(.6), target.getZ(),
-                8, .25, .45, .25, .04);
+        if (particles && applied) {
+            ElectromasterGraphEffects.spawnContactShock(level,
+                    caster.getBoundingBox().getCenter(), target.getBoundingBox().getCenter(), 1f);
+        }
         return applied;
     }
 
