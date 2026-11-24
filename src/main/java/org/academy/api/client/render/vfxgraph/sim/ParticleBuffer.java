@@ -372,6 +372,12 @@ public final class ParticleBuffer {
         alpha[i] = a;
     }
 
+    /** Scales the current and spawn alpha together; {@code life_alpha} rebuilds from the spawn value. */
+    public void scaleAlpha(int i, float multiplier) {
+        alpha[i] *= multiplier;
+        startAlpha[i] *= multiplier;
+    }
+
     // ---- size ----
 
     public float size(int i) {

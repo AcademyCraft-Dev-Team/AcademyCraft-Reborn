@@ -12,35 +12,35 @@
         "curve": [
           {
             "t": 0,
-            "v": 0.08,
+            "v": 0.0288,
             "it": 0,
             "ot": 0,
             "i": "SMOOTH"
           },
           {
             "t": 0.055,
-            "v": 0.82,
+            "v": 0.2952,
             "it": 0,
             "ot": 0,
             "i": "SMOOTH"
           },
           {
             "t": 0.18,
-            "v": 1,
+            "v": 0.36,
             "it": 0,
             "ot": 0,
             "i": "SMOOTH"
           },
           {
             "t": 0.56,
-            "v": 0.62,
+            "v": 0.2232,
             "it": 0,
             "ot": 0,
             "i": "SMOOTH"
           },
           {
             "t": 0.82,
-            "v": 0.22,
+            "v": 0.0792,
             "it": 0,
             "ot": 0,
             "i": "SMOOTH"
@@ -91,6 +91,15 @@
             "i": "SMOOTH"
           }
         ]
+      }
+    },
+    {
+      "id": "intensity",
+      "name": "Intensity",
+      "type": "FLOAT",
+      "default": {
+        "type": "FLOAT",
+        "value": 1
       }
     }
   ],
@@ -184,6 +193,14 @@
             "vel": "0.28",
             "size": "0.44",
             "lifetime": "0.24"
+          }
+        },
+        {
+          "id": "intensity_alpha",
+          "type": "vfx.block.mul_alpha",
+          "properties": {
+            "mul": "1",
+            "param": "intensity"
           }
         }
       ]

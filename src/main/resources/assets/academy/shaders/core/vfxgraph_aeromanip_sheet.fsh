@@ -10,15 +10,23 @@ void main() {
     float across = texCoord.x * 2.0 - 1.0;
     float along = texCoord.y;
     float endFade = smoothstep(0.0, 0.025, along) * (1.0 - smoothstep(0.78, 1.0, along));
-    float taperedWidth = mix(0.75, 1.0, sin(along * 3.14159265));
-    float edge = 1.0 - smoothstep(taperedWidth * 0.8, taperedWidth, abs(across));
-    // A filled sheet remains connected; moving striations and soft grains provide its airflow detail.
-    float noise = texture(Sampler0, vec2(along * 6.0 - sheetAge * 2.4, texCoord.x * 9.0)).r;
-    float flow = 0.5 + 0.5 * sin(across * 76.0 + noise * 2.2 + along * 7.0 - sheetAge * 22.0);
-    float core = pow(flow, 8.0);
-    float density = (0.45 + core * 0.4 + noise * 0.15) * edge * endFade;
-    float alpha = vertexColor.a * density;
+    float front = mix(0.13, 1.06, smoothstep(0.0, 0.66, sheetAge));
+    float back = front - (0.112 * across * across + 0.034 * across) - along;
+    float aa = max(fwidth(back) * 0.75, 0.001);
+    float tip = 1.0 - smoothstep(0.78, 1.0, abs(across));
+    float edge = smoothstep(-aa, aa, back);
+    float core = edge * (1.0 - smoothstep(0.015 * tip, 0.015 * tip + aa, back));
+    float shoulder = edge * (1.0 - smoothstep(0.026 * tip, 0.082 * tip + aa, back));
+    float grain = texture(Sampler0, vec2(texCoord.x * 3.2, along * 5.0 - sheetAge)).r;
+    float wake = edge * (1.0 - smoothstep(0.03, 0.16 * tip + 0.031, back)) * (0.45 + 0.55 * grain);
+    float echoDist = abs(back - (0.104 - 0.025 * across));
+    float echo = (1.0 - smoothstep(0.003, 0.003 + aa, echoDist))
+            * smoothstep(-0.88, -0.66, across) * (1.0 - smoothstep(0.12, 0.50, across));
+
+    float alpha = vertexColor.a * tip * endFade * max(core, shoulder * 0.70 + wake * 0.14 + echo * 0.27);
     if (alpha < 0.001) discard;
-    fragColor = vec4(vertexColor.rgb * mix(0.96, 1.0, core), alpha);
+    // A neutral gray shoulder preserves contrast against snow and sky without additive bloom.
+    float white = mix(0.34, 0.99, core);
+    fragColor = vec4(vec3(white), alpha);
 }
 

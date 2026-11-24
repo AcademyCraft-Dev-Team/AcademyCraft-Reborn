@@ -12,28 +12,28 @@
         "curve": [
           {
             "t": 0,
-            "v": 0.05,
+            "v": 0.018,
             "it": 0,
             "ot": 0,
             "i": "SMOOTH"
           },
           {
             "t": 0.1,
-            "v": 0.84,
+            "v": 0.3024,
             "it": 0,
             "ot": 0,
             "i": "SMOOTH"
           },
           {
             "t": 0.32,
-            "v": 1,
+            "v": 0.36,
             "it": 0,
             "ot": 0,
             "i": "SMOOTH"
           },
           {
             "t": 0.72,
-            "v": 0.48,
+            "v": 0.1728,
             "it": 0,
             "ot": 0,
             "i": "SMOOTH"
@@ -85,6 +85,53 @@
           }
         ]
       }
+    },
+    {
+      "id": "filament_alpha",
+      "name": "Filament Fade",
+      "type": "CURVE",
+      "default": {
+        "type": "CURVE",
+        "curve": [
+          {
+            "t": 0,
+            "v": 0,
+            "it": 0,
+            "ot": 0,
+            "i": "SMOOTH"
+          },
+          {
+            "t": 0.1,
+            "v": 1,
+            "it": 0,
+            "ot": 0,
+            "i": "SMOOTH"
+          },
+          {
+            "t": 0.66,
+            "v": 0.68,
+            "it": 0,
+            "ot": 0,
+            "i": "SMOOTH"
+          },
+          {
+            "t": 1,
+            "v": 0,
+            "it": 0,
+            "ot": 0,
+            "i": "SMOOTH"
+          }
+        ]
+      }
+    },
+    {
+      "id": "intensity",
+      "name": "Intensity",
+      "type": "FLOAT",
+      "default": {
+        "type": "FLOAT",
+        "value": 1
+      }
     }
   ],
   "contexts": [
@@ -102,7 +149,7 @@
             "count": "38",
             "lifetime": "1.66",
             "size": "0.3",
-            "color": "0.96,0.99,1,0.065",
+            "color": "0.84,0.94,1,0.05",
             "vx": "0",
             "vy": "-0.145",
             "vz": "0",
@@ -120,7 +167,7 @@
             "count": "28",
             "lifetime": "1.36",
             "size": "0.2",
-            "color": "0.97,1,1,0.14",
+            "color": "0.86,0.95,1,0.10",
             "vx": "0",
             "vy": "0.058",
             "vz": "0",
@@ -137,7 +184,7 @@
             "count": "20",
             "lifetime": "1.06",
             "size": "0.12",
-            "color": "1,1,1,0.25",
+            "color": "0.9,0.98,1,0.16",
             "vx": "0",
             "vy": "0.319",
             "vz": "0",
@@ -155,7 +202,7 @@
             "count": "20",
             "lifetime": "1.32",
             "size": "0.18",
-            "color": "0.9,0.96,1,0.08",
+            "color": "0.84,0.94,1,0.05",
             "vx": "0",
             "vy": "-0.29",
             "vz": "0",
@@ -173,7 +220,7 @@
             "count": "18",
             "lifetime": "1.48",
             "size": "0.36",
-            "color": "0.87,0.94,1,0.045",
+            "color": "0.8,0.91,1,0.03",
             "vx": "0",
             "vy": "0.145",
             "vz": "0",
@@ -182,6 +229,24 @@
             "radius": "0.54",
             "cone_height": "1.62",
             "origin_y": "-0.82"
+          }
+        },
+        {
+          "id": "helix_threads",
+          "type": "vfx.block.spawn_burst",
+          "properties": {
+            "count": "14",
+            "lifetime": "1.15",
+            "size": "0.05",
+            "color": "0.8,0.94,1,0.5",
+            "vx": "0",
+            "vy": "0.7",
+            "vz": "0",
+            "layer": "trail_white",
+            "shape": "torus",
+            "radius": "0.55",
+            "half_x": "0.035",
+            "origin_y": "0.05"
           }
         }
       ]
@@ -201,6 +266,14 @@
             "vel": "0.26",
             "size": "0.46",
             "lifetime": "0.24"
+          }
+        },
+        {
+          "id": "intensity_alpha",
+          "type": "vfx.block.mul_alpha",
+          "properties": {
+            "mul": "1",
+            "param": "intensity"
           }
         }
       ]
@@ -270,6 +343,14 @@
             "curve": "mist_size",
             "layer": "mist"
           }
+        },
+        {
+          "id": "filament_alpha_block",
+          "type": "vfx.block.life_alpha",
+          "properties": {
+            "curve": "filament_alpha",
+            "layer": "trail_white"
+          }
         }
       ]
     },
@@ -288,6 +369,16 @@
             "shader": "academy:core/vfxgraph_aeromanip_mist",
             "blend": "translucent",
             "layer": "mist"
+          }
+        },
+        {
+          "id": "out_filament",
+          "type": "vfx.block.output_quad",
+          "properties": {
+            "vertex": "academy:core/vfxgraph_aeromanip_mist",
+            "shader": "academy:core/vfxgraph_aeromanip_mist",
+            "blend": "translucent",
+            "layer": "trail_white"
           }
         }
       ]
@@ -311,6 +402,7 @@
   "blockFlows": [],
   "dataEdges": [],
   "outputs": [
-    "out_mist"
+    "out_mist",
+    "out_filament"
   ]
 }

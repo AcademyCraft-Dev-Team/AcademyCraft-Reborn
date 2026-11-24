@@ -3,10 +3,16 @@ package org.academy.desktop.grapheditor.preview;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -21,6 +27,8 @@ import org.academy.api.server.ability.DarkmatterGraphEffects;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.skills.lv1.VectorBlast;
 import org.academy.internal.common.ability.accelerator.skills.lv5.PlasmaGeneration;
+import org.academy.internal.common.ability.aeromanip.skills.lv3.LaminarCutter;
+import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.ability.electromaster.field.MagneticFieldRuntime;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.SpawnVfxGraphPacket;
@@ -35,7 +43,9 @@ import java.util.function.Consumer;
 /** Opt-in isolated in-game validation. Never included in the mod jars. */
 @EventBusSubscriber(modid = "academy", value = Dist.CLIENT)
 public final class AbilityVfxClientSmoke {
+    private static final boolean AEROMANIP_ONLY = Boolean.getBoolean("academy.aeromanipVfxSmoke");
     private static boolean opened, configured;
+    private static boolean firstBladeCaptured, thirdBladeCaptured, vortexCaptured;
     private static volatile boolean ready;
     private static int ticks, total;
     private static float pitch;
@@ -47,7 +57,8 @@ public final class AbilityVfxClientSmoke {
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         if (!Boolean.getBoolean("academy.abilityVfxSmoke")) return;
         var mc = Minecraft.getInstance();
-        if (++total > 2800) throw new IllegalStateException("Ability VFX smoke timed out");
+        if (++total > 2800) throw new IllegalStateException("Ability VFX smoke timed out at " + ticks
+                + " (screen: " + (mc.gui.screen() == null ? "none" : mc.gui.screen().getClass().getSimpleName()) + ")");
         if (mc.level == null) {
             if (mc.gui.screen() instanceof net.neoforged.neoforge.client.gui.LoadingErrorScreen warning) {
                 for (var widget : warning.children()) {
@@ -59,9 +70,17 @@ public final class AbilityVfxClientSmoke {
                     }
                 }
             }
-            if (!opened && mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen) {
+            if (!opened && mc.gui.screen() instanceof TitleScreen title) {
                 opened = true;
-                mc.createWorldOpenFlows().openWorld("railgun", mc::stop);
+                if (AEROMANIP_ONLY) {
+                    mc.createWorldOpenFlows().createFreshLevel("air_vfx_" + System.currentTimeMillis(),
+                            new LevelSettings("Aeromanip VFX Smoke", GameType.CREATIVE,
+                                    new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false),
+                                    true, WorldDataConfiguration.DEFAULT),
+                            new WorldOptions(42L, false, false), WorldPresets::createNormalWorldDimensions, title);
+                } else {
+                    mc.createWorldOpenFlows().openWorld("railgun", mc::stop);
+                }
             }
             return;
         }
@@ -75,12 +94,14 @@ public final class AbilityVfxClientSmoke {
             mc.options.setCameraType(CameraType.FIRST_PERSON);
             if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle();
             server(p -> {
+                int floor = AEROMANIP_ONLY ? 240 : 80;
                 for (int x = -16; x <= 16; x++) for (int z = 160; z <= 245; z++) {
-                    p.level().setBlock(new BlockPos(x, 80, z), Blocks.SMOOTH_STONE.defaultBlockState(), 3);
+                    p.level().setBlock(new BlockPos(x, floor, z), Blocks.SMOOTH_STONE.defaultBlockState(), 3);
                 }
-                p.teleportTo(p.level(), 0, 81, 174.5, Set.of(), 0, 0, false);
+                p.teleportTo(p.level(), 0, floor + 1, 174.5, Set.of(), 0, 0, false);
                 p.setGameMode(GameType.CREATIVE);
-                learn(p, Skills.PLASMA_GENERATION.get(), Skills.VECTOR_BLAST.get());
+                if (AEROMANIP_ONLY) learn(p, Skills.LAMINAR_CUTTER.get());
+                else learn(p, Skills.PLASMA_GENERATION.get(), Skills.VECTOR_BLAST.get());
                 for (var old : p.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, p.getBoundingBox().inflate(80))) old.discard();
                 var server = p.level().getServer();
                 server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "time set midnight");
@@ -88,8 +109,12 @@ public final class AbilityVfxClientSmoke {
                 ready = true;
             });
         }
-        if (!ready) return;
+        if (!ready || AEROMANIP_ONLY && mc.gui.screen() != null) return;
         ticks++;
+        if (AEROMANIP_ONLY) {
+            aeromanip(mc, ticks - 60);
+            return;
+        }
         if (ticks == 20) { pitch = -77; MisakaNetworkClient.send(PlasmaGeneration.StartPacket.INSTANCE); }
         if (ticks == 78) { require("plasma_cannon_focus"); capture("client_plasma_converging"); }
         if (ticks == 82) {
@@ -196,6 +221,58 @@ public final class AbilityVfxClientSmoke {
         }
     }
 
+    private static void aeromanip(Minecraft mc, int frame) {
+        if (frame == 1) pitch = 4;
+        if (frame == 20) server(p -> require(
+                LaminarCutter.Server.tryProgramCast(p, new Vec3(0, 0, 1), 24, 0, -1),
+                "Laminar Cutter cast from the player"));
+        if (frame >= 22 && frame < 40 && !firstBladeCaptured) {
+            firstBladeCaptured = captureVisibleBlade("blade_first_person_night");
+        }
+        if (frame == 40) {
+            require(firstBladeCaptured, "The cast reached the first-person renderer");
+            require(find("aeromanip_mist_blade") == null, "Wind blade expires after casting");
+            mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            pitch = 11;
+            server(p -> {
+                var server = p.level().getServer();
+                server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "time set day");
+            });
+        }
+        if (frame == 53) server(p -> AeromanipVfx.blade(p.level(), p.position().add(-10, 1.7, 10),
+                new Vec3(1, 0, 0), new Vec3(0, 0, 1), 24, 8));
+        if (frame >= 55 && frame < 75 && !thirdBladeCaptured) {
+            thirdBladeCaptured = captureVisibleBlade("blade_third_person_day");
+        }
+        if (frame == 75) {
+            require(thirdBladeCaptured, "The crosswise blade reached the third-person renderer");
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            pitch = 0;
+            server(p -> AeromanipVfx.vortex(p.level(), p.position().add(0, 0.2, 2.5), 3));
+        }
+        if (frame >= 81 && frame < 105 && !vortexCaptured) {
+            var vortex = find("aeromanip_mist_vortex");
+            if (vortex != null && maxAlpha(vortex) > 0) {
+                capture("vortex_first_person_day");
+                vortexCaptured = true;
+            }
+        }
+        if (frame == 115) {
+            require(vortexCaptured, "Soft mist and vortex highlights reach the client");
+            require(find("aeromanip_mist_vortex") == null, "Vortex graph expires");
+            System.out.println("[ability-vfx-smoke] AEROMANIP PASSED");
+            mc.stop();
+        }
+    }
+
+    private static boolean captureVisibleBlade(String name) {
+        var blade = find("aeromanip_mist_blade");
+        if (blade == null || maxAlpha(blade) <= 0.1f) return false;
+        require(blade.effect().buffer().count() == 2, "Moving wind blade uses two visible surfaces");
+        capture(name);
+        return true;
+    }
+
     private static void learn(ServerPlayer player, org.academy.api.common.ability.Skill... skills) {
         var system = AbilitySystemServer.getSystem(player);
         var id = player.getUUID();
@@ -208,6 +285,7 @@ public final class AbilityVfxClientSmoke {
         }
         var data = system.getPlayerData(id);
         data.setAcademyMaxCp(100000); data.getCpData().setMaxCP(100000); data.getCpData().setAvailableCP(100000);
+        if (AEROMANIP_ONLY) data.getCpData().setCurrMP(128);
         for (var kind : java.util.List.of(org.academy.api.common.ability.SyncTypes.CP_DATA,
                 org.academy.api.common.ability.SyncTypes.SKILL_DATA, org.academy.api.common.ability.SyncTypes.ABILITY_CATEGORY)) {
             system.schedulePlayerSync(id, kind);

@@ -266,6 +266,11 @@ public final class VfxBlocks {
                 List.of(prop("color", ValueType.COLOR, Value.color(1f, 1f, 1f, 1f)), prop("param", ValueType.STRING, Value.string("")))));
         blocks.register("vfx.block.init_color", VfxBlocks::initColor);
 
+        metadata.register(typeWithPorts("vfx.block.mul_alpha", "init", "Multiply Alpha",
+                List.of(in("mul", "Multiplier", ValueType.FLOAT)),
+                List.of(prop("mul", ValueType.FLOAT, Value.of(1f)), prop("param", ValueType.STRING, Value.string("")))));
+        blocks.register("vfx.block.mul_alpha", VfxBlocks::mulAlpha);
+
         metadata.register(typeWithPorts("vfx.block.init_size", "init", "Set Size",
                 List.of(in("size", "Size", ValueType.FLOAT)),
                 List.of(prop("size", ValueType.FLOAT, Value.of(0.1f)), prop("param", ValueType.STRING, Value.string("")))));
@@ -920,6 +925,16 @@ public final class VfxBlocks {
                 a = ctx.paramColor(param, 3, a);
             }
             buf.setColor(i, r, g, b, a);
+        });
+    }
+
+    private static SimNode mulAlpha(VfxBlock block, PortValueSource ports) {
+        var mul = propFloat(block, "mul", 1f);
+        var param = propString(block, "param", "");
+        return (buf, ctx) -> ctx.forEachIncoming(i -> {
+            float m = portFloat(ports, "mul", i, buf, ctx, mul);
+            if (!param.isEmpty()) m = ctx.paramFloat(param, m);
+            buf.scaleAlpha(i, m);
         });
     }
 

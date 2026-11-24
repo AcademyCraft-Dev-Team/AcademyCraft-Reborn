@@ -8,6 +8,7 @@ in vec4 vertexColor;
 in float mistSeed;
 in float mistAge;
 in float flowStretch;
+in float mistViewDistance;
 
 out vec4 fragColor;
 
@@ -27,7 +28,7 @@ void main() {
     float axialFade = 1.0 - smoothstep(0.68, 1.02, abs(centered.y));
     float density = max(body * filament * axialFade, 0.0);
 
-    float alpha = vertexColor.a * max(density, 0.0);
+    float alpha = vertexColor.a * density * smoothstep(0.4, 1.8, mistViewDistance);
     vec2 screenUv = gl_FragCoord.xy / textureSize(Sampler1, 0);
     float sceneDepth = texture(Sampler1, screenUv).r;
     float depthDiff = gl_FragCoord.z - sceneDepth;
@@ -36,8 +37,8 @@ void main() {
     if (alpha < 0.001) discard;
 
     float pressureCore = (1.0 - smoothstep(0.0, 0.62, abs(centered.x)))
-            * clamp((flowStretch - 1.0) * 0.18, 0.0, 0.32);
-    vec3 whiteMist = mix(vec3(0.88, 0.94, 0.98), vec3(1.0),
+            * clamp((flowStretch - 1.0) * 0.12, 0.0, 0.22);
+    vec3 grayMist = mix(vec3(0.55, 0.57, 0.59), vec3(0.77, 0.79, 0.81),
             clamp(coarse + pressureCore, 0.0, 1.0));
-    fragColor = vec4(whiteMist * vertexColor.rgb, alpha);
+    fragColor = vec4(grayMist * vertexColor.rgb, alpha);
 }

@@ -3,7 +3,6 @@ package org.academy.api.client.render.vfxgraph.serialize;
 import com.google.gson.JsonParser;
 import org.academy.api.client.render.graph.registry.SimpleNodeRegistry;
 import org.academy.api.client.render.graph.type.Value;
-import org.academy.api.client.render.vfxgraph.nodes.PlanarSheetEmitter;
 import org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistry;
 import org.academy.api.client.render.vfxgraph.nodes.VfxBlocks;
 import org.academy.api.client.render.vfxgraph.sim.VfxSystemSimulator;
@@ -16,16 +15,22 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AeromanipBladeAssetTest {
     @Test
-    void continuousSurfaceHasAConstantBudgetAndFadesWithoutAccumulatingParticles() throws Exception {
+    void sweepHasAConstantBudgetAndFadesWithoutAccumulatingParticles() throws Exception {
         var simulator = simulator();
+        at(simulator, 0);
+        assertEquals(0, simulator.buffer().alpha(0));
         at(simulator, 0.12f);
         var buffer = simulator.buffer();
-        assertEquals(PlanarSheetEmitter.SURFACE_COUNT, buffer.count());
-        assertTrue(buffer.alpha(0) > 0.2f);
+        assertEquals(2, buffer.count());
+        assertTrue(buffer.alpha(0) > 0.8f);
+        assertTrue(buffer.alpha(1) > 0.4f);
         assertEquals(12, buffer.positionY(0));
         assertEquals(5, buffer.size(0) * buffer.velocityZ(0) * 2, 0.0001);
+        at(simulator, 0.3f);
+        assertEquals(0, buffer.alpha(0));
+        assertEquals(0, buffer.alpha(1));
         for (int frame = 0; frame < 1000; frame++) at(simulator, frame / 120f);
-        assertEquals(4, buffer.count());
+        assertEquals(2, buffer.count());
         assertEquals(0, simulator.arcBuffer().count());
         for (int i = 0; i < buffer.count(); i++) assertEquals(0, buffer.alpha(i));
         at(simulator, 0.12f);
@@ -33,7 +38,7 @@ class AeromanipBladeAssetTest {
     }
 
     @Test
-    void dimensionsAndEdgeFinsMatchInstantAndChargedAttackPlanes() throws Exception {
+    void dimensionsAndCenteredEdgeMatchInstantAndChargedAttackPlanes() throws Exception {
         for (float width : new float[]{5, 8}) {
             var simulator = simulator();
             simulator.setLiveParam("length", Value.of(38.4f));
@@ -45,17 +50,32 @@ class AeromanipBladeAssetTest {
             assertEquals(38.4, buffer.positionY(0) * 2, 0.0001);
             assertEquals(width, buffer.size(0) * buffer.velocityZ(0) * 2, 0.0001);
             assertEquals(1.2, buffer.rotation(0), 0.0001);
-            for (int i = 1; i < buffer.count(); i++) {
-                assertEquals((i - 2) * width * 0.42f, buffer.positionX(i), 0.0001);
-                assertEquals(0.12, buffer.size(i) * buffer.velocityX(i) * 2, 0.0001);
-                assertEquals(-0.4, buffer.rotation(i), 0.0001);
-                assertTrue(buffer.colorB(i) - buffer.colorR(i) < 0.03, "Wind stays neutral pale gray");
-            }
+            assertEquals(-0.32, buffer.positionZ(0), 0.0001, "The viewing eye must not lie in the blade surface");
+            assertEquals(0, buffer.positionX(1), 0.0001);
+            assertEquals(0, buffer.positionZ(1), 0.0001);
+            assertEquals(0.22, buffer.size(1) * buffer.velocityX(1) * 2, 0.0001);
+            assertEquals(-0.4, buffer.rotation(1), 0.0001);
         }
     }
 
     @Test
-    void continuousSurfaceUsesOneOutputAndPackagedShaders() throws Exception {
+    void visualIntensityScalesBothViewsWithoutChangingTheSweep() throws Exception {
+        var simulator = simulator();
+        at(simulator, 0.10f);
+        var buffer = simulator.buffer();
+        float faceAlpha = buffer.alpha(0);
+        float edgeAlpha = buffer.alpha(1);
+        float phase = buffer.age(0);
+        simulator.setLiveParam("intensity", Value.of(0.5f));
+        at(simulator, 0.10f);
+        assertEquals(faceAlpha * 0.5f, buffer.alpha(0), 0.0001);
+        assertEquals(edgeAlpha * 0.5f, buffer.alpha(1), 0.0001);
+        assertEquals(phase, buffer.age(0));
+        assertEquals(12, buffer.positionY(0));
+    }
+
+    @Test
+    void sweepUsesOneTranslucentOutputAndPackagedShaders() throws Exception {
         var graph = graph();
         assertEquals(1, graph.outputs().size());
         var output = graph.contexts().stream().flatMap(context -> context.blocks().stream())

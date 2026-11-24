@@ -19,6 +19,7 @@ out vec4 vertexColor;
 out float mistSeed;
 out float mistAge;
 out float flowStretch;
+out float mistViewDistance;
 
 float hash1(float n) {
     return fract(sin(n * 127.1) * 43758.5453);
@@ -43,4 +44,5 @@ void main() {
     vertexColor = InstanceColor;
     mistSeed = hash1(InstanceSeed * 0.41 + 2.3);
     mistAge = InstanceAge;
+    mistViewDistance = length(viewPos.xyz);
 }

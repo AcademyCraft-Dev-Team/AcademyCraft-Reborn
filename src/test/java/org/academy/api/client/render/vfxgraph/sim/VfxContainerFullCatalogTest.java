@@ -76,7 +76,8 @@ class VfxContainerFullCatalogTest {
                 "vfx.block.electric_ring",
                 "vfx.block.material_sheets", "vfx.block.iron_sand", "vfx.block.organic_strands", "vfx.block.cloud_vortex",
                 "vfx.block.planar_sheet", "vfx.block.feather_array", "vfx.block.material_fan", "vfx.block.surface_laminae", "vfx.block.output_material_surface",
-                "vfx.block.bound_path_strip", "vfx.block.output_curve_strip"
+                "vfx.block.bound_path_strip", "vfx.block.output_curve_strip",
+                "vfx.block.mul_alpha"
         };
         for (var id : expected) {
             assertNotNull(blocks.find(id), "block should be registered: " + id);

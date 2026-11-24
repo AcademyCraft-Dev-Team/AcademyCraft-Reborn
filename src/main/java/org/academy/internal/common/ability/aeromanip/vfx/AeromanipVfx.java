@@ -22,23 +22,44 @@ public final class AeromanipVfx {
     }
 
     public static void burst(ServerLevel level, Vec3 center, double radius) {
-        spawn(level, MIST_BURST, center, UP, radius, 1.2f);
+        burst(level, center, radius, 1f);
+    }
+
+    /** {@code intensity} in [0.25, 1] scales visual density; it never changes reach or timing. */
+    public static void burst(ServerLevel level, Vec3 center, double radius, float intensity) {
+        spawn(level, MIST_BURST, center, UP, radius, 1.2f, intensity);
     }
 
     public static void field(ServerLevel level, Vec3 center, double radius) {
-        spawn(level, MIST_FIELD, center, UP, radius, 1.3f);
+        field(level, center, radius, 1f);
+    }
+
+    public static void field(ServerLevel level, Vec3 center, double radius, float intensity) {
+        spawn(level, MIST_FIELD, center, UP, radius, 1.3f, intensity);
     }
 
     public static void ring(ServerLevel level, Vec3 center, double radius) {
-        spawn(level, MIST_RING, center, UP, radius, 1.25f);
+        ring(level, center, radius, 1f);
+    }
+
+    public static void ring(ServerLevel level, Vec3 center, double radius, float intensity) {
+        spawn(level, MIST_RING, center, UP, radius, 1.25f, intensity);
     }
 
     public static void vortex(ServerLevel level, Vec3 center, double radius) {
-        spawn(level, MIST_VORTEX, center, UP, radius, 1.65f);
+        vortex(level, center, radius, 1f);
+    }
+
+    public static void vortex(ServerLevel level, Vec3 center, double radius, float intensity) {
+        spawn(level, MIST_VORTEX, center, UP, radius, 1.65f, intensity);
     }
 
     public static void stream(ServerLevel level, Vec3 origin, Vec3 direction, double length) {
-        spawn(level, MIST_STREAM, origin, direction, Math.max(0.18, length / 5.5), 0.95f);
+        stream(level, origin, direction, length, 1f);
+    }
+
+    public static void stream(ServerLevel level, Vec3 origin, Vec3 direction, double length, float intensity) {
+        spawn(level, MIST_STREAM, origin, direction, Math.max(0.18, length / 5.5), 0.95f, intensity);
     }
 
     public static void blade(ServerLevel level, Vec3 origin, Vec3 direction, double length) {
@@ -53,6 +74,11 @@ public final class AeromanipVfx {
     /** The visible sheet matches the resolved attack length, width and optional plane rotation. */
     public static void blade(ServerLevel level, Vec3 origin, Vec3 direction,
             Vec3 bladeRight, double length, double width) {
+        blade(level, origin, direction, bladeRight, length, width, 1f);
+    }
+
+    public static void blade(ServerLevel level, Vec3 origin, Vec3 direction,
+            Vec3 bladeRight, double length, double width, float intensity) {
         var forward = direction != null && finite(direction) && direction.lengthSqr() > 1.0e-8
                 ? direction.normalize() : UP;
         var right = bladeRight != null && finite(bladeRight)
@@ -63,6 +89,7 @@ public final class AeromanipVfx {
         SpawnVfxGraphPacket.broadcast(level, MIST_BLADE, origin, forward, right,
                 -1, 1f, 0.8f, Map.of("length", (float) (Double.isFinite(length) ? Math.clamp(length, 0.1, 256) : 24),
                         "width", (float) (Double.isFinite(width) ? Math.clamp(width, 0.1, 32) : 5),
+                        "intensity", resolvedIntensity(intensity),
                         "sheet_roll", PlanarSheetOrientation.roll(normal, right),
                         "edge_roll", PlanarSheetOrientation.roll(right, normal.scale(-1))));
     }
@@ -74,11 +101,21 @@ public final class AeromanipVfx {
 
     private static void spawn(ServerLevel level, Identifier graph, Vec3 position,
             Vec3 direction, double scale, float lifetimeSeconds) {
-        spawn(level, graph, position, direction, Vec3.ZERO, scale, lifetimeSeconds);
+        spawn(level, graph, position, direction, Vec3.ZERO, scale, lifetimeSeconds, 1f);
+    }
+
+    private static void spawn(ServerLevel level, Identifier graph, Vec3 position,
+            Vec3 direction, double scale, float lifetimeSeconds, float intensity) {
+        spawn(level, graph, position, direction, Vec3.ZERO, scale, lifetimeSeconds, intensity);
     }
 
     private static void spawn(ServerLevel level, Identifier graph, Vec3 position,
             Vec3 direction, Vec3 localXDirection, double scale, float lifetimeSeconds) {
+        spawn(level, graph, position, direction, localXDirection, scale, lifetimeSeconds, 1f);
+    }
+
+    private static void spawn(ServerLevel level, Identifier graph, Vec3 position,
+            Vec3 direction, Vec3 localXDirection, double scale, float lifetimeSeconds, float intensity) {
         var safeDirection = direction != null && direction.lengthSqr() > 1.0e-8
                 ? direction.normalize()
                 : UP;
@@ -86,7 +123,12 @@ public final class AeromanipVfx {
                 ? localXDirection.normalize()
                 : Vec3.ZERO;
         SpawnVfxGraphPacket.broadcast(level, graph, position, safeDirection, safeLocalXDirection,
-                -1, finiteScale(scale), lifetimeSeconds, Map.of());
+                -1, finiteScale(scale), lifetimeSeconds,
+                Map.of("intensity", resolvedIntensity(intensity)));
+    }
+
+    private static float resolvedIntensity(float intensity) {
+        return Float.isFinite(intensity) ? Math.clamp(intensity, 0.25f, 1f) : 1f;
     }
 
     private static float finiteScale(double scale) {

@@ -3,33 +3,107 @@
   "kind": "vfx",
   "id": "aeromanip_mist_blade",
   "parameters": [
-    {"id": "length", "name": "Attack Length", "type": "FLOAT", "default": {"type": "FLOAT", "value": 24}},
-    {"id": "width", "name": "Attack Width", "type": "FLOAT", "default": {"type": "FLOAT", "value": 5}},
-    {"id": "sheet_roll", "name": "Sheet Plane Roll", "type": "FLOAT", "default": {"type": "FLOAT", "value": 0}},
-    {"id": "edge_roll", "name": "Edge Plane Roll", "type": "FLOAT", "default": {"type": "FLOAT", "value": 0}}
+    {
+      "id": "length",
+      "name": "Attack Length",
+      "type": "FLOAT",
+      "default": {
+        "type": "FLOAT",
+        "value": 24
+      }
+    },
+    {
+      "id": "width",
+      "name": "Attack Width",
+      "type": "FLOAT",
+      "default": {
+        "type": "FLOAT",
+        "value": 5
+      }
+    },
+    {
+      "id": "sheet_roll",
+      "name": "Sheet Plane Roll",
+      "type": "FLOAT",
+      "default": {
+        "type": "FLOAT",
+        "value": 0
+      }
+    },
+    {
+      "id": "edge_roll",
+      "name": "Edge Plane Roll",
+      "type": "FLOAT",
+      "default": {
+        "type": "FLOAT",
+        "value": 0
+      }
+    },
+    {
+      "id": "intensity",
+      "name": "Intensity",
+      "type": "FLOAT",
+      "default": {
+        "type": "FLOAT",
+        "value": 1
+      }
+    }
   ],
   "contexts": [
     {
-      "id": "spawn", "type": "SPAWN", "name": "Continuous Wind Cutting Surface", "x": 0, "y": 0,
+      "id": "spawn",
+      "type": "SPAWN",
+      "name": "Sweeping Wind Blade",
+      "x": 0,
+      "y": 0,
       "blocks": [
-        {"id": "cutting_surface", "type": "vfx.block.planar_sheet", "properties": {
-          "length": "24", "width": "5", "thickness": "0.06", "lifetime": "0.6", "opacity": "0.6", "edge_opacity": "0.8"
-        }}
+        {
+          "id": "cutting_surface",
+          "type": "vfx.block.planar_sheet",
+          "properties": {
+            "length": "24",
+            "width": "5",
+            "thickness": "0.11",
+            "lifetime": "0.30",
+            "opacity": "0.96",
+            "edge_opacity": "0.45",
+            "profile": "slash",
+            "face_offset": "-0.32"
+          }
+        }
       ]
     },
     {
-      "id": "output", "type": "OUTPUT", "name": "Neutral Wind Surface", "x": 330, "y": 0,
+      "id": "output",
+      "type": "OUTPUT",
+      "name": "White Edge / Gray Wake",
+      "x": 330,
+      "y": 0,
       "blocks": [
-        {"id": "out_blade", "type": "vfx.block.output_quad", "properties": {
-          "vertex": "academy:core/vfxgraph_planar_sheet", "shader": "academy:core/vfxgraph_aeromanip_sheet",
-          "blend": "translucent", "layer": "blade", "soft_depth": "false"
-        }}
+        {
+          "id": "out_blade",
+          "type": "vfx.block.output_quad",
+          "properties": {
+            "vertex": "academy:core/vfxgraph_planar_sheet",
+            "shader": "academy:core/vfxgraph_aeromanip_sheet",
+            "blend": "translucent",
+            "layer": "blade",
+            "soft_depth": "false"
+          }
+        }
       ]
     }
   ],
   "operators": [],
-  "flow": [{"from": "spawn", "to": "output"}],
+  "flow": [
+    {
+      "from": "spawn",
+      "to": "output"
+    }
+  ],
   "blockFlows": [],
   "dataEdges": [],
-  "outputs": ["out_blade"]
+  "outputs": [
+    "out_blade"
+  ]
 }
