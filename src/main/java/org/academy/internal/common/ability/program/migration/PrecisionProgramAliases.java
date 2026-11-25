@@ -137,7 +137,7 @@ public final class PrecisionProgramAliases {
             slots.add(new ProgramBook.Slot(normalized));
         }
         return changed
-                ? new ProgramBook(book.schemaVersion(), book.revision(), book.selectedSlot(), slots)
+                ? new ProgramBook(book.schemaVersion(), book.revision(), book.selectedSlot(), slots, book.packages())
                 : book;
     }
 

@@ -15,7 +15,10 @@ public final class ProgramVmContext implements ProgramExecutionContext {
     private final Map<String, Object> executorState;
     private final @Nullable Object attachment;
     private int nodeId = -1;
+    private String flowInput = "flow";
     private @Nullable Identifier nodeType;
+    private @Nullable PackageRunner packageRunner;
+    private @Nullable PackageFrame packageFrame;
 
     ProgramVmContext(
             long gameTime,
@@ -66,6 +69,59 @@ public final class ProgramVmContext implements ProgramExecutionContext {
 
     public void removeVariable(String name) {
         variables.remove(name);
+    }
+
+    void bindPackages(@Nullable PackageRunner runner, @Nullable PackageFrame frame) {
+        packageRunner = runner;
+        packageFrame = frame;
+    }
+
+    org.academy.api.common.ability.program.ProgramNodeStep invokePackage(
+            ProgramPackageNodes.Call call, org.academy.api.common.ability.program.ProgramInputView inputs, boolean pure) {
+        if (packageRunner == null) throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_UNAVAILABLE, "package_library_missing");
+        return packageRunner.run(call, inputs, pure);
+    }
+
+    Map<String, ProgramValue<?>> packageArguments() {
+        if (packageFrame == null) throw new IllegalStateException("Package arguments require a package invocation");
+        return packageFrame.arguments;
+    }
+
+    void flowInput(String input) {
+        flowInput = input;
+    }
+
+    String packageInlet() {
+        if (packageFrame == null) throw new IllegalStateException("Package routing requires a package invocation");
+        return packageFrame.inlet;
+    }
+
+    void returnPackage(Map<String, ProgramValue<?>> outputs) {
+        if (packageFrame == null) throw new IllegalStateException("Package return requires a package invocation");
+        packageFrame.outputs = Map.copyOf(outputs);
+        packageFrame.outlet = flowInput;
+    }
+
+    @FunctionalInterface
+    interface PackageRunner {
+        org.academy.api.common.ability.program.ProgramNodeStep run(
+                ProgramPackageNodes.Call call, org.academy.api.common.ability.program.ProgramInputView inputs, boolean pure);
+    }
+
+    static final class PackageFrame {
+        final Map<String, ProgramValue<?>> arguments;
+        final String inlet;
+        @Nullable Map<String, ProgramValue<?>> outputs;
+        @Nullable String outlet;
+
+        PackageFrame(Map<String, ProgramValue<?>> arguments) {
+            this(arguments, "flow");
+        }
+
+        PackageFrame(Map<String, ProgramValue<?>> arguments, String inlet) {
+            this.arguments = Map.copyOf(arguments);
+            this.inlet = inlet;
+        }
     }
 
     Optional<Object> executorState(String name) {

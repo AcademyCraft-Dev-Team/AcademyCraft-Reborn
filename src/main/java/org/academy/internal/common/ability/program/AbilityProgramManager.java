@@ -28,9 +28,16 @@ import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramActionRejection;
 import org.academy.api.common.ability.program.ProgramBook;
 import org.academy.api.common.ability.program.ProgramDiagnosticCode;
+import org.academy.api.common.ability.program.ProgramBlockPosition;
+import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.ability.program.ProgramRunStatus;
+import org.academy.api.common.ability.program.ProgramValue;
+import org.academy.api.common.ability.program.ProgramValueTypes;
+import org.academy.api.common.ability.program.ProgramVector;
+import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.api.common.profiler.AcademyProfiler;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.darkmatter.DarkmatterBlocks;
 import org.academy.api.server.ability.program.AbilityProgramService;
 import org.academy.internal.client.ability.program.AbilityProgramEditorClient;
 import org.academy.internal.common.ability.AbilityCategoryNames;
@@ -80,6 +87,7 @@ public final class AbilityProgramManager {
     private static final Map<LoopExecutionKey, Long> LAST_TRACE_TICK = new HashMap<>();
     private static final Map<LoopExecutionKey, Long> FAILED_LOOP_RETRY_AT = new HashMap<>();
     private static final Map<UUID, AutomaticRunBudget> AUTOMATIC_RUN_BUDGETS = new HashMap<>();
+    private static final Set<UUID> ACTIVE_BLOCK_EVENTS = new HashSet<>();
     private static final Map<UUID, Integer> NEXT_AUTOMATIC_SLOT = new HashMap<>();
     private static final ProgramStoredBookCache STORED_BOOKS = new ProgramStoredBookCache();
     private static final Map<Identifier, CategoryExecutionAdapter> EXECUTION_ADAPTERS = Map.of(
@@ -130,7 +138,8 @@ public final class AbilityProgramManager {
                 || book.slots().size() != SLOT_COUNT) {
             return false;
         }
-        return book.slots().stream().allMatch(slot -> slot.empty()
+        return book.packages().values().stream().allMatch(item -> item.program().category().equals(category))
+                && book.slots().stream().allMatch(slot -> slot.empty()
                 || slot.program().schemaVersion() == AbilityProgram.CURRENT_SCHEMA_VERSION
                 && slot.program().category().equals(category));
     }
@@ -154,6 +163,7 @@ public final class AbilityProgramManager {
                 if (book.schemaVersion() == ProgramBook.CURRENT_SCHEMA_VERSION
                         && book.slots().size() > 0
                         && book.slots().size() <= SLOT_COUNT
+                        && book.packages().values().stream().allMatch(item -> item.program().category().equals(category))
                         && book.slots().stream().allMatch(slot -> slot.empty()
                         || slot.program().schemaVersion() == AbilityProgram.CURRENT_SCHEMA_VERSION
                         && slot.program().category().equals(category))) {
@@ -226,9 +236,14 @@ public final class AbilityProgramManager {
                         && !automaticRunBudgetAvailable(playerId, gameTime)) continue;
                 boolean matches;
                 try (var ignored = ProgramAutomaticMetrics.stage(ProgramAutomaticMetrics.Stage.MATCH)) {
-                    matches = trigger == ProgramTriggers.Type.HEALTH
-                            ? ProgramTriggers.matchesHealth(program, player, category, slot)
-                            : ProgramTriggers.matches(program, trigger, movement, gameTime);
+                    matches = switch (trigger) {
+                        case HEALTH -> ProgramTriggers.matchesHealth(program, player, category, slot);
+                        case SKILL -> {
+                            var activeSkill = AbilityProgramTriggerRuntime.currentTriggerSkill(playerId);
+                            yield activeSkill != null && ProgramTriggers.matchesSkill(program, activeSkill);
+                        }
+                        default -> ProgramTriggers.matches(program, trigger, movement, gameTime);
+                    };
                 }
                 if (matches && trigger == ProgramTriggers.Type.CHAT) {
                     matches = ProgramTriggers.matchesChat(program,
@@ -268,6 +283,7 @@ public final class AbilityProgramManager {
                         ? LOOP_EXECUTION_COUNTS.getOrDefault(loopKey, 0L) : 0L;
                 var invocation = AbilityProgramTriggerRuntime.invocation(
                         player, program.id(), slot, trigger, movement, loopIndex);
+                invocation.bindPackages(category, current.packages(), capabilities);
                 ProgramRunObservations.begin(player, category, slot, program.id(), current.revision(), invocation);
                 ExecutionOutcome outcome;
                 ProgramAutomaticMetrics.count(ProgramAutomaticMetrics.Counter.ADMISSION_ATTEMPT);
@@ -284,8 +300,12 @@ public final class AbilityProgramManager {
                         outcome.vmDiagnostic(), outcome.port(), outcome.detail());
                 if (outcome.deferred()) {
                     var finalSlot = slot;
-                    invocation.onRunComplete(result -> sendRunTrace(player, category, finalSlot,
-                            current.revision(), invocation, result));
+                    invocation.onRunComplete(result -> {
+                        sendRunTrace(player, category, finalSlot, current.revision(), invocation, result);
+                        if (result.status() == ProgramVmResult.Status.COMPLETED && invocation.loopStopRequested()) {
+                            deactivateCompletedLoop(player, category, finalSlot, program);
+                        }
+                    });
                 }
                 if (!invocation.runTrace().steps().isEmpty()) {
                     var previousTraceTick = LAST_TRACE_TICK.getOrDefault(loopKey, Long.MIN_VALUE);
@@ -302,6 +322,10 @@ public final class AbilityProgramManager {
                     }
                 }
                 if (trigger == ProgramTriggers.Type.LOOP && outcome.successful()) {
+                    if (!outcome.deferred() && invocation.loopStopRequested()) {
+                        deactivateCompletedLoop(player, category, slot, program);
+                        return;
+                    }
                     FAILED_LOOP_RETRY_AT.remove(loopKey);
                     LOOP_EXECUTION_COUNTS.put(
                             loopKey,
@@ -312,6 +336,21 @@ public final class AbilityProgramManager {
                 }
             }
         }
+    }
+
+    private static void deactivateCompletedLoop(ServerPlayer player, Identifier category, int slot, AbilityProgram original) {
+        if (!ownsCategory(player, category)) return;
+        var data = AbilitySystemServer.getSystem(player).getPlayerData(player.getUUID());
+        var current = book(data, category, player.getUUID());
+        if (!original.equals(current.slot(slot).program())) return;
+        ProgramTriggers.disableActiveLoop(original).ifPresent(toggle -> {
+            var changed = current.replaceSlot(slot, toggle.program());
+            var key = new LoopExecutionKey(player.getUUID(), category, slot, original.id());
+            LOOP_EXECUTION_COUNTS.remove(key);
+            FAILED_LOOP_RETRY_AT.remove(key);
+            store(data, category, changed);
+            sync(player, category, changed);
+        });
     }
 
     private static boolean consumeAutomaticRunBudget(UUID playerId, long gameTime) {
@@ -351,6 +390,7 @@ public final class AbilityProgramManager {
         AUTOMATIC_RUN_BUDGETS.clear();
         NEXT_AUTOMATIC_SLOT.clear();
         ProgramChatHistory.clear();
+        ProgramChatActions.clear();
     }
 
     @SubscribeEvent
@@ -491,6 +531,7 @@ public final class AbilityProgramManager {
         var adapter = executionAdapter(program.category());
         var invocation = new ProgramInvocationContext(program.id(), slot, null, null, 0, null, null, null);
         var saved = book(data, program.category(), player.getUUID());
+        invocation.bindPackages(program.category(), saved.packages(), learnedCapabilities(data));
         // Add-ons may execute an unsaved graph with the same UUID. Never label that as the saved revision.
         if (program.equals(saved.slot(slot).program()))
             ProgramRunObservations.begin(player, program.category(), slot, program.id(), saved.revision(), invocation);
@@ -502,6 +543,75 @@ public final class AbilityProgramManager {
                 : AbilityProgramService.Status.COMPLETED;
         return new AbilityProgramService.Result(
                 status, result.nodeId, result.vmDiagnostic.name(), List.of());
+    }
+
+    public static void executeDarkmatterEvent(ServerPlayer owner, String name, DarkmatterBlocks.Event event) {
+        var category = DarkmatterProgramNodeCatalog.DARKMATTER;
+        if (!ownsCategory(owner, category) || !unlocked(owner)) return;
+        var data = AbilitySystemServer.getSystem(owner).getPlayerData(owner.getUUID());
+        var library = book(data, category, owner.getUUID()).packages();
+        var behavior = library.get(name);
+        if (behavior == null) return;
+        var level = owner.level();
+        var keyText = event.dimension() + "/" + event.position().asLong();
+        var key = UUID.nameUUIDFromBytes(keyText.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        if (ServerProgramScheduler.contains(level.getServer(),
+                new ServerProgramScheduler.SessionKey(owner.getUUID(), category, key, 0))
+                || !ACTIVE_BLOCK_EVENTS.add(owner.getUUID())) return;
+        try {
+            var arguments = new LinkedHashMap<String, ProgramValue<?>>();
+            int entityIndex = 0;
+            int factorIndex = 0;
+            var position = event.position();
+            for (var port : behavior.inputs()) {
+                var type = port.type();
+                ProgramValue<?> value = null;
+                if (type.equals(ProgramValueTypes.BLOCK_POSITION)) {
+                    value = new ProgramValue<>(type, new ProgramBlockPosition(event.dimension(),
+                            position.getX(), position.getY(), position.getZ()));
+                } else if (type.equals(ProgramValueTypes.WORLD_POSITION)) {
+                    value = new ProgramValue<>(type, new ProgramWorldPosition(event.dimension(),
+                            position.getX() + .5, position.getY() + .5, position.getZ() + .5));
+                } else if (type.equals(ProgramValueTypes.VECTOR)) {
+                    value = new ProgramValue<>(type, new ProgramVector(
+                            position.getX() + .5, position.getY() + .5, position.getZ() + .5));
+                } else if (type.equals(ProgramValueTypes.TEXT)) {
+                    value = new ProgramValue<>(type, event.trigger().name().toLowerCase(Locale.ROOT));
+                } else if (type.equals(ProgramValueTypes.ENTITY_REFERENCE) || type.equals(ProgramValueTypes.LIVING_ENTITY_REFERENCE)) {
+                    var uuid = entityIndex++ == 0 ? event.actor() : event.hit();
+                    var entity = uuid == null ? null : level.getEntity(uuid);
+                    if (entity != null && event.contains(entity)
+                            && (type.equals(ProgramValueTypes.ENTITY_REFERENCE) || entity instanceof net.minecraft.world.entity.LivingEntity)) {
+                        value = new ProgramValue<>(type, entity);
+                    }
+                } else if (type.equals(ProgramValueTypes.FACTOR)) {
+                    var index = factorIndex++;
+                    var uuid = index == 1 ? event.actor() : event.hit();
+                    var entity = uuid == null ? null : level.getEntity(uuid);
+                    var factor = index == 0
+                            ? new ProgramFactor.Vector(new ProgramVector(position.getX() + .5, position.getY() + .5, position.getZ() + .5))
+                            : entity != null && event.contains(entity) ? new ProgramFactor.Entity(uuid) : ProgramFactor.Empty.INSTANCE;
+                    value = new ProgramValue<>(type, factor);
+                }
+                if (value == null && port.required()) return;
+                if (value != null) arguments.put(port.name(), value);
+            }
+            if (!consumeAutomaticRunBudget(owner.getUUID(), level.getGameTime())) return;
+            var capabilities = learnedCapabilities(data);
+            var compiled = AbilityProgramDefinitions.require(category).compile(behavior.program(), capabilities);
+            if (!compiled.valid()) return;
+            var invocation = new ProgramInvocationContext(key, 0, null, null, 0, null, null, null);
+            invocation.bindPackages(category, library, capabilities);
+            invocation.bindBlockEvent(event, arguments);
+            OutputControl.callWithoutOutputAdjustment(() -> executeDarkmatter(compiled.program(), owner, 1, 0, invocation));
+        } finally {
+            ACTIVE_BLOCK_EVENTS.remove(owner.getUUID());
+        }
+    }
+
+    public static boolean admitBlockEffect(ServerPlayer owner, long gameTime) {
+        return ownsCategory(owner, DarkmatterProgramNodeCatalog.DARKMATTER)
+                && consumeAutomaticRunBudget(owner.getUUID(), gameTime);
     }
 
     private static boolean ownsCategory(ServerPlayer player, Identifier category) {
@@ -999,6 +1109,11 @@ public final class AbilityProgramManager {
             var definition = AbilityProgramDefinitions.require(category);
             var migrated = ProgramGraphMigrations.migrateBook(
                     decoded.book(), category, definition.nodeLookup());
+            if (!ProgramPackageValidation.valid(migrated.packages(), definition, capabilities)) {
+                result(player, packet.category, migrated.selectedSlot(), FeedbackType.ERROR, current.revision(),
+                        ResultCode.INVALID_PROGRAM, ProgramDiagnosticCode.INVALID_CONFIGURATION, -1, ProgramVmDiagnostic.NONE);
+                return;
+            }
             for (var slot = 0; slot < SLOT_COUNT; slot++) {
                 var program = migrated.slot(slot).program();
                 if (program == null) continue;
@@ -1015,7 +1130,7 @@ public final class AbilityProgramManager {
                     ProgramBook.CURRENT_SCHEMA_VERSION,
                     current.revision() + 1L,
                     migrated.selectedSlot(),
-                    migrated.slots()
+                    migrated.slots(), migrated.packages()
             );
             for (var slot = 0; slot < current.slots().size(); slot++) {
                 var previousProgram = current.slot(slot).program();
@@ -1055,7 +1170,18 @@ public final class AbilityProgramManager {
                 sync(player, category, current);
                 return;
             }
-            var decoded = ProgramBookCodec.decodeProgram(packet.program);
+            var packageEdit = ProgramBookCodec.isPackageEdit(packet.program)
+                    ? ProgramBookCodec.decode(packet.program) : null;
+            if (packageEdit != null && (!packageEdit.valid() || packageEdit.book().slots().size() != 1
+                    || packageEdit.book().packages().values().stream()
+                            .anyMatch(item -> !item.program().category().equals(category)))) {
+                result(player, packet.category, packet.slot, FeedbackType.ERROR, current.revision(),
+                        ResultCode.INVALID_PROGRAM, null, -1, ProgramVmDiagnostic.NONE);
+                return;
+            }
+            var decoded = packageEdit == null ? ProgramBookCodec.decodeProgram(packet.program)
+                    : new ProgramBookCodec.ProgramDecodeResult(packageEdit.book().slot(0).program(),
+                            ProgramBookCodec.Diagnostic.OK);
             if (!decoded.valid()) {
                 result(player, packet.category, packet.slot, FeedbackType.ERROR,
                         current.revision(),
@@ -1085,29 +1211,63 @@ public final class AbilityProgramManager {
                     return;
                 }
             }
-            var previousProgram = current.slot(packet.slot).program();
-            if (previousProgram != null) {
-                var key = new LoopExecutionKey(
-                        player.getUUID(), category, packet.slot, previousProgram.id());
-                LOOP_EXECUTION_COUNTS.remove(key);
-                LAST_TRACE_TICK.remove(key);
-                ServerProgramScheduler.cancel(
-                        player.level().getServer(),
-                        new ServerProgramScheduler.SessionKey(
-                                player.getUUID(), category, previousProgram.id(), packet.slot)
-                );
-            }
-            if (program != null) {
-                LOOP_EXECUTION_COUNTS.remove(new LoopExecutionKey(
-                        player.getUUID(), category, packet.slot, program.id()));
-                LAST_TRACE_TICK.remove(new LoopExecutionKey(
-                        player.getUUID(), category, packet.slot, program.id()));
-            }
             var changed = current.replaceSlot(packet.slot, program).select(packet.slot);
-            store(playerData, category, changed);
+            if (packageEdit != null) {
+                var packages = packageEdit.book().packages();
+                var definition = AbilityProgramDefinitions.require(category);
+                var capabilities = learnedCapabilities(playerData);
+                if (!ProgramPackageValidation.valid(packages, definition, capabilities)) {
+                    result(player, packet.category, packet.slot, FeedbackType.ERROR, current.revision(),
+                            ResultCode.INVALID_PROGRAM, ProgramDiagnosticCode.INVALID_CONFIGURATION, -1, ProgramVmDiagnostic.NONE);
+                    return;
+                }
+                changed = new ProgramBook(changed.schemaVersion(), changed.revision(), changed.selectedSlot(),
+                        changed.slots(), packages);
+            }
+            final byte[] encoded;
+            try {
+                encoded = ProgramBookCodec.encode(changed);
+            } catch (IllegalArgumentException oversized) {
+                result(player, packet.category, packet.slot, FeedbackType.ERROR, current.revision(),
+                        ResultCode.TOO_LARGE, null, -1, ProgramVmDiagnostic.NONE);
+                return;
+            }
+            cancelReplacedPrograms(player, category, packet.slot, current, changed, packageEdit != null);
+            playerData.setAbilityProgramBook(category.toString(), Base64.getEncoder().encodeToString(encoded));
             result(player, packet.category, packet.slot, FeedbackType.SAVE,
                     changed.revision(), ResultCode.OK, null, -1, ProgramVmDiagnostic.NONE);
             sync(player, category, changed);
+        }
+
+        private static void cancelReplacedPrograms(ServerPlayer player, Identifier category, int editedSlot,
+                                                   ProgramBook current, ProgramBook changed, boolean libraryChanged) {
+            var playerId = player.getUUID();
+            for (int slot = 0; slot < current.slots().size(); slot++) {
+                if (!libraryChanged && slot != editedSlot) continue;
+                var old = current.slot(slot).program();
+                if (old == null) continue;
+                var loopKey = new LoopExecutionKey(playerId, category, slot, old.id());
+                LOOP_EXECUTION_COUNTS.remove(loopKey);
+                LAST_TRACE_TICK.remove(loopKey);
+                FAILED_LOOP_RETRY_AT.remove(loopKey);
+                ServerProgramScheduler.cancel(player.level().getServer(),
+                        new ServerProgramScheduler.SessionKey(playerId, category, old.id(), slot));
+            }
+            var replacement = changed.slot(editedSlot).program();
+            if (replacement != null) {
+                var loopKey = new LoopExecutionKey(playerId, category, editedSlot, replacement.id());
+                LOOP_EXECUTION_COUNTS.remove(loopKey);
+                LAST_TRACE_TICK.remove(loopKey);
+                FAILED_LOOP_RETRY_AT.remove(loopKey);
+            }
+        }
+
+        @SubscribePacket
+        public static void updateKeys(ProgramKeyState.InputPacket packet) {
+            var player = packet.getPacketListener().getPlayer();
+            if (player.isAlive() && !player.isSpectator() && unlocked(player)) {
+                ProgramKeyState.accept(player, packet.keys());
+            }
         }
 
         @SubscribePacket
@@ -1189,6 +1349,7 @@ public final class AbilityProgramManager {
             var invocation = new ProgramInvocationContext(
                     program.id(), packet.slot, null, null, 0L,
                     null, null, null);
+            invocation.bindPackages(category, current.packages(), learnedCapabilities(playerData));
             ProgramRunObservations.begin(player, category, packet.slot, program.id(), current.revision(), invocation);
             var outcome = OutputControl.callWithoutOutputAdjustment(
                     () -> adapter.execute(
@@ -1207,7 +1368,7 @@ public final class AbilityProgramManager {
             result(player, packet.category, packet.slot,
                     outcome.successful
                             ? outcome.deferred ? FeedbackType.DEFERRED : FeedbackType.COMPLETED
-                            : FeedbackType.ERROR,
+                            : invocation.errorsSilenced() ? FeedbackType.TRACE : FeedbackType.ERROR,
                     current.revision(),
                     outcome.successful ? ResultCode.OK : ResultCode.EXECUTION_FAILED,
                     null, outcome.nodeId, outcome.vmDiagnostic, outcome.port(), outcome.detail(),
@@ -1429,19 +1590,29 @@ public final class AbilityProgramManager {
                     ByteBufCodecs.STRING_UTF8.encode(buf, packet.category);
                     ByteBufCodecs.VAR_INT.encode(buf, packet.slot);
                     buf.writeLong(packet.expectedRevision);
-                    writeBytes(buf, packet.program, ProgramBookCodec.MAX_PROGRAM_ENCODED_BYTES);
+                    writeBytes(buf, packet.program, ProgramBookCodec.isPackageEdit(packet.program)
+                            ? ProgramBookCodec.MAX_BOOK_ENCODED_BYTES : ProgramBookCodec.MAX_PROGRAM_ENCODED_BYTES);
                 },
                 buf -> new SavePacket(
                         ByteBufCodecs.STRING_UTF8.decode(buf),
                         ByteBufCodecs.VAR_INT.decode(buf),
                         buf.readLong(),
-                        readBytes(buf, ProgramBookCodec.MAX_PROGRAM_ENCODED_BYTES)
+                        readSaveBytes(buf)
                 )
         ));
         private final String category;
         private final int slot;
         private final long expectedRevision;
         private final byte[] program;
+
+        private static byte[] readSaveBytes(ByteBuf buf) {
+            var bytes = readBytes(buf, ProgramBookCodec.MAX_BOOK_ENCODED_BYTES);
+            if (bytes.length > ProgramBookCodec.MAX_PROGRAM_ENCODED_BYTES
+                    && !ProgramBookCodec.isPackageEdit(bytes)) {
+                throw new io.netty.handler.codec.DecoderException("Program exceeds packet limit");
+            }
+            return bytes;
+        }
 
         public SavePacket(
                 Identifier category,

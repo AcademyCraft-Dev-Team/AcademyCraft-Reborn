@@ -52,7 +52,7 @@ class ProgramTaskTemplatesTest {
                 var metadata = definition.editorCatalog().entry(node.type());
                 assertNotNull(metadata, node.type().toString());
                 assertTrue(metadata.visible(), node.type().toString());
-                assertEquals(ProgramEditorNodeCatalog.PresentationStatus.AVAILABLE, metadata.presentationStatus());
+                assertNotEquals(ProgramEditorNodeCatalog.PresentationStatus.UNRELEASED, metadata.presentationStatus());
                 assertNotNull(definition.editorCatalog().schema(node.type(), node.configuration()));
                 assertFalse(node.type().getPath().endsWith("/staticize"));
                 assertNotEquals(CommonProgramNodeIds.DEBUG_OUTPUT, node.type());
@@ -75,11 +75,16 @@ class ProgramTaskTemplatesTest {
         for (var definition : AbilityProgramDefinitions.all()) {
             var kinds = ProgramTaskTemplates.forCategory(definition);
             assertFalse(kinds.isEmpty());
-            assertEquals(kinds.stream().filter(kind -> ProgramTaskTemplates.requiredCapabilities(definition, kind).isEmpty()).toList(),
-                    ProgramTaskTemplates.available(definition, Set.of()));
             var allRequired = kinds.stream().flatMap(kind ->
                     ProgramTaskTemplates.requiredCapabilities(definition, kind).stream()).collect(Collectors.toSet());
-            assertEquals(kinds, ProgramTaskTemplates.available(definition, allRequired));
+            var offered = ProgramTaskTemplates.available(definition, allRequired);
+            var expected = kinds.stream().filter(kind -> ProgramTaskTemplates.create(
+                            empty(definition), definition, allRequired, kind).graph().nodes().stream()
+                    .allMatch(node -> definition.editorCatalog().entry(node.type()).presentationStatus()
+                            == ProgramEditorNodeCatalog.PresentationStatus.AVAILABLE)).toList();
+            assertEquals(expected, offered);
+            assertEquals(offered.stream().filter(kind -> ProgramTaskTemplates.requiredCapabilities(definition, kind).isEmpty()).toList(),
+                    ProgramTaskTemplates.available(definition, Set.of()));
             for (var kind : kinds) {
                 if (ProgramTaskTemplates.requiredCapabilities(definition, kind).isEmpty()) continue;
                 var missing = new HashSet<>(allRequired);

@@ -140,40 +140,14 @@ class CommonProgramNodesTest {
     }
 
     @Test
-    void editorOrdersPriorityTargetsCollectionsAndTriggersDeterministically() {
-        var entries = AbilityProgramDefinitions.mentalout().editorCatalog().entries().stream()
-                .filter(ProgramEditorNodeCatalog.Entry::visible)
-                .toList();
-        var targets = entries.stream()
-                .filter(entry -> entry.group() == ProgramEditorNodeCatalog.Group.TARGET)
-                .toList();
-        assertEquals(CommonProgramNodeIds.CASTER, targets.get(0).id());
-        assertEquals(CommonProgramNodeIds.DAMAGE_ATTACKER, targets.get(1).id());
-        assertEquals(CommonProgramNodeIds.LOOK_TARGET, targets.get(2).id());
-
-        var collections = entries.stream()
+    void editorOffersUnifiedCollectionsInsteadOfPerTypeFamilies() {
+        var catalog = AbilityProgramDefinitions.mentalout().editorCatalog();
+        var collectionEntries = catalog.entries().stream()
+                .filter(entry -> entry.visible() && entry.presentationStatus() == ProgramEditorNodeCatalog.PresentationStatus.AVAILABLE)
                 .filter(entry -> entry.group() == ProgramEditorNodeCatalog.Group.COLLECTION)
-                .toList();
-        var firstNonEntity = 0;
-        while (firstNonEntity < collections.size()
-                && collections.get(firstNonEntity).id().getPath()
-                .contains("/collection/entity/")) firstNonEntity++;
-        assertTrue(firstNonEntity > 0);
-        assertTrue(collections.subList(firstNonEntity, collections.size()).stream()
-                .noneMatch(entry -> entry.id().getPath().contains("/collection/entity/")));
-
-        var flows = entries.stream()
-                .filter(entry -> entry.group() == ProgramEditorNodeCatalog.Group.FLOW)
-                .map(ProgramEditorNodeCatalog.Entry::id)
-                .toList();
-        assertEquals(List.of(
-                CommonProgramNodeIds.TRIGGER_HURT,
-                CommonProgramNodeIds.TRIGGER_LOOP,
-                CommonProgramNodeIds.TRIGGER_MELEE,
-                CommonProgramNodeIds.TRIGGER_MOVEMENT,
-                PrecisionProgramNodeIds.ON_CAST,
-                CommonProgramNodeIds.TRIGGER_HEALTH_THRESHOLD
-        ), flows.subList(0, 6));
+                .map(entry -> entry.id().getPath()).toList();
+        assertFalse(collectionEntries.isEmpty());
+        assertTrue(collectionEntries.stream().allMatch(path -> path.startsWith("program/core/collection/factor_")));
     }
 
     @Test

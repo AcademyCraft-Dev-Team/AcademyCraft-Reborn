@@ -2,8 +2,13 @@ package org.academy.internal.client.validation;
 
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.api.distmarker.Dist;
@@ -17,15 +22,18 @@ import org.academy.api.common.data.AbilityData;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.client.ability.mentalout.ModularProgramScreen;
 import org.academy.internal.client.ability.program.AbilityProgramEditorClient;
+import org.academy.internal.client.ability.program.ProgramPaletteCatalog;
 import org.academy.internal.client.ability.program.ProgramRunStatusSelection;
 import org.academy.internal.client.ability.program.ProgramTaskTemplates;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.program.AbilityProgramManager;
 import org.academy.internal.common.ability.program.ProgramNetworkMetrics;
+import org.academy.internal.common.ability.program.ProgramPackageNodes;
 import org.academy.internal.common.ability.program.ProgramRunTrace;
 import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
+import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 
@@ -101,32 +109,97 @@ public final class PrecisionQueryPlaySmoke {
                 }
                 case 3 -> {
                     if (!(client.gui.screen() instanceof ModularProgramScreen current) || phaseTicks < 20) return;
-                    screen = current; selectSlot(1);
+                    screen = current;
+                    openCollectionPalette();
+                    requestScreenshot("worksheet-collections");
+                    phase = 17;
+                }
+                case 17 -> {
+                    if (!screenshotDone) return;
+                    setPaletteSearch(language.equals("zh_cn") ? "反射" : "reflect");
+                    check(paletteCards().stream().filter(card -> !card.family()).map(card -> card.members().getFirst())
+                            .anyMatch(entry -> entry.categoryRestricted()
+                                    && entry.id().equals(AcademyCraft.academy("program/core/query/reflected_projectiles"))),
+                            "Localized search did not find the exclusive reflected projectile query");
+                    requestScreenshot("worksheet-badges");
+                    phase = 18;
+                }
+                case 18 -> {
+                    if (!screenshotDone) return;
+                    setPaletteSearch("");
+                    openPackageLibrary(client);
+                    requestScreenshot("packages-empty");
+                    phase = 19;
+                }
+                case 19 -> {
+                    if (!screenshotDone) return;
+                    checkEmptyPackageLibrary(client, manual);
+                    screen.keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0));
+                    beginPackageEditor(client);
+                    requestScreenshot("packages-create");
+                    phase = 20;
+                }
+                case 20 -> {
+                    if (!screenshotDone) return;
+                    createPackage(client);
+                    requestScreenshot("packages-call");
+                    phase = 21;
+                }
+                case 21 -> {
+                    if (!screenshotDone) return;
+                    openPackageLibrary(client);
+                    requestScreenshot("packages-library");
+                    phase = 22;
+                }
+                case 22 -> {
+                    if (!screenshotDone) return;
+                    check(((Map<?, ?>) screenField("packages")).size() == 1, "Expected the single new package");
+                    deleteLastPackage();
+                    requestScreenshot("packages-after-delete");
+                    phase = 23;
+                }
+                case 23 -> {
+                    if (!screenshotDone) return;
+                    var packaged = document().program();
+                    checkEmptyPackageLibrary(client, packaged);
+                    screen.keyPressed(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0));
+                    screen.keyPressed(new KeyEvent(InputConstants.KEY_Z, 0, InputConstants.MOD_CONTROL));
+                    check(document().program().equals(packaged) && ((Map<?, ?>) screenField("packages")).size() == 1,
+                            "Undo did not restore the deleted package");
+                    screen.keyPressed(new KeyEvent(InputConstants.KEY_Z, 0, InputConstants.MOD_CONTROL));
+                    check(document().program().equals(manual), "Undo did not restore the original graph");
+                    check(((Map<?, ?>) screenField("packages")).isEmpty(), "Undo did not restore the original library");
+                    CHECKS.add("Box selection, Ctrl+G, keyboard name entry and Enter created a selectable call. Ctrl+Shift+G opened the inline library and undo restored the graph and library.");
+                    CHECKS.add("The empty package library rendered and ignored Enter both on first open and after deleting the final package.");
+                    selectSlot(1);
                     check((boolean) call("openTaskTemplates"), "empty slot must offer editable task choices");
-                    check(tasks().contains(ProgramTaskTemplates.Kind.ACCELERATOR_GUIDE_OWNED_NEARBY), "advanced learned template is inaccessible");
-                    requestScreenshot("templates"); next();
+                    check(tasks().contains(ProgramTaskTemplates.Kind.ACCELERATOR_GUIDE_STRUCTURE), "learned template is inaccessible");
+                    check(!tasks().contains(ProgramTaskTemplates.Kind.ACCELERATOR_GUIDE_OWNED_NEARBY), "retired nodes remain creatable via a task template");
+                    requestScreenshot("templates"); phase = 4; phaseTicks = 0;
                 }
                 case 4 -> {
                     if (!screenshotDone) return;
-                    var bounds = call("starterBounds"); int row = tasks().indexOf(ProgramTaskTemplates.Kind.ACCELERATOR_GUIDE_OWNED_NEARBY);
+                    var bounds = call("starterBounds"); int row = tasks().indexOf(ProgramTaskTemplates.Kind.ACCELERATOR_GUIDE_STRUCTURE);
                     check((boolean) call("handleStarterClick", new Class<?>[]{double.class, double.class},
                             rect(bounds, "x") + rect(bounds, "width") / 2.0, rect(bounds, "y") + 25 + row * 19 + 8.0),
                             "real task picker did not install the selected template");
                     template = document().program();
-                    check(template.graph().nodes().stream().anyMatch(node -> node.type().equals(CommonProgramNodeIds.SAMPLE_VALUE)),
-                            "advanced task did not contain the explicit sample node");
+                    check(template.graph().nodes().stream().allMatch(node ->
+                            AbilityProgramDefinitions.require(CATEGORY).editorCatalog().entry(node.type()).visible()),
+                            "task template inserted a hidden node");
                     check(document().validation().valid(), "selected advanced task is not an editable valid graph");
-                    CHECKS.add("Real task choices expanded a learned advanced template into an editable graph with a sample node");
+                    CHECKS.add("The task picker excluded legacy recipes and expanded a learned template into an editable graph");
                     inspectorTab(1); call("taskPreviewLines"); requestScreenshot("preview"); next();
                 }
                 case 5 -> {
                     if (!screenshotDone) return;
-                    scrollPreviewToSample(); requestScreenshot("preview-sample"); next();
+                    check(!((List<?>) call("taskPreviewLines")).isEmpty(), "The task preview is empty");
+                    next();
                 }
                 case 6 -> {
                     if (!screenshotDone) return;
                     check(document().program().equals(template), "reading/scanning the preview changed the draft");
-                    CHECKS.add("Structured preview and real scrolling preserved the draft and exposed the sample node explanation");
+                    CHECKS.add("The task preview preserved the draft");
                     selectSlot(0); inspectorTab(2);
                     check(!screen.isPauseScreen(), "run monitor pauses its integrated server");
                     check(document().program().equals(manual), "run monitor must show the saved manual graph"); next();
@@ -215,27 +288,113 @@ public final class PrecisionQueryPlaySmoke {
         check((boolean) screenField(index == 1 ? "showTaskPreview" : "showRunTrace"), "wrong inspector tab selected");
     }
     private static void selectSlot(int selected) throws Exception {
+        var chrome = screenField("precisionChrome");
+        if (chrome != null) {
+            var slots = chrome.getClass().getMethod("getSlots");
+            slots.setAccessible(true);
+            var bounds = ((List<?>) slots.invoke(chrome)).get(selected);
+            check((boolean) call("handlePrecisionChromeClick", new Class<?>[]{double.class, double.class},
+                    rect(bounds, "x") + rect(bounds, "width") / 2.0,
+                    rect(bounds, "y") + rect(bounds, "height") / 2.0), "precision slot was unreachable");
+            check(number("slot") == selected, "wrong precision slot was selected");
+            return;
+        }
         int start = number("panelX") + 4 + (number("panelW") >= 620 ? 96 : 0);
         int width = (int) call("slotTabWidth", new Class<?>[]{int.class}, start);
         check((boolean) call("handleTopBarClick", new Class<?>[]{double.class, double.class},
                 start + (width + 2.0) * selected + width / 2.0, number("panelY") + 8.0), "slot tab was unreachable");
         check(number("slot") == selected, "wrong slot was selected");
     }
-    private static void scrollPreviewToSample() throws Exception {
-        var sample = template.graph().nodes().stream().filter(node -> node.type().equals(CommonProgramNodeIds.SAMPLE_VALUE)).findFirst().orElseThrow();
-        var lines = (List<?>) call("taskPreviewLines"); int target = -1;
-        for (int index = 0; index < lines.size(); index++) {
-            var method = lines.get(index).getClass().getDeclaredMethod("getText"); method.setAccessible(true);
-            if (((String) method.invoke(lines.get(index))).startsWith("#" + sample.id() + " ")) { target = index; break; }
+
+    private static void openCollectionPalette() throws Exception {
+        var x = numberCall("paletteX");
+        var width = numberCall("paletteWidth");
+        var canvasY = number("canvasY");
+        clickAt(x + 7 + (width - 8) / 2, canvasY + numberCall("getPaletteLayerOffset") + 4);
+        clickAt(x + 7 + Math.max(11, (width - 8) / 7), canvasY + numberCall("getPaletteTabOffset") + 4);
+        check(paletteCards().stream().limit(3).map(card -> card.members().getFirst().id().getPath()).toList()
+                .equals(List.of("program/core/collection/factor_union", "program/core/collection/factor_intersection",
+                        "program/core/collection/factor_difference")), "Collection palette rows disagree with the worksheet");
+        CHECKS.add("The actual Advanced collection tab opens with union, intersection and difference in worksheet order.");
+    }
+
+    private static void setPaletteSearch(String text) throws Exception {
+        var search = screenField("search");
+        search.getClass().getMethod("setText", String.class).invoke(search, text);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<ProgramPaletteCatalog.Card> paletteCards() throws Exception {
+        return (List<ProgramPaletteCatalog.Card>) call("paletteCards");
+    }
+
+    private static void openPackageLibrary(Minecraft client) throws Exception {
+        screen.keyPressed(new KeyEvent(InputConstants.KEY_G, 0, InputConstants.MOD_CONTROL | InputConstants.MOD_SHIFT));
+        check(screenField("packageDialog") != null && client.gui.screen() == screen, "Library shortcut did not open the inline view");
+    }
+
+    private static void checkEmptyPackageLibrary(Minecraft client, AbilityProgram expected) throws Exception {
+        check(((Map<?, ?>) screenField("packages")).isEmpty(), "Expected an empty package library");
+        check(screen.keyPressed(new KeyEvent(InputConstants.KEY_RETURN, 0, 0)), "The empty library did not handle Enter");
+        check(screenField("packageDialog") != null && client.gui.screen() == screen, "Enter closed the empty library");
+        check(document().program().equals(expected), "Enter mutated the graph without a package selected");
+    }
+
+    private static void deleteLastPackage() throws Exception {
+        var bounds = call("packageBounds");
+        var x = rect(bounds, "x");
+        var y = rect(bounds, "y");
+        var width = (rect(bounds, "width") - 16 - 4 * 4) / 5;
+        var height = rect(bounds, "height");
+        clickAt(x + 8 + 3 * (width + 4) + width / 2.0, y + height - 15);
+        check(((Map<?, ?>) screenField("packages")).isEmpty(), "Delete did not remove the final package");
+    }
+
+    private static void clickAt(double x, double y) {
+        var click = new MouseButtonEvent(x, y, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
+        check(screen.mouseClicked(click, false), "The editor did not handle the click at " + x + ", " + y);
+        screen.mouseReleased(click);
+    }
+
+    private static void beginPackageEditor(Minecraft client) throws Exception {
+        selectSlot(0);
+        var start = mouseAt(309, 67);
+        var end = mouseAt(460, 155);
+        check(screen.mouseClicked(start, false), "Canvas did not start box selection");
+        check(screen.mouseDragged(end, end.x() - start.x(), end.y() - start.y()), "Canvas did not update box selection");
+        check(screen.mouseReleased(end), "Canvas did not finish box selection");
+        check(screenField("selectedNodes").equals(Set.of(2)), "Box selection did not isolate the wait node");
+        check(screen.keyPressed(new KeyEvent(InputConstants.KEY_G, 0, InputConstants.MOD_CONTROL)), "Ctrl+G was not consumed");
+        check(client.gui.screen() == screen && screenField("packageNameInput") != null, "Ctrl+G did not open inline naming");
+    }
+
+    private static void createPackage(Minecraft client) throws Exception {
+        for (int codepoint : "smoke_wait".codePoints().toArray()) {
+            check(screen.charTyped(new CharacterEvent(codepoint)), "Package name input rejected a character");
         }
-        check(target >= 0, "preview did not explain the sample node");
-        for (int step = 0; step < 200 && number("previewScroll") < target - 2; step++) {
-            int previous = number("previewScroll");
-            check(screen.mouseScrolled(numberCall("inspectorX") + 15.0, number("canvasY") + 80.0, 0, -1), "preview scroll was rejected");
-            if (number("previewScroll") == previous) break;
+        screen.keyPressed(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+        check(client.gui.screen() == screen && screenField("packageDialog") == null, "Enter did not complete packaging");
+        var call = document().program().graph().nodes().stream()
+                .filter(node -> node.type().equals(ProgramPackageNodes.CALL)).findFirst().orElseThrow();
+        check(ProgramPackageNodes.decodeCall(call).name().equals("smoke_wait"), "Typed package name was not stored");
+        var position = document().program().editorLayout().nodePositions().get(call.id());
+        var click = mouseAt(position.x() + 50, position.y() + 6);
+        screen.mouseClicked(click, false);
+        screen.mouseReleased(click);
+        check(number("selectedNode") == call.id(), "Package call could not be selected");
+        check(ProgramPaletteCatalog.Layer.values().length == 2, "Catalog contains a legacy tab");
+        var retired = CommonProgramNodeIds.collection("entity", "union");
+        for (var layer : ProgramPaletteCatalog.Layer.values()) {
+            check(ProgramPaletteCatalog.cards(AbilityProgramDefinitions.require(CATEGORY).editorCatalog().entries(), Set.of(), true, layer,
+                    retired.toString(), Function.identity()).isEmpty(), "Retired collection remains in the palette");
         }
-        int rows = Math.max(1, (number("canvasH") - 30) / 10);
-        check(target >= number("previewScroll") && target < number("previewScroll") + rows, "sample explanation did not become visible");
+    }
+
+    private static MouseButtonEvent mouseAt(double graphX, double graphY) throws Exception {
+        var zoom = ((Number) screenField("zoom")).doubleValue();
+        return new MouseButtonEvent(number("canvasX") + ((Number) screenField("panX")).doubleValue() + graphX * zoom,
+                number("canvasY") + ((Number) screenField("panY")).doubleValue() + graphY * zoom,
+                new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
     }
     private static AbilityProgram manualProgram() {
         var scalar = new JsonObject(); scalar.addProperty("type", "integer"); scalar.addProperty("value", "100");

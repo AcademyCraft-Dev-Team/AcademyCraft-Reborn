@@ -33,6 +33,10 @@ public interface AeromanipProgramRuntime extends ProgramTargetResolver,
             float power
     );
 
+    default ProgramActionTransaction.ProgramAction pushVelocity(Object entity, ProgramDirection direction, double speed) {
+        throw new UnsupportedOperationException("Factor airflow push is unavailable");
+    }
+
     ProgramActionTransaction.ProgramAction laminarCut(
             @Nullable ProgramWorldPosition origin,
             ProgramDirection direction,

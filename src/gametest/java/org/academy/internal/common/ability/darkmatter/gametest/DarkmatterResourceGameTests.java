@@ -7,6 +7,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
@@ -19,23 +20,32 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.ProjectileWeaponItem;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -46,10 +56,16 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.api.common.ability.darkmatter.DarkmatterShape;
+import org.academy.api.common.ability.darkmatter.DarkmatterBlockBehavior;
+import org.academy.api.common.ability.darkmatter.DarkmatterBlockProfile;
+import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.darkmatter.DarkmatterBlocks;
+import org.academy.api.server.ability.darkmatter.DarkmatterEntanglement;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.ability.darkmatter.equipment.DarkmatterEnchantments;
 import org.academy.internal.common.ability.darkmatter.damage.DarkmatterLawMark;
 import org.academy.internal.common.ability.darkmatter.targeting.DarkmatterTargeting;
@@ -65,11 +81,15 @@ import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.academy.internal.common.world.entity.ability.DarkmatterBeetle;
 import org.academy.internal.common.world.entity.projectile.DarkmatterFeatherProjectile;
 import org.academy.internal.common.world.item.DarkmatterItemUtil;
+import org.academy.internal.common.world.item.DarkmatterBlockItem;
 import org.academy.internal.common.world.item.DarkmatterNativeItemSupport;
+import org.academy.internal.common.world.level.block.entity.DarkmatterBlockEntity;
+import org.academy.internal.server.ability.DarkmatterEntanglementData;
 
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -176,7 +196,250 @@ public final class DarkmatterResourceGameTests {
         target.setDeltaMovement(Vec3.ZERO);
     }
 
+    private static void placeEventBlock(GameTestHelper helper, ServerPlayer player, BlockPos pos,
+                                        DarkmatterBlockBehavior.Trigger trigger,
+                                        DarkmatterBlockBehavior.Effect effect, boolean gravity) {
+        var level = helper.getLevel();
+        level.getChunkAt(pos);
+        var behavior = new DarkmatterBlockBehavior(Optional.empty(), 1, Optional.empty(), trigger.mask(), 5, effect);
+        helper.assertTrue(DarkmatterBlocks.place(player, pos, new DarkmatterBlockProfile(17, 60, gravity, behavior)),
+                "Could not place event fixture " + trigger);
+    }
+
+    private static boolean fallingEffect(ServerLevel level, BlockPos source, Block effect) {
+        var spawn = source.above();
+        return level.getBlockState(spawn).is(effect)
+                || !level.getEntitiesOfClass(FallingBlockEntity.class, new AABB(spawn).inflate(.3),
+                entity -> entity.getBlockState().is(effect)).isEmpty();
+    }
+
     private enum Scenario {
+        SHAPING_AND_CONSTRUCTION_SHARE_BLOCK_BEHAVIOR("shaping_and_construction_share_block_behavior", 100) {
+            @Override
+            void run(GameTestHelper helper) {
+                var player = createPlayer(helper, 5);
+                var level = helper.getLevel();
+                var system = AbilitySystemServer.getSystem(player);
+                var skill = Skills.DARKMATTER_SHAPING.get();
+                system.addPlayerSkill(player, skill.getKeyString());
+                if (!skill.isEnabled(player)) system.toggleSkill(player.getUUID(), skill.getKeyString());
+                var matter = system.getDarkmatterResourceManager();
+                helper.assertTrue(matter.debugSetPools(player, 60, 0, 0, 0), "Could not supply test matter");
+                var template = Optional.of(Identifier.parse("minecraft:stone_slab"));
+                var behavior = new DarkmatterBlockBehavior(template, 2,
+                        Optional.empty(), DarkmatterBlockBehavior.Trigger.PLACE.mask(), 20,
+                        DarkmatterBlockBehavior.Effect.REDSTONE_BLOCK);
+                var profile = new DarkmatterBlockProfile(17, 60, false, behavior);
+                helper.assertTrue(DarkmatterShaping.Server.createShaped(player, DarkmatterShape.BLOCK, 50, Map.of(), profile),
+                        "Ordinary shaping did not create a configured block");
+                var inventory = player.getInventory();
+                var shapedStack = ItemStack.EMPTY;
+                for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+                    var stack = inventory.getItem(slot);
+                    if (stack.getItem() instanceof DarkmatterBlockItem) {
+                        shapedStack = stack.copy();
+                        inventory.setItem(slot, ItemStack.EMPTY);
+                        break;
+                    }
+                }
+                helper.assertTrue(!shapedStack.isEmpty() && DarkmatterBlockItem.profile(shapedStack).equals(profile),
+                        "The shaped item lost its behavior");
+                var normal = helper.absolutePos(new BlockPos(3, 2, 1));
+                var constructed = helper.absolutePos(new BlockPos(6, 2, 1));
+                level.setBlockAndUpdate(normal.below(), Blocks.STONE.defaultBlockState());
+                player.setItemInHand(InteractionHand.MAIN_HAND, shapedStack);
+                var hit = new BlockHitResult(Vec3.atBottomCenterOf(normal), Direction.UP, normal.below(), false);
+                helper.assertTrue(shapedStack.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit)).consumesAction(),
+                        "Shaped item could not be placed");
+                helper.assertTrue(DarkmatterShaping.Server.constructBlock(player, constructed, profile, 1),
+                        "Precision construction rejected the same profile");
+                helper.assertTrue(level.getBlockEntity(normal) instanceof DarkmatterBlockEntity first
+                                && level.getBlockEntity(constructed) instanceof DarkmatterBlockEntity second
+                                && first.profile().equals(second.profile()) && player.getUUID().equals(first.owner())
+                                && player.getUUID().equals(second.owner()) && !first.endpoint().equals(second.endpoint()),
+                        "Placement routes did not share the profile or assigned the same endpoint identity");
+                helper.assertTrue(level.getBlockState(normal).getSignal(level, normal, Direction.NORTH) == 15
+                                && level.getBlockState(constructed).getSignal(level, constructed, Direction.NORTH) == 15,
+                        "One placement route did not activate the redstone effect");
+                helper.assertTrue(DarkmatterEntanglement.tune(player, normal, 12)
+                                && DarkmatterEntanglement.tune(player, constructed, 12),
+                        "One placement route did not create an owned endpoint");
+                var fractal = helper.absolutePos(new BlockPos(3, 2, 3));
+                var fractalProfile = new DarkmatterBlockProfile(17, 60, false,
+                        new DarkmatterBlockBehavior(template, 1, Optional.empty(), 0, 20,
+                                DarkmatterBlockBehavior.Effect.FRACTAL));
+                helper.assertTrue(DarkmatterShaping.Server.constructBlock(player, fractal, fractalProfile, 1),
+                        "Fractal construction could not initialize a resource endpoint");
+                helper.runAtTickTime(25, () -> {
+                    helper.assertTrue(level.getBlockState(normal).getSignal(level, normal, Direction.NORTH) == 0
+                                    && level.getBlockState(constructed).getSignal(level, constructed, Direction.NORTH) == 0,
+                            "Temporary block signals did not expire");
+                    var local = DarkmatterEntanglement.read(player);
+                    helper.assertTrue(local.mp() > 0 && local.mp() < DarkmatterShape.BLOCK.baseMatterCost()
+                                    && Math.abs(local.cp() - 2 * local.mp()) < 0.001,
+                            "Fractal production did not follow the generation rate and baseline CP conversion");
+                    removePlayer(helper, player);
+                    helper.succeed();
+                });
+            }
+        },
+        BLOCK_EVENT_EFFECTS("block_event_effects", 100) {
+            @Override
+            void run(GameTestHelper helper) {
+                var player = createPlayer(helper, 5);
+                var level = helper.getLevel();
+                var system = AbilitySystemServer.getSystem(player);
+                var skill = Skills.DARKMATTER_SHAPING.get();
+                system.addPlayerSkill(player, skill.getKeyString());
+                if (!skill.isEnabled(player)) system.toggleSkill(player.getUUID(), skill.getKeyString());
+                player.setData(AttachmentTypes.DESTROY_BLOCKS_ENABLED.get(), true);
+                helper.assertTrue(system.getDarkmatterResourceManager().debugSetPools(player, 60, 0, 0, 0),
+                        "Could not supply effect matter");
+                var mine = helper.absolutePos(new BlockPos(3, 2, 3));
+                var use = mine.east(2);
+                var step = mine.east(4);
+                var power = mine.east(6);
+                var delay = mine.south(4);
+                var broken = delay.east(2);
+                var land = delay.east(4);
+                var emptyLand = delay.east(6);
+                var forced = new java.util.HashSet<ChunkPos>();
+                for (var pos : List.of(delay, land, emptyLand)) {
+                    var chunk = ChunkPos.containing(pos);
+                    if (level.setChunkForced(chunk.x(), chunk.z(), true)) forced.add(chunk);
+                }
+
+                var signal = DarkmatterBlockBehavior.Effect.REDSTONE_BLOCK;
+                placeEventBlock(helper, player, mine, DarkmatterBlockBehavior.Trigger.MINE, signal, false);
+                placeEventBlock(helper, player, use, DarkmatterBlockBehavior.Trigger.INTERACT, signal, false);
+                placeEventBlock(helper, player, step, DarkmatterBlockBehavior.Trigger.STEP, signal, false);
+                placeEventBlock(helper, player, power, DarkmatterBlockBehavior.Trigger.REDSTONE, signal, false);
+                placeEventBlock(helper, player, delay, DarkmatterBlockBehavior.Trigger.DELAY,
+                        DarkmatterBlockBehavior.Effect.DRIPSTONE, false);
+                placeEventBlock(helper, player, broken, DarkmatterBlockBehavior.Trigger.BREAK,
+                        DarkmatterBlockBehavior.Effect.TNT, false);
+                var impact = DarkmatterBlockBehavior.Trigger.IMPACT;
+                placeEventBlock(helper, player, land.above(4), impact, DarkmatterBlockBehavior.Effect.ANVIL, true);
+                placeEventBlock(helper, player, emptyLand.above(4), impact, DarkmatterBlockBehavior.Effect.ANVIL, true);
+                level.setBlockAndUpdate(land.below(), Blocks.STONE.defaultBlockState());
+                level.setBlockAndUpdate(emptyLand.below(), Blocks.STONE.defaultBlockState());
+                var subject = helper.spawn(EntityTypes.PIG, helper.relativePos(land));
+                subject.setNoAi(true);
+                subject.setNoGravity(true);
+                subject.snapTo(Vec3.atBottomCenterOf(land));
+
+                level.getBlockState(mine).attack(level, mine, player);
+                level.getBlockState(use).useItemOn(ItemStack.EMPTY, level, player, InteractionHand.MAIN_HAND,
+                        new BlockHitResult(Vec3.atCenterOf(use), Direction.UP, use, false));
+                var stepped = level.getBlockState(step);
+                stepped.getBlock().stepOn(level, step, stepped, subject);
+                level.setBlockAndUpdate(power.east(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+                for (var pos : List.of(mine, use, step, power)) {
+                    helper.assertTrue(level.getBlockState(pos).getSignal(level, pos, Direction.UP) == 15,
+                            "Block hook did not activate its signal at " + pos);
+                }
+                helper.runAtTickTime(3, () -> {
+                    helper.assertTrue(player.gameMode.destroyBlock(broken), "Could not break the fixture block");
+                    var charges = level.getEntitiesOfClass(PrimedTnt.class, new AABB(broken.above()).inflate(.5));
+                    helper.assertTrue(charges.size() == 1 && charges.getFirst().getOwner() == player,
+                            "Break did not run the last block snapshot or attributed TNT to the wrong owner");
+                    charges.forEach(PrimedTnt::discard);
+                });
+                var dripstoneObserved = new java.util.concurrent.atomic.AtomicBoolean();
+                for (int tick = 3; tick <= 20; tick++) {
+                    helper.runAtTickTime(tick, () -> {
+                        if (fallingEffect(level, delay, Blocks.POINTED_DRIPSTONE)) dripstoneObserved.set(true);
+                    });
+                }
+                helper.succeedWhen(() -> {
+                    helper.assertTrue(dripstoneObserved.get(), "Delayed dripstone did not spawn");
+                    helper.assertTrue(level.getBlockEntity(emptyLand) instanceof DarkmatterBlockEntity
+                            && level.getBlockEntity(land) instanceof DarkmatterBlockEntity,
+                            "Impact landing states: " + level.getBlockState(land) + ", " + level.getBlockState(emptyLand)
+                                    + "; sources: " + level.getBlockState(land.above(4)) + ", " + level.getBlockState(emptyLand.above(4)));
+                    helper.assertTrue(fallingEffect(level, land, Blocks.ANVIL) && !fallingEffect(level, emptyLand, Blocks.ANVIL),
+                            "Only the impact with a living target should spawn an anvil, target at " + subject.position()
+                                    + ", expected " + land + "; target effect=" + fallingEffect(level, land, Blocks.ANVIL)
+                                    + "; empty effect=" + fallingEffect(level, emptyLand, Blocks.ANVIL));
+                    forced.forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), false));
+                    removePlayer(helper, player);
+                });
+            }
+        },
+        ENTANGLEMENT_CROSS_DIMENSION("entanglement_cross_dimension", 100) {
+            @Override
+            void run(GameTestHelper helper) {
+                var owner = createPlayer(helper, 5);
+                var other = createPlayer(helper, 5);
+                var system = AbilitySystemServer.getSystem(owner);
+                try {
+                    var level = helper.getLevel();
+                    var server = level.getServer();
+                    var remote = server.getLevel(Level.NETHER);
+                    helper.assertTrue(remote != null, "Cross-dimension fixture needs the Nether");
+                    var pos = new BlockPos(17, 104, 17);
+                    remote.getChunkAt(pos);
+                    var before = remote.getBlockState(pos);
+                    var block = org.academy.internal.common.world.level.block.Blocks.DARKMATTER_BLOCK.get();
+                    remote.setBlockAndUpdate(pos, block.defaultBlockState());
+                    try {
+                        helper.assertTrue(DarkmatterBlocks.initialize(remote, pos, owner.getUUID(),
+                                DarkmatterBlockProfile.DEFAULT, null), "Could not initialize remote darkmatter block");
+                        var endpoint = (DarkmatterBlockEntity) remote.getBlockEntity(pos);
+                        var address = new ProgramBlockPosition(remote.dimension().identifier(), pos.getX(), pos.getY(), pos.getZ());
+                        var frequency = 123;
+                        helper.assertTrue(DarkmatterEntanglement.tune(owner, owner, frequency)
+                                        && DarkmatterEntanglement.tune(other, other, frequency)
+                                        && DarkmatterEntanglement.tune(owner, address, frequency)
+                                        && !DarkmatterEntanglement.tune(other, address, frequency),
+                                "Cross-dimension tuning did not isolate owners");
+                        var ledger = DarkmatterEntanglementData.get(server);
+                        ledger.update(owner.getUUID(), endpoint.endpoint(), 6, 4, 3, 10, 10);
+                        server.overworld().getDataStorage().saveAndJoin();
+                        var directory = net.minecraft.world.level.dimension.DimensionType.getStorageFolder(
+                                Level.OVERWORLD, server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT))
+                                .resolve(net.minecraft.world.level.storage.LevelResource.DATA.id());
+                        var dataFixer = net.minecraft.util.datafix.DataFixers.getDataFixer();
+                        try (var storage = new net.minecraft.world.level.storage.SavedDataStorage(
+                                directory, dataFixer, level.registryAccess())) {
+                            var reloaded = storage.computeIfAbsent(DarkmatterEntanglementData.TYPE);
+                            helper.assertTrue(reloaded.read(owner.getUUID()).equals(new DarkmatterEntanglementData.Balance(6, 4, 3))
+                                            && endpoint.endpoint().equals(reloaded.find(owner.getUUID(),
+                                            new DarkmatterEntanglementData.Location(remote.dimension().identifier(), pos))),
+                                    "Saved ledger lost the remote address or its balance");
+                        }
+                        var resources = system.getDarkmatterResourceManager();
+                        helper.assertTrue(resources.debugSetPools(owner, 0, 0, 0, 0), "Could not empty holder account");
+                        system.setPlayerAvailableCP(owner.getUUID(), 300);
+                        helper.assertTrue(!DarkmatterEntanglement.collect(other, address)
+                                        && DarkmatterEntanglement.collect(owner, address), "Remote collection ignored ownership");
+                        assertClose(helper, 306, system.getPlayerAvailableCP(owner.getUUID()), "Collected CP must be conserved");
+                        assertClose(helper, 4, resources.getView(owner).totalMatter(), "Collected MP must be conserved");
+                        helper.assertTrue(DarkmatterEntanglement.read(owner).equals(new DarkmatterEntanglement.Balance(0, 0, 3))
+                                        && !DarkmatterEntanglement.collect(owner, address),
+                                "Collection was repeated or consumed the read-only life data");
+                        var storedId = UUID.randomUUID();
+                        var unloaded = new BlockPos(320_000, 104, 320_000);
+                        helper.assertTrue(!remote.hasChunkAt(unloaded), "Restart fixture address must be unloaded");
+                        ledger.connect(owner.getUUID(), storedId, frequency,
+                                new DarkmatterEntanglementData.Location(remote.dimension().identifier(), unloaded));
+                        ledger.update(owner.getUUID(), storedId, 12, 7, 5, 20, 20);
+                        try {
+                            java.nio.file.Files.writeString(server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)
+                                    .resolve("precision-factor-ledger-expected.txt"), owner.getUUID() + "\n" + storedId + "\n");
+                        } catch (java.io.IOException failure) {
+                            throw new IllegalStateException("Cannot record the restart fixture", failure);
+                        }
+                    } finally {
+                        remote.setBlockAndUpdate(pos, before);
+                    }
+                } finally {
+                    removePlayer(helper, owner);
+                    removePlayer(helper, other);
+                }
+                helper.succeed();
+            }
+        },
         CREATED_POOL_RELEASES_CP_DEBT("created_pool_releases_cp_debt", 40) {
             @Override
             void run(GameTestHelper helper) {

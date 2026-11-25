@@ -52,6 +52,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
     private float blockHardness = DarkmatterBlockProfile.DEFAULT.hardness();
     private float blockResistance = DarkmatterBlockProfile.DEFAULT.explosionResistance();
     private boolean blockGravity = DarkmatterBlockProfile.DEFAULT.gravity();
+    private DarkmatterBlockBehavior blockBehavior = DarkmatterBlockBehavior.NONE;
     private boolean requestPending;
 
     public DarkmatterShapingScreen() {
@@ -61,6 +62,11 @@ public final class DarkmatterShapingScreen extends UiScreen {
 
     @Override
     protected void onInit() {
+        shapeButtons.clear();
+        phaseWidgets.clear();
+        blockWidgets.clear();
+        modifierRows.clear();
+        modifierRowFills.clear();
         var panel = new FrameLayoutWidget();
         panel.setLayoutParams(new FrameLayoutWidget.LayoutParams()
                 .size(PANEL_W, PANEL_H).gravity(Gravity.CENTER));
@@ -299,6 +305,15 @@ public final class DarkmatterShapingScreen extends UiScreen {
         });
         panel.addChild("block_gravity_toggle", gravityToggle);
         blockWidgets.add(gravityToggle);
+
+        var behaviorButton = textButton(Component.translatable(
+                "screen.academy.darkmatter_shaping.block_behavior.title").getString(), 128, 18);
+        behaviorButton.setLayoutParams(new FrameLayoutWidget.LayoutParams()
+                .size(128, 18).gravity(Gravity.TOP_LEFT).margin(108, 151, 0, 0));
+        behaviorButton.setOnClickListener(_ -> Minecraft.getInstance().gui.setScreen(
+                new DarkmatterBlockBehaviorScreen(this, blockBehavior, value -> blockBehavior = value)));
+        panel.addChild("block_behavior", behaviorButton);
+        blockWidgets.add(behaviorButton);
     }
 
     private void buildModifierList(FrameLayoutWidget panel) {
@@ -688,7 +703,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
     }
 
     private DarkmatterBlockProfile blockProfile() {
-        return new DarkmatterBlockProfile(blockHardness, blockResistance, blockGravity);
+        return new DarkmatterBlockProfile(blockHardness, blockResistance, blockGravity, blockBehavior);
     }
 
     private static void setGroupVisible(List<Widget> widgets, boolean visible) {
@@ -773,7 +788,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
         return widget;
     }
 
-    private static ButtonWidget textButton(String text, int width, int height) {
+    static ButtonWidget textButton(String text, int width, int height) {
         var button = new ButtonWidget();
         button.setLayoutParams(new FrameLayoutWidget.LayoutParams().size(width, height));
         var states = new StateListDrawable();

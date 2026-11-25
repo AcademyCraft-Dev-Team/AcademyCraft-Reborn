@@ -457,6 +457,25 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         return beam;
     }
 
+    @Override
+    public ProgramActionTransaction.ProgramAction destroyProjectile(Object reference) {
+        return () -> {
+            var skill = Skills.LIGHT_SHIELD.get();
+            requireCasterReady(skill);
+            if (!(reference instanceof net.minecraft.world.entity.projectile.Projectile projectile)
+                    || !targets.sameUsableLevel(projectile)
+                    || player.distanceToSqr(projectile) > MAX_ACTION_RANGE * MAX_ACTION_RANGE
+                    || !org.academy.api.server.ability.meltdowner.MeltdownerProjectileEffects.canDissolve(player, projectile)) {
+                throw new IllegalArgumentException("Projectile cannot be dissolved");
+            }
+            charge(skill, skill.getCpCost(player));
+            if (!org.academy.api.server.ability.meltdowner.MeltdownerProjectileEffects.dissolve(player, projectile, true)) {
+                throw new IllegalStateException("Projectile was not dissolved");
+            }
+            return ProgramActionTransaction.Undo.NONE;
+        };
+    }
+
     private void requireCasterReady(Skill skill) {
         if (!player.isAlive()
                 || player.hasDisconnected()

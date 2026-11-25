@@ -300,17 +300,17 @@ public final class NativeStructureQueryGameTests {
         }
 
         private void verifyUnsupportedBlockEntity(NativeStructureProjectionEntity previous) {
-            var chestCell = CELL.east();
-            check(storage(a).setBlock(chestCell, Blocks.TRAPPED_CHEST.defaultBlockState(), QUIET_FLAGS),
+            var containerCell = CELL.east();
+            check(storage(a).setBlock(containerCell, Blocks.BREWING_STAND.defaultBlockState(), QUIET_FLAGS),
                     "Unsupported block entity fixture must be installed");
             await(() -> presented(StructurePresentationStatus.UNSUPPORTED_CONTENT, 0), 40, () -> {
                 check(previous.isRemoved() && storage(a).getBlockState(CELL).is(Blocks.BRICKS)
-                                && storage(a).getBlockState(chestCell).is(Blocks.TRAPPED_CHEST)
-                                && storage(a).getBlockEntity(chestCell) instanceof Container chest && chest.isEmpty()
+                                && storage(a).getBlockState(containerCell).is(Blocks.BREWING_STAND)
+                                && storage(a).getBlockEntity(containerCell) instanceof Container container && container.isEmpty()
                                 && active(a),
-                        "An unsupported trapped chest must hide the projection without changing its live block entity");
-                // This exact empty chest was just created by the fixture; no inventory is erased.
-                storage(a).setBlock(chestCell, Blocks.AIR.defaultBlockState(), QUIET_FLAGS);
+                        "An unsupported container must hide the projection without changing its live block entity");
+                // Only the empty container created by the fixture is removed.
+                storage(a).setBlock(containerCell, Blocks.AIR.defaultBlockState(), QUIET_FLAGS);
                 await(() -> presented(StructurePresentationStatus.VISIBLE, 1), 40,
                         () -> verifyUnsupportedPresentation(projection().orElseThrow()));
             });
@@ -456,18 +456,19 @@ public final class NativeStructureQueryGameTests {
                 second.release();
             }
             rejectView(() -> new NativeStructureView(List.of(cell, cell)), "Duplicate cells must be rejected");
-            rejectView(() -> new NativeStructureView.Cell(new BlockPos(-33, 0, 0), Blocks.STONE.defaultBlockState()),
+            rejectView(() -> new NativeStructureView.Cell(new BlockPos(-NativeStructureView.HORIZONTAL_RADIUS - 1, 0, 0),
+                            Blocks.STONE.defaultBlockState()),
                     "Out-of-domain negative cells must be rejected");
             rejectView(() -> new NativeStructureView.Cell(BlockPos.ZERO, Blocks.WATER.defaultBlockState()),
                     "Fluid states must never enter a state-only model view");
             for (var block : List.of(Blocks.FURNACE, Blocks.BLAST_FURNACE, Blocks.SMOKER,
-                    Blocks.HOPPER, Blocks.DISPENSER, Blocks.DROPPER, Blocks.CHEST)) {
+                    Blocks.HOPPER, Blocks.DISPENSER, Blocks.DROPPER, Blocks.CHEST, Blocks.TRAPPED_CHEST)) {
                 check(block.defaultBlockState().hasBlockEntity()
                                 && NativeStructureView.isSupportedState(block.defaultBlockState()),
                         "Audited vanilla state-only block entity models must remain supported");
                 new NativeStructureView.Cell(BlockPos.ZERO, block.defaultBlockState());
             }
-            for (var block : List.of(Blocks.TRAPPED_CHEST, Blocks.ENDER_CHEST,
+            for (var block : List.of(Blocks.ENDER_CHEST,
                     Blocks.SHULKER_BOX, Blocks.ENCHANTING_TABLE, Blocks.CAMPFIRE, Blocks.BELL,
                     Blocks.BREWING_STAND)) {
                 check(!NativeStructureView.isSupportedState(block.defaultBlockState()),

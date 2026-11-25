@@ -4,10 +4,12 @@ import net.minecraft.resources.Identifier;
 import org.academy.internal.common.ability.program.compile.CompiledProgram;
 import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
+import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 
 
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ProgramActionRejection;
+import org.academy.api.common.ability.program.ProgramGraph;
 import org.academy.api.common.ability.program.ProgramNodeRole;
 import org.academy.api.common.ability.program.ProgramInputView;
 import org.academy.api.common.ability.program.ProgramNodeStep;
@@ -32,10 +34,14 @@ public final class ProgramVm {
     public static final class Session {
         private final CompiledProgram program;
         private final Map<CompiledProgram.OutputKey, ProgramValue<?>> latchedOutputs = new HashMap<>();
-        private final Map<String, ProgramValue<?>> variables = new HashMap<>();
         private final Map<String, Object> executorState = new HashMap<>();
         private final ArrayDeque<Integer> returnNodes = new ArrayDeque<>();
+        private final Map<Integer, Session> packageCalls = new HashMap<>();
+        private final List<String> packagePath;
+        private final ProgramVmContext.@Nullable PackageFrame packageFrame;
+        private final Map<String, ProgramValue<?>> variables;
         private int currentNodeId;
+        private String currentFlowInput = "flow";
         private long wakeAt;
         private boolean completeAfterWake;
         private boolean completed;
@@ -47,7 +53,20 @@ public final class ProgramVm {
         private @Nullable ProgramVmResult lastObservationResult;
 
         public Session(CompiledProgram program) {
+            this(program, new HashMap<>(), List.of(), null);
+        }
+
+        Session(CompiledProgram program, ProgramInvocationContext invocation) {
+            this(program, new HashMap<>(), List.of(), invocation == null || invocation.blockEvent().isEmpty()
+                    ? null : new ProgramVmContext.PackageFrame(invocation.eventArguments()));
+        }
+
+        private Session(CompiledProgram program, Map<String, ProgramValue<?>> variables, List<String> packagePath,
+                        ProgramVmContext.@Nullable PackageFrame packageFrame) {
             this.program = program;
+            this.variables = variables;
+            this.packagePath = packagePath;
+            this.packageFrame = packageFrame;
             currentNodeId = program.entryNodeId();
         }
 
@@ -58,7 +77,8 @@ public final class ProgramVm {
                 @Nullable Object attachment
         ) {
             lastRunLogicalTick = gameTime;
-            var result = runSlice(gameTime, fuel, executors, attachment);
+            if (fuel <= 0) throw new IllegalArgumentException("Program VM fuel must be positive");
+            var result = runSlice(gameTime, new Fuel(fuel), executors, attachment);
             lastObservationResult = result;
             if (attachment instanceof ProgramExecutionFrame frame) {
                 ProgramRunObservations.vmSlice(this, result, frame);
@@ -69,11 +89,10 @@ public final class ProgramVm {
 
         private ProgramVmResult runSlice(
                 long gameTime,
-                int fuel,
+                Fuel budget,
                 ProgramExecutorLookup executors,
                 @Nullable Object attachment
         ) {
-            if (fuel <= 0) throw new IllegalArgumentException("Program VM fuel must be positive");
             if (failed) {
                 return new ProgramVmResult(
                         ProgramVmResult.Status.FAILED,
@@ -99,11 +118,18 @@ public final class ProgramVm {
             suspensionKind = org.academy.api.common.ability.program.ProgramRunStatus.WaitKind.NONE;
             suspensionSource = -1;
 
-            var budget = new Fuel(fuel);
             var context = new ProgramVmContext(gameTime, variables, executorState, attachment);
-            var trace = context.attachment(ProgramExecutionFrame.class)
-                    .flatMap(ProgramExecutionFrame::invocation)
-                    .map(ProgramInvocationContext::runTrace).orElse(null);
+            var invocation = context.attachment(ProgramExecutionFrame.class).flatMap(ProgramExecutionFrame::invocation);
+            if (invocation.isPresent() && context.targetResolver()
+                    .map(org.academy.api.common.ability.program.ProgramTargetResolver::caster)
+                    .orElse(null) instanceof net.minecraft.server.level.ServerPlayer player) {
+                invocation.get().captureAttention(player);
+            }
+            var library = invocation.map(ProgramInvocationContext::packages).orElse(null);
+            if (library != null) context.bindPackages((call, inputs, pure) ->
+                    invokePackage(context.nodeId(), call, inputs, pure, library, gameTime, budget, executors, attachment),
+                    packageFrame);
+            var trace = packageFrame == null ? invocation.map(ProgramInvocationContext::runTrace).orElse(null) : null;
             while (true) {
                 // Existing graphs sometimes wire the end of a foreach body back explicitly.
                 // Treat that edge as the structured return instead of retaining a stale frame.
@@ -125,7 +151,7 @@ public final class ProgramVm {
                     if (trace != null) trace.record(node.id(), "", "");
                     var target = soleFlowTarget(node);
                     if (target == null) return complete();
-                    currentNodeId = target;
+                    enter(target);
                     continue;
                 }
 
@@ -143,6 +169,7 @@ public final class ProgramVm {
                     var executor = executors.find(node.typeId());
                     if (executor == null) return fail(ProgramVmDiagnostic.MISSING_EXECUTOR);
                     context.enterNode(node.id(), node.typeId());
+                    context.flowInput(currentFlowInput);
                     var step = execute(executor, node, context, inputs);
                     validateStep(node, step);
                     if (trace != null) trace.record(node, step.flowOutput(), inputs);
@@ -162,6 +189,18 @@ public final class ProgramVm {
                         case STOP -> {
                             return complete();
                         }
+                        case JUMP -> {
+                            var destination = program.nodes().get(Integer.parseInt(step.flowOutput()));
+                            if (destination == null || !destination.role().requiresFlow()) {
+                                return fail(ProgramVmDiagnostic.INVALID_FLOW_OUTPUT);
+                            }
+                            // A direct jump leaves the current structured traversal.
+                            while (!returnNodes.isEmpty()) {
+                                executorState.remove(ProgramVmContext.structuredLoopStateKey(returnNodes.pop()));
+                            }
+                            currentNodeId = destination.id();
+                            currentFlowInput = "flow";
+                        }
                         case LOOP_CONTINUE -> {
                             var loop = nearestStructuredLoop();
                             if (loop == null) {
@@ -169,6 +208,7 @@ public final class ProgramVm {
                             }
                             returnNodes.pop();
                             currentNodeId = loop.id();
+                            currentFlowInput = "flow";
                         }
                         case LOOP_BREAK -> {
                             var loop = nearestStructuredLoop();
@@ -177,26 +217,28 @@ public final class ProgramVm {
                             }
                             returnNodes.pop();
                             executorState.remove(ProgramVmContext.structuredLoopStateKey(loop.id()));
-                            var target = program.flowTarget(loop.id(), "done");
+                            var target = program.flowEndpoint(loop.id(), "done");
                             if (target != null) {
-                                currentNodeId = target;
+                                enter(target);
                             } else if (returnNodes.isEmpty()) {
                                 return complete();
                             } else {
                                 currentNodeId = returnNodes.pop();
+                                currentFlowInput = "flow";
                             }
                         }
                         case CALL -> {
-                            var target = program.flowTarget(node.id(), step.flowOutput());
+                            var target = program.flowEndpoint(node.id(), step.flowOutput());
                             if (target == null) {
                                 currentNodeId = node.id();
+                                currentFlowInput = "flow";
                             } else {
                                 returnNodes.push(node.id());
-                                currentNodeId = target;
+                                enter(target);
                             }
                         }
                         case CONTINUE, YIELD -> {
-                            var target = program.flowTarget(node.id(), step.flowOutput());
+                            var target = program.flowEndpoint(node.id(), step.flowOutput());
                             var terminalYield = false;
                             if (target == null) {
                                 if (returnNodes.isEmpty()) {
@@ -206,9 +248,10 @@ public final class ProgramVm {
                                     terminalYield = true;
                                 } else {
                                     currentNodeId = returnNodes.pop();
+                                    currentFlowInput = "flow";
                                 }
                             } else {
-                                currentNodeId = target;
+                                enter(target);
                             }
                             if (step.directive() == ProgramNodeStep.Directive.YIELD) {
                                 suspensionKind = org.academy.api.common.ability.program.ProgramRunStatus.WaitKind.WAIT;
@@ -243,6 +286,79 @@ public final class ProgramVm {
                     return fail(ProgramVmDiagnostic.EXECUTOR_ERROR);
                 }
             }
+        }
+
+        private ProgramNodeStep invokePackage(int nodeId, ProgramPackageNodes.Call call, ProgramInputView inputs,
+                boolean pure, ProgramInvocationContext.PackageLibrary library, long gameTime, Fuel budget,
+                ProgramExecutorLookup executors, @Nullable Object attachment) {
+            var child = packageCalls.get(nodeId);
+            if (child == null) {
+                var name = inputs.first("package_name").map(value -> (String) value.value()).orElse(call.name());
+                var target = library.entries().get(name);
+                if (target == null || !target.program().category().equals(library.category())) {
+                    throw packageFailure("package_unavailable", name);
+                }
+                if (!call.signature().equals(ProgramPackageNodes.Signature.of(target))) {
+                    throw packageFailure("package_signature_changed", name);
+                }
+                if (packagePath.size() >= 8 || packagePath.contains(name)) {
+                    throw packageFailure("package_cycle_or_depth_limit", name);
+                }
+                var definition = AbilityProgramDefinitions.require(library.category());
+                var compiled = definition.compile(target.program(), library.capabilities());
+                if (!compiled.valid()) throw packageFailure("package_compile_failed", name);
+                if (pure && compiled.program().nodes().values().stream().anyMatch(node ->
+                        node.role().requiresFlow() && !node.typeId().equals(ProgramPackageNodes.RETURN))) {
+                    throw packageFailure("package_requires_flow", name);
+                }
+                var bound = new LinkedHashMap<String, ProgramValue<?>>();
+                for (var port : target.inputs()) {
+                    inputs.first(port.name()).ifPresent(value -> bound.put(port.name(), value));
+                }
+                var path = new ArrayList<>(packagePath);
+                path.add(name);
+                child = new Session(compiled.program(), variables, List.copyOf(path),
+                        new ProgramVmContext.PackageFrame(bound, pure ? "flow" : currentFlowInput));
+                packageCalls.put(nodeId, child);
+            }
+            var result = child.runSlice(gameTime, budget, executors, attachment);
+            switch (result.status()) {
+                case FUEL_EXHAUSTED -> throw new FuelExhausted();
+                case SUSPENDED -> {
+                    if (pure) {
+                        packageCalls.remove(nodeId);
+                        throw packageFailure("package_query_suspended", child.packagePath.getLast());
+                    }
+                    return ProgramNodeStep.retry(Math.max(1, child.wakeAt - gameTime));
+                }
+                case FAILED -> {
+                    packageCalls.remove(nodeId);
+                    throw new ProgramActionFailure(result.diagnostic(), "package:" + child.packagePath.getLast()
+                            + ":" + result.nodeId() + ":" + result.detail());
+                }
+                case COMPLETED -> {
+                    packageCalls.remove(nodeId);
+                    if (!pure && attachment instanceof ProgramExecutionFrame frame
+                            && frame.invocation().map(ProgramInvocationContext::loopStopRequested).orElse(false)) {
+                        return ProgramNodeStep.stop();
+                    }
+                    var outputs = child.packageFrame.outputs;
+                    if (outputs == null && call.signature().outputs().stream()
+                            .anyMatch(port -> !port.type().equals(ProgramValueTypes.FLOW))) {
+                        throw packageFailure("package_outputs_unavailable", child.packagePath.getLast());
+                    }
+                    var values = outputs == null ? Map.<String, ProgramValue<?>>of() : outputs;
+                    if (pure) return ProgramNodeStep.data(values);
+                    if (child.packageFrame.outlet != null) return ProgramNodeStep.next(child.packageFrame.outlet, values);
+                    return call.signature().outputs().stream().anyMatch(port -> port.type().equals(ProgramValueTypes.FLOW))
+                            ? ProgramNodeStep.stop() : ProgramNodeStep.next("flow", values);
+                }
+            }
+            throw new IllegalStateException("Unhandled package execution status");
+        }
+
+        private static ProgramActionFailure packageFailure(String reason, String name) {
+            return new ProgramActionFailure(ProgramVmDiagnostic.ACTION_UNAVAILABLE, reason + ":" + name);
         }
 
         private CompiledProgram.CompiledNode nearestStructuredLoop() {
@@ -304,14 +420,20 @@ public final class ProgramVm {
                 var resolved = new ArrayList<ProgramValue<?>>();
                 for (var output : program.inputs(node.id(), input.name())) {
                     try {
-                        resolved.add(resolveValue(
+                        var value = resolveValue(
                                 output,
                                 context,
                                 executors,
                                 dataCache,
                                 evaluated,
                                 fuel
-                        ));
+                        );
+                        try {
+                            resolved.add(ProgramValueTypes.bindFactor(value, input.type()));
+                        } catch (IllegalArgumentException exception) {
+                            throw new ExecutionFailure(ProgramVmDiagnostic.EXECUTOR_ERROR, node.id(),
+                                    input.name(), exception.getMessage());
+                        }
                     } catch (ExecutionFailure failure) {
                         if (failure.diagnostic == ProgramVmDiagnostic.MISSING_INPUT_VALUE
                                 && failure.nodeId < 0) {
@@ -353,7 +475,8 @@ public final class ProgramVm {
                 if (executor == null) throw new ExecutionFailure(ProgramVmDiagnostic.MISSING_EXECUTOR);
                 var inputs = resolveInputs(source, context, executors, dataCache, evaluated, fuel);
                 context.enterNode(source.id(), source.typeId());
-                var step = execute(executor, source, context, inputs);
+                var step = redirectedQuery(source, context, inputs);
+                if (step == null) step = execute(executor, source, context, inputs);
                 if (step.directive() != ProgramNodeStep.Directive.DATA) {
                     throw new ExecutionFailure(ProgramVmDiagnostic.INVALID_FLOW_OUTPUT);
                 }
@@ -370,11 +493,31 @@ public final class ProgramVm {
             return result;
         }
 
-        private Integer soleFlowTarget(CompiledProgram.CompiledNode node) {
-            Integer target = null;
+        private @Nullable ProgramNodeStep redirectedQuery(CompiledProgram.CompiledNode source,
+                                                           ProgramVmContext context, ProgramInputView inputs) {
+            var path = source.typeId().getPath();
+            if (!(path.endsWith("/look_target") || path.endsWith("/raycast_entity")
+                    || path.endsWith("/nearest_entity_to_position")) || inputs.first("entity").isPresent()) return null;
+            var port = source.schema().outputs().stream().filter(output ->
+                    output.type().equals(ProgramValueTypes.ENTITY_REFERENCE)
+                            || output.type().equals(ProgramValueTypes.LIVING_ENTITY_REFERENCE)).findFirst().orElse(null);
+            if (port == null) return null;
+            var replacement = redirectedEntity(context);
+            if (replacement == null || port.type().equals(ProgramValueTypes.LIVING_ENTITY_REFERENCE)
+                    && !(replacement instanceof net.minecraft.world.entity.LivingEntity)) return null;
+            return ProgramNodeStep.data(Map.of(port.name(), new ProgramValue<>(port.type(), replacement)));
+        }
+
+        private void enter(ProgramGraph.Endpoint target) {
+            currentNodeId = target.nodeId();
+            currentFlowInput = target.port();
+        }
+
+        private ProgramGraph.@Nullable Endpoint soleFlowTarget(CompiledProgram.CompiledNode node) {
+            ProgramGraph.Endpoint target = null;
             for (var output : node.schema().outputs()) {
                 if (!output.type().equals(ProgramValueTypes.FLOW)) continue;
-                var candidate = program.flowTarget(node.id(), output.name());
+                var candidate = program.flowEndpoint(node.id(), output.name());
                 if (candidate == null) continue;
                 if (target != null) return null;
                 target = candidate;
@@ -420,6 +563,17 @@ public final class ProgramVm {
         }
     }
 
+    static net.minecraft.world.entity.@Nullable Entity redirectedEntity(ProgramVmContext context) {
+        var invocation = context.attachment(ProgramExecutionFrame.class).flatMap(ProgramExecutionFrame::invocation).orElse(null);
+        var targets = context.targetResolver().orElse(null);
+        if (invocation == null || targets == null
+                || !(targets.caster() instanceof net.minecraft.server.level.ServerPlayer player)) return null;
+        var uuid = invocation.consumeAttention();
+        if (uuid == null) return null;
+        var target = player.level().getEntity(uuid);
+        return target != null && target.isAlive() && targets.positionOf(target).isPresent() ? target : null;
+    }
+
     private static <C> ProgramNodeStep execute(
             ProgramNodeExecutor<C> executor,
             CompiledProgram.CompiledNode node,
@@ -430,6 +584,12 @@ public final class ProgramVm {
         @SuppressWarnings("unchecked") var type =
                 (org.academy.api.common.ability.program.ProgramNodeType<C>) node.type();
         try {
+            if (node.role() == ProgramNodeRole.ACTION && context.attachment(ProgramExecutionFrame.class)
+                    .flatMap(ProgramExecutionFrame::invocation).flatMap(ProgramInvocationContext::blockEvent).isPresent()
+                    && !blockEventAction(node.typeId())) {
+                throw new ExecutionFailure(ProgramVmDiagnostic.ACTION_REJECTED, node.id(), null,
+                        "Action cannot be scoped to a darkmatter block");
+            }
             return executor.execute(
                     context,
                     type.resolveConfiguration(configuration, inputs),
@@ -456,6 +616,23 @@ public final class ProgramVm {
             throw new ExecutionFailure(diagnostic == ProgramVmDiagnostic.ACTION_REJECTED
                     ? ProgramVmDiagnostic.EXECUTOR_ERROR : diagnostic, node.id());
         }
+    }
+
+    private static boolean blockEventAction(Identifier id) {
+        return id.equals(ProgramPackageNodes.CALL) || switch (id.toString()) {
+            case "academy:program/darkmatter/action/disassemble_entity",
+                 "academy:program/darkmatter/action/disassemble_block",
+                 "academy:program/darkmatter/action/disassembly_field",
+                 "academy:program/darkmatter/action/create_beetle",
+                 "academy:program/core/action/darkmatter_settle",
+                 "academy:program/core/action/chat_text",
+                 "academy:program/core/action/silence_errors",
+                 "academy:program/core/action/factor_variable_set",
+                 "academy:program/core/action/factor_variable_clear",
+                 "academy:program/core/action/factor_shared_variable_set",
+                 "academy:program/core/action/factor_shared_variable_clear" -> true;
+            default -> false;
+        };
     }
 
     static synchronized long recordFailure(@Nullable UUID programId, int nodeId, Identifier nodeType,

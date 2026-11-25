@@ -16,6 +16,7 @@ public final class ProgramBookCodec {
     public static final int MAX_PROGRAM_ENCODED_BYTES = 65_536;
     public static final int MAX_BOOK_ENCODED_BYTES = 1_048_576;
     private static final int VERSION = 1;
+    private static final int PACKAGE_VERSION = 3;
     private static final int MAX_SLOTS = 16;
     private static final int MAX_NAME_BYTES = 256;
     private static final int MAX_IDENTIFIER_BYTES = 256;
@@ -26,11 +27,26 @@ public final class ProgramBookCodec {
     }
 
     public static byte[] encode(ProgramBook book) {
+        return encode(book, false);
+    }
+
+    public static byte[] encodePackageEdit(@Nullable AbilityProgram program, Map<String, ProgramPackage> packages) {
+        encodeProgram(program);
+        return encode(new ProgramBook(ProgramBook.CURRENT_SCHEMA_VERSION, 0, 0,
+                List.of(new ProgramBook.Slot(program)), packages), true);
+    }
+
+    public static boolean isPackageEdit(byte[] payload) {
+        return payload != null && payload.length > 0 && payload[0] == PACKAGE_VERSION;
+    }
+
+    private static byte[] encode(ProgramBook book, boolean forcePackageVersion) {
         if (book == null) throw new IllegalArgumentException("Program book cannot be null");
+        var packageVersion = forcePackageVersion || !book.packages().isEmpty();
         try {
             var output = new ByteArrayOutputStream();
             try (var data = new DataOutputStream(output)) {
-                data.writeByte(VERSION);
+                data.writeByte(packageVersion ? PACKAGE_VERSION : VERSION);
                 data.writeInt(book.schemaVersion());
                 data.writeLong(book.revision());
                 data.writeByte(book.selectedSlot());
@@ -40,6 +56,18 @@ public final class ProgramBookCodec {
                     var program = slot.program();
                     data.writeBoolean(program != null);
                     if (program != null) writeProgram(data, program);
+                }
+                if (packageVersion) {
+                    data.writeByte(book.packages().size());
+                    for (var item : new TreeMap<>(book.packages()).values()) {
+                        writeString(data, item.name(), MAX_NAME_BYTES);
+                        writeProgram(data, item.program());
+                        writePorts(data, item.inputs());
+                        writePorts(data, item.outputs());
+                        if (output.size() > MAX_BOOK_ENCODED_BYTES) {
+                            throw new IllegalArgumentException("Program book exceeds 1 MiB");
+                        }
+                    }
                 }
             }
             var encoded = output.toByteArray();
@@ -71,7 +99,8 @@ public final class ProgramBookCodec {
             return new DecodeResult(null, Diagnostic.TOO_LARGE);
         }
         try (var data = new DataInputStream(new ByteArrayInputStream(encoded))) {
-            if (data.readUnsignedByte() != VERSION) {
+            var version = data.readUnsignedByte();
+            if (version != VERSION && version != PACKAGE_VERSION) {
                 return new DecodeResult(null, Diagnostic.UNSUPPORTED_VERSION);
             }
             var schemaVersion = data.readInt();
@@ -83,9 +112,19 @@ public final class ProgramBookCodec {
             for (var slot = 0; slot < slotCount; slot++) {
                 slots.add(new ProgramBook.Slot(data.readBoolean() ? readProgram(data) : null));
             }
+            var packages = new HashMap<String, ProgramPackage>();
+            if (version == PACKAGE_VERSION) {
+                var count = data.readUnsignedByte();
+                requireCount(count, 0, ProgramPackage.MAX_PACKAGES, "package");
+                for (var index = 0; index < count; index++) {
+                    var name = readString(data, MAX_NAME_BYTES);
+                    var item = new ProgramPackage(name, readProgram(data), readPorts(data), readPorts(data));
+                    if (packages.putIfAbsent(name, item) != null) return malformed();
+                }
+            }
             if (data.available() != 0) return malformed();
             return new DecodeResult(
-                    new ProgramBook(schemaVersion, revision, selectedSlot, slots),
+                    new ProgramBook(schemaVersion, revision, selectedSlot, slots, packages),
                     Diagnostic.OK
             );
         } catch (IOException | RuntimeException exception) {
@@ -101,10 +140,30 @@ public final class ProgramBookCodec {
         if (!decoded.valid()) {
             return new ProgramDecodeResult(null, decoded.diagnostic);
         }
-        if (decoded.book.slots().size() != 1) {
+        if (decoded.book.slots().size() != 1 || !decoded.book.packages().isEmpty()) {
             return new ProgramDecodeResult(null, Diagnostic.MALFORMED);
         }
         return new ProgramDecodeResult(decoded.book.slot(0).program(), Diagnostic.OK);
+    }
+
+    private static void writePorts(DataOutputStream data, List<ProgramPackage.Port> ports) throws IOException {
+        data.writeByte(ports.size());
+        for (var port : ports) {
+            writeString(data, port.name(), MAX_PORT_BYTES);
+            writeString(data, port.type().id().toString(), MAX_IDENTIFIER_BYTES);
+            data.writeBoolean(port.required());
+        }
+    }
+
+    private static List<ProgramPackage.Port> readPorts(DataInputStream data) throws IOException {
+        var count = data.readUnsignedByte();
+        requireCount(count, 0, ProgramPackage.MAX_PORTS, "package port");
+        var ports = new ArrayList<ProgramPackage.Port>(count);
+        for (var index = 0; index < count; index++) {
+            ports.add(new ProgramPackage.Port(readString(data, MAX_PORT_BYTES),
+                    new ProgramValueType(parseIdentifier(readString(data, MAX_IDENTIFIER_BYTES))), data.readBoolean()));
+        }
+        return ports;
     }
 
     private static void writeProgram(DataOutputStream data, AbilityProgram program) throws IOException {

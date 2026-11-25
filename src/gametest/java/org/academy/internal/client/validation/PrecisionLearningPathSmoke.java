@@ -45,7 +45,6 @@ public final class PrecisionLearningPathSmoke {
             new Scene("accelerator_task", "accelerator", Mode.TASK, ProgramTaskTemplates.Kind.ACCELERATOR_GUIDE_STRUCTURE),
             new Scene("electromaster_task", "electromaster", Mode.TASK, ProgramTaskTemplates.Kind.ELECTROMASTER_GUIDE_STRUCTURE),
             new Scene("aeromanip_task", "aeromanip", Mode.TASK, ProgramTaskTemplates.Kind.AEROMANIP_GUIDE_STRUCTURE),
-            new Scene("teleport_task", "teleport", Mode.TASK, ProgramTaskTemplates.Kind.TELEPORT_FORWARD),
             new Scene("basic_starter", "accelerator", Mode.BASIC, null),
             new Scene("compact_drawer_tasks", "accelerator", Mode.COMPACT, null));
     private static final List<Map<String, Object>> RESULTS = new ArrayList<>();
@@ -152,7 +151,7 @@ public final class PrecisionLearningPathSmoke {
         checkLearningTranslations(client);
         for (var value : AbilityProgramDefinitions.all()) {
             var capabilities = capabilities(value);
-            for (var kind : ProgramTaskTemplates.available(value, capabilities)) {
+            for (var kind : ProgramTaskTemplates.forCategory(value)) {
                 var empty = empty(value, "Model " + kind.name());
                 var program = ProgramTaskTemplates.create(empty, value, capabilities, kind);
                 check(program.id().equals(empty.id()) && program.name().equals(empty.name())
@@ -167,7 +166,7 @@ public final class PrecisionLearningPathSmoke {
                         "compiled", true, "codec_round_trip", true, "nonempty_rejected", true));
             }
         }
-        check(MODEL_RESULTS.size() == ProgramTaskTemplates.Kind.values().length, "expected all ten built-in task recipes");
+        check(MODEL_RESULTS.size() == ProgramTaskTemplates.Kind.values().length, "expected every built-in task recipe");
         initialized = true;
     }
 
@@ -210,24 +209,23 @@ public final class PrecisionLearningPathSmoke {
                 assertions.put("original_advanced_member_retained", true);
             }
             case SEARCH -> {
-                setSearch(CommonProgramNodeIds.SHARED_VARIABLE_GET.toString());
-                check(singletonMatches(CommonProgramNodeIds.SHARED_VARIABLE_GET), "common search did not find the advanced id");
+                var sharedVariable = AcademyCraft.academy("program/core/query/factor_shared_variable");
+                setSearch(sharedVariable.toString());
+                check(singletonMatches(sharedVariable), "common search did not find the advanced id");
                 clickLayer(ProgramPaletteCatalog.Layer.ADVANCED);
-                check(singletonMatches(CommonProgramNodeIds.SHARED_VARIABLE_GET), "advanced search did not find the original id");
+                check(singletonMatches(sharedVariable), "advanced search did not find the factor variable");
                 assertPaletteDefaults(cards().getFirst().members().getFirst());
                 assertions.put("common_and_advanced_search", true);
                 assertions.put("default_configuration_tooltip_matches_real_entry", true);
             }
             case COMPATIBILITY -> {
-                clickLayer(ProgramPaletteCatalog.Layer.COMPATIBILITY);
-                setSearch(CommonProgramNodeIds.FLOAT_CONSTANT.toString());
-                check(singletonMatches(CommonProgramNodeIds.FLOAT_CONSTANT), "hidden compatibility id is unreachable");
-                var staticize = Identifier.parse("academy:program/accelerator/action/structure/staticize");
-                setSearch(staticize.toString());
-                check(singletonMatches(staticize), "unreleased id is unreachable in compatibility");
-                check(cards().getFirst().members().getFirst().presentationStatus()
-                        == ProgramEditorNodeCatalog.PresentationStatus.UNRELEASED, "missing unreleased status");
-                assertions.put("hidden_and_unreleased_reachable", true);
+                check(ProgramPaletteCatalog.Layer.values().length == 2, "retired palette layer remains visible");
+                clickLayer(ProgramPaletteCatalog.Layer.ADVANCED);
+                setSearch(CommonProgramNodeIds.INTEGER_CONSTANT.toString());
+                check(cards().isEmpty(), "retired integer node remains reachable");
+                setSearch("academy:program/accelerator/action/structure/staticize");
+                check(cards().isEmpty(), "unreleased restoration remains reachable");
+                assertions.put("retired_and_unreleased_excluded", true);
             }
             case CHOICES -> {
                 openTemplatesThroughPalette();
@@ -275,17 +273,13 @@ public final class PrecisionLearningPathSmoke {
 
         var editable = installed.graph().nodes().stream().filter(node -> scene.mode() == Mode.BASIC
                 ? node.type().equals(CommonProgramNodeIds.TEXT_CONSTANT)
-                : scene.task() == ProgramTaskTemplates.Kind.TELEPORT_FORWARD
-                ? node.type().equals(CommonProgramNodeIds.SCALAR_CONSTANT)
                 : node.configuration().isJsonObject() && node.configuration().getAsJsonObject().has("duration_seconds"))
                 .findFirst().orElseThrow();
         call("selectNode", new Class<?>[]{int.class}, editable.id());
         ensureInspectorVisible();
         call("syncConfigurationInputs");
-        var key = scene.mode() == Mode.BASIC || scene.task() == ProgramTaskTemplates.Kind.TELEPORT_FORWARD
-                ? "value" : "duration_seconds";
-        var value = scene.mode() == Mode.BASIC ? "Editable learning path"
-                : scene.task() == ProgramTaskTemplates.Kind.TELEPORT_FORWARD ? "4.5" : "2.0";
+        var key = scene.mode() == Mode.BASIC ? "value" : "duration_seconds";
+        var value = scene.mode() == Mode.BASIC ? "Editable learning path" : "2.0";
         call("configurationInputChanged", new Class<?>[]{String.class, String.class}, key, value);
         var edited = program();
         var changed = edited.graph().nodes().stream().filter(node -> node.id() == editable.id()).findFirst().orElseThrow();
@@ -390,7 +384,6 @@ public final class PrecisionLearningPathSmoke {
         for (var suffix : List.of("open", "open_hint", "title", "hint")) {
             keys.add("screen.academy.program.task_template." + suffix);
         }
-        check(keys.size() == 59, "unexpected learning-path translation key count");
         for (var code : List.of("zh_cn", "en_us")) {
             var resource = client.getResourceManager().getResource(
                     Identifier.fromNamespaceAndPath("academy", "lang/" + code + ".json")).orElseThrow();

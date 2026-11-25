@@ -406,6 +406,11 @@ public final class DarkmatterCreation extends Skill {
         }
 
         public static boolean canProgramCreate(ServerPlayer player, Vec3 position, double maximumRange) {
+            return canProgramCreate(player, position, maximumRange, true);
+        }
+
+        private static boolean canProgramCreate(ServerPlayer player, Vec3 position, double maximumRange,
+                                                boolean checkCasterMatter) {
             if (!isUsable(player) || !validProgramPosition(player, position, maximumRange)
                     || data(player).map(value -> value.getSummons().size() >= MAX_CREATURES).orElse(true)
                     || !(player.level() instanceof ServerLevel level)) return false;
@@ -414,15 +419,28 @@ public final class DarkmatterCreation extends Skill {
             var creature = createCreature(level, player, position, blueprint,
                     data(player).orElseThrow().getSelectedSlot());
             return creature != null && level.noCollision(creature)
-                    && AbilitySystemServer.getSystem(player).getDarkmatterResourceManager()
-                    .getView(player).totalMatter() + 1.0e-4f >= blueprint.investment()
+                    && (!checkCasterMatter || AbilitySystemServer.getSystem(player).getDarkmatterResourceManager()
+                    .getView(player).totalMatter() + 1.0e-4f >= blueprint.investment())
                     && AbilitySystemServer.getSystem(player).getPlayerAvailableCP(player.getUUID())
                     + 1.0e-4f >= RESERVED_CP_PER_BEETLE;
         }
 
         public static Optional<UUID> tryProgramCreate(ServerPlayer player, Vec3 position,
                                                       double maximumRange, float ignoredLegacyCost) {
-            if (!canProgramCreate(player, position, maximumRange)
+            var resource = AbilitySystemServer.getSystem(player).getDarkmatterResourceManager();
+            var skill = Skills.DARKMATTER_CREATION.get();
+            return createProgramCreature(player, position, maximumRange, true,
+                    matter -> resource.consume(player, matter, skill, skill.getIterationTicks(player)));
+        }
+
+        public static Optional<UUID> tryProgramCreate(ServerPlayer player, Vec3 position,
+                                                      double maximumRange, java.util.function.Predicate<Float> payment) {
+            return createProgramCreature(player, position, maximumRange, false, payment);
+        }
+
+        private static Optional<UUID> createProgramCreature(ServerPlayer player, Vec3 position, double maximumRange,
+                boolean checkCasterMatter, java.util.function.Predicate<Float> payment) {
+            if (!canProgramCreate(player, position, maximumRange, checkCasterMatter)
                     || !(player.level() instanceof ServerLevel level)) return Optional.empty();
             var creationData = data(player).orElseThrow();
             var slot = creationData.getSelectedSlot();
@@ -431,14 +449,12 @@ public final class DarkmatterCreation extends Skill {
             if (creature == null || !level.noCollision(creature) || !level.addFreshEntity(creature)) {
                 return Optional.empty();
             }
-            var resource = AbilitySystemServer.getSystem(player).getDarkmatterResourceManager();
             var desiredCount = creationData.getSummons().size() + 1;
             if (!replaceCreationOccupation(player, desiredCount)) {
                 creature.discard();
                 return Optional.empty();
             }
-            if (!resource.consume(player, blueprint.investment(), Skills.DARKMATTER_CREATION.get(),
-                    Skills.DARKMATTER_CREATION.get().getIterationTicks(player))) {
+            if (!payment.test((float) blueprint.investment())) {
                 replaceCreationOccupation(player, desiredCount - 1);
                 creature.discard();
                 return Optional.empty();

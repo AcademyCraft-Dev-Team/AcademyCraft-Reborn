@@ -122,7 +122,8 @@ internal enum class ProgramEditorTool(val label: String, val glyph: String) {
     IMPORT("import", "I"),
     SAVE("save", "S"),
     RESTORE("restore", "R"),
-    UPGRADE("upgrade_numeric", "U")
+    UPGRADE("upgrade_numeric", "U"),
+    PACKAGES("packages", "P")
 }
 
 internal data class ProgramEditorBounds(val x: Int, val y: Int, val width: Int, val height: Int) {
@@ -136,8 +137,14 @@ internal data class ProgramEditorToolPlacement(val tool: ProgramEditorTool, val 
 
 internal class PrecisionEditorChrome(
     val panel: ProgramEditorBounds,
-    val title: ProgramEditorBounds?,
-    val titleY: Int,
+    val title: ProgramEditorBounds,
+    val headerRule: ProgramEditorBounds,
+    val palette: ProgramEditorBounds,
+    val canvas: ProgramEditorBounds,
+    val inspector: ProgramEditorBounds,
+    val canvasCaption: ProgramEditorBounds,
+    val compactLeft: Boolean,
+    val compactRight: Boolean,
     val slots: List<ProgramEditorBounds>,
     val tools: List<ProgramEditorToolPlacement>,
     val more: ProgramEditorBounds,
@@ -152,43 +159,61 @@ internal class PrecisionEditorChrome(
 internal fun buildPrecisionEditorChrome(
     panel: ProgramEditorBounds,
     slotCount: Int,
-    guideWidth: Int
+    guideWidth: Int,
+    titleWidth: Int
 ): PrecisionEditorChrome {
-    require(slotCount > 0)
-    val titleY = panel.y + 5
-    val title = if (panel.width >= 620) ProgramEditorBounds(panel.x + 12, titleY, 84, 12) else null
-    val slotsX = panel.x + if (title == null) 4 else 100
-    val more = ProgramEditorBounds(panel.right - guideWidth - 44, panel.y + 2, 44, 16)
-    val toolsX = more.x - precisionTopTools.size * 16
+    val contentX = panel.x + 8
+    val more = ProgramEditorBounds(panel.right - guideWidth - 46, panel.y + 4, 42, 16)
+    val toolsX = more.x - precisionTopTools.size * 17 - 4
     val tools = precisionTopTools.mapIndexed { index, tool ->
-        ProgramEditorToolPlacement(tool, ProgramEditorBounds(toolsX + index * 16, panel.y + 3, 14, 14))
+        ProgramEditorToolPlacement(tool, ProgramEditorBounds(toolsX + index * 17, more.y, 15, more.height))
     }
-    val slotWidth = ((toolsX - slotsX - slotCount * 2) / slotCount).coerceIn(1, 38)
+    val singleRow = toolsX - contentX >= titleWidth + 18 + slotCount * 18
+    val slotStart = if (singleRow) contentX + titleWidth + 12 else contentX
+    val slotEnd = if (singleRow) toolsX - 6 else panel.right - 8
+    val slotWidth = ((slotEnd - slotStart) / slotCount - 2).coerceIn(1, 32)
+    val slotX = (slotStart + slotEnd - (slotWidth + 2) * slotCount) / 2
     val slots = List(slotCount) { index ->
-        ProgramEditorBounds(slotsX + index * (slotWidth + 2), panel.y + 2, slotWidth, 16)
+        ProgramEditorBounds(slotX + index * (slotWidth + 2), more.y + if (singleRow) 0 else 19, slotWidth, 16)
     }
+    val title = ProgramEditorBounds(contentX, more.y + 3,
+        if (singleRow) titleWidth else (toolsX - contentX - 6).coerceAtLeast(1), 12)
+    val headerRule = ProgramEditorBounds(panel.x, panel.y + if (singleRow) 24 else 42, panel.width, 1)
 
-    // Match the existing workspace bottom margin, without reducing the canvas or drawers.
-    val footer = ProgramEditorBounds(panel.x + 1, panel.bottom - 18, panel.width - 2, 17)
-    val save = ProgramEditorBounds(panel.right - 62, footer.y + 2, 58, 14)
-    val activeSlot = ProgramEditorBounds(panel.x + 5, footer.y + 2, 52, 14)
-    val status = ProgramEditorBounds(activeSlot.right + 4, footer.y + 2, save.x - activeSlot.right - 8, 14)
+    val footer = ProgramEditorBounds(panel.x, panel.bottom - 25, panel.width, 25)
+    val save = ProgramEditorBounds(panel.right - 74, footer.y + 4, 66, 17)
+    val activeSlot = ProgramEditorBounds(contentX + 5, save.y, 44, save.height)
+    val status = ProgramEditorBounds(activeSlot.right + 4, save.y, save.x - activeSlot.right - 8, save.height)
 
-    val menuY = panel.y + 22
-    val menuWidth = minOf(154, more.right - panel.x - 4)
+    val compactLeft = panel.width < 350
+    val compactRight = panel.width < 390
+    val paletteWidth = if (compactLeft) 18 else (panel.width / 5).coerceIn(90, 166)
+    val inspectorWidth = if (compactRight) 18 else (panel.width * 23 / 100).coerceIn(104, 188)
+    val bodyY = headerRule.bottom + 15
+    val bodyHeight = (footer.y - bodyY - 4).coerceAtLeast(1)
+    val palette = ProgramEditorBounds(panel.x + 1, bodyY, paletteWidth, bodyHeight)
+    val inspector = ProgramEditorBounds(panel.right - inspectorWidth - 1, bodyY, inspectorWidth, bodyHeight)
+    val canvas = ProgramEditorBounds(palette.right + 5, bodyY, (inspector.x - palette.right - 10).coerceAtLeast(1), bodyHeight)
+    val caption = ProgramEditorBounds(canvas.x, headerRule.bottom + 4, canvas.width, 10)
+
+    val menuY = headerRule.bottom
+    val menuWidth = minOf(154, panel.width - 12)
+    val menuRight = more.right.coerceAtLeast(panel.x + menuWidth + 6)
     val rowHeight = ((footer.y - menuY - 4) / precisionMenuTools.size).coerceIn(1, 14)
-    val menu = ProgramEditorBounds(more.right - menuWidth, menuY, menuWidth, precisionMenuTools.size * rowHeight + 4)
+    val menu = ProgramEditorBounds(menuRight - menuWidth, menuY, menuWidth, precisionMenuTools.size * rowHeight + 4)
     val menuTools = precisionMenuTools.mapIndexed { index, tool ->
         ProgramEditorToolPlacement(tool, ProgramEditorBounds(menu.x + 2, menu.y + 2 + index * rowHeight,
             menu.width - 4, rowHeight))
     }
-    return PrecisionEditorChrome(panel, title, titleY, slots, tools, more, menu, menuTools, footer, activeSlot, status, save)
+    return PrecisionEditorChrome(panel, title, headerRule, palette, canvas, inspector, caption, compactLeft, compactRight,
+        slots, tools, more, menu, menuTools, footer, activeSlot, status, save)
 }
 
 private val precisionTopTools = listOf(ProgramEditorTool.UNDO, ProgramEditorTool.REDO, ProgramEditorTool.FIT)
 private val precisionMenuTools = listOf(
     ProgramEditorTool.DELETE, ProgramEditorTool.COPY, ProgramEditorTool.PASTE, ProgramEditorTool.AUTO_LAYOUT,
-    ProgramEditorTool.EXPORT, ProgramEditorTool.IMPORT, ProgramEditorTool.RESTORE, ProgramEditorTool.UPGRADE
+    ProgramEditorTool.EXPORT, ProgramEditorTool.IMPORT, ProgramEditorTool.RESTORE,
+    ProgramEditorTool.UPGRADE, ProgramEditorTool.PACKAGES
 )
 
 private const val PANEL_BACKGROUND = 0x28000000

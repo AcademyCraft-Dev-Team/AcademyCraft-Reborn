@@ -18,6 +18,8 @@ import org.academy.api.common.ability.program.ProgramTextOperations;
 import org.academy.api.common.ability.program.ProgramValueType;
 import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.internal.common.ability.program.ProgramChatHistory;
+import org.academy.internal.common.ability.program.ProgramFactorNodes;
+import org.academy.internal.common.ability.program.ProgramPackageNodes;
 import org.academy.internal.common.ability.program.ProgramSharedVariables;
 import org.academy.internal.common.ability.program.ProgramSamplingNodes;
 
@@ -60,6 +62,11 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
         for (var domain : CollectionDomain.values()) registerCollection(result, domain);
         registerRandomCollectionValues(result);
         registerAdvancedValues(result);
+        ProgramFactorNodes.registerTypes(result);
+        ProgramPackageNodes.registerTypes(result);
+        org.academy.internal.common.ability.program.ProgramFactorAbilityNodes.registerTypes(result);
+        org.academy.internal.common.ability.program.ProgramFactorSpatialNodes.registerTypes(result);
+        org.academy.internal.common.ability.program.ProgramFactorAlgebra.registerTypes(result);
         types = Map.copyOf(result);
     }
 

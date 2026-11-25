@@ -59,6 +59,10 @@ public record ProgramNodeStep(
         return new ProgramNodeStep(Directive.STOP, Map.of(), null, 0);
     }
 
+    public static ProgramNodeStep jump(int targetId) {
+        return new ProgramNodeStep(Directive.JUMP, Map.of(), Integer.toString(targetId), 0);
+    }
+
     /** Skips the remainder of the nearest enclosing structured loop body. */
     public static ProgramNodeStep continueLoop() {
         return new ProgramNodeStep(Directive.LOOP_CONTINUE, Map.of(), null, 0);
@@ -76,6 +80,7 @@ public record ProgramNodeStep(
         YIELD,
         LOOP_CONTINUE,
         LOOP_BREAK,
+        JUMP,
         STOP,
         RETRY
     }

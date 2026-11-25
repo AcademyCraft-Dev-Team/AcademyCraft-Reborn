@@ -5,6 +5,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -22,6 +23,7 @@ import org.academy.api.common.gson.TypeHandler;
 import org.academy.internal.client.ability.mentalout.ModularProgramEditorSession;
 import org.academy.internal.client.ability.mentalout.ModularProgramScreen;
 import org.academy.internal.common.ability.AbilityCategoryNames;
+import org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionFilter;
 import org.academy.internal.common.ability.program.*;
 import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
@@ -53,6 +55,11 @@ public final class AbilityProgramEditorClient {
     private static boolean networkHandlersInitialized;
     // Connection-scoped cache; the preference itself belongs to the world's player data.
     private static @Nullable Boolean starterDismissed;
+    private static final Identifier KEY_DOWN_NODE = AcademyCraft.academy("program/core/logic/key_down");
+    private static @Nullable ProgramBook keySamplingBook;
+    private static boolean keySamplingRequired;
+    private static BitSet sentKeys = new BitSet();
+    private static int keyRefreshTicks;
 
     private AbilityProgramEditorClient() {
     }
@@ -69,7 +76,9 @@ public final class AbilityProgramEditorClient {
                 KEY_NAME_OPEN,
                 openKey,
                 context -> {
-                    if (context.action() == InputConstants.PRESS) openEditor();
+                    if (context.action() == InputConstants.PRESS && !ReflectionFilter.Client.hasPriorityForOpenInput(context)) {
+                        openEditor();
+                    }
                 }
         );
         var slotKeys = new int[]{
@@ -136,6 +145,41 @@ public final class AbilityProgramEditorClient {
         return Minecraft.getInstance().player != null
                 && AbilitySystemClient.getLevel().getLevelCode() >= 5
                 && isSupportedCategory(AbilitySystemClient.category);
+    }
+
+    @SubscribeEvent
+    public static void tickProgramKeys(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
+        var client = Minecraft.getInstance();
+        if (client.player == null || !canUsePrecisionOperation()) {
+            keySamplingBook = null;
+            sentKeys.clear();
+            return;
+        }
+        var category = AbilitySystemClient.category;
+        var cache = STATES.get(client.player.getUUID() + "|" + category.getKey());
+        var book = cache == null ? null : cache.saved;
+        if (book != keySamplingBook) {
+            keySamplingBook = book;
+            keySamplingRequired = book != null && (book.slots().stream().map(ProgramBook.Slot::program)
+                    .filter(Objects::nonNull).anyMatch(AbilityProgramEditorClient::usesKeyFeedback)
+                    || book.packages().values().stream().map(ProgramPackage::program)
+                    .anyMatch(AbilityProgramEditorClient::usesKeyFeedback));
+        }
+        var down = new BitSet();
+        if (keySamplingRequired && client.isWindowActive() && client.gui.screen() == null && client.gui.overlay() == null) {
+            for (int key = GLFW.GLFW_KEY_SPACE; key <= ProgramKeyState.LAST_KEY; key++) {
+                if (InputConstants.isKeyDown(client.getWindow(), key)) down.set(key);
+            }
+        }
+        if (!down.equals(sentKeys) || !down.isEmpty() && ++keyRefreshTicks >= 25) {
+            sentKeys = down;
+            keyRefreshTicks = 0;
+            MisakaNetworkClient.send(new ProgramKeyState.InputPacket(down.toByteArray()));
+        }
+    }
+
+    private static boolean usesKeyFeedback(AbilityProgram program) {
+        return program.graph().nodes().stream().anyMatch(node -> node.type().equals(KEY_DOWN_NODE));
     }
 
     public static InputSystem.KeyCombination defaultOpenKey() {
@@ -243,8 +287,42 @@ public final class AbilityProgramEditorClient {
         var key = storageKey(playerId, category);
         return STATES.computeIfAbsent(key, ignored -> {
             var book = decodeBook(category, config.programBooks.get(key));
-            return new State(key, book);
+            var draftKey = draftStorageKey(playerId, category);
+            var encodedDrafts = draftKey == null ? List.<String>of()
+                    : config.programDrafts.getOrDefault(draftKey, List.of());
+            return new State(key, draftKey, category, book, encodedDrafts);
         });
+    }
+
+    private static @Nullable String draftStorageKey(UUID playerId, Identifier category) {
+        var client = Minecraft.getInstance();
+        var integrated = client.getSingleplayerServer();
+        if (integrated != null) {
+            return draftStorageKey(playerId, category, "world:" + integrated.getWorldPath(LevelResource.ROOT)
+                    .toAbsolutePath().normalize());
+        }
+        var remote = client.getCurrentServer();
+        return remote == null ? null : draftStorageKey(playerId, category, "server:" + remote.ip);
+    }
+
+    static String draftStorageKey(UUID playerId, Identifier category, String world) {
+        return storageKey(playerId, category) + "|" + UUID.nameUUIDFromBytes(world.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static @Nullable AbilityProgram decodeDraft(Identifier category, String encoded) {
+        if (encoded.isEmpty() || encoded.length() > ((ProgramBookCodec.MAX_BOOK_ENCODED_BYTES + 2) / 3) * 4) return null;
+        try {
+            var decoded = ProgramBookCodec.decode(Base64.getDecoder().decode(encoded));
+            if (decoded.valid() && decoded.book().schemaVersion() == ProgramBook.CURRENT_SCHEMA_VERSION
+                    && decoded.book().slots().size() == 1) {
+                var draft = decoded.book().slot(0).program();
+                if (draft != null && draft.schemaVersion() == AbilityProgram.CURRENT_SCHEMA_VERSION
+                        && draft.category().equals(category)) return draft;
+            }
+        } catch (IllegalArgumentException ignored) {
+            // A malformed local draft must not affect any other slot.
+        }
+        return null;
     }
 
     static String storageKey(UUID playerId, Identifier category) {
@@ -278,6 +356,23 @@ public final class AbilityProgramEditorClient {
         books.put(state.storageKey, Base64.getEncoder().encodeToString(
                 ProgramBookCodec.encode(state.saved)));
         config.programBooks = books;
+        saveConfig();
+    }
+
+    private static void persistDrafts(State state) {
+        if (state.draftKey == null) return;
+        var previous = config.programDrafts.getOrDefault(state.draftKey, List.of());
+        var encoded = state.encodeDrafts(previous, slot -> notify(
+                "message.academy.program.editor.draft_too_large", ChatFormatting.RED, slot + 1));
+        if (encoded.equals(previous)) return;
+        var drafts = new LinkedHashMap<>(config.programDrafts);
+        if (encoded.isEmpty()) drafts.remove(state.draftKey);
+        else drafts.put(state.draftKey, encoded);
+        config.programDrafts = drafts;
+        saveConfig();
+    }
+
+    private static void saveConfig() {
         AcademyCraftClient.Config.INSTANCE.setConfig(CONFIG_KEY, config);
         AcademyCraftClient.Config.INSTANCE.save();
     }
@@ -315,18 +410,15 @@ public final class AbilityProgramEditorClient {
         state.serverSynchronized = true;
         state.importPending = false;
         persist(state);
+        if (state.draftKey != null && config.programDrafts.containsKey(state.draftKey)) persistDrafts(state);
         var currentCategory = AbilitySystemClient.category;
         if (screen != null
                 && Minecraft.getInstance().gui.screen() == screen
                 && currentCategory != null
                 && currentCategory.getKey().equals(category)) {
-            screen.applyServerState(
-                    selected,
-                    state.drafts[selected] == null
-                            ? emptyProgram(player.getUUID(), category, selected)
-                            : state.drafts[selected],
-                    state.saved.revision()
-            );
+            var editable = state.editable(selected);
+            screen.applyServerState(selected, editable == null ? emptyProgram(player.getUUID(), category, selected) : editable,
+                    state.saved.revision());
         }
     }
 
@@ -498,6 +590,7 @@ public final class AbilityProgramEditorClient {
 
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        if (activeSession != null) persistDrafts(activeSession.state);
         STATES.clear();
         starterDismissed = null;
         screen = null;
@@ -586,7 +679,7 @@ public final class AbilityProgramEditorClient {
         @Override
         public AbilityProgram editableProgram(int slot) {
             slot = Math.clamp(slot, 0, SLOT_COUNT - 1);
-            var draft = state.drafts[slot];
+            var draft = state.editable(slot);
             return draft == null ? emptyProgram(slot) : draft;
         }
 
@@ -608,7 +701,7 @@ public final class AbilityProgramEditorClient {
         @Override
         public void updateLocalProgram(int slot, AbilityProgram program) {
             if (program.category().equals(category.getKey())) {
-                state.drafts[Math.clamp(slot, 0, SLOT_COUNT - 1)] = program;
+                state.edit(Math.clamp(slot, 0, SLOT_COUNT - 1), program);
             }
         }
 
@@ -619,11 +712,25 @@ public final class AbilityProgramEditorClient {
         }
 
         @Override
+        public boolean supportsPackages() { return true; }
+
+        @Override
+        public java.util.Map<String, org.academy.api.common.ability.program.ProgramPackage> packages() {
+            return state.saved.packages();
+        }
+
+        @Override
         public void saveProgram(
                 int slot,
                 @Nullable AbilityProgram program,
                 long expectedRevision
         ) {
+            saveProgram(slot, program, expectedRevision, state.saved.packages());
+        }
+
+        @Override
+        public void saveProgram(int slot, @Nullable AbilityProgram program, long expectedRevision,
+                java.util.Map<String, org.academy.api.common.ability.program.ProgramPackage> packages) {
             if (!state.extensionCompatible) {
                 AbilityProgramEditorClient.notify(
                         "message.academy.program.editor.extension_mismatch", ChatFormatting.RED);
@@ -654,13 +761,13 @@ public final class AbilityProgramEditorClient {
             }
             final byte[] encoded;
             try {
-                encoded = ProgramBookCodec.encodeProgram(program);
+                encoded = state.saved.packages().equals(packages) ? ProgramBookCodec.encodeProgram(program)
+                        : ProgramBookCodec.encodePackageEdit(program, packages);
             } catch (IllegalArgumentException exception) {
                 AbilityProgramEditorClient.notify(
                         "message.academy.program.editor.too_large", ChatFormatting.RED);
                 return;
             }
-            state.drafts[slot] = program;
             ProgramNetworkMetrics.sendToServer(new AbilityProgramManager.SavePacket(
                     category.getKey(), slot, expectedRevision, encoded));
         }
@@ -669,6 +776,7 @@ public final class AbilityProgramEditorClient {
         public void closed(ModularProgramScreen closed) {
             stopObserving();
             if (screen == closed) {
+                persistDrafts(state);
                 screen = null;
                 if (activeSession == this) activeSession = null;
             }
@@ -728,33 +836,71 @@ public final class AbilityProgramEditorClient {
         }
     }
 
-    private static final class State {
+    static final class State {
         private final Map<Integer, FailureFeedback> failures = new HashMap<>();
         private final Map<Integer, List<ProgramRunTrace.Step>> runTraces = new HashMap<>();
         private final Map<Integer, Boolean> truncatedTraces = new HashMap<>();
         private final String storageKey;
-        private final AbilityProgram[] drafts;
+        private final @Nullable String draftKey;
+        private final AbilityProgram[] drafts = new AbilityProgram[SLOT_COUNT];
         private ProgramBook saved;
         private boolean serverSynchronized;
         private boolean importPending;
         private boolean extensionCompatible = true;
 
-        private State(String storageKey, ProgramBook saved) {
+        State(String storageKey, @Nullable String draftKey, Identifier category, ProgramBook saved, List<String> encoded) {
             this.storageKey = storageKey;
-            drafts = new AbilityProgram[SLOT_COUNT];
-            install(saved);
+            this.draftKey = draftKey;
+            this.saved = saved;
+            for (var slot = 0; slot < Math.min(SLOT_COUNT, encoded.size()); slot++) {
+                var value = encoded.get(slot);
+                if (value != null) drafts[slot] = decodeDraft(category, value);
+            }
         }
 
-        private void install(ProgramBook saved) {
+        private static boolean matchesSaved(AbilityProgram draft, @Nullable AbilityProgram saved) {
+            return saved == null ? draft.graph().nodes().isEmpty() : saved.equals(draft);
+        }
+
+        void install(ProgramBook saved) {
             this.saved = saved;
             for (var slot = 0; slot < SLOT_COUNT; slot++) {
-                drafts[slot] = saved.slot(slot).program();
+                if (drafts[slot] != null && matchesSaved(drafts[slot], saved.slot(slot).program())) drafts[slot] = null;
             }
+        }
+
+        @Nullable AbilityProgram editable(int slot) {
+            return drafts[slot] == null ? saved.slot(slot).program() : drafts[slot];
+        }
+
+        void edit(int slot, AbilityProgram program) {
+            drafts[slot] = matchesSaved(program, saved.slot(slot).program()) ? null : program;
+        }
+
+        List<String> encodeDrafts(List<String> previous, java.util.function.IntConsumer onFailure) {
+            var encoded = new ArrayList<String>(SLOT_COUNT);
+            for (var slot = 0; slot < SLOT_COUNT; slot++) {
+                var draft = drafts[slot];
+                var value = "";
+                if (draft != null) {
+                    try {
+                        // Use the local book envelope, not the validated network save payload.
+                        var book = new ProgramBook(ProgramBook.CURRENT_SCHEMA_VERSION, 0, 0, List.of(new ProgramBook.Slot(draft)));
+                        value = Base64.getEncoder().encodeToString(ProgramBookCodec.encode(book));
+                    } catch (IllegalArgumentException ignored) {
+                        onFailure.accept(slot);
+                        if (slot < previous.size() && previous.get(slot) != null) value = previous.get(slot);
+                    }
+                }
+                encoded.add(value);
+            }
+            return encoded.stream().allMatch(String::isEmpty) ? List.of() : List.copyOf(encoded);
         }
     }
 
     public static final class Config extends KeyBindingConfig {
         private Map<String, String> programBooks = new LinkedHashMap<>();
+        private Map<String, List<String>> programDrafts = new LinkedHashMap<>();
 
         public Map<String, String> programBooks() {
             return Map.copyOf(programBooks);

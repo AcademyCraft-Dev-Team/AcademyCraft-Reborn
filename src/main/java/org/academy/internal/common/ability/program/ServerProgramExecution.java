@@ -31,7 +31,7 @@ public final class ServerProgramExecution {
     ) {
         boolean scheduled = false;
         try {
-            var session = new ProgramVm.Session(program);
+            var session = new ProgramVm.Session(program, invocation);
             var now = player.level().getGameTime();
             var vmResult = session.run(now, fuelPerTick, executors, frame);
             if (vmResult.status() == ProgramVmResult.Status.COMPLETED) {

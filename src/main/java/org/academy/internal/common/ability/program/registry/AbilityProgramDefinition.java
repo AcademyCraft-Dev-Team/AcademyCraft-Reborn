@@ -1,6 +1,7 @@
 package org.academy.internal.common.ability.program.registry;
 
 import org.academy.internal.common.ability.program.CommonProgramExecutors;
+import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 import org.academy.internal.common.ability.program.ProgramNodeExtensionIndex;
 import org.academy.internal.common.ability.program.migrate.ProgramGraphMigrations;
 
@@ -25,6 +26,7 @@ import java.util.Set;
 public final class AbilityProgramDefinition {
     private final Identifier category;
     private final Map<Identifier, ProgramNodeType<?>> categoryNodeTypes;
+    private final Map<Identifier, ProgramNodeType<?>> categoryAndFactorTypes;
     private final ProgramNodeLookup nodeLookup;
     private final ProgramExecutorLookup executors;
     private final ProgramEditorNodeCatalog editorCatalog;
@@ -90,15 +92,22 @@ public final class AbilityProgramDefinition {
                 throw new IllegalArgumentException("Editor catalog is missing common node " + id);
             }
         });
+        var factorTypes = new java.util.HashMap<>(this.categoryNodeTypes);
+        for (var entry : editorCatalog.entries()) {
+            if (entry.type() instanceof ProgramFactorCatalog.Adapter<?>) {
+                factorTypes.put(entry.id(), entry.type());
+            }
+        }
+        categoryAndFactorTypes = Map.copyOf(factorTypes);
         nodeLookup = ProgramNodeLookup.firstOf(
-                this.categoryNodeTypes::get,
+                categoryAndFactorTypes::get,
                 CommonProgramNodeCatalog.INSTANCE,
                 id -> {
                     var registration = ProgramNodeExtensionIndex.snapshot(category).find(id);
                     return registration == null ? null : registration.extension();
                 }
         );
-        executors = ProgramExecutorLookup.firstOf(
+        var originalExecutors = ProgramExecutorLookup.firstOf(
                 categoryExecutors,
                 CommonProgramExecutors.INSTANCE,
                 id -> {
@@ -106,6 +115,14 @@ public final class AbilityProgramDefinition {
                     return registration == null ? null : registration.executor();
                 }
         );
+        var factorExecutors = new java.util.HashMap<Identifier, ProgramNodeExecutor<?>>();
+        for (var entry : categoryAndFactorTypes.entrySet()) {
+            if (!(entry.getValue() instanceof ProgramFactorCatalog.Adapter<?> adapter)) continue;
+            var original = originalExecutors.find(adapter.source());
+            if (original == null) throw new IllegalArgumentException("Missing factor executor " + entry.getKey());
+            factorExecutors.put(entry.getKey(), adapter.wrap(original));
+        }
+        executors = ProgramExecutorLookup.firstOf(originalExecutors, Map.copyOf(factorExecutors)::get);
     }
 
     public Identifier category() {
@@ -114,6 +131,10 @@ public final class AbilityProgramDefinition {
 
     public Map<Identifier, ProgramNodeType<?>> categoryNodeTypes() {
         return categoryNodeTypes;
+    }
+
+    Map<Identifier, ProgramNodeType<?>> categoryAndFactorTypes() {
+        return categoryAndFactorTypes;
     }
 
     public ProgramNodeLookup nodeLookup() {
@@ -190,7 +211,7 @@ public final class AbilityProgramDefinition {
             AcademyProfiler.incrementCounter("program.compile.cache_bypass");
             return ProgramCompiler.compile(graph, context, nodeLookup);
         }
-        return compilationCache.compile(graph, context, categoryNodeTypes,
+        return compilationCache.compile(graph, context, categoryAndFactorTypes,
                 () -> ProgramCompiler.compile(graph, context, nodeLookup));
     }
 

@@ -2,6 +2,7 @@ package org.academy.internal.common.ability.program;
 
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.ability.program.ProgramValue;
 import org.academy.api.common.ability.program.ProgramValueType;
 import org.academy.api.common.ability.program.ProgramValueTypes;
@@ -102,6 +103,10 @@ public final class ProgramSharedVariables {
     }
 
     static SavedValue encode(ProgramValue<?> value) {
+        if (value != null && ProgramValueTypes.canConnect(value.type(), ProgramValueTypes.FACTOR)
+                && value.value() instanceof ProgramFactor factor) {
+            return new SavedValue(ProgramValueTypes.FACTOR.id().toString(), ProgramFactorStorage.encode(factor));
+        }
         if (value == null || !supported(value.type())) {
             throw new IllegalArgumentException("Unsupported shared variable type");
         }
@@ -122,12 +127,17 @@ public final class ProgramSharedVariables {
     }
 
     static ProgramValue<?> decode(SavedValue saved) {
-        if (saved == null || saved.type() == null || saved.value() == null
-                || saved.value().codePointCount(0, saved.value().length()) > MAX_VALUE_LENGTH) {
+        if (saved == null || saved.type() == null || saved.value() == null) {
             throw new IllegalArgumentException("Invalid saved shared variable");
         }
         var id = Identifier.parse(saved.type());
         var value = saved.value();
+        if (id.equals(ProgramValueTypes.FACTOR.id())) {
+            return new ProgramValue<>(ProgramValueTypes.FACTOR, ProgramFactorStorage.decode(value));
+        }
+        if (value.codePointCount(0, value.length()) > MAX_VALUE_LENGTH) {
+            throw new IllegalArgumentException("Invalid saved shared variable");
+        }
         if (id.equals(ProgramValueTypes.BOOLEAN.id())) {
             if (!value.equals("true") && !value.equals("false")) throw new IllegalArgumentException();
             return new ProgramValue<>(ProgramValueTypes.BOOLEAN, Boolean.parseBoolean(value));

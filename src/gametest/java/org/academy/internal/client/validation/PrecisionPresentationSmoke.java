@@ -159,7 +159,7 @@ public final class PrecisionPresentationSmoke {
                 "wrapped description would be truncated: " + line);
         if (scene.name().equals("legacy") || scene.name().equals("unreleased")) {
             var status = catalog.entry(ids.get(selectedId)).presentationStatus();
-            check(status.name().equals(scene.name().equals("legacy") ? "COMPATIBILITY" : "UNRELEASED"), "incorrect presentation state");
+            check(status.name().equals(scene.name().equals("legacy") ? "RETIRED" : "UNRELEASED"), "incorrect presentation state");
             check(text.contains(Component.translatable(status.titleTranslationKey()).getString())
                     && text.contains(Component.translatable(status.descriptionTranslationKey()).getString()), "missing presentation notice");
         }

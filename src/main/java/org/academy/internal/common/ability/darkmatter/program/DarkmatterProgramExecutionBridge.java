@@ -58,12 +58,13 @@ public final class DarkmatterProgramExecutionBridge {
                 program,
                 player,
                 DarkmatterProgramNodeCatalog.DARKMATTER,
-                MAX_FUEL,
+                invocation != null && invocation.blockEvent().isPresent() ? 256 : MAX_FUEL,
                 AbilityProgramDefinitions.require(
                         DarkmatterProgramNodeCatalog.DARKMATTER).executors(),
                 new ProgramExecutionFrame(
                         transaction,
-                        new ServerDarkmatterProgramRuntime(player, costMultiplier),
+                        new ServerDarkmatterProgramRuntime(player, costMultiplier,
+                                invocation == null ? null : invocation.blockEvent().orElse(null)),
                         invocation,
                         player.level()::getGameTime
                 ),

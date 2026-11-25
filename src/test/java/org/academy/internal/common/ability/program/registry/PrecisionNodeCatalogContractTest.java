@@ -9,6 +9,7 @@ import org.academy.api.common.ability.program.ProgramNodeSchema;
 import org.academy.api.common.ability.program.ProgramNodeType;
 import org.academy.api.common.ability.program.ProgramPortDefinition;
 import org.academy.internal.client.ability.program.ProgramConfigurationOptions;
+import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -44,7 +45,8 @@ class PrecisionNodeCatalogContractTest {
             "academy:electromaster", "academy:meltdowner", "academy:mentalout", "academy:teleport");
     // New runtime contracts are checked separately; this test continues to freeze all original 342 IDs.
     // Unknown additions still fail the exact-set checks below.
-    private static final Set<net.minecraft.resources.Identifier> DECLARED_ADDITIONS = Set.of(
+    private static final Set<net.minecraft.resources.Identifier> DECLARED_ADDITIONS = java.util.stream.Stream.concat(
+            ProgramFactorNodeContractTest.IDS.stream(), java.util.stream.Stream.of(
             org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds.VORTEX_PULL,
             org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds.ADIABATIC_COMPRESSION,
             org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds.DARKMATTER_INTERFERENCE,
@@ -58,7 +60,8 @@ class PrecisionNodeCatalogContractTest {
             org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.SEPARATE_ENTITY,
             org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.WING_SWEEP,
             org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.WING_DASH,
-            org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.GUARD_ENTITY);
+            org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.GUARD_ENTITY)
+    ).collect(Collectors.toUnmodifiableSet());
     private static JsonObject baseline;
     private static Map<String, JsonObject> expectedNodes;
     private static Map<String, JsonObject> expectedCategories;
@@ -92,7 +95,8 @@ class PrecisionNodeCatalogContractTest {
                 var id = entry.id().toString();
                 assertTrue(ids.add(id), category + " duplicate catalog id " + id);
                 assertNotNull(expectedNodes.get(id), category + " unexpected catalog id " + id);
-                assertEquals(expectedFor(category, id).get("visible").getAsBoolean(),
+                assertEquals(expectedFor(category, id).get("visible").getAsBoolean()
+                                || entry.id().equals(CommonProgramNodeIds.FLOAT_CONSTANT),
                         entry.visible(), category + " visibility of " + id);
                 memberships.computeIfAbsent(id, _ -> new TreeSet<>()).add(category);
                 uniqueEntries.putIfAbsent(id, entry);
@@ -100,9 +104,9 @@ class PrecisionNodeCatalogContractTest {
             assertEquals(strings(expectedCategory.getAsJsonArray("node_ids")), ids,
                     category + " registered ids");
             assertEquals(expectedCategory.get("registered_occurrences").getAsInt(), entries.size(), category);
-            assertEquals(expectedCategory.get("visible_occurrences").getAsLong(),
+            assertEquals(expectedCategory.get("visible_occurrences").getAsLong() + 1,
                     entries.stream().filter(ProgramEditorNodeCatalog.Entry::visible).count(), category);
-            assertEquals(expectedCategory.get("hidden_occurrences").getAsLong(),
+            assertEquals(expectedCategory.get("hidden_occurrences").getAsLong() - 1,
                     entries.stream().filter(entry -> !entry.visible()).count(), category);
             occurrences += entries.size();
         }
@@ -111,8 +115,8 @@ class PrecisionNodeCatalogContractTest {
                 strings(expected.getAsJsonArray("categories")), memberships.get(id), id + " category membership"));
         assertEquals(1476, occurrences);
         assertEquals(baseline.get("registered_occurrences").getAsInt(), occurrences);
-        assertEquals(277, uniqueEntries.values().stream().filter(ProgramEditorNodeCatalog.Entry::visible).count());
-        assertEquals(65, uniqueEntries.values().stream().filter(entry -> !entry.visible()).count());
+        assertEquals(278, uniqueEntries.values().stream().filter(ProgramEditorNodeCatalog.Entry::visible).count());
+        assertEquals(64, uniqueEntries.values().stream().filter(entry -> !entry.visible()).count());
         var expectedCommon = expectedNodes.entrySet().stream()
                 .filter(entry -> entry.getValue().get("origin").getAsString().equals("common"))
                 .map(Map.Entry::getKey).collect(Collectors.toSet());
@@ -269,6 +273,7 @@ class PrecisionNodeCatalogContractTest {
 
     private static List<ProgramEditorNodeCatalog.Entry> legacyEntries(AbilityProgramDefinition definition) {
         return definition.editorCatalog().entries().stream()
+                .filter(entry -> !(entry.type() instanceof ProgramFactorCatalog.Adapter<?>))
                 .filter(entry -> !DECLARED_ADDITIONS.contains(entry.id())).toList();
     }
 

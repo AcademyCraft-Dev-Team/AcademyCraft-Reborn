@@ -19,7 +19,7 @@ public record CompiledProgram(
         Map<Integer, CompiledNode> nodes,
         List<Integer> dataOrder,
         Map<InputKey, List<OutputKey>> inputs,
-        Map<FlowKey, Integer> flowTargets
+        Map<FlowKey, ProgramGraph.Endpoint> flowTargets
 ) {
     public CompiledProgram {
         nodes = Map.copyOf(nodes);
@@ -36,6 +36,11 @@ public record CompiledProgram(
     }
 
     public Integer flowTarget(int nodeId, String port) {
+        var endpoint = flowEndpoint(nodeId, port);
+        return endpoint == null ? null : endpoint.nodeId();
+    }
+
+    public ProgramGraph.Endpoint flowEndpoint(int nodeId, String port) {
         return flowTargets.get(new FlowKey(nodeId, port));
     }
 

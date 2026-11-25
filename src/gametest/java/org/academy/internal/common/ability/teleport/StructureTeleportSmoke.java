@@ -16,6 +16,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramStructureReference;
+import org.academy.api.common.ability.program.ProgramVector;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.api.common.structure.*;
 import org.academy.api.server.ability.AbilitySystemServer;
@@ -162,6 +163,17 @@ public final class StructureTeleportSmoke {
         check(center(motion()).distanceTo(precisionDestination) < .002, "precision structure destination missed");
         check(angle(motion().pose(), StructurePose.identity(Vec3.ZERO)) < 1E-4, "precision direction not applied");
         RESULTS.put("precision_runtime_direction", true);
+
+        precisionDestination = precisionDestination.add(4, 0, 0);
+        player.connection.teleport(precisionDestination.x - 6, precisionDestination.y,
+                precisionDestination.z, -90, 0);
+        var relative = runtime.teleportRelative(target, new ProgramVector(0, 0, 6), 0,
+                TeleportProgramNodeCatalog.TargetType.STRUCTURE);
+        relative.validate();
+        relative.apply();
+        check(center(motion()).distanceTo(precisionDestination) < .002, "structure missed the relative feet and forward destination");
+        check(angle(motion().pose(), StructurePose.identity(Vec3.ZERO)) < 1E-4, "relative teleport changed the existing orientation");
+        RESULTS.put("precision_relative_structure", true);
 
         var bound = handleBounds();
         var min = BlockPos.containing(bound.minX - 1, bound.minY - 1, bound.minZ - 1);

@@ -467,7 +467,7 @@ public final class PrecisionPerformanceSmoke {
                 new ProgramNodePalette.Preset(numberValue(0), Component.literal(phase.get() ? "cache-probe-B0" : "cache-probe-A0")),
                 new ProgramNodePalette.Preset(numberValue(phase.get() ? 7 : 3), Component.literal(phase.get() ? "cache-probe-B7" : "cache-probe-A3")));
         try {
-            setField("paletteLayer", ProgramPaletteCatalog.Layer.COMPATIBILITY);
+            setField("paletteLayer", ProgramPaletteCatalog.Layer.ADVANCED);
             query.getClass().getMethod("setText", String.class).invoke(query, id.toString());
             call("nodes"); call("paletteCards"); call("firstDiagnostic");
             long revision = ProgramNodePalette.registrationRevision();

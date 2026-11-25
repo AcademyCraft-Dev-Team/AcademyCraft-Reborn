@@ -29,7 +29,7 @@ public final class MentalControlRosterApi {
         var results = new ArrayList<MentaloutControlContext.ToggleResult>();
         var existing = MentaloutControlContext.get(controller);
         for (var candidate : List.copyOf(candidates)) {
-            if (existing.contains(candidate.getUUID())) {
+            if (existing != null && existing.contains(candidate.getUUID())) {
                 alreadyControlled++;
                 continue;
             }

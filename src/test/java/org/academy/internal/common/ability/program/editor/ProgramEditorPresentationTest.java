@@ -39,7 +39,7 @@ class ProgramEditorPresentationTest {
             }
         }
         assertEquals(experimental, observed);
-        var original = AbilityProgramDefinitions.mentalout().editorCatalog().entry(CommonProgramNodeIds.INTEGER_ADD);
+        var original = AbilityProgramDefinitions.mentalout().editorCatalog().entry(CommonProgramNodeIds.DEBUG_OUTPUT);
         assertNotNull(original);
         for (var extensionId : List.of("thirdparty:program/accelerator/action/structure/staticize",
                 "academy:program/thirdparty/action/structure/staticize")) {
@@ -71,7 +71,7 @@ class ProgramEditorPresentationTest {
             var entry = definition.editorCatalog().entry(type);
             assertNotNull(entry);
             assertFalse(entry.visible());
-            assertEquals(ProgramEditorNodeCatalog.PresentationStatus.COMPATIBILITY, entry.presentationStatus());
+            assertEquals(ProgramEditorNodeCatalog.PresentationStatus.RETIRED, entry.presentationStatus());
         }
         var bytes = ProgramBookCodec.encodeProgram(document.program());
         var result = ProgramBookCodec.decodeProgram(bytes);
@@ -91,7 +91,7 @@ class ProgramEditorPresentationTest {
         assertNotNull(entry);
         assertNotNull(entry.presentationStatus().titleTranslationKey());
         assertNotNull(entry.presentationStatus().descriptionTranslationKey());
-        var visible = copyWithId(entry, entry.id(), true);
+        var visible = copyWithId(entry, Identifier.parse("test:program/custom_value"), true);
         assertEquals(ProgramEditorNodeCatalog.PresentationStatus.AVAILABLE, visible.presentationStatus());
         assertNull(visible.presentationStatus().titleTranslationKey());
         assertNull(visible.presentationStatus().descriptionTranslationKey());

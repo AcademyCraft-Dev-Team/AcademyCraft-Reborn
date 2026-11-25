@@ -125,6 +125,13 @@ public final class MentalPerceptionRuntime {
         closeIndexed(BY_CONTROLLER, controllerId);
     }
 
+    public static void releaseObservers(UUID controllerId, Set<UUID> observers) {
+        for (var id : Set.copyOf(BY_CONTROLLER.getOrDefault(controllerId, Set.of()))) {
+            var lease = LEASES.get(id);
+            if (lease != null && observers.contains(lease.key.observerId)) close(id);
+        }
+    }
+
     public static void releaseObserver(UUID observerId) {
         for (var lease : List.copyOf(LEASES.values())) {
             if (lease.key.observerId.equals(observerId)) close(lease.id);

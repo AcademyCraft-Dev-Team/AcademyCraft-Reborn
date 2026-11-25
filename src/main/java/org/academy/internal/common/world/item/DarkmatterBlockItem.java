@@ -1,17 +1,17 @@
 package org.academy.internal.common.world.item;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import org.academy.api.common.ability.darkmatter.DarkmatterBlockProfile;
 import org.academy.api.common.ability.darkmatter.DarkmatterShape;
 import org.academy.api.common.ability.darkmatter.DarkmatterShapingProfile;
+import org.academy.api.server.ability.darkmatter.DarkmatterBlocks;
 import org.academy.internal.common.world.level.block.DarkmatterConfigurableBlock;
-import org.academy.internal.common.world.level.block.entity.DarkmatterBlockEntity;
 
 import javax.annotation.Nullable;
 
@@ -55,12 +55,8 @@ public final class DarkmatterBlockItem extends BlockItem implements DarkmatterSh
             BlockState state
     ) {
         var updated = super.updateCustomBlockEntityTag(pos, level, player, stack, state);
-        var blockEntity = level.getBlockEntity(pos);
-        if (blockEntity instanceof DarkmatterBlockEntity darkmatterBlockEntity) {
-            darkmatterBlockEntity.setProfile(profile(stack));
-            level.sendBlockUpdated(pos, state, state, Block.UPDATE_ALL);
-            return true;
-        }
-        return updated;
+        return level instanceof ServerLevel server
+                && DarkmatterBlocks.initialize(server, pos, player == null ? null : player.getUUID(), profile(stack), player)
+                || updated;
     }
 }

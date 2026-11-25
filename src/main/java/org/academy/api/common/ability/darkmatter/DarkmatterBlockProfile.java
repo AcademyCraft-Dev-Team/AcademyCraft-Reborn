@@ -9,7 +9,8 @@ import net.minecraft.network.codec.StreamCodec;
 /**
  * Server-validated physical parameters embedded in a shaped dark-matter block item.
  */
-public record DarkmatterBlockProfile(float hardness, float explosionResistance, boolean gravity) {
+public record DarkmatterBlockProfile(float hardness, float explosionResistance, boolean gravity,
+                                     DarkmatterBlockBehavior behavior) {
     public static final float MIN_HARDNESS = 0.0f;
     public static final float MAX_HARDNESS = 50.0f;
     public static final float MIN_EXPLOSION_RESISTANCE = 0.0f;
@@ -21,14 +22,21 @@ public record DarkmatterBlockProfile(float hardness, float explosionResistance, 
                     Codec.FLOAT.fieldOf("hardness").forGetter(DarkmatterBlockProfile::hardness),
                     Codec.FLOAT.fieldOf("explosion_resistance")
                             .forGetter(DarkmatterBlockProfile::explosionResistance),
-                    Codec.BOOL.fieldOf("gravity").forGetter(DarkmatterBlockProfile::gravity)
+                    Codec.BOOL.fieldOf("gravity").forGetter(DarkmatterBlockProfile::gravity),
+                    DarkmatterBlockBehavior.CODEC.optionalFieldOf("behavior", DarkmatterBlockBehavior.NONE)
+                            .forGetter(DarkmatterBlockProfile::behavior)
             ).apply(instance, DarkmatterBlockProfile::new));
 
     public static final StreamCodec<ByteBuf, DarkmatterBlockProfile> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.FLOAT, DarkmatterBlockProfile::hardness,
             ByteBufCodecs.FLOAT, DarkmatterBlockProfile::explosionResistance,
             ByteBufCodecs.BOOL, DarkmatterBlockProfile::gravity,
+            ByteBufCodecs.fromCodec(DarkmatterBlockBehavior.CODEC), DarkmatterBlockProfile::behavior,
             DarkmatterBlockProfile::new);
+
+    public DarkmatterBlockProfile(float hardness, float explosionResistance, boolean gravity) {
+        this(hardness, explosionResistance, gravity, DarkmatterBlockBehavior.NONE);
+    }
 
     public DarkmatterBlockProfile {
         hardness = Math.clamp(Float.isFinite(hardness) ? hardness : DEFAULT.hardness,

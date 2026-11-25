@@ -1,0 +1,168 @@
+package org.academy.api.server.ability.darkmatter;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.ability.darkmatter.DarkmatterBlockBehavior;
+import org.academy.api.common.ability.darkmatter.DarkmatterBlockProfile;
+import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.darkmatter.skills.lv4.DarkmatterCreation;
+import org.academy.internal.common.ability.program.AbilityProgramManager;
+import org.academy.internal.common.world.level.block.Blocks;
+import org.academy.internal.common.world.level.block.DarkmatterConfigurableBlock;
+import org.academy.internal.common.world.level.block.entity.DarkmatterBlockEntity;
+import org.jspecify.annotations.Nullable;
+
+import java.util.UUID;
+
+/** Shared placement and event entry points for shaped darkmatter blocks. */
+public final class DarkmatterBlocks {
+    private DarkmatterBlocks() {
+    }
+
+    public static boolean validProfile(DarkmatterBlockProfile profile) {
+        return profile.behavior().template().map(id -> BuiltInRegistries.BLOCK.getOptional(id)
+                .filter(block -> !(block instanceof DarkmatterConfigurableBlock) && !block.defaultBlockState().isAir())
+                .isPresent()).orElse(true);
+    }
+
+    public static boolean canPlace(ServerPlayer owner, BlockPos pos, DarkmatterBlockProfile profile) {
+        var level = owner.level();
+        return owner.isAlive() && !owner.isSpectator() && owner.mayBuild() && level.hasChunkAt(pos)
+                && level.getWorldBorder().isWithinBounds(pos) && !level.isOutsideBuildHeight(pos)
+                && owner.mayInteract(level, pos) && level.mayInteract(owner, pos)
+                && level.getBlockState(pos).isAir() && validProfile(profile)
+                && level.isUnobstructed(Blocks.DARKMATTER_BLOCK.get().defaultBlockState(), pos,
+                net.minecraft.world.phys.shapes.CollisionContext.empty());
+    }
+
+    /**
+     * Places one block. Callers supply their own skill eligibility and costs.
+     * @return whether placement and initialization succeeded
+     */
+    public static boolean place(ServerPlayer owner, BlockPos pos, DarkmatterBlockProfile profile) {
+        return place(owner, pos, profile, () -> true);
+    }
+
+    public static boolean place(ServerPlayer owner, BlockPos pos, DarkmatterBlockProfile profile,
+                                java.util.function.BooleanSupplier settle) {
+        if (!canPlace(owner, pos, profile)) return false;
+        var level = owner.level();
+        var state = Blocks.DARKMATTER_BLOCK.get().stateForProfile(profile);
+        if (!level.setBlock(pos, state, Block.UPDATE_CLIENTS)) return false;
+        if (!settle.getAsBoolean()) {
+            level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            return false;
+        }
+        if (initialize(level, pos, owner.getUUID(), profile, owner)) return true;
+        level.removeBlock(pos, false);
+        return false;
+    }
+
+    public static boolean initialize(ServerLevel level, BlockPos pos, @Nullable UUID owner,
+                                     DarkmatterBlockProfile profile, @Nullable Entity actor) {
+        if (!(level.getBlockEntity(pos) instanceof DarkmatterBlockEntity block) || !validProfile(profile)) return false;
+        block.initialize(profile, owner);
+        var state = block.getBlockState();
+        level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
+        if (profile.behavior().listensTo(DarkmatterBlockBehavior.Trigger.DELAY)) {
+            block.setDelayUntil(level.getGameTime() + profile.behavior().delayTicks());
+        }
+        fire(level, pos, block, DarkmatterBlockBehavior.Trigger.PLACE, actor, null);
+        if (block.powerChanged(level.hasNeighborSignal(pos)) && level.hasNeighborSignal(pos)) {
+            fire(level, pos, block, DarkmatterBlockBehavior.Trigger.REDSTONE, actor, null);
+        }
+        return true;
+    }
+
+    public static void fire(ServerLevel level, BlockPos pos, DarkmatterBlockEntity block,
+                            DarkmatterBlockBehavior.Trigger trigger, @Nullable Entity actor, @Nullable Entity hit) {
+        fire(level, pos, block.owner(), block.endpoint(), block.profile().behavior(), trigger, actor, hit);
+    }
+
+    public static void fire(ServerLevel level, BlockPos pos, @Nullable UUID owner, @Nullable UUID endpoint,
+                            DarkmatterBlockBehavior behavior,
+                            DarkmatterBlockBehavior.Trigger trigger, @Nullable Entity actor, @Nullable Entity hit) {
+        if (owner == null || !behavior.listensTo(trigger) || !level.hasChunkAt(pos)) return;
+        var caster = level.getServer().getPlayerList().getPlayer(owner);
+        if (caster == null || caster.level() != level || !caster.isAlive() || caster.isSpectator()
+                || !level.mayInteract(caster, pos) || !caster.mayInteract(level, pos)) return;
+        var snapshot = new Event(level.dimension().identifier(), pos.immutable(), behavior.range(), trigger,
+                actor == null ? null : actor.getUUID(), hit == null ? null : hit.getUUID(), endpoint);
+        behavior.packageName().ifPresent(name -> AbilityProgramManager.executeDarkmatterEvent(caster, name, snapshot));
+        if (behavior.effect() != DarkmatterBlockBehavior.Effect.NONE && caster.mayBuild()
+                && Skills.DARKMATTER_SHAPING.get().isEnabled(caster)
+                && AbilityProgramManager.admitBlockEffect(caster, level.getGameTime())) {
+            applyEffect(level, caster, pos, endpoint, behavior);
+        }
+    }
+
+    private static void applyEffect(ServerLevel level, ServerPlayer owner, BlockPos origin,
+                                    @Nullable UUID endpoint, DarkmatterBlockBehavior behavior) {
+        var effect = behavior.effect();
+        if (effect == DarkmatterBlockBehavior.Effect.REDSTONE_BLOCK) {
+            if (level.getBlockEntity(origin) instanceof DarkmatterBlockEntity block
+                    && payEffect(owner, endpoint, behavior.funding(), 1)) {
+                block.setSignalUntil(level.getGameTime() + 20);
+                if (block.updateSignal(level.getGameTime())) level.updateNeighborsAt(origin, block.getBlockState().getBlock());
+            }
+            return;
+        }
+        var position = origin.above();
+        if (!level.hasChunkAt(position) || !level.getWorldBorder().isWithinBounds(position)
+                || !level.getBlockState(position).isAir() || !level.mayInteract(owner, position)
+                || !owner.mayInteract(level, position)) return;
+        var center = Vec3.atBottomCenterOf(position);
+        switch (effect) {
+            case TNT -> {
+                if (org.academy.internal.common.world.damagesource.DestroyBlocksSetting.canDestroyBlocks(owner)
+                        && payEffect(owner, endpoint, behavior.funding(), 8)) {
+                    level.addFreshEntity(new PrimedTnt(level, center.x, center.y, center.z, owner));
+                }
+            }
+            case DRIPSTONE, ANVIL -> {
+                var state = effect == DarkmatterBlockBehavior.Effect.ANVIL
+                        ? net.minecraft.world.level.block.Blocks.ANVIL.defaultBlockState()
+                        : net.minecraft.world.level.block.Blocks.POINTED_DRIPSTONE.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.PointedDripstoneBlock.TIP_DIRECTION, net.minecraft.core.Direction.DOWN);
+                if (!payEffect(owner, endpoint, behavior.funding(), 3)) return;
+                var entity = FallingBlockEntity.fall(level, position, state);
+                entity.dropItem = false;
+                entity.setHurtsEntities(2.0f, 40);
+            }
+            case FRACTAL -> DarkmatterCreation.Server.tryProgramCreate(owner, center, 16,
+                    matter -> payEffect(owner, endpoint, behavior.funding(), matter));
+            default -> {
+            }
+        }
+    }
+
+    private static boolean payEffect(ServerPlayer caster, @Nullable UUID endpoint,
+                                     DarkmatterBlockBehavior.Funding funding, float matter) {
+        var skill = Skills.DARKMATTER_SHAPING.get();
+        var resources = AbilitySystemServer.getSystem(caster).getDarkmatterResourceManager();
+        if (funding == DarkmatterBlockBehavior.Funding.CASTER) {
+            return resources.consume(caster, matter, skill, skill.getIterationTicks(caster));
+        }
+        return DarkmatterEntanglement.settle(caster, endpoint, 0, matter, true,
+                missing -> missing.mp() == 0 || funding == DarkmatterBlockBehavior.Funding.ENDPOINT_THEN_CASTER
+                        && resources.consume(caster, (float) missing.mp(), skill, skill.getIterationTicks(caster)));
+    }
+
+    /** Immutable world reference preserved when the triggering block has already been removed. */
+    public record Event(net.minecraft.resources.Identifier dimension, BlockPos position, int range,
+                        DarkmatterBlockBehavior.Trigger trigger, @Nullable UUID actor, @Nullable UUID hit,
+                        @Nullable UUID endpoint) {
+        public boolean contains(Entity entity) {
+            return entity.level().dimension().identifier().equals(dimension)
+                    && position.closerToCenterThan(entity.position(), range + 1.0e-6);
+        }
+    }
+}

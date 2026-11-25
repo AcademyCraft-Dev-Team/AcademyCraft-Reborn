@@ -59,6 +59,8 @@ import java.util.UUID;
  * Authoritative Minecraft-server adapter for Aeromanip programs.
  */
 public final class ServerAeromanipProgramRuntime implements AeromanipProgramRuntime, ForwardingProgramTargetResolver {
+    private final org.academy.internal.common.ability.program.ProgramImpulseAccumulator impulses =
+            new org.academy.internal.common.ability.program.ProgramImpulseAccumulator();
     public static final double MAX_QUERY_RANGE = AbilityProgramSpatialRanges.forCategory(
             AeromanipProgramNodeCatalog.AEROMANIP).queryRange();
     public static final double MAX_ACTION_RANGE = AbilityProgramSpatialRanges.forCategory(
@@ -159,6 +161,26 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
                 spawnPushEffect(target);
                 return () -> restoreVelocity(target, previous);
             }
+        };
+    }
+
+    @Override
+    public ProgramActionTransaction.ProgramAction pushVelocity(Object entityReference, ProgramDirection direction,
+                                                                 double speed) {
+        if (!Double.isFinite(speed)) throw new IllegalArgumentException("Push speed must be finite");
+        return () -> {
+            var skill = Skills.PNEUMATIC_GRASP.get();
+            requireCasterReady(skill);
+            var target = requirePushTarget(entityReference, pushRange(1));
+            if (speed == 0) return ProgramActionTransaction.Undo.NONE;
+            var multiplier = requireForceMultiplier(target);
+            var cap = airflowPushSpeed(1) * multiplier;
+            var delta = vector(direction).scale(Math.clamp(speed / 20, -64, 64));
+            charge(skill, airflowPushCost(1));
+            var undo = impulses.add(player, target, delta, cap);
+            target.resetFallDistance();
+            spawnPushEffect(target);
+            return undo;
         };
     }
 

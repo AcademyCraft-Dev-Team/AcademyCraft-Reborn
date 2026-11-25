@@ -93,6 +93,7 @@ public final class ArcGenerate extends Skill {
 
     @Override
     public void initServer(MinecraftServerContext context) {
+        org.academy.api.server.ability.program.ProgramSkillCasting.register(this, Server::tryAutomatedAttack);
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 

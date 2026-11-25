@@ -44,6 +44,10 @@ final class ProgramCompilationCache {
             CommonProgramNodeCatalog.NumericConversionConfiguration.class,
             CommonProgramNodeCatalog.NumericArithmeticConfiguration.class,
             CommonProgramNodeCatalog.LoopTriggerConfiguration.class,
+            org.academy.internal.common.ability.program.ProgramTriggers.ThresholdConfiguration.class,
+            org.academy.internal.common.ability.program.ProgramFactorAbilityNodes.Transfer.class,
+            org.academy.internal.common.ability.program.ProgramFactorAlgebra.RandomConfiguration.class,
+            org.academy.internal.common.ability.program.ProgramFactorAlgebra.HealthConfiguration.class,
             CommonProgramNodeCatalog.ValueTypeConfiguration.class,
             CommonProgramNodeCatalog.CollectionBuilderConfiguration.class,
             CommonProgramNodeCatalog.EntityPositionConfiguration.class,
@@ -261,6 +265,8 @@ final class ProgramCompilationCache {
 
     static boolean immutableConfiguration(Object value, int depth) {
         if (value == null || depth > 8) return false;
+        if (value instanceof org.academy.internal.common.ability.program.ProgramPackageNodes.Signature
+                || value instanceof org.academy.internal.common.ability.program.ProgramPackageNodes.Call) return true;
         var type = value.getClass();
         if (IMMUTABLE_LEAVES.contains(type)) return true;
         try {

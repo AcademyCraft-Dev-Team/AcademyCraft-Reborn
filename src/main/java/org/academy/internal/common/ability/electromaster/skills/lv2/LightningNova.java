@@ -74,6 +74,7 @@ public class LightningNova extends Skill {
 
     @Override
     public void initServer(MinecraftServerContext context) {
+        org.academy.api.server.ability.program.ProgramSkillCasting.register(this, Server::tryActivate);
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 

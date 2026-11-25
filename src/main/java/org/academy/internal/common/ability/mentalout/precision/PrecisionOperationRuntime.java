@@ -1774,7 +1774,7 @@ public final class PrecisionOperationRuntime {
         return result;
     }
 
-    private static void releaseSubjects(ServerPlayer player, Set<UUID> subjects) {
+    public static void releaseSubjects(ServerPlayer player, Set<UUID> subjects) {
         if (subjects.isEmpty()) return;
         var slots = ACTIVE.get(player.getUUID());
         if (slots != null) {

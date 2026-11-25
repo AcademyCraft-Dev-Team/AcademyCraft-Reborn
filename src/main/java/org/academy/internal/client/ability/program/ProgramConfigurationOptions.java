@@ -14,6 +14,8 @@ import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNod
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeIds;
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds;
 import org.academy.internal.common.ability.mentalout.precision.PrecisionGraph;
+import org.academy.internal.common.ability.program.ProgramFactorNodes;
+import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeIds;
@@ -112,7 +114,61 @@ public final class ProgramConfigurationOptions {
                         .toList())
                 .orElse(List.of());
         if (!extensionOptions.isEmpty()) return extensionOptions;
-        boolean blockTransfer = entry.id().equals(MeltdownerProgramNodeIds.BLOCK_TRANSFER);
+        if (field.equals("kind") && ProgramFactorNodes.isBridge(entry.id())) {
+            return Arrays.stream(ProgramFactorNodes.BridgeKind.values())
+                    .map(kind -> option(kind.wireName(), "screen.academy.program.factor_kind." + kind.wireName()))
+                    .toList();
+        }
+        if (field.equals("kind") && ProgramFactorNodes.selectsTargetKind(entry.id())) {
+            return stringOptions("screen.academy.program.factor_kind.", "any", "entity", "block", "structure");
+        }
+        if (field.equals("kind") && switch (entry.id().getPath()) {
+            case "program/core/query/factor_look_target", "program/core/query/factor_raycast",
+                 "program/core/query/factor_nearby", "program/core/query/text_to_factor" -> true;
+            default -> false;
+        }) return stringOptions("screen.academy.program.factor_kind.", "entity", "block", "structure");
+        if (field.equals("data") && (entry.id().getPath().equals("program/core/query/factor_entity_data")
+                || entry.id().getPath().equals("program/core/collection/factor_sort_entity_data"))) {
+            return stringOptions("screen.academy.program.factor_data.", "registry_name", "hp", "max_hp", "cp",
+                    "max_cp", "sp", "max_sp", "mp", "max_mp");
+        }
+        if (field.equals("data") && entry.id().getPath().equals("program/core/query/factor_block_data")) {
+            return stringOptions("screen.academy.program.factor_data.", "registry_name", "hardness", "redstone", "energy");
+        }
+        if (field.equals("operator") && entry.id().getPath().equals("program/core/filter/factor_block_hardness")) {
+            return stringOptions("screen.academy.program.factor_data.", "greater", "equal", "less");
+        }
+        if (field.equals("operator")) {
+            var options = switch (entry.id().getPath()) {
+                case "program/core/spatial/factor_vector_operation" -> List.of("add", "subtract", "scale", "dot", "cross");
+                case "program/core/logic/factor_arithmetic" -> List.of("add", "subtract", "multiply", "divide",
+                        "modulo", "power", "root");
+                case "program/core/logic/factor_numeric_compare", "program/core/filter/factor_health",
+                     "program/core/filter/factor_max_health" -> List.of("greater", "equal", "less");
+                default -> List.<String>of();
+            };
+            if (!options.isEmpty()) return stringOptions("screen.academy.program.factor_operator.", options.toArray(String[]::new));
+        }
+        if (entry.id().getPath().equals("program/core/flow/resource_threshold") && field.equals("resource")) {
+            return stringOptions("screen.academy.program.threshold_resource.", "hp", "cp", "sp", "mp");
+        }
+        if (field.equals("mode") && entry.id().getPath().equals("program/core/action/factor_block_item_teleport")) {
+            return stringOptions("screen.academy.program.factor_transfer_mode.", "entity", "world_block", "place", "take");
+        }
+        if (field.equals("mode") && entry.id().getPath().equals("program/core/action/factor_current_recharge")) {
+            return stringOptions("screen.academy.program.factor_recharge_mode.", "redstone", "energy", "entity");
+        }
+        if (field.equals("skill") && (entry.id().getPath().equals("program/core/action/cast_skill")
+                || entry.id().getPath().equals("program/core/flow/skill_trigger"))) {
+            if (entry.id().getPath().equals("program/core/action/cast_skill")) {
+                var casts = org.academy.api.server.ability.program.ProgramSkillCasting.skills();
+                if (!casts.isEmpty()) return casts.stream().map(id -> skillOption(id.toString())).toList();
+            }
+            return java.util.stream.StreamSupport.stream(org.academy.api.common.registries.Registries.SKILLS.spliterator(), false)
+                    .map(skill -> skill.getKey().toString()).sorted().map(ProgramConfigurationOptions::skillOption).toList();
+        }
+        var sourceId = ProgramFactorCatalog.source(entry.id());
+        boolean blockTransfer = sourceId.equals(MeltdownerProgramNodeIds.BLOCK_TRANSFER);
         if (field.equals("fetch") && (blockTransfer || entry.id().equals(MeltdownerProgramNodeIds.ENTITY_TRANSFER))) {
             return List.of(option(false, "screen.academy.zero_transfer.mode.send"), option(true, "screen.academy.zero_transfer.mode.fetch"));
         }
@@ -136,7 +192,7 @@ public final class ProgramConfigurationOptions {
                     option(true, "screen.academy.program.configuration.boolean.true")
             );
         }
-        var id = entry.id();
+        var id = sourceId;
         var orientationReset = (id.equals(AcceleratorProgramNodeIds.STRUCTURE_RESET_ORIENTATION) || id.equals(AcceleratorProgramNodeIds.STRUCTURE_RESET_GROUP))
                 || (id.equals(ElectromasterProgramNodeIds.STRUCTURE_RESET_ORIENTATION) || id.equals(ElectromasterProgramNodeIds.STRUCTURE_RESET_GROUP))
                 || (id.equals(AeromanipProgramNodeIds.STRUCTURE_RESET_ORIENTATION) || id.equals(AeromanipProgramNodeIds.STRUCTURE_RESET_GROUP));
@@ -493,6 +549,10 @@ public final class ProgramConfigurationOptions {
 
     private static Option option(String value, String translationKey) {
         return new Option(new JsonPrimitive(value), Component.translatable(translationKey));
+    }
+
+    private static Option skillOption(String id) {
+        return new Option(new JsonPrimitive(id), Component.literal(id));
     }
 
     private static boolean sameValue(JsonPrimitive option, JsonElement currentValue) {

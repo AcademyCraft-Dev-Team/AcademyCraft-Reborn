@@ -125,9 +125,9 @@ public final class DarkmatterGeneration extends Skill {
                 sixWings ? 1.0f : 0.0f, proficiencyMilestone, 1.0f);
     }
 
-    static float unitsForDuration(float baseCapacity, long heldTicks, float phasePower,
-                                  float gammaPower, int proficiencyMilestone,
-                                  float gammaMagnitudeMultiplier) {
+    public static float unitsForDuration(float baseCapacity, long heldTicks, float phasePower,
+                                         float gammaPower, int proficiencyMilestone,
+                                         float gammaMagnitudeMultiplier) {
         if (!Float.isFinite(baseCapacity) || baseCapacity <= 0.0f || heldTicks <= 0) return 0.0f;
         var milestone = Math.clamp(proficiencyMilestone, 0, 3);
         var safePhase = Float.isFinite(phasePower) ? Math.max(0.0f, phasePower) : 0.0f;
@@ -157,8 +157,8 @@ public final class DarkmatterGeneration extends Skill {
         return cpPerCreatedMatter(gammaPower, proficiencyMilestone, 1.0f);
     }
 
-    static float cpPerCreatedMatter(float gammaPower, int proficiencyMilestone,
-                                    float gammaMagnitudeMultiplier) {
+    public static float cpPerCreatedMatter(float gammaPower, int proficiencyMilestone,
+                                           float gammaMagnitudeMultiplier) {
         var milestone = Math.clamp(proficiencyMilestone, 0, 3);
         var base = milestone >= 2 ? 1.8f : 2.0f;
         var gammaCoefficient = (milestone >= 3 ? 0.15f : 0.10f)

@@ -32,12 +32,13 @@ class ProgramEditorDocumentTest {
         assertEquals(
                 CommonProgramNodeCatalog.INSTANCE.types().size()
                         + PrecisionProgramNodeCatalog.INSTANCE.types().size(),
-                catalog.entries().size()
+                catalog.entries().stream().filter(entry -> !(entry.type() instanceof
+                        org.academy.internal.common.ability.program.ProgramFactorCatalog.Adapter<?>)).count()
         );
         for (var entry : catalog.entries()) {
             assertNotNull(catalog.schema(entry.id(), entry.defaultConfiguration()), entry.id().toString());
             assertFalse(entry.displayName().isBlank());
-            assertTrue(entry.type().scope().allowsCategory(catalog.category()));
+            if (entry.visible()) assertTrue(entry.type().scope().allowsCategory(catalog.category()));
         }
     }
 

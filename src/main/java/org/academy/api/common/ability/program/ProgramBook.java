@@ -5,6 +5,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Immutable, revisioned collection of program slots owned by one programmable skill.
@@ -13,7 +14,8 @@ public record ProgramBook(
         int schemaVersion,
         long revision,
         int selectedSlot,
-        List<Slot> slots
+        List<Slot> slots,
+        Map<String, ProgramPackage> packages
 ) {
     public static final int CURRENT_SCHEMA_VERSION = 1;
 
@@ -21,11 +23,20 @@ public record ProgramBook(
         if (schemaVersion <= 0) throw new IllegalArgumentException("Invalid program book schema");
         if (revision < 0) throw new IllegalArgumentException("Program book revision cannot be negative");
         slots = List.copyOf(slots);
+        packages = Map.copyOf(packages);
+        if (packages.size() > ProgramPackage.MAX_PACKAGES
+                || packages.entrySet().stream().anyMatch(entry -> !entry.getKey().equals(entry.getValue().name()))) {
+            throw new IllegalArgumentException("Invalid program package library");
+        }
         if (slots.isEmpty()) {
             if (selectedSlot != 0) throw new IllegalArgumentException("Empty program book selects slot zero");
         } else if (selectedSlot < 0 || selectedSlot >= slots.size()) {
             throw new IllegalArgumentException("Selected program slot is out of range");
         }
+    }
+
+    public ProgramBook(int schemaVersion, long revision, int selectedSlot, List<Slot> slots) {
+        this(schemaVersion, revision, selectedSlot, slots, Map.of());
     }
 
     public static ProgramBook empty(int slotCount) {
@@ -47,14 +58,19 @@ public record ProgramBook(
         if (index < 0 || index >= slots.size()) throw new IndexOutOfBoundsException(index);
         var changed = new ArrayList<>(slots);
         changed.set(index, new Slot(program));
-        return new ProgramBook(schemaVersion, revision + 1, selectedSlot, changed);
+        return new ProgramBook(schemaVersion, revision + 1, selectedSlot, changed, packages);
+    }
+
+    public ProgramBook withPackages(Map<String, ProgramPackage> library) {
+        if (packages.equals(library)) return this;
+        return new ProgramBook(schemaVersion, revision + 1, selectedSlot, slots, library);
     }
 
     public ProgramBook select(int index) {
         if (index < 0 || index >= slots.size()) throw new IndexOutOfBoundsException(index);
         return index == selectedSlot
                 ? this
-                : new ProgramBook(schemaVersion, revision, index, slots);
+                : new ProgramBook(schemaVersion, revision, index, slots, packages);
     }
 
     /**
@@ -71,7 +87,8 @@ public record ProgramBook(
                 schemaVersion,
                 revision,
                 Math.clamp(selectedSlot, 0, slotCount - 1),
-                resized
+                resized,
+                packages
         );
     }
 

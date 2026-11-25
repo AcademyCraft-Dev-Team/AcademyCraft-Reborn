@@ -94,7 +94,7 @@ public final class ProgramCompiler {
         var diagnostics = new ArrayList<ProgramDiagnostic>();
 
         var inputs = new HashMap<CompiledProgram.InputKey, List<CompiledProgram.OutputKey>>();
-        var flowTargets = new HashMap<CompiledProgram.FlowKey, Integer>();
+        var flowTargets = new HashMap<CompiledProgram.FlowKey, ProgramGraph.Endpoint>();
         var dataOutgoing = new HashMap<Integer, List<Integer>>();
         var dataIndegree = new HashMap<Integer, Integer>();
         nodes.keySet().forEach(id -> dataIndegree.put(id, 0));
@@ -103,7 +103,7 @@ public final class ProgramCompiler {
             var output = from.schema().output(edge.from().port()).orElseThrow();
             if (output.type().equals(ProgramValueTypes.FLOW)) {
                 var key = new CompiledProgram.FlowKey(edge.from().nodeId(), edge.from().port());
-                if (flowTargets.putIfAbsent(key, edge.to().nodeId()) != null) {
+                if (flowTargets.putIfAbsent(key, edge.to()) != null) {
                     diagnostics.add(new ProgramDiagnostic(
                             ProgramDiagnosticCode.AMBIGUOUS_FLOW,
                             edge.from().nodeId(),
@@ -123,7 +123,8 @@ public final class ProgramCompiler {
         if (!diagnostics.isEmpty()) return new ProgramCompileResult(null, diagnostics);
 
         if (entryNodeId < 0) {
-            var incoming = new HashSet<>(flowTargets.values());
+            var incoming = flowTargets.values().stream().map(ProgramGraph.Endpoint::nodeId)
+                    .collect(java.util.stream.Collectors.toSet());
             var roots = nodes.values().stream()
                     .filter(node -> node.role().requiresFlow())
                     .filter(node -> !incoming.contains(node.id()))

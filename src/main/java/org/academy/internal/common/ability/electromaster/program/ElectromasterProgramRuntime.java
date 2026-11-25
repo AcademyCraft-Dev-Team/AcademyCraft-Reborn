@@ -152,4 +152,8 @@ public interface ElectromasterProgramRuntime extends ProgramTargetResolver,
             return result(ProgramStructureOperationResult.unavailable(detail));
         }
     }
+    default ProgramActionTransaction.ProgramAction rechargeBlocks(java.util.List<ProgramBlockPosition> blocks,
+                                                                  boolean redstone, int parameter) {
+        throw new UnsupportedOperationException("Batch recharge is unavailable");
+    }
 }

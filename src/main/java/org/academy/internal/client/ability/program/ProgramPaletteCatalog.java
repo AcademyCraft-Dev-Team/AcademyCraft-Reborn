@@ -3,6 +3,8 @@ package org.academy.internal.client.ability.program;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.ProgramNodeExtension;
 import org.academy.api.common.ability.program.ProgramNodeRole;
+import org.academy.AcademyCraft;
+import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog.Entry;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog.Group;
@@ -29,16 +31,19 @@ public final class ProgramPaletteCatalog {
     private static final List<String> STRUCTURE_CATEGORIES =
             List.of("accelerator", "electromaster", "aeromanip");
     private static final List<Identifier> TARGETS = List.of(
-            CommonProgramNodeIds.CASTER, CommonProgramNodeIds.LOOK_TARGET,
-            CommonProgramNodeIds.LOOK_STRUCTURE, CommonProgramNodeIds.NEAREST_STRUCTURE,
-            CommonProgramNodeIds.ENTITIES_AROUND, CommonProgramNodeIds.STRUCTURES_AROUND);
+            ProgramFactorCatalog.variant(CommonProgramNodeIds.CASTER), core("query/factor_look_target"),
+            core("query/factor_raycast"), core("query/factor_nearby"), CommonProgramNodeIds.VECTOR_CONSTRUCT);
     private static final List<Identifier> VALUES = List.of(
-            CommonProgramNodeIds.SCALAR_CONSTANT, CommonProgramNodeIds.DIRECTION_CONSTANT,
-            CommonProgramNodeIds.WORLD_POSITION_CONSTANT, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT,
-            CommonProgramNodeIds.VECTOR_CONSTRUCT, CommonProgramNodeIds.TEXT_CONSTANT);
+            CommonProgramNodeIds.FLOAT_CONSTANT, core("value/random_factor_number"),
+            CommonProgramNodeIds.TEXT_CONSTANT, core("value/pi"), core("value/e"));
     private static final List<Identifier> FLOW = List.of(
-            CommonProgramNodeIds.BRANCH, CommonProgramNodeIds.WAIT, CommonProgramNodeIds.STOP);
-    private static final List<Identifier> COLLECTIONS = commonCollections();
+            core("flow/end_run"), core("collection/factor_foreach"),
+            CommonProgramNodeIds.BRANCH, ProgramFactorCatalog.variant(CommonProgramNodeIds.WAIT));
+    private static final List<Identifier> COLLECTIONS = List.of(
+            core("collection/factor_empty"), core("collection/factor_single"), core("collection/factor_union"),
+            core("collection/factor_intersection"), core("collection/factor_difference"),
+            core("collection/factor_at"));
+    private static final Set<Identifier> COMMON_ACTIONS = Set.of(core("action/cast_skill"), core("action/chat_text"));
     private static final List<String> MOVE = List.of("move_group", "move");
     private static final List<String> POSE = List.of(
             "rotate_group", "reset_group", "spin_group", "rotate", "reset_orientation", "spin");
@@ -48,8 +53,7 @@ public final class ProgramPaletteCatalog {
 
     public enum Layer {
         COMMON,
-        ADVANCED,
-        COMPATIBILITY;
+        ADVANCED;
 
         public String translationKey() {
             return "screen.academy.program.palette.layer." + name().toLowerCase(Locale.ROOT);
@@ -107,9 +111,7 @@ public final class ProgramPaletteCatalog {
         var eligible = entries.stream()
                 .filter(entry -> capabilities.containsAll(entry.type().scope().requiredCapabilities()))
                 .filter(entry -> !hasEntry || entry.type().role() != ProgramNodeRole.ENTRY)
-                .filter(entry -> layer == Layer.COMPATIBILITY
-                        ? entry.presentationStatus() != PresentationStatus.AVAILABLE
-                        : entry.visible() && entry.presentationStatus() == PresentationStatus.AVAILABLE)
+                .filter(entry -> entry.visible() && entry.presentationStatus() == PresentationStatus.AVAILABLE)
                 .toList();
         if (layer != Layer.COMMON) {
             if (layer == Layer.ADVANCED && !search.isEmpty()) {
@@ -128,17 +130,16 @@ public final class ProgramPaletteCatalog {
         var result = new ArrayList<Card>();
         var covered = Collections.newSetFromMap(new IdentityHashMap<Entry, Boolean>());
         for (var family : families) {
-            var familyMatches = matchesFamily(family, search, translate);
-            var members = familyMatches ? family.members() : family.members().stream()
-                    .filter(entry -> matches(entry, search, entrySearchText)).toList();
-            if (members.isEmpty()) continue;
-            result.add(new Card(family.id(), family.titleTranslationKey(), family.descriptionTranslationKey(),
-                    family.group(), members, true));
-            covered.addAll(members);
+            if (!matchesFamily(family, search, translate)) continue;
+            result.add(family);
+            covered.addAll(family.members());
         }
         // Searching the default layer also finds advanced and undeclared extension nodes.
         result.addAll(singletonCards(eligible.stream().filter(entry -> !covered.contains(entry)).toList(),
                 search, entrySearchText));
+        var positions = new IdentityHashMap<Entry, Integer>();
+        for (var index = 0; index < eligible.size(); index++) positions.put(eligible.get(index), index);
+        result.sort(Comparator.comparingInt(card -> card.members().stream().mapToInt(positions::get).min().orElseThrow()));
         return List.copyOf(result);
     }
 
@@ -171,33 +172,26 @@ public final class ProgramPaletteCatalog {
 
     private static List<Card> commonFamilies(List<Entry> entries) {
         var result = new ArrayList<Card>();
+        addFamily(result, entries, "targets", Group.TARGET, entry -> TARGETS.contains(entry.id()));
+        addFamily(result, entries, "collections", Group.COLLECTION, entry -> COLLECTIONS.contains(entry.id()));
         addFamily(result, entries, "triggers", Group.FLOW,
                 entry -> builtIn(entry) && (entry.id().getPath().endsWith("/entry/on_cast")
                         || List.of(CommonProgramNodeIds.TRIGGER_LOOP, CommonProgramNodeIds.TRIGGER_HURT,
                         CommonProgramNodeIds.TRIGGER_CHAT).contains(entry.id())));
+        addFamily(result, entries, "flow", Group.FLOW, entry -> FLOW.contains(entry.id()));
         addFamily(result, entries, "actions", Group.ACTION,
                 entry -> builtIn(entry) && entry.group() == Group.ACTION
                         && entry.type().role() == ProgramNodeRole.ACTION
-                        && !entry.id().getPath().startsWith("program/core/")
+                        && (COMMON_ACTIONS.contains(entry.id()) || !entry.id().getPath().startsWith("program/core/"))
                         && !isStructureAction(entry));
-        addOrderedFamily(result, entries, "targets", Group.TARGET, TARGETS);
-        addOrderedFamily(result, entries, "collections", Group.COLLECTION, COLLECTIONS);
-        addOrderedFamily(result, entries, "values", Group.VALUE, VALUES);
-        addOrderedFamily(result, entries, "flow", Group.FLOW, FLOW);
-        addOrderedFamily(result, entries, "debug", Group.ACTION, List.of(CommonProgramNodeIds.DEBUG_OUTPUT));
+        addFamily(result, entries, "debug", Group.ACTION, entry -> entry.id().equals(CommonProgramNodeIds.DEBUG_OUTPUT));
         addStructureFamily(result, entries, "structure_extract", List.of("extract"));
         addStructureFamily(result, entries, "structure_move", MOVE);
         addStructureFamily(result, entries, "structure_pose", POSE);
         addStructureFamily(result, entries, "structure_launch", List.of("launch"));
         addStructureFamily(result, entries, "structure_release", List.of("release"));
+        addFamily(result, entries, "values", Group.VALUE, entry -> VALUES.contains(entry.id()));
         return List.copyOf(result);
-    }
-
-    private static void addOrderedFamily(List<Card> result, List<Entry> entries, String id,
-                                         Group group, List<Identifier> orderedIds) {
-        var members = entries.stream().filter(entry -> orderedIds.contains(entry.id()))
-                .sorted(Comparator.comparingInt(entry -> orderedIds.indexOf(entry.id()))).toList();
-        addFamily(result, id, group, members);
     }
 
     private static void addStructureFamily(List<Card> result, List<Entry> entries, String id,
@@ -235,15 +229,7 @@ public final class ProgramPaletteCatalog {
         return path.substring(path.lastIndexOf('/') + 1);
     }
 
-    private static List<Identifier> commonCollections() {
-        var result = new ArrayList<Identifier>();
-        for (var domain : List.of("entity", "structure")) {
-            for (var operation : List.of("empty", "singleton", "foreach", "size", "get")) {
-                result.add(CommonProgramNodeIds.collection(domain, operation));
-            }
-        }
-        result.add(CommonProgramNodeIds.NEAREST_ENTITY_TO_POSITION);
-        result.add(CommonProgramNodeIds.NEAREST_STRUCTURE_TO_POSITION);
-        return List.copyOf(result);
+    private static Identifier core(String path) {
+        return AcademyCraft.academy("program/core/" + path);
     }
 }

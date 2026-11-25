@@ -4,6 +4,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ProgramNodeType;
 import org.academy.api.common.registries.Registries;
+import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 
 import java.util.Comparator;
 import java.util.HashMap;
@@ -18,8 +19,9 @@ public final class AbilityProgramNodeTypes {
     static {
         var builtIns = new HashMap<>(CommonProgramNodeCatalog.INSTANCE.types());
         AbilityProgramDefinitions.all().forEach(definition -> {
-            definition.categoryNodeTypes().forEach((id, type) -> {
-                if (builtIns.putIfAbsent(id, type) != null) {
+            definition.categoryAndFactorTypes().forEach((id, type) -> {
+                var previous = builtIns.putIfAbsent(id, type);
+                if (previous != null && !(type instanceof ProgramFactorCatalog.Adapter<?> && previous.equals(type))) {
                     throw new IllegalStateException("Duplicate built-in program node " + id);
                 }
             });

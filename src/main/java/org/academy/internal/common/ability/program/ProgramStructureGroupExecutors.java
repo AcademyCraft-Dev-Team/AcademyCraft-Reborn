@@ -40,9 +40,15 @@ public final class ProgramStructureGroupExecutors {
     }
     private static ProgramNodeStep run(ProgramVmContext context, ProgramStructureGroupRuntime runtime,
                                        ProgramInputView inputs, Function<List<ProgramStructureReference>, Operation> start) {
+        return run(context, runtime, () -> targets(context, inputs), start);
+    }
+
+    static ProgramNodeStep run(ProgramVmContext context, ProgramStructureGroupRuntime runtime,
+                               java.util.function.Supplier<List<ProgramStructureReference>> selectTargets,
+                               Function<List<ProgramStructureReference>, Operation> start) {
         var key = "structure_group:" + context.nodeId();
         var previous = context.executorState(key).map(Pending.class::cast).orElse(null);
-        var targets = previous == null ? targets(context, inputs) : previous.targets();
+        var targets = previous == null ? selectTargets.get() : previous.targets();
         var receipt = previous == null ? null : previous.receipt();
         Operation operation;
         try { operation = Objects.requireNonNull(receipt == null ? start.apply(targets) : runtime.structureGroupStatus(receipt)); }

@@ -9,10 +9,17 @@ import org.academy.internal.common.attachment.AttachmentTypes;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.WeakHashMap;
+import net.minecraft.server.level.ServerLevel;
 
 public final class VectorProjectileRedirects {
     private static final String ORIGINAL_OWNER_PICKUP_TAG =
             "academy_vector_original_owner_pickup";
+    private static final int HISTORY_LIMIT = 2_048;
+    private static final long HISTORY_TICKS = 100;
+    private static final WeakHashMap<ServerLevel, LinkedHashMap<UUID, Reflection>> RECENT = new WeakHashMap<>();
 
     private VectorProjectileRedirects() {
     }
@@ -58,7 +65,26 @@ public final class VectorProjectileRedirects {
         );
         projectile.getPersistentData().putBoolean(ORIGINAL_OWNER_PICKUP_TAG, true);
         projectile.setData(AttachmentTypes.VECTOR_REFLECTED_PROJECTILE.get(), true);
+        if (kind == VectorRedirectKind.REFLECTION && projectile.level() instanceof ServerLevel level) {
+            var history = RECENT.computeIfAbsent(level, ignored -> new LinkedHashMap<>());
+            history.remove(projectile.getUUID());
+            history.put(projectile.getUUID(), new Reflection(redirector.getUUID(), level.getGameTime()));
+            while (history.size() > HISTORY_LIMIT) history.pollFirstEntry();
+        }
         return data;
+    }
+
+    public static List<UUID> recentBy(ServerPlayer player) {
+        var level = player.level();
+        var history = RECENT.get(level);
+        if (history == null) return List.of();
+        var cutoff = level.getGameTime() - HISTORY_TICKS;
+        history.values().removeIf(reflection -> reflection.tick() < cutoff);
+        return history.entrySet().stream().filter(entry -> entry.getValue().actor().equals(player.getUUID()))
+                .map(java.util.Map.Entry::getKey).toList();
+    }
+
+    private record Reflection(UUID actor, long tick) {
     }
 
     /**

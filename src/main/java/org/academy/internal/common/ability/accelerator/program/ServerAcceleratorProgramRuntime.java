@@ -61,6 +61,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.*;
 
 public final class ServerAcceleratorProgramRuntime implements AcceleratorProgramRuntime, ForwardingProgramTargetResolver {
+    private final org.academy.internal.common.ability.program.ProgramImpulseAccumulator impulses =
+            new org.academy.internal.common.ability.program.ProgramImpulseAccumulator();
     public static final double MAX_QUERY_RANGE = AbilityProgramSpatialRanges.forCategory(
             AcceleratorProgramNodeCatalog.ACCELERATOR).queryRange();
     public static final double MAX_ACTION_RANGE = AbilityProgramSpatialRanges.forCategory(
@@ -209,8 +211,12 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
 
     @Override
     public List<?> incomingProjectiles() {
+        return incomingProjectiles(player);
+    }
+
+    public static List<Projectile> incomingProjectiles(ServerPlayer player) {
         var center = player.getBoundingBox().getCenter();
-        return level().getEntitiesOfClass(
+        return player.level().getEntitiesOfClass(
                         Projectile.class,
                         player.getBoundingBox().inflate(PROJECTILE_QUERY_RANGE),
                         projectile -> projectile.isAlive()
@@ -258,6 +264,22 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                     if (sameUsableLevel(target)) setVelocity(target, previous);
                 };
             }
+        };
+    }
+
+    public ProgramActionTransaction.ProgramAction pushVelocity(Object reference, ProgramDirection direction, double speed) {
+        return () -> {
+            requireCasterReady(Skills.VECTOR_ACCEL.get());
+            var target = requireMovableEntity(reference);
+            requireEntityInRange(target, MAX_ACTION_RANGE);
+            requireFriendlyMovement(target);
+            if (speed == 0) return ProgramActionTransaction.Undo.NONE;
+            if (!EntityMotionGuard.canApplyMotionFrom(player, target)) {
+                throw new IllegalArgumentException("Target rejected vector movement");
+            }
+            charge(Skills.VECTOR_ACCEL.get(), vectorCost(AcceleratorProgramStrength.STANDARD));
+            return impulses.add(player, target, vector(direction).scale(Math.clamp(speed / 20, -64, 64)),
+                    vectorImpulse(AcceleratorProgramStrength.MAXIMUM));
         };
     }
 

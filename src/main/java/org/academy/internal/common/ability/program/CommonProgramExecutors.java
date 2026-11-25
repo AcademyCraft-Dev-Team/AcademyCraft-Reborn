@@ -92,6 +92,11 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         }
         registerRandomCollectionValues(result);
         registerAdvancedValues(result);
+        ProgramFactorNodes.registerExecutors(result);
+        ProgramPackageNodes.registerExecutors(result);
+        ProgramFactorAbilityNodes.registerExecutors(result);
+        ProgramFactorSpatialNodes.registerExecutors(result);
+        ProgramFactorAlgebra.registerExecutors(result);
         executors = Map.copyOf(result);
     }
 
@@ -1506,6 +1511,33 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         var overlay = new SharedOverlay(category);
         context.setExecutorState("shared_variables", overlay);
         return overlay;
+    }
+
+    static Optional<ProgramValue<?>> readSharedFactor(ProgramVmContext context, String name) {
+        var player = serverPlayer(context);
+        var category = ProgramSharedVariables.category(player);
+        var overlay = sharedOverlay(context, category);
+        return overlay.read(name).orElseGet(() -> overlay.hidden(name) ? Optional.empty()
+                : ProgramSharedVariables.read(player, category, name));
+    }
+
+    static void changeSharedFactor(ProgramVmContext context, String name, @Nullable ProgramValue<?> value) {
+        var player = serverPlayer(context);
+        var category = ProgramSharedVariables.category(player);
+        if (value != null) ProgramSharedVariables.validateValue(value);
+        var frame = context.attachment(ProgramExecutionFrame.class).orElseThrow();
+        frame.stage(context, () -> {
+            var before = ProgramSharedVariables.snapshot(player, category).get(name);
+            if (value == null) ProgramSharedVariables.remove(player, category, name);
+            else ProgramSharedVariables.write(player, category, name, value);
+            return () -> {
+                if (before == null) ProgramSharedVariables.remove(player, category, name);
+                else ProgramSharedVariables.restore(player, category, name, before);
+            };
+        });
+        var overlay = sharedOverlay(context, category);
+        if (value == null) overlay.remove(name);
+        else overlay.put(name, value);
     }
 
     private static int optionalInteger(ProgramInputView inputs, String port, int fallback) {

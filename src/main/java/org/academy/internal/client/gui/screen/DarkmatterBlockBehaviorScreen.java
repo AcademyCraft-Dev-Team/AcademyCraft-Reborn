@@ -1,0 +1,224 @@
+package org.academy.internal.client.gui.screen;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import org.academy.api.client.gui.drawable.ColorDrawable;
+import org.academy.api.client.gui.layout.Gravity;
+import org.academy.api.client.gui.layout.Orientation;
+import org.academy.api.client.gui.layout.SizeMode;
+import org.academy.api.client.gui.screen.UiScreen;
+import org.academy.api.client.gui.widget.BlendQuadWidget;
+import org.academy.api.client.gui.widget.FrameLayoutWidget;
+import org.academy.api.client.gui.widget.ScrollBarWidget;
+import org.academy.api.client.gui.widget.ScrollPanelWidget;
+import org.academy.api.client.gui.widget.TextInputWidget;
+import org.academy.api.client.gui.widget.TextWidget;
+import org.academy.api.client.gui.widget.ToggleButtonWidget;
+import org.academy.api.client.gui.widget.WidgetContainer;
+import org.academy.api.common.ability.darkmatter.DarkmatterBlockBehavior;
+import org.academy.internal.common.world.level.block.DarkmatterConfigurableBlock;
+
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Arrays;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+final class DarkmatterBlockBehaviorScreen extends UiScreen {
+    private static final String KEY = "screen.academy.darkmatter_shaping.block_behavior.";
+    private static final int WIDTH = 258;
+    private static final int HEIGHT = 276;
+    private final DarkmatterShapingScreen parent;
+    private final DarkmatterBlockBehavior current;
+    private final Consumer<DarkmatterBlockBehavior> apply;
+    private TextInputWidget template;
+    private TextInputWidget packageName;
+    private TextInputWidget range;
+    private TextInputWidget delay;
+    private TextInputWidget passage;
+    private TextInputWidget visibility;
+    private TextWidget status;
+    private int triggers;
+    private DarkmatterBlockBehavior.Effect effect;
+    private DarkmatterBlockBehavior.Funding funding;
+    private boolean passageDeny;
+    private boolean visibilityDeny;
+
+    DarkmatterBlockBehaviorScreen(DarkmatterShapingScreen parent, DarkmatterBlockBehavior current,
+                                  Consumer<DarkmatterBlockBehavior> apply) {
+        super(Component.translatable(KEY + "title"));
+        this.parent = parent;
+        this.current = current;
+        this.apply = apply;
+        triggers = current.triggers();
+        effect = current.effect();
+        funding = current.funding();
+        passageDeny = current.passage().denyList();
+        visibilityDeny = current.visibility().denyList();
+    }
+
+    @Override
+    protected void onInit() {
+        var visibleHeight = Math.min(HEIGHT, Math.max(80, height - 20));
+        var frame = new FrameLayoutWidget();
+        frame.setLayoutParams(new FrameLayoutWidget.LayoutParams().size(WIDTH + 6, visibleHeight).gravity(Gravity.CENTER));
+        var background = new BlendQuadWidget();
+        background.setAlpha(.58f);
+        background.setLayoutParams(new FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT));
+        frame.addChild("background", background);
+        getRoot().addChild("behavior", frame);
+        var scroll = new ScrollPanelWidget();
+        scroll.setScrollSpeed(17.0f);
+        scroll.setLayoutParams(new FrameLayoutWidget.LayoutParams().size(WIDTH, visibleHeight));
+        frame.addChild("scroll", scroll);
+        if (visibleHeight < HEIGHT) {
+            var scrollbar = new ScrollBarWidget(scroll, Orientation.VERTICAL);
+            scrollbar.setShowBackground(true);
+            scrollbar.setTrackColor(0x28000000);
+            scrollbar.setThumbColor(0xB0FFFFFF);
+            scrollbar.setLayoutParams(at(WIDTH, 0, 4, visibleHeight));
+            frame.addChild("scrollbar", scrollbar);
+        }
+        var panel = new FrameLayoutWidget();
+        panel.setLayoutParams(new FrameLayoutWidget.LayoutParams().size(WIDTH, HEIGHT));
+        scroll.setContent(panel);
+        label(panel, "title", 12, 9, 160);
+        label(panel, "template", 12, 31, 106);
+        template = field(panel, "template_input", current.template().map(Identifier::toString).orElse(""), 112, 28, 134, 96);
+        label(panel, "package", 12, 52, 106);
+        packageName = field(panel, "package_input", current.packageName().orElse(""), 112, 49, 134, 64);
+        label(panel, "range", 12, 75, 80);
+        range = field(panel, "range_input", Integer.toString(current.range()), 93, 71, 34, 2);
+        label(panel, "delay", 138, 75, 68);
+        delay = field(panel, "delay_input", Integer.toString(current.delayTicks()), 213, 71, 33, 4);
+        for (var trigger : DarkmatterBlockBehavior.Trigger.values()) {
+            var key = trigger.name().toLowerCase(Locale.ROOT);
+            var x = trigger.ordinal() % 2 == 0 ? 12 : 138;
+            var y = 94 + 15 * (trigger.ordinal() / 2);
+            label(panel, trigger == DarkmatterBlockBehavior.Trigger.DELAY ? "trigger_delay" : key, x, y, 76);
+            var toggle = new ToggleButtonWidget();
+            toggle.updateChecked((triggers & trigger.mask()) != 0);
+            toggle.updateTrackColors(0x50FFFFFF, 0xFF7680DE);
+            toggle.setLayoutParams(at(x + 79, y - 1, 27, 10));
+            toggle.updateOnCheckedChangeListener((_, checked) ->
+                    triggers = checked ? triggers | trigger.mask() : triggers & ~trigger.mask());
+            panel.addChild(key + "_toggle", toggle);
+        }
+        status = new TextWidget("");
+        status.setTextSize(6.5f);
+        status.setLayoutParams(at(12, 253, 146, 16));
+        panel.addChild("status", status);
+        label(panel, "effect", 12, 165, 104);
+        var effectLabel = new TextWidget(effectName());
+        effectLabel.setTextSize(7f);
+        effectLabel.setLayoutParams(at(116, 165, 126, 10));
+        var effectButton = DarkmatterShapingScreen.textButton("", 134, 18);
+        effectButton.setLayoutParams(at(112, 159, 134, 18));
+        effectButton.setOnClickListener(_ -> {
+            var values = DarkmatterBlockBehavior.Effect.values();
+            effect = values[(effect.ordinal() + 1) % values.length];
+            effectLabel.setText(effectName());
+        });
+        panel.addChild("effect_button", effectButton);
+        panel.addChild("effect_label", effectLabel);
+        passage = rule(panel, "passage", current.passage(), 183, value -> passageDeny = value);
+        visibility = rule(panel, "visibility", current.visibility(), 204, value -> visibilityDeny = value);
+        label(panel, "funding", 12, 229, 104);
+        var fundingLabel = new TextWidget(fundingName());
+        fundingLabel.setTextSize(7f);
+        fundingLabel.setLayoutParams(at(116, 229, 126, 10));
+        var fundingButton = DarkmatterShapingScreen.textButton("", 134, 18);
+        fundingButton.setLayoutParams(at(112, 223, 134, 18));
+        fundingButton.setOnClickListener(_ -> {
+            var values = DarkmatterBlockBehavior.Funding.values();
+            funding = values[(funding.ordinal() + 1) % values.length];
+            fundingLabel.setText(fundingName());
+        });
+        panel.addChild("funding_button", fundingButton);
+        panel.addChild("funding_label", fundingLabel);
+        var button = DarkmatterShapingScreen.textButton(Component.translatable("gui.done").getString(), 80, 18);
+        button.setLayoutParams(at(166, 249, 80, 18));
+        button.setOnClickListener(_ -> save());
+        panel.addChild("done", button);
+    }
+
+    @Override
+    public void onClose() {
+        Minecraft.getInstance().gui.setScreen(parent);
+    }
+
+    private void save() {
+        try {
+            var rawTemplate = template.getText().strip();
+            var templateId = rawTemplate.isEmpty() ? null : Identifier.tryParse(rawTemplate);
+            if (!rawTemplate.isEmpty() && (templateId == null || BuiltInRegistries.BLOCK.getOptional(templateId)
+                    .filter(block -> !(block instanceof DarkmatterConfigurableBlock) && !block.defaultBlockState().isAir()).isEmpty())) {
+                status.setText(Component.translatable(KEY + "invalid_template").getString());
+                return;
+            }
+            var name = packageName.getText().strip();
+            apply.accept(new DarkmatterBlockBehavior(Optional.ofNullable(templateId),
+                    Integer.parseInt(range.getText().strip()), name.isEmpty() ? Optional.empty() : Optional.of(name),
+                    triggers, Integer.parseInt(delay.getText().strip()), effect,
+                    parseRule(passage.getText(), passageDeny), parseRule(visibility.getText(), visibilityDeny), funding));
+            onClose();
+        } catch (IllegalArgumentException invalid) {
+            status.setText(Component.translatable(KEY + "invalid_settings").getString());
+        }
+    }
+
+    private String effectName() {
+        return Component.translatable(KEY + "effect." + effect.id()).getString();
+    }
+
+    private String fundingName() {
+        return Component.translatable(KEY + "funding." + funding.id()).getString();
+    }
+
+    private static DarkmatterBlockBehavior.AccessRule parseRule(String text, boolean deny) {
+        var ids = Arrays.stream(text.split(",")).map(String::strip).filter(value -> !value.isEmpty())
+                .map(UUID::fromString).toList();
+        return new DarkmatterBlockBehavior.AccessRule(deny, ids);
+    }
+
+    private static TextInputWidget rule(FrameLayoutWidget panel, String key, DarkmatterBlockBehavior.AccessRule rule,
+                                        int y, Consumer<Boolean> changed) {
+        label(panel, key, 12, y + 3, 74);
+        var ids = rule.members().stream().map(UUID::toString).collect(java.util.stream.Collectors.joining(","));
+        var input = field(panel, key + "_input", ids, 91, y, 119, DarkmatterBlockBehavior.AccessRule.MAX_MEMBERS * 37);
+        input.setHint("UUID");
+        var toggle = new ToggleButtonWidget();
+        toggle.updateChecked(rule.denyList());
+        toggle.updateTrackColors(0x50FFFFFF, 0xFF7680DE);
+        toggle.setTooltipText(Component.translatable(KEY + "deny_list").getString());
+        toggle.setLayoutParams(at(218, y + 2, 27, 10));
+        toggle.updateOnCheckedChangeListener((_, value) -> changed.accept(value));
+        panel.addChild(key + "_mode", toggle);
+        return input;
+    }
+
+    private static TextInputWidget field(FrameLayoutWidget panel, String key, String value,
+                                         int x, int y, int width, int length) {
+        var field = new TextInputWidget(length);
+        field.setText(value);
+        field.setTextSize(7f);
+        field.setClearWhenEnter(false);
+        field.setBackground(new ColorDrawable(0x40FFFFFF));
+        field.setLayoutParams(at(x, y, width, 16).paddingLeft(4));
+        panel.addChild(key, field);
+        return field;
+    }
+
+    private static void label(FrameLayoutWidget panel, String key, int x, int y, int width) {
+        var label = new TextWidget(Component.translatable(KEY + key).getString());
+        label.setTextSize(7f);
+        label.setLayoutParams(at(x, y, width, 10));
+        panel.addChild(key, label);
+    }
+
+    private static WidgetContainer.LayoutParams at(int x, int y, int width, int height) {
+        return new FrameLayoutWidget.LayoutParams().size(width, height).gravity(Gravity.TOP_LEFT).margin(x, y, 0, 0);
+    }
+}

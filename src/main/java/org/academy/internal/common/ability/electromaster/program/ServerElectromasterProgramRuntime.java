@@ -61,6 +61,8 @@ import java.util.*;
  */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class ServerElectromasterProgramRuntime implements ElectromasterProgramRuntime, ForwardingProgramTargetResolver {
+    private final org.academy.internal.common.ability.program.ProgramImpulseAccumulator impulses =
+            new org.academy.internal.common.ability.program.ProgramImpulseAccumulator();
     public static final double MAX_QUERY_RANGE = AbilityProgramSpatialRanges.forCategory(
             ElectromasterProgramNodeCatalog.ELECTROMASTER).queryRange();
     public static final double MAX_ACTION_RANGE = AbilityProgramSpatialRanges.forCategory(
@@ -270,6 +272,23 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
                     restoreControlDestination(player.getUUID(), previousControl);
                 };
             }
+        };
+    }
+
+    public ProgramActionTransaction.ProgramAction pushVelocity(Object reference, ProgramDirection direction, double speed) {
+        return () -> {
+            requireCasterReady(Skills.MAGNET_MANIPULATION.get());
+            var target = requireEntityTarget(reference);
+            if (!MagnetManipulation.isMagnetic(target)) throw new IllegalArgumentException("Entity target is not magnetic");
+            requireEntityInRange(target, MAX_ACTION_RANGE);
+            requireMovementAllowed(target);
+            if (speed == 0) return ProgramActionTransaction.Undo.NONE;
+            if (!EntityMotionGuard.canApplyMotionFrom(player, target)) {
+                throw new IllegalArgumentException("Target rejected magnetic movement");
+            }
+            charge(Skills.MAGNET_MANIPULATION.get(), magneticMoveCost(1));
+            return impulses.add(player, target, new Vec3(direction.x(), direction.y(), direction.z())
+                    .scale(Math.clamp(speed / 20, -64, 64)), magneticLaunchSpeed(1));
         };
     }
 
@@ -593,6 +612,32 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
     @Override
     public int redstonePower(ProgramBlockPosition block) {
         return targets.level().getBestNeighborSignal(requireLocalBlock(block));
+    }
+
+    @Override
+    public ProgramActionTransaction.ProgramAction rechargeBlocks(List<ProgramBlockPosition> blocks,
+                                                                  boolean redstone, int parameter) {
+        var skill = Skills.CURRENT_RECHARGE.get();
+        return () -> {
+            requireCasterReady(skill);
+            if (blocks.isEmpty() || blocks.size() > 64 || parameter < 1 || redstone && parameter > 1200) {
+                throw new IllegalArgumentException("Invalid batch recharge");
+            }
+            var level = targets.level();
+            var positions = blocks.stream().map(this::requireLocalBlock).distinct().toList();
+            for (var pos : positions) {
+                if (level.getBlockState(pos).isAir() || !redstone && !EnergyChargeHelper.hasBlockEnergyStorage(level, pos)) {
+                    throw new IllegalArgumentException("Block cannot be charged");
+                }
+            }
+            charge(skill, 15.0f * positions.size());
+            if (redstone) {
+                var lease = CurrentRecharge.Server.startRedstoneCharge(player, positions, parameter);
+                return lease::unregister;
+            }
+            for (var pos : positions) EnergyChargeHelper.chargeBlock(level, pos, null, parameter);
+            return ProgramActionTransaction.Undo.NONE;
+        };
     }
 
     @Override

@@ -7,6 +7,7 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.server.network.ServerCommonPacketListenerImpl;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.internal.server.world.imaginarydistrict.ImaginaryDistrictVisibility;
+import org.academy.internal.server.ability.DarkmatterBlockViews;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 
@@ -16,6 +17,7 @@ abstract class MixinImaginaryDistrictBlockUpdates {
     private void academy$send(Packet<?> packet, @Nullable ChannelFutureListener listener, Operation<Void> original) {
         if ((Object) this instanceof ServerGamePacketListenerImpl game) {
             packet = ImaginaryDistrictVisibility.filter(game.player, packet);
+            if (packet != null) packet = DarkmatterBlockViews.forObserver(game.player, packet);
         }
         if (packet != null) original.call(packet, listener);
     }

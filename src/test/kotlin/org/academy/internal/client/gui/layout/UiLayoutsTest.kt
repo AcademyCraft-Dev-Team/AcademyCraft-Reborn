@@ -79,12 +79,28 @@ class UiLayoutsTest {
 
     @Test
     fun `precision chrome reserves separate slots guide tools and save`() {
-        for (width in listOf(350, 480, 720)) {
-            val panel = ProgramEditorBounds(2, 2, width, 220)
-            val chrome = buildPrecisionEditorChrome(panel, 10, 100)
+        for ((width, height) in listOf(206 to 142, 324 to 192, 362 to 214, 423 to 236, 850 to 476)) {
+            val panel = ProgramEditorBounds(2, 2, width, height)
+            val guide = if (width < 346) 22 else 108
+            val chrome = buildPrecisionEditorChrome(panel, 10, guide, 158)
             assertEquals(10, chrome.slots.size)
-            assertTrue(chrome.slots.last().right <= chrome.tools.first().bounds.x)
-            assertTrue(chrome.more.right <= panel.right - 100)
+            assertTrue(chrome.slots.first().x >= panel.x)
+            assertTrue(chrome.slots.all { it.width >= 12 && it.right <= panel.right })
+            assertTrue(chrome.slots.zipWithNext().all { (a, b) -> a.right < b.x })
+            assertTrue(chrome.title.right <= chrome.tools.first().bounds.x)
+            if (width < 500) assertTrue(chrome.title.bottom < chrome.slots.first().y)
+            else assertTrue(chrome.title.right < chrome.slots.first().x &&
+                chrome.slots.last().right <= chrome.tools.first().bounds.x)
+            assertTrue(chrome.more.right <= panel.right - guide)
+            assertTrue(chrome.slots.last().bottom < chrome.headerRule.y)
+            assertEquals(width < 350, chrome.compactLeft)
+            assertEquals(width < 390, chrome.compactRight)
+            assertTrue(chrome.palette.right < chrome.canvas.x)
+            assertTrue(chrome.canvas.right < chrome.inspector.x)
+            assertTrue(chrome.canvasCaption.bottom < chrome.canvas.y)
+            assertTrue(chrome.canvas.width > panel.width / 2 || width in 390..500)
+            assertTrue(chrome.canvas.bottom < chrome.footer.y)
+            assertTrue(chrome.menu.y >= chrome.headerRule.bottom && chrome.menu.bottom <= chrome.footer.y)
             assertTrue(chrome.status.right < chrome.save.x)
             assertTrue(chrome.save.bottom <= chrome.footer.bottom)
         }

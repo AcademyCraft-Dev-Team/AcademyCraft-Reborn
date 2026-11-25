@@ -199,6 +199,12 @@ public final class CurrentRecharge extends Skill {
             return context;
         }
 
+        public static ServerContext startRedstoneCharge(ServerPlayer player, java.util.List<BlockPos> blocks, int duration) {
+            var context = new RedstoneChargeContext(player, blocks, duration);
+            AbilitySystemServer.registerContext(context);
+            return context;
+        }
+
         private static ChargeTarget resolveChargeTarget(ServerLevel level, ServerPlayer player, int milestone) {
             var eye = player.getEyePosition();
             var look = player.getLookAngle();
@@ -377,6 +383,31 @@ public final class CurrentRecharge extends Skill {
             ended = true;
             clearPoweredBlock();
             Server.ACTIVE.remove(player, this);
+        }
+    }
+
+    private static final class RedstoneChargeContext extends ServerContext {
+        private final ServerLevel level;
+        private final java.util.List<BlockPos> blocks;
+        private final long expires;
+
+        private RedstoneChargeContext(ServerPlayer player, java.util.List<BlockPos> blocks, int duration) {
+            super(player);
+            level = player.level();
+            this.blocks = java.util.List.copyOf(blocks);
+            expires = level.getGameTime() + duration;
+            this.blocks.forEach(block -> Server.addArtificialSignal(level, block));
+        }
+
+        @SubscribeEvent
+        public void tick(ServerTickEvent.Pre event) {
+            if (level.getGameTime() >= expires || player.hasDisconnected() || !player.isAlive() || player.level() != level
+                    || !Skills.CURRENT_RECHARGE.get().isEnabled(player)) unregister();
+        }
+
+        @Override
+        protected void onUnregistered() {
+            blocks.forEach(block -> Server.removeArtificialSignal(level, block));
         }
     }
 

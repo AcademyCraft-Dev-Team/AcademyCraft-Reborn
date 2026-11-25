@@ -113,6 +113,7 @@ public final class Blocks {
                     "darkmatter_block",
                     DarkmatterConfigurableBlock::new,
                     () -> BlockBehaviour.Properties.of()
+                            .dynamicShape().noOcclusion()
                             .strength(5.0f, 30.0f)
                             .sound(SoundType.AMETHYST)
             );

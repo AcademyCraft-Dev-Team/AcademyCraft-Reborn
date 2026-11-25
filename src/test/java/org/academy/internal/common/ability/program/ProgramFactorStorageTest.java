@@ -1,0 +1,64 @@
+package org.academy.internal.common.ability.program;
+
+import net.minecraft.resources.Identifier;
+import org.academy.api.common.ability.program.ProgramFactor;
+import org.academy.api.common.ability.program.ProgramStructureReference;
+import org.academy.api.common.ability.program.ProgramValue;
+import org.academy.api.common.ability.program.ProgramValueTypes;
+import org.academy.api.common.ability.program.ProgramVector;
+import org.academy.api.common.structure.StructureRef;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class ProgramFactorStorageTest {
+    private static final ProgramFactor.Text TEXT = new ProgramFactor.Text("a [test] \n \u4e2d");
+    private static final ProgramFactor.Numeric NUMBER = new ProgramFactor.Numeric(-1.25);
+    private static final ProgramFactor.Entity ENTITY = new ProgramFactor.Entity(new UUID(1, 2));
+
+    @Test
+    void allKindsRoundTripThroughTheSharedVariableEnvelope() {
+        var structure = new StructureRef(new UUID(3, 4), Identifier.parse("minecraft:overworld"),
+                Identifier.parse("academy:native"), Long.MAX_VALUE);
+        var values = List.of(TEXT, NUMBER, ENTITY, ProgramFactor.Empty.INSTANCE,
+                new ProgramFactor.Logical(true), new ProgramFactor.Vector(new ProgramVector(0, -3.4, 5.7)),
+                new ProgramFactor.Structure(new ProgramStructureReference(structure, new UUID(5, 6))),
+                new ProgramFactor.Collection(List.of()), new ProgramFactor.PackageReference("program a"));
+        for (var factor : values) {
+            var value = new ProgramValue<>(ProgramValueTypes.FACTOR, factor);
+            assertEquals(value, ProgramSharedVariables.decode(ProgramSharedVariables.encode(value)));
+        }
+        var mixed = new ProgramFactor.Collection(values);
+        assertEquals(mixed, ProgramFactorStorage.decode(ProgramFactorStorage.encode(mixed)));
+        assertNotEquals(ProgramFactor.Empty.INSTANCE, new ProgramFactor.Collection(List.of()));
+    }
+
+    @Test
+    void collectionsAreStableUniqueAndUseOneBasedFlooredIndices() {
+        var left = new ProgramFactor.Collection(List.of(NUMBER, TEXT, NUMBER, ENTITY));
+        var right = new ProgramFactor.Collection(List.of(ENTITY, TEXT, ProgramFactor.Empty.INSTANCE));
+        assertEquals(List.of(NUMBER, TEXT, ENTITY), left.values());
+        assertEquals(List.of(NUMBER, TEXT, ENTITY, ProgramFactor.Empty.INSTANCE), left.union(right).values());
+        assertEquals(List.of(TEXT, ENTITY), left.intersection(right).values());
+        assertEquals(List.of(NUMBER), left.difference(right).values());
+        assertEquals(TEXT, left.at(new ProgramFactor.Numeric(2.75)));
+        assertEquals(ProgramFactor.Empty.INSTANCE, left.at(new ProgramFactor.Numeric(0.9)));
+        assertEquals(ProgramFactor.Empty.INSTANCE, left.at(new ProgramFactor.Numeric(4)));
+        assertEquals(-2, NUMBER.floorToInt(-2, 2));
+        assertThrows(IllegalArgumentException.class, () -> NUMBER.floorToInt(-1, 2));
+    }
+
+    @Test
+    void malformedAndExcessiveValuesAreRejected() {
+        assertThrows(IllegalArgumentException.class, () -> new ProgramFactor.Numeric(Double.NaN));
+        assertThrows(IllegalArgumentException.class, () -> ProgramFactorStorage.decode("2:[\"empty\"]"));
+        assertThrows(IllegalArgumentException.class, () -> ProgramFactorStorage.decode("1:[\"number\",1e999]"));
+        assertThrows(IllegalArgumentException.class, () -> ProgramFactorStorage.decode("1:[\"number\",\"1\"]"));
+        assertThrows(IllegalArgumentException.class, () -> ProgramFactorStorage.decode("1:[\"empty\",123]"));
+        assertThrows(IllegalArgumentException.class,
+                () -> ProgramFactorStorage.encode(new ProgramFactor.Text("a".repeat(ProgramFactorStorage.MAX_LENGTH))));
+    }
+}

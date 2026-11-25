@@ -46,6 +46,7 @@ import org.academy.api.server.ability.DarkmatterGraphEffects;
 import org.academy.api.common.ability.darkmatter.DarkmatterCreaturePartType;
 import org.academy.api.common.ability.darkmatter.DarkmatterCreatureRegistries;
 import org.academy.api.common.ability.darkmatter.TargetAssignmentSnapshot;
+import org.academy.api.server.ability.darkmatter.DarkmatterEntanglement;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.ability.AbilityBlockDrops;
 import org.academy.api.server.ability.AbilitySystemServer;
@@ -338,6 +339,9 @@ public final class DarkmatterBeetle extends Monster {
 
     @Override
     public void tick() {
+        if (level() instanceof ServerLevel server && tickCount % DarkmatterEntanglement.PRODUCTION_INTERVAL_TICKS == 0 && isAlive()) {
+            DarkmatterEntanglement.tick(server, this);
+        }
         super.tick();
         if (!(level() instanceof ServerLevel serverLevel)) return;
         var owner = getOwnerPlayer();
@@ -815,6 +819,10 @@ public final class DarkmatterBeetle extends Monster {
         // Chunk unload and cross-dimension transfer preserve the authoritative summon record.
         // Only destructive removal releases this construct's fixed CP occupation.
         if (!level().isClientSide() && reason.shouldDestroy()) {
+            if (ownerUUID != null && level() instanceof ServerLevel server) {
+                org.academy.internal.server.ability.DarkmatterEntanglementData.get(server.getServer())
+                        .remove(ownerUUID, getUUID());
+            }
             var owner = getOwnerPlayer();
             if (visualEstablished) {
                 visualEstablished = false;

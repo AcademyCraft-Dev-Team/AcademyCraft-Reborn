@@ -25,9 +25,13 @@ public final class EnergyChargeHelper {
     }
 
     public static int charge(EnergyHandler handler) {
+        return charge(handler, Integer.MAX_VALUE);
+    }
+
+    private static int charge(EnergyHandler handler, int output) {
         if (handler == null) return 0;
         try (var transaction = Transaction.openRoot()) {
-            var inserted = handler.insert(Integer.MAX_VALUE, transaction);
+            var inserted = handler.insert(output, transaction);
             if (inserted > 0) transaction.commit();
             return inserted;
         }
@@ -174,11 +178,19 @@ public final class EnergyChargeHelper {
     }
 
     public static boolean chargeBlock(Level level, BlockPos pos, Direction side) {
-        var charged = charge(level.getCapability(Capabilities.Energy.BLOCK, pos, side)) > 0;
-        if (charged) return true;
+        return chargeBlock(level, pos, side, Integer.MAX_VALUE);
+    }
+
+    public static boolean chargeBlock(Level level, BlockPos pos, Direction side, int output) {
+        if (charge(level.getCapability(Capabilities.Energy.BLOCK, pos, side), output) > 0) return true;
+        if (side == null) {
+            for (var direction : Direction.values()) {
+                if (charge(level.getCapability(Capabilities.Energy.BLOCK, pos, direction), output) > 0) return true;
+            }
+        }
 
         if (level.getBlockEntity(pos) instanceof WirelessUser user) {
-            return user.receiveEnergy(Integer.MAX_VALUE, false) > 0;
+            return user.receiveEnergy(output, false) > 0;
         }
         return false;
     }

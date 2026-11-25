@@ -12,6 +12,11 @@ import java.util.Optional;
  * Restricted server-owned environment exposed to Darkmatter programs.
  */
 public interface DarkmatterProgramRuntime extends ProgramTargetResolver {
+    default ProgramActionTransaction.ProgramAction constructBlock(ProgramBlockPosition position,
+            org.academy.api.common.ability.darkmatter.DarkmatterBlockProfile profile) {
+        throw new UnsupportedOperationException("Darkmatter construction is unavailable");
+    }
+
     Object caster();
 
     Optional<Object> lookTarget();

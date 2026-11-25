@@ -124,6 +124,8 @@ public final class VortexPull extends Skill {
     @Override
     public void initServer(MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
+        org.academy.api.server.ability.program.ProgramSkillCasting.register(this,
+                player -> Server.pullAt(player, Server.targetCenter(player), 1.0f));
     }
 
     public static final class Client {

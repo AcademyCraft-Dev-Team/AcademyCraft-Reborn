@@ -11,6 +11,7 @@ import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramTargetResolver;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.darkmatter.DarkmatterBlocks;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.darkmatter.resource.DarkmatterPhase;
 import org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterDisassemble;
@@ -25,6 +26,7 @@ import org.academy.internal.common.ability.program.ServerProgramTargetResolver;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Authoritative Minecraft-server adapter for Darkmatter programs.
@@ -39,6 +41,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
     private final ServerPlayer player;
     private final float costMultiplier;
     private final ServerProgramTargetResolver targets;
+    private final DarkmatterBlocks.@Nullable Event blockEvent;
     @Override
     public ProgramTargetResolver targetResolver() {
         return targets;
@@ -49,8 +52,14 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
     }
 
     public ServerDarkmatterProgramRuntime(ServerPlayer player, float costMultiplier) {
+        this(player, costMultiplier, null);
+    }
+
+    public ServerDarkmatterProgramRuntime(ServerPlayer player, float costMultiplier,
+                                         DarkmatterBlocks.@Nullable Event blockEvent) {
         this.player = Objects.requireNonNull(player, "player");
         this.costMultiplier = requireCostMultiplier(costMultiplier);
+        this.blockEvent = blockEvent;
         targets = new ServerProgramTargetResolver(player, MAX_QUERY_RANGE, MAX_QUERY_RESULTS);
     }
 
@@ -81,6 +90,21 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
     @Override
     public Optional<ProgramBlockPosition> lookBlockTarget() {
         return targets.lookBlockTarget();
+    }
+
+    @Override
+    public ProgramActionTransaction.ProgramAction constructBlock(ProgramBlockPosition position,
+            org.academy.api.common.ability.darkmatter.DarkmatterBlockProfile profile) {
+        return () -> {
+            requireCasterReady(Skills.DARKMATTER_SHAPING.get());
+            var target = requireLocalBlock(position);
+            if (!target.closerToCenterThan(player.position(), MAX_ACTION_RANGE)
+                    || !org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterShaping.Server
+                    .constructBlock(player, target, profile, costMultiplier)) {
+                throw new IllegalArgumentException("Darkmatter construction was rejected");
+            }
+            return ProgramActionTransaction.Undo.NONE;
+        };
     }
 
     @Override
@@ -204,6 +228,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
             public void validate() {
                 requireCasterReady(Skills.DARKMATTER_CREATION.get());
                 spawn = targets.requireLocalPosition(position);
+                requireInBlockRange(spawn);
                 if (!DarkmatterCreation.Server.canProgramCreate(
                         player, spawn, creationRange(power))) {
                     throw new IllegalArgumentException(
@@ -215,6 +240,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
             public ProgramActionTransaction.Undo apply() {
                 requireCasterReady(Skills.DARKMATTER_CREATION.get());
                 spawn = targets.requireLocalPosition(position);
+                requireInBlockRange(spawn);
                 var created = DarkmatterCreation.Server.tryProgramCreate(
                         player,
                         spawn,
@@ -265,7 +291,9 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
         if (!block.dimension().equals(targets.level().dimension().identifier())) {
             throw new IllegalArgumentException("Block is in another dimension");
         }
-        return new BlockPos(block.x(), block.y(), block.z());
+        var position = new BlockPos(block.x(), block.y(), block.z());
+        requireInBlockRange(Vec3.atCenterOf(position));
+        return position;
     }
 
     private LivingEntity requireDisassembleTarget(
@@ -274,12 +302,20 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
     ) {
         if (!(value instanceof LivingEntity target)
                 || !targets.sameUsableLevel(target)
+                || blockEvent != null && !blockEvent.contains(target)
                 || !DarkmatterDisassemble.Server.canProgramAttack(
                 player, target, disassembleEntityRange(power))) {
             throw new IllegalArgumentException(
                     "Entity cannot be disassembled by this program");
         }
         return target;
+    }
+
+    private void requireInBlockRange(Vec3 position) {
+        if (blockEvent != null && (!targets.level().dimension().identifier().equals(blockEvent.dimension())
+                || !blockEvent.position().closerToCenterThan(position, blockEvent.range()))) {
+            throw new IllegalArgumentException("Target is outside the darkmatter block influence range");
+        }
     }
 
     private void requireDisassembleBlock(BlockPos target, double maximumRange) {

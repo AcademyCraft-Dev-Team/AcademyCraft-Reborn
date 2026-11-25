@@ -13,6 +13,9 @@ import java.util.Optional;
  * Restricted server-owned environment exposed to Meltdowner programs.
  */
 public interface MeltdownerProgramRuntime extends ProgramTargetResolver {
+    default ProgramActionTransaction.ProgramAction destroyProjectile(Object projectile) {
+        throw new UnsupportedOperationException("Projectile destruction is unavailable");
+    }
     default org.academy.api.server.ability.spatial.SpatialTransferOperations.Handle prepareTransfer(
             boolean blocks, ProgramWorldPosition source, ProgramWorldPosition destination, @Nullable Object entity,
             @Nullable ProgramWorldPosition secondCorner,

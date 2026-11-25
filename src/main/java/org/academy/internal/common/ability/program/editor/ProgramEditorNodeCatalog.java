@@ -1,6 +1,7 @@
 package org.academy.internal.common.ability.program.editor;
 
 import org.academy.internal.common.ability.program.ProgramTriggers;
+import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.ProgramNodeExtensionIndex;
@@ -29,6 +30,9 @@ import java.util.*;
  * defaults and presentation groups, then verifies every default through the node's real codec.</p>
  */
 public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
+    private static final Comparator<Entry> PRESENTATION_ORDER = Comparator.comparing(Entry::group)
+            .thenComparingInt(entry -> ProgramNodeWorksheetOrder.index(entry.id()))
+            .thenComparing(entry -> entry.id().toString());
     private final Identifier category;
     private final Map<Identifier, Entry> entries;
     private final List<Entry> orderedEntries;
@@ -37,9 +41,7 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
         this.category = category;
         this.entries = Map.copyOf(entries);
         orderedEntries = entries.values().stream()
-                .sorted(Comparator.comparing(Entry::group)
-                        .thenComparingInt(ProgramEditorNodeCatalog::displayPriority)
-                        .thenComparing(entry -> entry.id().toString()))
+                .sorted(PRESENTATION_ORDER)
                 .toList();
     }
 
@@ -51,9 +53,7 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
         var resolved = resolvedEntries();
         if (resolved == entries) return orderedEntries;
         return resolved.values().stream()
-                .sorted(Comparator.comparing(Entry::group)
-                        .thenComparingInt(ProgramEditorNodeCatalog::displayPriority)
-                        .thenComparing(entry -> entry.id().toString()))
+                .sorted(PRESENTATION_ORDER)
                 .toList();
     }
 
@@ -130,7 +130,7 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
                 type,
                 defaultConfiguration,
                 schema,
-                group,
+                ProgramNodeWorksheetOrder.group(id, group),
                 displayName(id),
                 translationKey,
                 portTranslationPrefix,
@@ -143,7 +143,20 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
     }
 
     private static JsonElement commonDefault(Identifier id) {
-        var configuration = new JsonObject();
+        if (org.academy.internal.common.ability.program.ProgramPackageNodes.isCall(id)
+                || org.academy.internal.common.ability.program.ProgramPackageNodes.isBoundary(id)) {
+            return org.academy.internal.common.ability.program.ProgramPackageNodes.defaultConfig(id);
+        }
+        var configuration = org.academy.internal.common.ability.program.ProgramFactorAbilityNodes.defaultConfiguration(id);
+        if (configuration.isEmpty()) {
+            configuration = org.academy.internal.common.ability.program.ProgramFactorNodes.defaultConfiguration(id);
+        }
+        if (configuration.isEmpty()) {
+            configuration = org.academy.internal.common.ability.program.ProgramFactorSpatialNodes.defaultConfiguration(id);
+        }
+        if (configuration.isEmpty()) {
+            configuration = org.academy.internal.common.ability.program.ProgramFactorAlgebra.defaultConfiguration(id);
+        }
         if (id.equals(CommonProgramNodeIds.SCALAR_CONSTANT)) {
             configuration.addProperty("type", "integer");
             configuration.addProperty("value", "0");
@@ -269,34 +282,10 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
         return configuration;
     }
 
-    private static int displayPriority(Entry entry) {
-        var id = entry.id();
-        var path = id.getPath();
-        if (entry.group() == Group.TARGET) {
-            if (id.equals(CommonProgramNodeIds.CASTER)) return -1000;
-            if (id.equals(CommonProgramNodeIds.DAMAGE_ATTACKER)) return -995;
-            if (id.equals(CommonProgramNodeIds.LOOK_TARGET)) return -990;
-        }
-        if (entry.group() == Group.COLLECTION) {
-            if (path.contains("/collection/entity/")) return -1000;
-            if (path.contains("/collection/structure/")) return -900;
-            if (path.contains("/collection/block_position/")) return -700;
-            if (path.contains("/collection/world_position/")) return -600;
-            if (path.contains("/collection/direction/")) return -500;
-        }
-        if (entry.group() == Group.FLOW) {
-            if (id.equals(CommonProgramNodeIds.TRIGGER_HURT)) return -1000;
-            if (id.equals(CommonProgramNodeIds.TRIGGER_LOOP)) return -990;
-            if (id.equals(CommonProgramNodeIds.TRIGGER_MELEE)) return -980;
-            if (id.equals(CommonProgramNodeIds.TRIGGER_MOVEMENT)) return -970;
-            if (path.endsWith("/entry/on_cast")) return -960;
-            if (id.equals(CommonProgramNodeIds.TRIGGER_HEALTH_THRESHOLD)) return -950;
-        }
-        return 0;
-    }
-
     private static Group commonGroup(Identifier id, ProgramNodeRole role) {
         var path = id.getPath();
+        if (org.academy.internal.common.ability.program.ProgramFactorNodes.isBridge(id)) return Group.VALUE;
+        if (path.equals("program/core/collection/factor_foreach")) return Group.FLOW;
         if (id.equals(CommonProgramNodeIds.CASTER)
                 || id.equals(CommonProgramNodeIds.DAMAGE_ATTACKER)
                 || id.equals(CommonProgramNodeIds.LOOK_TARGET)
@@ -312,11 +301,12 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
     }
 
     private static boolean commonVisible(Identifier id) {
+        if (org.academy.internal.common.ability.program.ProgramPackageNodes.isBoundary(id)
+                || org.academy.internal.common.ability.program.ProgramPackageNodes.isCall(id)) return false;
         return !List.of(
                 CommonProgramNodeIds.BOOLEAN_CONSTANT,
                 CommonProgramNodeIds.INTEGER_CONSTANT,
                 CommonProgramNodeIds.BIG_INTEGER_CONSTANT,
-                CommonProgramNodeIds.FLOAT_CONSTANT,
                 CommonProgramNodeIds.INTEGER_ADD,
                 CommonProgramNodeIds.INTEGER_SUBTRACT,
                 CommonProgramNodeIds.INTEGER_MULTIPLY,
@@ -434,6 +424,9 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
     /** Presentation only; it never changes lookup, graph validation or execution availability. */
     public enum PresentationStatus {
         AVAILABLE(null, null),
+        INTERNAL(null, null),
+        RETIRED("screen.academy.program.presentation.retired",
+                "screen.academy.program.presentation.retired.description"),
         COMPATIBILITY("screen.academy.program.presentation.compatibility",
                 "screen.academy.program.presentation.compatibility.description"),
         UNRELEASED("screen.academy.program.presentation.unreleased",
@@ -485,6 +478,11 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
          * presentation rather than asserting that every extension is deprecated.
          */
         public PresentationStatus presentationStatus() {
+            if (org.academy.internal.common.ability.program.ProgramPackageNodes.isCall(id)
+                    || org.academy.internal.common.ability.program.ProgramPackageNodes.isBoundary(id)) {
+                return PresentationStatus.INTERNAL;
+            }
+            if (ProgramFactorCatalog.retired(id, type)) return PresentationStatus.RETIRED;
             if (id.equals(AcceleratorProgramNodeIds.STRUCTURE_STATICIZE)
                     || id.equals(ElectromasterProgramNodeIds.STRUCTURE_STATICIZE)
                     || id.equals(AeromanipProgramNodeIds.STRUCTURE_STATICIZE)) {
@@ -552,7 +550,7 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
                             .replaceFirst("^program/core/", "")
                             .replace('/', '.'),
                     "screen.academy.program.port.",
-                    commonVisible(id),
+                    commonVisible(id) && type.scope().allowsCategory(category),
                     null
             ));
             return this;
@@ -606,6 +604,13 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
         public ProgramEditorNodeCatalog build() {
             if (entries.isEmpty()) {
                 throw new IllegalStateException("Editor catalog must contain at least one node");
+            }
+            for (var entry : List.copyOf(entries.values())) {
+                var variant = ProgramFactorCatalog.variant(entry.id());
+                if (variant == null) continue;
+                add(variant, new ProgramFactorCatalog.Adapter<>(entry.id(), entry.type()), entry.defaultConfiguration(),
+                        entry.group(), entry.translationKey(), entry.portTranslationPrefix(),
+                        entry.type().scope().allowsCategory(category), entry.metadata());
             }
             return new ProgramEditorNodeCatalog(category, entries);
         }

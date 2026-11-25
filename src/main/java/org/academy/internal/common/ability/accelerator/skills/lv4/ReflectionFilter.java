@@ -393,6 +393,12 @@ public final class ReflectionFilter extends Skill {
         private Client() {
         }
 
+        public static boolean hasPriorityForOpenInput(InputSystem.BindingContext context) {
+            return InputSystem.matchesKeyBinding(KEY_NAME_OPEN, context.type(), context.input(),
+                    context.action(), context.modifiers())
+                    && AbilitySystemClient.canUseSkillSilently(Skills.REFLECTION_FILTER.get());
+        }
+
         private static void open() {
             var minecraft = Minecraft.getInstance();
             if (minecraft.player == null

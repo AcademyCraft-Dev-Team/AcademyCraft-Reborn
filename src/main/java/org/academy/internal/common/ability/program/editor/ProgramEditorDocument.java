@@ -21,6 +21,14 @@ public final class ProgramEditorDocument {
     private final ProgramEditorNodeCatalog catalog;
     private final ProgramCompileContext context;
 
+    ProgramEditorNodeCatalog catalog() {
+        return catalog;
+    }
+
+    ProgramValidationResult validationOf(AbilityProgram candidate) {
+        return ProgramGraphValidator.validate(candidate.graph(), context, catalog);
+    }
+
     public ProgramEditorDocument(
             AbilityProgram program,
             ProgramEditorNodeCatalog catalog,

@@ -1132,6 +1132,11 @@ public final class PacketTypes {
             ABILITY_PROGRAM_EXECUTE = PACKET_TYPES.register("ability_program_execute",
             () -> new PacketType<>(AbilityProgramManager.ExecutePacket.class,
                     AbilityProgramManager.ExecutePacket.CODEC));
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl,
+            org.academy.internal.common.ability.program.ProgramKeyState.InputPacket>>
+            ABILITY_PROGRAM_KEYS = PACKET_TYPES.register("ability_program_keys",
+            () -> new PacketType<>(org.academy.internal.common.ability.program.ProgramKeyState.InputPacket.class,
+                    org.academy.internal.common.ability.program.ProgramKeyState.InputPacket.CODEC));
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, AbilityProgramManager.SyncPacket>>
             ABILITY_PROGRAM_SYNC = PACKET_TYPES.register("ability_program_sync",
             () -> new PacketType<>(AbilityProgramManager.SyncPacket.class,

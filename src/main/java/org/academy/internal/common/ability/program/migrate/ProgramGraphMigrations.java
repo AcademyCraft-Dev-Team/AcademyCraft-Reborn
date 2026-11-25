@@ -67,7 +67,7 @@ public final class ProgramGraphMigrations {
             changed |= result.changed();
         }
         return changed ? new ProgramBook(
-                book.schemaVersion(), book.revision(), book.selectedSlot(), slots) : book;
+                book.schemaVersion(), book.revision(), book.selectedSlot(), slots, book.packages()) : book;
     }
 
     private static ProgramGraphMigrator create(Identifier category) {

@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.teleport.program;
 
+import org.academy.api.common.ability.program.ProgramVector;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -168,6 +170,34 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                 return action.apply();
             }
         };
+    }
+
+    @Override
+    public ProgramActionTransaction.ProgramAction teleportRelative(Object target, ProgramVector offset,
+            int dimensions, TeleportProgramNodeCatalog.TargetType type) {
+        var level = targets.level();
+        var forward = player.getLookAngle().normalize();
+        var yaw = Math.toRadians(player.getYRot());
+        var right = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw));
+        var vertical = right.cross(forward).normalize();
+        var position = player.position().add(right.scale(offset.x()))
+                .add(vertical.scale(offset.y())).add(forward.scale(offset.z()));
+        if (dimensions == 0) return teleportEntity(target, new ProgramWorldPosition(
+                level.dimension().identifier(), position.x, position.y, position.z), null, 1, type);
+        if (type != TeleportProgramNodeCatalog.TargetType.ENTITY) {
+            throw new IllegalArgumentException("Dimension offsets require an entity target");
+        }
+        var dimensionsByName = new java.util.ArrayList<net.minecraft.resources.Identifier>();
+        for (var dimension : level.getServer().getAllLevels()) dimensionsByName.add(dimension.dimension().identifier());
+        dimensionsByName.sort(java.util.Comparator.comparing(net.minecraft.resources.Identifier::toString));
+        var index = dimensionsByName.indexOf(level.dimension().identifier());
+        var destinationIndex = Math.floorMod((long) index + dimensions, dimensionsByName.size());
+        var destination = new ProgramWorldPosition(dimensionsByName.get(destinationIndex), position.x, position.y, position.z);
+        var entity = requireEntityTarget(target);
+        requireEntityInRange(entity, entityTargetRange(1));
+        if (entity != player) requireMovementAllowed(entity);
+        return teleportAction(entity, destination, 1, Skills.QUICK_LOCATION_TELEPORT.get(), entityMoveRange(1),
+                entityBaseCost(1), true, entity != player, false, false, true, null);
     }
 
     @Override
@@ -380,6 +410,15 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             boolean unrestricted,
             @Nullable ProgramDirection direction
     ) {
+        return teleportAction(target, destination, power, skill, maximumDisplacement, cost, distanceScaledCost,
+                externallyMoved, allowCollision, unrestricted, false, direction);
+    }
+
+    private ProgramActionTransaction.ProgramAction teleportAction(
+            Entity target, ProgramWorldPosition destination, float power, Skill skill, double maximumDisplacement,
+            float cost, boolean distanceScaledCost, boolean externallyMoved, boolean allowCollision,
+            boolean unrestricted, boolean allowDimensionOffset, @Nullable ProgramDirection direction
+    ) {
         Objects.requireNonNull(destination, "destination");
         ProgramPowerScale.require(power);
         return new ProgramActionTransaction.ProgramAction() {
@@ -391,10 +430,10 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             public void validate() {
                 requireCasterReady(skill);
                 requireTeleportable(target, externallyMoved);
-                destinationLevel = unrestricted
+                destinationLevel = unrestricted || allowDimensionOffset
                         ? requireDestinationLevel(destination)
                         : targets.level();
-                requested = unrestricted
+                requested = unrestricted || allowDimensionOffset
                         ? new Vec3(destination.x(), destination.y(), destination.z())
                         : targets.requireLocalPosition(destination);
                 if (unrestricted) {
@@ -503,14 +542,23 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             TeleportProgramNodeCatalog.BlockItemTeleportMode mode
     ) {
         Objects.requireNonNull(mode, "mode");
+        return teleportBlockOrItem(position, hotbarSlot, mode, true);
+    }
+
+    @Override
+    public ProgramActionTransaction.ProgramAction teleportBlockOrItem(
+            ProgramBlockPosition position, int hotbarSlot,
+            TeleportProgramNodeCatalog.BlockItemTeleportMode mode, boolean damage
+    ) {
         return mode == TeleportProgramNodeCatalog.BlockItemTeleportMode.PLACE
-                ? placeBlockOrItem(position, hotbarSlot)
+                ? placeBlockOrItem(position, hotbarSlot, damage)
                 : collectBlockAndItems(position);
     }
 
     private ProgramActionTransaction.ProgramAction placeBlockOrItem(
             ProgramBlockPosition position,
-            int hotbarSlot
+            int hotbarSlot,
+            boolean damage
     ) {
         return new ProgramActionTransaction.ProgramAction() {
             private BlockPos target;
@@ -547,8 +595,8 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                 var level = targets.level();
                 var inventory = snapshotInventory();
                 var spawned = new ArrayList<ItemEntity>();
-                var damageTargets = entitiesTouchingBlockCell(target);
-                var rawDamage = blockItemRawDamage(target, transmitted);
+                var damageTargets = damage ? entitiesTouchingBlockCell(target) : java.util.List.<Entity>of();
+                var rawDamage = damage ? blockItemRawDamage(target, transmitted) : 0.0f;
                 var maximumCp = AbilitySystemServer.getSystem(player)
                         .getPlayerMaxCP(player.getUUID());
                 var damagePlan = planDamageAtTarget(rawDamage, maximumCp, damageTargets);

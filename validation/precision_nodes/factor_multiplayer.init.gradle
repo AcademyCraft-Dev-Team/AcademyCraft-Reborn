@@ -1,0 +1,52 @@
+allprojects {
+    afterEvaluate {
+        def role = providers.gradleProperty('academyFactorSmokeRole').get()
+        def session = providers.gradleProperty('academyFactorSmokeSession').get()
+        if (!(role in ['server', 'actor', 'observer']) || !(session ==~ /[a-zA-Z0-9_-]{1,64}/)) {
+            throw new GradleException('Invalid precision multiplayer fixture role or session')
+        }
+        def root = rootProject.file("run/precision-factor-multiplayer-${session}").canonicalFile
+        if (root.parentFile != rootProject.file('run').canonicalFile) {
+            throw new GradleException('Precision multiplayer fixture must live under run')
+        }
+        def game = new File(root, role)
+        if (!game.isDirectory() || game != game.canonicalFile || new File(root, role + '-result.txt').exists()) {
+            throw new GradleException('Prepare a fresh fixture directory for ' + role)
+        }
+        if (role == 'server') {
+            def settings = new Properties()
+            new File(game, 'server.properties').withInputStream { settings.load(it) }
+            if (settings.getProperty('server-ip') != '127.0.0.1' || settings.getProperty('server-port') != '25575'
+                    || settings.getProperty('online-mode') != 'false') {
+                throw new GradleException('Precision fixture server must be offline at 127.0.0.1:25575')
+            }
+        }
+        def runName = role == 'server' ? 'serverVfxValidation' : role == 'actor' ? 'clientVfxCaster' : 'clientVfxObserver'
+        tasks.named('run' + runName.capitalize()) {
+            if (role != 'server') doFirst {
+                def config = new File(game, 'config')
+                if ((!config.isDirectory() && !config.mkdir()) || config.canonicalFile != config) {
+                    throw new GradleException('Invalid isolated client configuration directory')
+                }
+                def settings = new File(config, 'neoforge-client.toml')
+                if (!settings.exists()) settings.text = 'showLoadWarnings = false\n'
+            }
+        }
+        neoForge.runs.named(runName) {
+            gameDirectory.set(game)
+            systemProperty 'academy.vfxValidation.server', 'false'
+            systemProperty 'academy.vfxValidation.role', ''
+            systemProperty 'academy.factorSmokeRole', role
+            systemProperty 'academy.factorSmokeRoot', root.absolutePath
+            if (role == 'server') {
+                systemProperty 'academy.factorLedgerRestart',
+                        providers.gradleProperty('academyFactorLedgerRestart').getOrElse('false')
+                programArguments.set(['--nogui'])
+            } else {
+                def username = role == 'actor' ? 'PrecisionActor' : 'PrecisionWatch'
+                programArguments.set(['--username', username, '--width', '900', '--height', '600'])
+                jvmArgument '-Xmx2G'
+            }
+        }
+    }
+}

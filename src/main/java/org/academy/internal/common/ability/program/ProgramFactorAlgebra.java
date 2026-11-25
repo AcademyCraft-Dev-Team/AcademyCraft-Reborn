@@ -1,0 +1,267 @@
+package org.academy.internal.common.ability.program;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import org.academy.AcademyCraft;
+import org.academy.api.common.ability.program.*;
+import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
+
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Function;
+import java.util.function.Predicate;
+
+import static org.academy.api.common.ability.program.ProgramPortDefinition.*;
+import static org.academy.api.common.ability.program.ProgramValueTypes.*;
+import static org.academy.internal.common.ability.program.ProgramFactorNodes.BridgeKind;
+
+public final class ProgramFactorAlgebra {
+    private static final Codec<Boolean> UNIT = MapCodec.unit(false).codec();
+    private static final Codec<String> OPERATOR = Codec.STRING.fieldOf("operator").codec();
+    private static final ProgramNodeScope MENTALOUT = ProgramNodeScope.category(AcademyCraft.academy("mentalout"));
+    private static final List<ProgramFactorNodes.Entry<?>> ENTRIES = List.of(
+            value("spatial/factor_vector_operation", OPERATOR, "add",
+                    ProgramFactorAlgebra::vectorOperationSchema, ProgramFactorAlgebra::vectorOperation),
+            value("spatial/factor_direction_between", UNIT, false,
+                    ignored -> schema(List.of(requiredInput("from", VECTOR), requiredInput("to", VECTOR)), "direction", VECTOR),
+                    (context, config, inputs) -> data("direction", VECTOR, vector(inputs, "to").subtract(vector(inputs, "from")))),
+            value("spatial/factor_vector_reverse", UNIT, false,
+                    ignored -> schema(List.of(requiredInput("vector", VECTOR)), "result", VECTOR),
+                    (context, config, inputs) -> data("result", VECTOR, vector(inputs, "vector").scale(-1))),
+            value("spatial/factor_vector_normalize", UNIT, false,
+                    ignored -> schema(List.of(requiredInput("vector", VECTOR)), "result", VECTOR),
+                    (context, config, inputs) -> data("result", VECTOR, unit(vector(inputs, "vector")))),
+            value("spatial/factor_vector_distance", UNIT, false,
+                    ignored -> schema(List.of(requiredInput("from", VECTOR), requiredInput("to", VECTOR)), "distance", FLOAT),
+                    (context, config, inputs) -> number("distance", vector(inputs, "to").subtract(vector(inputs, "from")).length())),
+            value("logic/factor_vector_compare", UNIT, false,
+                    ignored -> schema(List.of(requiredInput("left", VECTOR), requiredInput("right", VECTOR)), "result", BOOLEAN),
+                    (context, config, inputs) -> {
+                        var left = vector(inputs, "left");
+                        var right = vector(inputs, "right");
+                        return data("result", BOOLEAN, sameDirection(left, right));
+                    }),
+            value("logic/factor_arithmetic", OPERATOR, "add",
+                    ignored -> schema(List.of(requiredInput("left", FLOAT), requiredInput("right", FLOAT),
+                            optionalInput("operator", TEXT)), "result", FLOAT),
+                    (context, config, inputs) -> {
+                        double left = number(inputs, "left", 0);
+                        double right = number(inputs, "right", 0);
+                        return number("result", switch (text(inputs, "operator", config)) {
+                            case "add" -> left + right;
+                            case "subtract" -> left - right;
+                            case "multiply" -> left * right;
+                            case "divide" -> left / right;
+                            case "modulo" -> left % right;
+                            case "power" -> Math.pow(left, right);
+                            case "root" -> root(left, right);
+                            default -> throw new IllegalArgumentException("Unknown numeric operation");
+                        });
+                    }),
+            value("logic/factor_numeric_compare", OPERATOR, "equal",
+                    ignored -> schema(List.of(requiredInput("left", FLOAT), requiredInput("right", FLOAT)), "result", BOOLEAN),
+                    (context, config, inputs) -> data("result", BOOLEAN,
+                            compare(number(inputs, "left", 0), number(inputs, "right", 0), config))),
+            value("value/random_factor_number", RandomConfiguration.CODEC, new RandomConfiguration(0, 100, false),
+                    ignored -> schema(List.of(optionalInput("lower", FLOAT), optionalInput("upper", FLOAT)), "value", FLOAT),
+                    (context, config, inputs) -> {
+                        double lower = number(inputs, "lower", config.lower());
+                        double upper = number(inputs, "upper", config.upper());
+                        if (lower > upper) throw new IllegalArgumentException("Lower bound exceeds upper bound");
+                        double weight = lower == upper ? 0 : ThreadLocalRandom.current().nextDouble();
+                        double value = lower * (1 - weight) + upper * weight;
+                        return number("value", config.roundDown() ? Math.floor(value) : value);
+                    }),
+            new ProgramFactorNodes.Entry<>("collection/factor_limit", UNIT, false,
+                    ignored -> schema(List.of(requiredInput("collection", FACTOR_COLLECTION), requiredInput("count", FLOAT)),
+                            "value", FACTOR_COLLECTION), ProgramNodeRole.VALUE, ProgramNodePurity.PURE,
+                    (context, config, inputs) -> {
+                        var limit = new ProgramFactor.Numeric(number(inputs, "count", 0)).floorToInt(0, Integer.MAX_VALUE);
+                        return collection(factors(inputs).stream().filter(ProgramFactor.Entity.class::isInstance).limit(limit).toList());
+                    }, MENTALOUT),
+            filter("filter/factor_entity_type", Codec.STRING.fieldOf("type").codec(), "minecraft:player",
+                    List.of(optionalInput("type", TEXT)), (context, config, inputs, entity) -> {
+                        var type = Identifier.tryParse(text(inputs, "type", config));
+                        return type != null && BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).equals(type);
+                    }),
+            health("filter/factor_health", false),
+            health("filter/factor_max_health", true),
+            new ProgramFactorNodes.Entry<>("filter/factor_block_tag", Codec.STRING.fieldOf("selectors").codec(),
+                    "minecraft:mineable/pickaxe",
+                    ignored -> schema(List.of(requiredInput("collection", FACTOR_COLLECTION), optionalInput("selectors", TEXT)),
+                            "value", FACTOR_COLLECTION), ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY,
+                    (context, config, inputs) -> {
+                        var selector = text(inputs, "selectors", config).strip();
+                        var id = Identifier.parse(selector.startsWith("#") ? selector.substring(1) : selector);
+                        var tag = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BLOCK, id);
+                        var level = BridgeKind.level(context);
+                        return collection(factors(inputs).stream().filter(factor -> {
+                            if (!(factor instanceof ProgramFactor.Vector)) return false;
+                            var address = (ProgramBlockPosition) BridgeKind.BLOCK.unpack(context, factor);
+                            var pos = new net.minecraft.core.BlockPos(address.x(), address.y(), address.z());
+                            return level.hasChunkAt(pos) && level.getBlockState(pos).is(tag);
+                        }).toList());
+                    })
+    );
+
+    private ProgramFactorAlgebra() {}
+
+    public static void registerTypes(Map<Identifier, ProgramNodeType<?>> types) {
+        ENTRIES.forEach(entry -> types.put(entry.id(), entry));
+    }
+
+    static void registerExecutors(Map<Identifier, ProgramNodeExecutor<?>> executors) {
+        ENTRIES.forEach(entry -> executors.put(entry.id(), entry.executor()));
+    }
+
+    public static com.google.gson.JsonObject defaultConfiguration(Identifier id) {
+        return ENTRIES.stream().filter(entry -> entry.id().equals(id)).findFirst()
+                .map(ProgramFactorNodes.Entry::encodeDefault).orElseGet(com.google.gson.JsonObject::new);
+    }
+
+    private static ProgramNodeSchema vectorOperationSchema(String operation) {
+        var left = requiredInput("left", VECTOR);
+        return switch (operation) {
+            case "scale" -> schema(List.of(left, requiredInput("scalar", FLOAT)), "result", VECTOR);
+            case "dot" -> schema(List.of(left, requiredInput("right", VECTOR)), "result", FLOAT);
+            case "add", "subtract", "cross" -> schema(List.of(left, requiredInput("right", VECTOR)), "result", VECTOR);
+            default -> throw new IllegalArgumentException("Unknown vector operation");
+        };
+    }
+
+    private static ProgramNodeStep vectorOperation(ProgramVmContext context, String operator, ProgramInputView inputs) {
+        var left = vector(inputs, "left");
+        return switch (operator) {
+            case "dot" -> number("result", left.dot(vector(inputs, "right")));
+            case "scale" -> data("result", VECTOR, left.scale(number(inputs, "scalar", 0)));
+            case "add" -> data("result", VECTOR, left.add(vector(inputs, "right")));
+            case "subtract" -> data("result", VECTOR, left.subtract(vector(inputs, "right")));
+            case "cross" -> data("result", VECTOR, left.cross(vector(inputs, "right")));
+            default -> throw new IllegalArgumentException("Unknown vector operation");
+        };
+    }
+
+    private static ProgramVector unit(ProgramVector vector) {
+        var max = Math.max(Math.abs(vector.x()), Math.max(Math.abs(vector.y()), Math.abs(vector.z())));
+        if (max == 0) return vector;
+        var scaled = new ProgramVector(vector.x() / max, vector.y() / max, vector.z() / max);
+        return scaled.scale(1 / scaled.length());
+    }
+
+    private static boolean sameDirection(ProgramVector left, ProgramVector right) {
+        return unit(left).dot(unit(right)) >= 1 - 1.0e-9;
+    }
+
+    private static double root(double value, double degree) {
+        if (degree == 0) throw new IllegalArgumentException("Root degree must be nonzero");
+        if (value < 0 && Math.abs(degree % 2) == 1) return -Math.pow(-value, 1 / degree);
+        return Math.pow(value, 1 / degree);
+    }
+
+    private static ProgramFactorNodes.Entry<HealthConfiguration> health(String path, boolean maximum) {
+        var defaults = new HealthConfiguration("greater", 10, false);
+        return filter(path, maximum ? HealthConfiguration.MAXIMUM_CODEC : HealthConfiguration.CODEC, defaults,
+                List.of(optionalInput("health", FLOAT)), (context, config, inputs, entity) -> {
+                    if (!(entity instanceof LivingEntity living)) return false;
+                    var health = maximum ? living.getMaxHealth() : living.getHealth();
+                    if (config.percent() && living.getMaxHealth() > 0) health = 100 * health / living.getMaxHealth();
+                    return compare(health, number(inputs, "health", config.health()), config.operator());
+                });
+    }
+
+    private static boolean compare(double left, double right, String operator) {
+        return switch (operator) {
+            case "greater" -> left > right;
+            case "less" -> left < right;
+            case "equal" -> left == right;
+            default -> throw new IllegalArgumentException("Unknown comparison");
+        };
+    }
+
+    private static <C> ProgramFactorNodes.Entry<C> filter(String path, Codec<C> codec, C defaults,
+            List<ProgramPortDefinition> options, EntityTest<C> test) {
+        var ports = new java.util.ArrayList<>(options);
+        ports.addFirst(requiredInput("collection", FACTOR_COLLECTION));
+        return new ProgramFactorNodes.Entry<>(path, codec, defaults,
+                ignored -> schema(ports, "value", FACTOR_COLLECTION), ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY,
+                (context, config, inputs) -> {
+                    ServerLevel level = BridgeKind.level(context);
+                    Predicate<ProgramFactor> matches = factor -> {
+                        if (!(factor instanceof ProgramFactor.Entity reference)) return false;
+                        var entity = level.getEntity(reference.id());
+                        return entity != null && !entity.isRemoved() && test.test(context, config, inputs, entity);
+                    };
+                    return collection(factors(inputs).stream().filter(matches).toList());
+                });
+    }
+
+    private static <C> ProgramFactorNodes.Entry<C> value(String path, Codec<C> codec, C defaults,
+            Function<C, ProgramNodeSchema> schemas, ProgramNodeExecutor<C> executor) {
+        return new ProgramFactorNodes.Entry<>(path, codec, defaults, schemas, ProgramNodeRole.VALUE,
+                ProgramNodePurity.PURE, executor);
+    }
+
+    private static ProgramNodeSchema schema(List<ProgramPortDefinition> inputs, String name, ProgramValueType type) {
+        return new ProgramNodeSchema(inputs, List.of(output(name, type)));
+    }
+
+    private static ProgramVector vector(ProgramInputView inputs, String port) {
+        return (ProgramVector) inputs.require(port, VECTOR).value();
+    }
+
+    private static double number(ProgramInputView inputs, String port, double fallback) {
+        var value = inputs.first(port).map(input -> ((Number) input.value()).doubleValue()).orElse(fallback);
+        return new ProgramFactor.Numeric(value).value();
+    }
+
+    private static String text(ProgramInputView inputs, String port, String fallback) {
+        return inputs.first(port).map(input -> (String) input.value()).orElse(fallback);
+    }
+
+    private static List<ProgramFactor> factors(ProgramInputView inputs) {
+        return ((ProgramFactor.Collection) inputs.require("collection", FACTOR_COLLECTION).value()).values();
+    }
+
+    private static ProgramNodeStep collection(List<ProgramFactor> factors) {
+        return data("value", FACTOR_COLLECTION, new ProgramFactor.Collection(factors));
+    }
+
+    private static ProgramNodeStep number(String name, double number) {
+        return data(name, FLOAT, new ProgramFactor.Numeric(number).value());
+    }
+
+    private static ProgramNodeStep data(String port, ProgramValueType type, Object value) {
+        return ProgramNodeStep.data(Map.of(port, new ProgramValue<>(type, value)));
+    }
+
+    private interface EntityTest<C> {
+        boolean test(ProgramVmContext context, C config, ProgramInputView inputs, Entity entity);
+    }
+
+    public record RandomConfiguration(double lower, double upper, boolean roundDown) {
+        private static final Codec<RandomConfiguration> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.DOUBLE.fieldOf("lower").forGetter(RandomConfiguration::lower),
+                Codec.DOUBLE.fieldOf("upper").forGetter(RandomConfiguration::upper),
+                Codec.BOOL.fieldOf("round_down").forGetter(RandomConfiguration::roundDown)
+        ).apply(instance, RandomConfiguration::new));
+    }
+
+    public record HealthConfiguration(String operator, double health, boolean percent) {
+        private static final Codec<HealthConfiguration> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.STRING.fieldOf("operator").forGetter(HealthConfiguration::operator),
+                Codec.DOUBLE.fieldOf("health").forGetter(HealthConfiguration::health),
+                Codec.BOOL.fieldOf("percent").forGetter(HealthConfiguration::percent)
+        ).apply(instance, HealthConfiguration::new));
+        private static final Codec<HealthConfiguration> MAXIMUM_CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.STRING.fieldOf("operator").forGetter(HealthConfiguration::operator),
+                Codec.DOUBLE.fieldOf("health").forGetter(HealthConfiguration::health)
+        ).apply(instance, (operator, health) -> new HealthConfiguration(operator, health, false)));
+    }
+}

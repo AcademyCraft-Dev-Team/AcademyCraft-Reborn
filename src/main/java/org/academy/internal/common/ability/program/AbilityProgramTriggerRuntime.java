@@ -14,6 +14,9 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.ServerChatEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.event.SkillExecutionFinishEvent;
+import org.academy.api.server.ability.program.ProgramSkillCasting;
+import net.minecraft.resources.Identifier;
 
 import java.util.*;
 
@@ -30,8 +33,28 @@ public final class AbilityProgramTriggerRuntime {
     private static final Map<UUID, Object> MELEE_TARGETS = new HashMap<>();
     private static final Map<UUID, String> CHAT_MESSAGES = new HashMap<>();
     private static final Map<UUID, UUID> CHAT_SENDERS = new HashMap<>();
+    private static final Map<UUID, Identifier> TRIGGER_SKILLS = new HashMap<>();
 
     private AbilityProgramTriggerRuntime() {
+    }
+
+    @SubscribeEvent
+    public static void onSkillFinished(SkillExecutionFinishEvent event) {
+        if (event.continuous() || !event.successful()) return;
+        var player = event.context().player();
+        var id = player.getUUID();
+        if (EXECUTING.contains(id) || ProgramSkillCasting.isProgramCast(player)) return;
+        var previous = TRIGGER_SKILLS.put(id, event.context().skill().getKey());
+        try {
+            dispatch(player, ProgramTriggers.Type.SKILL, null);
+        } finally {
+            if (previous == null) TRIGGER_SKILLS.remove(id);
+            else TRIGGER_SKILLS.put(id, previous);
+        }
+    }
+
+    static Identifier currentTriggerSkill(UUID player) {
+        return TRIGGER_SKILLS.get(player);
     }
 
     @SubscribeEvent
@@ -46,7 +69,13 @@ public final class AbilityProgramTriggerRuntime {
         var player = event.getPlayer();
         var message = ProgramChatHistory.slice(event.getRawText(), 0,
                 ProgramChatHistory.MAX_CODE_POINTS);
-        var recipients = List.copyOf(player.level().getServer().getPlayerList().getPlayers());
+        var privateMessage = ProgramChatActions.privateForSender(player.getUUID(), message);
+        var recipients = privateMessage ? List.of(player)
+                : List.copyOf(player.level().getServer().getPlayerList().getPlayers());
+        if (privateMessage) {
+            event.setCanceled(true);
+            player.sendSystemMessage(event.getMessage());
+        }
         recipients.forEach(recipient -> ProgramChatHistory.record(recipient, message));
         for (var recipient : recipients) {
             var id = recipient.getUUID();
@@ -188,6 +217,7 @@ public final class AbilityProgramTriggerRuntime {
         CHAT_MESSAGES.remove(id);
         CHAT_SENDERS.remove(id);
         ProgramChatHistory.clear(id);
+        ProgramChatActions.clear(id);
         ProgramTriggers.clear(id);
     }
 

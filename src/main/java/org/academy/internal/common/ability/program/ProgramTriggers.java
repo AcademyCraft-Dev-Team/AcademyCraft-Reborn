@@ -6,6 +6,11 @@ import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds
 
 
 import com.mojang.serialization.JsonOps;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import org.academy.AcademyCraft;
+import org.academy.api.server.ability.AbilitySystemServer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.program.AbilityProgram;
@@ -22,6 +27,9 @@ import java.util.UUID;
 public final class ProgramTriggers {
     public static final int DEFAULT_LOOP_INTERVAL = 40;
     private static final Map<HealthLatchKey, Boolean> HEALTH_LATCHES = new HashMap<>();
+    private static final Map<HealthLatchKey, ThresholdSample> THRESHOLD_SAMPLES = new HashMap<>();
+    public static final Identifier RESOURCE_THRESHOLD = AcademyCraft.academy("program/core/flow/resource_threshold");
+    public static final Identifier SKILL_TRIGGER = AcademyCraft.academy("program/core/flow/skill_trigger");
 
     private ProgramTriggers() {
     }
@@ -37,6 +45,14 @@ public final class ProgramTriggers {
      * Toggles the saved enabled flag of a periodic-trigger program.
      */
     public static Optional<LoopToggle> toggleLoop(AbilityProgram program) {
+        return changeLoop(program, null);
+    }
+
+    public static Optional<LoopToggle> disableActiveLoop(AbilityProgram program) {
+        return changeLoop(program, false);
+    }
+
+    private static Optional<LoopToggle> changeLoop(AbilityProgram program, Boolean requested) {
         var entry = triggerEntry(program);
         if (entry == null || type(entry.type()) != Type.LOOP) return Optional.empty();
         var decoded = CommonProgramNodeCatalog.LoopTriggerConfiguration.CODEC
@@ -44,8 +60,10 @@ public final class ProgramTriggers {
                 .result()
                 .orElse(null);
         if (decoded == null) return Optional.empty();
+        var enabled = requested == null ? !decoded.enabled() : requested;
+        if (enabled == decoded.enabled()) return Optional.empty();
         var configuration = entry.configuration().getAsJsonObject().deepCopy();
-        configuration.addProperty("enabled", !decoded.enabled());
+        configuration.addProperty("enabled", enabled);
         var nodes = program.graph().nodes().stream()
                 .map(node -> node.id() == entry.id()
                         ? new ProgramGraph.Node(
@@ -61,7 +79,7 @@ public final class ProgramTriggers {
                         new ProgramGraph(nodes, program.graph().edges()),
                         program.editorLayout()
                 ),
-                !decoded.enabled()
+                enabled
         ));
     }
 
@@ -95,6 +113,7 @@ public final class ProgramTriggers {
                 }
             }
             case MELEE, HURT, CHAT -> true;
+            case SKILL -> false;
             case HEALTH -> false;
         };
     }
@@ -131,6 +150,16 @@ public final class ProgramTriggers {
     ) {
         var entry = triggerEntry(program);
         if (entry == null || type(entry.type()) != Type.HEALTH) return false;
+        if (entry.type().equals(RESOURCE_THRESHOLD)) {
+            var key = new HealthLatchKey(player.getUUID(), category, slot);
+            var threshold = ThresholdConfiguration.CODEC.parse(JsonOps.INSTANCE, entry.configuration())
+                    .result().orElse(null);
+            if (threshold == null) return false;
+            var current = new ThresholdSample(program.id(), threshold, threshold.matches(player));
+            var previous = THRESHOLD_SAMPLES.put(key, current);
+            return previous != null && previous.program().equals(current.program())
+                    && previous.configuration().equals(threshold) && !previous.matches() && current.matches();
+        }
         var decoded = CommonProgramNodeCatalog.HealthThresholdTriggerConfiguration.CODEC
                 .parse(JsonOps.INSTANCE, entry.configuration())
                 .result()
@@ -153,10 +182,21 @@ public final class ProgramTriggers {
 
     public static void clear(UUID playerId) {
         HEALTH_LATCHES.keySet().removeIf(key -> key.playerId.equals(playerId));
+        THRESHOLD_SAMPLES.keySet().removeIf(key -> key.playerId.equals(playerId));
     }
 
     public static void clear() {
         HEALTH_LATCHES.clear();
+        THRESHOLD_SAMPLES.clear();
+    }
+
+    public static boolean matchesSkill(AbilityProgram program, Identifier skill) {
+        var entry = triggerEntry(program);
+        return entry != null && entry.type().equals(SKILL_TRIGGER)
+                && entry.configuration().isJsonObject()
+                && entry.configuration().getAsJsonObject().has("skill")
+                && entry.configuration().getAsJsonObject().get("skill").isJsonPrimitive()
+                && skill.toString().equals(entry.configuration().getAsJsonObject().get("skill").getAsString());
     }
 
     private static ProgramGraph.Node triggerEntry(AbilityProgram program) {
@@ -173,6 +213,8 @@ public final class ProgramTriggers {
         if (id.equals(CommonProgramNodeIds.TRIGGER_MOVEMENT)) return Type.MOVEMENT;
         if (id.equals(CommonProgramNodeIds.TRIGGER_HEALTH_THRESHOLD)) return Type.HEALTH;
         if (id.equals(CommonProgramNodeIds.TRIGGER_CHAT)) return Type.CHAT;
+        if (id.equals(RESOURCE_THRESHOLD)) return Type.HEALTH;
+        if (id.equals(SKILL_TRIGGER)) return Type.SKILL;
         return null;
     }
 
@@ -182,12 +224,41 @@ public final class ProgramTriggers {
         MOVEMENT,
         HURT,
         HEALTH,
-        CHAT
+        CHAT,
+        SKILL
     }
 
     public record LoopToggle(AbilityProgram program, boolean enabled) {
     }
 
     private record HealthLatchKey(UUID playerId, Identifier category, int slot) {
+    }
+
+    private record ThresholdSample(UUID program, ThresholdConfiguration configuration, boolean matches) {
+    }
+
+    public record ThresholdConfiguration(String resource, boolean above, double threshold) {
+        private static final Codec<String> RESOURCE_CODEC = Codec.STRING.validate(value -> switch (value) {
+            case "hp", "cp", "sp", "mp" -> DataResult.success(value);
+            default -> DataResult.error(() -> "Unknown threshold resource " + value);
+        });
+        public static final Codec<ThresholdConfiguration> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                RESOURCE_CODEC.fieldOf("resource").forGetter(ThresholdConfiguration::resource),
+                Codec.BOOL.fieldOf("above").forGetter(ThresholdConfiguration::above),
+                Codec.doubleRange(0, Double.MAX_VALUE).fieldOf("threshold").forGetter(ThresholdConfiguration::threshold)
+        ).apply(instance, ThresholdConfiguration::new));
+
+        boolean matches(ServerPlayer player) {
+            var system = AbilitySystemServer.getSystem(player);
+            var id = player.getUUID();
+            var value = switch (resource) {
+                case "hp" -> player.getHealth();
+                case "cp" -> system.getPlayerAvailableCP(id);
+                case "sp" -> system.getPlayerCurrSP(id);
+                case "mp" -> system.getPlayerCurrMP(id);
+                default -> throw new IllegalStateException("Unsupported threshold resource");
+            };
+            return above ? value > threshold : value < threshold;
+        }
     }
 }

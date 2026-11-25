@@ -173,15 +173,30 @@ public final class DarkmatterShaping extends Skill {
 
         public static boolean createShaped(ServerPlayer player, DarkmatterShape shape,
                                            int alphaPercent, Map<String, Integer> requestedModifiers) {
-            return createShapedResult(player, shape, alphaPercent, requestedModifiers)
-                    == Result.SHAPED;
+            return createShaped(player, shape, alphaPercent, requestedModifiers, DarkmatterBlockProfile.DEFAULT);
         }
 
-        private static Result createShapedResult(ServerPlayer player, DarkmatterShape shape,
-                                                 int alphaPercent,
-                                                 Map<String, Integer> requestedModifiers) {
-            return createShapedResult(player, shape, alphaPercent, requestedModifiers,
-                    DarkmatterBlockProfile.DEFAULT);
+        public static boolean createShaped(ServerPlayer player, DarkmatterShape shape, int alphaPercent,
+                                           Map<String, Integer> requestedModifiers, DarkmatterBlockProfile blockProfile) {
+            return createShapedResult(player, shape, alphaPercent, requestedModifiers, blockProfile) == Result.SHAPED;
+        }
+
+        public static boolean constructBlock(ServerPlayer player, net.minecraft.core.BlockPos position,
+                                             DarkmatterBlockProfile profile, float costMultiplier) {
+            var skill = Skills.DARKMATTER_SHAPING.get();
+            if (!skill.isEnabled(player) || !Float.isFinite(costMultiplier) || costMultiplier <= 0) return false;
+            var system = AbilitySystemServer.getSystem(player);
+            var shape = DarkmatterShape.BLOCK;
+            if (!shape.isUnlockedAt(system.getPlayerLevel(player.getUUID()))) return false;
+            var cost = shapingCost(shape.baseMatterCost(), skill.getEffectiveProficiencyMilestone(player))
+                    * costMultiplier / shape.outputCount();
+            var placed = org.academy.api.server.ability.darkmatter.DarkmatterBlocks.place(player, position, profile,
+                    () -> system.getDarkmatterResourceManager().consume(player, cost, skill, skill.getIterationTicks(player)));
+            if (placed) {
+                skill.reportTrigger(player);
+                skill.reportActivity(player, true);
+            }
+            return placed;
         }
 
         private static Result createShapedResult(ServerPlayer player, DarkmatterShape shape,
@@ -190,6 +205,10 @@ public final class DarkmatterShaping extends Skill {
                                                  DarkmatterBlockProfile blockProfile) {
             var skill = Skills.DARKMATTER_SHAPING.get();
             if (!skill.isEnabled(player)) return Result.UNAVAILABLE;
+            if (shape == DarkmatterShape.BLOCK
+                    && !org.academy.api.server.ability.darkmatter.DarkmatterBlocks.validProfile(blockProfile)) {
+                return Result.INVALID_PROFILE;
+            }
             var system = AbilitySystemServer.getSystem(player);
             var level = Math.clamp(system.getPlayerLevel(player.getUUID()), 1, 5);
             var milestone = skill.getEffectiveProficiencyMilestone(player);

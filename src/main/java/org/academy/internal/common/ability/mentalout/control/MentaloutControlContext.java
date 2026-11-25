@@ -467,6 +467,14 @@ public final class MentaloutControlContext extends ServerContext {
 
     /** Toggles Mental Stupor only for a selected subset without changing the global auto-apply mode. */
     public BatchResult toggleStupor(Set<UUID> subjectIds) {
+        return changeStupor(subjectIds, true);
+    }
+
+    public BatchResult enableStupor(Set<UUID> subjectIds) {
+        return changeStupor(subjectIds, false);
+    }
+
+    private BatchResult changeStupor(Set<UUID> subjectIds, boolean toggle) {
         if (ended || subjectIds == null || subjectIds.isEmpty()) return BatchResult.NONE;
         var requested = Set.copyOf(subjectIds);
         var candidates = entries.values().stream()
@@ -476,6 +484,7 @@ public final class MentaloutControlContext extends ServerContext {
         if (candidates.isEmpty()) return new BatchResult(0, requested.size(), 0, false, false);
         var enable = candidates.stream().anyMatch(entry -> entry.stupor == null || entry.stupor.isClosed());
         if (!enable) {
+            if (!toggle) return new BatchResult(0, requested.size() - candidates.size(), 0, true, false);
             for (var entry : candidates) {
                 close(entry.stupor);
                 entry.stupor = null;
@@ -600,6 +609,14 @@ public final class MentaloutControlContext extends ServerContext {
 
     /** Toggles Impression Manipulation only for a selected subset. */
     public BatchResult toggleImpression(Set<UUID> subjectIds) {
+        return changeImpression(subjectIds, true);
+    }
+
+    public BatchResult enableImpression(Set<UUID> subjectIds) {
+        return changeImpression(subjectIds, false);
+    }
+
+    private BatchResult changeImpression(Set<UUID> subjectIds, boolean toggle) {
         if (ended || subjectIds == null || subjectIds.isEmpty()) return BatchResult.NONE;
         var requested = Set.copyOf(subjectIds);
         var candidates = entries.values().stream()
@@ -609,6 +626,7 @@ public final class MentaloutControlContext extends ServerContext {
         if (candidates.isEmpty()) return new BatchResult(0, requested.size(), 0, false, false);
         var enable = candidates.stream().anyMatch(entry -> entry.impression == null || entry.impression.isClosed());
         if (!enable) {
+            if (!toggle) return new BatchResult(0, requested.size() - candidates.size(), 0, true, false);
             for (var entry : candidates) {
                 close(entry.impression);
                 entry.impression = null;

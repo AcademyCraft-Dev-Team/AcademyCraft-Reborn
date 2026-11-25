@@ -1,0 +1,237 @@
+{
+  "source": "D:/MC/精密操作修改方案.xlsx#节点!A1:N44",
+  "node_id_prefix": "academy:program/",
+  "columns": {"A": "目标与方向", "C": "集合操作", "E": "过滤", "G": "运算逻辑", "I": "流程", "K": "行动", "M": "值"},
+  "entry_format": ["节点路径", "接入方式", "验收场景"],
+  "catalog": {
+    "layers": ["基础", "进阶"],
+    "retired_nodes": "旧的专用集合、方向或位置节点和其他表外非行动节点已从新建目录、搜索和接线推荐移除。新建模板也会跳过包含这些节点的配方。",
+    "adapted_node_prefix": "academy:program/factor/",
+    "action_admission": "沿用原有能力和许可检查。",
+    "package_editor": "框选后 Ctrl+G 打开命名框，Enter 创建，Ctrl+Shift+G 打开封装管理。"
+  },
+  "states": {
+    "native": "改版因子节点或共用服务",
+    "bridge": "保留旧节点，使用显式因子转换",
+    "partial": "已有入口，仍有表中行为待核对或补齐",
+    "pending": "需要补齐节点"
+  },
+  "verification": {
+    "development": "build/precision-unified-package-dev.log",
+    "release": "build/precision-unified-package-release.log",
+    "editor_english": "run/native-sublevel-direct-smoke-precision-query-play-en-unified-final/precision-query-play-en_us-result.json",
+    "editor_chinese": "run/native-sublevel-direct-smoke-precision-query-play-zh-unified-final/precision-query-play-zh_cn-result.json",
+    "dedicated_two_clients": "run/precision-factor-multiplayer-r6/server-result.txt",
+    "teleport_and_signed_push": "build/precision-factor-actions-gametest.log",
+    "ordinary_shaping_and_construction": "build/precision-factor-final-dev-r4.log",
+    "darkmatter_block_triggers_and_effects": "build/precision-factor-final-dev-r5.log",
+    "darkmatter_cross_dimension_collection": "build/precision-factor-darkmatter-entanglement-r3.log",
+    "darkmatter_restart_unloaded_endpoint": "run/precision-factor-multiplayer-ledger-r2/server-result.txt",
+    "native_query": "build/precision-factor-native-r5.log",
+    "native_physics": "run/native-structure-physics-smoke-server-factor/native-structure-physics-server-result.txt",
+    "native_structure_teleport": "run/native-sublevel-direct-smoke-teleport-unified-native/structure-teleport-result.json",
+    "sable_structure_teleport": "run/native-sublevel-direct-smoke-teleport-unified-suite/structure-teleport-result.json",
+    "sable_full_server": {
+      "result": "run/sable-compat/precision-factor-r3/server/sable-structure-server-result.txt",
+      "baseline": "build/precision-factor-sable-baseline/run/sable-compat/precision-check/server/sable-structure-server-result.txt",
+      "baseline_revision": "89cda945",
+      "detail": "高速喷流上升速度断言失败，改版前复现同一数值。结构查询、程序控制及相对传送有独立实机记录。"
+    }
+  },
+  "rows": {
+    "1": {"A": ["core/value/factor_pack + core/value/factor_unpack + core/value/empty_factor", "native", "九类因子往返，UUID 失效、结构重新激活、负数取整、零向量、空值与未接线"]},
+    "3": {
+      "A": ["factor/core/query/caster", "native", "在各能力下直接输出能力者 UUID 因子"],
+      "C": ["core/collection/factor_union", "native", "混合集合按首次出现顺序合并"],
+      "E": ["factor/core/filter/entity/exact", "native", "从混合集合按注册名、标签和 NBT 保留实体"],
+      "G": ["core/spatial/factor_vector_operation", "native", "数乘、点乘、叉乘、加减和零向量"],
+      "I": ["entry/on_cast", "bridge", "点击程序槽位后执行一次"],
+      "K": ["core/action/cast_skill", "native", "普通施放、未习得拒绝、扣费与同链路回触"],
+      "M": ["core/value/float", "native", "保留双精度与负小数"]
+    },
+    "4": {
+      "A": ["core/query/factor_look_target", "native", "切换实体、方块和结构，比较能力者视线与显式实体视线"],
+      "C": ["core/collection/factor_intersection", "native", "交集保留左集合顺序"],
+      "E": ["factor/core/filter/block/exact", "native", "按方块标签和服务端方块实体 NBT 过滤，同时保留输入坐标"],
+      "G": ["core/spatial/factor_vector_reverse", "native", "三轴反向且保留模长"],
+      "I": ["core/flow/trigger/hurt", "bridge", "开启与关闭受击触发"],
+      "K": ["core/action/chat_text", "native", "双客户端核对默认私人、公屏权限与限流"],
+      "M": ["core/value/random_factor_number", "native", "验证填写或接线上下限和向下取整"]
+    },
+    "5": {
+      "A": ["factor/core/query/entity_position", "native", "脚下、中心、眼部与未接输入自查"],
+      "C": ["core/collection/factor_difference", "native", "差集按因子值比较"],
+      "E": ["factor/core/filter/entity/alive", "native", "失效 UUID 和已死亡实体不进入结果"],
+      "G": ["core/spatial/factor_vector_normalize", "native", "从任意非零向量得到单位向量，零向量保持零"],
+      "I": ["core/flow/trigger/loop + core/flow/end_run", "native", "错误后重试，显式结束后快捷键重新启动"],
+      "K": ["core/action/silence_errors", "native", "后续聊天提示消失，编辑器诊断保留"],
+      "M": ["core/value/text", "bridge", "注册名和多字节聊天文本"]
+    },
+    "6": {
+      "A": ["factor/core/query/entity_look_direction", "native", "能力者和显式实体的视线"],
+      "C": ["core/collection/factor_nearest_point", "native", "选中目标类型与距离并列顺序"],
+      "E": ["factor/core/filter/entity/allied_to", "native", "实体阵营和队伍"],
+      "G": ["core/logic/factor_arithmetic", "native", "除余、乘方、开方、运算名输入和非法数值"],
+      "I": ["core/flow/trigger/melee", "bridge", "命中攻击才触发"],
+      "K": ["core/action/factor_shared_variable_set", "native", "重登后保留混合集合且按能力隔离"],
+      "M": ["core/value/pi", "native", "输出 Math.PI"]
+    },
+    "7": {
+      "A": ["core/query/factor_raycast", "native", "从输入点按方向选最先命中实体、方块或结构"],
+      "C": ["core/collection/factor_nearest_ray", "native", "射线后方按距原点计算，等距按插入顺序"],
+      "E": ["factor/core/filter/entity/hostile_to", "native", "已有仇恨和近期攻击记录"],
+      "G": ["core/logic/factor_numeric_compare", "native", "大于、等于、小于"],
+      "I": ["core/flow/trigger/movement", "bridge", "潜行、跳跃、游泳、鞘翅和挥臂"],
+      "K": ["core/action/factor_shared_variable_clear", "native", "只清除指定名称"],
+      "M": ["core/value/e", "native", "输出 Math.E"]
+    },
+    "8": {
+      "A": ["core/query/factor_nearby", "native", "默认半径 16、三种目标与未加载方块"],
+      "C": ["core/collection/factor_random", "native", "按目标类型抽样，空集合返回空"],
+      "E": ["core/filter/hostile_factor", "native", "静止敌对生物和中立生物"],
+      "G": ["core/logic/factor_vector_compare", "native", "同向异长、反向和零向量"],
+      "I": ["core/flow/resource_threshold", "native", "四类跨阈值，无持续水平重触发"],
+      "K": ["core/action/factor_variable_set", "native", "同一次运行可读取，不跨运行"]
+    },
+    "9": {
+      "A": ["core/query/factor_entity_data", "native", "注册名、HP、CP、SP、MP 和属性注册名"],
+      "C": ["core/collection/factor_at", "native", "按目标类型从 1 计数，越界返回空"],
+      "E": ["core/filter/factor_entity_type", "native", "注册名与输入字符串过滤类型"],
+      "G": ["core/logic/text/compare", "bridge", "完全匹配与包含"],
+      "I": ["core/flow/trigger/chat", "bridge", "发送与接收、完全匹配与包含"],
+      "K": ["core/action/factor_variable_clear", "native", "清除后读到显式空"]
+    },
+    "10": {
+      "A": ["factor/core/query/entity_height", "native", "高低碰撞箱和姿势变化"],
+      "C": ["core/collection/factor_sort_point", "native", "稳定升序、降序并处理无效 UUID"],
+      "E": ["factor/core/filter/entity/visible_from", "native", "墙后遮挡和显式观察者"],
+      "G": ["core/logic/text_divide", "native", "以字符序号切分，多段结果组成因子集合"],
+      "I": ["core/flow/skill_trigger", "native", "触发完成事件与自动预算"],
+      "K": ["core/action/chat_prefix", "native", "同一前缀两名发送者只影响设规则的发送者"]
+    },
+    "11": {
+      "A": ["factor/core/query/entity_motion", "native", "静止、移动、负轴速度"],
+      "C": ["core/collection/factor_sort_ray", "native", "横向和反向目标的排序与稳定并列"],
+      "E": ["core/filter/factor_health", "native", "当前 HP 或百分比，支持大于、小于、等于"],
+      "G": ["core/logic/boolean/and", "native", "两个布尔因子的与"],
+      "I": ["core/collection/factor_foreach", "native", "类型选择、序号、嵌套遍历与提前结束"],
+      "K": ["core/action/relative_teleport", "native", "本地原点、实体跨维循环、方块和结构同维"]
+    },
+    "12": {
+      "A": ["core/spatial/factor_direction_between", "native", "B 减 A 保留距离"],
+      "C": ["core/collection/factor_single", "native", "显式空作为单个合法成员"],
+      "E": ["core/filter/factor_max_health", "native", "最大生命阈值"],
+      "G": ["core/logic/boolean/or", "bridge", "四组布尔输入"],
+      "I": ["core/flow/branch", "bridge", "真与假分别进入不同流程"],
+      "K": ["core/action/offset_attention", "native", "一次重定向、失效替代、显式引用与非玩家仇恨"]
+    },
+    "13": {
+      "A": ["core/spatial/factor_vector_distance", "native", "同一坐标系中两向量间距离"],
+      "C": ["core/collection/factor_empty", "native", "空集合区别于空因子"],
+      "E": ["factor/core/filter/entity/last_damaged_by", "native", "最近攻击者匹配"],
+      "G": ["core/logic/boolean/not", "bridge", "布尔取反"],
+      "I": ["core/flow/continue_loop", "bridge", "只继续最内层遍历"],
+      "K": ["core/action/factor_airflow_push + core/action/factor_vector_push + core/action/factor_magnetic_push + core/action/accelerator_center_motion + core/action/aeromanip_center_motion + core/action/electromaster_center_motion", "native", "正负冲量叠加、质心和符号角速度，分别验证原生与 Sable"]
+    },
+    "14": {
+      "A": ["core/spatial/vector_construct", "bridge", "双精度 XYZ，允许零向量"],
+      "C": ["core/collection/factor_exclude", "native", "按值排除，不改变其余顺序"],
+      "E": ["core/filter/factor_block_hardness", "native", "方块硬度的三种比较"],
+      "G": ["core/logic/factor_select", "native", "选择不同类型分支，包括空"],
+      "I": ["factor/core/flow/wait", "native", "等待时间向下取整，跨刻等待与取消"],
+      "K": ["core/action/mental_attack", "native", "免疫目标只结算一次并遵守伤害保护"]
+    },
+    "15": {
+      "A": ["core/spatial/vector_components", "bridge", "保留三个有符号分量"],
+      "C": ["core/collection/factor_add", "native", "重复成员保留首次位置"],
+      "E": ["core/filter/factor_block_tag", "native", "按方块标签保留目标"],
+      "G": ["core/logic/key_down", "native", "验证字母、方向键、修饰键、释放以及界面打开时的状态清理"],
+      "I": ["core/flow/break_loop", "bridge", "直接进入所处遍历的完成流程"],
+      "K": ["core/action/factor_current_recharge", "native", "红石粉、中继器、活塞、两来源叠加和充电出力"]
+    },
+    "16": {
+      "A": ["factor/core/query/block_normal", "native", "视线命中面和指定坐标射线"],
+      "C": ["core/collection/factor_limit", "native", "心理掌握实体按顺序取前 N 个"],
+      "E": ["core/filter/factor_distance", "native", "混合集合内实体、结构与方块坐标的半径边界"],
+      "G": ["core/query/factor_entity_exists", "native", "实体 UUID 有效、失效及可选距离限制"],
+      "I": ["core/state/factor_sample", "native", "保存一次数据，后续世界变化不影响取样结果"],
+      "K": ["core/action/factor_block_item_teleport", "native", "四模式、快捷栏位及固定和追加伤害消耗"]
+    },
+    "17": {
+      "A": ["core/query/text_to_factor", "native", "截段后解析 UUID、坐标和结构引用"],
+      "C": ["core/collection/factor_sort_entity_data", "native", "按攻击属性、生命和自定义属性稳定排序"],
+      "E": ["factor/core/filter/structure/blocks", "native", "有效结构内注册名与标签"],
+      "G": ["core/query/factor_block_exists", "native", "无方块、普通方块和未加载格"],
+      "I": ["core/flow/jump", "native", "跳到已命名序号、目标不存在和预算耗尽"],
+      "K": ["core/action/factor_structure_teleport", "native", "带方向和不带方向、占位失败原子回滚"]
+    },
+    "18": {
+      "A": ["core/query/factor_block_data", "native", "方块注册名、硬度、红石电量、储能比例与标签查询"],
+      "E": ["factor/core/filter/structure/source", "native", "技能和创建实体"],
+      "G": ["core/logic/text_divide", "native", "按成对区间取得内部字符串及其余部分"],
+      "K": ["core/action/disarm", "native", "非玩家真实装备只掉落一次"]
+    },
+    "19": {
+      "A": ["factor/core/query/structure_motion", "native", "两后端质心、线速度、角速度和质量"],
+      "E": ["factor/core/filter/structure/valid", "native", "验证当前物理实例，与旧激活 ID 区分"],
+      "K": ["core/action/mental_enroll", "native", "只改变名单，普通心灵介入读取同一名单"]
+    },
+    "20": {
+      "A": ["core/query/dimension_id", "native", "维度注册名，可供相对传送相关程序读取"],
+      "E": ["core/filter/reflected_factor", "native", "按反射者 UUID 和历史窗口过滤投射物"],
+      "K": ["core/action/mental_filter", "native", "租约、名单和命中反馈"]
+    },
+    "21": {
+      "A": ["factor/core/query/game_time", "native", "服务端 tick 持续递增"],
+      "E": ["core/filter/darkmatter_factor", "native", "识别已塑造方块和未元生物"],
+      "K": ["core/action/mental_stupor + core/action/mental_impression", "native", "程序和普通技能共用效果与受控名单"]
+    },
+    "22": {
+      "A": ["factor/core/query/chat_read", "native", "最近条目、字符起点和长度"],
+      "E": ["core/filter/magnetic_factor", "native", "混合集合只保留磁性方块、结构和装备携带者"],
+      "K": ["core/action/mental_release", "native", "远距、卸载和其他控制者的租约"]
+    },
+    "23": {
+      "A": ["factor/core/query/damage_attacker", "native", "受击快照保留攻击来源"],
+      "E": ["core/filter/chargeable_factor", "native", "按储能能力或红石信号过滤已有集合"],
+      "K": ["core/action/destroy_projectile", "native", "拦截规则、确认移除后播放光束"]
+    },
+    "24": {
+      "A": ["core/query/damage_amount", "bridge", "受击初始伤害量"],
+      "E": ["core/filter/factor_spatial_immunity", "native", "传送使与原子崩坏两系的免疫和可传送模式"],
+      "K": ["core/action/darkmatter_construct", "native", "正常塑造与程序构筑生成相同模板、范围和封装"]
+    },
+    "25": {
+      "A": ["factor/core/query/loop_index", "native", "返回已完成循环次数"],
+      "E": ["factor/mentalout/filter/mental_immunity", "native", "免疫与不免疫两种极性"],
+      "K": ["core/action/darkmatter_construct", "native", "触发快照、效果、双观察者、碰撞名单和资源模式；两种放置入口同时验收"]
+    },
+    "26": {
+      "A": ["factor/core/query/melee_target", "native", "返回当前命中的目标"],
+      "E": ["factor/mentalout/filter/control_supported", "native", "按控制能力筛选"],
+      "K": ["core/action/darkmatter_collect", "native", "余额不足、跨维、卸载与容量限制"]
+    },
+    "27": {
+      "A": ["core/query/chat_trigger_message", "bridge", "获取触发所用的实际消息"],
+      "E": ["factor/mentalout/filter/affected", "native", "普通技能和程序控制的目标"],
+      "K": ["core/action/darkmatter_tune + core/query/darkmatter_entanglement + core/action/darkmatter_settle", "native", "两所有者同频隔离，跨维排序，重启和失败扣款"]
+    },
+    "28": {"A": ["core/query/factor_shared_variable", "native", "空值、持久化与能力分类隔离"]},
+    "29": {"A": ["core/query/factor_variable", "native", "单次运行和子封装作用域"]},
+    "30": {"A": ["core/action/package_call + core/query/package_call", "native", "嵌套、删包、签名变化、权限和预算"]},
+    "31": {"A": ["core/query/package_arguments + core/flow/package_route + core/flow/package_return", "native", "框选、替换、多入口和多出口重接、撤销、导入导出"]},
+    "32": {"A": ["core/query/threat_projectiles", "native", "从附近弹射物中识别正在威胁能力者的目标"]},
+    "33": {"A": ["core/query/reflected_projectiles", "native", "读取由本人反射并在保留期内的投射物"]},
+    "34": {"A": ["factor/aeromanip/query/owned_jet_nozzle_count", "native", "默认半径内有效喷口计数"]},
+    "35": {"A": ["darkmatter/query/phase_state", "bridge", "相位、余量与容量各独立输出"]},
+    "36": {"A": ["core/query/factor_darkmatter_nearby", "native", "附近未元方块与未元生物混合集合"]},
+    "37": {"A": ["core/query/factor_chargeable_nearby", "native", "默认半径、红石弱充能与能量能力"]},
+    "38": {"A": ["core/query/factor_magnetic_nearby", "native", "方块、实体、结构及装备携带者"]},
+    "39": {"A": ["factor/meltdowner/target/spatial_address", "native", "零次元地址输出统一坐标向量"]},
+    "40": {"A": ["factor/mentalout/intrusion_target", "native", "潜入目标和能力者回落"]},
+    "41": {"A": ["factor/mentalout/roster", "native", "普通技能和程序共用名单"]},
+    "42": {"A": ["factor/target/current_target", "native", "有效仇恨目标和显式空"]},
+    "43": {"A": ["factor/target/last_attacker", "native", "有效攻击者、死亡或卸载"]},
+    "44": {"A": ["core/query/factor_last_attacked", "native", "最后一次攻击命中目标与非攻击查询区别"]}
+  }
+}

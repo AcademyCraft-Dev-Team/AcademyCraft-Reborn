@@ -84,10 +84,10 @@ public final class ProgramTaskTemplates {
         return Arrays.stream(Kind.values()).filter(kind -> kind.category.equals(definition.category())).toList();
     }
 
-    /** The palette may offer only recipes whose original nodes are present, released and entitled. */
+    /** The palette may offer only recipes made of nodes in the current authoring catalog. */
     public static List<Kind> available(AbilityProgramDefinition definition, Set<Identifier> capabilities) {
         Objects.requireNonNull(capabilities, "capabilities");
-        return forCategory(definition).stream().filter(kind -> supported(definition, kind)
+        return forCategory(definition).stream().filter(kind -> supported(definition, kind, true)
                 && capabilities.containsAll(requiredCapabilities(definition, kind))).toList();
     }
 
@@ -120,7 +120,7 @@ public final class ProgramTaskTemplates {
         if (!empty.graph().nodes().isEmpty() || !empty.graph().edges().isEmpty()) {
             throw new IllegalArgumentException("Task template requires an empty slot");
         }
-        if (!supported(definition, kind) || !capabilities.containsAll(requiredCapabilities(definition, kind))) {
+        if (!supported(definition, kind, false) || !capabilities.containsAll(requiredCapabilities(definition, kind))) {
             throw new IllegalArgumentException("Task template requires available nodes and learned capabilities");
         }
         var builder = new Builder(empty, definition, capabilities);
@@ -386,11 +386,12 @@ public final class ProgramTaskTemplates {
         }
     }
 
-    private static boolean supported(AbilityProgramDefinition definition, Kind kind) {
+    private static boolean supported(AbilityProgramDefinition definition, Kind kind, boolean authoring) {
         return nodeTypes(kind).stream().allMatch(type -> {
             var entry = definition.editorCatalog().entry(type);
             return entry != null && entry.visible()
-                    && entry.presentationStatus() == ProgramEditorNodeCatalog.PresentationStatus.AVAILABLE
+                    && (entry.presentationStatus() == ProgramEditorNodeCatalog.PresentationStatus.AVAILABLE
+                        || !authoring && entry.presentationStatus() == ProgramEditorNodeCatalog.PresentationStatus.RETIRED)
                     && entry.type().scope().allowsCategory(definition.category());
         });
     }

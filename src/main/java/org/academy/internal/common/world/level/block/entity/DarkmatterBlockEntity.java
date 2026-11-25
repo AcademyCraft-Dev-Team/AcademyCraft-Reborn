@@ -2,6 +2,7 @@ package org.academy.internal.common.world.level.block.entity;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -10,13 +11,27 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import org.academy.api.common.ability.darkmatter.DarkmatterBlockBehavior;
 import org.academy.api.common.ability.darkmatter.DarkmatterBlockProfile;
+import org.jspecify.annotations.Nullable;
+
+import java.util.UUID;
+import java.util.List;
+import java.util.Optional;
 
 /**
  * Stores physical parameters that cannot be represented economically as block-state variants.
  */
 public final class DarkmatterBlockEntity extends BlockEntity {
     private DarkmatterBlockProfile profile = DarkmatterBlockProfile.DEFAULT;
+    private @Nullable UUID owner;
+    private @Nullable UUID endpoint;
+    private boolean falling;
+    private boolean powered;
+    private long delayUntil = -1;
+    private long signalUntil = -1;
+    private boolean emitting;
+    private long lastStepTick = Long.MIN_VALUE;
 
     public DarkmatterBlockEntity(BlockPos pos, BlockState state) {
         super(BlockEntityTypes.DARKMATTER_BLOCK.get(), pos, state);
@@ -31,6 +46,75 @@ public final class DarkmatterBlockEntity extends BlockEntity {
         setChanged();
     }
 
+    public @Nullable UUID owner() {
+        return owner;
+    }
+
+    public void initialize(DarkmatterBlockProfile profile, @Nullable UUID owner) {
+        this.owner = owner;
+        if (owner != null && endpoint == null) endpoint = UUID.randomUUID();
+        setProfile(profile);
+    }
+
+    public @Nullable UUID endpoint() {
+        return endpoint;
+    }
+
+    public void beginFall() {
+        falling = true;
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        if (!falling && owner != null && endpoint != null && level instanceof net.minecraft.server.level.ServerLevel server) {
+            org.academy.internal.server.ability.DarkmatterEntanglementData.get(server.getServer()).remove(owner, endpoint);
+        }
+    }
+
+    public boolean powerChanged(boolean signal) {
+        if (powered == signal) return false;
+        powered = signal;
+        setChanged();
+        return true;
+    }
+
+    public long delayUntil() {
+        return delayUntil;
+    }
+
+    public void setDelayUntil(long time) {
+        delayUntil = time;
+        setChanged();
+    }
+
+    public boolean acceptStep(long tick) {
+        if (lastStepTick != Long.MIN_VALUE && tick - lastStepTick < 10) return false;
+        lastStepTick = tick;
+        return true;
+    }
+
+    public long signalUntil() {
+        return signalUntil;
+    }
+
+    public boolean emitting() {
+        return emitting;
+    }
+
+    public void setSignalUntil(long time) {
+        signalUntil = time;
+        setChanged();
+    }
+
+    public boolean updateSignal(long time) {
+        var next = signalUntil > time;
+        if (next == emitting) return false;
+        emitting = next;
+        setChanged();
+        return true;
+    }
+
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
@@ -38,20 +122,54 @@ public final class DarkmatterBlockEntity extends BlockEntity {
         output.putInt("explosion_resistance_milli",
                 Math.round(profile.explosionResistance() * 1_000.0f));
         output.putBoolean("gravity", profile.gravity());
+        output.store("profile", DarkmatterBlockProfile.CODEC, profile);
+        if (owner != null) output.store("owner", UUIDUtil.CODEC, owner);
+        if (endpoint != null) output.store("endpoint", UUIDUtil.CODEC, endpoint);
+        output.putBoolean("powered", powered);
+        output.putLong("delay_until", delayUntil);
+        output.putLong("signal_until", signalUntil);
+        output.putBoolean("emitting", emitting);
     }
 
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
-        profile = new DarkmatterBlockProfile(
+        profile = input.read("profile", DarkmatterBlockProfile.CODEC).orElseGet(() -> new DarkmatterBlockProfile(
                 input.getIntOr("hardness_milli", 5_000) / 1_000.0f,
                 input.getIntOr("explosion_resistance_milli", 30_000) / 1_000.0f,
-                input.getBooleanOr("gravity", false));
+                input.getBooleanOr("gravity", false)));
+        owner = input.read("owner", UUIDUtil.CODEC).orElse(null);
+        endpoint = input.read("endpoint", UUIDUtil.CODEC).orElse(null);
+        powered = input.getBooleanOr("powered", false);
+        delayUntil = input.getLongOr("delay_until", -1);
+        signalUntil = input.getLongOr("signal_until", -1);
+        emitting = input.getBooleanOr("emitting", false);
     }
 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        return saveWithoutMetadata(registries);
+        return updateFor(org.academy.internal.server.ability.DarkmatterBlockViews.observer());
+    }
+
+    public CompoundTag updateFor(@Nullable UUID observer) {
+        var tag = new CompoundTag();
+        tag.putInt("hardness_milli", Math.round(profile.hardness() * 1_000.0f));
+        tag.putInt("explosion_resistance_milli", Math.round(profile.explosionResistance() * 1_000.0f));
+        tag.putBoolean("gravity", profile.gravity());
+        var behavior = profile.behavior();
+        if (behavior.customAppearance() || !behavior.passage().equals(DarkmatterBlockBehavior.AccessRule.NONE)) {
+            var passage = observer != null && behavior.passage().permits(observer)
+                    ? new DarkmatterBlockBehavior.AccessRule(false, List.of(observer)) : DarkmatterBlockBehavior.AccessRule.NONE;
+            var visibility = behavior.visibility().equals(DarkmatterBlockBehavior.AccessRule.ALL)
+                    || observer != null && behavior.visibility().permits(observer)
+                    ? DarkmatterBlockBehavior.AccessRule.ALL : DarkmatterBlockBehavior.AccessRule.NONE;
+            var visibleProfile = new DarkmatterBlockProfile(profile.hardness(), profile.explosionResistance(),
+                    profile.gravity(), new DarkmatterBlockBehavior(behavior.template(), 1, Optional.empty(), 0, 20,
+                    DarkmatterBlockBehavior.Effect.NONE, passage, visibility));
+            DarkmatterBlockProfile.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, visibleProfile)
+                    .result().ifPresent(encoded -> tag.put("profile", encoded));
+        }
+        return tag;
     }
 
     @Override

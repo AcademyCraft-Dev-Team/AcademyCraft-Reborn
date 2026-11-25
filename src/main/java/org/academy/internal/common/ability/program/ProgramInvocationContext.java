@@ -1,12 +1,15 @@
 package org.academy.internal.common.ability.program;
 
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
+import org.academy.api.server.ability.darkmatter.DarkmatterBlocks.Event;
 
 
 import org.jspecify.annotations.Nullable;
 import net.minecraft.resources.Identifier;
 
 import java.util.Objects;
+import java.util.Map;
+import java.util.Set;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.UUID;
@@ -30,6 +33,13 @@ public final class ProgramInvocationContext {
     private final @Nullable Object meleeTarget;
     private final @Nullable String chatMessage;
     private final ProgramRunTrace runTrace = new ProgramRunTrace();
+    private boolean errorsSilenced;
+    private @Nullable PackageLibrary packages;
+    private @Nullable Event blockEvent;
+    private Map<String, org.academy.api.common.ability.program.ProgramValue<?>> eventArguments = Map.of();
+    private boolean attentionCaptured;
+    private boolean loopStopRequested;
+    private @Nullable UUID attentionTarget;
     private @Nullable Consumer<ProgramVmResult> runCompletionListener;
     @Nullable Identifier observationDimension;
     @Nullable Identifier observationCategory;
@@ -117,6 +127,63 @@ public final class ProgramInvocationContext {
 
     public ProgramRunTrace runTrace() {
         return runTrace;
+    }
+
+    void silenceErrors() {
+        errorsSilenced = true;
+    }
+
+    boolean errorsSilenced() {
+        return errorsSilenced;
+    }
+
+    void bindPackages(Identifier category, Map<String, org.academy.api.common.ability.program.ProgramPackage> library,
+                      Set<Identifier> capabilities) {
+        if (!library.isEmpty()) packages = new PackageLibrary(category, library, capabilities);
+    }
+
+    @Nullable PackageLibrary packages() { return packages; }
+
+    void bindBlockEvent(Event event,
+                        Map<String, org.academy.api.common.ability.program.ProgramValue<?>> arguments) {
+        blockEvent = event;
+        eventArguments = Map.copyOf(arguments);
+    }
+
+    public Optional<Event> blockEvent() {
+        return Optional.ofNullable(blockEvent);
+    }
+
+    Map<String, org.academy.api.common.ability.program.ProgramValue<?>> eventArguments() {
+        return eventArguments;
+    }
+
+    void captureAttention(net.minecraft.server.level.ServerPlayer player) {
+        if (attentionCaptured || blockEvent != null) return;
+        attentionCaptured = true;
+        attentionTarget = org.academy.api.server.ability.mentalout.MentaloutEffects.takeAttention(player);
+    }
+
+    @Nullable UUID consumeAttention() {
+        var target = attentionTarget;
+        attentionTarget = null;
+        return target;
+    }
+
+    void requestLoopStop() {
+        loopStopRequested = true;
+    }
+
+    boolean loopStopRequested() {
+        return loopStopRequested;
+    }
+
+    record PackageLibrary(Identifier category, Map<String, org.academy.api.common.ability.program.ProgramPackage> entries,
+                          Set<Identifier> capabilities) {
+        PackageLibrary {
+            entries = Map.copyOf(entries);
+            capabilities = Set.copyOf(capabilities);
+        }
     }
 
     void onRunComplete(Consumer<ProgramVmResult> listener) {

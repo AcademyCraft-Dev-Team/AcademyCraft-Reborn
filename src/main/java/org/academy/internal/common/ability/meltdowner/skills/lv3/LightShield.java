@@ -340,14 +340,16 @@ public final class LightShield extends Skill {
             for (var projectile : initialLevel.getEntitiesOfClass(
                     Projectile.class,
                     player.getBoundingBox().inflate(4.0),
-                    projectile -> projectile.isAlive() && projectile.getOwner() != player
+                    projectile -> org.academy.api.server.ability.meltdowner.MeltdownerProjectileEffects.canDissolve(player, projectile)
             )) {
                 var delta = projectile.position().subtract(origin);
                 var forwardDistance = delta.dot(forward);
                 var sideDistance = Math.abs(delta.dot(right));
                 if (forwardDistance >= 0.0 && forwardDistance <= 3.0
                         && sideDistance <= 1.0 && Math.abs(delta.y) <= 1.5) {
-                    projectile.discard();
+                    if (!org.academy.api.server.ability.meltdowner.MeltdownerProjectileEffects.dissolve(player, projectile, false)) {
+                        continue;
+                    }
                     if (refundedThisSecond < 10) {
                         var refund = Math.min(2, 10 - refundedThisSecond);
                         var system = AbilitySystemServer.getSystem(player);

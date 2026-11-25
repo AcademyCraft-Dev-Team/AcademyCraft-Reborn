@@ -37,7 +37,9 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramTargetResolver;
+import org.academy.api.common.ability.program.ProgramVector;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
+import org.academy.api.common.data.AbilityData;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
@@ -69,7 +71,8 @@ public final class SkillRepairGameTests {
 
     @SubscribeEvent
     private static void registerTests(RegisterGameTestsEvent event) {
-        for (var scenario : List.of("mining_held", "mining_program", "mining_silk", "teleport_air", "container_full", "container_collect", "block_normals")) {
+        for (var scenario : List.of("mining_held", "mining_program", "mining_silk", "teleport_air", "container_full",
+                "container_collect", "block_normals", "precision_factor_actions")) {
             var environment = event.registerEnvironment(AcademyCraft.academy("skill_repair/" + scenario),
                     new TestEnvironmentDefinition.AllOf(List.of()));
             event.registerTest(AcademyCraft.academy("skill_repair_" + scenario), new Instance(new TestData<>(
@@ -105,6 +108,8 @@ public final class SkillRepairGameTests {
             player.snapTo(origin.x, origin.y, origin.z, -90, 0);
             if (scenario.startsWith("container_")) {
                 verifyContainer(helper, player, scenario.equals("container_full"));
+            } else if (scenario.equals("precision_factor_actions")) {
+                verifyFactorActions(helper, player);
             } else if (scenario.equals("block_normals")) {
                 verifyNormals(helper, player);
             } else if (scenario.equals("teleport_air")) {
@@ -177,6 +182,81 @@ public final class SkillRepairGameTests {
         }
         helper.succeed();
     }
+
+    private static void verifyFactorActions(GameTestHelper helper, ServerPlayer player) throws Exception {
+        var level = helper.getLevel();
+        var system = AbilitySystemServer.getSystem(player);
+        system.setPlayerAbilityCategory(player.getUUID(), AbilityCategories.TELEPORT.get());
+        system.setPlayerLevel(player.getUUID(), 5);
+        system.setPlayerStatus(player.getUUID(), AbilityData.Status.NORMAL);
+        for (var skill : List.of(Skills.QUICK_LOCATION_TELEPORT.get(), Skills.SELF_TELEPORT.get())) {
+            system.addPlayerSkill(player, skill.getKeyString());
+            if (!skill.isEnabled(player)) system.toggleSkill(player.getUUID(), skill.getKeyString());
+        }
+        system.setPlayerBaseMaxCP(player.getUUID(), 10_000);
+        system.setPlayerAvailableCP(player.getUUID(), 10_000);
+        var runtime = new ServerTeleportProgramRuntime(player);
+        var feet = player.position();
+        var relative = runtime.teleportRelative(player, new ProgramVector(0, 0, 2), 0,
+                TeleportProgramNodeCatalog.TargetType.ENTITY);
+        relative.validate();
+        relative.apply();
+        helper.assertTrue(player.position().distanceTo(feet.add(2, 0, 0)) < 0.001,
+                "Relative entity teleport missed the cast direction or used eye height");
+
+        var source = BlockPos.containing(player.position()).north(2);
+        var relativeDestination = BlockPos.containing(player.position().add(2, 0, 0));
+        var absoluteDestination = relativeDestination.north(2);
+        level.setBlockAndUpdate(source, Blocks.BRICKS.defaultBlockState());
+        runtime.teleportRelative(position(player, source), new ProgramVector(0, 0, 2), 0,
+                TeleportProgramNodeCatalog.TargetType.BLOCK).apply();
+        helper.assertTrue(level.getBlockState(source).isAir() && level.getBlockState(relativeDestination).is(Blocks.BRICKS),
+                "Relative block teleport did not move the source");
+        runtime.teleportEntity(position(player, relativeDestination), position(player, absoluteDestination), null, 1,
+                TeleportProgramNodeCatalog.TargetType.BLOCK).apply();
+        helper.assertTrue(level.getBlockState(relativeDestination).isAir() && level.getBlockState(absoluteDestination).is(Blocks.BRICKS),
+                "World block mode did not move the source");
+
+        var hotbar = player.getInventory().getSelectedSlot();
+        player.getInventory().setItem(hotbar, new ItemStack(Items.GLASS, 2));
+        var placement = TeleportProgramNodeCatalog.BlockItemTeleportMode.PLACE;
+        var before = system.getPlayerAvailableCP(player.getUUID());
+        runtime.teleportBlockOrItem(position(player, source), 0, placement, false).apply();
+        var fixed = before - system.getPlayerAvailableCP(player.getUUID());
+        before = system.getPlayerAvailableCP(player.getUUID());
+        runtime.teleportBlockOrItem(position(player, source.east()), 0, placement, true).apply();
+        var withDamage = before - system.getPlayerAvailableCP(player.getUUID());
+        helper.assertTrue(fixed > 0 && withDamage > fixed && player.getInventory().getItem(hotbar).isEmpty()
+                        && level.getBlockState(source).is(Blocks.GLASS) && level.getBlockState(source.east()).is(Blocks.GLASS),
+                "Hotbar placement did not distinguish fixed cost and added damage");
+        runtime.teleportBlockOrItem(position(player, absoluteDestination), 0,
+                TeleportProgramNodeCatalog.BlockItemTeleportMode.COLLECT).apply();
+        helper.assertTrue(level.getBlockState(absoluteDestination).isAir(), "Collect mode left the target block in the world");
+
+        system.setPlayerAbilityCategory(player.getUUID(), AbilityCategories.ACCELERATOR.get());
+        system.setPlayerLevel(player.getUUID(), 5);
+        system.setPlayerStatus(player.getUUID(), AbilityData.Status.NORMAL);
+        var accel = Skills.VECTOR_ACCEL.get();
+        system.addPlayerSkill(player, accel.getKeyString());
+        if (!accel.isEnabled(player)) system.toggleSkill(player.getUUID(), accel.getKeyString());
+        system.setPlayerBaseMaxCP(player.getUUID(), 10_000);
+        system.setPlayerAvailableCP(player.getUUID(), 10_000);
+        player.setDeltaMovement(Vec3.ZERO);
+        var accelerator = new ServerAcceleratorProgramRuntime(player);
+        var east = new ProgramDirection(1, 0, 0);
+        accelerator.pushVelocity(player, east, 40).apply();
+        helper.assertTrue(Math.abs(player.getDeltaMovement().x - 1.2) < 0.001, "Positive push exceeded its speed cap");
+        accelerator.pushVelocity(player, east, -35).apply();
+        helper.assertTrue(player.getDeltaMovement().distanceTo(new Vec3(0.25, 0, 0)) < 0.001,
+                "Opposite pushes did not sum before applying the speed cap");
+        accelerator.pushVelocity(player, east, 0).apply();
+        helper.assertTrue(player.getDeltaMovement().distanceTo(new Vec3(0.25, 0, 0)) < 0.001, "Zero push changed motion");
+    }
+
+    private static ProgramBlockPosition position(ServerPlayer player, BlockPos block) {
+        return new ProgramBlockPosition(player.level().dimension().identifier(), block.getX(), block.getY(), block.getZ());
+    }
+
     private static void verifyContainer(GameTestHelper helper, ServerPlayer player, boolean full) throws Exception {
         var level = helper.getLevel();
         var system = AbilitySystemServer.getSystem(player);
