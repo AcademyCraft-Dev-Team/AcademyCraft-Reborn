@@ -29,7 +29,11 @@ public final class WorldBlockTargets {
      */
     public enum Source { NONE, TERRAIN, STRUCTURE }
 
-    public record Target(Vec3 position, boolean hit, Source source) {
+    public record Target(Vec3 position, boolean hit, Source source, @Nullable BlockPos terrainBlock) {
+        public Target(Vec3 position, boolean hit, Source source) {
+            this(position, hit, source, null);
+        }
+
         public Target(Vec3 position, boolean hit) {
             this(position, hit, hit ? Source.TERRAIN : Source.NONE);
         }
@@ -82,6 +86,9 @@ public final class WorldBlockTargets {
             var result = nearest(start, end,
                     hostHit.getType() == HitResult.Type.MISS ? null : hostHit.getLocation(),
                     structure.isEmpty() ? null : structure.get().worldPoint());
+            if (result.source() == Source.TERRAIN) {
+                return new Target(result.position(), true, Source.TERRAIN, hostHit.getBlockPos());
+            }
             if (result.hit()) return result;
         }
         return new Target(to, false, Source.NONE);

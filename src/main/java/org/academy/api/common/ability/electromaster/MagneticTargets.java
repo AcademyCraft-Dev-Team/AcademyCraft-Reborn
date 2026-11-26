@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import org.academy.AcademyCraft;
-import org.academy.api.common.ability.electromaster.MagneticallyManipulable;
+import org.academy.api.server.ability.electromaster.MagneticImbuement;
 import java.util.List;
 import java.util.Locale;
 
@@ -96,6 +96,7 @@ public final class MagneticTargets {
     }
 
     public static boolean isMagnetic(Entity entity) {
+        if (MagneticImbuement.active(entity)) return true;
         if (entity instanceof MagneticallyManipulable magneticTarget
                 && magneticTarget.canBeMagneticallyManipulated()) return true;
         if (entity instanceof FallingBlockEntity fallingBlock && isMagnetic(fallingBlock.getBlockState())) return true;

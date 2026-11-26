@@ -27,6 +27,8 @@ public final class ElectromasterProgramGraphMigrations {
     private static boolean blockTarget(ProgramGraph.Node node) {
         var configuration = node.configuration();
         if (!configuration.isJsonObject()) return false;
+        var mode = configuration.getAsJsonObject().get("mode");
+        if (mode != null && mode.isJsonPrimitive() && "transfer".equals(mode.getAsString())) return false;
         var targetType = configuration.getAsJsonObject().get("target_type");
         return targetType != null && targetType.isJsonPrimitive()
                 && "block".equals(targetType.getAsString());

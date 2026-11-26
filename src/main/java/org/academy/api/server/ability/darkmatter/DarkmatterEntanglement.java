@@ -80,7 +80,7 @@ public final class DarkmatterEntanglement {
 
     public static void tick(ServerLevel level, DarkmatterBlockEntity block) {
         var owner = block.owner();
-        var id = block.endpoint();
+        var id = block.ensureEndpoint();
         if (owner == null || id == null) return;
         var data = DarkmatterEntanglementData.get(level.getServer());
         var address = new DarkmatterEntanglementData.Location(level.dimension().identifier(), block.getBlockPos());
@@ -88,6 +88,17 @@ public final class DarkmatterEntanglement {
         if (block.profile().behavior().effect() != DarkmatterBlockBehavior.Effect.FRACTAL) return;
         if (!data.connected(owner, id)) data.connect(owner, id, data.frequency(owner), address);
         produce(level, data, owner, id, DarkmatterShape.BLOCK.baseMatterCost(), 0);
+    }
+
+    /** Registers a producing endpoint before its placement or redstone behavior can run. */
+    public static void onBlockPlaced(ServerLevel level, DarkmatterBlockEntity block) {
+        var owner = block.owner();
+        var id = block.ensureEndpoint();
+        if (owner == null || id == null || block.profile().behavior().effect() != DarkmatterBlockBehavior.Effect.FRACTAL) return;
+        var data = DarkmatterEntanglementData.get(level.getServer());
+        var address = new DarkmatterEntanglementData.Location(level.dimension().identifier(), block.getBlockPos());
+        if (data.connected(owner, id)) data.move(owner, id, address);
+        else data.connect(owner, id, data.frequency(owner), address);
     }
 
     public static void tick(ServerLevel level, DarkmatterBeetle beetle) {
@@ -146,7 +157,7 @@ public final class DarkmatterEntanglement {
         var level = owner.level().getServer().getLevel(ResourceKey.create(Registries.DIMENSION, address.dimension()));
         if (level != null && level.hasChunkAt(address.pos())) {
             return level.getBlockEntity(address.pos()) instanceof DarkmatterBlockEntity block && ownerId.equals(block.owner())
-                    ? block.endpoint() : null;
+                    ? block.ensureEndpoint() : null;
         }
         return data.find(ownerId, address);
     }

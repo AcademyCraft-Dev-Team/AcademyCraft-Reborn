@@ -60,6 +60,14 @@ public final class DarkmatterBlockEntity extends BlockEntity {
         return endpoint;
     }
 
+    public @Nullable UUID ensureEndpoint() {
+        if (owner != null && endpoint == null) {
+            endpoint = UUID.randomUUID();
+            setChanged();
+        }
+        return endpoint;
+    }
+
     public void beginFall() {
         falling = true;
     }

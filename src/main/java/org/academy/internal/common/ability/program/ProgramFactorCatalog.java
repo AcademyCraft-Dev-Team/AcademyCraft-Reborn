@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -161,6 +162,7 @@ public final class ProgramFactorCatalog {
                 converted.put(port.name(), values);
             }
             var step = executor.execute(context, config, new ProgramInputView(converted));
+            if (step.directive() == ProgramNodeStep.Directive.RETRY) return step;
             var outputs = new HashMap<String, ProgramValue<?>>();
             for (var port : schema.outputs()) {
                 var type = port.type();
@@ -210,6 +212,11 @@ public final class ProgramFactorCatalog {
                     schema.outputs().stream().map(port -> new ProgramPortDefinition(
                             port.name(), factorType(port.type()), port.required(), port.maxConnections())).toList());
         }
+    }
+
+    static ProgramValue<String> structureResult(ProgramValue<?> value) {
+        var result = (ProgramStructureOperationResult) value.value();
+        return new ProgramValue<>(TEXT, result.status().name().toLowerCase(Locale.ROOT));
     }
 
     private static ProgramValue<?> narrowNumber(ProgramValue<?> value) {

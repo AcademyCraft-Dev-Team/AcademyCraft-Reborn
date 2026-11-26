@@ -35,6 +35,7 @@ import org.academy.api.common.structure.upgrade.StructureOrientations;
 import org.academy.internal.common.ability.program.ProgramOrientationHandoff;
 import org.academy.api.server.ability.AbilityEffectPolicy;
 import org.academy.api.server.ability.SkillTuning;
+import org.academy.api.server.ability.electromaster.MagneticImbuement;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.sable.SableStructureTraction;
@@ -79,7 +80,7 @@ public final class MagneticStructureService {
     /** A program move or an idle control window never extends beyond this many ticks. */
     public static final long MAXIMUM_PROGRAM_MOVE_TICKS = 600L;
     /** Explicit, paid forced-magnetization overlay duration in ticks. */
-    public static final int MAGNETIZATION_TICKS = 200;
+    public static final int MAGNETIZATION_TICKS = MagneticImbuement.DURATION_TICKS;
     public static final double PROGRAM_STOP_DISTANCE = 0.65;
     public static final double PROGRAM_CONTROL_RANGE = 32.0;
     /** Legacy magnetic launch speed in blocks per tick before per-program scaling. */
@@ -170,10 +171,13 @@ public final class MagneticStructureService {
         if (!level.mayInteract(player, BlockPos.containing(current.worldPoint()))) return Optional.empty();
         var reference = current.block().structure();
         var handle = StructureSpaces.resolve(level.getServer(), reference).orElse(null);
-        if (handle == null || !MagneticTargets.isMagnetic(
-                handle.world().read(current.block().localPosition()).state())) return Optional.empty();
+        if (handle == null) return Optional.empty();
+        var natural = MagneticTargets.isMagnetic(handle.world().read(current.block().localPosition()).state());
+        if (!natural && !MagneticImbuement.active(level, reference)) return Optional.empty();
+        handoffCompletedCapture(player, reference);
         var session = new Session(reference, null, List.of(), level.getGameTime());
         session.forcePoint = current.block().localPosition();
+        session.requiresMagnetization = !natural;
         if (SubLevelStructureRefs.isSubLevel(reference)) {
             var runtime = SubLevelServer.runtime(level).orElseThrow();
             var cells = runtime.view(SubLevelStructureRefs.id(reference).orElseThrow()).cells();
@@ -741,6 +745,15 @@ public final class MagneticStructureService {
         return control == null ? Optional.empty() : Optional.of(control.session);
     }
 
+    public static void handoffCompletedCapture(ServerPlayer player, StructureRef reference) {
+        var control = PROGRAM_CONTROLS.get(player.getUUID());
+        if (control != null && reference.equals(control.session.reference()) && !control.session.pending()
+                && control.session.stage() != Stage.CAPTURING
+                && !control.session.directControl && !control.moving) {
+            releaseProgram(player.getUUID(), "capture_handoff");
+        }
+    }
+
     /** Capture identity for program retries; independent of the backend's structure identity. */
     public static Optional<UUID> pendingProgramCapture(ServerPlayer player) {
         return programSession(player).map(session -> session.transactionId);
@@ -1008,6 +1021,7 @@ public final class MagneticStructureService {
         private boolean program;
         private boolean directControl;
         private double participation = 1.0;
+        private boolean requiresMagnetization;
         private @Nullable BlockPos forcePoint;
 
         private Session(@Nullable StructureRef reference, @Nullable UUID transactionId,
@@ -1094,6 +1108,13 @@ public final class MagneticStructureService {
         public boolean tick(ServerPlayer player, Vec3 destination, Vec3 fallback, double maxSpeedPerTick,
                             double stopDistance, double range, int milestone) {
             if (closed) return false;
+            if (requiresMagnetization) {
+                if (reference == null || !MagneticImbuement.active(player.level(), reference)) {
+                    close();
+                    return false;
+                }
+                participation = 1.0;
+            }
             if (captureHost != null && (captureHost != player.level() || captureActor != player
                     || !player.isAlive() || player.hasDisconnected())) {
                 close();

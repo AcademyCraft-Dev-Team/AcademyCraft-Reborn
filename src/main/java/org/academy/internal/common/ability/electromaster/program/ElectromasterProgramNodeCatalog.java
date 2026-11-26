@@ -204,6 +204,14 @@ public final class ElectromasterProgramNodeCatalog implements ProgramNodeLookup 
     }
 
     private static ProgramNodeSchema magneticMoveSchema(MagneticConfiguration configuration) {
+        if (configuration.mode() == MagneticMode.TRANSFER) {
+            return new ProgramNodeSchema(List.of(
+                    ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
+                    ProgramPortDefinition.requiredInput("position", ProgramValueTypes.BLOCK_POSITION),
+                    ProgramPortDefinition.requiredInput("slot", ProgramValueTypes.INTEGER),
+                    ProgramPortDefinition.optionalInput("collect", ProgramValueTypes.BOOLEAN)),
+                    List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)));
+        }
         return new ProgramNodeSchema(
                 List.of(
                         ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
@@ -582,7 +590,7 @@ public final class ElectromasterProgramNodeCatalog implements ProgramNodeLookup 
     }
 
     public enum MagneticMode {
-        PULL("pull"), LAUNCH("launch");
+        PULL("pull"), LAUNCH("launch"), TRANSFER("transfer");
         private static final Codec<MagneticMode> CODEC = Codec.STRING.xmap(
                 MagneticMode::byName, MagneticMode::wireName);
         private final String wireName;
@@ -638,6 +646,14 @@ public final class ElectromasterProgramNodeCatalog implements ProgramNodeLookup 
         @Override
         public ProgramNodeSchema schema(C configuration) {
             return schemaFactory.apply(configuration);
+        }
+
+        @Override
+        public List<org.academy.api.common.ability.program.ProgramConfigurationPort> configurationPorts(C configuration) {
+            if (configuration instanceof MagneticConfiguration magnetic && magnetic.mode() == MagneticMode.TRANSFER) {
+                return List.of();
+            }
+            return ProgramNodeType.super.configurationPorts(configuration);
         }
     }
 }

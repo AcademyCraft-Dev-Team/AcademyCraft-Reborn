@@ -82,6 +82,37 @@ class ProgramVmTest {
     }
 
     @Test
+    void retryUsesOriginalInputsEvenWhenAWorldQueryChanges() {
+        var source = AcademyCraft.academy("test/disappearing_source");
+        var types = nodeTypes();
+        types.put(source, type(ProgramNodeRole.VALUE, new ProgramNodeSchema(List.of(),
+                List.of(ProgramPortDefinition.output("value", ProgramValueTypes.BOOLEAN)))));
+        types.put(INCREMENT, type(ProgramNodeRole.ACTION, new ProgramNodeSchema(List.of(
+                ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
+                ProgramPortDefinition.requiredInput("target", ProgramValueTypes.BOOLEAN)),
+                List.of(flowOutput("flow")))));
+        var graph = new ProgramGraph(List.of(node(1, ENTRY), node(2, source), node(3, INCREMENT)),
+                List.of(edge(1, "flow", 3, "flow"), edge(2, "value", 3, "target")));
+        var compiled = ProgramCompiler.compile(graph,
+                new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), types::get);
+        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var queries = new AtomicInteger();
+        var visits = new AtomicInteger();
+        var executors = executors();
+        executors.put(source, (context, config, inputs) ->
+                ProgramNodeStep.data(queries.getAndIncrement() == 0
+                        ? Map.of("value", new ProgramValue<>(ProgramValueTypes.BOOLEAN, true)) : Map.of()));
+        executors.put(INCREMENT, (context, config, inputs) -> {
+            assertEquals(true, inputs.require("target", ProgramValueTypes.BOOLEAN).value());
+            return visits.getAndIncrement() == 0 ? ProgramNodeStep.retry(1) : ProgramNodeStep.next("flow");
+        });
+        var session = new ProgramVm.Session(compiled.program());
+        assertEquals(ProgramVmResult.Status.SUSPENDED, session.run(40, 16, executors::get, null).status());
+        assertEquals(ProgramVmResult.Status.COMPLETED, session.run(41, 16, executors::get, null).status());
+        assertEquals(1, queries.get());
+    }
+
+    @Test
     void dataNodeFailuresIdentifyTheSourceInsteadOfTheConsumingAction() {
         var sourceId = AcademyCraft.academy("test/broken_data");
         var types = nodeTypes();

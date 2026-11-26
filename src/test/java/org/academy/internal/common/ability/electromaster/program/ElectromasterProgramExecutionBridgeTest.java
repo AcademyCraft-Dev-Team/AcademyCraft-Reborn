@@ -169,7 +169,7 @@ class ElectromasterProgramExecutionBridgeTest {
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
         assertEquals(2, transaction.size());
         assertTrue(transaction.commit().successful());
-        assertEquals(List.of("arc:iron_item:2.0", "arc:armored_target:1.7"),
+        assertEquals(List.of("chain:caster->iron_item:2.0", "chain:iron_item->armored_target:1.7"),
                 runtime.applied);
         transaction.release();
     }
@@ -246,6 +246,11 @@ class ElectromasterProgramExecutionBridgeTest {
                 float power
         ) {
             return action("arc:" + entity + ":" + power);
+        }
+
+        @Override
+        public ProgramActionTransaction.ProgramAction arcDischargeFrom(Object origin, Object entity, float power) {
+            return action("chain:" + origin + "->" + entity + ":" + power);
         }
 
         @Override

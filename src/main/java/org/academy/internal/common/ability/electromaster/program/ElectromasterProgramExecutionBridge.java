@@ -183,12 +183,14 @@ public final class ElectromasterProgramExecutionBridge {
                  ProgramInputView inputs) -> {
                     var runtime = runtime(context);
                     var targets = entities(inputs, "entities");
+                    var origin = runtime.caster();
                     for (var index = 0;
                          index < Math.min(targets.size(), configuration.maximumJumps());
                          index++) {
                         var attenuation = Math.max(0.35f, 1.0f - index * 0.15f);
-                        stage(context, runtime.arcDischarge(
-                                targets.get(index), configuration.power() * attenuation));
+                        var target = targets.get(index);
+                        stage(context, runtime.arcDischargeFrom(origin, target, configuration.power() * attenuation));
+                        origin = target;
                     }
                     return ProgramNodeStep.next("flow");
                 });
@@ -196,6 +198,13 @@ public final class ElectromasterProgramExecutionBridge {
                 (ProgramVmContext context,
                  ElectromasterProgramNodeCatalog.MagneticConfiguration configuration,
                  ProgramInputView inputs) -> {
+                    if (configuration.mode() == ElectromasterProgramNodeCatalog.MagneticMode.TRANSFER) {
+                        stage(context, runtime(context).magneticTransfer(blockPosition(inputs, "position"),
+                                ((Number) inputs.requireCompatible("slot", ProgramValueTypes.INTEGER).value()).intValue(),
+                                inputs.first("collect").map(value -> Boolean.TRUE.equals(value.value())).orElse(false),
+                                configuration.forceMagnetize()));
+                        return ProgramNodeStep.next("flow");
+                    }
                     stage(context, runtime(context).magneticMove(
                             configuration.targetType()
                                     == ElectromasterProgramNodeCatalog.EnergyTargetType.ENTITY

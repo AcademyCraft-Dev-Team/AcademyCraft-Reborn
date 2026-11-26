@@ -70,6 +70,7 @@ public final class DarkmatterBlocks {
                                      DarkmatterBlockProfile profile, @Nullable Entity actor) {
         if (!(level.getBlockEntity(pos) instanceof DarkmatterBlockEntity block) || !validProfile(profile)) return false;
         block.initialize(profile, owner);
+        DarkmatterEntanglement.onBlockPlaced(level, block);
         var state = block.getBlockState();
         level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
         if (profile.behavior().listensTo(DarkmatterBlockBehavior.Trigger.DELAY)) {

@@ -14,6 +14,7 @@ public enum ProgramVmDiagnostic {
     ACTION_REJECTED,
     TARGET_OUT_OF_RANGE,
     INSUFFICIENT_CP,
+    INSUFFICIENT_IRON_SAND,
     SKILL_UNAVAILABLE,
     TARGET_INVALID,
     TARGET_MOVEMENT_PROTECTED,
@@ -56,7 +57,10 @@ public enum ProgramVmDiagnostic {
     ACTION_INPUT_INVALID,
     ACTION_TARGET_UNREACHABLE,
     ACTION_BUSY,
-    NATIVE_CAST_REJECTED;
+    NATIVE_CAST_REJECTED,
+    ENTANGLEMENT_ENDPOINT_UNAVAILABLE,
+    ENTANGLEMENT_NOTHING_TO_COLLECT,
+    ENTANGLEMENT_BALANCE_INSUFFICIENT;
 
     /** Capture services prefix stable reason tokens with their transaction status. */
     public static ProgramVmDiagnostic structureFailure(ProgramStructureOperationResult result) {

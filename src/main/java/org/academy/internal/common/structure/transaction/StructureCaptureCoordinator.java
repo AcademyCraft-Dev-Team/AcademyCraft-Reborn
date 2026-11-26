@@ -222,7 +222,9 @@ public final class StructureCaptureCoordinator {
             if (content.isEmpty() && !reference.backend().equals(NativeCaptureTarget.ID)) return false;
             if (content.isPresent() && content.get().stream().anyMatch(cell -> cell.data().blockEntityData() != null
                     || !cell.state().getFluidState().isEmpty())) return false;
-            return backend.releaseEmpty(reference);
+            if (!backend.releaseEmpty(reference)) return false;
+            org.academy.internal.server.ability.MagneticStructureData.get(server).remove(reference);
+            return true;
         } catch (RuntimeException | LinkageError failure) {
             AcademyCraft.LOGGER.error("Cannot discard the uncommitted structure {}", reference, failure);
             return false;

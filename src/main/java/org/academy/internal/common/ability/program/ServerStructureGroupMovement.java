@@ -133,6 +133,9 @@ public final class ServerStructureGroupMovement implements AutoCloseable {
     }
 
     public static double magneticParticipation(ServerPlayer player, ProgramStructureReference reference) {
+        if (org.academy.api.server.ability.electromaster.MagneticImbuement.active(player.level(), reference.reference())) {
+            return 1.0;
+        }
         var summary = StructureSpaces.resolve(player.level().getServer(), reference.reference()).filter(reference::matches)
                 .flatMap(handle -> handle.world().summarize(4096)).orElse(null);
         if (summary == null || summary.counts().isEmpty()) return 0;

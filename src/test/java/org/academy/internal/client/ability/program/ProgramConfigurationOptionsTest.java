@@ -207,7 +207,7 @@ class ProgramConfigurationOptionsTest {
                 ProgramConfigurationOptions.options(
                         electromaster.entry(ElectromasterProgramNodeIds.MAGNETIC_MOVE),
                         "target_type", new JsonPrimitive("entity"))));
-        assertEquals(List.of("pull", "launch"), values(
+        assertEquals(List.of("pull", "launch", "transfer"), values(
                 ProgramConfigurationOptions.options(
                         electromaster.entry(ElectromasterProgramNodeIds.MAGNETIC_MOVE),
                         "mode", new JsonPrimitive("pull"))));

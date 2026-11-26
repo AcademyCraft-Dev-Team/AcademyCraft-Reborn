@@ -871,7 +871,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         if (hasError) smallText(graphics, "!!", x + NODE_W - 12, y + 2, TEXT, 10)
         var configurationY = y + NODE_HEADER_H + 2
         for (field in configurationFields(node)) {
-            val value = node.source.configuration().asJsonObject.get(field)
+            val value = configurationValue(node, field)
             smallText(
                 graphics,
                 configurationFieldLabel(field).string + ": "
@@ -1197,7 +1197,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         for (index in fields.indices) {
             val field = fields[index]
             smallText(graphics, configurationFieldLabel(field).string, x, rowY, TEXT, width)
-            val currentValue = node.source.configuration().asJsonObject.get(field)
+            val currentValue = configurationValue(node, field)
             val options = ProgramConfigurationOptions.options(node.entry, field, currentValue)
             if (ProgramConfigurationOptions.isToggle(field, currentValue)) {
                 val valueY = rowY + 11
@@ -1726,7 +1726,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         val x = inspectorX() + 5
         var rowY = y
         for (field in fields) {
-            val currentValue = selected.source.configuration().asJsonObject.get(field)
+            val currentValue = configurationValue(selected, field)
             val options = ProgramConfigurationOptions.options(selected.entry, field, currentValue)
             if (options.isEmpty()
                 || ProgramConfigurationOptions.isToggle(field, currentValue)
@@ -1787,7 +1787,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         lines.addAll(tooltipLines(node.entry, false))
         if (node.source.configuration().isJsonObject) {
             for (field in configurationFields(node)) {
-                val currentValue = node.source.configuration().asJsonObject.get(field)
+                val currentValue = configurationValue(node, field)
                 val options = ProgramConfigurationOptions.options(node.entry, field, currentValue)
                 if (options.isEmpty()) continue
                 val option = ProgramConfigurationOptions.selected(options, currentValue)
@@ -2665,7 +2665,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         val x = inspectorX() + 5
         var rowY = y
         for (field in fields) {
-            val currentValue = selected.source.configuration().asJsonObject.get(field)
+            val currentValue = configurationValue(selected, field)
             val options = ProgramConfigurationOptions.options(selected.entry, field, currentValue)
             val valueY = rowY + 11
             if (ProgramConfigurationOptions.isToggle(field, currentValue)
@@ -3769,7 +3769,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         val configurationY = canvasY + inspectorConfigurationOffset(descriptionHeight)
         var rowY = configurationY
         for (field in fields) {
-            val currentValue = selected.source.configuration().asJsonObject.get(field)
+            val currentValue = configurationValue(selected, field)
             val options = ProgramConfigurationOptions.options(selected.entry, field, currentValue)
             val fieldY = rowY
             rowY += configurationRowHeight(selected, field, width)
@@ -4243,11 +4243,25 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
             else ProgramConfigurationOptions.selected(options, currentValue).label()
         }
 
+        private fun configurationValue(node: NodeView, field: String): JsonElement =
+            node.source.configuration().asJsonObject.get(field)?.takeIf { it.isJsonPrimitive }
+                ?: node.entry.defaultConfiguration().takeIf { it.isJsonObject }?.asJsonObject?.get(field)
+                ?: com.google.gson.JsonNull.INSTANCE
+
         private fun configurationFields(node: NodeView): List<String> {
             if (ProgramNodePalette.hasProvider(node.entry.id())) return emptyList()
             if (!node.source.configuration().isJsonObject) return emptyList()
-            return node.source.configuration().asJsonObject.entrySet()
+            if (ProgramFactorCatalog.source(node.entry.id()) ==
+                org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeIds.MAGNETIC_MOVE &&
+                configurationValue(node, "mode").takeIf { it.isJsonPrimitive }?.asString == "transfer") {
+                return listOf("mode", "force_magnetize")
+            }
+            val fields = node.source.configuration().asJsonObject.entrySet()
                 .filter { it.value.isJsonPrimitive }.map { it.key }.sorted()
+            return if ("force_magnetize" !in fields &&
+                configurationValue(node, "force_magnetize") != com.google.gson.JsonNull.INSTANCE)
+                (fields + "force_magnetize").sorted()
+            else fields
         }
 
         private fun categoryScopeLabel(entry: ProgramEditorNodeCatalog.Entry): Component {
@@ -4309,7 +4323,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         }
 
         private fun configurationRowHeight(node: NodeView, field: String, width: Int): Int {
-            val currentValue = node.source.configuration().asJsonObject.get(field)
+            val currentValue = configurationValue(node, field)
             val options = ProgramConfigurationOptions.options(node.entry, field, currentValue)
             if (options.isEmpty()
                 || ProgramConfigurationOptions.isToggle(field, currentValue)

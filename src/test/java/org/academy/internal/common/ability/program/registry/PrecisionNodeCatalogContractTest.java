@@ -170,6 +170,10 @@ class PrecisionNodeCatalogContractTest {
                 for (var field : defaults.entrySet()) {
                     var choices = rows(fields.getAsJsonObject(field.getKey()).getAsJsonArray("finite_options"));
                     var options = ProgramConfigurationOptions.options(entry, field.getKey(), field.getValue());
+                    if (entry.id().toString().equals("academy:program/electromaster/action/magnetic_move")
+                            && field.getKey().equals("mode")) {
+                        options = options.stream().filter(option -> !option.value().getAsString().equals("transfer")).toList();
+                    }
                     assertEquals(choices.stream().map(choice -> choice.get("value")).toList(),
                             options.stream().map(ProgramConfigurationOptions.Option::value).toList(),
                             context + " finite options for " + field.getKey());

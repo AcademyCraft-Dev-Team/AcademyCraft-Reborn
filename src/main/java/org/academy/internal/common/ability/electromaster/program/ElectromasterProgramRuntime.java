@@ -33,6 +33,15 @@ public interface ElectromasterProgramRuntime extends ProgramTargetResolver,
             float power
     );
 
+    default ProgramActionTransaction.ProgramAction arcDischargeFrom(Object origin, Object entity, float power) {
+        return arcDischarge(entity, power);
+    }
+
+    default ProgramActionTransaction.ProgramAction magneticTransfer(ProgramBlockPosition position, int slot,
+                                                                    boolean collect, boolean forceMagnetize) {
+        throw new UnsupportedOperationException("Magnetic transfer is unavailable");
+    }
+
     ProgramActionTransaction.ProgramAction magneticMove(
             Object target,
             ProgramWorldPosition destination,

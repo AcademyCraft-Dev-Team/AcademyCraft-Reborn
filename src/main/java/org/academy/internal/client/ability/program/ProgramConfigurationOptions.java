@@ -181,7 +181,7 @@ public final class ProgramConfigurationOptions {
         if (currentValue != null
                 && currentValue.isJsonPrimitive()
                 && currentValue.getAsJsonPrimitive().isBoolean()) {
-            if (field.equals("enabled")) {
+            if (isToggle(field, currentValue)) {
                 return List.of(
                         option(false, "screen.academy.program.configuration.enabled.off"),
                         option(true, "screen.academy.program.configuration.enabled.on")
@@ -386,7 +386,7 @@ public final class ProgramConfigurationOptions {
         if (id.equals(ElectromasterProgramNodeIds.MAGNETIC_MOVE) && field.equals("mode")) {
             return stringOptions(
                     "screen.academy.program.configuration.magnetic_mode.",
-                    "pull", "launch"
+                    "pull", "launch", "transfer"
             );
         }
         if (id.equals(TeleportProgramNodeIds.ENTITY_TELEPORT)
@@ -468,7 +468,7 @@ public final class ProgramConfigurationOptions {
     }
 
     public static boolean isToggle(String field, JsonElement currentValue) {
-        return field.equals("enabled")
+        return (field.equals("enabled") || field.equals("force_magnetize"))
                 && currentValue != null
                 && currentValue.isJsonPrimitive()
                 && currentValue.getAsJsonPrimitive().isBoolean();

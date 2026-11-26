@@ -171,6 +171,9 @@ public final class ServerStructureGroupControl implements ProgramStructureGroupR
     }
 
     public static @Nullable String magneticRejection(ServerPlayer player, ProgramStructureReference target) {
+        if (org.academy.api.server.ability.electromaster.MagneticImbuement.active(player.level(), target.reference())) {
+            return null;
+        }
         var summary = StructureSpaces.resolve(player.level().getServer(), target.reference()).filter(target::matches)
                 .flatMap(handle -> handle.world().summarize(4_096));
         return summary.isEmpty() ? "magnetic_content_unavailable"

@@ -29,6 +29,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.aeromanip.movement.HighSpeedJetStructureService;
 import org.academy.internal.common.ability.aeromanip.skills.lv4.HighSpeedJet;
 import org.academy.internal.common.ability.electromaster.magnet.MagneticStructureService;
+import org.academy.api.server.ability.electromaster.MagneticImbuement;
 import org.academy.api.common.ability.electromaster.MagneticTargets;
 import org.academy.internal.common.sublevel.SubLevelActivationRegistry;
 import org.academy.internal.common.sublevel.SubLevelServer;
@@ -56,7 +57,6 @@ public final class SubLevelProgramControl {
     private final double maximumRange;
     private final Map<UUID, ProgramStructureControl> controls = new HashMap<>();
     private final Map<StructureRef, Integer> kineticTiers = new HashMap<>();
-    private final Map<StructureRef, Long> magnetization = new HashMap<>();
 
     public SubLevelProgramControl(ServerPlayer player, UUID runtimeToken, double maximumRange) {
         this.player = player;
@@ -121,12 +121,9 @@ public final class SubLevelProgramControl {
     private void withdrawLease(ProgramStructureControl control) {
         // StructureDirectControl checks the exact token before cancelling motion. An old token
         // must never cancel a newer controller, even when the actor is unchanged.
-        boolean heldLease = StructureDirectControl.validate(player.level(), control.reference(), player,
-                control.controlId()) == StructureDirectControl.Status.ACTIVE;
         StructureDirectControl.release(control.reference(), control.controlId());
         controls.remove(control.controlId());
         DEADLINES.remove(control.controlId());
-        if (heldLease) magnetization.remove(control.reference());
     }
 
     public ProgramStructureOperationResult move(ProgramStructureControl control,
@@ -176,13 +173,13 @@ public final class SubLevelProgramControl {
             return rejected("target_out_of_range");
         }
         var nativeParticipation = magnetic ? magneticParticipation(control.reference()) : 1.0;
-        var magnetizeUntil = magnetization.getOrDefault(control.reference(), 0L);
-        if (magnetic && nativeParticipation <= 0.0 && player.level().getGameTime() >= magnetizeUntil) {
+        if (magnetic && nativeParticipation <= 0.0
+                && !MagneticImbuement.active(player.level(), control.reference())) {
             return rejected("no_magnetic_participation");
         }
         FORCE_MOVES.put(control.reference(), new ForceMove(this, control, localPoint, destination,
                 kineticTiers.getOrDefault(control.reference(), 0), magnetic, nativeParticipation,
-                magnetizeUntil, player.level().getGameTime() + (long) Math.ceil(seconds * 20.0)));
+                player.level().getGameTime() + (long) Math.ceil(seconds * 20.0)));
         return completed("moving", control);
     }
 
@@ -193,18 +190,12 @@ public final class SubLevelProgramControl {
     public int kineticTier(StructureRef reference) { return kineticTiers.getOrDefault(reference, 0); }
 
     public double magneticParticipationFactor(ProgramStructureReference structure) {
-        return player.level().getGameTime() < magnetization.getOrDefault(structure.reference(), 0L)
+        return MagneticImbuement.active(player.level(), structure.reference())
                 ? 1.0 : magneticParticipation(structure.reference());
     }
 
-    public void recordMagneticCapture(StructureRef reference, boolean forceMagnetize) {
-        if (forceMagnetize) magnetization.put(reference,
-                player.level().getGameTime() + MagneticStructureService.MAGNETIZATION_TICKS);
-    }
-
     public boolean hasMagneticParticipation(ProgramStructureReference structure) {
-        return player.level().getGameTime() < magnetization.getOrDefault(structure.reference(), 0L)
-                || magneticParticipation(structure.reference()) > 0.0;
+        return magneticParticipationFactor(structure) > 0.0;
     }
 
     private double magneticParticipation(StructureRef reference) {
@@ -429,7 +420,7 @@ public final class SubLevelProgramControl {
 
     private record ForceMove(SubLevelProgramControl owner, ProgramStructureControl control, Vec3 localPoint,
                              Vec3 target, int tier, boolean magnetic, double nativeParticipation,
-                             long magnetizeExpiresAt, long expiresAt) {
+                             long expiresAt) {
         private boolean tick() {
             var player = owner.player;
             var skill = magnetic ? Skills.MAGNET_MANIPULATION.get() : Skills.KINETIC_THROW.get();
@@ -443,7 +434,8 @@ public final class SubLevelProgramControl {
             if (origin.distanceToSqr(player.position()) > owner.maximumRange * owner.maximumRange) return false;
             StructurePhysicsControl command;
             if (magnetic) {
-                var participation = player.level().getGameTime() < magnetizeExpiresAt ? 1.0 : nativeParticipation;
+                var participation = MagneticImbuement.active(player.level(), control.reference())
+                        ? 1.0 : nativeParticipation;
                 if (participation <= 0.0) return false;
                 var speed = MagneticFieldTuning.targetPullSpeed(skill.getEffectiveProficiencyMilestone(player));
                 var force = MagneticStructureControl.pullForce(motion, localPoint, target, Vec3.ZERO,

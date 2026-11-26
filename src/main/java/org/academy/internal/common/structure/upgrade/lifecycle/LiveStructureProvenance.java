@@ -97,7 +97,9 @@ public final class LiveStructureProvenance implements StructureProvenance {
         var ledger = ledger(server).orElse(null);
         if (ledger == null || !ledger.healthy()) return false;
         try {
-            return ledger.remove(reference, creationOperationId);
+            if (!ledger.remove(reference, creationOperationId)) return false;
+            org.academy.internal.server.ability.MagneticStructureData.get(server).remove(reference);
+            return true;
         } catch (IOException | RuntimeException failure) {
             AcademyCraft.LOGGER.error("Structure creation metadata could not be retired: {}", reference, failure);
             return false;

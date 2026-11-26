@@ -830,6 +830,7 @@ public final class AbilityProgramManager {
     static ProgramVmDiagnostic actionDiagnostic(@Nullable Throwable cause) {
         var seen = Collections.newSetFromMap(new IdentityHashMap<Throwable, Boolean>());
         for (var current = cause; current != null && seen.add(current); current = current.getCause()) {
+            if (current instanceof ProgramActionFailure failure) return failure.diagnostic();
             if (current instanceof ProgramActionRejection rejection) {
                 return switch (rejection.reason()) {
                     case PREPARING -> ProgramVmDiagnostic.ACTION_PREPARING;

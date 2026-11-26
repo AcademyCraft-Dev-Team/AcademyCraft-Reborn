@@ -34,6 +34,7 @@ import static org.academy.internal.common.ability.program.ProgramFactorNodes.Bri
 /** Factor ports for category actions that retain their existing world-mutation services. */
 public final class ProgramFactorAbilityNodes {
     private static final Codec<Boolean> UNIT = MapCodec.unit(false).codec();
+    private static final Codec<Boolean> FORCE_MAGNETIZE = Codec.BOOL.optionalFieldOf("force_magnetize", false).codec();
     private static final Codec<String> TRANSFER_MODE = Codec.STRING.validate(value -> switch (value) {
         case "entity", "world_block", "place", "take" -> DataResult.success(value);
         default -> DataResult.error(() -> "Unknown factor teleport mode");
@@ -117,13 +118,13 @@ public final class ProgramFactorAbilityNodes {
                                 .orElseThrow();
                         return stage(context, runtime.pushVelocity(target, pushDirection(inputs, speed), speed));
                     }),
-            action("factor_magnetic_push", "electromaster", "magnet_manipulation", UNIT, false,
-                    ignored -> signedPushPorts(), (context, ignored, inputs) -> {
+            action("factor_magnetic_push", "electromaster", "magnet_manipulation", FORCE_MAGNETIZE, false,
+                    ignored -> signedPushPorts(), (context, forced, inputs) -> {
                         var target = BridgeKind.ENTITY.unpack(context, factor(inputs, "entity"));
                         var speed = ((Number) inputs.requireCompatible("velocity", FLOAT).value()).doubleValue();
                         var runtime = frame(context).environment(org.academy.internal.common.ability.electromaster.program.ServerElectromasterProgramRuntime.class)
                                 .orElseThrow();
-                        return stage(context, runtime.pushVelocity(target, pushDirection(inputs, speed), speed));
+                        return stage(context, runtime.pushVelocity(target, pushDirection(inputs, speed), speed, forced));
                     }),
             centerMotion("accelerator", "kinetic_throw"),
             centerMotion("aeromanip", "high_speed_jet"),
@@ -190,15 +191,15 @@ public final class ProgramFactorAbilityNodes {
                         return stage(context, runtime.constructBlock(position, profile));
                     }),
             action("darkmatter_tune", "darkmatter", "darkmatter_shaping", UNIT, false,
-                    ignored -> List.of(requiredInput("target", FACTOR), requiredInput("frequency", FLOAT),
+                    ignored -> List.of(optionalInput("target", FACTOR), requiredInput("frequency", FLOAT),
                             optionalInput("dimension", TEXT)),
                     (context, ignored, inputs) -> {
                         var player = caster(context);
-                        var target = entanglementTarget(context, inputs);
+                        var target = inputs.first("target").isEmpty() ? player : entanglementTarget(context, inputs);
                         var frequency = integer(inputs, "frequency", 0, 0, 65_535);
                         return stage(context, () -> {
                             if (!DarkmatterEntanglement.tune(player, target, frequency)) {
-                                throw new IllegalArgumentException("Entanglement target is unavailable");
+                                throw new ProgramActionFailure(ProgramVmDiagnostic.ENTANGLEMENT_ENDPOINT_UNAVAILABLE, null);
                             }
                             return ProgramActionTransaction.Undo.NONE;
                         });
@@ -210,7 +211,7 @@ public final class ProgramFactorAbilityNodes {
                         var target = entanglementTarget(context, inputs);
                         return stage(context, () -> {
                             if (!DarkmatterEntanglement.collect(player, target)) {
-                                throw new IllegalArgumentException("No collectible entanglement balance");
+                                throw new ProgramActionFailure(ProgramVmDiagnostic.ENTANGLEMENT_NOTHING_TO_COLLECT, null);
                             }
                             return ProgramActionTransaction.Undo.NONE;
                         });
@@ -225,7 +226,7 @@ public final class ProgramFactorAbilityNodes {
                             var local = frame(context).invocation().flatMap(ProgramInvocationContext::blockEvent)
                                     .map(org.academy.api.server.ability.darkmatter.DarkmatterBlocks.Event::endpoint).orElse(null);
                             if (!DarkmatterEntanglement.settleNetwork(player, local, cp, mp)) {
-                                throw new IllegalArgumentException("Insufficient entanglement balance");
+                                throw new ProgramActionFailure(ProgramVmDiagnostic.ENTANGLEMENT_BALANCE_INSUFFICIENT, null);
                             }
                             return ProgramActionTransaction.Undo.NONE;
                         });
@@ -290,7 +291,13 @@ public final class ProgramFactorAbilityNodes {
 
     public static JsonObject defaultConfiguration(Identifier id) {
         for (var entry : ENTRIES) {
-            if (entry.id().equals(id)) return entry.encodeDefault();
+            if (entry.id().equals(id)) {
+                var config = entry.encodeDefault();
+                if (id.getPath().equals("program/core/action/factor_magnetic_push")) {
+                    config.addProperty("force_magnetize", false);
+                }
+                return config;
+            }
         }
         return new JsonObject();
     }
@@ -338,12 +345,12 @@ public final class ProgramFactorAbilityNodes {
                         optionalInput("axis", VECTOR), optionalInput("angular_velocity", VECTOR),
                         optionalInput("ticks", FLOAT)), List.of(
                         ProgramPortDefinition.output("flow", FLOW),
-                        ProgramPortDefinition.output("result", STRUCTURE_OPERATION_RESULT),
-                        ProgramPortDefinition.output("structures", STRUCTURE_SET))),
+                        ProgramPortDefinition.output("result", TEXT),
+                        ProgramPortDefinition.output("structures", FACTOR_COLLECTION))),
                 ProgramNodeRole.ACTION, ProgramNodePurity.ACTION,
                 (context, ignored, inputs) -> {
                     var runtime = frame(context).environment(ProgramStructureGroupRuntime.class).orElseThrow();
-                    return ProgramStructureGroupExecutors.run(context, runtime,
+                    var step = ProgramStructureGroupExecutors.run(context, runtime,
                             () -> List.of((ProgramStructureReference) BridgeKind.STRUCTURE.unpack(context,
                                     factor(inputs, "structure"))), targets -> {
                                 var ticks = integer(inputs, "ticks", 20, 2, ProgramStructureMoveRequest.MAX_TICKS);
@@ -365,6 +372,13 @@ public final class ProgramFactorAbilityNodes {
                                         axis, StructureOrientation.AxisFrame.WORLD, rate, ticks,
                                         StructureOrientation.StopMode.RELEASE_INERTIA));
                             });
+                    if (step.outputs().isEmpty()) return step;
+                    var structures = ((List<?>) step.outputs().get("structures").value()).stream()
+                            .map(ProgramStructureReference.class::cast).map(ProgramFactor.Structure::new)
+                            .map(ProgramFactor.class::cast).toList();
+                    return ProgramNodeStep.next("flow", Map.of(
+                            "result", ProgramFactorCatalog.structureResult(step.outputs().get("result")),
+                            "structures", new ProgramValue<>(FACTOR_COLLECTION, new ProgramFactor.Collection(structures))));
                 }, new ProgramNodeScope(Set.of(AcademyCraft.academy(category)), Set.of(AcademyCraft.academy(skill))));
     }
 

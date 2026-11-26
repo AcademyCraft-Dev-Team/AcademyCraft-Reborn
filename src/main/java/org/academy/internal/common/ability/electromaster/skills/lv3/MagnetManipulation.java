@@ -341,7 +341,7 @@ public class MagnetManipulation extends Skill {
             if (!org.academy.api.server.ability.SkillAvailability.requestExecution(
                     player, Skills.MAGNET_MANIPULATION.get(), false)) return false;
 
-            var context = new MoveContext(player, PullMode.TARGET_TO_PLAYER);
+            var context = new MoveContext(player);
             ACTIVE_MOVEMENT.put(player, context);
             setVisualState(player, true);
             AbilitySystemServer.registerContext(context);
@@ -402,18 +402,16 @@ public class MagnetManipulation extends Skill {
     public static final class MoveContext extends ServerContext {
         private final ResourceKey<Level> dimension;
         private long heartbeat;
-        private final PullMode mode;
         private @Nullable Entity controlledTarget;
         private MagneticStructureService.@Nullable Session structure;
         private int movingTicks;
         private double holdDistance = TARGET_FRONT_DISTANCE;
         private boolean ended;
 
-        private MoveContext(ServerPlayer player, PullMode mode) {
+        private MoveContext(ServerPlayer player) {
             super(player);
             dimension = player.level().dimension();
             heartbeat = player.level().getServer().getTickCount();
-            this.mode = mode;
         }
 
         @SubscribeEvent
@@ -452,7 +450,7 @@ public class MagnetManipulation extends Skill {
 
         private boolean pullTargetToPlayer() {
             if (structure != null) return tickStructureControl();
-            if (controlledTarget == null || !controlledTarget.isAlive()) {
+            if (controlledTarget == null || !controlledTarget.isAlive() || !isMagnetic(controlledTarget)) {
                 releaseControlledTarget();
                 var target = findCrosshairTarget();
                 if (target == null) return false;
@@ -540,23 +538,21 @@ public class MagnetManipulation extends Skill {
                     player.getBoundingBox().expandTowards(look.scale(range)).inflate(1.0),
                     entity -> entity != player && entity.isAlive() && !entity.isSpectator()
                             && !(entity instanceof NativeStructureProjectionEntity)
-                            && (mode != PullMode.PLAYER_TO_TARGET || isMagnetic(entity))
+                            && isMagnetic(entity)
                             && !PvpSetting.shouldPrevent(player, entity),
                     0.3f
             );
             if (entityHit != null && eye.distanceToSqr(entityHit.getLocation()) < blockDistance) {
                 var entity = entityHit.getEntity();
-                return isMagnetic(entity)
-                        ? new MagneticTarget(entity, null, entity.getBoundingBox().getCenter(), Direction.UP)
-                        : null;
+                return new MagneticTarget(entity, null, entity.getBoundingBox().getCenter(), Direction.UP);
             }
             if (!blockHit.hit()) return null;
             if (blockHit.source() == WorldBlockTargets.Source.STRUCTURE) {
                 var hit = StructureQueries.raycast(level(), eye, end, ClipContext.Block.COLLIDER).orElse(null);
                 return hit == null ? null : new MagneticTarget(null, null, hit.worldPoint(), hit.localFace(), hit);
             }
-            var pos = BlockPos.containing(blockHit.position().subtract(look.scale(1.0E-4)));
-            return (mode == PullMode.PLAYER_TO_TARGET || isMagnetic(level().getBlockState(pos)))
+            var pos = blockHit.terrainBlock();
+            return pos != null && level().hasChunkAt(pos) && isMagnetic(level().getBlockState(pos))
                     ? new MagneticTarget(null, pos, blockHit.position(), Direction.UP)
                     : null;
         }

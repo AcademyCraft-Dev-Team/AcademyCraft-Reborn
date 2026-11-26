@@ -48,6 +48,7 @@ public final class ProgramVm {
         private boolean failed;
         private long lastRunLogicalTick = -1;
         private int suspensionSource = -1;
+        private @Nullable ProgramInputView retryInputs;
         private org.academy.api.common.ability.program.ProgramRunStatus.WaitKind suspensionKind =
                 org.academy.api.common.ability.program.ProgramRunStatus.WaitKind.NONE;
         private @Nullable ProgramVmResult lastObservationResult;
@@ -158,7 +159,7 @@ public final class ProgramVm {
                 try {
                     var dataCache = new HashMap<CompiledProgram.OutputKey, ProgramValue<?>>();
                     var evaluated = new HashSet<Integer>();
-                    var inputs = resolveInputs(
+                    var inputs = retryInputs != null ? retryInputs : resolveInputs(
                             node,
                             context,
                             executors,
@@ -172,6 +173,7 @@ public final class ProgramVm {
                     context.flowInput(currentFlowInput);
                     var step = execute(executor, node, context, inputs);
                     validateStep(node, step);
+                    retryInputs = step.directive() == ProgramNodeStep.Directive.RETRY ? inputs : null;
                     if (trace != null) trace.record(node, step.flowOutput(), inputs);
                     step.outputs().forEach((port, value) ->
                             latchedOutputs.put(new CompiledProgram.OutputKey(node.id(), port), value));
@@ -275,6 +277,7 @@ public final class ProgramVm {
                             ProgramVmDiagnostic.NONE
                     );
                 } catch (ExecutionFailure exception) {
+                    retryInputs = null;
                     if (trace != null) trace.record(exception.nodeId < 0 ? currentNodeId : exception.nodeId,
                             "error", "");
                     failed = true;
