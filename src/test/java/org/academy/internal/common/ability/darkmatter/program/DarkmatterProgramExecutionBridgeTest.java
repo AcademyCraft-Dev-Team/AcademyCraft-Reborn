@@ -2,20 +2,30 @@ package org.academy.internal.common.ability.darkmatter.program;
 
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
+import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramDirection;
+import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.ability.program.ProgramGraph;
+import org.academy.api.common.ability.program.ProgramNodeStep;
+import org.academy.api.common.ability.program.ProgramValue;
+import org.academy.api.common.ability.program.ProgramValueTypes;
+import org.academy.api.common.ability.program.ProgramVector;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
+import org.academy.internal.common.ability.program.ProgramExecutionFrame;
+import org.academy.internal.common.ability.program.ProgramVm;
 import org.academy.internal.common.ability.program.ProgramVmResult;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -36,17 +46,13 @@ class DarkmatterProgramExecutionBridgeTest {
             assertEquals(DarkmatterProgramNodeCatalog.DARKMATTER,
                     entry.exclusiveCategory().orElseThrow());
         }
-        assertEquals(Set.of(DarkmatterProgramCapabilities.DISASSEMBLE_BLOCK),
+        assertEquals(Set.of(DarkmatterProgramCapabilities.DISASSEMBLE),
                 DarkmatterProgramNodeCatalog.INSTANCE
-                        .find(DarkmatterProgramNodeIds.DISASSEMBLE_BLOCK)
+                        .find(DarkmatterProgramNodeIds.DISASSEMBLE)
                         .scope().requiredCapabilities());
         assertEquals(Set.of(DarkmatterProgramCapabilities.DARKMATTER_CUT),
                 DarkmatterProgramNodeCatalog.INSTANCE
                         .find(DarkmatterProgramNodeIds.DARKMATTER_CUT)
-                        .scope().requiredCapabilities());
-        assertEquals(Set.of(DarkmatterProgramCapabilities.DISASSEMBLE_ENTITY),
-                DarkmatterProgramNodeCatalog.INSTANCE
-                        .find(DarkmatterProgramNodeIds.DISASSEMBLE_ENTITY)
                         .scope().requiredCapabilities());
         assertEquals(Set.of(DarkmatterProgramCapabilities.CREATE_BEETLE),
                 DarkmatterProgramNodeCatalog.INSTANCE
@@ -56,34 +62,6 @@ class DarkmatterProgramExecutionBridgeTest {
         var invalid = new JsonObject();
         invalid.addProperty("power", 3);
         assertNull(catalog.schema(DarkmatterProgramNodeIds.DARKMATTER_CUT, invalid));
-    }
-
-    @Test
-    void disassembleBlockReceivesTypedBlockPosition() {
-        var graph = new ProgramGraph(
-                List.of(
-                        blockPositionNode(1, 8, 70, 3),
-                        powerNode(2, DarkmatterProgramNodeIds.DISASSEMBLE_BLOCK, 0)
-                ),
-                List.of(edge(1, "position", 2, "block"))
-        );
-        var compiled = AbilityProgramDefinitions.require(
-                        DarkmatterProgramNodeCatalog.DARKMATTER)
-                .compile(graph, Set.of(DarkmatterProgramCapabilities.DISASSEMBLE_BLOCK));
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
-        assertEquals(2, compiled.program().entryNodeId());
-        var runtime = new FakeRuntime();
-        var transaction = new ProgramActionTransaction();
-
-        var result = DarkmatterProgramExecutionBridge.execute(
-                compiled.program(), 20L, runtime, transaction);
-
-        assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
-        assertEquals(1, transaction.size());
-        assertTrue(transaction.commit().successful());
-        assertEquals(List.of("disassemble:minecraft:overworld:8,70,3:0.0"),
-                runtime.applied);
-        transaction.release();
     }
 
     @Test
@@ -108,31 +86,6 @@ class DarkmatterProgramExecutionBridgeTest {
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
         assertTrue(transaction.commit().successful());
         assertEquals(List.of("cut:0.0,0.0,1.0:2.0"), runtime.applied);
-        transaction.release();
-    }
-
-    @Test
-    void disassembleEntityReceivesSelectedEntity() {
-        var graph = new ProgramGraph(
-                List.of(
-                        node(1, DarkmatterProgramNodeIds.LOOK_TARGET, new JsonObject()),
-                        powerNode(2, DarkmatterProgramNodeIds.DISASSEMBLE_ENTITY, 1)
-                ),
-                List.of(edge(1, "entity", 2, "entity"))
-        );
-        var compiled = AbilityProgramDefinitions.require(
-                        DarkmatterProgramNodeCatalog.DARKMATTER)
-                .compile(graph, Set.of(DarkmatterProgramCapabilities.DISASSEMBLE_ENTITY));
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
-        var runtime = new FakeRuntime();
-        var transaction = new ProgramActionTransaction();
-
-        var result = DarkmatterProgramExecutionBridge.execute(
-                compiled.program(), 60L, runtime, transaction);
-
-        assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
-        assertTrue(transaction.commit().successful());
-        assertEquals(List.of("disassemble_entity:look_target:1.0"), runtime.applied);
         transaction.release();
     }
 
@@ -163,39 +116,36 @@ class DarkmatterProgramExecutionBridgeTest {
     }
 
     @Test
-    void disassemblyFieldStagesOnlyConfiguredTargetsInSetOrder() {
-        var field = new JsonObject();
-        field.addProperty("power", 1.5f);
-        field.addProperty("maximum_targets", 2);
+    void disassemblyStagesOneMixedFactorCollectionInOrder() {
+        var collection = AcademyCraft.academy("program/core/collection/factor_empty");
+        var targets = new ProgramFactor.Collection(List.of(
+                new ProgramFactor.Entity(new UUID(0, 1)),
+                new ProgramFactor.Vector(new ProgramVector(8, 70, 3)),
+                new ProgramFactor.Entity(new UUID(0, 2))));
         var graph = new ProgramGraph(
                 List.of(
-                        worldPositionNode(1, 0.0, 64.0, 0.0),
-                        floatNode(2, 8.0),
-                        node(3, CommonProgramNodeIds.ENTITIES_AROUND, new JsonObject()),
-                        node(4, DarkmatterProgramNodeIds.DISASSEMBLY_FIELD, field)
-                ),
-                List.of(
-                        edge(1, "position", 3, "center"),
-                        edge(2, "value", 3, "radius"),
-                        edge(3, "entities", 4, "entities")
+                        node(1, collection, new JsonObject()),
+                        powerNode(2, DarkmatterProgramNodeIds.DISASSEMBLE, 2)
+                ), List.of(
+                        edge(1, "value", 2, "targets")
                 )
         );
-        var compiled = AbilityProgramDefinitions.require(
-                        DarkmatterProgramNodeCatalog.DARKMATTER)
-                .compile(graph, Set.of(DarkmatterProgramCapabilities.DISASSEMBLY_FIELD));
+        var definition = AbilityProgramDefinitions.require(DarkmatterProgramNodeCatalog.DARKMATTER);
+        var compiled = definition.compile(graph, Set.of(DarkmatterProgramCapabilities.DISASSEMBLE));
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
-        var result = DarkmatterProgramExecutionBridge.execute(
-                compiled.program(), 100L, runtime, transaction);
+        var result = new ProgramVm.Session(compiled.program()).run(100L, 64,
+                id -> id.equals(collection) ? (_, _, _) -> ProgramNodeStep.data(
+                        Map.of("value", new ProgramValue<>(ProgramValueTypes.FACTOR_COLLECTION, targets)))
+                        : definition.executors().find(id), new ProgramExecutionFrame(transaction, runtime));
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
-        assertEquals(2, transaction.size());
+        assertEquals(1, transaction.size());
         assertTrue(transaction.commit().successful());
-        assertEquals(List.of(
-                "disassemble_entity:first:1.5",
-                "disassemble_entity:second:1.5"), runtime.applied);
+        assertEquals(targets.values(), runtime.disassemblyTargets);
+        assertEquals(List.of("disassemble:2.0"), runtime.applied);
         transaction.release();
     }
 
@@ -233,20 +183,6 @@ class DarkmatterProgramExecutionBridgeTest {
         return node(id, CommonProgramNodeIds.DIRECTION_CONSTANT, configuration);
     }
 
-    private static ProgramGraph.Node blockPositionNode(
-            int id,
-            int x,
-            int y,
-            int z
-    ) {
-        var configuration = new JsonObject();
-        configuration.addProperty("dimension", "minecraft:overworld");
-        configuration.addProperty("x", x);
-        configuration.addProperty("y", y);
-        configuration.addProperty("z", z);
-        return node(id, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, configuration);
-    }
-
     private static ProgramGraph.Node worldPositionNode(
             int id,
             double x,
@@ -259,12 +195,6 @@ class DarkmatterProgramExecutionBridgeTest {
         configuration.addProperty("y", y);
         configuration.addProperty("z", z);
         return node(id, CommonProgramNodeIds.WORLD_POSITION_CONSTANT, configuration);
-    }
-
-    private static ProgramGraph.Node floatNode(int id, double value) {
-        var configuration = new JsonObject();
-        configuration.addProperty("value", value);
-        return node(id, CommonProgramNodeIds.FLOAT_CONSTANT, configuration);
     }
 
     private static ProgramGraph.Edge edge(
@@ -281,6 +211,7 @@ class DarkmatterProgramExecutionBridgeTest {
 
     private static final class FakeRuntime implements DarkmatterProgramRuntime {
         private final List<String> applied = new ArrayList<>();
+        private List<ProgramFactor> disassemblyTargets = List.of();
 
         @Override
         public Object caster() {
@@ -298,12 +229,11 @@ class DarkmatterProgramExecutionBridgeTest {
         }
 
         @Override
-        public ProgramActionTransaction.ProgramAction disassembleBlock(
-                ProgramBlockPosition block,
-                float power
-        ) {
-            return action("disassemble:" + block.dimension() + ":" + block.x() + ","
-                    + block.y() + "," + block.z() + ":" + power);
+        public ProgramActionTransaction.ProgramAction disassemble(ProgramFactor.Collection targets, float power) {
+            return () -> {
+                disassemblyTargets = targets.values();
+                return action("disassemble:" + power).apply();
+            };
         }
 
         @Override
@@ -313,14 +243,6 @@ class DarkmatterProgramExecutionBridgeTest {
         ) {
             return action("cut:" + direction.x() + "," + direction.y() + ","
                     + direction.z() + ":" + power);
-        }
-
-        @Override
-        public ProgramActionTransaction.ProgramAction disassembleEntity(
-                Object entity,
-                float power
-        ) {
-            return action("disassemble_entity:" + entity + ":" + power);
         }
 
         @Override

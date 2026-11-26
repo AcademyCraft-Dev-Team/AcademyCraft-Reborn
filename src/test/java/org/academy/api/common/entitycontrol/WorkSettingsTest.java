@@ -20,6 +20,17 @@ class WorkSettingsTest {
         json.addProperty("mining_reach", "AREA");
         assertEquals(WorkSettings.MiningReach.AREA, WorkSettings.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow().miningReach());
     }
+    @Test void exactWorkPositionsRoundTripWithoutDuplicates() {
+        var first = new BlockPos(-4, 63, 4);
+        var second = new BlockPos(18, 63, 5);
+        var settings = new WorkSettings(WorkSettings.Mode.FARMING, true, true, true, false,
+                List.of(), Optional.empty(), Optional.of(BlockPos.ZERO),
+                WorkSettings.MiningReach.NEARBY, List.of(first, second, first));
+        var decoded = WorkSettings.CODEC.parse(JsonOps.INSTANCE,
+                WorkSettings.CODEC.encodeStart(JsonOps.INSTANCE, settings).getOrThrow()).getOrThrow();
+        assertEquals(List.of(first, second), decoded.positions());
+        assertTrue(WorkSettings.defaults().positions().isEmpty());
+    }
     @Test void rejectsMalformedOrUnboundedFilters() {
         assertThrows(IllegalArgumentException.class, () -> new WorkSettings(WorkSettings.Mode.FARMING,
                 true, true, true, false, List.of("#Bad Tag"), Optional.empty(), Optional.empty()));

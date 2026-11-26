@@ -623,9 +623,7 @@ public final class ProgramVm {
 
     private static boolean blockEventAction(Identifier id) {
         return id.equals(ProgramPackageNodes.CALL) || switch (id.toString()) {
-            case "academy:program/darkmatter/action/disassemble_entity",
-                 "academy:program/darkmatter/action/disassemble_block",
-                 "academy:program/darkmatter/action/disassembly_field",
+            case "academy:program/darkmatter/action/disassemble",
                  "academy:program/darkmatter/action/create_beetle",
                  "academy:program/core/action/darkmatter_settle",
                  "academy:program/core/action/chat_text",

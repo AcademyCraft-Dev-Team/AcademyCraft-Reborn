@@ -36,6 +36,7 @@ class ProgramFactorNodeContractTest {
             "action/darkmatter_settle", "query/darkmatter_entanglement",
             "action/offset_attention", "action/mental_attack", "action/disarm", "action/mental_enroll",
             "action/mental_stupor", "action/mental_impression", "action/mental_filter", "action/mental_release",
+            "action/mental_mining", "action/mental_farming",
             "flow/jump", "flow/end_run", "action/accelerator_center_motion", "action/aeromanip_center_motion",
             "action/electromaster_center_motion", "query/factor_look_target", "query/factor_raycast",
             "query/factor_nearby", "query/factor_darkmatter_nearby", "filter/darkmatter_factor",

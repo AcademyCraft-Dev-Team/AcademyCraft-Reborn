@@ -5,6 +5,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -12,6 +13,8 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.ability.darkmatter.DarkmatterBlockBehavior;
 import org.academy.api.common.ability.darkmatter.DarkmatterBlockProfile;
 import org.academy.api.common.ability.program.*;
+import org.academy.api.common.entitycontrol.GroupControlHandle;
+import org.academy.api.common.entitycontrol.WorkSettings;
 import org.academy.api.server.ability.darkmatter.DarkmatterEntanglement;
 import org.academy.api.server.ability.mentalout.MentaloutEffects;
 import org.academy.api.common.structure.upgrade.StructureOrientation;
@@ -266,6 +269,8 @@ public final class ProgramFactorAbilityNodes {
                             subjects(context, inputs),
                             inputs.first("target").isPresent() ? living(context, inputs, "target") : caster(context),
                             integer(inputs, "ticks", 100, 1, 1_200)))),
+            mentalWork("mental_mining", WorkSettings.Mode.MINING),
+            mentalWork("mental_farming", WorkSettings.Mode.FARMING),
             action("mental_release", "mentalout", "mental_intervention", UNIT, false,
                     ignored -> List.of(requiredInput("entities", FACTOR_COLLECTION)),
                     (context, ignored, inputs) -> mental(context, () -> {
@@ -394,6 +399,32 @@ public final class ProgramFactorAbilityNodes {
             if (!operation.getAsBoolean()) throw new IllegalArgumentException("Mentalout action was rejected");
             return ProgramActionTransaction.Undo.NONE;
         });
+    }
+
+    private static ProgramFactorNodes.Entry<Boolean> mentalWork(String name, WorkSettings.Mode mode) {
+        return action(name, "mentalout", "wide_area_interference", UNIT, false, ignored -> List.of(
+                        requiredInput("entities", FACTOR_COLLECTION),
+                        requiredInput("work_positions", FACTOR_COLLECTION),
+                        requiredInput("work_destination", VECTOR)),
+                (context, ignored, inputs) -> {
+                    var members = (ProgramFactor.Collection) inputs.require("work_positions", FACTOR_COLLECTION).value();
+                    var positions = members.values().stream().filter(ProgramFactor.Vector.class::isInstance)
+                            .map(value -> workPosition(context, value)).distinct().toList();
+                    var destination = workPosition(context, factor(inputs, "work_destination"));
+                    var workers = subjects(context, inputs);
+                    return stage(context, () -> {
+                        var result = MentaloutEffects.orderWork(caster(context), workers, positions, destination, mode);
+                        if (result.applied() == 0) {
+                            throw new ProgramActionFailure(ProgramVmDiagnostic.MENTAL_WORK_REJECTED, null);
+                        }
+                        return () -> result.handles().forEach(GroupControlHandle::close);
+                    });
+                });
+    }
+
+    private static BlockPos workPosition(ProgramVmContext context, ProgramFactor value) {
+        var position = (ProgramBlockPosition) BridgeKind.BLOCK.unpack(context, value);
+        return new BlockPos(position.x(), position.y(), position.z());
     }
 
     private static LivingEntity living(ProgramVmContext context, ProgramInputView inputs, String port) {

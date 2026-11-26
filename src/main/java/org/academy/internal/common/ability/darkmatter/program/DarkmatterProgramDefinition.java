@@ -35,16 +35,12 @@ public final class DarkmatterProgramDefinition {
                 );
         DarkmatterProgramNodeCatalog.INSTANCE.types().forEach((id, type) -> {
             var configuration = new JsonObject();
-            if (id.equals(DarkmatterProgramNodeIds.DISASSEMBLE_BLOCK)
-                    || id.equals(DarkmatterProgramNodeIds.DISASSEMBLE_ENTITY)
+            if (id.equals(DarkmatterProgramNodeIds.DISASSEMBLE)
                     || id.equals(DarkmatterProgramNodeIds.DARKMATTER_CUT)
                     || id.equals(DarkmatterProgramNodeIds.CREATE_BEETLE)) {
                 configuration.addProperty("power", 1.0f);
             } else if (id.equals(DarkmatterProgramNodeIds.DARKMATTER_INTERFERENCE)) {
                 configuration.addProperty("duration_seconds", 2);
-            } else if (id.equals(DarkmatterProgramNodeIds.DISASSEMBLY_FIELD)) {
-                configuration.addProperty("power", 1.0f);
-                configuration.addProperty("maximum_targets", 4);
             }
             var suffix = id.getPath().substring(id.getPath().lastIndexOf('/') + 1);
             editor.add(

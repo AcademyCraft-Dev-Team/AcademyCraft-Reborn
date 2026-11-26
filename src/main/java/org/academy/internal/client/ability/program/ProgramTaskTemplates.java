@@ -13,6 +13,7 @@ import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds;
 import org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds;
 import org.academy.internal.common.ability.mentalout.precision.PrecisionGraph;
+import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
@@ -29,6 +30,8 @@ import java.util.function.Consumer;
 
 /** Editable task examples made only from existing, entitled node types. Creation has no runtime side effects. */
 public final class ProgramTaskTemplates {
+    private static final Identifier LOOK_FACTOR = AcademyCraft.academy("program/core/query/factor_look_target");
+    private static final Identifier SINGLE_FACTOR = AcademyCraft.academy("program/core/collection/factor_single");
     private ProgramTaskTemplates() {}
 
     public enum Kind {
@@ -41,15 +44,15 @@ public final class ProgramTaskTemplates {
         AEROMANIP_LAMINAR_CUT("aeromanip", "laminar_cut", Shape.LOOK_DIRECTION),
         TELEPORT_FORWARD("teleport", "self_teleport", Shape.TELEPORT),
         MELTDOWNER_MINING_BEAM("meltdowner", "mining_beam", Shape.MINING),
-        DARKMATTER_DISASSEMBLE_BLOCK("darkmatter", "disassemble_block", Shape.BLOCK_TARGET),
-        DARKMATTER_DISASSEMBLE_ENTITY("darkmatter", "disassemble_entity", Shape.ENTITY_TARGET),
+        DARKMATTER_DISASSEMBLE_BLOCK("darkmatter", "disassemble", Shape.BLOCK_TARGET),
+        DARKMATTER_DISASSEMBLE_ENTITY("darkmatter", "disassemble", Shape.ENTITY_TARGET),
         MENTALOUT_MENTAL_STUPOR("mentalout", "mental_stupor", Shape.ENTITY_SET_TARGET),
         ACCELERATOR_GUIDE_OWNED_NEARBY("accelerator", "structure/move_group", Shape.OWNED_STRUCTURE_SET),
         ELECTROMASTER_RECHARGE_LOW_BATTERY("electromaster", "current_recharge", Shape.LOW_BATTERY),
         AEROMANIP_GUIDE_WITH_NOZZLES("aeromanip", "structure/move_group", Shape.NOZZLE_STRUCTURE_SET),
         TELEPORT_CHECKED_FORWARD("teleport", "self_teleport", Shape.CHECKED_TELEPORT),
         MELTDOWNER_LOCKED_MINING("meltdowner", "mining_beam", Shape.LOCKED_MINING),
-        DARKMATTER_FILTERED_BLOCK("darkmatter", "disassemble_block", Shape.FILTERED_BLOCK),
+        DARKMATTER_FILTERED_BLOCK("darkmatter", "disassemble", Shape.FILTERED_BLOCK),
         MENTALOUT_ROSTER_GUARD("mentalout", "guard_mode", Shape.ROSTER_GUARD),
         AEROMANIP_VORTEX_COMPRESSION("aeromanip", "adiabatic_compression", Shape.VORTEX_COMPRESSION),
         DARKMATTER_CUT_INTERFERENCE("darkmatter", "darkmatter_interference", Shape.CUT_INTERFERENCE);
@@ -130,12 +133,14 @@ public final class ProgramTaskTemplates {
                 int action = builder.add(kind.action, 320, 48);
                 builder.connect(entry, "flow", action, "flow");
             }
-            case BLOCK_TARGET -> {
-                int action = builder.add(kind.action, 340, 48);
-                int target = builder.add(CommonProgramNodeIds.LOOK_TARGET, 24, 220,
-                        config -> config.addProperty("target_type", "block"));
+            case BLOCK_TARGET, ENTITY_TARGET -> {
+                int action = builder.add(kind.action, 560, 48);
+                int target = builder.add(LOOK_FACTOR, 24, 220,
+                        config -> config.addProperty("kind", kind.shape == Shape.BLOCK_TARGET ? "block" : "entity"));
+                int singleton = builder.add(SINGLE_FACTOR, 280, 220);
                 builder.connect(entry, "flow", action, "flow");
-                builder.connect(target, "block", action, "block");
+                builder.connect(target, "value", singleton, "value");
+                builder.connect(singleton, "result", action, "targets");
             }
             case LOOK_DIRECTION, CUT_INTERFERENCE -> {
                 int caster = builder.add(CommonProgramNodeIds.CASTER, 24, 220);
@@ -166,13 +171,6 @@ public final class ProgramTaskTemplates {
                 builder.connect(sample, "value", compression, "position");
                 builder.connect(sample, "flow", vortex, "flow");
                 builder.connect(vortex, "flow", compression, "flow");
-            }
-            case ENTITY_TARGET -> {
-                int action = builder.add(kind.action, 340, 48);
-                int target = builder.add(CommonProgramNodeIds.LOOK_TARGET, 24, 220,
-                        config -> config.addProperty("target_type", "entity"));
-                builder.connect(entry, "flow", action, "flow");
-                builder.connect(target, "entity", action, "entity");
             }
             case ENTITY_SET_TARGET -> {
                 int action = builder.add(kind.action, 560, 48);
@@ -332,28 +330,15 @@ public final class ProgramTaskTemplates {
     }
 
     private static void filteredBlockTask(Builder b, int entry, Kind kind) {
-        int target = b.add(CommonProgramNodeIds.LOOK_TARGET, 24, 250,
-                config -> config.addProperty("target_type", "block"));
-        int singleton = b.add(CommonProgramNodeIds.collection("block_position", "singleton"), 280, 250);
-        int filter = b.add(CommonProgramNodeIds.FILTER_BLOCK_EXACT, 540, 250,
+        int target = b.add(LOOK_FACTOR, 24, 250, config -> config.addProperty("kind", "block"));
+        int singleton = b.add(SINGLE_FACTOR, 280, 250);
+        int filter = b.add(ProgramFactorCatalog.variant(CommonProgramNodeIds.FILTER_BLOCK_EXACT), 540, 250,
                 config -> config.addProperty("selectors", "minecraft:stone"));
-        int sample = b.sample(ProgramValueTypes.BLOCK_POSITION_SET, 800, 48);
-        int condition = b.nonempty(sample, "block_position", 1060, 300);
-        int index = b.scalar("integer", "1", 1060, 600);
-        int get = b.add(CommonProgramNodeIds.collection("block_position", "get"), 1320, 400);
-        int branch = b.add(CommonProgramNodeIds.BRANCH, 1580, 48);
-        int action = b.add(kind.action, 1840, 48);
-        b.connect(target, "block", singleton, "value");
-        b.connect(singleton, "values", filter, "blocks");
-        b.connect(filter, "blocks", sample, "value");
-        b.connect(entry, "flow", sample, "flow");
-        b.connect(sample, "flow", branch, "flow");
-        b.connect(condition, "result", branch, "condition");
-        b.connect(sample, "value", get, "values");
-        b.connect(index, "value", get, "index");
-        b.connect(get, "value", action, "block");
-        b.connect(branch, "true", action, "flow");
-        b.finishBranches(branch, action, 2100);
+        int action = b.add(kind.action, 800, 48);
+        b.connect(target, "value", singleton, "value");
+        b.connect(singleton, "result", filter, "blocks");
+        b.connect(filter, "blocks", action, "targets");
+        b.connect(entry, "flow", action, "flow");
     }
 
     private static void rosterGuardTask(Builder b, int entry, Kind kind) {
@@ -399,7 +384,7 @@ public final class ProgramTaskTemplates {
     private static List<Identifier> nodeTypes(Kind kind) {
         return switch (kind.shape) {
             case STRUCTURE, MINING -> List.of(kind.action);
-            case BLOCK_TARGET, ENTITY_TARGET -> List.of(kind.action, CommonProgramNodeIds.LOOK_TARGET);
+            case BLOCK_TARGET, ENTITY_TARGET -> List.of(kind.action, LOOK_FACTOR, SINGLE_FACTOR);
             case LOOK_DIRECTION -> List.of(kind.action, CommonProgramNodeIds.CASTER,
                     CommonProgramNodeIds.ENTITY_LOOK_DIRECTION);
             case CUT_INTERFERENCE -> List.of(kind.action, CommonProgramNodeIds.CASTER,
@@ -436,11 +421,8 @@ public final class ProgramTaskTemplates {
                     CommonProgramNodeIds.CASTER, CommonProgramNodeIds.ENTITY_POSITION, CommonProgramNodeIds.SAMPLE_VALUE,
                     CommonProgramNodeIds.WORLD_POSITION_DISTANCE, CommonProgramNodeIds.SCALAR_CONSTANT,
                     CommonProgramNodeIds.NUMERIC_COMPARE, CommonProgramNodeIds.BRANCH, CommonProgramNodeIds.STOP);
-            case FILTERED_BLOCK -> List.of(kind.action, CommonProgramNodeIds.LOOK_TARGET,
-                    CommonProgramNodeIds.collection("block_position", "singleton"), CommonProgramNodeIds.FILTER_BLOCK_EXACT,
-                    CommonProgramNodeIds.SAMPLE_VALUE, CommonProgramNodeIds.collection("block_position", "size"),
-                    CommonProgramNodeIds.collection("block_position", "get"), CommonProgramNodeIds.SCALAR_CONSTANT,
-                    CommonProgramNodeIds.NUMERIC_COMPARE, CommonProgramNodeIds.BRANCH, CommonProgramNodeIds.STOP);
+            case FILTERED_BLOCK -> List.of(kind.action, LOOK_FACTOR, SINGLE_FACTOR,
+                    ProgramFactorCatalog.variant(CommonProgramNodeIds.FILTER_BLOCK_EXACT));
             case ROSTER_GUARD -> List.of(kind.action, PrecisionProgramNodeIds.id(PrecisionGraph.NodeKind.ROSTER),
                     PrecisionProgramNodeIds.id(PrecisionGraph.NodeKind.ABILITY_SUPPORTED), CommonProgramNodeIds.FILTER_ENTITY_ALIVE,
                     CommonProgramNodeIds.SAMPLE_VALUE, CommonProgramNodeIds.collection("entity", "size"),

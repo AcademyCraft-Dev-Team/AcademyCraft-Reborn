@@ -841,6 +841,7 @@ public final class AbilityProgramManager {
                     case ACTION_BUSY -> ProgramVmDiagnostic.ACTION_BUSY;
                     case NATIVE_CAST_REJECTED -> ProgramVmDiagnostic.NATIVE_CAST_REJECTED;
                     case UNAVAILABLE -> ProgramVmDiagnostic.ACTION_UNAVAILABLE;
+                    case INSUFFICIENT_CP -> ProgramVmDiagnostic.INSUFFICIENT_CP;
                 };
             }
         }

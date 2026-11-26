@@ -10,7 +10,6 @@ import org.academy.internal.common.ability.program.registry.ProgramExecutorLooku
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -123,20 +122,12 @@ public final class DarkmatterProgramExecutionBridge {
                     "capacity", new ProgramValue<>(ProgramValueTypes.FLOAT, state.capacity())
             ));
         });
-        put(result, DarkmatterProgramNodeIds.DISASSEMBLE_BLOCK,
+        put(result, DarkmatterProgramNodeIds.DISASSEMBLE,
                 (ProgramVmContext context,
                  DarkmatterProgramNodeCatalog.PowerConfiguration configuration,
                  ProgramInputView inputs) -> {
-                    stage(context, runtime(context).disassembleBlock(
-                            blockPosition(inputs, "block"), configuration.power()));
-                    return ProgramNodeStep.next("flow");
-                });
-        put(result, DarkmatterProgramNodeIds.DISASSEMBLE_ENTITY,
-                (ProgramVmContext context,
-                 DarkmatterProgramNodeCatalog.PowerConfiguration configuration,
-                 ProgramInputView inputs) -> {
-                    stage(context, runtime(context).disassembleEntity(
-                            entity(inputs, "entity"), configuration.power()));
+                    var targets = (ProgramFactor.Collection) inputs.require("targets", ProgramValueTypes.FACTOR_COLLECTION).value();
+                    stage(context, runtime(context).disassemble(targets, configuration.power()));
                     return ProgramNodeStep.next("flow");
                 });
         put(result, DarkmatterProgramNodeIds.DARKMATTER_CUT,
@@ -161,20 +152,6 @@ public final class DarkmatterProgramExecutionBridge {
                             worldPosition(inputs, "position"), configuration.power()));
                     return ProgramNodeStep.next("flow");
                 });
-        put(result, DarkmatterProgramNodeIds.DISASSEMBLY_FIELD,
-                (ProgramVmContext context,
-                 DarkmatterProgramNodeCatalog.FieldConfiguration configuration,
-                 ProgramInputView inputs) -> {
-                    var runtime = runtime(context);
-                    var targets = entities(inputs, "entities");
-                    for (var index = 0;
-                         index < Math.min(targets.size(), configuration.maximumTargets());
-                         index++) {
-                        stage(context, runtime.disassembleEntity(
-                                targets.get(index), configuration.power()));
-                    }
-                    return ProgramNodeStep.next("flow");
-                });
         return Map.copyOf(result);
     }
 
@@ -192,23 +169,6 @@ public final class DarkmatterProgramExecutionBridge {
         var frame = context.attachment(ProgramExecutionFrame.class).orElseThrow();
         frame.stage(context, Objects.requireNonNull(
                 action, "Darkmatter runtime returned a null action"));
-    }
-
-    private static ProgramBlockPosition blockPosition(ProgramInputView inputs, String port) {
-        return (ProgramBlockPosition) inputs.requireCompatible(
-                port, ProgramValueTypes.BLOCK_POSITION).value();
-    }
-
-    private static Object entity(ProgramInputView inputs, String port) {
-        return inputs.requireCompatible(port, ProgramValueTypes.ENTITY_REFERENCE).value();
-    }
-
-    private static List<?> entities(ProgramInputView inputs, String port) {
-        var value = inputs.requireCompatible(port, ProgramValueTypes.ENTITY_SET).value();
-        if (!(value instanceof List<?> list)) {
-            throw new IllegalArgumentException("Program entity set input is invalid");
-        }
-        return list;
     }
 
     private static ProgramDirection direction(ProgramInputView inputs, String port) {

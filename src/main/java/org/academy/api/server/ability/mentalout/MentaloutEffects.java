@@ -1,6 +1,7 @@
 package org.academy.api.server.ability.mentalout;
 
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -8,19 +9,22 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import org.academy.api.common.entitycontrol.MentalControlApi;
-import org.academy.api.common.entitycontrol.MentalControlRosterApi;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import org.academy.api.common.entitycontrol.*;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.SkillAvailability;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.mentalout.control.MentalPerceptionRuntime;
 import org.academy.internal.common.ability.mentalout.control.MentaloutControlContext;
 import org.academy.internal.common.ability.mentalout.precision.PrecisionOperationRuntime;
 import org.academy.internal.common.ability.mentalout.skills.lv5.MindDestruction;
+import org.academy.internal.common.ability.mentalout.skills.lv5.WideAreaInterference;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
@@ -120,8 +124,51 @@ public final class MentaloutEffects {
     }
 
     public static void release(ServerPlayer caster, Set<UUID> subjects) {
+        GroupControlApi.cancelWork(caster.level().getServer(), caster.getUUID(), subjects);
         PrecisionOperationRuntime.releaseSubjects(caster, subjects);
         MentalPerceptionRuntime.releaseObservers(caster.getUUID(), subjects);
+    }
+
+    /** Starts the same durable work orders as the group-control screen, at an exact set of positions. */
+    public static GroupControlResult orderWork(ServerPlayer caster, List<LivingEntity> subjects,
+                                               List<BlockPos> positions, BlockPos destination, WorkSettings.Mode mode) {
+        var skill = Skills.WIDE_AREA_INTERFERENCE.get();
+        if (mode != WorkSettings.Mode.MINING && mode != WorkSettings.Mode.FARMING
+                || !skill.isEnabled(caster) || positions.isEmpty() || positions.size() > WorkSettings.MAX_POSITIONS
+                || !validWorkPosition(caster, destination)
+                || positions.stream().anyMatch(pos -> !validWorkPosition(caster, pos))) {
+            return new GroupControlResult(0, 0, subjects.size(), List.of());
+        }
+        var bounds = BoundingBox.encapsulatingPositions(positions).orElseThrow();
+        var region = new BlockWorkRegion(caster.level().dimension().identifier(),
+                new BlockPos(bounds.minX(), bounds.minY(), bounds.minZ()),
+                new BlockPos(bounds.maxX(), bounds.maxY(), bounds.maxZ()), true);
+        var workers = subjects.stream().distinct()
+                .filter(subject -> !(subject instanceof Player) && valid(caster, subject)
+                        && !MentalControlApi.hasMentalProtection(subject)
+                        && MentalControlApi.supports(subject, ControlCapability.PATH_CONTROL)
+                        && MentalControlApi.supports(subject, ControlCapability.AI_CONTROL))
+                .toList();
+        if (workers.isEmpty() || !SkillAvailability.requestExecution(caster, skill, false)) {
+            return new GroupControlResult(0, subjects.size(), 0, List.of());
+        }
+        var farming = mode == WorkSettings.Mode.FARMING;
+        var settings = new WorkSettings(mode, farming, true, farming, false, List.of(),
+                Optional.empty(), Optional.of(destination), WorkSettings.MiningReach.NEARBY, positions);
+        var ids = workers.stream().map(LivingEntity::getUUID).collect(Collectors.toUnmodifiableSet());
+        GroupControlApi.cancelWork(caster.level().getServer(), caster.getUUID(), ids);
+        var result = GroupControlApi.dispatch(new GroupControlRequest(caster, skill.getKey(), workers,
+                new GroupControlCommand.Work(region, settings), WideAreaInterference.FARMING_PRIORITY));
+        if (result.applied() > 0) skill.reportTrigger(caster);
+        return result;
+    }
+
+    private static boolean validWorkPosition(ServerPlayer caster, BlockPos pos) {
+        var level = caster.level();
+        return pos.getY() >= level.getMinY() && pos.getY() < level.getMaxY()
+                && level.getWorldBorder().isWithinBounds(pos) && level.hasChunkAt(pos)
+                && level.mayInteract(caster, pos)
+                && pos.distToCenterSqr(caster.getX(), caster.getY(), caster.getZ()) <= RANGE * RANGE;
     }
 
     private static boolean valid(ServerPlayer caster, LivingEntity subject) {

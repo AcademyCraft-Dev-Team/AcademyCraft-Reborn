@@ -36,6 +36,7 @@ import org.academy.internal.server.ability.*;
 import org.academy.internal.server.config.AbilityConfig;
 import org.academy.internal.server.world.level.storage.Player;
 import org.academy.internal.server.world.level.storage.WorldData;
+import org.academy.api.common.ability.program.ProgramActionRejection;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.annotation.SubscribePacket;
@@ -935,7 +936,7 @@ public final class AbilitySystemServer {
     public boolean castCpIfPossible(ServerPlayer player, Skill skill,
                                     Skill.CostCalculator calculator,
                                     Skill.SkillAction action) {
-        return castCpIfPossible(player, skill, calculator, action, true, true, Skill.NO_STACK_GROUP, Skill.NO_STACK_LIMIT);
+        return castCpIfPossible(player, skill, calculator, action, true, true, Skill.NO_STACK_GROUP, Skill.NO_STACK_LIMIT, false);
     }
 
     public boolean castCpIfPossible(ServerPlayer player, Skill skill,
@@ -943,14 +944,14 @@ public final class AbilitySystemServer {
                                     Skill.SkillAction action,
                                     String stackGroup,
                                     int stackLimit) {
-        return castCpIfPossible(player, skill, calculator, action, true, true, stackGroup, stackLimit);
+        return castCpIfPossible(player, skill, calculator, action, true, true, stackGroup, stackLimit, false);
     }
 
     public boolean castContinuousCpIfPossible(ServerPlayer player, Skill skill,
                                               Skill.CostCalculator calculator,
                                               Skill.SkillAction action,
                                               boolean effective) {
-        return castCpIfPossible(player, skill, calculator, action, false, effective, Skill.NO_STACK_GROUP, Skill.NO_STACK_LIMIT);
+        return castCpIfPossible(player, skill, calculator, action, false, effective, Skill.NO_STACK_GROUP, Skill.NO_STACK_LIMIT, false);
     }
 
     public boolean castCpAndMpIfPossible(
@@ -992,13 +993,21 @@ public final class AbilitySystemServer {
                 false, effective, Skill.NO_STACK_GROUP, Skill.NO_STACK_LIMIT);
     }
 
+    /** Preserves the ordinary cast path but reports a provably unaffordable final CP cost to the program. */
+    public boolean castProgramCpIfPossible(ServerPlayer player, Skill skill,
+                                           Skill.CostCalculator calculator, Skill.SkillAction action) {
+        return castCpIfPossible(player, skill, calculator, action,
+                true, true, Skill.NO_STACK_GROUP, Skill.NO_STACK_LIMIT, true);
+    }
+
     private boolean castCpIfPossible(ServerPlayer player, Skill skill,
                                      Skill.CostCalculator calculator,
                                      Skill.SkillAction action,
                                      boolean discreteTrigger,
                                      boolean effective,
                                      String stackGroup,
-                                     int stackLimit) {
+                                     int stackLimit,
+                                     boolean reportInsufficientCp) {
         var uuid = player.getUUID();
         var level = getPlayerSkillLevel(uuid, skill.getKeyString());
         var proficiency = skill.getProficiency(player);
@@ -1018,6 +1027,10 @@ public final class AbilitySystemServer {
         var actualCost = Math.max(0, OutputControl.adjustCpCost(this, uuid, skill, baseCost)
                 * playerCPManager.getCalculationIntensity(uuid));
         var iterationPoints = resolveIterationPoints(skill.getIterationTicks(player), baseCost);
+        // Read after all cost modifiers and callbacks, but before a rejected occupation can change overload.
+        boolean insufficientCp = reportInsufficientCp && Float.isFinite(actualCost)
+                && getPlayerStatus(uuid) != AbilityData.Status.OVERLOAD
+                && actualCost > playerCPManager.getAvailableCP(uuid);
         if (playerCPManager.tryOccupation(
                 uuid, actualCost, skill, iterationPoints, false, stackGroup, stackLimit
         )) {
@@ -1029,6 +1042,7 @@ public final class AbilitySystemServer {
             else reportSkillActivity(uuid, skill, effective ? SkillActivity.EFFECTIVE : SkillActivity.ACTIVE);
             return true;
         }
+        if (insufficientCp) throw new ProgramActionRejection(ProgramActionRejection.Reason.INSUFFICIENT_CP);
         return false;
     }
 

@@ -143,15 +143,23 @@ public final class ProgramNumericUpgradeGameTests {
     private static AbilityProgram source(BlockPos block, Identifier dimension) {
         var first = new JsonObject(); first.addProperty("type", "float"); first.addProperty("value", "0.5");
         var second = new JsonObject(); second.addProperty("type", "float"); second.addProperty("value", "2");
-        var position = new JsonObject(); position.addProperty("dimension", dimension.toString());
-        position.addProperty("x", block.getX()); position.addProperty("y", block.getY()); position.addProperty("z", block.getZ());
         var power = new JsonObject(); power.addProperty("power", 1.0);
         return new AbilityProgram(1, UUID.nameUUIDFromBytes("numeric-paid-graph".getBytes(StandardCharsets.UTF_8)), "Numeric paid equivalence", CATEGORY,
                 new ProgramGraph(List.of(node(0, BaseAbilityProgramDefinition.entryId(CATEGORY), new JsonObject()), node(1, CommonProgramNodeIds.SCALAR_CONSTANT, first),
                         node(2, CommonProgramNodeIds.SCALAR_CONSTANT, second), node(3, CommonProgramNodeIds.FLOAT_MULTIPLY, new JsonObject()),
-                        node(4, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, position), node(5, DarkmatterProgramNodeIds.DISASSEMBLE_BLOCK, power),
-                        node(6, CommonProgramNodeIds.STOP, new JsonObject())), List.of(edge(0, "flow", 5, "flow"), edge(5, "flow", 6, "flow"),
-                        edge(1, "value", 3, "left"), edge(2, "value", 3, "right"), edge(3, "result", 5, "power"), edge(4, "position", 5, "block"))), ProgramEditorLayout.EMPTY);
+                        node(4, CommonProgramNodeIds.VECTOR_CONSTRUCT, new JsonObject()), node(5, DarkmatterProgramNodeIds.DISASSEMBLE, power),
+                        node(6, CommonProgramNodeIds.STOP, new JsonObject()),
+                        node(7, AcademyCraft.academy("program/core/collection/factor_single"), new JsonObject()),
+                        coordinate(8, block.getX()), coordinate(9, block.getY()), coordinate(10, block.getZ())),
+                        List.of(edge(0, "flow", 5, "flow"), edge(5, "flow", 6, "flow"),
+                                edge(1, "value", 3, "left"), edge(2, "value", 3, "right"), edge(3, "result", 5, "power"),
+                                edge(4, "vector", 7, "value"), edge(7, "result", 5, "targets"),
+                                edge(8, "value", 4, "x"), edge(9, "value", 4, "y"), edge(10, "value", 4, "z"))), ProgramEditorLayout.EMPTY);
+    }
+    private static ProgramGraph.Node coordinate(int id, int value) {
+        var config = new JsonObject();
+        config.addProperty("value", value);
+        return node(id, CommonProgramNodeIds.FLOAT_CONSTANT, config);
     }
     private static ProgramGraph.Node node(int id, Identifier type, JsonObject config) { return new ProgramGraph.Node(id, type, 1, config); }
     private static ProgramGraph.Edge edge(int from, String output, int to, String input) { return new ProgramGraph.Edge(new ProgramGraph.Endpoint(from, output), new ProgramGraph.Endpoint(to, input)); }

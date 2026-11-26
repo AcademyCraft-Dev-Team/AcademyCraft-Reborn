@@ -179,7 +179,10 @@ final class ProgramNodeWorksheetOrder {
                 core/action/mental_stupor
                 core/action/mental_impression
                 core/action/mental_release
+                core/action/mental_mining
+                core/action/mental_farming
                 core/action/destroy_projectile
+                darkmatter/action/disassemble
                 core/action/darkmatter_construct
                 core/action/darkmatter_collect
                 core/action/darkmatter_tune

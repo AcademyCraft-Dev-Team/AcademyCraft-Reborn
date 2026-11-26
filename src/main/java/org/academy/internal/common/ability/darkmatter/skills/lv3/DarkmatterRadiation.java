@@ -219,6 +219,7 @@ public final class DarkmatterRadiation extends Skill {
     public static final class Server {
         private static final Map<UUID, RadiationState> ACTIVE = new ConcurrentHashMap<>();
         private static final Map<ServerPlayer, Long> LAST_PULSE = new WeakHashMap<>();
+        private static final Map<ServerPlayer, Map<UUID, Exposure>> EXPOSURES = new WeakHashMap<>();
         private static final Map<LivingEntity, Integer> LAST_EXPOSURE_BONUS = new WeakHashMap<>();
 
         private Server() {
@@ -305,12 +306,33 @@ public final class DarkmatterRadiation extends Skill {
         }
 
         public static int getExposureTicks(ServerPlayer player, LivingEntity target) {
-            if (player == null || target == null) return 0;
-            var state = ACTIVE.get(player.getUUID());
-            var exposure = state == null ? null : state.exposure.get(target.getUUID());
+            if (player == null || target == null || player.level() != target.level()) return 0;
+            var exposure = EXPOSURES.getOrDefault(player, Map.of()).get(target.getUUID());
             return exposure == null || exposure.expired(target.level().getGameTime()) ? 0 : exposure.ticks();
         }
 
+        /** Disassembly feeds the same short-lived exposure used by the radiation channel. */
+        public static void addDisassemblyExposure(ServerPlayer player, LivingEntity target, float beta) {
+            if (!target.isAlive() || player.level() != target.level()) return;
+            var now = player.level().getGameTime();
+            var exposures = exposures(player, now);
+            var milestone = Skills.DARKMATTER_RADIATION.get().getEffectiveProficiencyMilestone(player);
+            var progress = Exposure.contact(exposures.get(target.getUUID()), now, pulseInterval(milestone));
+            exposures.put(target.getUUID(), new Exposure(Math.min(progress.ticks(), exposurePulseTicks(milestone) - 1), now));
+            applyExposureEffects(target, beta);
+        }
+
+        private static Map<UUID, Exposure> exposures(ServerPlayer player, long now) {
+            var exposures = EXPOSURES.computeIfAbsent(player, ignored -> new HashMap<>());
+            exposures.values().removeIf(exposure -> exposure.expired(now));
+            return exposures;
+        }
+
+        private static void applyExposureEffects(LivingEntity target, float beta) {
+            var duration = 40 + Math.round(beta * 20);
+            target.addEffect(new MobEffectInstance(MobEffects.GLOWING, duration, 0));
+            target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, duration, 0));
+        }
         static boolean insideFrontHemisphere(Vec3 eye, Vec3 look, Vec3 target) {
             return insideFrontHemisphere(eye, look, target, RANGE);
         }
@@ -365,7 +387,7 @@ public final class DarkmatterRadiation extends Skill {
                     target -> isHostileTarget(player, target)
             );
             var now = level.getGameTime();
-            state.exposure.values().removeIf(exposure -> exposure.expired(now));
+            var exposures = exposures(player, now);
             if (targets.isEmpty()) {
                 updateExposure(player, state, -1);
                 return;
@@ -425,11 +447,8 @@ public final class DarkmatterRadiation extends Skill {
                         && !(target instanceof Player victim
                         && org.academy.internal.common.world.damagesource.DamageTypes.isImmunePlayer(victim));
                 if (betaContact) {
-                    target.addEffect(new MobEffectInstance(
-                            MobEffects.GLOWING, 40 + Math.round(phase.beta() * 20), 0));
-                    target.addEffect(new MobEffectInstance(
-                            MobEffects.WEAKNESS, 40 + Math.round(phase.beta() * 20), 0));
-                    var exposure = Exposure.contact(state.exposure.get(target.getUUID()), now,
+                    applyExposureEffects(target, phase.beta());
+                    var exposure = Exposure.contact(exposures.get(target.getUUID()), now,
                             pulseInterval(state.milestone));
                     if (exposure.ticks() >= exposurePulseTicks(state.milestone)) {
                         exposure = new Exposure(0, now);
@@ -438,7 +457,7 @@ public final class DarkmatterRadiation extends Skill {
                         DarkmatterLawMark.damageDetonation(target, darkmatterSource,
                                 exposureBurstDamage(phase.beta()) + bonus, bonus);
                     }
-                    state.exposure.put(target.getUUID(), exposure);
+                    exposures.put(target.getUUID(), exposure);
                     var aimHit = targetBounds.inflate(0.2).clip(eye, aimEnd).orElse(null);
                     if (aimHit != null && player.hasLineOfSight(target)) {
                         var distance = aimHit.distanceToSqr(eye);
@@ -657,7 +676,6 @@ public final class DarkmatterRadiation extends Skill {
             private final int milestone;
             private final @Nullable Vec3 direction;
             private final long deadline;
-            private final Map<UUID, Exposure> exposure = new HashMap<>();
             private long nextDamageTick;
             private long nextCostTick;
             private long nextAlphaFeatherTick;

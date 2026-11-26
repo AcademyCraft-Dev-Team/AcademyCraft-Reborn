@@ -43,13 +43,17 @@ class PrecisionNodeCatalogContractTest {
     private static final Set<String> CATEGORIES = Set.of(
             "academy:accelerator", "academy:aeromanip", "academy:darkmatter",
             "academy:electromaster", "academy:meltdowner", "academy:mentalout", "academy:teleport");
-    // New runtime contracts are checked separately; this test continues to freeze all original 342 IDs.
-    // Unknown additions still fail the exact-set checks below.
+    static final Set<String> REMOVED_ACTION_IDS = Set.of(
+            "academy:program/darkmatter/action/disassemble_block",
+            "academy:program/darkmatter/action/disassemble_entity",
+            "academy:program/darkmatter/action/disassembly_field");
+    // New contracts and explicit retirements are tracked without rewriting the historical inventory.
     private static final Set<net.minecraft.resources.Identifier> DECLARED_ADDITIONS = java.util.stream.Stream.concat(
             ProgramFactorNodeContractTest.IDS.stream(), java.util.stream.Stream.of(
             org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds.VORTEX_PULL,
             org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds.ADIABATIC_COMPRESSION,
             org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds.DARKMATTER_INTERFERENCE,
+            org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds.DISASSEMBLE,
             PrecisionProgramNodeIds.FILTER_MENTAL_IMMUNITY,
             org.academy.internal.common.ability.teleport.program.TeleportProgramNodeIds.FILTER_SPATIAL_IMMUNITY,
             CommonProgramNodeIds.SAMPLE_VALUE,
@@ -101,21 +105,27 @@ class PrecisionNodeCatalogContractTest {
                 memberships.computeIfAbsent(id, _ -> new TreeSet<>()).add(category);
                 uniqueEntries.putIfAbsent(id, entry);
             }
-            assertEquals(strings(expectedCategory.getAsJsonArray("node_ids")), ids,
+            var expectedIds = new HashSet<>(strings(expectedCategory.getAsJsonArray("node_ids")));
+            var baselineCount = expectedIds.size();
+            expectedIds.removeAll(REMOVED_ACTION_IDS);
+            var removed = baselineCount - expectedIds.size();
+            assertEquals(expectedIds, ids,
                     category + " registered ids");
-            assertEquals(expectedCategory.get("registered_occurrences").getAsInt(), entries.size(), category);
-            assertEquals(expectedCategory.get("visible_occurrences").getAsLong() + 1,
+            assertEquals(expectedCategory.get("registered_occurrences").getAsInt() - removed, entries.size(), category);
+            assertEquals(expectedCategory.get("visible_occurrences").getAsLong() + 1 - removed,
                     entries.stream().filter(ProgramEditorNodeCatalog.Entry::visible).count(), category);
             assertEquals(expectedCategory.get("hidden_occurrences").getAsLong() - 1,
                     entries.stream().filter(entry -> !entry.visible()).count(), category);
             occurrences += entries.size();
         }
-        assertEquals(expectedNodes.keySet(), memberships.keySet(), "Complete registered id set");
-        expectedNodes.forEach((id, expected) -> assertEquals(
-                strings(expected.getAsJsonArray("categories")), memberships.get(id), id + " category membership"));
-        assertEquals(1476, occurrences);
-        assertEquals(baseline.get("registered_occurrences").getAsInt(), occurrences);
-        assertEquals(278, uniqueEntries.values().stream().filter(ProgramEditorNodeCatalog.Entry::visible).count());
+        var retainedIds = new HashSet<>(expectedNodes.keySet());
+        retainedIds.removeAll(REMOVED_ACTION_IDS);
+        assertEquals(retainedIds, memberships.keySet(), "Complete registered id set");
+        retainedIds.forEach(id -> assertEquals(strings(expectedNodes.get(id).getAsJsonArray("categories")),
+                memberships.get(id), id + " category membership"));
+        assertEquals(baseline.get("registered_occurrences").getAsInt() - REMOVED_ACTION_IDS.size(), occurrences);
+        assertEquals(278 - REMOVED_ACTION_IDS.size(),
+                uniqueEntries.values().stream().filter(ProgramEditorNodeCatalog.Entry::visible).count());
         assertEquals(64, uniqueEntries.values().stream().filter(entry -> !entry.visible()).count());
         var expectedCommon = expectedNodes.entrySet().stream()
                 .filter(entry -> entry.getValue().get("origin").getAsString().equals("common"))
@@ -190,7 +200,7 @@ class PrecisionNodeCatalogContractTest {
                 }
             }
         }
-        assertEquals(342, uniqueIds.size());
+        assertEquals(342 - REMOVED_ACTION_IDS.size(), uniqueIds.size());
         assertEquals(353, uniqueOptionCases, "Includes the invalid scalar boolean option with other defaults unchanged");
     }
 

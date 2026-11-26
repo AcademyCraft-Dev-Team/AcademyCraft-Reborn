@@ -41,7 +41,7 @@ public final class WorkOrderData extends SavedData {
             UUID.fromString(subject);
             Objects.requireNonNull(source);
             Objects.requireNonNull(settings);
-            new BlockWorkRegion(dimension, minimum, maximum);
+            new BlockWorkRegion(dimension, minimum, maximum, !settings.positions().isEmpty());
             cargo = copyNonEmpty(cargo);
             if (orderId.isEmpty()) orderId = UUID.nameUUIDFromBytes((controller + "/" + source + "/"
                     + dimension + "/" + minimum + "/" + maximum + "/" + settings + "/" + priority)
@@ -60,7 +60,7 @@ public final class WorkOrderData extends SavedData {
             return stacks.stream().filter(stack -> stack != null && !stack.isEmpty())
                     .map(ItemStack::copy).toList();
         }
-        public BlockWorkRegion region() { return new BlockWorkRegion(dimension, minimum, maximum); }
+        public BlockWorkRegion region() { return new BlockWorkRegion(dimension, minimum, maximum, !settings.positions().isEmpty()); }
         public String key() { return controller + "/" + source + "/" + subject + (returning ? "/return/" + orderId : ""); }
         public Entry withPaused(boolean value) {
             return new Entry(controller, subject, source, dimension, minimum, maximum, settings,

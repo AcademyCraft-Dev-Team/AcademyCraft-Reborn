@@ -19,6 +19,8 @@ public final class MiningWorkPlan {
         String reason = "";
     }
     private final BlockWorkRegion region;
+    private final List<BlockPos> positions;
+    private final Set<BlockPos> positionSet;
     private final Map<BlockPos, Target> targets = new HashMap<>();
     private final TreeMap<Integer, LinkedHashSet<BlockPos>> available = new TreeMap<>(Comparator.reverseOrder());
     private final Map<UUID, Set<BlockPos>> owned = new HashMap<>();
@@ -33,11 +35,17 @@ public final class MiningWorkPlan {
     private int scanCursor, completed, remaining, blocked, active;
     private boolean scanning, scanned, finalVerified;
 
-    public MiningWorkPlan(BlockWorkRegion region) { this.region = region; }
+    public MiningWorkPlan(BlockWorkRegion region) { this(region, List.of()); }
+
+    public MiningWorkPlan(BlockWorkRegion region, List<BlockPos> positions) {
+        this.region = region;
+        this.positions = List.copyOf(positions);
+        this.positionSet = Set.copyOf(positions);
+    }
 
     /** Compatibility entry point for small synchronous callers and deterministic model tests. */
     public void refresh(long now, boolean finalCheck, Function<BlockPos, Eligibility> eligibility) {
-        refresh(now, finalCheck, eligibility, region.volume(), () -> true);
+        refresh(now, finalCheck, eligibility, positionCount(), () -> true);
     }
 
     public void refresh(long now, boolean finalCheck, Function<BlockPos, Eligibility> eligibility,
@@ -58,7 +66,7 @@ public final class MiningWorkPlan {
         while (count < maximum && scanning && permit.getAsBoolean()) {
             classify(position(scanCursor++), eligibility);
             count++;
-            if (scanCursor == region.volume()) {
+            if (scanCursor == positionCount()) {
                 scanning = false;
                 scanned = true;
                 lastScan = now;
@@ -68,10 +76,15 @@ public final class MiningWorkPlan {
     }
 
     private BlockPos position(int index) {
+        if (!positions.isEmpty()) return positions.get(index);
         int layerSize = region.sizeX() * region.sizeZ();
         return new BlockPos(region.minimum().getX() + index % region.sizeX(),
                 region.maximum().getY() - index / layerSize,
                 region.minimum().getZ() + index % layerSize / region.sizeX());
+    }
+
+    private int positionCount() {
+        return positions.isEmpty() ? region.volume() : positions.size();
     }
 
     private void classify(BlockPos pos, Function<BlockPos, Eligibility> eligibility) {
@@ -94,9 +107,7 @@ public final class MiningWorkPlan {
         return target != null && !target.resolved && worker.equals(target.owner);
     }
     public void changed(BlockPos pos) {
-        if (pos.getX() < region.minimum().getX() || pos.getX() > region.maximum().getX()
-                || pos.getY() < region.minimum().getY() || pos.getY() > region.maximum().getY()
-                || pos.getZ() < region.minimum().getZ() || pos.getZ() > region.maximum().getZ()) return;
+        if (positionSet.isEmpty() ? !region.contains(pos) : !positionSet.contains(pos)) return;
         dirty.add(pos.immutable());
         finalVerified = false;
     }

@@ -2,6 +2,7 @@ package org.academy.internal.common.ability.darkmatter.program;
 
 import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramDirection;
+import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.ability.program.ProgramTargetResolver;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
@@ -23,13 +24,8 @@ public interface DarkmatterProgramRuntime extends ProgramTargetResolver {
 
     PhaseState phaseState();
 
-    ProgramActionTransaction.ProgramAction disassembleBlock(
-            ProgramBlockPosition block,
-            float power
-    );
-
-    ProgramActionTransaction.ProgramAction disassembleEntity(
-            Object entity,
+    ProgramActionTransaction.ProgramAction disassemble(
+            ProgramFactor.Collection targets,
             float power
     );
 

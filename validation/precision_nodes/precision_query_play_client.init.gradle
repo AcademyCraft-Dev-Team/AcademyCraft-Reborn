@@ -16,6 +16,8 @@ allprojects {
         neoForge.runs.named('clientDev') {
             gameDirectory.set(directory)
             systemProperty 'academy.precisionQueryPlaySmoke', 'true'
+            systemProperty 'academy.precisionWorkModesSmoke',
+                    providers.gradleProperty('academyPrecisionWorkModesSmoke').getOrElse('false')
             systemProperty 'academy.precisionAutomaticNetworkSmoke', 'false'
             systemProperty 'academy.precisionPerformanceSmoke', 'false'
             systemProperty 'academy.precisionLearningPathSmoke', 'false'

@@ -8,6 +8,18 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MiningWorkPlanTest {
+    @Test void exactPositionsNeverScanOrClaimUnlistedBlocks() {
+        var second = new BlockPos(4, 0, 0);
+        var region = new BlockWorkRegion(Identifier.parse("minecraft:overworld"), BlockPos.ZERO, second);
+        var plan = new MiningWorkPlan(region, java.util.List.of(BlockPos.ZERO, second));
+        var visits = new java.util.ArrayList<BlockPos>();
+        plan.changed(new BlockPos(2, 0, 0));
+        plan.refresh(0, true, pos -> { visits.add(pos); return MiningWorkPlan.Eligibility.ELIGIBLE; });
+        assertEquals(java.util.List.of(BlockPos.ZERO, second), visits);
+        assertEquals(BlockPos.ZERO, plan.claim(UUID.randomUUID(), Vec3.ZERO, 0, pos -> true));
+        assertEquals(second, plan.claim(UUID.randomUUID(), Vec3.ZERO, 0, pos -> true));
+    }
+
     @Test void dirtyBlockBehindCompletedScanPreventsCompletionAndIsDiscoveredFirst() {
         var plan = plan();
         plan.refresh(0, true, pos -> MiningWorkPlan.Eligibility.EXCLUDED);

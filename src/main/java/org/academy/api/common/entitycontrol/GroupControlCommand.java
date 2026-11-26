@@ -9,6 +9,10 @@ public sealed interface GroupControlCommand permits GroupControlCommand.MoveTo,
         public Work {
             Objects.requireNonNull(region, "region");
             Objects.requireNonNull(settings, "settings");
+            if (region.sparse() && settings.positions().isEmpty()
+                    || settings.positions().stream().anyMatch(pos -> !region.contains(pos))) {
+                throw new IllegalArgumentException("Work position outside its region");
+            }
         }
     }
 

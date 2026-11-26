@@ -185,7 +185,7 @@ public abstract class Skill {
      */
     protected final boolean executeActive(ServerPlayer player, CostCalculator calculator, SkillAction action) {
         return executeActiveInternal(
-                player, calculator, null, action, NO_STACK_GROUP, NO_STACK_LIMIT);
+                player, calculator, null, action, NO_STACK_GROUP, NO_STACK_LIMIT, false);
     }
 
     protected final boolean executeActive(ServerPlayer player, SkillAction action) {
@@ -195,7 +195,7 @@ public abstract class Skill {
     protected final boolean executeActive(ServerPlayer player, String stackGroup, int stackLimit,
                                           SkillAction action) {
         return executeActiveInternal(
-                player, ctx -> cpCost, null, action, stackGroup, stackLimit);
+                player, ctx -> cpCost, null, action, stackGroup, stackLimit, false);
     }
 
     /** Executes one active cast while atomically paying CP and category MP. */
@@ -206,7 +206,7 @@ public abstract class Skill {
             SkillAction action
     ) {
         return executeActiveInternal(
-                player, cpCalculator, resourceCalculator, action, NO_STACK_GROUP, NO_STACK_LIMIT);
+                player, cpCalculator, resourceCalculator, action, NO_STACK_GROUP, NO_STACK_LIMIT, false);
     }
 
     protected final boolean executeActiveWithResource(
@@ -218,7 +218,12 @@ public abstract class Skill {
             SkillAction action
     ) {
         return executeActiveInternal(
-                player, cpCalculator, resourceCalculator, action, stackGroup, stackLimit);
+                player, cpCalculator, resourceCalculator, action, stackGroup, stackLimit, false);
+    }
+
+    /** Casts with the same hooks and payment as a normal skill, surfacing an unaffordable CP cost. */
+    protected final boolean executeProgramActive(ServerPlayer player, CostCalculator calculator, SkillAction action) {
+        return executeActiveInternal(player, calculator, null, action, NO_STACK_GROUP, NO_STACK_LIMIT, true);
     }
 
     private boolean executeActiveInternal(
@@ -227,7 +232,8 @@ public abstract class Skill {
             @Nullable CostCalculator resourceCalculator,
             SkillAction action,
             String stackGroup,
-            int stackLimit
+            int stackLimit,
+            boolean reportInsufficientCp
     ) {
         if (!isEnabled(player)) return false;
 
@@ -276,7 +282,9 @@ public abstract class Skill {
                     player, this, eventCost, resourceCalculator, eventAction, stackGroup, stackLimit);
         }
         if (stackGroup.isBlank()) {
-            return system.castCpIfPossible(player, this, eventCost, eventAction);
+            return reportInsufficientCp
+                    ? system.castProgramCpIfPossible(player, this, eventCost, eventAction)
+                    : system.castCpIfPossible(player, this, eventCost, eventAction);
         }
         return system.castCpIfPossible(
                 player, this, eventCost, eventAction, stackGroup, stackLimit);

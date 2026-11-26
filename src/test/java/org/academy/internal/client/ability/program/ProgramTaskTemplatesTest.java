@@ -100,12 +100,13 @@ class ProgramTaskTemplatesTest {
     }
 
     @Test
-    void eachCategoryHasOneAdvancedSampledBranchAndBothExplicitExitPaths() {
+    void advancedTemplatesThatBranchHaveOneSampleAndBothExplicitExitPaths() {
         var advanced = Arrays.stream(ProgramTaskTemplates.Kind.values()).filter(ProgramTaskTemplates.Kind::advanced)
                 .filter(kind -> kind != ProgramTaskTemplates.Kind.AEROMANIP_VORTEX_COMPRESSION
-                        && kind != ProgramTaskTemplates.Kind.DARKMATTER_CUT_INTERFERENCE).toList();
-        assertEquals(7, advanced.size());
-        assertEquals(7, advanced.stream().map(ProgramTaskTemplates.Kind::category).distinct().count());
+                        && kind != ProgramTaskTemplates.Kind.DARKMATTER_CUT_INTERFERENCE
+                        && kind != ProgramTaskTemplates.Kind.DARKMATTER_FILTERED_BLOCK).toList();
+        assertEquals(6, advanced.size());
+        assertEquals(6, advanced.stream().map(ProgramTaskTemplates.Kind::category).distinct().count());
         for (var kind : advanced) {
             var definition = definition(kind);
             var program = ProgramTaskTemplates.create(empty(definition), definition,
@@ -133,16 +134,12 @@ class ProgramTaskTemplatesTest {
         assertFalse(guard.graph().nodes().stream().anyMatch(node -> node.type().equals(CommonProgramNodeIds.ENTITIES_AROUND)));
 
         var disassemble = advanced(ProgramTaskTemplates.Kind.DARKMATTER_FILTERED_BLOCK);
-        assertEquals("minecraft:stone", node(disassemble, CommonProgramNodeIds.FILTER_BLOCK_EXACT)
-                .configuration().getAsJsonObject().get("selectors").getAsString());
-        assertEquals(ProgramValueTypes.BLOCK_POSITION_SET.id().toString(), node(disassemble, CommonProgramNodeIds.SAMPLE_VALUE)
-                .configuration().getAsJsonObject().get("type").getAsString());
-        var get = node(disassemble, CommonProgramNodeIds.collection("block_position", "get"));
-        var index = disassemble.graph().edges().stream().filter(edge -> edge.to().equals(
-                new ProgramGraph.Endpoint(get.id(), "index"))).findFirst().orElseThrow();
-        assertEquals(1, disassemble.graph().nodes().stream().filter(source -> source.id() == index.from().nodeId())
-                .findFirst().orElseThrow().configuration().getAsJsonObject().get("value").getAsInt(),
-                "Collection positions are one-based; the guarded singleton must select its first item");
+        var filter = node(disassemble, org.academy.internal.common.ability.program.ProgramFactorCatalog
+                .variant(CommonProgramNodeIds.FILTER_BLOCK_EXACT));
+        assertEquals("minecraft:stone", filter.configuration().getAsJsonObject().get("selectors").getAsString());
+        var action = node(disassemble, org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds.DISASSEMBLE);
+        assertTrue(disassemble.graph().edges().contains(new ProgramGraph.Edge(
+                new ProgramGraph.Endpoint(filter.id(), "blocks"), new ProgramGraph.Endpoint(action.id(), "targets"))));
         var mining = advanced(ProgramTaskTemplates.Kind.MELTDOWNER_LOCKED_MINING);
         assertEquals("target", node(mining, AcademyCraft.academy("program/meltdowner/action/mining_beam"))
                 .configuration().getAsJsonObject().get("aim_mode").getAsString());
@@ -207,10 +204,11 @@ class ProgramTaskTemplatesTest {
             var definition = definition(kind);
             var program = ProgramTaskTemplates.create(empty(definition), definition,
                     ProgramTaskTemplates.requiredCapabilities(definition, kind), kind);
-            var target = program.graph().nodes().stream().filter(node ->
-                    node.type().equals(CommonProgramNodeIds.LOOK_TARGET)).findFirst().orElseThrow();
-            assertEquals(kind == ProgramTaskTemplates.Kind.DARKMATTER_DISASSEMBLE_BLOCK ? "block" : "entity",
-                    target.configuration().getAsJsonObject().get("target_type").getAsString());
+            var disassembly = kind == ProgramTaskTemplates.Kind.DARKMATTER_DISASSEMBLE_BLOCK;
+            var target = node(program, disassembly
+                    ? AcademyCraft.academy("program/core/query/factor_look_target") : CommonProgramNodeIds.LOOK_TARGET);
+            assertEquals(disassembly ? "block" : "entity",
+                    target.configuration().getAsJsonObject().get(disassembly ? "kind" : "target_type").getAsString());
             assertFalse(program.graph().nodes().stream().anyMatch(node ->
                     node.type().equals(CommonProgramNodeIds.ENTITIES_AROUND)));
             if (kind == ProgramTaskTemplates.Kind.MENTALOUT_MENTAL_STUPOR) {

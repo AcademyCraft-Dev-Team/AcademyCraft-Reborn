@@ -16,7 +16,8 @@ class ProgramActionRejectionTest {
             ProgramActionRejection.Reason.TARGET_UNREACHABLE, ProgramVmDiagnostic.ACTION_TARGET_UNREACHABLE,
             ProgramActionRejection.Reason.ACTION_BUSY, ProgramVmDiagnostic.ACTION_BUSY,
             ProgramActionRejection.Reason.NATIVE_CAST_REJECTED, ProgramVmDiagnostic.NATIVE_CAST_REJECTED,
-            ProgramActionRejection.Reason.UNAVAILABLE, ProgramVmDiagnostic.ACTION_UNAVAILABLE);
+            ProgramActionRejection.Reason.UNAVAILABLE, ProgramVmDiagnostic.ACTION_UNAVAILABLE,
+            ProgramActionRejection.Reason.INSUFFICIENT_CP, ProgramVmDiagnostic.INSUFFICIENT_CP);
 
     @Test
     void wrappedTypedReasonsTakePrecedenceOverIncidentalExceptionMessages() {

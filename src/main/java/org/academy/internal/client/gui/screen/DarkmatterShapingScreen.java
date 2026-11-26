@@ -39,15 +39,17 @@ public final class DarkmatterShapingScreen extends UiScreen {
     private double lastModifierMouseX = Double.NaN;
     private double lastModifierMouseY = Double.NaN;
     private TextWidget alphaLabel;
+    private TextWidget phaseHeader;
     private TextWidget betaLabel;
     private TextWidget budgetLabel;
     private TextWidget costLabel;
     private TextWidget parametersLabel;
     private TextWidget selectionLabel;
     private TextWidget statusLabel;
-    private TextWidget blockHardnessLabel;
-    private TextWidget blockResistanceLabel;
-    private TextWidget blockGravityLabel;
+    private TextWidget blockTemplateLabel;
+    private TextWidget blockEffectLabel;
+    private TextInputWidget hardnessInput;
+    private TextInputWidget resistanceInput;
     private ButtonWidget createButton;
     private float blockHardness = DarkmatterBlockProfile.DEFAULT.hardness();
     private float blockResistance = DarkmatterBlockProfile.DEFAULT.explosionResistance();
@@ -144,11 +146,11 @@ public final class DarkmatterShapingScreen extends UiScreen {
     }
 
     private void buildPhaseEditor(FrameLayoutWidget panel) {
-        var section = label("screen.academy.darkmatter_shaping.phase", 7.0f);
-        section.setAlpha(0.72f);
-        section.setLayoutParams(new FrameLayoutWidget.LayoutParams()
+        phaseHeader = label("screen.academy.darkmatter_shaping.phase", 7.0f);
+        phaseHeader.setAlpha(0.72f);
+        phaseHeader.setLayoutParams(new FrameLayoutWidget.LayoutParams()
                 .gravity(Gravity.TOP_LEFT).margin(108, 31, 0, 0));
-        panel.addChild("phase_header", section);
+        panel.addChild("phase_header", phaseHeader);
 
         selectionLabel = new TextWidget("");
         selectionLabel.setTextSize(8.0f);
@@ -221,26 +223,40 @@ public final class DarkmatterShapingScreen extends UiScreen {
     }
 
     private void buildBlockEditor(FrameLayoutWidget panel) {
-        blockHardnessLabel = new TextWidget("");
-        blockHardnessLabel.setTextSize(7.0f);
-        blockHardnessLabel.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(128, 10).gravity(Gravity.TOP_LEFT).margin(108, 67, 0, 0));
-        panel.addChild("block_hardness_label", blockHardnessLabel);
-        blockWidgets.add(blockHardnessLabel);
+        hardnessInput = blockNumber(panel, "hardness", 64, DarkmatterBlockProfile.MIN_HARDNESS,
+                DarkmatterBlockProfile.MAX_HARDNESS, blockHardness, 1, value -> blockHardness = value);
+        resistanceInput = blockNumber(panel, "resistance", 92, DarkmatterBlockProfile.MIN_EXPLOSION_RESISTANCE,
+                DarkmatterBlockProfile.MAX_EXPLOSION_RESISTANCE, blockResistance, 10, value -> blockResistance = value);
+    }
 
-        var hardnessSlider = new SeekBarWidget();
-        hardnessSlider.setMin(DarkmatterBlockProfile.MIN_HARDNESS);
-        hardnessSlider.setMax(DarkmatterBlockProfile.MAX_HARDNESS);
-        hardnessSlider.setProgress(blockHardness);
-        hardnessSlider.setKeyProgressIncrement(1);
-        hardnessSlider.setBarColors(0x402A2A2A, ACCENT);
-        hardnessSlider.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(128, 6).gravity(Gravity.TOP_LEFT).margin(108, 80, 0, 0));
-        hardnessSlider.setOnSeekBarChangeListener(new SeekBarWidget.OnSeekBarChangeListener() {
+    private TextInputWidget blockNumber(FrameLayoutWidget panel, String key, int y, float minimum, float maximum,
+                                        float initial, int step, java.util.function.Consumer<Float> apply) {
+        var prefix = "screen.academy.darkmatter_shaping.block." + key;
+        var tooltip = Component.translatable(prefix + "_hint", decimal(minimum), decimal(maximum)).getString();
+        var title = label(prefix + "_label", 7.0f);
+        title.setLayoutParams(new FrameLayoutWidget.LayoutParams()
+                .size(80, 11).gravity(Gravity.TOP_LEFT).margin(108, y + 2, 0, 0));
+        var field = new TextInputWidget(12);
+        field.setText(Float.toString(initial));
+        field.setTextSize(7.0f);
+        field.setClearWhenEnter(false);
+        field.setBackground(new ColorDrawable(0x28000000));
+        field.setTooltipText(tooltip);
+        field.setLayoutParams(new FrameLayoutWidget.LayoutParams()
+                .size(46, 14).gravity(Gravity.TOP_LEFT).margin(190, y, 0, 0).paddingLeft(3));
+        var slider = new SeekBarWidget();
+        slider.setMin(minimum);
+        slider.setMax(maximum);
+        slider.setProgress(initial);
+        slider.setKeyProgressIncrement(step);
+        slider.setBarColors(0x402A2A2A, ACCENT);
+        slider.setTooltipText(tooltip);
+        slider.setLayoutParams(new FrameLayoutWidget.LayoutParams()
+                .size(128, 6).gravity(Gravity.TOP_LEFT).margin(108, y + 17, 0, 0));
+        slider.setOnSeekBarChangeListener(new SeekBarWidget.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBarWidget seekBar, float progress, boolean fromUser) {
-                blockHardness = Math.round(progress * 2.0f) / 2.0f;
-                refreshSummary();
+                if (fromUser) field.setText(decimal(progress));
             }
 
             @Override
@@ -251,69 +267,36 @@ public final class DarkmatterShapingScreen extends UiScreen {
             public void onStopTrackingTouch(SeekBarWidget seekBar) {
             }
         });
-        panel.addChild("block_hardness_slider", hardnessSlider);
-        blockWidgets.add(hardnessSlider);
-
-        blockResistanceLabel = new TextWidget("");
-        blockResistanceLabel.setTextSize(7.0f);
-        blockResistanceLabel.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(128, 10).gravity(Gravity.TOP_LEFT).margin(108, 92, 0, 0));
-        panel.addChild("block_resistance_label", blockResistanceLabel);
-        blockWidgets.add(blockResistanceLabel);
-
-        var resistanceSlider = new SeekBarWidget();
-        resistanceSlider.setMin(DarkmatterBlockProfile.MIN_EXPLOSION_RESISTANCE);
-        resistanceSlider.setMax(DarkmatterBlockProfile.MAX_EXPLOSION_RESISTANCE);
-        resistanceSlider.setProgress(blockResistance);
-        resistanceSlider.setKeyProgressIncrement(10);
-        resistanceSlider.setBarColors(0x402A2A2A, ACCENT);
-        resistanceSlider.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(128, 6).gravity(Gravity.TOP_LEFT).margin(108, 105, 0, 0));
-        resistanceSlider.setOnSeekBarChangeListener(new SeekBarWidget.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBarWidget seekBar, float progress, boolean fromUser) {
-                blockResistance = Math.round(progress / 10.0f) * 10.0f;
-                refreshSummary();
+        field.setOnTextChanged(text -> {
+            var value = parseBlockNumber(text, minimum, maximum);
+            if (value != null) {
+                apply.accept(value);
+                slider.setProgress(value);
             }
-
-            @Override
-            public void onStartTrackingTouch(SeekBarWidget seekBar) {
-            }
-
-            @Override
-            public void onStopTrackingTouch(SeekBarWidget seekBar) {
-            }
-        });
-        panel.addChild("block_resistance_slider", resistanceSlider);
-        blockWidgets.add(resistanceSlider);
-
-        blockGravityLabel = new TextWidget("");
-        blockGravityLabel.setTextSize(7.0f);
-        blockGravityLabel.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(96, 12).gravity(Gravity.TOP_LEFT).margin(108, 132, 0, 0));
-        panel.addChild("block_gravity_label", blockGravityLabel);
-        blockWidgets.add(blockGravityLabel);
-
-        var gravityToggle = new ToggleButtonWidget();
-        gravityToggle.updateChecked(blockGravity);
-        gravityToggle.updateTrackColors(0x50FFFFFF, ACCENT);
-        gravityToggle.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(28, 10).gravity(Gravity.TOP_LEFT).margin(208, 130, 0, 0));
-        gravityToggle.updateOnCheckedChangeListener((_, checked) -> {
-            blockGravity = checked;
             refreshSummary();
         });
-        panel.addChild("block_gravity_toggle", gravityToggle);
-        blockWidgets.add(gravityToggle);
+        panel.addChild("block_" + key + "_label", title);
+        panel.addChild("block_" + key + "_input", field);
+        panel.addChild("block_" + key + "_slider", slider);
+        blockWidgets.addAll(List.of(title, field, slider));
+        return field;
+    }
 
-        var behaviorButton = textButton(Component.translatable(
-                "screen.academy.darkmatter_shaping.block_behavior.title").getString(), 128, 18);
-        behaviorButton.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(128, 18).gravity(Gravity.TOP_LEFT).margin(108, 151, 0, 0));
-        behaviorButton.setOnClickListener(_ -> Minecraft.getInstance().gui.setScreen(
-                new DarkmatterBlockBehaviorScreen(this, blockBehavior, value -> blockBehavior = value)));
-        panel.addChild("block_behavior", behaviorButton);
-        blockWidgets.add(behaviorButton);
+    static Float parseBlockNumber(String text, float minimum, float maximum) {
+        try {
+            var value = Float.parseFloat(text.strip().replace(',', '.'));
+            return Float.isFinite(value) && value >= minimum && value <= maximum ? value : null;
+        } catch (NumberFormatException invalid) {
+            return null;
+        }
+    }
+
+    private boolean validBlockNumbers() {
+        return selectedShape != DarkmatterShape.BLOCK ||
+                parseBlockNumber(hardnessInput.getText(), DarkmatterBlockProfile.MIN_HARDNESS,
+                        DarkmatterBlockProfile.MAX_HARDNESS) != null &&
+                parseBlockNumber(resistanceInput.getText(), DarkmatterBlockProfile.MIN_EXPLOSION_RESISTANCE,
+                        DarkmatterBlockProfile.MAX_EXPLOSION_RESISTANCE) != null;
     }
 
     private void buildModifierList(FrameLayoutWidget panel) {
@@ -322,6 +305,21 @@ public final class DarkmatterShapingScreen extends UiScreen {
         section.setLayoutParams(new FrameLayoutWidget.LayoutParams()
                 .gravity(Gravity.TOP_LEFT).margin(256, 31, 0, 0));
         panel.addChild("modifier_header", section);
+        var behaviorButton = textButton(Component.translatable(
+                "screen.academy.darkmatter_shaping.block_behavior.edit").getString(), 114, 18);
+        behaviorButton.setLayoutParams(new FrameLayoutWidget.LayoutParams()
+                .size(114, 18).gravity(Gravity.TOP_LEFT).margin(256, 43, 0, 0));
+        behaviorButton.setTooltipText(Component.translatable(
+                "screen.academy.darkmatter_shaping.block_behavior.open_hint").getString());
+        behaviorButton.setOnClickListener(_ -> Minecraft.getInstance().gui.setScreen(
+                new DarkmatterBlockBehaviorScreen(this, blockBehavior, blockGravity, (value, gravity) -> {
+                    blockBehavior = value;
+                    blockGravity = gravity;
+                })));
+        panel.addChild("block_behavior", behaviorButton);
+        blockWidgets.add(behaviorButton);
+        blockTemplateLabel = blockSummary(panel, "template", 66);
+        blockEffectLabel = blockSummary(panel, "effect", 87);
         modifierScroll = new ScrollPanelWidget();
         modifierScroll.setScrollSpeed(18.0f);
         modifierScroll.setLayoutParams(new FrameLayoutWidget.LayoutParams()
@@ -333,13 +331,26 @@ public final class DarkmatterShapingScreen extends UiScreen {
                 .width(114).heightMode(SizeMode.WRAP_CONTENT));
         modifierScroll.setContent(modifierContent);
         panel.addChild("modifier_scroll", modifierScroll);
-        var bar = new ScrollBarWidget(modifierScroll, Orientation.VERTICAL);
-        bar.setShowBackground(true);
-        bar.setTrackColor(0x28000000);
-        bar.setThumbColor(0xB0FFFFFF);
-        bar.setLayoutParams(new FrameLayoutWidget.LayoutParams()
+        var modifierBar = new ScrollBarWidget(modifierScroll, Orientation.VERTICAL);
+        modifierBar.setShowBackground(true);
+        modifierBar.setTrackColor(0x28000000);
+        modifierBar.setThumbColor(0xB0FFFFFF);
+        modifierBar.setLayoutParams(new FrameLayoutWidget.LayoutParams()
                 .size(4, 140).gravity(Gravity.TOP_LEFT).margin(378, 43, 0, 0));
-        panel.addChild("modifier_scrollbar", bar);
+        panel.addChild("modifier_scrollbar", modifierBar);
+        phaseWidgets.add(modifierScroll);
+        phaseWidgets.add(modifierBar);
+    }
+
+    private TextWidget blockSummary(FrameLayoutWidget panel, String key, int y) {
+        var text = new TextWidget("");
+        text.setTextSize(7.0f);
+        text.setAlpha(0.72f);
+        text.setLayoutParams(new FrameLayoutWidget.LayoutParams()
+                .size(119, 18).gravity(Gravity.TOP_LEFT).margin(256, y, 0, 0));
+        panel.addChild("block_summary_" + key, text);
+        blockWidgets.add(text);
+        return text;
     }
 
     private void buildFooter(FrameLayoutWidget panel) {
@@ -604,11 +615,13 @@ public final class DarkmatterShapingScreen extends UiScreen {
     private void refreshSummary() {
         var validation = clientValidation(modifiers);
         var blockMode = selectedShape == DarkmatterShape.BLOCK;
+        phaseHeader.setText(Component.translatable("screen.academy.darkmatter_shaping."
+                + (blockMode ? "block.physical" : "phase")).getString());
         setGroupVisible(phaseWidgets, !blockMode);
         setGroupVisible(blockWidgets, blockMode);
-        parametersLabel.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(128, blockMode ? 30 : 48).gravity(Gravity.TOP_LEFT)
-                .margin(108, blockMode ? 148 : 130, 0, 0));
+        parametersLabel.setVisibility(blockMode ? Widget.Visibility.GONE : Widget.Visibility.VISIBLE);
+        costLabel.setLayoutParams(new FrameLayoutWidget.LayoutParams()
+                .size(128, 10).gravity(Gravity.TOP_LEFT).margin(108, blockMode ? 125 : 114, 0, 0));
         selectionLabel.setText(Component.translatable(selectedShape.translationKey()).getString());
         alphaLabel.setText(Component.translatable(
                 "screen.academy.darkmatter_shaping.alpha", alphaPercent).getString());
@@ -623,29 +636,35 @@ public final class DarkmatterShapingScreen extends UiScreen {
         var cost = rawCost * (milestone >= 1 ? 0.9f : 1.0f);
         costLabel.setText(Component.translatable(
                 "screen.academy.darkmatter_shaping.cost", cost).getString());
-        blockHardnessLabel.setText(Component.translatable(
-                "screen.academy.darkmatter_shaping.block.hardness",
-                decimal(blockHardness)).getString());
-        blockResistanceLabel.setText(Component.translatable(
-                "screen.academy.darkmatter_shaping.block.explosion_resistance",
-                decimal(blockResistance)).getString());
-        blockGravityLabel.setText(Component.translatable(
-                "screen.academy.darkmatter_shaping.block.gravity",
-                Component.translatable(blockGravity
-                        ? "screen.academy.darkmatter_shaping.block.gravity.enabled"
-                        : "screen.academy.darkmatter_shaping.block.gravity.disabled")).getString());
+        var key = "screen.academy.darkmatter_shaping.block_behavior.";
+        var template = blockBehavior.template()
+                .flatMap(net.minecraft.core.registries.BuiltInRegistries.BLOCK::getOptional)
+                .map(block -> block.getName().getString())
+                .orElseGet(() -> Component.translatable(key + "default_template").getString());
+        updateBlockSummary(blockTemplateLabel, Component.translatable(key + "template_summary", template));
+        updateBlockSummary(blockEffectLabel, Component.translatable(key + "effect_summary",
+                Component.translatable(key + "effect." + blockBehavior.effect().id())));
         parametersLabel.setText(parameterText(previewProfile()));
+        var canCreate = !requestPending && validation.valid() && validBlockNumbers();
         if (createButton != null) {
-            createButton.setEnabled(!requestPending && validation.valid());
-            createButton.setAlpha(!requestPending && validation.valid() ? 1.0f : 0.34f);
+            createButton.setEnabled(canCreate);
+            createButton.setAlpha(canCreate ? 1.0f : 0.34f);
         }
         if (!requestPending) {
             var requiredLevel = firstLockedRequirement();
             if (requiredLevel > 0) showLevelRequirement(requiredLevel);
+            else if (!validBlockNumbers()) statusLabel.setText(Component.translatable(
+                    "screen.academy.darkmatter_shaping.block.invalid_number").getString());
             else if (!validation.valid()) statusLabel.setText(Component.translatable(
                     DarkmatterShaping.Result.INVALID_PROFILE.translationKey()).getString());
             else statusLabel.setText("");
         }
+    }
+
+    private void updateBlockSummary(TextWidget label, Component component) {
+        var message = component.getString();
+        label.setText(font.width(message) <= 150 ? message : font.plainSubstrByWidth(message, 145) + "...");
+        label.setTooltipText(message);
     }
 
     private DarkmatterShapingProfile previewProfile() {
@@ -696,9 +715,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
                     DarkmatterShaping.Server.toolFortune(beta),
                     decimal(DarkmatterShaping.Server.penetration(
                             DarkmatterShape.TOOL, beta) * 100.0f)).getString();
-            case BLOCK -> Component.translatable(
-                    "screen.academy.darkmatter_shaping.parameters.block",
-                    decimal(blockHardness), decimal(blockResistance)).getString();
+            case BLOCK -> "";
         };
     }
 
@@ -720,7 +737,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
     private void submit() {
         if (requestPending) return;
         var validation = clientValidation(modifiers);
-        if (!validation.valid()) return;
+        if (!validation.valid() || !validBlockNumbers()) return;
         requestPending = true;
         statusLabel.setText(Component.translatable(
                 "screen.academy.darkmatter_shaping.status.waiting").getString());

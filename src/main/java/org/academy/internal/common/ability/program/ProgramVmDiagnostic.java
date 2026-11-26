@@ -60,7 +60,8 @@ public enum ProgramVmDiagnostic {
     NATIVE_CAST_REJECTED,
     ENTANGLEMENT_ENDPOINT_UNAVAILABLE,
     ENTANGLEMENT_NOTHING_TO_COLLECT,
-    ENTANGLEMENT_BALANCE_INSUFFICIENT;
+    ENTANGLEMENT_BALANCE_INSUFFICIENT,
+    MENTAL_WORK_REJECTED;
 
     /** Capture services prefix stable reason tokens with their transaction status. */
     public static ProgramVmDiagnostic structureFailure(ProgramStructureOperationResult result) {

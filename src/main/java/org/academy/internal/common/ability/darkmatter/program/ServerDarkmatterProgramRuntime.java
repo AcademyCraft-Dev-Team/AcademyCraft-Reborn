@@ -108,7 +108,40 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
     }
 
     @Override
-    public ProgramActionTransaction.ProgramAction disassembleBlock(
+    public ProgramActionTransaction.ProgramAction disassemble(
+            org.academy.api.common.ability.program.ProgramFactor.Collection members, float power
+    ) {
+        return () -> {
+            requireCasterReady(Skills.DARKMATTER_DISASSEMBLE.get());
+            var level = this.targets.level();
+            var positions = new java.util.HashSet<ProgramBlockPosition>();
+            for (var factor : members.values()) {
+                switch (factor) {
+                    case org.academy.api.common.ability.program.ProgramFactor.Vector vector -> {
+                        var value = vector.value();
+                        var block = ProgramBlockPosition.containing(new ProgramWorldPosition(
+                                level.dimension().identifier(), value.x(), value.y(), value.z()));
+                        if (!positions.add(block)) continue;
+                        var pos = requireLocalBlock(block);
+                        if (!level.hasChunkAt(pos) || level.getBlockState(pos).isAir()) continue;
+                        var action = disassembleBlock(block, power);
+                        action.validate();
+                        action.apply();
+                    }
+                    case org.academy.api.common.ability.program.ProgramFactor.Entity reference -> {
+                        if (!(level.getEntity(reference.id()) instanceof LivingEntity entity) || !entity.isAlive()) continue;
+                        var action = disassembleEntity(entity, power);
+                        action.validate();
+                        action.apply();
+                    }
+                    default -> { }
+                }
+            }
+            return ProgramActionTransaction.Undo.NONE;
+        };
+    }
+
+    private ProgramActionTransaction.ProgramAction disassembleBlock(
             ProgramBlockPosition block,
             float power
     ) {
@@ -183,8 +216,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
         };
     }
 
-    @Override
-    public ProgramActionTransaction.ProgramAction disassembleEntity(
+    private ProgramActionTransaction.ProgramAction disassembleEntity(
             Object entity,
             float power
     ) {

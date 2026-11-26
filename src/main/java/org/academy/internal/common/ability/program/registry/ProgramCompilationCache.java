@@ -113,7 +113,6 @@ final class ProgramCompilationCache {
             MeltdownerProgramNodeCatalog.AtomicJetConfiguration.class,
             MeltdownerProgramNodeCatalog.TransferConfiguration.class,
             DarkmatterProgramNodeCatalog.PowerConfiguration.class,
-            DarkmatterProgramNodeCatalog.FieldConfiguration.class,
             TeleportProgramNodeCatalog.PowerConfiguration.class,
             TeleportProgramNodeCatalog.TargetTeleportConfiguration.class,
             TeleportProgramNodeCatalog.BlockItemTeleportConfiguration.class,

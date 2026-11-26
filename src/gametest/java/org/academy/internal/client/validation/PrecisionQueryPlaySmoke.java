@@ -9,6 +9,7 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.api.distmarker.Dist;
@@ -21,6 +22,8 @@ import org.academy.api.common.ability.program.*;
 import org.academy.api.common.data.AbilityData;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.client.ability.mentalout.ModularProgramScreen;
+import org.academy.internal.client.gui.screen.DarkmatterShapingScreen;
+import org.academy.internal.common.ability.program.PrecisionWorkModesSmoke;
 import org.academy.internal.client.ability.program.AbilityProgramEditorClient;
 import org.academy.internal.client.ability.program.ProgramPaletteCatalog;
 import org.academy.internal.client.ability.program.ProgramRunStatusSelection;
@@ -50,6 +53,7 @@ import java.util.function.Function;
 public final class PrecisionQueryPlaySmoke {
     private PrecisionQueryPlaySmoke() {}
     private static final boolean ENABLED = Boolean.getBoolean("academy.precisionQueryPlaySmoke");
+    private static final boolean WORK_MODES = Boolean.getBoolean("academy.precisionWorkModesSmoke");
     private static final Identifier CATEGORY = AcademyCraft.academy("accelerator");
     private static final List<String> CHECKS = new ArrayList<>(), SCREENSHOTS = new ArrayList<>();
     private static final Map<String, Object> OBSERVATIONS = new LinkedHashMap<>();
@@ -65,6 +69,8 @@ public final class PrecisionQueryPlaySmoke {
     private static volatile boolean screenshotDone;
     private static volatile Throwable screenshotFailure;
     private static int screenshotFrames;
+    private static java.util.function.BooleanSupplier verifyWorkModes;
+    private static DarkmatterShapingScreen shapingEditor;
 
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         if (!ENABLED || finished) return;
@@ -74,6 +80,10 @@ public final class PrecisionQueryPlaySmoke {
             isolated(client); check(++ticks < 2200, "query/play smoke deadline at phase " + phase);
             phaseTicks++;
             if (screenshotFailure != null) throw new IllegalStateException(screenshotFailure);
+            if (WORK_MODES) {
+                verifyWorkModes(client);
+                return;
+            }
             switch (phase) {
                 case 0 -> {
                     language = client.getLanguageManager().getSelected();
@@ -258,6 +268,93 @@ public final class PrecisionQueryPlaySmoke {
                 default -> throw new IllegalStateException("unexpected phase");
             }
         } catch (Throwable failure) { finish(client, failure); }
+    }
+
+    private static void verifyWorkModes(Minecraft client) throws Exception {
+        switch (phase) {
+            case 0 -> {
+                language = client.getLanguageManager().getSelected();
+                client.options.pauseOnLostFocus = false;
+                pending = server(player -> {
+                    PrecisionWorkModesSmoke.prepareShaping(player);
+                    return true;
+                });
+                next();
+            }
+            case 1 -> {
+                if (!pending.isDone() || phaseTicks < 20) return;
+                pending.join();
+                var shaping = new DarkmatterShapingScreen();
+                shapingEditor = shaping;
+                client.gui.setScreen(shaping);
+                var select = DarkmatterShapingScreen.class.getDeclaredMethod("selectShape",
+                        org.academy.api.common.ability.darkmatter.DarkmatterShape.class);
+                select.setAccessible(true);
+                select.invoke(shaping, org.academy.api.common.ability.darkmatter.DarkmatterShape.BLOCK);
+                requestScreenshot("shaping-block");
+                next();
+            }
+            case 2 -> {
+                if (!screenshotDone || !(client.gui.screen() instanceof DarkmatterShapingScreen shaping)) return;
+                var panel = (org.academy.api.client.gui.widget.FrameLayoutWidget)
+                        shaping.getRoot().getChildren().get("darkmatter_shaping");
+                var children = panel.getChildren();
+                ((org.academy.api.client.gui.widget.TextInputWidget) children.get("block_hardness_input")).setText("4.25");
+                ((org.academy.api.client.gui.widget.TextInputWidget) children.get("block_resistance_input")).setText("36.75");
+                clickWidget(shaping, children.get("block_behavior"));
+                check(client.gui.screen() != shaping, "Special properties did not open");
+                requestScreenshot("shaping-special-properties");
+                next();
+            }
+            case 3 -> {
+                if (!screenshotDone) return;
+                var properties = (org.academy.api.client.gui.screen.UiScreen) client.gui.screen();
+                var frame = (org.academy.api.client.gui.widget.FrameLayoutWidget) properties.getRoot().getChildren().get("behavior");
+                var scroll = (org.academy.api.client.gui.widget.ScrollPanelWidget) frame.getChildren().get("scroll");
+                var form = ((org.academy.api.client.gui.widget.FrameLayoutWidget) scroll.getContent()).getChildren();
+                ((org.academy.api.client.gui.widget.TextInputWidget) form.get("template_input")).setText("minecraft:oak_fence");
+                ((org.academy.api.client.gui.widget.TextInputWidget) form.get("range_input")).setText("3");
+                clickWidget(properties, form.get("gravity_toggle"));
+                clickWidget(properties, frame.getChildren().get("done"));
+                check(client.gui.screen() == shapingEditor, "Special properties did not save");
+                next();
+            }
+            case 4 -> {
+                if (phaseTicks < 2) return;
+                var panel = (org.academy.api.client.gui.widget.FrameLayoutWidget)
+                        shapingEditor.getRoot().getChildren().get("darkmatter_shaping");
+                clickWidget(shapingEditor, panel.getChildren().get("create"));
+                next();
+            }
+            case 5 -> {
+                if (client.gui.screen() != null) return;
+                CHECKS.add("Shaping layout, typed physical values, and special properties");
+                pending = server(player -> {
+                    PrecisionWorkModesSmoke.checkShapedItem(player);
+                    verifyWorkModes = PrecisionWorkModesSmoke.start(player);
+                    return false;
+                });
+                next();
+            }
+            case 6 -> {
+                if (!pending.isDone()) return;
+                if (Boolean.TRUE.equals(pending.join())) {
+                    CHECKS.add("Mixed disassembly, exact mining with ground delivery, and two farm harvests with chest delivery");
+                    finish(client, null);
+                } else {
+                    pending = server(player -> verifyWorkModes.getAsBoolean());
+                }
+            }
+            default -> throw new IllegalStateException("Unexpected work modes smoke phase " + phase);
+        }
+    }
+
+    private static void clickWidget(net.minecraft.client.gui.screens.Screen screen, org.academy.api.client.gui.widget.Widget widget) {
+        var click = new MouseButtonEvent(widget.getAbsoluteX() + widget.getWidth() / 2,
+                widget.getAbsoluteY() + widget.getHeight() / 2,
+                new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
+        screen.mouseClicked(click, false);
+        screen.mouseReleased(click);
     }
 
     @SubscribeEvent public static void render(RenderFrameEvent.Post event) {

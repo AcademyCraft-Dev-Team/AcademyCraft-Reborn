@@ -252,7 +252,7 @@ public final class DarkmatterDisassemble extends Skill {
             var level = player.level();
             var destroyed = new boolean[1];
             var skill = Skills.DARKMATTER_DISASSEMBLE.get();
-            var executed = skill.executeActive(player, _ -> baseCost, (context, _) -> {
+            var executed = skill.executeProgramActive(player, _ -> baseCost, (context, _) -> {
                 if (!canProgramDestroyBlock(player, position, maximumRange)) return;
                 var phase = DarkmatterPhase.weights(player);
                 destroyed[0] = destroyWithPhaseDrops(
@@ -340,7 +340,7 @@ public final class DarkmatterDisassemble extends Skill {
             }
             var attacked = new boolean[1];
             var skill = Skills.DARKMATTER_DISASSEMBLE.get();
-            return skill.executeActive(player, _ -> baseCost, (context, actualCost) -> {
+            return skill.executeProgramActive(player, _ -> baseCost, (context, actualCost) -> {
                 if (!canProgramAttack(player, target, maximumRange)) return;
                 attacked[0] = true;
                 var system = AbilitySystemServer.getSystem(player);
@@ -354,6 +354,8 @@ public final class DarkmatterDisassemble extends Skill {
                         target, level, source, damage,
                         penetration(phase.beta(), context.milestone()));
                 if (hurt) {
+                    org.academy.internal.common.ability.darkmatter.skills.lv3.DarkmatterRadiation.Server
+                            .addDisassemblyExposure(player, target, phase.beta());
                     DarkmatterGraphEffects.disassemble(player, target, target.getBoundingBox().getCenter());
                 }
                 level.playSound(

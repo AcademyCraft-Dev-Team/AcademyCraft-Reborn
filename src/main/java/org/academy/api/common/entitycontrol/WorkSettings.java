@@ -24,7 +24,9 @@ import net.minecraft.world.level.block.Block;
 /** Immutable, validated settings shared by RTS orders, adapters and precision programs. */
 public record WorkSettings(Mode mode, boolean repeat, boolean harvest, boolean replant,
                            boolean denyList, List<String> filters,
-                           Optional<BlockPos> input, Optional<BlockPos> output, MiningReach miningReach) {
+                           Optional<BlockPos> input, Optional<BlockPos> output, MiningReach miningReach,
+                           List<BlockPos> positions) {
+    public static final int MAX_POSITIONS = 128;
     private static final Map<WorkSettings, CompiledFilters> COMPILED = new WeakHashMap<>();
     private static final class CompiledFilters {
         final List<Identifier> ids = new ArrayList<>();
@@ -58,6 +60,12 @@ public record WorkSettings(Mode mode, boolean repeat, boolean harvest, boolean r
         this(mode, repeat, harvest, replant, denyList, filters, input, output, MiningReach.ADAPTIVE);
     }
 
+    public WorkSettings(Mode mode, boolean repeat, boolean harvest, boolean replant,
+                        boolean denyList, List<String> filters, Optional<BlockPos> input, Optional<BlockPos> output,
+                        MiningReach miningReach) {
+        this(mode, repeat, harvest, replant, denyList, filters, input, output, miningReach, List.of());
+    }
+
     public boolean minesBlocks() {
         return mode == Mode.MINING || mode == Mode.LOGGING || mode == Mode.SUGAR_CANE || mode == Mode.CLEARING;
     }
@@ -72,7 +80,8 @@ public record WorkSettings(Mode mode, boolean repeat, boolean harvest, boolean r
             BlockPos.CODEC.optionalFieldOf("input").forGetter(WorkSettings::input),
             BlockPos.CODEC.optionalFieldOf("output").forGetter(WorkSettings::output),
             Codec.STRING.xmap(MiningReach::valueOf, MiningReach::name)
-                    .optionalFieldOf("mining_reach", MiningReach.ADAPTIVE).forGetter(WorkSettings::miningReach)
+                    .optionalFieldOf("mining_reach", MiningReach.ADAPTIVE).forGetter(WorkSettings::miningReach),
+            BlockPos.CODEC.listOf(0, MAX_POSITIONS).optionalFieldOf("positions", List.of()).forGetter(WorkSettings::positions)
     ).apply(instance, WorkSettings::new));
 
     public WorkSettings {
@@ -88,6 +97,8 @@ public record WorkSettings(Mode mode, boolean repeat, boolean harvest, boolean r
         }
         input = input.map(BlockPos::immutable);
         output = output.map(BlockPos::immutable);
+        if (positions.size() > MAX_POSITIONS) throw new IllegalArgumentException("Too many work positions");
+        positions = positions.stream().map(BlockPos::immutable).distinct().toList();
     }
 
     public static WorkSettings defaults() {

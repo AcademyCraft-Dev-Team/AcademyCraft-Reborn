@@ -35,6 +35,7 @@ public final class ProgramActionRejection extends RuntimeException {
         TARGET_UNREACHABLE,
         ACTION_BUSY,
         NATIVE_CAST_REJECTED,
-        UNAVAILABLE
+        UNAVAILABLE,
+        INSUFFICIENT_CP
     }
 }
