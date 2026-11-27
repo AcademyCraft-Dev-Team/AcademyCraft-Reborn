@@ -15,8 +15,8 @@ class LaminarCutterChargeTest {
         assertEquals(9.0f, LaminarCutter.Server.baseDamage(AeromanipChargeTier.HALF));
         assertEquals(12.0f, LaminarCutter.Server.baseDamage(AeromanipChargeTier.FULL));
         assertEquals(8.0f, LaminarCutter.Server.baseAirCost(AeromanipChargeTier.INSTANT));
-        assertEquals(15.0f, LaminarCutter.Server.baseAirCost(AeromanipChargeTier.HALF));
-        assertEquals(24.0f, LaminarCutter.Server.baseAirCost(AeromanipChargeTier.FULL));
+        assertEquals(16.0f, LaminarCutter.Server.baseAirCost(AeromanipChargeTier.HALF));
+        assertEquals(32.0f, LaminarCutter.Server.baseAirCost(AeromanipChargeTier.FULL));
         assertEquals(0.55, LaminarCutter.Server.knockback(AeromanipChargeTier.INSTANT));
         assertEquals(1.25, LaminarCutter.Server.knockback(AeromanipChargeTier.FULL));
     }

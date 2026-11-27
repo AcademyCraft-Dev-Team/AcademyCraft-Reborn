@@ -31,6 +31,7 @@ import java.util.*;
  */
 public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
     private static final Comparator<Entry> PRESENTATION_ORDER = Comparator.comparing(Entry::group)
+            .thenComparing(entry -> entry.group() == Group.ACTION && entry.categoryRestricted())
             .thenComparingInt(entry -> ProgramNodeWorksheetOrder.index(entry.id()))
             .thenComparing(entry -> entry.id().toString());
     private final Identifier category;

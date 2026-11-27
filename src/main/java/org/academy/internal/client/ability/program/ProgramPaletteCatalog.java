@@ -182,7 +182,8 @@ public final class ProgramPaletteCatalog {
         addFamily(result, entries, "actions", Group.ACTION,
                 entry -> builtIn(entry) && entry.group() == Group.ACTION
                         && entry.type().role() == ProgramNodeRole.ACTION
-                        && (COMMON_ACTIONS.contains(entry.id()) || !entry.id().getPath().startsWith("program/core/"))
+                        && (COMMON_ACTIONS.contains(entry.id()) || entry.categoryRestricted()
+                            || !entry.id().getPath().startsWith("program/core/"))
                         && !isStructureAction(entry));
         addFamily(result, entries, "debug", Group.ACTION, entry -> entry.id().equals(CommonProgramNodeIds.DEBUG_OUTPUT));
         addStructureFamily(result, entries, "structure_extract", List.of("extract"));

@@ -66,6 +66,7 @@ public final class ProgramFactorCatalog {
     private ProgramFactorCatalog() {}
 
     public static boolean retired(Identifier id, ProgramNodeType<?> type) {
+        if (id.equals(org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeIds.CURRENT_RECHARGE)) return true;
         var path = id.getPath();
         return id.getNamespace().equals("academy") && path.startsWith("program/") && !path.contains("/action/")
                 && !path.startsWith(PREFIX) && !(type instanceof ProgramNodeExtension<?>)

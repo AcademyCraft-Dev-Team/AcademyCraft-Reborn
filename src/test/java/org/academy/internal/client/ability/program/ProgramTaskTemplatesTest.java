@@ -144,8 +144,11 @@ class ProgramTaskTemplatesTest {
         assertEquals("target", node(mining, AcademyCraft.academy("program/meltdowner/action/mining_beam"))
                 .configuration().getAsJsonObject().get("aim_mode").getAsString());
         var charging = advanced(ProgramTaskTemplates.Kind.ELECTROMASTER_RECHARGE_LOW_BATTERY);
-        assertEquals("block", node(charging, AcademyCraft.academy("program/electromaster/action/current_recharge"))
-                .configuration().getAsJsonObject().get("target_type").getAsString());
+        var recharge = node(charging, AcademyCraft.academy("program/core/action/factor_current_recharge"));
+        var blocks = node(charging, AcademyCraft.academy("program/core/collection/factor_single"));
+        assertEquals("energy", recharge.configuration().getAsJsonObject().get("mode").getAsString());
+        assertTrue(charging.graph().edges().contains(new ProgramGraph.Edge(
+                new ProgramGraph.Endpoint(blocks.id(), "result"), new ProgramGraph.Endpoint(recharge.id(), "blocks"))));
     }
 
     private static AbilityProgram advanced(ProgramTaskTemplates.Kind kind) {

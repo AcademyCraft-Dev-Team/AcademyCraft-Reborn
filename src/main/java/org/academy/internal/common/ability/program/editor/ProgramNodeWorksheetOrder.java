@@ -161,16 +161,50 @@ final class ProgramNodeWorksheetOrder {
                 core/action/factor_variable_set
                 core/action/factor_variable_clear
                 core/action/chat_prefix
+                core/action/factor_airflow_push
+                aeromanip/action/airflow_push
+                aeromanip/action/converging_airflow
+                aeromanip/action/vortex_pull
+                aeromanip/action/adiabatic_compression
+                aeromanip/action/place_temporary_jet_nozzle
+                aeromanip/action/fire_jets
+                aeromanip/action/structure/extract
+                core/action/aeromanip_center_motion
+                aeromanip/action/laminar_cut
+                core/action/factor_vector_push
+                accelerator/action/displace_target
+                accelerator/action/kinetic_shockwave
+                accelerator/action/redirect_projectile
+                accelerator/action/rewrite_motion
+                accelerator/action/structure/extract
+                core/action/accelerator_center_motion
+                darkmatter/action/darkmatter_cut
+                darkmatter/action/darkmatter_interference
+                darkmatter/action/disassemble
+                core/action/darkmatter_construct
+                core/action/darkmatter_tune
+                core/action/darkmatter_collect
+                core/query/darkmatter_entanglement
+                core/action/darkmatter_settle
+                darkmatter/action/create_beetle
+                electromaster/action/arc_discharge
+                electromaster/action/chain_discharge
+                core/action/factor_current_recharge
+                core/action/factor_magnetic_push
+                electromaster/action/magnetic_move
+                electromaster/action/structure/extract
+                core/action/electromaster_center_motion
+                meltdowner/action/electron_beam
+                meltdowner/action/electron_fan
+                meltdowner/action/mining_beam
+                meltdowner/action/atomic_jet
+                core/action/destroy_projectile
+                meltdowner/action/block_transfer
+                meltdowner/action/entity_transfer
+                meltdowner/action/dimension_cut
                 core/action/relative_teleport
                 core/action/offset_attention
-                core/action/factor_airflow_push
-                core/action/factor_vector_push
-                core/action/factor_magnetic_push
-                core/action/accelerator_center_motion
-                core/action/aeromanip_center_motion
-                core/action/electromaster_center_motion
                 core/action/mental_attack
-                core/action/factor_current_recharge
                 core/action/factor_block_item_teleport
                 core/action/factor_structure_teleport
                 core/action/disarm
@@ -181,13 +215,6 @@ final class ProgramNodeWorksheetOrder {
                 core/action/mental_release
                 core/action/mental_mining
                 core/action/mental_farming
-                core/action/destroy_projectile
-                darkmatter/action/disassemble
-                core/action/darkmatter_construct
-                core/action/darkmatter_collect
-                core/action/darkmatter_tune
-                core/query/darkmatter_entanglement
-                core/action/darkmatter_settle
                 """);
         add(result, Group.VALUE, """
                 core/value/float

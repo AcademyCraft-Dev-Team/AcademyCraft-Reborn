@@ -48,7 +48,7 @@ public final class ProgramTaskTemplates {
         DARKMATTER_DISASSEMBLE_ENTITY("darkmatter", "disassemble", Shape.ENTITY_TARGET),
         MENTALOUT_MENTAL_STUPOR("mentalout", "mental_stupor", Shape.ENTITY_SET_TARGET),
         ACCELERATOR_GUIDE_OWNED_NEARBY("accelerator", "structure/move_group", Shape.OWNED_STRUCTURE_SET),
-        ELECTROMASTER_RECHARGE_LOW_BATTERY("electromaster", "current_recharge", Shape.LOW_BATTERY),
+        ELECTROMASTER_RECHARGE_LOW_BATTERY("electromaster", "factor_current_recharge", Shape.LOW_BATTERY),
         AEROMANIP_GUIDE_WITH_NOZZLES("aeromanip", "structure/move_group", Shape.NOZZLE_STRUCTURE_SET),
         TELEPORT_CHECKED_FORWARD("teleport", "self_teleport", Shape.CHECKED_TELEPORT),
         MELTDOWNER_LOCKED_MINING("meltdowner", "mining_beam", Shape.LOCKED_MINING),
@@ -63,7 +63,7 @@ public final class ProgramTaskTemplates {
 
         Kind(String category, String action, Shape shape) {
             this.category = AcademyCraft.academy(category);
-            this.action = AcademyCraft.academy("program/" + category + "/action/" + action);
+            this.action = AcademyCraft.academy("program/" + (shape == Shape.LOW_BATTERY ? "core" : category) + "/action/" + action);
             this.shape = shape;
         }
 
@@ -261,7 +261,9 @@ public final class ProgramTaskTemplates {
         int low = b.compare("float", "less", 820, 300);
         int availableAndLow = b.add(CommonProgramNodeIds.BOOLEAN_AND, 1080, 250);
         int branch = b.add(CommonProgramNodeIds.BRANCH, 1340, 48);
-        int action = b.add(kind.action, 1600, 48, config -> config.addProperty("target_type", "block"));
+        int action = b.add(kind.action, 1600, 48, config -> config.addProperty("mode", "energy"));
+        int coordinate = b.add(AcademyCraft.academy("program/core/value/factor_pack"), 1080, 460, config -> config.addProperty("kind", "block"));
+        int blocks = b.add(SINGLE_FACTOR, 1340, 460);
         b.connect(entry, "flow", sample, "flow");
         b.connect(target, "block", sample, "value");
         b.connect(sample, "value", energy, "block");
@@ -272,7 +274,9 @@ public final class ProgramTaskTemplates {
         b.connect(sample, "flow", branch, "flow");
         b.connect(availableAndLow, "result", branch, "condition");
         b.connect(branch, "true", action, "flow");
-        b.connect(sample, "value", action, "block");
+        b.connect(sample, "value", coordinate, "value");
+        b.connect(coordinate, "result", blocks, "value");
+        b.connect(blocks, "result", action, "blocks");
         b.finishBranches(branch, action, 1860);
     }
 

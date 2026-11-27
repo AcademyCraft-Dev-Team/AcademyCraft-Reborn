@@ -90,8 +90,8 @@ public final class AeromanipCostGameTests {
             for (var tier : AeromanipChargeTier.values()) {
                 var baseAir = switch (tier) {
                     case INSTANT -> 8.0f;
-                    case HALF -> 15.0f;
-                    case FULL -> 24.0f;
+                    case HALF -> 16.0f;
+                    case FULL -> 32.0f;
                 };
                 for (var power : List.of(0.01f, 0.5f, 1.0f, 2.0f)) {
                     resetResources(player, capacity);

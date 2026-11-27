@@ -75,7 +75,7 @@ class ProgramPaletteCatalogTest {
                 var entry = definition.editorCatalog().entry(id);
                 if (entry == null || !entry.visible() || entry.presentationStatus() != PresentationStatus.AVAILABLE) continue;
                 assertEquals(item.getValue(), entry.group(), id.toString());
-                expected.add(id);
+                if (entry.group() != Group.ACTION || !entry.categoryRestricted()) expected.add(id);
                 seen.add(item.getKey());
             }
             var capabilities = allCapabilities(entries);
