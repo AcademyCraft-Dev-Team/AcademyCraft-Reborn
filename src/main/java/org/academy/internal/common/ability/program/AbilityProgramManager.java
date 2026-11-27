@@ -372,8 +372,17 @@ public final class AbilityProgramManager {
             ServerPlayer player, Identifier category, int slot, long revision,
             ProgramInvocationContext invocation, ProgramVmResult result
     ) {
+        sendRunTrace(player, category, slot, revision, invocation, result, false);
+    }
+
+    private static void sendRunTrace(
+            ServerPlayer player, Identifier category, int slot, long revision,
+            ProgramInvocationContext invocation, ProgramVmResult result, boolean manual
+    ) {
+        var type = manual && result.status() == ProgramVmResult.Status.FAILED && !invocation.errorsSilenced()
+                ? FeedbackType.DEFERRED_ERROR : FeedbackType.TRACE;
         ProgramNetworkMetrics.send(player, new ResultPacket(category.toString(), slot,
-                FeedbackType.TRACE, revision,
+                type, revision,
                 result.status() == ProgramVmResult.Status.FAILED
                         ? ResultCode.EXECUTION_FAILED : ResultCode.OK,
                 null, result.nodeId(), result.diagnostic(), result.port(), result.detail(),
@@ -746,14 +755,12 @@ public final class AbilityProgramManager {
             ProgramVmResult vmResult,
             Optional<ProgramActionTransaction.Result> transactionResult
     ) {
-        var transaction = transactionResult.orElse(null);
+        var failure = vmResult.status() != ProgramVmResult.Status.FAILED && transactionResult.isPresent()
+                ? settlementFailure(transactionResult.get()) : vmResult;
         return new ExecutionOutcome(
                 false,
                 false,
-                transaction == null ? vmResult.nodeId() : transaction.nodeId(),
-                transactionDiagnostic(transaction, vmResult.diagnostic()),
-                transaction == null ? vmResult.port() : null,
-                transaction == null ? vmResult.detail() : null
+                failure.nodeId(), failure.diagnostic(), failure.port(), failure.detail()
         );
     }
 
@@ -777,6 +784,11 @@ public final class AbilityProgramManager {
                     )
             ));
         }
+        var failure = execution.vmFailure();
+        if (failure != null) {
+            return new ExecutionOutcome(false, false, failure.nodeId(), failure.diagnostic(),
+                    failure.port(), failure.detail());
+        }
         return new ExecutionOutcome(
                 false,
                 false,
@@ -787,7 +799,7 @@ public final class AbilityProgramManager {
         );
     }
 
-    static ProgramVmDiagnostic precisionDiagnostic(PrecisionGraph.Diagnostic diagnostic) {
+    public static ProgramVmDiagnostic precisionDiagnostic(PrecisionGraph.Diagnostic diagnostic) {
         return switch (diagnostic) {
             case OK -> ProgramVmDiagnostic.NONE;
             case INSUFFICIENT_CP -> ProgramVmDiagnostic.INSUFFICIENT_CP;
@@ -806,25 +818,21 @@ public final class AbilityProgramManager {
         };
     }
 
-    static void reportDeferredFailure(
-            ServerPlayer player, Identifier category, ProgramInvocationContext invocation,
-            int nodeId, ProgramVmDiagnostic diagnostic,
-            @Nullable String port, @Nullable String detail
-    ) {
-        if (player.connection == null || invocation.trigger().isPresent()) return;
-        var playerData = AbilitySystemServer.getSystem(player).getPlayerData(player.getUUID());
-        var current = book(playerData, category, player.getUUID());
-        Server.result(player, category.toString(), invocation.slot(), FeedbackType.ERROR,
-                current.revision(), ResultCode.EXECUTION_FAILED, null, nodeId, diagnostic,
-                port, detail);
-    }
-
-    private static ProgramVmDiagnostic transactionDiagnostic(
-            ProgramActionTransaction.Result transaction,
-            ProgramVmDiagnostic vmDiagnostic
-    ) {
-        if (transaction == null) return vmDiagnostic;
-        return actionDiagnostic(transaction.cause());
+    public static ProgramVmResult settlementFailure(ProgramActionTransaction.Result transaction) {
+        String detail = "commit_failed";
+        var seen = Collections.newSetFromMap(new IdentityHashMap<Throwable, Boolean>());
+        for (var cause = transaction.cause(); cause != null && seen.add(cause); cause = cause.getCause()) {
+            if (cause instanceof ProgramActionFailure failure) {
+                detail = failure.detail().isBlank() ? null : failure.detail();
+                break;
+            }
+            if (cause instanceof ProgramActionRejection) {
+                detail = null;
+                break;
+            }
+        }
+        return new ProgramVmResult(ProgramVmResult.Status.FAILED, transaction.nodeId(),
+                actionDiagnostic(transaction.cause()), null, detail);
     }
 
     static ProgramVmDiagnostic actionDiagnostic(@Nullable Throwable cause) {
@@ -858,6 +866,11 @@ public final class AbilityProgramManager {
         if (message.contains("outside program range")) {
             return ProgramVmDiagnostic.TARGET_OUT_OF_RANGE;
         }
+        if (containsAny(message, "query range is outside the allowed limit",
+                "query origin is outside the allowed area", "query center is out of range")) {
+            return ProgramVmDiagnostic.QUERY_OUT_OF_RANGE;
+        }
+        if (message.contains("invalid query radius")) return ProgramVmDiagnostic.QUERY_RADIUS_INVALID;
         if (containsAny(message,
                 "exceeds its power limit",
                 "exceeds its strength limit")) {
@@ -1024,7 +1037,8 @@ public final class AbilityProgramManager {
         LOOP_ENABLED,
         LOOP_DISABLED,
         DEFERRED,
-        TRACE
+        TRACE,
+        DEFERRED_ERROR
     }
 
     public enum ResultCode {
@@ -1364,8 +1378,8 @@ public final class AbilityProgramManager {
             if (!outcome.successful()) ProgramRunObservations.rejected(invocation, outcome.nodeId(),
                     outcome.vmDiagnostic(), outcome.port(), outcome.detail());
             if (outcome.deferred()) {
-                invocation.onRunComplete(result -> sendRunTrace(player, category, packet.slot,
-                        current.revision(), invocation, result));
+                invocation.onSettled(result -> sendRunTrace(player, category, packet.slot,
+                        current.revision(), invocation, result, true));
             }
             result(player, packet.category, packet.slot,
                     outcome.successful

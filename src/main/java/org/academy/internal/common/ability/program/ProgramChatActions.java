@@ -19,7 +19,7 @@ final class ProgramChatActions {
     static void send(ServerPlayer player, String text, boolean publicly) {
         if (text.isEmpty() || text.codePointCount(0, text.length()) > ProgramChatHistory.MAX_CODE_POINTS
                 || text.codePoints().anyMatch(Character::isISOControl)) {
-            throw new IllegalArgumentException("Invalid program chat text");
+            throw new ProgramActionFailure(ProgramVmDiagnostic.CHAT_TEXT_INVALID, null);
         }
         var now = player.level().getGameTime();
         var previous = LAST_OUTPUT.get(player.getUUID());

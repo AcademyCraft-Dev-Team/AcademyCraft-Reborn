@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.stats.Stats;
 import net.minecraft.util.RandomSource;
@@ -45,6 +46,7 @@ import org.academy.internal.common.world.level.block.entity.DarkmatterBlockEntit
 import org.jspecify.annotations.Nullable;
 
 import java.util.function.BiConsumer;
+import java.util.Optional;
 
 /**
  * Full-cube dark matter whose physical behavior is supplied by its block entity profile.
@@ -72,7 +74,8 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
 
     @Override
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
-        return stateForProfile(DarkmatterBlockItem.profile(context.getItemInHand()));
+        var profile = DarkmatterBlockItem.profile(context.getItemInHand());
+        return DarkmatterBlocks.validProfile(profile) ? stateForProfile(profile) : null;
     }
 
     public BlockState stateForProfile(DarkmatterBlockProfile profile) {
@@ -213,9 +216,15 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
                 .orElseGet(() -> super.getShape(state, level, pos, context));
     }
 
-    private static java.util.Optional<BlockState> template(BlockGetter level, BlockPos pos) {
-        return profile(level, pos).behavior().template().flatMap(BuiltInRegistries.BLOCK::getOptional)
-                .filter(block -> !(block instanceof DarkmatterConfigurableBlock)).map(Block::defaultBlockState);
+    public static Optional<BlockState> resolveTemplate(Identifier id) {
+        return BuiltInRegistries.BLOCK.getOptional(id)
+                .filter(block -> !(block instanceof DarkmatterConfigurableBlock))
+                .map(Block::defaultBlockState)
+                .filter(state -> !state.isAir() && state.getFluidState().isEmpty());
+    }
+
+    private static Optional<BlockState> template(BlockGetter level, BlockPos pos) {
+        return profile(level, pos).behavior().template().flatMap(DarkmatterConfigurableBlock::resolveTemplate);
     }
 
     @Override
@@ -277,7 +286,7 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
         return configuredStack(profile(level, pos));
     }
 
-    private static DarkmatterBlockProfile profile(BlockGetter level, BlockPos pos) {
+    public static DarkmatterBlockProfile profile(BlockGetter level, BlockPos pos) {
         return level.getBlockEntity(pos) instanceof DarkmatterBlockEntity blockEntity
                 ? blockEntity.profile() : DarkmatterBlockProfile.DEFAULT;
     }

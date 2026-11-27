@@ -3483,13 +3483,14 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
     }
 
     private fun serverDiagnosticText(): String {
-        val key = if (serverVmDiagnostic == ProgramVmDiagnostic.NONE) serverDiagnostic.translationKey()
-        else serverVmDiagnostic.translationKey()
         return if (serverCompileDiagnostic != null)
             ProgramDiagnosticText.describe(document.program(), catalog, serverCompileDiagnostic!!).string
+        else if (serverVmDiagnostic == ProgramVmDiagnostic.NONE) ProgramDiagnosticText.locate(
+            document.program(), catalog, serverDiagnosticNode, serverVmPort,
+            Component.translatable(serverDiagnostic.translationKey())
+        ).string
         else ProgramDiagnosticText.locateRuntimeFailure(
-            document.program(), catalog, serverDiagnosticNode, serverVmPort, serverVmDetail,
-            Component.translatable(key)
+            document.program(), catalog, serverDiagnosticNode, serverVmPort, serverVmDetail, serverVmDiagnostic
         ).string
     }
 
@@ -4251,6 +4252,10 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         private fun configurationFields(node: NodeView): List<String> {
             if (ProgramNodePalette.hasProvider(node.entry.id())) return emptyList()
             if (!node.source.configuration().isJsonObject) return emptyList()
+            if (node.entry.id().path == "program/core/action/darkmatter_construct") {
+                return if (configurationValue(node, "mode").asString == "liquid") listOf("mode", "liquid")
+                else listOf("mode", "hardness", "explosion_resistance")
+            }
             if (ProgramFactorCatalog.source(node.entry.id()) ==
                 org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeIds.MAGNETIC_MOVE &&
                 configurationValue(node, "mode").takeIf { it.isJsonPrimitive }?.asString == "transfer") {

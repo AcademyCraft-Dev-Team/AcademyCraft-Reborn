@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.darkmatter.DarkmatterLiquid;
 import org.academy.api.common.ability.program.ForwardingProgramTargetResolver;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramDirection;
@@ -15,10 +16,13 @@ import org.academy.api.server.ability.darkmatter.DarkmatterBlocks;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.darkmatter.resource.DarkmatterPhase;
 import org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterDisassemble;
+import org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterShaping;
 import org.academy.internal.common.ability.darkmatter.skills.lv2.DarkmatterCut;
 import org.academy.internal.common.ability.darkmatter.skills.lv3.DarkmatterRadiation;
 import org.academy.internal.common.ability.darkmatter.skills.lv4.DarkmatterCreation;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
+import org.academy.internal.common.ability.program.ProgramActionFailure;
+import org.academy.internal.common.ability.program.ProgramVmDiagnostic;
 import org.academy.internal.common.ability.program.registry.AbilityProgramSpatialRanges;
 import org.academy.internal.common.ability.program.ProgramPowerScale;
 import org.academy.internal.common.ability.program.ServerProgramTargetResolver;
@@ -102,6 +106,29 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
                     || !org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterShaping.Server
                     .constructBlock(player, target, profile, costMultiplier)) {
                 throw new IllegalArgumentException("Darkmatter construction was rejected");
+            }
+            return ProgramActionTransaction.Undo.NONE;
+        };
+    }
+
+    @Override
+    public ProgramActionTransaction.ProgramAction constructLiquid(ProgramBlockPosition position, DarkmatterLiquid liquid) {
+        return () -> {
+            requireCasterReady(Skills.DARKMATTER_SHAPING.get());
+            var target = requireLocalBlock(position);
+            if (!ServerProgramTargetResolver.isWithinRadius(player.position(), Vec3.atCenterOf(target), MAX_ACTION_RANGE)) {
+                throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_TARGET_UNREACHABLE, null);
+            }
+            var result = DarkmatterShaping.Server.constructLiquid(player, target, liquid, costMultiplier);
+            if (result != DarkmatterBlocks.LiquidPlacement.PLACED) {
+                var diagnostic = switch (result) {
+                    case PROTECTED -> ProgramVmDiagnostic.TARGET_PROTECTED;
+                    case OCCUPIED -> ProgramVmDiagnostic.DARKMATTER_LIQUID_OCCUPIED;
+                    case EVAPORATES -> ProgramVmDiagnostic.DARKMATTER_LIQUID_EVAPORATES;
+                    case INSUFFICIENT_MATTER -> ProgramVmDiagnostic.DARKMATTER_LIQUID_INSUFFICIENT_MP;
+                    default -> ProgramVmDiagnostic.ACTION_TARGET_UNREACHABLE;
+                };
+                throw new ProgramActionFailure(diagnostic, null);
             }
             return ProgramActionTransaction.Undo.NONE;
         };

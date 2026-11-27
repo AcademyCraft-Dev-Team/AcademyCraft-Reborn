@@ -3,6 +3,7 @@ package org.academy.internal.client.ability.program;
 import net.minecraft.network.chat.Component;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramDiagnostic;
+import org.academy.internal.common.ability.program.ProgramVmDiagnostic;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 import org.jspecify.annotations.Nullable;
 
@@ -32,7 +33,7 @@ public final class ProgramDiagnosticText {
         var entry = nodeEntry(program, catalog, nodeId);
         if (nodeId >= 0) {
             result.append(Component.translatable("screen.academy.program.diagnostic.node",
-                    nodeLabel(entry, nodeId), nodeId));
+                    nodeLabel(entry), nodeId));
         }
         if (port != null && !port.isBlank()) {
             result.append(Component.translatable("screen.academy.program.diagnostic.port",
@@ -41,27 +42,38 @@ public final class ProgramDiagnosticText {
         return result;
     }
 
-    /**
-     * Formats a VM runtime failure. A non-blank {@code port} names the missing input of the
-     * failing node; {@code detail} carries the machine-readable action failure reason.
-     */
     public static Component locateRuntimeFailure(
             AbilityProgram program, ProgramEditorNodeCatalog catalog,
-            int nodeId, @Nullable String port, @Nullable String detail, Component reason
+            int nodeId, @Nullable String port, @Nullable String detail, ProgramVmDiagnostic diagnostic
     ) {
-        var result = reason.copy();
-        var entry = nodeEntry(program, catalog, nodeId);
-        if (port != null && !port.isBlank()) {
-            result.append(Component.translatable("screen.academy.program.diagnostic.missing_input_port",
-                    nodeLabel(entry, nodeId), nodeId, portLabel(entry, port)));
-        } else if (nodeId >= 0) {
-            result.append(Component.translatable("screen.academy.program.diagnostic.node",
-                    nodeLabel(entry, nodeId), nodeId));
-        }
+        var key = diagnostic.translationKey();
+        var reason = Component.translatable(key);
         if (detail != null && !detail.isBlank()) {
-            result.append(Component.translatable("screen.academy.program.diagnostic.detail", detail));
+            switch (diagnostic) {
+                case CONFIGURATION_INPUT_RANGE -> {
+                    var values = detail.split(":", -1);
+                    if (values.length == 3) {
+                        reason = Component.translatable(key + "_values", values[0], values[1], values[2]);
+                    }
+                }
+                case FACTOR_TYPE_MISMATCH -> reason = Component.translatable(key + "_expected", factorType(detail));
+                default -> reason.append(Component.translatable("screen.academy.program.diagnostic.detail", detail));
+            }
         }
-        return result;
+        return locate(program, catalog, nodeId, port, reason);
+    }
+
+    private static Component factorType(String path) {
+        var name = switch (path) {
+            case "program_type/vector" -> "vector";
+            case "program_type/float" -> "number";
+            case "program_type/boolean" -> "boolean";
+            case "program_type/text" -> "text";
+            case "program_type/factor_collection" -> "collection";
+            default -> null;
+        };
+        return Component.translatable(name == null ? "screen.academy.program.diagnostic.expected_port_type"
+                : "screen.academy.program.diagnostic.factor_type." + name);
     }
 
     private static ProgramEditorNodeCatalog.@Nullable Entry nodeEntry(
@@ -72,11 +84,9 @@ public final class ProgramDiagnosticText {
         return node == null ? null : catalog.entry(node.type());
     }
 
-    private static Component nodeLabel(
-            ProgramEditorNodeCatalog.@Nullable Entry entry, int nodeId
-    ) {
+    private static Component nodeLabel(ProgramEditorNodeCatalog.@Nullable Entry entry) {
         return entry == null
-                ? Component.literal("#" + nodeId)
+                ? Component.translatable("screen.academy.program.diagnostic.unknown_node_label")
                 : Component.translatable(entry.translationKey());
     }
 
@@ -85,6 +95,6 @@ public final class ProgramDiagnosticText {
     ) {
         return entry == null
                 ? Component.literal(port)
-                : Component.translatable(entry.portTranslationKey(port));
+                : Component.translatableWithFallback(entry.portTranslationKey(port), port);
     }
 }

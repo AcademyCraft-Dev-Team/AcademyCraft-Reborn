@@ -186,6 +186,28 @@ public final class ProgramInvocationContext {
         }
     }
 
+    private @Nullable Consumer<ProgramVmResult> settlementListener;
+
+    void onSettled(Consumer<ProgramVmResult> listener) {
+        settlementListener = Objects.requireNonNull(listener);
+    }
+
+    void reportSettlement(org.academy.api.common.ability.program.ProgramRunStatus.Phase phase,
+                          int nodeId, ProgramVmDiagnostic diagnostic, @Nullable String port, @Nullable String detail) {
+        if (settlementListener == null) return;
+        var listener = settlementListener;
+        settlementListener = null;
+        switch (phase) {
+            case COMPLETED -> listener.accept(new ProgramVmResult(
+                    ProgramVmResult.Status.COMPLETED, nodeId, ProgramVmDiagnostic.NONE));
+            case FAILED -> listener.accept(new ProgramVmResult(
+                    ProgramVmResult.Status.FAILED, nodeId, diagnostic, port, detail));
+            case EXPIRED -> listener.accept(new ProgramVmResult(
+                    ProgramVmResult.Status.FAILED, nodeId, ProgramVmDiagnostic.EXECUTION_EXPIRED, port, detail));
+            default -> { }
+        }
+    }
+
     void onRunComplete(Consumer<ProgramVmResult> listener) {
         runCompletionListener = Objects.requireNonNull(listener);
     }

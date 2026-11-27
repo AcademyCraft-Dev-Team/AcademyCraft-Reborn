@@ -34,6 +34,7 @@ import org.academy.internal.common.ability.program.AbilityProgramManager;
 import org.academy.internal.common.ability.program.ProgramNetworkMetrics;
 import org.academy.internal.common.ability.program.ProgramPackageNodes;
 import org.academy.internal.common.ability.program.ProgramRunTrace;
+import org.academy.internal.common.ability.program.PrecisionMentalSettlementSmoke;
 import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
@@ -94,6 +95,7 @@ public final class PrecisionQueryPlaySmoke {
                     manual = manualProgram();
                     pending = server(player -> {
                         var system = AbilitySystemServer.getSystem(player);
+                        PrecisionMentalSettlementSmoke.verify(player);
                         system.setPlayerAbilityCategory(player.getUUID(), AbilityCategories.ACCELERATOR.get());
                         system.setPlayerLevel(player.getUUID(), 5); system.setPlayerBaseMaxCP(player.getUUID(), 100_000);
                         system.setPlayerAvailableCP(player.getUUID(), 100_000); system.setPlayerStatus(player.getUUID(), AbilityData.Status.NORMAL);

@@ -94,7 +94,11 @@ public final class ProgramRunObservations {
     public static void settled(@Nullable ProgramInvocationContext invocation, ProgramRunStatus.Phase phase, int nodeId,
                                ProgramVmDiagnostic diagnostic, @Nullable String port, @Nullable String detail,
                                boolean rollbackIncomplete, long worldTick) {
-        if (invocation == null || invocation.observation == null) return;
+        if (invocation == null) return;
+        try {
+            invocation.reportSettlement(phase, nodeId, diagnostic, port, detail);
+        } catch (RuntimeException ignored) { }
+        if (invocation.observation == null) return;
         try {
             var binding = invocation.observation; var tracker = TRACKERS.get(binding.server);
             if (tracker != null) tracker.finish(binding.handle, phase, nodeId, diagnostic.name(), port, detail,

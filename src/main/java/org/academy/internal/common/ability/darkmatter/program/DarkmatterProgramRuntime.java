@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.darkmatter.program;
 
+import org.academy.api.common.ability.darkmatter.DarkmatterLiquid;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramFactor;
@@ -16,6 +17,10 @@ public interface DarkmatterProgramRuntime extends ProgramTargetResolver {
     default ProgramActionTransaction.ProgramAction constructBlock(ProgramBlockPosition position,
             org.academy.api.common.ability.darkmatter.DarkmatterBlockProfile profile) {
         throw new UnsupportedOperationException("Darkmatter construction is unavailable");
+    }
+
+    default ProgramActionTransaction.ProgramAction constructLiquid(ProgramBlockPosition position, DarkmatterLiquid liquid) {
+        throw new UnsupportedOperationException("Darkmatter liquid construction is unavailable");
     }
 
     Object caster();

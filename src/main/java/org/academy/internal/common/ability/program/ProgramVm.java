@@ -9,6 +9,8 @@ import org.academy.internal.common.ability.program.registry.AbilityProgramDefini
 
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ProgramActionRejection;
+import org.academy.api.common.ability.program.ProgramConfigurationPorts;
+import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.ability.program.ProgramGraph;
 import org.academy.api.common.ability.program.ProgramNodeRole;
 import org.academy.api.common.ability.program.ProgramInputView;
@@ -18,6 +20,7 @@ import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
+import java.util.regex.Pattern;
 
 /**
  * Resumable, fuel-metered interpreter. Exhausting a time slice never blocks the server tick.
@@ -26,6 +29,8 @@ public final class ProgramVm {
     private static final long FAILURE_LOG_INTERVAL_TICKS = 1_200L;
     private static final int MAX_FAILURE_LOG_KEYS = 256;
     private static final int MAX_FAILURE_REASON_LENGTH = 160;
+    private static final Pattern CONFIGURATION_RANGE = Pattern.compile(
+            "Value ([-+0-9.eE]{1,32}) outside of range \\[([-+0-9.eE]{1,32}):([-+0-9.eE]{1,32})\\]");
     private static final Map<FailureKey, FailureWindow> FAILURE_LOGS = new LinkedHashMap<>();
 
     private ProgramVm() {
@@ -337,7 +342,7 @@ public final class ProgramVm {
                 case FAILED -> {
                     packageCalls.remove(nodeId);
                     throw new ProgramActionFailure(result.diagnostic(), "package:" + child.packagePath.getLast()
-                            + ":" + result.nodeId() + ":" + result.detail());
+                            + ":" + result.nodeId() + ":" + Objects.toString(result.detail(), Objects.toString(result.port(), "")));
                 }
                 case COMPLETED -> {
                     packageCalls.remove(nodeId);
@@ -434,8 +439,11 @@ public final class ProgramVm {
                         try {
                             resolved.add(ProgramValueTypes.bindFactor(value, input.type()));
                         } catch (IllegalArgumentException exception) {
-                            throw new ExecutionFailure(ProgramVmDiagnostic.EXECUTOR_ERROR, node.id(),
-                                    input.name(), exception.getMessage());
+                            if (value.value() == ProgramFactor.Empty.INSTANCE) {
+                                throw new ExecutionFailure(ProgramVmDiagnostic.EMPTY_FACTOR_INPUT, node.id(), input.name(), null);
+                            }
+                            throw new ExecutionFailure(ProgramVmDiagnostic.FACTOR_TYPE_MISMATCH, node.id(),
+                                    input.name(), input.type().id().getPath());
                         }
                     } catch (ExecutionFailure failure) {
                         if (failure.diagnostic == ProgramVmDiagnostic.MISSING_INPUT_VALUE
@@ -475,13 +483,15 @@ public final class ProgramVm {
             if (!evaluated.contains(source.id())) {
                 if (!fuel.tryConsume()) throw new FuelExhausted();
                 var executor = executors.find(source.typeId());
-                if (executor == null) throw new ExecutionFailure(ProgramVmDiagnostic.MISSING_EXECUTOR);
+                if (executor == null) {
+                    throw new ExecutionFailure(ProgramVmDiagnostic.MISSING_EXECUTOR, source.id(), output.port(), null);
+                }
                 var inputs = resolveInputs(source, context, executors, dataCache, evaluated, fuel);
                 context.enterNode(source.id(), source.typeId());
                 var step = redirectedQuery(source, context, inputs);
                 if (step == null) step = execute(executor, source, context, inputs);
                 if (step.directive() != ProgramNodeStep.Directive.DATA) {
-                    throw new ExecutionFailure(ProgramVmDiagnostic.INVALID_FLOW_OUTPUT);
+                    throw new ExecutionFailure(ProgramVmDiagnostic.INVALID_FLOW_OUTPUT, source.id(), step.flowOutput(), null);
                 }
                 validateStep(source, step);
                 step.outputs().forEach((port, value) ->
@@ -534,10 +544,10 @@ public final class ProgramVm {
         ) {
             for (var entry : step.outputs().entrySet()) {
                 var port = node.schema().output(entry.getKey()).orElseThrow(() ->
-                        new ExecutionFailure(ProgramVmDiagnostic.INVALID_OUTPUT));
+                        new ExecutionFailure(ProgramVmDiagnostic.INVALID_OUTPUT, node.id(), entry.getKey(), null));
                 if (port.type().equals(ProgramValueTypes.FLOW)
                         || !ProgramValueTypes.canConnect(entry.getValue().type(), port.type())) {
-                    throw new ExecutionFailure(ProgramVmDiagnostic.INVALID_OUTPUT);
+                    throw new ExecutionFailure(ProgramVmDiagnostic.INVALID_OUTPUT, node.id(), entry.getKey(), null);
                 }
             }
             if (step.directive() == ProgramNodeStep.Directive.CONTINUE
@@ -546,7 +556,7 @@ public final class ProgramVm {
                 var flow = step.flowOutput();
                 var port = flow == null ? null : node.schema().output(flow).orElse(null);
                 if (port == null || !port.type().equals(ProgramValueTypes.FLOW)) {
-                    throw new ExecutionFailure(ProgramVmDiagnostic.INVALID_FLOW_OUTPUT);
+                    throw new ExecutionFailure(ProgramVmDiagnostic.INVALID_FLOW_OUTPUT, node.id(), flow, null);
                 }
             }
         }
@@ -600,9 +610,19 @@ public final class ProgramVm {
             );
         } catch (ExecutionFailure failure) {
             throw failure;
+        } catch (ProgramActionTransaction.SettlementException exception) {
+            var failure = AbilityProgramManager.settlementFailure(exception.result());
+            throw new ExecutionFailure(failure.diagnostic(), failure.nodeId(), failure.port(), failure.detail());
         } catch (ProgramActionFailure failure) {
             throw new ExecutionFailure(
                     failure.diagnostic(), node.id(), null, failure.detail());
+        } catch (ProgramConfigurationPorts.InvalidOverrideException failure) {
+            var range = CONFIGURATION_RANGE.matcher(failure.getMessage());
+            if (range.find()) {
+                throw new ExecutionFailure(ProgramVmDiagnostic.CONFIGURATION_INPUT_RANGE, node.id(),
+                        failure.field(), String.join(":", range.group(1), range.group(2), range.group(3)));
+            }
+            throw new ExecutionFailure(ProgramVmDiagnostic.CONFIGURATION_INPUT_INVALID, node.id(), failure.field(), null);
         } catch (RuntimeException exception) {
             var diagnostic = AbilityProgramManager.actionDiagnostic(exception);
             if (diagnostic == ProgramVmDiagnostic.ACTION_REJECTED) {

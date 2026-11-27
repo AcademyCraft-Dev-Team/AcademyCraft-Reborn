@@ -1,16 +1,22 @@
 package org.academy.api.server.ability.darkmatter;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.gameevent.GameEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.BlockSnapshot;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.darkmatter.DarkmatterBlockBehavior;
 import org.academy.api.common.ability.darkmatter.DarkmatterBlockProfile;
+import org.academy.api.common.ability.darkmatter.DarkmatterLiquid;
+import org.academy.api.server.ability.AbilityEffectPolicy;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.darkmatter.skills.lv4.DarkmatterCreation;
@@ -21,6 +27,7 @@ import org.academy.internal.common.world.level.block.entity.DarkmatterBlockEntit
 import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 
 /** Shared placement and event entry points for shaped darkmatter blocks. */
 public final class DarkmatterBlocks {
@@ -28,9 +35,52 @@ public final class DarkmatterBlocks {
     }
 
     public static boolean validProfile(DarkmatterBlockProfile profile) {
-        return profile.behavior().template().map(id -> BuiltInRegistries.BLOCK.getOptional(id)
-                .filter(block -> !(block instanceof DarkmatterConfigurableBlock) && !block.defaultBlockState().isAir())
-                .isPresent()).orElse(true);
+        return profile.behavior().template().map(id -> DarkmatterConfigurableBlock.resolveTemplate(id).isPresent()).orElse(true);
+    }
+
+    public enum LiquidPlacement {
+        PLACED, UNAVAILABLE, PROTECTED, OCCUPIED, EVAPORATES, INSUFFICIENT_MATTER
+    }
+
+    /** Places one source and publishes fluid updates only after protection and payment succeed. */
+    public static LiquidPlacement placeLiquid(ServerPlayer owner, BlockPos pos, DarkmatterLiquid liquid,
+                                               BooleanSupplier settle) {
+        var level = owner.level();
+        if (!owner.isAlive() || owner.isSpectator() || !level.hasChunkAt(pos)
+                || level.isOutsideBuildHeight(pos) || !level.getWorldBorder().isWithinBounds(pos)) {
+            return LiquidPlacement.UNAVAILABLE;
+        }
+        if (!owner.mayBuild() || !owner.mayInteract(level, pos) || !level.mayInteract(owner, pos)
+                || AbilityEffectPolicy.blockDestruction(level) == AbilityEffectPolicy.Decision.DENY) {
+            return LiquidPlacement.PROTECTED;
+        }
+        var previous = level.getBlockState(pos);
+        if (!previous.isAir()) return LiquidPlacement.OCCUPIED;
+        if (liquid == DarkmatterLiquid.WATER && level.environmentAttributes().getValue(EnvironmentAttributes.WATER_EVAPORATES, pos)) {
+            return LiquidPlacement.EVAPORATES;
+        }
+
+        var fluid = liquid.fluid();
+        var source = fluid.getSource(false).createLegacyBlock();
+        var snapshot = BlockSnapshot.create(level.dimension(), level, pos);
+        int flags = Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ON_PLACE;
+        if (!level.setBlock(pos, source, flags)) return LiquidPlacement.UNAVAILABLE;
+        boolean paid = false;
+        try {
+            if (NeoForge.EVENT_BUS.post(new BlockEvent.EntityPlaceEvent(snapshot, previous, owner)).isCanceled()) {
+                return LiquidPlacement.PROTECTED;
+            }
+            if (level.getBlockState(pos) != source) return LiquidPlacement.OCCUPIED;
+            paid = settle.getAsBoolean();
+            if (!paid) return LiquidPlacement.INSUFFICIENT_MATTER;
+        } finally {
+            if (!paid && level.getBlockState(pos) == source) level.setBlock(pos, previous, flags);
+        }
+        level.sendBlockUpdated(pos, previous, source, Block.UPDATE_CLIENTS);
+        level.updateNeighborsAt(pos, source.getBlock());
+        level.scheduleTick(pos, fluid, fluid.getTickDelay(level));
+        level.gameEvent(owner, GameEvent.FLUID_PLACE, pos);
+        return LiquidPlacement.PLACED;
     }
 
     public static boolean canPlace(ServerPlayer owner, BlockPos pos, DarkmatterBlockProfile profile) {

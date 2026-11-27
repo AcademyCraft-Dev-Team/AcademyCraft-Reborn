@@ -463,6 +463,13 @@ public final class AbilityProgramEditorClient {
         }
     }
 
+    private static void showFailure(Component message) {
+        var player = Minecraft.getInstance().player;
+        if (player == null) return;
+        player.sendOverlayMessage(message.copy().withStyle(ChatFormatting.RED));
+        player.sendSystemMessage(message.copy().withStyle(ChatFormatting.RED));
+    }
+
     private static void handleResultInternal(
             Identifier category, int slot, AbilityProgramManager.FeedbackType type, long revision,
             AbilityProgramManager.ResultCode code, @Nullable ProgramDiagnosticCode diagnostic, int nodeId,
@@ -473,11 +480,20 @@ public final class AbilityProgramEditorClient {
         slot = Math.clamp(slot, 0, SLOT_COUNT - 1);
         var player = Minecraft.getInstance().player;
         var state = player == null ? null : STATES.get(storageKey(player.getUUID(), category));
-        if (state != null && (type == AbilityProgramManager.FeedbackType.TRACE || !trace.isEmpty())) {
+        boolean deferredError = type == AbilityProgramManager.FeedbackType.DEFERRED_ERROR;
+        boolean traceFeedback = type == AbilityProgramManager.FeedbackType.TRACE || deferredError;
+        if (state != null && (traceFeedback || !trace.isEmpty())) {
             state.runTraces.put(slot, List.copyOf(trace));
             state.truncatedTraces.put(slot, traceTruncated);
         }
-        if (type == AbilityProgramManager.FeedbackType.TRACE) {
+        if (traceFeedback) {
+            if (deferredError && code == AbilityProgramManager.ResultCode.EXECUTION_FAILED && player != null) {
+                var program = state == null ? null : state.saved.slot(slot).program();
+                var catalog = AbilityProgramDefinitions.require(category).editorCatalog();
+                var detail = ProgramDiagnosticText.locateRuntimeFailure(program, catalog, nodeId,
+                        diagnosticPort, diagnosticDetail, vmDiagnostic);
+                showFailure(Component.translatable("message.academy.program.execution.failed", slot + 1, detail));
+            }
             if (state != null) {
                 if (code == AbilityProgramManager.ResultCode.EXECUTION_FAILED) {
                     state.failures.put(slot, new FailureFeedback(
@@ -544,16 +560,14 @@ public final class AbilityProgramEditorClient {
             var catalog = AbilityProgramDefinitions.require(category).editorCatalog();
             var detail = diagnostic == null
                     ? ProgramDiagnosticText.locateRuntimeFailure(program, catalog, nodeId,
-                            diagnosticPort, diagnosticDetail,
-                            Component.translatable(vmDiagnostic.translationKey()))
+                            diagnosticPort, diagnosticDetail, vmDiagnostic)
                     : ProgramDiagnosticText.describe(program, catalog,
                             new ProgramDiagnostic(diagnostic, nodeId, diagnosticPort));
             var message = code == AbilityProgramManager.ResultCode.INVALID_PROGRAM
                     ? Component.translatable("message.academy.program.editor.invalid_program_detail", slot + 1, detail)
                     : Component.translatable(key, slot + 1, detail);
             if (player != null) {
-                player.sendOverlayMessage(message.copy().withStyle(ChatFormatting.RED));
-                player.sendSystemMessage(message.copy().withStyle(ChatFormatting.RED));
+                showFailure(message);
             }
         }
         var currentCategory = AbilitySystemClient.category;

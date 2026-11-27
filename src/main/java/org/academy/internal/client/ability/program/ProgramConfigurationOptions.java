@@ -114,6 +114,10 @@ public final class ProgramConfigurationOptions {
                         .toList())
                 .orElse(List.of());
         if (!extensionOptions.isEmpty()) return extensionOptions;
+        if (entry.id().getPath().equals("program/core/action/darkmatter_construct")) {
+            if (field.equals("mode")) return stringOptions("screen.academy.darkmatter_shaping.form.", "solid", "liquid");
+            if (field.equals("liquid")) return stringOptions("screen.academy.darkmatter_shaping.form.", "water", "lava");
+        }
         if (field.equals("kind") && ProgramFactorNodes.isBridge(entry.id())) {
             return Arrays.stream(ProgramFactorNodes.BridgeKind.values())
                     .map(kind -> option(kind.wireName(), "screen.academy.program.factor_kind." + kind.wireName()))

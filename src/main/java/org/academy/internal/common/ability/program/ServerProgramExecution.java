@@ -37,16 +37,17 @@ public final class ServerProgramExecution {
             if (vmResult.status() == ProgramVmResult.Status.COMPLETED) {
                 var committed = transaction.commit();
                 if (committed.successful()) transaction.release();
+                var failure = committed.successful() ? null : AbilityProgramManager.settlementFailure(committed);
                 ProgramRunObservations.settled(invocation, committed.successful() ? ProgramRunStatus.Phase.COMPLETED : ProgramRunStatus.Phase.FAILED,
-                        committed.successful() ? vmResult.nodeId() : committed.nodeId(), committed.successful() ? ProgramVmDiagnostic.NONE
-                                : AbilityProgramManager.actionDiagnostic(committed.cause()), null, committed.successful() ? "committed" : "commit_failed",
+                        failure == null ? vmResult.nodeId() : failure.nodeId(), failure == null ? ProgramVmDiagnostic.NONE
+                                : failure.diagnostic(), null, failure == null ? "committed" : failure.detail(),
                         committed.rollbackFailures() > 0, player.level().getGameTime());
                 return new Result(vmResult, Optional.of(committed));
             }
             if (vmResult.status() == ProgramVmResult.Status.FAILED) {
                 var aborted = transaction.abort();
                 ProgramRunObservations.settled(invocation, ProgramRunStatus.Phase.FAILED, vmResult.nodeId(), vmResult.diagnostic(),
-                        vmResult.port(), vmResult.detail(), !aborted.successful(), player.level().getGameTime());
+                        vmResult.port(), vmResult.detail(), aborted.rollbackFailures() > 0, player.level().getGameTime());
                 return new Result(vmResult, aborted.successful()
                         ? Optional.empty() : Optional.of(aborted));
             }
@@ -71,7 +72,7 @@ public final class ServerProgramExecution {
             if (!scheduled) {
                 var aborted = transaction.abort();
                 ProgramRunObservations.settled(invocation, ProgramRunStatus.Phase.FAILED, vmResult.nodeId(), ProgramVmDiagnostic.ACTION_REJECTED,
-                        null, "session_admission_rejected", !aborted.successful(), player.level().getGameTime());
+                        null, "session_admission_rejected", aborted.rollbackFailures() > 0, player.level().getGameTime());
                 return rejected(vmResult);
             }
             return new Result(vmResult, Optional.empty());
@@ -126,17 +127,8 @@ public final class ServerProgramExecution {
                 case EXPIRED -> ProgramRunStatus.Phase.EXPIRED;
                 default -> ProgramRunStatus.Phase.FAILED;
             };
-            ProgramRunObservations.settled(invocation, phase, termination.nodeId(), termination.diagnostic(), termination.port(),
-                    termination.detail() == null ? phase.name().toLowerCase(java.util.Locale.ROOT) : termination.detail(),
-                    !aborted.successful(), player.level().getGameTime());
-            if (termination.kind() != ProgramSessionScheduler.TerminationKind.CANCELLED) {
-                AbilityProgramManager.reportDeferredFailure(player, category, invocation,
-                        termination.nodeId(), termination.kind() == ProgramSessionScheduler.TerminationKind.EXPIRED
-                                ? ProgramVmDiagnostic.EXECUTION_EXPIRED
-                                : aborted.successful() ? termination.diagnostic()
-                                : AbilityProgramManager.actionDiagnostic(aborted.cause()),
-                        termination.port(), termination.detail());
-            }
+            ProgramRunObservations.settled(invocation, phase, termination.nodeId(), termination.diagnostic(),
+                    termination.port(), termination.detail(), aborted.rollbackFailures() > 0, player.level().getGameTime());
             return;
         }
         var committed = transaction.commit();
@@ -146,12 +138,10 @@ public final class ServerProgramExecution {
                     null, "committed", false, player.level().getGameTime());
             return;
         }
-        ProgramRunObservations.settled(invocation, ProgramRunStatus.Phase.FAILED, committed.nodeId(),
-                AbilityProgramManager.actionDiagnostic(committed.cause()), null, "commit_failed", committed.rollbackFailures() > 0,
+        var failure = AbilityProgramManager.settlementFailure(committed);
+        ProgramRunObservations.settled(invocation, ProgramRunStatus.Phase.FAILED, failure.nodeId(),
+                failure.diagnostic(), failure.port(), failure.detail(), committed.rollbackFailures() > 0,
                 player.level().getGameTime());
-        AbilityProgramManager.reportDeferredFailure(player, category, invocation,
-                committed.nodeId(), AbilityProgramManager.actionDiagnostic(committed.cause()),
-                null, null);
         AcademyCraft.LOGGER.warn(
                 "Deferred ability program action failed in category {} at node {}",
                 category,

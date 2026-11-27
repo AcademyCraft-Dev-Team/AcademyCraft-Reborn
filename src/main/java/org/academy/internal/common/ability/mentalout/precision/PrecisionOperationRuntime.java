@@ -106,7 +106,7 @@ public final class PrecisionOperationRuntime {
         var activeActions = new ArrayList<ActiveAction>();
         var transaction = new ProgramActionTransaction();
         var planner = new NativePlanner(
-                player, targetLimit, transaction, activeActions, costMultiplier);
+                player, targetLimit, activeActions, costMultiplier);
         var nativeExecution = PrecisionProgramExecutionBridge.prepareNative(
                 program,
                 PrecisionProgramRuntimeView.server(player),
@@ -148,7 +148,7 @@ public final class PrecisionOperationRuntime {
                             };
                             org.academy.internal.common.ability.program.ProgramRunObservations.settled(invocation, phase,
                                     termination.nodeId(), termination.diagnostic(), termination.port(), termination.detail(),
-                                    !aborted.successful(), player.level().getGameTime());
+                                    aborted.rollbackFailures() > 0, player.level().getGameTime());
                             return;
                         }
                         completeNativeExecution(
@@ -161,7 +161,7 @@ public final class PrecisionOperationRuntime {
                                 transaction,
                                 activeActions,
                                 planner,
-                                PrecisionProgramExecutionBridge.NativeResult.success(),
+                                new ProgramVmResult(ProgramVmResult.Status.COMPLETED, termination.nodeId(), ProgramVmDiagnostic.NONE),
                                 invocation
                         );
                     }
@@ -171,7 +171,7 @@ public final class PrecisionOperationRuntime {
                 org.academy.internal.common.ability.program.ProgramRunObservations.settled(invocation,
                         org.academy.api.common.ability.program.ProgramRunStatus.Phase.FAILED, vmResult.nodeId(),
                         ProgramVmDiagnostic.ACTION_REJECTED, null, "session_admission_rejected",
-                        !aborted.successful(), player.level().getGameTime());
+                        aborted.rollbackFailures() > 0, player.level().getGameTime());
             }
             return scheduled ? ExecutionResult.started() : ExecutionResult.failed(PrecisionGraph.Diagnostic.ACTION_FAILED);
         }
@@ -185,21 +185,21 @@ public final class PrecisionOperationRuntime {
                 transaction,
                 activeActions,
                 planner,
-                PrecisionProgramExecutionBridge.nativeResult(vmResult),
+                vmResult,
                 invocation
         );
     }
 
     private static void observeNativeFailure(ServerPlayer player, ProgramInvocationContext invocation,
-                                             ProgramActionTransaction transaction, int nodeId, String port, String detail, boolean priorRollbackIncomplete) {
+                                             ProgramActionTransaction transaction, ProgramVmResult failure, boolean priorRollbackIncomplete) {
         boolean rollbackIncomplete = priorRollbackIncomplete || transaction.state() == ProgramActionTransaction.State.RELEASED;
         if (!rollbackIncomplete) {
             var aborted = transaction.abort();
-            rollbackIncomplete |= !aborted.successful();
+            rollbackIncomplete = aborted.rollbackFailures() > 0;
         }
         org.academy.internal.common.ability.program.ProgramRunObservations.settled(invocation,
-                org.academy.api.common.ability.program.ProgramRunStatus.Phase.FAILED, nodeId,
-                ProgramVmDiagnostic.ACTION_REJECTED, port, detail, rollbackIncomplete, player.level().getGameTime());
+                ProgramRunStatus.Phase.FAILED, failure.nodeId(), failure.diagnostic(), failure.port(), failure.detail(),
+                rollbackIncomplete, player.level().getGameTime());
     }
 
     private static ExecutionResult completeNativeExecution(
@@ -212,16 +212,17 @@ public final class PrecisionOperationRuntime {
             ProgramActionTransaction transaction,
             ArrayList<ActiveAction> activeActions,
             NativePlanner planner,
-            PrecisionProgramExecutionBridge.NativeResult nativeResult,
+            ProgramVmResult vmResult,
             ProgramInvocationContext invocation
     ) {
-        // A successful branch that reached STOP without staging an action is a no-op.
-        // It must not refresh this slot, close an older control, or replace CP occupation.
-        if (planner.successfulNoOp(nativeResult)) {
+        var nativeResult = PrecisionProgramExecutionBridge.nativeResult(vmResult);
+        // Shared actions settle without refreshing the slot's existing control leases.
+        if (planner.canSettleWithoutControl(nativeResult)) {
             var committed = transaction.commit();
             if (!committed.successful()) {
-                observeNativeFailure(player, invocation, transaction, committed.nodeId(), null, "commit_failed", committed.rollbackFailures() > 0);
-                return ExecutionResult.failed(PrecisionGraph.Diagnostic.ACTION_FAILED);
+                var failure = AbilityProgramManager.settlementFailure(committed);
+                observeNativeFailure(player, invocation, transaction, failure, committed.rollbackFailures() > 0);
+                return ExecutionResult.failed(PrecisionGraph.Diagnostic.ACTION_FAILED).withVmFailure(failure);
             }
             transaction.release();
             org.academy.internal.common.ability.program.ProgramRunObservations.settled(invocation,
@@ -231,9 +232,12 @@ public final class PrecisionOperationRuntime {
         }
         var evaluated = planner.finish(nativeResult);
         if (!evaluated.valid()) {
-            observeNativeFailure(player, invocation, transaction, evaluated.nodeId, null, evaluated.diagnostic.name(), false);
-            return ExecutionResult.failed(
-                    evaluated.diagnostic, evaluated.nodeId, evaluated.port, evaluated.affectedCount);
+            var failure = planner.failure == PrecisionGraph.Diagnostic.OK && vmResult.status() == ProgramVmResult.Status.FAILED
+                    ? vmResult : new ProgramVmResult(ProgramVmResult.Status.FAILED, evaluated.nodeId,
+                    AbilityProgramManager.precisionDiagnostic(evaluated.diagnostic), null, evaluated.diagnostic.name());
+            observeNativeFailure(player, invocation, transaction, failure, false);
+            return ExecutionResult.failed(evaluated.diagnostic, evaluated.nodeId, evaluated.port, evaluated.affectedCount)
+                    .withVmFailure(failure);
         }
         var actionKinds = new HashMap<Integer, PrecisionGraph.NodeKind>();
         for (var action : evaluated.actions) {
@@ -252,22 +256,24 @@ public final class PrecisionOperationRuntime {
                 occupationPlan.permanentCost(),
                 occupationPlan.timedCharges()
         )) {
-            observeNativeFailure(player, invocation, transaction, -1, null, "insufficient_cp", false);
+            observeNativeFailure(player, invocation, transaction, new ProgramVmResult(
+                    ProgramVmResult.Status.FAILED, -1, ProgramVmDiagnostic.INSUFFICIENT_CP), false);
             return ExecutionResult.failed(PrecisionGraph.Diagnostic.INSUFFICIENT_CP);
         }
 
         var applyingNodeId = -1;
         PrecisionGraph.NodeKind applyingKind = null;
+        ProgramActionTransaction.Result settlement = null;
         try {
             // A repeated cast refreshes this slot. Every action has its own completion condition,
             // so clicking the skill is never interpreted as a manual off switch.
             slots[slot] = null;
             if (previous != null) previous.close(player);
-            var committed = transaction.commit();
-            if (!committed.successful()) {
-                applyingNodeId = committed.nodeId();
+            settlement = transaction.commit();
+            if (!settlement.successful()) {
+                applyingNodeId = settlement.nodeId();
                 applyingKind = actionKinds.get(applyingNodeId);
-                throw runtimeFailure(committed.cause());
+                throw runtimeFailure(settlement.cause());
             }
             releaseSubjects(player, removedSubjects);
             if (!system.replacePermanentOccupationAndAddTimedOccupations(
@@ -292,8 +298,12 @@ public final class PrecisionOperationRuntime {
             }
             activeActions.forEach(action -> action.close(player));
             system.replacePermanentOccupation(player.getUUID(), permanentCost(player, slots), skill);
-            observeNativeFailure(player, invocation, transaction, applyingNodeId, null, "native_action_failed", rollbackIncomplete);
             var diagnostic = actionDiagnostic(exception);
+            var failure = settlement != null && !settlement.successful()
+                    ? AbilityProgramManager.settlementFailure(settlement)
+                    : new ProgramVmResult(ProgramVmResult.Status.FAILED, applyingNodeId,
+                    AbilityProgramManager.precisionDiagnostic(diagnostic), null, "native_action_failed");
+            observeNativeFailure(player, invocation, transaction, failure, rollbackIncomplete);
             if (diagnostic == PrecisionGraph.Diagnostic.ACTION_FAILED) {
                 AcademyCraft.LOGGER.error(
                         "Precision Operation action node {} ({}) failed and was rolled back",
@@ -310,7 +320,7 @@ public final class PrecisionOperationRuntime {
                         exception
                 );
             }
-            return ExecutionResult.failed(diagnostic, applyingNodeId, -1, 0);
+            return ExecutionResult.failed(diagnostic, applyingNodeId, -1, 0).withVmFailure(failure);
         }
     }
 
@@ -623,7 +633,6 @@ public final class PrecisionOperationRuntime {
             implements PrecisionProgramExecutionBridge.NativeNodeHandler {
         private final ServerPlayer player;
         private final int targetLimit;
-        private final ProgramActionTransaction transaction;
         private final List<ActiveAction> activeActions;
         private final float costMultiplier;
         private final List<PendingAction> actions = new ArrayList<>();
@@ -635,13 +644,11 @@ public final class PrecisionOperationRuntime {
         private NativePlanner(
                 ServerPlayer player,
                 int targetLimit,
-                ProgramActionTransaction transaction,
                 List<ActiveAction> activeActions,
                 float costMultiplier
         ) {
             this.player = player;
             this.targetLimit = targetLimit;
-            this.transaction = transaction;
             this.activeActions = activeActions;
             this.costMultiplier = costMultiplier;
         }
@@ -923,9 +930,8 @@ public final class PrecisionOperationRuntime {
             return ProgramNodeStep.next("flow");
         }
 
-        private boolean successfulNoOp(PrecisionProgramExecutionBridge.NativeResult result) {
-            return result.valid() && failure == PrecisionGraph.Diagnostic.OK && actions.isEmpty()
-                    && transaction.size() == 0 && !endIntrusion;
+        private boolean canSettleWithoutControl(PrecisionProgramExecutionBridge.NativeResult result) {
+            return result.valid() && failure == PrecisionGraph.Diagnostic.OK && actions.isEmpty() && !endIntrusion;
         }
 
         private Evaluation finish(PrecisionProgramExecutionBridge.NativeResult result) {
@@ -946,12 +952,6 @@ public final class PrecisionOperationRuntime {
                     default -> result.diagnostic();
                 };
                 return Evaluation.error(diagnostic, result.nodeId());
-            }
-            if (actions.isEmpty()) {
-                return Evaluation.error(PrecisionGraph.Diagnostic.EMPTY_PROGRAM);
-            }
-            if (transaction.size() != actions.size()) {
-                return Evaluation.error(PrecisionGraph.Diagnostic.ADAPTER_ERROR);
             }
             return new Evaluation(
                     List.copyOf(actions),
@@ -2132,8 +2132,16 @@ public final class PrecisionOperationRuntime {
             PrecisionGraph.Diagnostic diagnostic,
             int nodeId,
             int port,
-            int affectedCount
+            int affectedCount,
+            @Nullable ProgramVmResult vmFailure
     ) {
+        public ExecutionResult(ExecutionState state, PrecisionGraph.Diagnostic diagnostic, int nodeId, int port, int affectedCount) {
+            this(state, diagnostic, nodeId, port, affectedCount, null);
+        }
+
+        private ExecutionResult withVmFailure(ProgramVmResult failure) {
+            return new ExecutionResult(state, diagnostic, failure.nodeId(), port, affectedCount, failure);
+        }
         private static ExecutionResult failed(PrecisionGraph.Diagnostic diagnostic) {
             return failed(diagnostic, -1, -1, 0);
         }

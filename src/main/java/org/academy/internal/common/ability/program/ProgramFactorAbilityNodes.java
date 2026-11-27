@@ -12,9 +12,11 @@ import net.minecraft.world.entity.LivingEntity;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.darkmatter.DarkmatterBlockBehavior;
 import org.academy.api.common.ability.darkmatter.DarkmatterBlockProfile;
+import org.academy.api.common.ability.darkmatter.DarkmatterLiquid;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.entitycontrol.GroupControlHandle;
 import org.academy.api.common.entitycontrol.WorkSettings;
+import org.academy.api.server.ability.darkmatter.DarkmatterBlocks;
 import org.academy.api.server.ability.darkmatter.DarkmatterEntanglement;
 import org.academy.api.server.ability.mentalout.MentaloutEffects;
 import org.academy.api.common.structure.upgrade.StructureOrientation;
@@ -164,8 +166,9 @@ public final class ProgramFactorAbilityNodes {
                                 : integer(inputs, "power", 1000, 1, Integer.MAX_VALUE);
                         return stage(context, runtime.rechargeBlocks(blocks, redstone, parameter));
                     }),
-            action("darkmatter_construct", "darkmatter", "darkmatter_shaping", UNIT, false,
-                    ignored -> List.of(requiredInput("position", FACTOR), optionalInput("hardness", FLOAT),
+            action("darkmatter_construct", "darkmatter", "darkmatter_shaping", Construction.CODEC, Construction.DEFAULT,
+                    config -> config.mode().equals("liquid") ? List.of(requiredInput("position", VECTOR))
+                            : List.of(requiredInput("position", VECTOR), optionalInput("hardness", FLOAT),
                             optionalInput("explosion_resistance", FLOAT), optionalInput("gravity", BOOLEAN),
                             optionalInput("template", TEXT), optionalInput("range", FLOAT),
                             optionalInput("package_name", TEXT), optionalInput("triggers", FLOAT),
@@ -173,8 +176,13 @@ public final class ProgramFactorAbilityNodes {
                             optionalInput("passage", FACTOR_COLLECTION), optionalInput("passage_deny_list", BOOLEAN),
                             optionalInput("visibility", FACTOR_COLLECTION), optionalInput("visibility_deny_list", BOOLEAN),
                             optionalInput("funding", TEXT)),
-                    (context, ignored, inputs) -> {
+                    (context, config, inputs) -> {
                         var position = (ProgramBlockPosition) BridgeKind.BLOCK.unpack(context, factor(inputs, "position"));
+                        var runtime = frame(context).environment(org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramRuntime.class)
+                                .orElseThrow();
+                        if (config.mode().equals("liquid")) {
+                            return stage(context, runtime.constructLiquid(position, config.liquid()));
+                        }
                         var behavior = new DarkmatterBlockBehavior(
                                 text(inputs, "template").map(Identifier::parse),
                                 integer(inputs, "range", 1, 1, DarkmatterBlockBehavior.MAX_RANGE),
@@ -186,11 +194,13 @@ public final class ProgramFactorAbilityNodes {
                                 accessRule(inputs, "passage", false), accessRule(inputs, "visibility", true),
                                 text(inputs, "funding").map(DarkmatterBlockBehavior.Funding::parse)
                                         .orElse(DarkmatterBlockBehavior.Funding.CASTER));
-                        var profile = new DarkmatterBlockProfile(number(inputs, "hardness", 5),
-                                number(inputs, "explosion_resistance", 30),
+                        var profile = new DarkmatterBlockProfile(number(inputs, "hardness", config.hardness()),
+                                number(inputs, "explosion_resistance", config.explosionResistance()),
                                 inputs.first("gravity").map(value -> Boolean.TRUE.equals(value.value())).orElse(false), behavior);
-                        var runtime = frame(context).environment(org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramRuntime.class)
-                                .orElseThrow();
+                        if (!DarkmatterBlocks.validProfile(profile)) {
+                            throw new ProgramActionFailure(ProgramVmDiagnostic.DARKMATTER_TEMPLATE_INVALID,
+                                    behavior.template().map(Identifier::toString).orElse(""));
+                        }
                         return stage(context, runtime.constructBlock(position, profile));
                     }),
             action("darkmatter_tune", "darkmatter", "darkmatter_shaping", UNIT, false,
@@ -300,11 +310,31 @@ public final class ProgramFactorAbilityNodes {
                 var config = entry.encodeDefault();
                 if (id.getPath().equals("program/core/action/factor_magnetic_push")) {
                     config.addProperty("force_magnetize", false);
+                } else if (id.getPath().equals("program/core/action/darkmatter_construct")) {
+                    config.addProperty("mode", Construction.DEFAULT.mode());
+                    config.addProperty("liquid", Construction.DEFAULT.liquid().getSerializedName());
+                    config.addProperty("hardness", Construction.DEFAULT.hardness());
+                    config.addProperty("explosion_resistance", Construction.DEFAULT.explosionResistance());
                 }
                 return config;
             }
         }
         return new JsonObject();
+    }
+
+    public record Construction(String mode, DarkmatterLiquid liquid, float hardness, float explosionResistance) {
+        private static final Construction DEFAULT = new Construction("solid", DarkmatterLiquid.WATER, DarkmatterBlockProfile.DEFAULT.hardness(),
+                DarkmatterBlockProfile.DEFAULT.explosionResistance());
+        private static final Codec<Construction> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.STRING.validate(value -> value.equals("solid") || value.equals("liquid")
+                                ? DataResult.success(value) : DataResult.error(() -> "Invalid construction mode"))
+                        .optionalFieldOf("mode", DEFAULT.mode()).forGetter(Construction::mode),
+                DarkmatterLiquid.CODEC.optionalFieldOf("liquid", DEFAULT.liquid()).forGetter(Construction::liquid),
+                Codec.floatRange(DarkmatterBlockProfile.MIN_HARDNESS, DarkmatterBlockProfile.MAX_HARDNESS)
+                        .optionalFieldOf("hardness", DEFAULT.hardness()).forGetter(Construction::hardness),
+                Codec.floatRange(DarkmatterBlockProfile.MIN_EXPLOSION_RESISTANCE, DarkmatterBlockProfile.MAX_EXPLOSION_RESISTANCE)
+                        .optionalFieldOf("explosion_resistance", DEFAULT.explosionResistance()).forGetter(Construction::explosionResistance)
+        ).apply(instance, Construction::new));
     }
 
     private static <C> ProgramFactorNodes.Entry<C> action(String path, String category, String skill,
@@ -457,7 +487,7 @@ public final class ProgramFactorAbilityNodes {
     }
 
     private static ProgramFactor factor(ProgramInputView inputs, String port) {
-        return (ProgramFactor) inputs.requireCompatible(port, FACTOR).value();
+        return (ProgramFactor) bindFactor(inputs.requireCompatible(port, FACTOR), FACTOR).value();
     }
 
     private static int integer(ProgramInputView inputs, String port, int fallback, int minimum, int maximum) {

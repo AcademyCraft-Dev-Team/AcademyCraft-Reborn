@@ -48,6 +48,7 @@ final class ProgramCompilationCache {
             org.academy.internal.common.ability.program.ProgramFactorAbilityNodes.Transfer.class,
             org.academy.internal.common.ability.program.ProgramFactorAlgebra.RandomConfiguration.class,
             org.academy.internal.common.ability.program.ProgramFactorAlgebra.HealthConfiguration.class,
+            org.academy.internal.common.ability.program.ProgramFactorAbilityNodes.Construction.class,
             CommonProgramNodeCatalog.ValueTypeConfiguration.class,
             CommonProgramNodeCatalog.CollectionBuilderConfiguration.class,
             CommonProgramNodeCatalog.EntityPositionConfiguration.class,

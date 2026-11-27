@@ -6,6 +6,7 @@ import com.google.gson.JsonPrimitive;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.RecordComponent;
 import java.math.BigInteger;
@@ -71,6 +72,7 @@ public final class ProgramConfigurationPorts {
         var encoded = codec.encodeStart(JsonOps.INSTANCE, configuration).getOrThrow();
         if (!(encoded instanceof JsonObject object)) return configuration;
         JsonObject changed = null;
+        String changedField = null;
         for (var port : ports) {
             var supplied = inputs.first(port.field()).orElse(null);
             if (supplied == null) continue;
@@ -80,12 +82,31 @@ public final class ProgramConfigurationPorts {
             }
             var existing = object.get(port.field());
             if (existing != null && !existing.isJsonPrimitive()) continue;
-            if (changed == null) changed = object.deepCopy();
+            if (changed == null) {
+                changed = object.deepCopy();
+                changedField = port.field();
+            } else {
+                changedField = null;
+            }
             changed.add(port.field(), encodedValue(port.type(), supplied.value(), existing));
         }
-        return changed == null
-                ? configuration
-                : codec.parse(JsonOps.INSTANCE, changed).getOrThrow();
+        if (changed == null) return configuration;
+        var field = changedField;
+        return codec.parse(JsonOps.INSTANCE, changed)
+                .getOrThrow(message -> new InvalidOverrideException(field, message));
+    }
+
+    public static final class InvalidOverrideException extends IllegalArgumentException {
+        private final @Nullable String field;
+
+        private InvalidOverrideException(@Nullable String field, String message) {
+            super(message);
+            this.field = field;
+        }
+
+        public @Nullable String field() {
+            return field;
+        }
     }
 
     private static ProgramValueType valueType(Object configuration, RecordComponent component) {

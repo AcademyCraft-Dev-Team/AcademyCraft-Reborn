@@ -28,6 +28,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
     private final Map<DarkmatterShape, ButtonWidget> shapeButtons = new LinkedHashMap<>();
     private final List<Widget> phaseWidgets = new ArrayList<>();
     private final List<Widget> blockWidgets = new ArrayList<>();
+    private final List<ButtonWidget> materialButtons = new ArrayList<>();
     private final Map<FrameLayoutWidget, DarkmatterModifierType> modifierRows =
             new LinkedHashMap<>();
     private final Map<FrameLayoutWidget, FillWidget> modifierRowFills =
@@ -55,6 +56,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
     private float blockResistance = DarkmatterBlockProfile.DEFAULT.explosionResistance();
     private boolean blockGravity = DarkmatterBlockProfile.DEFAULT.gravity();
     private DarkmatterBlockBehavior blockBehavior = DarkmatterBlockBehavior.NONE;
+    private DarkmatterLiquid blockLiquid;
     private boolean requestPending;
 
     public DarkmatterShapingScreen() {
@@ -67,6 +69,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
         shapeButtons.clear();
         phaseWidgets.clear();
         blockWidgets.clear();
+        materialButtons.clear();
         modifierRows.clear();
         modifierRowFills.clear();
         var panel = new FrameLayoutWidget();
@@ -292,7 +295,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
     }
 
     private boolean validBlockNumbers() {
-        return selectedShape != DarkmatterShape.BLOCK ||
+        return selectedShape != DarkmatterShape.BLOCK || blockLiquid != null ||
                 parseBlockNumber(hardnessInput.getText(), DarkmatterBlockProfile.MIN_HARDNESS,
                         DarkmatterBlockProfile.MAX_HARDNESS) != null &&
                 parseBlockNumber(resistanceInput.getText(), DarkmatterBlockProfile.MIN_EXPLOSION_RESISTANCE,
@@ -305,10 +308,13 @@ public final class DarkmatterShapingScreen extends UiScreen {
         section.setLayoutParams(new FrameLayoutWidget.LayoutParams()
                 .gravity(Gravity.TOP_LEFT).margin(256, 31, 0, 0));
         panel.addChild("modifier_header", section);
+        addBlockMaterial(panel, null, "solid", 256);
+        addBlockMaterial(panel, DarkmatterLiquid.WATER, "water", 295);
+        addBlockMaterial(panel, DarkmatterLiquid.LAVA, "lava", 334);
         var behaviorButton = textButton(Component.translatable(
                 "screen.academy.darkmatter_shaping.block_behavior.edit").getString(), 114, 18);
         behaviorButton.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(114, 18).gravity(Gravity.TOP_LEFT).margin(256, 43, 0, 0));
+                .size(114, 18).gravity(Gravity.TOP_LEFT).margin(256, 65, 0, 0));
         behaviorButton.setTooltipText(Component.translatable(
                 "screen.academy.darkmatter_shaping.block_behavior.open_hint").getString());
         behaviorButton.setOnClickListener(_ -> Minecraft.getInstance().gui.setScreen(
@@ -318,8 +324,8 @@ public final class DarkmatterShapingScreen extends UiScreen {
                 })));
         panel.addChild("block_behavior", behaviorButton);
         blockWidgets.add(behaviorButton);
-        blockTemplateLabel = blockSummary(panel, "template", 66);
-        blockEffectLabel = blockSummary(panel, "effect", 87);
+        blockTemplateLabel = blockSummary(panel, "template", 88);
+        blockEffectLabel = blockSummary(panel, "effect", 109);
         modifierScroll = new ScrollPanelWidget();
         modifierScroll.setScrollSpeed(18.0f);
         modifierScroll.setLayoutParams(new FrameLayoutWidget.LayoutParams()
@@ -340,6 +346,18 @@ public final class DarkmatterShapingScreen extends UiScreen {
         panel.addChild("modifier_scrollbar", modifierBar);
         phaseWidgets.add(modifierScroll);
         phaseWidgets.add(modifierBar);
+    }
+
+    private void addBlockMaterial(FrameLayoutWidget panel, DarkmatterLiquid liquid, String key, int x) {
+        var button = textButton(Component.translatable("screen.academy.darkmatter_shaping.form." + key).getString(), 36, 18);
+        button.setLayoutParams(new FrameLayoutWidget.LayoutParams()
+                .size(36, 18).gravity(Gravity.TOP_LEFT).margin(x, 43, 0, 0));
+        button.setOnClickListener(_ -> {
+            blockLiquid = liquid;
+            refreshSummary();
+        });
+        panel.addChild("block_form_" + key, button);
+        materialButtons.add(button);
     }
 
     private TextWidget blockSummary(FrameLayoutWidget panel, String key, int y) {
@@ -615,13 +633,22 @@ public final class DarkmatterShapingScreen extends UiScreen {
     private void refreshSummary() {
         var validation = clientValidation(modifiers);
         var blockMode = selectedShape == DarkmatterShape.BLOCK;
+        var liquidMode = blockMode && blockLiquid != null;
         phaseHeader.setText(Component.translatable("screen.academy.darkmatter_shaping."
-                + (blockMode ? "block.physical" : "phase")).getString());
+                + (liquidMode ? "form.liquid" : blockMode ? "block.physical" : "phase")).getString());
         setGroupVisible(phaseWidgets, !blockMode);
-        setGroupVisible(blockWidgets, blockMode);
-        parametersLabel.setVisibility(blockMode ? Widget.Visibility.GONE : Widget.Visibility.VISIBLE);
+        setGroupVisible(blockWidgets, blockMode && !liquidMode);
+        for (int i = 0; i < materialButtons.size(); i++) {
+            var button = materialButtons.get(i);
+            button.setVisibility(blockMode ? Widget.Visibility.VISIBLE : Widget.Visibility.GONE);
+            button.setEnabled(blockMode && !requestPending);
+            button.setSelected(i == (blockLiquid == null ? 0 : blockLiquid == DarkmatterLiquid.WATER ? 1 : 2));
+        }
+        parametersLabel.setVisibility(blockMode && !liquidMode ? Widget.Visibility.GONE : Widget.Visibility.VISIBLE);
         costLabel.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(128, 10).gravity(Gravity.TOP_LEFT).margin(108, blockMode ? 125 : 114, 0, 0));
+                .size(128, 10).gravity(Gravity.TOP_LEFT).margin(108, liquidMode ? 72 : blockMode ? 125 : 114, 0, 0));
+        parametersLabel.setLayoutParams(new FrameLayoutWidget.LayoutParams()
+                .size(128, liquidMode ? 12 : 48).gravity(Gravity.TOP_LEFT).margin(108, liquidMode ? 88 : 130, 0, 0));
         selectionLabel.setText(Component.translatable(selectedShape.translationKey()).getString());
         alphaLabel.setText(Component.translatable(
                 "screen.academy.darkmatter_shaping.alpha", alphaPercent).getString());
@@ -632,7 +659,8 @@ public final class DarkmatterShapingScreen extends UiScreen {
                 validation.usedPoints(), validation.budget()).getString());
         var milestone = AbilitySystemClient.getSkillProficiencyMilestone(
                 Skills.DARKMATTER_SHAPING.get());
-        var rawCost = selectedShape.baseMatterCost() + validation.usedPoints() * 0.5f;
+        var rawCost = liquidMode ? blockLiquid.baseMatterCost()
+                : selectedShape.baseMatterCost() + validation.usedPoints() * 0.5f;
         var cost = rawCost * (milestone >= 1 ? 0.9f : 1.0f);
         costLabel.setText(Component.translatable(
                 "screen.academy.darkmatter_shaping.cost", cost).getString());
@@ -644,7 +672,8 @@ public final class DarkmatterShapingScreen extends UiScreen {
         updateBlockSummary(blockTemplateLabel, Component.translatable(key + "template_summary", template));
         updateBlockSummary(blockEffectLabel, Component.translatable(key + "effect_summary",
                 Component.translatable(key + "effect." + blockBehavior.effect().id())));
-        parametersLabel.setText(parameterText(previewProfile()));
+        parametersLabel.setText(liquidMode ? Component.translatable(
+                "screen.academy.darkmatter_shaping.form.requires_bucket").getString() : parameterText(previewProfile()));
         var canCreate = !requestPending && validation.valid() && validBlockNumbers();
         if (createButton != null) {
             createButton.setEnabled(canCreate);
@@ -745,7 +774,11 @@ public final class DarkmatterShapingScreen extends UiScreen {
             createButton.setEnabled(false);
             createButton.setAlpha(0.34f);
         }
-        DarkmatterShaping.Client.shape(selectedShape, alphaPercent, modifiers, blockProfile());
+        if (selectedShape == DarkmatterShape.BLOCK && blockLiquid != null) {
+            DarkmatterShaping.Client.fillBucket(blockLiquid);
+        } else {
+            DarkmatterShaping.Client.shape(selectedShape, alphaPercent, modifiers, blockProfile());
+        }
     }
 
     private int firstLockedRequirement() {
