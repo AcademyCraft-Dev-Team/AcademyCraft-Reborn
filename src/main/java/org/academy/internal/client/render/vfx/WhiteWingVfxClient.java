@@ -29,7 +29,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 /** Articulated paired angel wings. VFXGraph owns feather materials, translucency and bloom. */
 public final class WhiteWingVfxClient {
@@ -61,7 +60,6 @@ public final class WhiteWingVfxClient {
         Vec3 impactPoint = Vec3.ZERO;
         Vec3 actionOrigin = Vec3.ZERO;
         Vec3 actorPosition = Vec3.ZERO;
-        UUID allyUuid;
         int points = 16, primaries = 10, secondaries = 8, coverts = 6;
         Visual(WhiteWingStatePacket.State state) { this.state = state; actionOrigin = state.start(); }
         void stop() { for (var effect : effects) if (effect != null) effect.stop(); }
@@ -75,7 +73,11 @@ public final class WhiteWingVfxClient {
                 ? visual : null;
     }
     public static boolean hasState(int entityId) { return current(entityId) != null; }
-    public static int phase(int entityId) { var v = current(entityId); return v == null || !v.state.active() ? -1 : v.state.action(); }
+    public static int phase(int entityId) {
+        var visual = current(entityId);
+        if (visual == null) return -1;
+        return visual.state.action() < 0 && !visual.state.guardedIds().isEmpty() ? 2 : visual.state.action();
+    }
     public static long epoch(int entityId) { var v = current(entityId); return v == null ? -1 : v.state.epoch(); }
 
     public static void receive(WhiteWingStatePacket.State state) {
@@ -95,8 +97,6 @@ public final class WhiteWingVfxClient {
         if (created) { visual = new Visual(state); VISUALS.put(state.entityId(), visual); }
         var previous = visual.state;
         if (previous.epoch() != state.epoch()) { visual.strokes.clear(); visual.trail.clear(); }
-        if (previous.epoch() != state.epoch() || previous.action() != state.action() || previous.allyId() != state.allyId())
-            visual.allyUuid = null;
         visual.state = state;
         if (state.action() != previous.action()) visual.actionOrigin = state.start();
         if (state.impact() > 0) {
@@ -142,12 +142,15 @@ public final class WhiteWingVfxClient {
                 visual.stop(); VISUALS.remove(entry.getKey()); continue;
             }
             visual.deploy = visual.deployEnvelope.update(visual.state.active() ? 1 : 0, time, .65f);
-            visual.guard = visual.guardEnvelope.update(visual.state.active() && visual.state.action() == 2 ? 1 : 0, time, .25f);
+            visual.guard = visual.guardEnvelope.update(visual.state.guardedIds().isEmpty() ? 0 : 1, time, .25f);
             visual.speed = (float) Math.min(1, actor.getDeltaMovement().length() / 1.8);
             visual.dash = visual.dashEnvelope.update(visual.state.active() && visual.state.action() == 1 ? 1 : visual.speed, time, .16f);
             visual.strokes.removeIf(stroke -> time - stroke.at > .22f);
             visual.trail.removeIf(stroke -> time - stroke.at > .55f);
-            if (!visual.state.active() && visual.deploy <= .001f) { visual.stop(); VISUALS.remove(entry.getKey()); continue; }
+            if (!visual.state.active() && visual.state.guardedIds().isEmpty()
+                    && visual.deploy <= .001f && visual.guard <= .001f) {
+                visual.stop(); VISUALS.remove(entry.getKey()); continue;
+            }
             double distance = Math.sqrt(actor.distanceToSqr(camera.x, camera.y, camera.z));
             visual.points = distance > 64 ? 6 : distance > 32 ? 10 : 16;
             visual.primaries = distance > 64 ? 6 : distance > 32 ? 8 : 10;
@@ -186,16 +189,18 @@ public final class WhiteWingVfxClient {
                 }
                 if (effect == null || effect.isStopped()) effect = visual.effects[i] = create(visual, i);
                 effect.setFrameVisible(visible);
-                effect.setCullingSphere(actor.position().add(0, 1, 0).toVector3f(), i == 1 ? 35 : i == 2 ? 28 : 14);
+                effect.setCullingSphere(actor.position().add(0, 1, 0).toVector3f(),
+                        i == 1 ? 35 : i == 2 ? 28 : i == 3 ? 128 : 14);
                 var graph = effect.effect();
                 graph.setLiveParam("lod_points", Value.of(visual.points));
                 graph.setLiveParam("deploy", Value.of(visual.deploy));
-                graph.setLiveParam("phase", Value.of((float) visual.state.action()));
+                graph.setLiveParam("phase", Value.of((float) (i == 3 ? 2 : visual.state.action())));
                 graph.setLiveParam("speed", Value.of(visual.speed));
                 graph.setLiveParam("guard_strength", Value.of(visual.guard));
                 graph.setLiveParam("impact_strength", Value.of(visual.impact * Math.max(0, 1 - (time - visual.impactAt) / .5f)));
                 graph.setLiveParam("opacity", Value.of(i == 1 ? Math.max(0, 1 - (time - visual.slashAt) / .22f)
-                        : i == 2 ? Math.max(0, 1 - (time - visual.dashAt) / .55f) : visual.deploy));
+                        : i == 2 ? Math.max(0, 1 - (time - visual.dashAt) / .55f)
+                        : i == 3 ? visual.guard : visual.deploy));
                 float transition = Math.clamp((time - visual.transitionAt) / .8f, 0, 1);
                 graph.setLiveParam("color", i == 4 ? Value.color(.08f + .92f * transition, .07f + .93f * transition,
                         .1f + .9f * transition, 1 - transition) : Value.color(1, 1, 1, 1));
@@ -265,22 +270,16 @@ public final class WhiteWingVfxClient {
     }
 
     private static List<ArcPath> shelter(Visual visual) {
-        var ally = selectedAlly(visual);
-        var destination = ally == null ? new Vector3f(0, .1f, -.45f)
-                : visual.inverse.transformPosition(ally.getBoundingBox().getCenter().toVector3f());
         var feathers = FeatheredWingGeometry.paths(new FeatheredWingGeometry.Pose(1, 0, 1, 0),
                 5, 3, 2, Math.min(12, visual.points));
-        return transform(feathers, new Matrix4f().translation(destination).scale(.55f), .55f);
-    }
-
-    private static LivingEntity selectedAlly(Visual visual) {
-        if (level == null || visual.state.allyId() < 0) return null;
-        var caster = level.getEntity(visual.state.entityId());
-        var target = level.getEntity(visual.state.allyId());
-        if (!(target instanceof LivingEntity ally) || caster == null || !caster.getUUID().equals(visual.state.uuid())
-                || !ally.isAlive() || ally.isRemoved() || ally.level() != level || caster.distanceToSqr(ally) > 12 * 12) return null;
-        if (visual.allyUuid == null) visual.allyUuid = ally.getUUID();
-        return visual.allyUuid.equals(ally.getUUID()) ? ally : null;
+        var paths = new ArrayList<ArcPath>();
+        for (var entityId : visual.state.guardedIds()) {
+            if (!(level.getEntity(entityId) instanceof LivingEntity target) || !target.isAlive()) continue;
+            var destination = visual.inverse.transformPosition(target.getBoundingBox().getCenter().toVector3f());
+            paths.addAll(transform(feathers, new Matrix4f().translation(destination).scale(.55f), .55f));
+            if (paths.size() >= 256) break;
+        }
+        return paths;
     }
 
     private static List<ArcPath> transform(List<ArcPath> source, Matrix4f transform, float widthScale) {

@@ -169,6 +169,7 @@ public abstract class MixinLivingEntity {
         if (entity.level().isClientSide() && VectorHealthLedger.isArmed(entity)) {
             return VitalSuppressionService.clampHealthWrite(entity, VectorHealthLedger.guardWrite(entity, health));
         }
+        if (VectorHealthLedger.hasGuard(entity)) health = VectorHealthLedger.boundGuardSubmission(entity, health);
         health = SurvivalDefense.clampHealthWrite(entity, health);
         return VitalSuppressionService.clampHealthWrite(entity, EntityControlApi.clampHealthWrite(entity, health));
     }

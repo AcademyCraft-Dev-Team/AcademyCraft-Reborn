@@ -2,8 +2,10 @@ package org.academy.internal.common.ability.accelerator.reflection;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.authority.CallerAuthority;
+import org.academy.internal.server.entity.EntityDeathRuntime;
 import org.academy.mixin.common.LivingHealthDataAccessor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,6 +15,7 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.function.DoublePredicate;
 
 /** Per-instance health state for Vector Reflection and fully protected Vector Deviation. */
 public final class VectorHealthLedger {
@@ -26,7 +29,26 @@ public final class VectorHealthLedger {
     }
 
     public static void arm(LivingEntity entity) {
-        if (entity != null && !isArmed(entity)) ensure(entity, entity.getHealth());
+        if (entity == null) return;
+        var entry = find(entity);
+        if (entry == null) entry = ensure(entity, rawHealth(entity));
+        entry.reflection = true;
+    }
+
+    public static void acquireGuard(LivingEntity entity) {
+        ensure(entity, rawHealth(entity)).guards++;
+    }
+
+    public static void releaseGuard(LivingEntity entity) {
+        synchronized (ENTRIES) {
+            var entry = ENTRIES.get(entity);
+            if (entry != null && entry.guards > 0 && --entry.guards == 0 && !entry.reflection) ENTRIES.remove(entity);
+        }
+    }
+
+    public static boolean hasGuard(LivingEntity entity) {
+        var entry = find(entity);
+        return entry != null && entry.guards > 0;
     }
 
     public static boolean isArmed(LivingEntity entity) {
@@ -41,7 +63,10 @@ public final class VectorHealthLedger {
 
     public static void disarm(LivingEntity entity) {
         synchronized (ENTRIES) {
-            ENTRIES.remove(entity);
+            var entry = ENTRIES.get(entity);
+            if (entry == null) return;
+            entry.reflection = false;
+            if (entry.guards == 0) ENTRIES.remove(entity);
         }
     }
 
@@ -68,8 +93,31 @@ public final class VectorHealthLedger {
                 && VectorReflection.Server.usesFullInstanceProtection(player)) {
             return guardRead(entity, observedHealth);
         }
+        if (hasGuard(entity) && !EntityExecutionService.isTerminal(entity) && !EntityDeathRuntime.isLethal(entity)) {
+            return guardHealth(entity, observedHealth);
+        }
         return entity.level().isClientSide() && isArmed(entity)
                 ? guardRead(entity, observedHealth) : observedHealth;
+    }
+
+    /** Keeps the last committed value for guard-only entities, including values below one HP. */
+    public static float guardHealth(LivingEntity entity, float observed) {
+        var entry = find(entity);
+        return entry == null || entry.guards == 0 ? observed : ProtectedHealthCache.health(entry.packed);
+    }
+
+    public static float boundGuardSubmission(LivingEntity entity, float requested) {
+        var maximum = entity.getMaxHealth();
+        return Float.isFinite(requested) && Float.isFinite(maximum) && requested <= maximum
+                ? Math.max(0.0f, requested) : guardHealth(entity, rawHealth(entity));
+    }
+
+    /** The accepted health submission is the only source of new guard ledger values. */
+    public static boolean commitGuardSubmission(LivingEntity entity, float health, DoublePredicate writer) {
+        var entry = find(entity);
+        if (entry == null || entry.guards == 0 || !writer.test(health)) return false;
+        entry.packed = ProtectedHealthCache.reconcile(0L, false, health, entity.getMaxHealth());
+        return true;
     }
 
     public static float guardWrite(LivingEntity entity, float requestedHealth) {
@@ -89,7 +137,7 @@ public final class VectorHealthLedger {
 
     public static void recordWrite(LivingEntity entity, float writtenHealth) {
         var entry = find(entity);
-        if (entry == null || AUTHORIZED_WRITES.get().contains(entity)) return;
+        if (entry == null || !entry.reflection || AUTHORIZED_WRITES.get().contains(entity)) return;
         synchronized (entry) {
             entry.packed = ProtectedHealthCache.reconcile(
                     entry.packed, true, writtenHealth, entity.getMaxHealth());
@@ -132,7 +180,8 @@ public final class VectorHealthLedger {
         var actual = rawHealth(entity);
         float protectedHealth;
         synchronized (entry) {
-            protectedHealth = Math.max(1.0f, ProtectedHealthCache.health(entry.packed));
+            protectedHealth = entry.reflection ? Math.max(1.0f, ProtectedHealthCache.health(entry.packed))
+                    : ProtectedHealthCache.health(entry.packed);
         }
         if (!Float.isFinite(actual) || actual < protectedHealth) {
             entity.getEntityData().set(LivingHealthDataAccessor.academy$healthAccessor(), protectedHealth);
@@ -185,7 +234,9 @@ public final class VectorHealthLedger {
     }
 
     private static final class Entry {
-        private long packed;
+        private volatile long packed;
+        private volatile boolean reflection;
+        private volatile int guards;
 
         private Entry(long packed) {
             this.packed = packed;

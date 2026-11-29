@@ -70,9 +70,18 @@ public abstract class MixinHealthDataItem implements HealthDataOwner, ShieldData
             original.call(item, requested);
             return;
         }
-        if (academy$healthOwner instanceof ServerPlayer player
-                && VectorReflection.Server.usesFullInstanceProtection(player)) {
+        if (academy$healthOwner instanceof ServerPlayer player && VectorReflection.Server.usesFullInstanceProtection(player)) {
             VectorHealthLedger.arm(player);
+        } else if (!academy$healthOwner.level().isClientSide() && VectorHealthLedger.hasGuard(academy$healthOwner)) {
+            var subject = academy$healthOwner;
+            var guarded = VectorHealthLedger.boundGuardSubmission(subject, value);
+            HealthLossGuards.commit(subject, VectorHealthLedger.guardHealth(subject, current), guarded,
+                    protectedValue -> VitalSuppressionService.commitHealthWrite(subject, (float) protectedValue,
+                            bounded -> VectorHealthLedger.commitGuardSubmission(subject, (float) bounded, settled -> {
+                                original.call(item, Float.valueOf((float) settled));
+                                return item.getValue() instanceof Float actual && Float.compare(actual, (float) settled) == 0;
+                            })));
+            return;
         }
         var guarded = VectorHealthLedger.guardWrite(academy$healthOwner, value);
         HealthLossGuards.commit(academy$healthOwner, current, guarded, protectedValue -> VitalSuppressionService.commitHealthWrite(

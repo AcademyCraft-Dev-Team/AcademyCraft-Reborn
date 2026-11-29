@@ -20,6 +20,7 @@ import org.academy.api.common.ability.WhiteWingAction;
 import org.academy.api.common.ability.program.ForwardingProgramTargetResolver;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramDirection;
+import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.ability.program.ProgramStructureAnchor;
 import org.academy.api.common.ability.program.ProgramStructureControl;
 import org.academy.api.common.ability.program.ProgramStructureOperationResult;
@@ -143,34 +144,48 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
 
     @Override
     public ProgramActionTransaction.ProgramAction wingSweep() {
-        return whiteWingAction(WhiteWingAction.SWEEP, null);
+        return whiteWingAction(WhiteWingAction.SWEEP);
     }
 
     @Override
     public ProgramActionTransaction.ProgramAction wingDash() {
-        return whiteWingAction(WhiteWingAction.DASH, null);
+        return whiteWingAction(WhiteWingAction.DASH);
     }
 
     @Override
-    public ProgramActionTransaction.ProgramAction guardEntity(Object entityReference) {
-        return whiteWingAction(WhiteWingAction.GUARD, entityReference);
-    }
-
-    private ProgramActionTransaction.ProgramAction whiteWingAction(WhiteWingAction action, @Nullable Object entityReference) {
+    public ProgramActionTransaction.ProgramAction guardEntities(ProgramFactor.Collection targets) {
         return new ProgramActionTransaction.ProgramAction() {
-            private @Nullable LivingEntity ally;
+            private List<LivingEntity> subjects = List.of();
 
             @Override
             public void validate() {
-                requireCasterReady(Skills.WHITE_WING.get());
-                if (action == WhiteWingAction.GUARD) {
-                    if (!(entityReference instanceof LivingEntity living)) {
-                        throw new IllegalArgumentException("White-wing guard requires a living ally");
-                    }
-                    ally = living;
+                requireCasterLearned(Skills.WHITE_WING.get());
+                subjects = targets.values().stream()
+                        .filter(ProgramFactor.Entity.class::isInstance).map(ProgramFactor.Entity.class::cast)
+                        .map(reference -> player.level().getEntity(reference.id()))
+                        .filter(LivingEntity.class::isInstance).map(LivingEntity.class::cast).toList();
+                var result = WhiteWingActionsRuntime.checkGuard(player, subjects, costMultiplier);
+                if (result != AbilityCastResult.ACCEPTED) {
+                    throw new IllegalStateException("White-wing guard rejected: " + result);
                 }
+            }
+
+            @Override
+            public ProgramActionTransaction.Undo apply() {
+                var handle = WhiteWingActionsRuntime.tryGuard(player, subjects, costMultiplier);
+                if (handle == null) throw new IllegalStateException("White-wing guard was rejected");
+                return handle::stop;
+            }
+        };
+    }
+
+    private ProgramActionTransaction.ProgramAction whiteWingAction(WhiteWingAction action) {
+        return new ProgramActionTransaction.ProgramAction() {
+            @Override
+            public void validate() {
+                requireCasterReady(Skills.WHITE_WING.get());
                 var result = WhiteWingActionsRuntime.check(
-                        WhiteWingActionsRuntime.context(player), action, ally, costMultiplier);
+                        WhiteWingActionsRuntime.context(player), action, null, costMultiplier);
                 if (result != AbilityCastResult.ACCEPTED) {
                     throw new IllegalStateException("White-wing action rejected: " + result);
                 }
@@ -178,7 +193,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
 
             @Override
             public ProgramActionTransaction.Undo apply() {
-                var handle = WhiteWingActionsRuntime.tryAction(player, action, ally, costMultiplier);
+                var handle = WhiteWingActionsRuntime.tryAction(player, action, null, costMultiplier);
                 if (handle == null) throw new IllegalStateException("White-wing action was rejected");
                 return handle::stop;
             }

@@ -46,7 +46,7 @@ public interface AcceleratorProgramRuntime extends ProgramTargetResolver,
         throw new UnsupportedOperationException("White-wing dash is unavailable in this runtime");
     }
 
-    default ProgramActionTransaction.ProgramAction guardEntity(Object entity) {
+    default ProgramActionTransaction.ProgramAction guardEntities(org.academy.api.common.ability.program.ProgramFactor.Collection targets) {
         throw new UnsupportedOperationException("White-wing guard is unavailable in this runtime");
     }
 

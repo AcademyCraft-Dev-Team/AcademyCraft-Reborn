@@ -57,7 +57,7 @@
       "configuration_ports": [],
       "inputs": [
         {"name": "flow", "type": "academy:program_type/flow", "required": true, "max_connections": 1},
-        {"name": "entity", "type": "academy:program_type/entity_reference", "required": true, "max_connections": 1}
+        {"name": "entities", "type": "academy:program_type/factor_collection", "required": true, "max_connections": 1}
       ],
       "outputs": [
         {"name": "flow", "type": "academy:program_type/flow", "required": false, "max_connections": 2147483647}

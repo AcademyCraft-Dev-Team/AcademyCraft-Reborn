@@ -24,12 +24,12 @@ class AcceleratorProgramExecutionBridgeTest {
                 node(1, AcceleratorProgramNodeIds.WING_SWEEP, new JsonObject()),
                 node(2, AcceleratorProgramNodeIds.WING_DASH, new JsonObject()),
                 node(3, AcceleratorProgramNodeIds.GUARD_ENTITY, new JsonObject()),
-                node(4, AcceleratorProgramNodeIds.CASTER, new JsonObject())
+                node(4, Identifier.parse("academy:program/core/collection/factor_empty"), new JsonObject())
         ), List.of(
                 edge(0, "flow", 1, "flow"),
                 edge(1, "flow", 2, "flow"),
                 edge(2, "flow", 3, "flow"),
-                edge(4, "entity", 3, "entity")
+                edge(4, "value", 3, "entities")
         ));
         var compiled = AbilityProgramDefinitions.require(category).compile(
                 graph, Set.of(AcceleratorProgramCapabilities.WHITE_WING));
@@ -41,7 +41,7 @@ class AcceleratorProgramExecutionBridgeTest {
         assertEquals(3, transaction.size());
         assertTrue(runtime.applied.isEmpty());
         assertTrue(transaction.commit().successful());
-        assertEquals(List.of("wing_sweep", "wing_dash", "guard:caster"), runtime.applied);
+        assertEquals(List.of("wing_sweep", "wing_dash", "guard:[]"), runtime.applied);
         assertTrue(transaction.rollback().successful());
         assertTrue(runtime.applied.isEmpty());
     }
@@ -534,8 +534,8 @@ class AcceleratorProgramExecutionBridgeTest {
         }
 
         @Override
-        public ProgramActionTransaction.ProgramAction guardEntity(Object entity) {
-            return action("guard:" + entity);
+        public ProgramActionTransaction.ProgramAction guardEntities(ProgramFactor.Collection targets) {
+            return action("guard:" + targets.values());
         }
 
         @Override

@@ -152,10 +152,10 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
         );
     }
 
-    private static ProgramNodeType<EmptyConfiguration> whiteWingActionType(boolean requiresEntity) {
+    private static ProgramNodeType<EmptyConfiguration> whiteWingActionType(boolean requiresTargets) {
         var inputs = new java.util.ArrayList<ProgramPortDefinition>();
         inputs.add(ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW));
-        if (requiresEntity) inputs.add(ProgramPortDefinition.requiredInput("entity", ProgramValueTypes.ENTITY_REFERENCE));
+        if (requiresTargets) inputs.add(ProgramPortDefinition.requiredInput("entities", ProgramValueTypes.FACTOR_COLLECTION));
         return unitType(new ProgramNodeSchema(inputs,
                         List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW))),
                 ProgramNodeRole.ACTION, ProgramNodePurity.ACTION,

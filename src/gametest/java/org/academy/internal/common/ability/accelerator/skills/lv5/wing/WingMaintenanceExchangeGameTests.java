@@ -137,30 +137,31 @@ public final class WingMaintenanceExchangeGameTests {
             cleanup.add(() -> scoreboard.removePlayerTeam(team));
             scoreboard.addPlayerToTeam(player.getScoreboardName(), team);
             scoreboard.addPlayerToTeam(ally.getScoreboardName(), team);
-            ally.setPos(player.position().add(10, 0, 0));
+            ally.setPos(player.position().add(23, 0, 0));
             before = system.getPlayerAvailableCP(player.getUUID());
-            helper.assertTrue(WhiteWingActionsRuntime.check(forged, WhiteWingAction.GUARD, ally, 1)
-                    == AbilityCastResult.INVALID_TARGET, "Forged milestone expanded the real eight-block guard range");
-            helper.assertTrue(WhiteWingActionsRuntime.tryAction(forged, WhiteWingAction.GUARD, ally, target -> false, 1) == null,
-                    "Forged milestone admitted an ally ten blocks away");
-            closeTo(helper, system.getPlayerAvailableCP(player.getUUID()), before, "Rejected forged range charged real CP");
-            ally.setPos(player.position().add(7, 0, 0));
-            var guard = WhiteWingActionsRuntime.tryAction(forged, WhiteWingAction.GUARD, ally, target -> false, 1);
-            helper.assertTrue(guard != null, "Real seven-block ally was rejected");
+            var guard = WhiteWingActionsRuntime.tryAction(forged, WhiteWingAction.GUARD, null, target -> false, 1);
+            helper.assertTrue(guard != null, "Canonical area guard was rejected");
             closeTo(helper, system.getPlayerAvailableCP(player.getUUID()), before - actionCost(fixture, WhiteWingAction.GUARD),
                     "Forged guard account replaced the authoritative player's account");
             WhiteWingActionsRuntime.tick(player);
             helper.assertTrue(HealthLossGuards.hasProtection(player) && HealthLossGuards.hasProtection(ally),
-                    "Real guard did not protect its two selected subjects");
-            ally.setPos(player.position().add(10, 0, 0));
-            helper.assertTrue(!HealthLossGuards.hasProtection(ally), "Forged milestone kept an out-of-range ally protected");
-            ally.setPos(player.position().add(7, 0, 0));
+                    "Area guard did not protect the caster and the nearby ally");
+            ally.setPos(player.position().add(25, 0, 0));
+            helper.assertTrue(!HealthLossGuards.hasProtection(ally), "Area guard covered an ally beyond 24 blocks");
+            ally.setPos(player.position().add(23, 0, 0));
             float health = ally.getHealth();
             before = system.getPlayerAvailableCP(player.getUUID());
             ally.setHealth(health - 1);
             closeTo(helper, ally.getHealth(), health, "Guard did not absorb the actual health submission");
-            closeTo(helper, system.getPlayerAvailableCP(player.getUUID()), before - 6,
-                    "Forged milestone changed the real six-CP-per-health guard cost");
+            var reflection = Skills.VECTOR_REFLECTION.get();
+            var intensity = system.getPlayerCalculationIntensity(player.getUUID());
+            var milestone = org.academy.internal.common.ability.accelerator.reflection.VectorDefenseProficiency
+                    .effectiveMilestone(player, reflection);
+            var expected = org.academy.internal.common.ability.accelerator.reflection.VectorDefenseProficiency
+                    .calculate(1, before, system.getPlayerMaxCP(player.getUUID()), intensity, milestone, 10, false);
+            closeTo(helper, system.getPlayerAvailableCP(player.getUUID()), before
+                            - expected.baseCpCost() * intensity * SkillTuning.costMultiplier(player, reflection),
+                    "Area guard used the forged White Wing milestone instead of Vector Reflection's costs");
             helper.assertTrue(dummy.calls == 0, "Untrusted context's resource account was queried or mutated");
             helper.assertTrue(skill.getEffectiveProficiencyMilestone(player) == 0, "Fixture unexpectedly gained a real milestone");
 
@@ -184,6 +185,31 @@ public final class WingMaintenanceExchangeGameTests {
                     "Exact-budget guard was not provisionally admitted");
             WhiteWingActionsRuntime.tick(pending.player);
             assertStopped(helper, pending, null, "Guard's first committed cast");
+
+            var standalone = new PlayerFixture(helper, "wing-standalone");
+            players.add(standalone);
+            WhiteWing.Server.forceDeactivate(standalone.player);
+            var factor = new org.academy.api.common.ability.program.ProgramFactor.Collection(List.of(
+                    new org.academy.api.common.ability.program.ProgramFactor.Entity(ally.getUUID()),
+                    new org.academy.api.common.ability.program.ProgramFactor.Entity(victim.getUUID()),
+                    new org.academy.api.common.ability.program.ProgramFactor.Numeric(1)));
+            var runtime = new org.academy.internal.common.ability.accelerator.program.ServerAcceleratorProgramRuntime(standalone.player);
+            var cast = new org.academy.internal.common.ability.program.ProgramActionTransaction();
+            cast.stage(0, runtime.guardEntities(factor));
+            helper.assertTrue(cast.commit().successful(), "Program guard rejected the valid collection while wings were off");
+            WhiteWingActionsRuntime.tickGuard(standalone.player);
+            helper.assertTrue(!WhiteWing.Server.isActive(standalone.player) && !standalone.player.isNoGravity()
+                            && !HealthLossGuards.hasProtection(standalone.player)
+                            && HealthLossGuards.hasProtection(ally) && HealthLossGuards.hasProtection(victim),
+                    "Program guard did not protect exactly the living collection members while wings were off");
+            var repeat = new org.academy.internal.common.ability.program.ProgramActionTransaction();
+            repeat.stage(0, runtime.guardEntities(factor));
+            helper.assertTrue(repeat.commit().successful() && repeat.rollback().successful(),
+                    "Immediate program guard recast or rollback failed");
+            helper.assertTrue(HealthLossGuards.hasProtection(ally) && HealthLossGuards.hasProtection(victim),
+                    "Recasting without a cooldown and rolling it back removed the prior guard");
+            cast.release();
+            WhiteWingActionsRuntime.close(standalone.player);
             helper.runAfterDelay(3, () -> {
                 try {
                     assertStopped(helper, fixture, ally, "Natural ticks after CP depletion");

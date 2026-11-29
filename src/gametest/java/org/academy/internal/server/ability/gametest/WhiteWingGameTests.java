@@ -39,6 +39,7 @@ import org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWing
 import org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileRedirects;
+import org.academy.mixin.common.LivingHealthDataAccessor;
 
 /** Real-world damage, terrain collision and maintained non-player dispatch. Agent support is optional. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
@@ -54,7 +55,7 @@ public final class WhiteWingGameTests {
         var environment = event.registerEnvironment(AcademyCraft.academy("white_wing"),
                 new TestEnvironmentDefinition.AllOf(List.of()));
         var data = new TestData<>(environment, Identifier.withDefaultNamespace("empty"),
-                180, 0, true, Rotation.NONE, false, 1, 1, false, 16);
+                300, 0, true, Rotation.NONE, false, 1, 1, false, 16);
         event.registerTest(AcademyCraft.academy("white_wing"), new WingTest(data));
     }
 
@@ -112,6 +113,23 @@ public final class WhiteWingGameTests {
         });
     }
 
+    private static void verifyDuration(GameTestHelper helper) {
+        var actor = helper.spawn(EntityTypes.HUSK, 2, 5, 2);
+        actor.setNoAi(true);
+        actor.setNoGravity(true);
+        var guard = VectorGuardActions.protectTargets(context(actor, new AbilityCpAccount(60)), List.of(actor),
+                () -> true, (context, projectile, request) -> true, impact -> {});
+        helper.assertTrue(guard.tick(), "Guard did not start");
+        helper.runAfterDelay(199, () -> helper.assertTrue(guard.tick() && HealthLossGuards.hasProtection(actor),
+                "Guard expired before ten seconds"));
+        helper.runAfterDelay(200, () -> {
+            helper.assertTrue(!guard.tick() && !HealthLossGuards.hasProtection(actor),
+                    "Guard remained active after ten seconds");
+            actor.discard();
+            verify(helper);
+        });
+    }
+
     private static void verifyGuard(GameTestHelper helper, LivingEntity actor) {
         var entities = new ArrayList<LivingEntity>();
         var subject = cow(helper, entities, actor.position().add(4, 0, 0));
@@ -121,15 +139,16 @@ public final class WhiteWingGameTests {
                 (context, projectile, request) -> true, impact -> {});
         guard.tick();
         subject.hurtServer(helper.getLevel(), actor.damageSources().mobAttack(actor), 10);
-        helper.assertTrue(subject.getHealth() == 200 && full.current() == 60,
+        helper.assertTrue(subject.getHealth() == 200 && full.current() == 100,
                 "Full guard did not settle ordinary incoming damage against its CP");
         new CTAEntityActuallyHurt(subject).actuallyHurt(source, 10, true);
-        helper.assertTrue(subject.getHealth() == 200 && full.current() == 0,
+        helper.assertTrue(subject.getHealth() == 200 && full.current() == 80,
                 "Full guard did not settle real true damage against its CP");
         guard.stop();
         helper.assertTrue(!HealthLossGuards.hasProtection(subject), "Stopped guard retained a health writer hook");
 
-        var partial = new AbilityCpAccount(12);
+        var partial = new AbilityCpAccount(120);
+        partial.tryConsume(116);
         guard = VectorGuardActions.protect(context(actor, partial), subject, target -> true,
                 (context, projectile, request) -> true, impact -> {});
         guard.tick();
@@ -148,8 +167,14 @@ public final class WhiteWingGameTests {
         helper.assertTrue(rejected.current() == 60 && impacts.isEmpty(),
                 "Rejected health writer retained payment or published an impact");
         subject.setHealth(194);
-        helper.assertTrue(subject.getHealth() == 197 && rejected.current() == 42,
+        helper.assertTrue(subject.getHealth() == 197 && rejected.current() == 54,
                 "The ordinary setHealth path bypassed guard protection");
+        subject.getEntityData().set(LivingHealthDataAccessor.academy$healthAccessor(), 195.0f);
+        helper.assertTrue(subject.getHealth() == 197 && rejected.current() == 50,
+                "The synchronized health setter bypassed guard protection");
+        subject.setHealth(Float.NaN);
+        helper.assertTrue(subject.getHealth() == 197 && rejected.current() == 50,
+                "An invalid setter submission changed protected health or cost CP");
         guard.stop();
         subject.setHealth(194);
         helper.assertTrue(subject.getHealth() == 194, "Guard cleanup still intercepted a later submission");
@@ -188,45 +213,45 @@ public final class WhiteWingGameTests {
 
     private static void verifyGuardTargets(GameTestHelper helper, LivingEntity actor) {
         var entities = new ArrayList<LivingEntity>();
-        var selected = cow(helper, entities, actor.position().add(2, .7, 0));
-        var unselected = cow(helper, entities, actor.position().add(3, .7, 0));
+        var selected = cow(helper, entities, actor.position().add(24, 0, 0));
+        selected.setPos(actor.position().add(24, 0, 0));
+        var unselected = cow(helper, entities, actor.position().add(18, 0, 18));
+        var stranger = cow(helper, entities, actor.position().add(3, .7, 0));
         var scoreboard = helper.getLevel().getScoreboard();
         var team = scoreboard.addPlayerTeam("wing-" + actor.getId());
         scoreboard.addPlayerToTeam(actor.getScoreboardName(), team);
         scoreboard.addPlayerToTeam(selected.getScoreboardName(), team);
         scoreboard.addPlayerToTeam(unselected.getScoreboardName(), team);
         var account = new AbilityCpAccount(60);
-        var guard = VectorGuardActions.protect(context(actor, account), selected,
-                target -> TeamRelations.areAllied(actor, target), (context, projectile, request) -> true, impact -> {});
+        var guard = VectorGuardActions.protectArea(context(actor, account), target -> TeamRelations.areAllied(actor, target),
+                () -> true, (context, projectile, request) -> true, impact -> {});
         guard.tick();
-        helper.assertTrue(HealthLossGuards.hasProtection(selected) && !HealthLossGuards.hasProtection(unselected),
-                "Guard covered an unselected ally or missed the selected ally");
+        helper.assertTrue(HealthLossGuards.hasProtection(selected) && !HealthLossGuards.hasProtection(unselected)
+                        && !HealthLossGuards.hasProtection(stranger),
+                "Area guard used a cube, excluded the 24-block boundary or protected an unrelated entity");
         unselected.setHealth(199);
         selected.setHealth(199);
-        helper.assertTrue(unselected.getHealth() == 199 && selected.getHealth() == 200 && account.current() == 54,
-                "Selected-ally protection was not isolated from another nearby teammate");
-        selected.setPos(actor.position().add(9, 0, 0));
+        helper.assertTrue(unselected.getHealth() == 199 && selected.getHealth() == 200 && account.current() == 58,
+                "Area guard did not use its spherical boundary");
+        selected.setPos(actor.position().add(24.01, 0, 0));
+        unselected.setPos(actor.position().add(10, 0, 0));
         selected.setHealth(199);
-        helper.assertTrue(selected.getHealth() == 199 && account.current() == 54,
-                "Guard paid for an ally beyond its live eight-block boundary");
+        helper.assertTrue(selected.getHealth() == 199 && account.current() == 58,
+                "Guard paid for an ally beyond its live 24-block boundary");
         guard.tick();
-        helper.assertTrue(!HealthLossGuards.hasProtection(selected), "Out-of-range ally retained its guard lease");
+        helper.assertTrue(!HealthLossGuards.hasProtection(selected) && HealthLossGuards.hasProtection(unselected),
+                "Area guard did not refresh its members");
         guard.stop();
 
         account = new AbilityCpAccount(60);
-        guard = VectorGuardActions.protect(new AbilityActorContext(actor, Skills.WHITE_WING.get(), 1, 1, 2, account),
-                selected, target -> TeamRelations.areAllied(actor, target),
-                (context, projectile, request) -> true, impact -> {});
+        guard = VectorGuardActions.protectTargets(context(actor, account), List.of(selected, stranger, stranger),
+                () -> true, (context, projectile, request) -> true, impact -> {});
         guard.tick();
         selected.setHealth(198);
-        helper.assertTrue(selected.getHealth() == 199 && account.current() == 54,
-                "Second milestone did not extend selected-ally guard to twelve blocks");
-        selected.setPos(actor.position().add(13, 0, 0));
-        selected.setHealth(198);
-        helper.assertTrue(selected.getHealth() == 198 && account.current() == 54,
-                "Guard paid for an ally beyond its live twelve-block boundary");
-        guard.tick();
-        helper.assertTrue(!HealthLossGuards.hasProtection(selected), "Extended guard retained an out-of-range ally");
+        helper.assertTrue(selected.getHealth() == 199 && account.current() == 58
+                        && HealthLossGuards.hasProtection(stranger) && !HealthLossGuards.hasProtection(unselected)
+                        && !HealthLossGuards.hasProtection(actor),
+                "Collection guard did not protect exactly the selected living entities");
         guard.stop();
         scoreboard.removePlayerTeam(team);
         for (var entity : entities) entity.discard();
@@ -243,7 +268,7 @@ public final class WhiteWingGameTests {
         var team = scoreboard.addPlayerTeam("wing-arrow-" + actor.getId());
         scoreboard.addPlayerToTeam(actor.getScoreboardName(), team);
         scoreboard.addPlayerToTeam(friendly.getScoreboardName(), team);
-        var account = new AbilityCpAccount(40);
+        var account = new AbilityCpAccount(60);
         var guard = VectorGuardActions.protect(context(actor, account), null, target -> true,
                 (context, projectile, request) -> true, impact -> {});
         guard.tick();
@@ -251,11 +276,11 @@ public final class WhiteWingGameTests {
         var unknown = arrow(helper, actor, enemy, new UnsupportedArrow(helper.getLevel()));
         arrows.add(unknown);
         helper.assertTrue(!VectorOperationService.describe(unknown).supports(EffectOperation.REDIRECT_EXISTING)
-                        && !VectorGuardActions.intercept(unknown) && account.current() == 40,
+                        && !VectorGuardActions.intercept(unknown) && account.current() == 60,
                 "Unknown projectile flight was mutated or charged without an executable provider");
         var allied = arrow(helper, actor, friendly, new Arrow(EntityTypes.ARROW, helper.getLevel()));
         arrows.add(allied);
-        helper.assertTrue(!VectorGuardActions.intercept(allied) && account.current() == 40
+        helper.assertTrue(!VectorGuardActions.intercept(allied) && account.current() == 60
                         && allied.getOwner() == friendly && allied.getDeltaMovement().z == 12,
                 "Guard altered or charged a teammate's incoming arrow");
         for (int i = 0; i < 5; i++) {
@@ -267,8 +292,8 @@ public final class WhiteWingGameTests {
                             && incoming.getOwner() == actor && incoming.getDeltaMovement().z < 0,
                     "Swept high-speed interception failed to redirect the original native arrow");
         }
-        helper.assertTrue(account.current() == 32, "Arrow interception did not charge exactly two CP per accepted arrow");
-        helper.assertTrue(!VectorGuardActions.intercept(arrows.get(2)) && account.current() == 32,
+        helper.assertTrue(account.current() == 12, "Arrow interception did not match Vector Reflection's speed-based cost");
+        helper.assertTrue(!VectorGuardActions.intercept(arrows.get(2)) && account.current() == 12,
                 "An already redirected arrow was charged a second time");
         helper.assertTrue(arrows.getLast().getOwner() == enemy && arrows.getLast().getDeltaMovement().z == 12,
                 "The fifth same-tick arrow changed despite the deflection budget");
@@ -336,7 +361,7 @@ public final class WhiteWingGameTests {
     private static final class WingTest extends GameTestInstance {
         private static final MapCodec<WingTest> CODEC = TestData.CODEC.xmap(WingTest::new, WingTest::info);
         private WingTest(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { verify(helper); }
+        @Override public void run(GameTestHelper helper) { verifyDuration(helper); }
         @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
         @Override protected MutableComponent typeDescription() { return Component.literal("White wing damage, guard, dash and NPC lifecycle"); }
     }

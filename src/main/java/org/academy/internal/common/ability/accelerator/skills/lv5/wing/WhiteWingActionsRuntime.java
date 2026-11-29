@@ -3,12 +3,10 @@ package org.academy.internal.common.ability.accelerator.skills.lv5.wing;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.WhiteWingAction;
 import org.academy.api.common.ability.WingControlIntent;
 import org.academy.api.common.data.AbilityData;
-import org.academy.api.common.structure.StructureQueries;
 import org.academy.api.server.ability.*;
 import org.academy.api.server.team.TeamRelations;
 import org.academy.internal.common.ability.Skills;
@@ -18,6 +16,7 @@ import org.misaka.MisakaNetworkServer;
 
 import java.util.EnumMap;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.UUID;
@@ -36,24 +35,29 @@ public final class WhiteWingActionsRuntime {
         final long epoch = EPOCH.incrementAndGet();
         long sequence;
         long controlSequence = -1;
-        final WingFlightService.Session flight;
+        WingFlightService.@Nullable Session flight;
         @Nullable AbilityExecutionHandle running;
         AbilityResourceAccount.@Nullable Debit debit;
         @Nullable WhiteWingAction action;
-        @Nullable LivingEntity ally;
-        double allyRange = 8;
+        @Nullable GuardCast guard;
         Vec3 start = Vec3.ZERO, end = Vec3.ZERO;
         int blade = -1;
         Session(LivingEntity entity) {
             level = (ServerLevel) entity.level();
-            AbilityActorContext actor;
-            if (entity instanceof ServerPlayer player) actor = context(player);
-            else {
-                var state = EntityAbilityService.inspect(entity).orElseThrow();
-                actor = new AbilityActorContext(entity, Skills.WHITE_WING.get(), state.profile().abilityPower(),
-                        state.profile().damageMultiplier(), state.milestone(Skills.WHITE_WING.get().getKey()), state.cp());
-            }
-            flight = WingFlightService.start(actor, Skills.WHITE_WING.get().getKey(), 1, 1);
+        }
+    }
+
+    private static final class GuardCast {
+        final VectorGuardActions.Protection protection;
+        final boolean standalone;
+        AbilityResourceAccount.@Nullable Debit debit;
+        @Nullable GuardCast previous;
+        long tick = Long.MIN_VALUE;
+
+        GuardCast(VectorGuardActions.Protection protection, boolean standalone, AbilityResourceAccount.Debit debit) {
+            this.protection = protection;
+            this.standalone = standalone;
+            this.debit = debit;
         }
     }
 
@@ -85,17 +89,30 @@ public final class WhiteWingActionsRuntime {
     }
 
     public static void activate(LivingEntity subject) {
+        var session = session(subject);
+        if (session.flight != null) return;
+        var skill = Skills.WHITE_WING.get();
+        AbilityActorContext actor;
+        if (subject instanceof ServerPlayer player) actor = context(player);
+        else {
+            var state = EntityAbilityService.inspect(subject).orElseThrow();
+            actor = new AbilityActorContext(subject, skill, state.profile().abilityPower(),
+                    state.profile().damageMultiplier(), state.milestone(skill.getKey()), state.cp());
+        }
+        session.flight = WingFlightService.start(actor, skill.getKey(), 1, 1);
+        publish(subject, session, 0);
+    }
+
+    private static Session session(LivingEntity subject) {
         var old = SESSIONS.get(subject);
-        if (old != null && old.level == subject.level()) return;
-        stop(subject);
-        var session = new Session(subject);
-        SESSIONS.put(subject, session);
-        publish(subject, session, true, 0);
+        if (old != null && old.level == subject.level()) return old;
+        close(subject);
+        return SESSIONS.computeIfAbsent(subject, Session::new);
     }
 
     public static boolean isGuarding(LivingEntity subject) {
         var session = SESSIONS.get(subject);
-        return session != null && session.action == WhiteWingAction.GUARD;
+        return session != null && session.guard != null;
     }
 
     public static boolean isDashing(LivingEntity subject) {
@@ -105,7 +122,8 @@ public final class WhiteWingActionsRuntime {
 
     public static void control(LivingEntity subject, long epoch, long sequence, WingControlIntent input) {
         var session = SESSIONS.get(subject);
-        if (session != null && session.epoch == epoch && sequence > session.controlSequence && active(subject)) {
+        if (session != null && session.flight != null && session.epoch == epoch
+                && sequence > session.controlSequence && active(subject)) {
             session.controlSequence = sequence;
             session.flight.accept(input);
         }
@@ -123,44 +141,96 @@ public final class WhiteWingActionsRuntime {
                 || TeamRelations.areAllied(target, subject) : EntityAbilityService.maySupport(subject, target)));
     }
 
-    public static @Nullable LivingEntity aimedAlly(ServerPlayer player) {
-        double range = Skills.WHITE_WING.get().hasProficiencyMilestone(player, 2) ? 12 : 8;
-        var start = player.getEyePosition();
-        var end = WorldBlockTargets.clip(player, start, start.add(player.getLookAngle().scale(range)),
-                ClipContext.Block.COLLIDER).position();
-        LivingEntity selected = null;
-        double nearest = start.distanceToSqr(end);
-        for (var target : player.level().getEntitiesOfClass(LivingEntity.class,
-                player.getBoundingBox().expandTowards(end.subtract(start)).inflate(1),
-                entity -> entity != player && maySupport(player, entity))) {
-            var hit = target.getBoundingBox().inflate(.3).clip(start, end);
-            if (hit.isPresent() && start.distanceToSqr(hit.get()) <= nearest) {
-                nearest = start.distanceToSqr(hit.get()); selected = target;
-            }
+    private static boolean canGuard(LivingEntity subject, boolean standalone) {
+        if (!standalone) return active(subject);
+        if (!(subject instanceof ServerPlayer player) || player.hasDisconnected() || !player.isAlive()
+                || player.isSpectator() || player.isRemoved()) return false;
+        var skill = Skills.WHITE_WING.get();
+        return skill.isAccessible(player) && SkillTuning.isSkillEnabled(player, skill) && skill.getRuntimeData(player).isPresent()
+                && AbilitySystemServer.getSystem(player).getPlayerStatus(player.getUUID()) != AbilityData.Status.OVERLOAD
+                && org.academy.internal.common.world.damagesource.CategoryDamageRuntime.electricalInterruptionTicks(player) == 0;
+    }
+
+    public static AbilityCastResult checkGuard(ServerPlayer player, List<LivingEntity> targets, float multiplier) {
+        if (targets.stream().noneMatch(target -> isGuardTarget(player, target))) return AbilityCastResult.INVALID_TARGET;
+        return checkGuard(context(player), true, multiplier);
+    }
+
+    private static AbilityCastResult checkGuard(AbilityActorContext actor, boolean standalone, float multiplier) {
+        if (!canGuard(actor.subject(), standalone) || !Float.isFinite(multiplier) || multiplier <= 0) {
+            return AbilityCastResult.INACTIVE;
         }
-        return selected;
+        return actor.resource().current() + 1e-6 < actionCost(actor, WhiteWingAction.GUARD, multiplier)
+                ? AbilityCastResult.INSUFFICIENT_CP : AbilityCastResult.ACCEPTED;
+    }
+
+    private static boolean isGuardTarget(ServerPlayer player, LivingEntity target) {
+        return target.level() == player.level() && target.isAlive() && !target.isRemoved() && !target.isSpectator();
+    }
+
+    public static @Nullable AbilityExecutionHandle tryGuard(ServerPlayer player, List<LivingEntity> targets, float multiplier) {
+        var selected = targets.stream().filter(target -> isGuardTarget(player, target)).toList();
+        if (selected.isEmpty()) return null;
+        return tryGuard(context(player), selected, multiplier);
+    }
+
+    private static @Nullable AbilityExecutionHandle tryGuard(AbilityActorContext actor,
+            @Nullable List<LivingEntity> targets, float multiplier) {
+        var subject = actor.subject();
+        boolean standalone = targets != null;
+        if (checkGuard(actor, standalone, multiplier) != AbilityCastResult.ACCEPTED) return null;
+        var debit = actor.resource().debit(actionCost(actor, WhiteWingAction.GUARD, multiplier));
+        if (debit == null) return null;
+        var session = session(subject);
+        if (!standalone) activate(subject);
+        java.util.function.BooleanSupplier enabled = () -> SESSIONS.get(subject) == session && canGuard(subject, standalone);
+        org.academy.api.server.ability.vector.VectorOperationAuthority authority = (context, projectile, request) ->
+                enabled.getAsBoolean();
+        java.util.function.Consumer<VectorGuardActions.GuardImpact> impact = hit -> {
+            if (SESSIONS.get(subject) != session || session.guard == null) return;
+            publish(subject, session, hit.resolution().absorbed() > 0 ? (float) hit.resolution().absorbed() : .5f,
+                    hit.position());
+        };
+        VectorGuardActions.Protection protection;
+        try {
+            protection = standalone
+                    ? VectorGuardActions.protectTargets(actor, targets, enabled, authority, impact)
+                    : VectorGuardActions.protectArea(actor, target -> maySupport(subject, target), enabled, authority, impact);
+        } catch (RuntimeException failure) {
+            debit.rollback();
+            throw failure;
+        }
+        var guard = new GuardCast(protection, standalone, debit);
+        guard.previous = session.guard;
+        session.guard = guard;
+        publish(subject, session, 0);
+        if (subject instanceof ServerPlayer player) Skills.WHITE_WING.get().reportTrigger(player);
+        return new AbilityExecutionHandle() {
+            public boolean tick() { return SESSIONS.get(subject) == session && session.guard == guard; }
+            public void stop() {
+                if (!tick()) return;
+                var previous = guard.previous;
+                guard.previous = null;
+                session.guard = previous;
+                stopGuard(guard);
+                finishState(subject, session);
+            }
+        };
     }
 
     public static AbilityCastResult check(AbilityActorContext requestedActor, WhiteWingAction action,
                                           @Nullable LivingEntity ally, float programMultiplier) {
         var actor = authoritative(requestedActor);
         if (actor == null) return AbilityCastResult.INACTIVE;
+        if (action == WhiteWingAction.GUARD) return checkGuard(actor, false, programMultiplier);
         var subject = actor.subject();
         if (!actor.level().getServer().isSameThread() || actor.skill() != Skills.WHITE_WING.get()
                 || !active(subject) || subject.isPassenger()
                 || !Float.isFinite(programMultiplier) || programMultiplier <= 0) return AbilityCastResult.INACTIVE;
         var session = SESSIONS.get(subject);
-        if (session != null && session.running != null && session.action != WhiteWingAction.GUARD)
-            return AbilityCastResult.BUSY;
+        if (session != null && session.running != null) return AbilityCastResult.BUSY;
         if (COOLDOWNS.getOrDefault(subject.getUUID(), new EnumMap<>(WhiteWingAction.class))
                 .getOrDefault(action, 0L) > actor.level().getGameTime()) return AbilityCastResult.COOLDOWN;
-        if (action == WhiteWingAction.GUARD && ally != null) {
-            double range = actor.milestone() >= 2 ? 12 : 8;
-            if (!maySupport(subject, ally) || subject.distanceToSqr(ally) > range * range)
-                return AbilityCastResult.INVALID_TARGET;
-            if (!StructureQueries.clearSightline(actor.level(), subject.getEyePosition(), ally.getBoundingBox().getCenter()))
-                return AbilityCastResult.BLOCKED;
-        }
         return actor.resource().current() + 1e-6 < actionCost(actor, action, programMultiplier)
                 ? AbilityCastResult.INSUFFICIENT_CP : AbilityCastResult.ACCEPTED;
     }
@@ -180,6 +250,7 @@ public final class WhiteWingActionsRuntime {
             @Nullable LivingEntity ally, Predicate<LivingEntity> hostile, float programMultiplier) {
         var actor = authoritative(requestedActor);
         if (actor == null) return null;
+        if (action == WhiteWingAction.GUARD) return tryGuard(actor, null, programMultiplier);
         if (check(actor, action, ally, programMultiplier) != AbilityCastResult.ACCEPTED) return null;
         var debit = actor.resource().debit(actionCost(actor, action, programMultiplier));
         if (debit == null) return null;
@@ -188,22 +259,13 @@ public final class WhiteWingActionsRuntime {
         var session = SESSIONS.get(subject);
         stopAction(session);
         session.action = action;
-        session.ally = action == WhiteWingAction.GUARD ? ally : null;
-        session.allyRange = actor.milestone() >= 2 ? 12 : 8;
         session.start = subject.getEyePosition(); session.end = session.start; session.blade = -1;
         session.debit = debit;
         try {
             session.running = switch (action) {
                 case SWEEP -> VectorWingActions.slash(actor, hostile, segment -> segment(subject, session, segment));
                 case DASH -> VectorWingActions.dash(actor, hostile, segment -> segment(subject, session, segment));
-                case GUARD -> VectorGuardActions.protect(actor, ally, target -> maySupport(subject, target),
-                        (context, projectile, request) -> active(subject) && isGuarding(subject),
-                        impact -> {
-                            if (SESSIONS.get(subject) != session || session.action != WhiteWingAction.GUARD) return;
-                            session.start = impact.position(); session.end = session.start;
-                            publish(subject, session, true, impact.resolution().absorbed() > 0
-                                    ? (float) impact.resolution().absorbed() : .5f);
-                        });
+                case GUARD -> throw new IllegalStateException("Guard uses its own session");
             };
         } catch (RuntimeException failure) {
             stopAction(session); throw failure;
@@ -212,7 +274,7 @@ public final class WhiteWingActionsRuntime {
         COOLDOWNS.values().removeIf(cooldowns -> cooldowns.values().stream().allMatch(end -> end <= actor.level().getGameTime()));
         COOLDOWNS.computeIfAbsent(subject.getUUID(), ignored -> new EnumMap<>(WhiteWingAction.class)).put(action, deadline);
         var owned = session.running;
-        publish(subject, session, true, 0);
+        publish(subject, session, 0);
         if (subject instanceof ServerPlayer player) Skills.WHITE_WING.get().reportTrigger(player);
         return new AbilityExecutionHandle() {
             public boolean tick() { return SESSIONS.get(subject) == session && session.running == owned; }
@@ -221,7 +283,7 @@ public final class WhiteWingActionsRuntime {
                 boolean pending = session.debit != null;
                 stopAction(session);
                 if (pending) COOLDOWNS.get(subject.getUUID()).remove(action, deadline);
-                publish(subject, session, true, 0);
+                publish(subject, session, 0);
             }
         };
     }
@@ -235,16 +297,19 @@ public final class WhiteWingActionsRuntime {
     private static void segment(LivingEntity subject, Session session, VectorWingActions.BladeSegment segment) {
         if (SESSIONS.get(subject) != session) return;
         session.start = segment.start(); session.end = segment.end(); session.blade = segment.blade();
-        publish(subject, session, true, segment.blocked() ? .5f : 0);
+        publish(subject, session, segment.blocked() ? .5f : 0);
     }
 
     public static void tick(LivingEntity subject) {
-        if (!active(subject)) { stop(subject); return; }
+        if (!active(subject)) { stop(subject); tickGuard(subject); return; }
         activate(subject);
+        tickGuard(subject);
         var session = SESSIONS.get(subject);
-        if (!isDashing(subject)) session.flight.tick();
+        if (session == null || session.flight == null) return;
+        var flight = session.flight;
+        if (!isDashing(subject)) flight.tick();
         if (subject instanceof ServerPlayer player) {
-            var input = session.flight.input();
+            var input = flight.input();
             org.academy.internal.common.ability.accelerator.flight.WingFlightPose.sync(player,
                     isDashing(subject) || input.has(WingControlIntent.BOOST)
                             ? org.academy.internal.common.ability.accelerator.flight.WingFlightPose.Pose.FAST
@@ -266,9 +331,48 @@ public final class WhiteWingActionsRuntime {
             boolean continuing = running.tick();
             // An interception can consume the final CP and revoke this action inside tick().
             if (SESSIONS.get(subject) != session || session.running != running) return;
-            if (!continuing) { stopAction(session); publish(subject, session, true, 0); }
+            if (!continuing) { stopAction(session); publish(subject, session, 0); }
         }
-        if (subject.tickCount % 10 == 0) publish(subject, session, true, 0);
+        if (subject.tickCount % 10 == 0) publish(subject, session, 0);
+    }
+
+    public static void tickGuard(LivingEntity subject) {
+        var session = SESSIONS.get(subject);
+        if (session == null || session.guard == null) return;
+        var guard = session.guard;
+        if (guard.tick == session.level.getGameTime()) return;
+        guard.tick = session.level.getGameTime();
+        if (!canGuard(subject, guard.standalone) || subject.level() != session.level) {
+            endGuard(subject, session);
+            return;
+        }
+        var debit = guard.debit;
+        var previous = guard.previous;
+        guard.previous = null;
+        stopGuard(previous);
+        guard.debit = null;
+        if (debit != null) debit.commit();
+        if (SESSIONS.get(subject) != session || session.guard != guard) return;
+        if (!guard.protection.tick()) endGuard(subject, session);
+        else if (debit != null || guard.tick % 10 == 0) publish(subject, session, 0);
+    }
+
+    private static void stopGuard(@Nullable GuardCast guard) {
+        for (var current = guard; current != null; current = current.previous) {
+            try {
+                current.protection.stop();
+            } finally {
+                if (current.debit != null) current.debit.rollback();
+            }
+        }
+    }
+
+    private static void endGuard(LivingEntity subject, Session session) {
+        var guard = session.guard;
+        if (guard == null) return;
+        session.guard = null;
+        stopGuard(guard);
+        finishState(subject, session);
     }
 
     private static void stopAction(Session session) {
@@ -276,40 +380,63 @@ public final class WhiteWingActionsRuntime {
             if (session.running != null) session.running.stop();
         } finally {
             try { if (session.debit != null) session.debit.rollback(); }
-            finally { session.running = null; session.debit = null; session.action = null; session.ally = null; session.blade = -1; }
+            finally { session.running = null; session.debit = null; session.action = null; session.blade = -1; }
         }
     }
 
     public static void stop(LivingEntity subject) {
-        var session = SESSIONS.remove(subject);
+        var session = SESSIONS.get(subject);
         if (session == null) return;
+        if (session.flight == null && (session.guard == null || session.guard.standalone)) return;
         try { stopAction(session); }
-        finally { session.flight.stop(); publish(subject, session, false, 0); }
+        finally {
+            if (session.flight != null) session.flight.stop();
+            session.flight = null;
+            if (session.guard != null && !session.guard.standalone) endGuard(subject, session);
+            else finishState(subject, session);
+        }
+    }
+
+    public static void close(LivingEntity subject) {
+        var session = SESSIONS.get(subject);
+        if (session == null) return;
+        endGuard(subject, session);
+        stop(subject);
+    }
+
+    private static void finishState(LivingEntity subject, Session session) {
+        publish(subject, session, 0);
+        if (session.flight == null && session.guard == null) SESSIONS.remove(subject, session);
     }
 
     public static void clear() {
-        for (var subject : java.util.List.copyOf(SESSIONS.keySet())) stop(subject);
+        for (var subject : List.copyOf(SESSIONS.keySet())) close(subject);
         COOLDOWNS.clear();
     }
 
     public static void sendSnapshot(ServerPlayer observer, LivingEntity subject) {
         var session = SESSIONS.get(subject);
-        if (session != null) MisakaNetworkServer.send(observer, packet(subject, session, true, 0));
+        if (session != null) MisakaNetworkServer.send(observer, packet(subject, session, 0, session.start));
     }
 
-    private static WhiteWingStatePacket packet(LivingEntity subject, Session session, boolean active, float impact) {
-        var ally = session.ally;
-        int allyId = ally != null && maySupport(subject, ally)
-                && subject.distanceToSqr(ally) <= session.allyRange * session.allyRange ? ally.getId() : -1;
+    private static WhiteWingStatePacket packet(LivingEntity subject, Session session, float impact, Vec3 start) {
+        var guard = session.guard;
+        while (guard != null && guard.debit != null) guard = guard.previous;
+        var protectedIds = guard == null ? List.<Integer>of() : guard.protection.subjects().stream()
+                .map(LivingEntity::getId).sorted().limit(WhiteWingStatePacket.MAX_VISUAL_TARGETS).toList();
         return new WhiteWingStatePacket(new WhiteWingStatePacket.State(subject.getId(), subject.getUUID(), session.epoch,
-                ++session.sequence, session.level.getGameTime(), active,
-                session.action == null ? -1 : session.action.ordinal(), allyId,
-                session.start, session.end, session.blade, impact));
+                ++session.sequence, session.level.getGameTime(), session.flight != null,
+                session.action == null ? -1 : session.action.ordinal(), protectedIds,
+                start, session.end, start.equals(session.start) ? session.blade : -1, impact));
     }
 
-    private static void publish(LivingEntity subject, Session session, boolean active, float impact) {
-        if (active && SESSIONS.get(subject) != session) return;
-        var packet = packet(subject, session, active, impact);
+    private static void publish(LivingEntity subject, Session session, float impact) {
+        publish(subject, session, impact, session.start);
+    }
+
+    private static void publish(LivingEntity subject, Session session, float impact, Vec3 start) {
+        if (SESSIONS.get(subject) != session) return;
+        var packet = packet(subject, session, impact, start);
         for (var observer : session.level.players()) if (observer == subject || observer.distanceToSqr(subject) <= 128 * 128)
             MisakaNetworkServer.send(observer, packet);
     }

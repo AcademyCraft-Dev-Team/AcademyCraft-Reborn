@@ -39,6 +39,11 @@ public final class HealthLossGuards {
 
     public record Resolution(double health, double absorbed, double cost, boolean fullyAbsorbed) {}
 
+    @FunctionalInterface
+    public interface LossPolicy {
+        Resolution resolve(double current, double requested, double available);
+    }
+
     public record ProtectedResult<T>(T value, boolean preventedDeath) {}
 
     /**
@@ -88,18 +93,28 @@ public final class HealthLossGuards {
     public static void set(LivingEntity subject, Identifier source, AbilityResourceAccount account,
                            double costPerHealth, boolean enabled, Consumer<Resolution> onAbsorbed,
                            BooleanSupplier active) {
-        if (subject.level().isClientSide()) return;
         if (!enabled) {
-            var protections = protections(subject);
-            if (protections != null) {
-                protections.remove(source);
-                if (protections.isEmpty()) PROTECTIONS.remove(subject);
-            }
+            remove(subject, source);
             return;
         }
         if (!Double.isFinite(costPerHealth) || costPerHealth <= 0) throw new IllegalArgumentException("Invalid health cost");
+        set(subject, source, account, (current, requested, available) ->
+                resolve(current, requested, available, costPerHealth), onAbsorbed, active);
+    }
+
+    public static void set(LivingEntity subject, Identifier source, AbilityResourceAccount account,
+                           LossPolicy policy, Consumer<Resolution> onAbsorbed, BooleanSupplier active) {
+        if (subject.level().isClientSide()) return;
         PROTECTIONS.computeIfAbsent(subject, _ -> new LinkedHashMap<>())
-                .put(source, new Protection(account, costPerHealth, onAbsorbed, active));
+                .put(source, new Protection(account, policy, onAbsorbed, active));
+    }
+
+    public static void remove(LivingEntity subject, Identifier source) {
+        var protections = protections(subject);
+        if (protections != null) {
+            protections.remove(source);
+            if (protections.isEmpty()) PROTECTIONS.remove(subject);
+        }
     }
 
     /** Side-effect-free; suitable for admission checks. */
@@ -111,7 +126,7 @@ public final class HealthLossGuards {
         var result = requested;
         if (protections != null) for (var protection : protections.values()) {
             if (!protection.active.getAsBoolean()) continue;
-            result = (float) resolve(current, result, protection.account.current(), protection.costPerHealth).health();
+            result = (float) protection.policy.resolve(current, result, protection.account.current()).health();
         }
         return protectLethalSubmission(subject, current, result);
     }
@@ -136,9 +151,10 @@ public final class HealthLossGuards {
         try {
             if (protections != null) for (var protection : java.util.List.copyOf(protections.values())) {
                 if (!protection.active.getAsBoolean()) continue;
-                var resolution = resolve(current, result, protection.account.current(), protection.costPerHealth);
+                var resolution = protection.policy.resolve(current, result, protection.account.current());
+                if (!(resolution.absorbed() > 0)) continue;
                 var debit = resolution.cost() > 0 ? protection.account.debit(resolution.cost()) : null;
-                if (debit != null) {
+                if (resolution.cost() == 0 || debit != null) {
                     paid.add(new Payment(protection, resolution, debit));
                     result = (float) resolution.health();
                 }
@@ -151,6 +167,7 @@ public final class HealthLossGuards {
             return success;
         } finally {
             for (var payment : paid) {
+                if (payment.debit == null) continue;
                 if (success) payment.debit.commit();
                 else payment.debit.rollback();
             }
@@ -196,7 +213,8 @@ public final class HealthLossGuards {
         return PROTECTIONS.get(subject);
     }
 
-    private record Protection(AbilityResourceAccount account, double costPerHealth, Consumer<Resolution> onAbsorbed,
+    private record Protection(AbilityResourceAccount account, LossPolicy policy, Consumer<Resolution> onAbsorbed,
                               BooleanSupplier active) {}
-    private record Payment(Protection protection, Resolution resolution, AbilityResourceAccount.Debit debit) {}
+    private record Payment(Protection protection, Resolution resolution,
+                           AbilityResourceAccount.@org.jspecify.annotations.Nullable Debit debit) {}
 }

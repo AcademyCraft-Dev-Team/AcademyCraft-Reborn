@@ -79,7 +79,7 @@ class WhiteWingProgramNodeContractTest {
     }
 
     @Test
-    void everyActionRequiresWhiteWingCapabilityAndGuardRequiresItsEntityInput() {
+    void everyActionRequiresWhiteWingCapabilityAndGuardRequiresAnEntityCollection() {
         var category = AcceleratorProgramNodeCatalog.ACCELERATOR;
         var definition = AbilityProgramDefinitions.require(category);
         for (var id : List.of(AcceleratorProgramNodeIds.WING_SWEEP,
@@ -87,13 +87,14 @@ class WhiteWingProgramNodeContractTest {
             var nodes = List.of(
                     new ProgramGraph.Node(0, BaseAbilityProgramDefinition.entryId(category), 1, new JsonObject()),
                     new ProgramGraph.Node(1, id, 1, new JsonObject()),
-                    new ProgramGraph.Node(2, AcceleratorProgramNodeIds.CASTER, 1, new JsonObject()));
+                    new ProgramGraph.Node(2, Identifier.parse("academy:program/core/collection/factor_empty"),
+                            1, new JsonObject()));
             var edges = new ArrayList<ProgramGraph.Edge>();
             edges.add(new ProgramGraph.Edge(new ProgramGraph.Endpoint(0, "flow"), new ProgramGraph.Endpoint(1, "flow")));
             if (id.equals(AcceleratorProgramNodeIds.GUARD_ENTITY)) {
                 assertFalse(definition.compile(new ProgramGraph(nodes, edges),
                         Set.of(AcceleratorProgramCapabilities.WHITE_WING)).valid());
-                edges.add(new ProgramGraph.Edge(new ProgramGraph.Endpoint(2, "entity"), new ProgramGraph.Endpoint(1, "entity")));
+                edges.add(new ProgramGraph.Edge(new ProgramGraph.Endpoint(2, "value"), new ProgramGraph.Endpoint(1, "entities")));
             }
             var graph = new ProgramGraph(nodes, edges);
             var denied = definition.compile(graph, Set.of());

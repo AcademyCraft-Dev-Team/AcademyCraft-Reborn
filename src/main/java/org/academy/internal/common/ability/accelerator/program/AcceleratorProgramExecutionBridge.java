@@ -143,7 +143,8 @@ public final class AcceleratorProgramExecutionBridge {
             return ProgramNodeStep.next("flow");
         });
         put(result, AcceleratorProgramNodeIds.GUARD_ENTITY, (context, _, inputs) -> {
-            stage(context, runtime(context).guardEntity(entity(inputs, "entity")));
+            var targets = (ProgramFactor.Collection) inputs.require("entities", ProgramValueTypes.FACTOR_COLLECTION).value();
+            stage(context, runtime(context).guardEntities(targets));
             return ProgramNodeStep.next("flow");
         });
         put(result, AcceleratorProgramNodeIds.CASTER, (context, _, _) -> data(

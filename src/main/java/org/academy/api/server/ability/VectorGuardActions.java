@@ -2,6 +2,7 @@ package org.academy.api.server.ability;
 
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.Vec3;
@@ -9,10 +10,17 @@ import org.academy.api.server.ability.vector.VectorOperationAuthority;
 import org.academy.api.server.ability.vector.VectorOperationRequest;
 import org.academy.api.server.ability.vector.VectorOperationService;
 import org.academy.api.server.damage.HealthLossGuards;
+import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.accelerator.reflection.VectorDefenseProficiency;
+import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
+import org.academy.internal.common.ability.accelerator.reflection.compat.VectorDefenseCpBudget;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileRedirects;
+import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
+import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -22,12 +30,14 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
-/** Source-owned, resource-backed protection for the caster and one explicitly selected ally. */
+/** Source-owned vector defense over an area or an explicitly selected group. */
 public final class VectorGuardActions {
-    public static final int DURATION_TICKS = 80;
+    public static final int DURATION_TICKS = 200;
+    public static final double AREA_RADIUS = 24;
     public static final int MAXIMUM_DEFLECTIONS_PER_TICK = 4;
-    public static final double PROJECTILE_COST = 2;
     private static final double INTERCEPTION_RADIUS = 1.5;
     private static final Map<LivingEntity, List<Guard>> PROTECTED = new IdentityHashMap<>();
 
@@ -36,12 +46,48 @@ public final class VectorGuardActions {
 
     private VectorGuardActions() {}
 
-    public static AbilityExecutionHandle protect(AbilityActorContext actor, @Nullable LivingEntity ally,
-                                                  Predicate<LivingEntity> friendly,
-                                                  VectorOperationAuthority authority, Consumer<GuardImpact> impacts) {
+    public interface Protection extends AbilityExecutionHandle {
+        List<LivingEntity> subjects();
+    }
+
+    public static Protection protectArea(AbilityActorContext actor, Predicate<LivingEntity> friendly,
+                                         BooleanSupplier enabled, VectorOperationAuthority authority,
+                                         Consumer<GuardImpact> impacts) {
+        var caster = actor.subject();
+        Predicate<LivingEntity> inArea = target -> caster.distanceToSqr(target) <= AREA_RADIUS * AREA_RADIUS
+                && (target == caster || friendly.test(target));
+        return protect(actor, () -> {
+            var nearby = new ArrayList<LivingEntity>();
+            nearby.add(caster);
+            nearby.addAll(actor.level().getEntitiesOfClass(LivingEntity.class, caster.getBoundingBox().inflate(AREA_RADIUS),
+                    target -> target != caster));
+            return nearby;
+        }, inArea, enabled, authority, impacts);
+    }
+
+    public static Protection protectTargets(AbilityActorContext actor, Collection<LivingEntity> targets,
+                                            BooleanSupplier enabled, VectorOperationAuthority authority,
+                                            Consumer<GuardImpact> impacts) {
+        var selected = List.copyOf(targets);
+        return protect(actor, () -> selected, _ -> true, enabled, authority, impacts);
+    }
+
+    private static Protection protect(AbilityActorContext actor, Supplier<List<LivingEntity>> targets,
+                                      Predicate<LivingEntity> filter, BooleanSupplier enabled,
+                                      VectorOperationAuthority authority, Consumer<GuardImpact> impacts) {
         if (!actor.level().getServer().isSameThread()) throw new IllegalStateException("Guard requires the server thread");
-        return new Guard(actor, ally, Objects.requireNonNull(friendly),
+        return new Guard(actor, targets, filter, enabled,
                 Objects.requireNonNull(authority), Objects.requireNonNull(impacts));
+    }
+
+    public static AbilityExecutionHandle protect(AbilityActorContext actor, @Nullable LivingEntity ally,
+                                                  Predicate<LivingEntity> friendly, VectorOperationAuthority authority,
+                                                  Consumer<GuardImpact> impacts) {
+        var caster = actor.subject();
+        var selected = ally == null || ally == caster ? List.of(caster) : List.of(caster, ally);
+        return protect(actor, () -> selected, target -> target == caster
+                || friendly.test(target) && caster.distanceToSqr(target) <= AREA_RADIUS * AREA_RADIUS,
+                () -> true, authority, impacts);
     }
 
     /** Called before native projectile movement, using this tick's complete swept path. */
@@ -77,11 +123,12 @@ public final class VectorGuardActions {
 
     private record Interception(LivingEntity target, Vec3 point) {}
 
-    private static final class Guard implements AbilityExecutionHandle {
+    private static final class Guard implements Protection {
         private final AbilityActorContext actor;
         private final ServerLevel level;
-        private final @Nullable LivingEntity ally;
-        private final Predicate<LivingEntity> friendly;
+        private final Supplier<List<LivingEntity>> targets;
+        private final Predicate<LivingEntity> filter;
+        private final BooleanSupplier enabled;
         private final VectorOperationAuthority authority;
         private final Consumer<GuardImpact> impacts;
         private final Identifier source;
@@ -91,12 +138,14 @@ public final class VectorGuardActions {
         private int deflections;
         private boolean stopped;
 
-        Guard(AbilityActorContext actor, @Nullable LivingEntity ally, Predicate<LivingEntity> friendly,
+        Guard(AbilityActorContext actor, Supplier<List<LivingEntity>> targets, Predicate<LivingEntity> filter,
+              BooleanSupplier enabled,
               VectorOperationAuthority authority, Consumer<GuardImpact> impacts) {
             this.actor = actor;
             level = actor.level();
-            this.ally = ally;
-            this.friendly = friendly;
+            this.targets = targets;
+            this.filter = filter;
+            this.enabled = enabled;
             this.authority = authority;
             this.impacts = impacts;
             source = Identifier.fromNamespaceAndPath("academy", "wing_guard/" + actor.subject().getUUID() + "/" + UUID.randomUUID());
@@ -110,41 +159,81 @@ public final class VectorGuardActions {
         private boolean boundaryValid() {
             return !stopped && level.getGameTime() < expires && actor.subject().level() == level
                     && !actor.subject().isRemoved()
-                    && (!(actor.subject() instanceof net.minecraft.server.level.ServerPlayer player) || !player.hasDisconnected());
+                    && (!(actor.subject() instanceof ServerPlayer player) || !player.hasDisconnected())
+                    && enabled.getAsBoolean();
         }
 
         private boolean eligible(LivingEntity target) {
-            return target.level() == level && target.isAlive() && !target.isRemoved()
-                    && (target == actor.subject() || target == ally && !target.isSpectator()
-                    && friendly.test(target) && actor.subject().distanceToSqr(target) <= range() * range());
+            return target.level() == level && target.isAlive() && validTargetBoundary(target);
         }
 
-        private double range() { return actor.milestone() >= 2 ? 12 : 8; }
+        private boolean validTargetBoundary(LivingEntity target) {
+            return target.level() == level && !target.isRemoved() && !target.isSpectator() && filter.test(target);
+        }
 
         private void refresh() {
             if (!valid()) { stop(); return; }
             for (var target : List.copyOf(subjects)) if (!eligible(target)) remove(target);
-            add(actor.subject());
-            if (ally != null && ally != actor.subject() && eligible(ally)) add(ally);
+            for (var target : targets.get()) if (eligible(target)) add(target);
         }
+
+        @Override public List<LivingEntity> subjects() { return List.copyOf(subjects); }
 
         private void add(LivingEntity target) {
             if (!subjects.add(target)) return;
             PROTECTED.computeIfAbsent(target, ignored -> new ArrayList<>()).add(this);
-            HealthLossGuards.set(target, source, actor.resource(), actor.milestone() >= 3 ? 4 : 6, true,
-                    resolution -> impacts.accept(new GuardImpact(target, target.getBoundingBox().getCenter(), resolution)),
-                    () -> boundaryValid() && !target.isRemoved() && target.level() == level
-                            && (target == actor.subject() || actor.subject().distanceToSqr(target) <= range() * range()));
+            VectorHealthLedger.acquireGuard(target);
+            HealthLossGuards.set(target, source, actor.resource(), this::resolveLoss, resolution -> {
+                recordCost(VectorDefenseCpBudget.Channel.DAMAGE, resolution.cost());
+                impacts.accept(new GuardImpact(target, target.getBoundingBox().getCenter(), resolution));
+            }, () -> boundaryValid() && validTargetBoundary(target));
         }
 
         private void remove(LivingEntity target) {
             subjects.remove(target);
-            HealthLossGuards.set(target, source, actor.resource(), 1, false);
+            HealthLossGuards.remove(target, source);
+            VectorHealthLedger.releaseGuard(target);
             var guards = PROTECTED.get(target);
             if (guards != null) {
                 guards.remove(this);
                 if (guards.isEmpty()) PROTECTED.remove(target);
             }
+        }
+
+        private HealthLossGuards.Resolution resolveLoss(double current, double requested, double available) {
+            var loss = (float) Math.max(0, current - Math.max(0, requested));
+            var costSkill = Skills.VECTOR_REFLECTION.get();
+            float maximum = (float) actor.resource().capacity();
+            float intensity = 1;
+            int milestone = EntityAbilityService.inspect(actor.subject())
+                    .map(state -> state.milestone(costSkill.getKey())).orElse(0);
+            if (actor.subject() instanceof ServerPlayer player) {
+                intensity = AbilitySystemServer.getSystem(player).getPlayerCalculationIntensity(player.getUUID());
+                milestone = VectorDefenseProficiency.effectiveMilestone(player, costSkill);
+            }
+            var result = VectorDefenseProficiency.calculate(loss, (float) available, maximum, intensity, milestone,
+                    maximum * .01f, false);
+            var cost = Math.min(available, actualCost(VectorDefenseCpBudget.Channel.DAMAGE, result.baseCpCost()));
+            return new HealthLossGuards.Resolution(Math.max(0, requested) + result.processedDamage(),
+                    result.processedDamage(), cost, loss > 0 && result.isFull());
+        }
+
+        private double actualCost(VectorDefenseCpBudget.Channel channel, float baseCost) {
+            var skill = Skills.VECTOR_REFLECTION.get();
+            if (!(actor.subject() instanceof ServerPlayer player)) {
+                return baseCost * SkillTuning.costMultiplier(EntityAbilityService.config(actor.subject()), skill);
+            }
+            var system = AbilitySystemServer.getSystem(player);
+            var budgeted = VectorDefenseCpBudget.limitBaseCost(player, channel, baseCost);
+            var proficiency = skill.adjustProficiencyCost(player,
+                    org.academy.api.common.ability.SkillProficiencyProfile.CostKind.CONTINUOUS, budgeted);
+            var tuned = proficiency * SkillTuning.costMultiplier(player, skill);
+            return Math.max(0, OutputControl.adjustCpCost(system, player.getUUID(), skill, tuned)
+                    * system.getPlayerCalculationIntensity(player.getUUID()));
+        }
+
+        private void recordCost(VectorDefenseCpBudget.Channel channel, double cost) {
+            if (actor.subject() instanceof ServerPlayer player) VectorDefenseCpBudget.record(player, channel, (float) cost);
         }
 
         private boolean intercept(Projectile projectile, LivingEntity target, Vec3 point) {
@@ -160,16 +249,19 @@ public final class VectorGuardActions {
             var observation = VectorOperationService.observe(projectile);
             var preparation = VectorOperationService.prepare(actor, authority, observation.handle(), request);
             if (!preparation.prepared() || preparation.plan().isEmpty()) return false;
-            var debit = actor.resource().debit(PROJECTILE_COST);
+            var cost = actualCost(VectorDefenseCpBudget.Channel.PROJECTILE,
+                    VectorReflection.Server.projectileReflectionCost(speed));
+            var debit = actor.resource().debit(cost);
             if (debit == null) return false;
             boolean applied = false;
             try {
                 applied = VectorOperationService.apply(actor, preparation.plan().orElseThrow()).applied();
                 if (!applied) return false;
                 debit.commit();
+                recordCost(VectorDefenseCpBudget.Channel.PROJECTILE, cost);
                 deflections++;
                 impacts.accept(new GuardImpact(target, point,
-                        new HealthLossGuards.Resolution(target.getHealth(), 0, PROJECTILE_COST, true)));
+                        new HealthLossGuards.Resolution(target.getHealth(), 0, cost, true)));
                 return true;
             } finally {
                 if (!applied) debit.rollback();
@@ -180,6 +272,7 @@ public final class VectorGuardActions {
             refresh();
             if (stopped) return false;
             for (var target : List.copyOf(subjects)) {
+                VectorHealthLedger.repair(target);
                 for (var projectile : level.getEntitiesOfClass(Projectile.class,
                         target.getBoundingBox().inflate(INTERCEPTION_RADIUS))) {
                     VectorGuardActions.intercept(projectile);

@@ -6,7 +6,7 @@ import org.jspecify.annotations.Nullable;
 
 /** Bounded white-wing intents shared by input, NPC controllers and precision programs. */
 public enum WhiteWingAction {
-    SWEEP("wing_sweep", 30, 20), DASH("wing_dash", 60, 80), GUARD("guard_entity", 40, 200);
+    SWEEP("wing_sweep", 30, 20), DASH("wing_dash", 60, 80), GUARD("guard_entity", 40, 0);
 
     private final Identifier id;
     public final double cost;

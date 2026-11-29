@@ -227,8 +227,7 @@ public final class WhiteWing extends Skill {
         public static void handleAction(ActionPacket packet) {
             var player = packet.getPacketListener().getPlayer();
             if (!isActive(player) || packet.epoch != WhiteWingActionsRuntime.epoch(player)) return;
-            WhiteWingActionsRuntime.tryAction(player, packet.action,
-                    packet.action == WhiteWingAction.GUARD ? WhiteWingActionsRuntime.aimedAlly(player) : null, 1);
+            WhiteWingActionsRuntime.tryAction(player, packet.action, null, 1);
         }
 
         @SubscribePacket
@@ -251,7 +250,7 @@ public final class WhiteWing extends Skill {
         }
 
         private static void suspend(ServerPlayer player) {
-            WhiteWingActionsRuntime.stop(player);
+            WhiteWingActionsRuntime.close(player);
             WingFlightRuntime.clear(player, Skills.WHITE_WING.get());
             WingFlightSupport.sync(player, AttachmentTypes.ACTIVATED_WHITE_WING.get(), false);
             AbilitySystemServer.getSystem(player).releaseMaintenanceOccupation(
@@ -265,6 +264,7 @@ public final class WhiteWing extends Skill {
 
         private static void tick(ServerPlayer player) {
             if (player.hasDisconnected()) { suspend(player); return; }
+            WhiteWingActionsRuntime.tickGuard(player);
             var skill = Skills.WHITE_WING.get();
             boolean active = skill.isEnabled(player) && player.isAlive() && !player.hasDisconnected()
                     && !player.isSpectator() && !player.isPassenger()
@@ -290,13 +290,16 @@ public final class WhiteWing extends Skill {
         }
         @SubscribeEvent public static void onLeave(EntityLeaveLevelEvent event) {
             if (!event.getLevel().isClientSide() && event.getEntity() instanceof LivingEntity subject)
-                WhiteWingActionsRuntime.stop(subject);
+                WhiteWingActionsRuntime.close(subject);
         }
         @SubscribeEvent public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
             if (event.getEntity() instanceof ServerPlayer player) Server.suspend(player);
         }
         @SubscribeEvent public static void onOverload(org.academy.api.common.ability.event.AbilityOverloadEvent event) {
-            if (event.getEntity() instanceof ServerPlayer player) Server.forceDeactivate(player);
+            if (event.getEntity() instanceof ServerPlayer player) {
+                WhiteWingActionsRuntime.close(player);
+                Server.forceDeactivate(player);
+            }
         }
         @SubscribeEvent public static void onDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
             if (event.getEntity() instanceof ServerPlayer player) {
