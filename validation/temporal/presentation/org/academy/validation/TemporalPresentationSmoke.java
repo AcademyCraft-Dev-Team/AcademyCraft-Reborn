@@ -1,15 +1,20 @@
 package org.academy.validation;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -29,13 +34,19 @@ import org.academy.api.server.time.TemporalField;
 import org.academy.api.server.time.TemporalFieldLease;
 import org.academy.api.server.time.TemporalPauseSource;
 import org.academy.api.server.time.TemporalScope;
+import org.academy.internal.client.time.TemporalSpatialPresentation;
 import org.academy.internal.client.time.TemporalSpatialPresentation.ParticleClock;
+import org.academy.internal.common.network.TemporalVisualFields;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
 public final class TemporalPresentationSmoke {
     private static final boolean TENSURA = Boolean.getBoolean("academy.temporalTensuraSmoke");
+    private static final double[] PICKUP_RATES = {1.0D, 0.25D, 2.0D};
+    private static final List<String> PICKUP_FAILURES = new ArrayList<>();
     private static volatile ItemEntity serverItem;
     private static volatile Entity projectile;
     private static volatile Vec3 projectileStart;
@@ -49,6 +60,10 @@ public final class TemporalPresentationSmoke {
     private static float frozenAge;
     private static boolean opened;
     private static int startupTicks;
+    private static volatile List<Entity> pickupEntities;
+    private static int pickupRateIndex;
+    private static int pickupStartTick = -1;
+    private static boolean pickupRequested;
 
     private TemporalPresentationSmoke() {}
 
@@ -95,6 +110,10 @@ public final class TemporalPresentationSmoke {
                 phase++;
                 var playerId = client.player.getUUID();
                 server.execute(() -> spawn(server.getPlayerList().getPlayer(playerId)));
+                return;
+            }
+            if (phase == 7) {
+                checkPickups(client, server);
                 return;
             }
             var item = serverItem;
@@ -147,13 +166,13 @@ public final class TemporalPresentationSmoke {
                         spawnProjectile(server.getPlayerList().getPlayer(playerId));
                     });
                 } else {
+                    phase = 7;
+                    var playerId = client.player.getUUID();
                     server.execute(() -> {
                         lease.close();
                         item.discard();
+                        spawnPickups(server.getPlayerList().getPlayer(playerId), PICKUP_RATES[0]);
                     });
-                    AcademyCraft.LOGGER.info("TEMPORAL_PRESENTATION_SMOKE_PASSED position={} frames={} scaledFrames={}",
-                            stop, frozenFrames, scaledFrames);
-                    client.stop();
                 }
             } else if (phase == 6 && projectile != null) {
                 var trackedProjectile = client.level.getEntity(projectile.getId());
@@ -179,6 +198,93 @@ public final class TemporalPresentationSmoke {
             AcademyCraft.LOGGER.error("TEMPORAL_PRESENTATION_SMOKE_FAILED", failure);
             client.stop();
         }
+    }
+
+    private static void checkPickups(Minecraft client, MinecraftServer server) {
+        var entities = pickupEntities;
+        if (entities == null) return;
+        var level = client.level;
+        var playerId = client.player.getUUID();
+        double rate = PICKUP_RATES[pickupRateIndex];
+        if (!pickupRequested) {
+            for (var entity : entities) {
+                var tracked = level.getEntity(entity.getId());
+                if (tracked == null || TemporalSpatialPresentation.scale(level, TemporalVisualFields.PARTICLE,
+                        tracked.getX(), tracked.getY(), tracked.getZ()) != rate) return;
+            }
+            pickupRequested = true;
+            server.execute(() -> {
+                var player = server.getPlayerList().getPlayer(playerId);
+                for (var entity : entities) {
+                    entity.playerTouch(player);
+                    if (!entity.isRemoved()) serverFailure = "Pickup failed for " + entity.getType();
+                }
+            });
+            return;
+        }
+
+        int pickupParticles = pickupParticleCount(client);
+        if (pickupStartTick < 0) {
+            if (pickupParticles == 0) return;
+            pickupStartTick = clientTicks;
+        }
+        int elapsed = clientTicks - pickupStartTick;
+        int expected = elapsed < 3 ? entities.size() : 0;
+        if (pickupParticles != expected) {
+            PICKUP_FAILURES.add(rate + "x tick " + elapsed + ": expected " + expected + ", got " + pickupParticles);
+        }
+        if (elapsed < 3 || pickupParticles != 0) return;
+        for (var entity : entities) {
+            if (level.getEntity(entity.getId()) != null) {
+                throw new IllegalStateException("Picked up entity still tracked: " + entity.getType());
+            }
+        }
+        AcademyCraft.LOGGER.info("TEMPORAL_PICKUP_SMOKE rate={} tracked entities removed; pickup animations checked", rate);
+        pickupEntities = null;
+        pickupStartTick = -1;
+        pickupRequested = false;
+        int next = ++pickupRateIndex;
+        server.execute(() -> {
+            if (lease != null) lease.close();
+            if (next < PICKUP_RATES.length) spawnPickups(server.getPlayerList().getPlayer(playerId), PICKUP_RATES[next]);
+        });
+        if (next == PICKUP_RATES.length) {
+            if (!PICKUP_FAILURES.isEmpty()) throw new IllegalStateException(String.join(", ", PICKUP_FAILURES));
+            AcademyCraft.LOGGER.info("TEMPORAL_PRESENTATION_SMOKE_PASSED position={} frames={} scaledFrames={}",
+                    stop, frozenFrames, scaledFrames);
+            client.stop();
+        }
+    }
+
+    private static int pickupParticleCount(Minecraft client) {
+        String[] counts = client.particleEngine.countParticles().split(" ");
+        for (int i = 0; i + 1 < counts.length; i += 2) {
+            if (counts[i].equals(ParticleRenderType.ITEM_PICKUP.shorthand())) return Integer.parseInt(counts[i + 1]);
+        }
+        return 0;
+    }
+
+    private static void spawnPickups(ServerPlayer player, double rate) {
+        var level = player.level();
+        var pos = player.position().add(0, 5, 0);
+        var item = new ItemEntity(level, pos.x, pos.y, pos.z, new ItemStack(Items.DIAMOND), 0, 0, 0);
+        item.setNoPickUpDelay();
+        var orb = new ExperienceOrb(level, pos.x + 1, pos.y, pos.z, 1);
+        var arrow = new Arrow(level, pos.x - 1, pos.y, pos.z, new ItemStack(Items.ARROW), null);
+        arrow.pickup = AbstractArrow.Pickup.ALLOWED;
+        arrow.setNoPhysics(true);
+        var entities = List.<Entity>of(item, orb, arrow);
+        for (var entity : entities) {
+            entity.setNoGravity(true);
+            if (!level.addFreshEntity(entity)) {
+                serverFailure = "Couldn't spawn pickup entity " + entity.getType();
+                return;
+            }
+        }
+        lease = rate == 1.0D ? null : TemporalApi.get(item).acquireField(new TemporalField(
+                TemporalScope.sphere(level.dimension(), pos, 4.0D), Set.of(TemporalChannel.ENTITY),
+                rate, TemporalPauseSource.EXTERNAL_COMPATIBILITY));
+        pickupEntities = entities;
     }
 
     private static void setItemRate(ItemEntity item, double scale) {
