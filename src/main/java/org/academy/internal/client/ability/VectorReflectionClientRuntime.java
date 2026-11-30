@@ -43,7 +43,7 @@ public final class VectorReflectionClientRuntime {
         }
 
         VectorHealthLedger.arm(player);
-        player.getHealth();
+        if (VectorHealthLedger.protectedHealth(player) == 0.0f) return;
         VectorHealthLedger.repair(player);
         sanitize(player);
         var level = minecraft.level;

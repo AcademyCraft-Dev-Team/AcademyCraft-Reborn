@@ -68,7 +68,6 @@ public final class VectorReflectionRuntime {
             VectorHealthLedger.disarm(previous);
         }
         VectorHealthLedger.arm(player);
-        player.getHealth();
         anchor.player = new WeakReference<>(player);
 
         EntityControlApi.protectFromExternalRemoval(player);

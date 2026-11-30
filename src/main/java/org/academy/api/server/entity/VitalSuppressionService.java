@@ -20,9 +20,16 @@ public final class VitalSuppressionService {
     public static final int UNTIL_RELEASED = -1;
     private VitalSuppressionService() {}
 
+    /** Last accepted health while full vector protection is armed. NaN selects the ordinary reader. */
+    public static float protectedHealth(LivingEntity subject) {
+        return org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger.protectedHealth(subject);
+    }
+
     /** Applies an authorized damage intent as a source-owned ceiling and defers lethal completion. */
     public static @Nullable VitalSuppressionLease suppressDamageIntent(LivingDamageIntentEvent event,
             Identifier source, int durationTicks, LivingEntity actor, BooleanSupplier stillAuthorized) {
+        if (!(HealthDamageObservations.admittedDamage(event.getEntity(), event.source(), event.damage())
+                >= event.damage())) return null;
         float absorbed = event.bypassAbsorption() ? 0 : Math.min(event.beforeAbsorption(), event.damage());
         float loss = Math.max(0, event.damage() - absorbed);
         if (!(loss > 0) || !Float.isFinite(loss) || !Float.isFinite(event.beforeHealth())) return null;

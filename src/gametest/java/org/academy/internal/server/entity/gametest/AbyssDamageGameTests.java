@@ -31,7 +31,10 @@ import org.academy.api.server.entity.VitalSuppressionService;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.skills.lv5.CrossingTheAbyss;
+import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
+import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
 import org.academy.internal.common.attachment.AttachmentTypes;
+import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.world.damagesource.*;
 
 import java.util.ArrayList;
@@ -42,6 +45,7 @@ import java.util.function.Consumer;
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class AbyssDamageGameTests {
     private static final Identifier TYPE = AcademyCraft.academy("abyss_damage_function");
+    private static final Identifier REFLECTION_CASE = AcademyCraft.academy("abyss_vector_reflection");
 
     @SubscribeEvent public static void registerType(RegisterEvent event) {
         event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> DamageTest.CODEC);
@@ -52,9 +56,12 @@ public final class AbyssDamageGameTests {
                 new TestEnvironmentDefinition.AllOf(List.of()));
         event.registerTest(AcademyCraft.academy("abyss_damage"), new DamageTest(new TestData<>(environment,
                 Identifier.withDefaultNamespace("empty"), 100, 0, true, Rotation.NONE, false, 1, 1, false, 16)));
+        var reflection = event.registerEnvironment(REFLECTION_CASE, new TestEnvironmentDefinition.AllOf(List.of()));
+        event.registerTest(REFLECTION_CASE, new DamageTest(new TestData<>(reflection,
+                Identifier.withDefaultNamespace("empty"), 100, 0, true, Rotation.NONE, false, 1, 1, false, 16)));
     }
 
-    private static void verify(GameTestHelper helper) {
+    private static void verify(GameTestHelper helper, boolean reflectionCase) {
         var level = helper.getLevel();
         boolean inverse = net.neoforged.fml.ModList.get().isLoaded("academy_inverse_reasoning");
         // Inverse Reasoning reserves Abyss access for explicitly authorized test actors.
@@ -84,8 +91,14 @@ public final class AbyssDamageGameTests {
             player.setData(AttachmentTypes.CROSSING_THE_ABYSS_ACTIVE.get(), true);
             helper.assertTrue(CrossingTheAbyss.Server.isActive(player), "Abyss passive could not be enabled");
 
-            var melee = cow(helper, entities);
             var attack = player.damageSources().playerAttack(player);
+            var skillSource = SkillDamageSource.of(player, Skills.WHITE_WING.get(), DamageTypes.CTA);
+            if (reflectionCase) {
+                verifyReflection(helper, player, attack, skillSource);
+                helper.succeed();
+                return;
+            }
+            var melee = cow(helper, entities);
             melee.hurtServer(level, attack, 4);
             assertSuppressed(helper, melee, 36, "Ordinary melee");
             melee.invulnerableTime = 0;
@@ -99,7 +112,6 @@ public final class AbyssDamageGameTests {
             assertSuppressed(helper, projectile, 35, "Owned projectile");
 
             var direct = cow(helper, entities);
-            var skillSource = SkillDamageSource.of(player, Skills.WHITE_WING.get(), DamageTypes.CTA);
             new CTAEntityActuallyHurt(direct).actuallyHurt(skillSource, 6, true);
             assertSuppressed(helper, direct, 34, "Another skill's direct damage");
             verifyConstantDamage(helper, entities, attack, skillSource);
@@ -241,6 +253,66 @@ public final class AbyssDamageGameTests {
                 entity.discard();
             }
             level.getServer().getPlayerList().remove(player);
+        }
+    }
+
+    private static void verifyReflection(GameTestHelper helper, ServerPlayer attacker,
+                                         DamageSource attack, DamageSource direct) {
+        var level = helper.getLevel();
+        var profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "abyss-reflector");
+        var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false);
+        var defender = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
+        var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND) {
+            @Override public boolean isMemoryConnection() { return true; }
+        };
+        var channel = new io.netty.channel.embedded.EmbeddedChannel(connection);
+        net.neoforged.neoforge.network.registration.NetworkRegistry.configureMockConnection(connection);
+        level.getServer().getPlayerList().placeNewPlayer(connection, defender, cookie);
+        defender.connection.markClientLoaded();
+        try {
+            defender.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            attacker.setData(AttachmentTypes.PVP_ENABLED.get(), true);
+            defender.setData(AttachmentTypes.PVP_ENABLED.get(), true);
+            helper.assertTrue(!PvpSetting.shouldPrevent(attacker, defender), "Fixture PVP is disabled");
+            var system = AbilitySystemServer.getSystem(defender);
+            var id = defender.getUUID();
+            system.setPlayerAbilityCategory(id, AbilityCategories.ACCELERATOR.get());
+            system.setPlayerLevel(id, 5);
+            var reflection = Skills.VECTOR_REFLECTION.get();
+            system.addPlayerSkill(defender, reflection.getKeyString());
+            var data = system.getPlayerData(id);
+            data.setAcademyMaxCp(1000);
+            data.getCpData().setMaxCP(1000);
+            data.getCpData().setAvailableCP(1000);
+            defender.getAttribute(Attributes.MAX_ABSORPTION).setBaseValue(4);
+            defender.setAbsorptionAmount(3);
+            defender.setHealth(2);
+            if (!reflection.isEnabled(defender)) reflection.toggle(defender);
+            VectorReflection.Server.maintainProtection(defender);
+            helper.assertTrue(VectorReflection.Server.usesFullInstanceProtection(defender)
+                            && defender.getHealth() == 2 && defender.getAbsorptionAmount() == 3,
+                    "Reflection fixture was not armed at low health");
+
+            float cpBefore = system.getPlayerAvailableCP(id);
+            helper.assertTrue(!new CTAEntityActuallyHurt(defender).actuallyHurt(direct, 12, true),
+                    "Direct CTA claimed damage after full reflection");
+            helper.assertTrue(system.getPlayerAvailableCP(id) < cpBefore, "Direct CTA skipped reflection CP settlement");
+            HealthDamageObservations.dispatch(defender, attack, 12, () -> defender.hurtServer(level, attack, 12));
+            HealthDamageObservations.dispatch(defender, attack, 12, () -> false);
+            helper.assertTrue(defender.getHealth() == 2 && EntityControlApi.getTrueHealth(defender) == 2
+                            && VectorHealthLedger.guardRead(defender, 0) == 2
+                            && VectorHealthLedger.guardRead(defender, 20) == 2
+                            && defender.isAlive() && !defender.isDeadOrDying()
+                            && defender.getAbsorptionAmount() == 3 && !VitalSuppressionService.isSuppressed(defender),
+                    "Rejected hit changed protected health, shield or life state");
+            reflection.toggle(defender);
+            VectorReflection.Server.clearProtection(defender);
+            defender.heal(3);
+            helper.assertTrue(defender.getHealth() == 5, "Rejected hit left a deferred healing lock");
+        } finally {
+            VectorReflection.Server.clearProtection(defender);
+            level.getServer().getPlayerList().remove(defender);
+            channel.finishAndReleaseAll();
         }
     }
 
@@ -469,7 +541,9 @@ public final class AbyssDamageGameTests {
     private static final class DamageTest extends GameTestInstance {
         private static final MapCodec<DamageTest> CODEC = TestData.CODEC.xmap(DamageTest::new, DamageTest::info);
         private DamageTest(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { verify(helper); }
+        @Override public void run(GameTestHelper helper) {
+            verify(helper, info().environment().unwrapKey().map(key -> key.identifier().equals(REFLECTION_CASE)).orElse(false));
+        }
         @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
         @Override protected MutableComponent typeDescription() { return Component.literal("Abyss all-damage passive"); }
     }

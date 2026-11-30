@@ -61,6 +61,10 @@ public final class EntityControlApi {
 
     public static float getTrueHealth(LivingEntity entity) {
         if (entity == null) return 0.0f;
+        if (!VitalSuppressionService.isRawRead(entity)) {
+            float protectedHealth = VitalSuppressionService.protectedHealth(entity);
+            if (!Float.isNaN(protectedHealth)) return protectedHealth;
+        }
         var value = getAuthoritativeHealth(entity);
         value = applyHealthReadGuards(entity, Math.max(0.0f, value));
         var projected = VitalSuppressionService.projectedHealth(entity, value);

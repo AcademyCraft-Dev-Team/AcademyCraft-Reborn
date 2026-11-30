@@ -16,6 +16,9 @@ import org.academy.api.server.entity.VitalSuppressionService;
 import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.api.server.damage.HealthLossGuards;
+import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
+import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
+import net.minecraft.server.level.ServerPlayer;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -54,6 +57,9 @@ public final class VitalSuppressionRuntime {
         requireDuration(durationTicks);
         if (!Float.isFinite(committedHealth) || committedHealth < 0) {
             throw new IllegalArgumentException("Invalid committed health");
+        }
+        if (subject instanceof ServerPlayer player && VectorReflection.Server.usesFullInstanceProtection(player)) {
+            return INACTIVE;
         }
         float current = TrueHealthOffsetRuntime.effectiveHealth(subject);
         float health = Float.isFinite(current) ? Math.min(Math.max(0, current), committedHealth) : committedHealth;
@@ -98,7 +104,7 @@ public final class VitalSuppressionRuntime {
         if (subject == null || isRawRead(subject)) return Float.NaN;
         if (EntityExecutionService.isTerminal(subject)) return 0;
         var state = state(subject);
-        if (state == null) return Float.NaN;
+        if (state == null || !Float.isNaN(VectorHealthLedger.protectedHealth(subject))) return Float.NaN;
         float ceiling = state.ceiling(now(subject));
         if (!Float.isFinite(ceiling)) return Float.NaN;
         if (!Float.isFinite(observed)) return ceiling;
@@ -130,6 +136,9 @@ public final class VitalSuppressionRuntime {
 
     public static float clampHealthWrite(LivingEntity subject, float requested) {
         if (EntityExecutionService.isTerminal(subject)) return 0;
+        if (!Float.isNaN(VectorHealthLedger.protectedHealth(subject))) {
+            return VectorHealthLedger.guardWrite(subject, requested);
+        }
         var state = state(subject);
         if (state == null) return requested;
         float ceiling = state.ceiling(now(subject));
@@ -182,7 +191,9 @@ public final class VitalSuppressionRuntime {
             org.academy.api.server.damage.HealthDamageObservations.recordCommittedHealth(subject, health);
         }
         var state = state(subject);
-        if (state != null) state.committed(health, now(subject));
+        if (state != null && Float.isNaN(VectorHealthLedger.protectedHealth(subject))) {
+            state.committed(health, now(subject));
+        }
     }
 
     private static VitalSuppressionState state(LivingEntity subject) {
@@ -204,6 +215,12 @@ public final class VitalSuppressionRuntime {
     }
 
     private static long now(LivingEntity subject) { return subject.level().getGameTime(); }
+
+    private static final VitalSuppressionLease INACTIVE = new VitalSuppressionLease() {
+        @Override public boolean isActive() { return false; }
+        @Override public boolean refresh(int durationTicks) { return false; }
+        @Override public void close() {}
+    };
 
     private static void requireServer(LivingEntity subject) {
         Objects.requireNonNull(subject);

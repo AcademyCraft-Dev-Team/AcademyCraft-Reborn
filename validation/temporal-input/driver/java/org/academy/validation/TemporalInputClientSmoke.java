@@ -105,6 +105,11 @@ public final class TemporalInputClientSmoke {
                 }
                 case 1 -> {
                     if (!enabled() || !TemporalClientRuntime.isLocalExternallyImmune()) return;
+                    if (!ACTUAL) {
+                        if (Float.isNaN(org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger
+                                .protectedHealth(client.player))) return;
+                        verifyProtectedHealthSync(client);
+                    }
                     verifyInputWrites(client);
                     if (ACTUAL) ActualTemporalProfile.beginMovement(client);
                     next(2);
@@ -181,6 +186,29 @@ public final class TemporalInputClientSmoke {
                 default -> throw new IllegalStateException("Unexpected phase " + phase);
             }
         } catch (Throwable error) { fail(client, error); }
+    }
+
+    private static void verifyProtectedHealthSync(Minecraft client) {
+        var player = client.player;
+        var connection = client.getConnection();
+        float before = player.getHealth();
+        float synchronizedHealth = before > 1 ? before - 1 : before + 1;
+        var food = player.getFoodData();
+        var original = new net.minecraft.network.protocol.game.ClientboundSetHealthPacket(
+                before, food.getFoodLevel(), food.getSaturationLevel());
+        try {
+            connection.handleSetHealth(new net.minecraft.network.protocol.game.ClientboundSetHealthPacket(
+                    synchronizedHealth, food.getFoodLevel(), food.getSaturationLevel()));
+            require(player.getHealth() == synchronizedHealth, "Protected getter ignored the vanilla health packet");
+            player.setHealth(0);
+            float observed = player.getHealth();
+            boolean alive = player.isAlive();
+            boolean dying = player.isDeadOrDying();
+            require(observed == synchronizedHealth && alive && !dying,
+                    "Local protected health or alive state diverged: " + observed + ", alive=" + alive + ", dying=" + dying);
+        } finally {
+            connection.handleSetHealth(original);
+        }
     }
 
     @SubscribeEvent public static void rendered(RenderFrameEvent.Post event) {

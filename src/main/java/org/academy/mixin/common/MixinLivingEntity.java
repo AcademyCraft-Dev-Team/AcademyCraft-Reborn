@@ -56,7 +56,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LivingEntity.class)
-public abstract class MixinLivingEntity {
+public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
+    @org.spongepowered.asm.mixin.Unique
+    private volatile VectorHealthLedger.Entry academy$vectorHealth;
+
+    @Override
+    public VectorHealthLedger.Entry academy$getVectorHealth() {
+        return academy$vectorHealth;
+    }
+
+    @Override
+    public void academy$setVectorHealth(VectorHealthLedger.Entry entry) {
+        academy$vectorHealth = entry;
+    }
     @WrapMethod(method = "hurtServer")
     private boolean academy$observeDamage(ServerLevel level, DamageSource source, float amount,
                                            Operation<Boolean> original) {
@@ -164,10 +176,10 @@ public abstract class MixinLivingEntity {
         if ((Object) this instanceof ServerPlayer player
                 && VectorReflection.Server.usesFullInstanceProtection(player)) {
             VectorHealthLedger.arm(player);
-            return VitalSuppressionService.clampHealthWrite(entity, VectorHealthLedger.guardWrite(player, health));
+            return VitalSuppressionService.clampHealthWrite(entity, health);
         }
         if (entity.level().isClientSide() && VectorHealthLedger.isArmed(entity)) {
-            return VitalSuppressionService.clampHealthWrite(entity, VectorHealthLedger.guardWrite(entity, health));
+            return VitalSuppressionService.clampHealthWrite(entity, health);
         }
         if (VectorHealthLedger.hasGuard(entity)) health = VectorHealthLedger.boundGuardSubmission(entity, health);
         health = SurvivalDefense.clampHealthWrite(entity, health);
@@ -257,6 +269,11 @@ public abstract class MixinLivingEntity {
             return;
         }
         if (VitalSuppressionService.isRawRead(entity)) return;
+        float protectedHealth = VitalSuppressionService.protectedHealth(entity);
+        if (!Float.isNaN(protectedHealth)) {
+            cir.setReturnValue(protectedHealth);
+            return;
+        }
         var guarded = EntityControlApi.applyHealthReadGuards(
                 entity,
                 cir.getReturnValue()
@@ -281,6 +298,11 @@ public abstract class MixinLivingEntity {
             cir.setReturnValue(true);
             return;
         }
+        float protectedHealth = VitalSuppressionService.protectedHealth(entity);
+        if (!Float.isNaN(protectedHealth)) {
+            cir.setReturnValue(protectedHealth <= 0.0f);
+            return;
+        }
         if (SurvivalDefense.protects(entity, SurvivalDefenseAspect.DEATH_STATE)
                 || (Object) this instanceof ServerPlayer player
                 && VectorReflection.Server.shouldForceAlive(player)) {
@@ -293,6 +315,11 @@ public abstract class MixinLivingEntity {
         var entity = (LivingEntity) (Object) this;
         if (EntityExecutionService.isTerminal(entity) || EntityDeathRuntime.isLethal(entity)) {
             cir.setReturnValue(false);
+            return;
+        }
+        float protectedHealth = VitalSuppressionService.protectedHealth(entity);
+        if (!Float.isNaN(protectedHealth)) {
+            cir.setReturnValue(protectedHealth > 0.0f);
             return;
         }
         if (SurvivalDefense.protects(entity, SurvivalDefenseAspect.DEATH_STATE)

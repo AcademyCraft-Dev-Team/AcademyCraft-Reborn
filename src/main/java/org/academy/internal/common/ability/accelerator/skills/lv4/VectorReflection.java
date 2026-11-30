@@ -374,8 +374,14 @@ public class VectorReflection extends Skill {
 
         public static Pair<Boolean, Float> hurtServer(Player player, ServerLevel level, DamageSource source, float originalDamage) {
             if (!(player instanceof ServerPlayer serverPlayer)) return Pair.of(false, originalDamage);
+            boolean wasFullyProtected = usesFullInstanceProtection(serverPlayer);
             var coordinated = VectorIncomingDamageCoordinator.interceptVectorDefense(
                     serverPlayer, source, originalDamage);
+            boolean stillFullyProtected = usesFullInstanceProtection(serverPlayer);
+            if (wasFullyProtected || stillFullyProtected || coordinated.handled()) {
+                org.academy.api.server.damage.HealthDamageObservations.recordVectorAdmission(serverPlayer, source,
+                        stillFullyProtected ? 0.0f : coordinated.remainingDamage());
+            }
             return Pair.of(coordinated.handled(), coordinated.remainingDamage());
         }
 

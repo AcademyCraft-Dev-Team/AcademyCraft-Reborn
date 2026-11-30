@@ -42,6 +42,10 @@ public final class TrueHealthOffsetRuntime {
     private TrueHealthOffsetRuntime() {}
 
     public static float effectiveHealth(LivingEntity entity) {
+        if (!VitalSuppressionService.isRawRead(entity)) {
+            float protectedHealth = VitalSuppressionService.protectedHealth(entity);
+            if (!Float.isNaN(protectedHealth)) return protectedHealth;
+        }
         if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) {
             return projectHealth(entity, org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.health(entity, 1.0f));
         }

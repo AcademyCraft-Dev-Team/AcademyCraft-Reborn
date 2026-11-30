@@ -289,6 +289,7 @@ public final class CrossingTheAbyss extends Skill {
 
         private static void suppressCommittedDamage(LivingEntity target, DamageSource source, float committedHealth) {
             if (!Float.isFinite(committedHealth)) return;
+            if (!(org.academy.api.server.damage.HealthDamageObservations.admittedDamage(target, source, 1.0f) > 0)) return;
             var attacker = resolvePlayer(source);
             if (!(target.level() instanceof ServerLevel) || !isActive(attacker) || target == attacker || target.isRemoved()
                     || CtaFriendlyFireWhitelist.shouldProtect(attacker, target)) return;
@@ -319,6 +320,8 @@ public final class CrossingTheAbyss extends Skill {
 
         private static void suppressCommittedShield(org.academy.api.server.damage.ShieldDamageCommitEvent event) {
             var target = event.getEntity();
+            if (target instanceof LivingEntity living && !(org.academy.api.server.damage.HealthDamageObservations
+                    .admittedDamage(living, event.source(), event.before() - event.remaining()) > 0)) return;
             var attacker = resolvePlayer(event.source());
             if (!(target.level() instanceof ServerLevel) || !isActive(attacker) || target == attacker
                     || target.isRemoved() || !(event.before() > event.remaining())
@@ -371,9 +374,13 @@ public final class CrossingTheAbyss extends Skill {
             var key = new ShieldKey(attacker.getUUID(), target.getUUID(), event.pool());
             var previous = SHIELD_SUPPRESSIONS.get(key);
             if (previous == null && SHIELD_SUPPRESSIONS.size() >= MAX_SUPPRESSIONS) return;
+            float damage = target instanceof LivingEntity living
+                    ? org.academy.api.server.damage.HealthDamageObservations.admittedDamage(living, event.source(), event.damage())
+                    : event.damage();
+            if (!(damage > 0)) return;
             var lease = org.academy.api.server.entity.ShieldSuppressionService.acquireExpected(target,
                     Identifier.fromNamespaceAndPath("academy", "crossing_the_abyss/" + attacker.getUUID()),
-                    duration, event.pool(), Math.max(0, event.before() - event.damage()));
+                    duration, event.pool(), Math.max(0, event.before() - damage));
             if (previous != null) previous.lease.close();
             if (lease.isActive()) SHIELD_SUPPRESSIONS.put(key, new ShieldSuppression(attacker, target, lease));
             else SHIELD_SUPPRESSIONS.remove(key);
