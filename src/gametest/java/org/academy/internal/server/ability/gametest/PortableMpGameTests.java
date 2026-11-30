@@ -32,6 +32,7 @@ import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.world.item.ItemDataComponents;
 import org.academy.internal.common.world.item.Items;
+import org.academy.internal.common.world.item.ResourceContainerItem;
 
 import java.util.List;
 import java.util.UUID;
@@ -50,7 +51,7 @@ public final class PortableMpGameTests {
     private static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
         event.registerTest(AcademyCraft.academy("portable_mp"), new Instance(new TestData<>(environment,
-                Identifier.withDefaultNamespace("empty"), 100, 0, true, Rotation.NONE, false, 1, 1, false, 16)));
+                Identifier.withDefaultNamespace("empty"), 720, 0, true, Rotation.NONE, false, 1, 1, false, 16)));
     }
 
     private static final class Instance extends GameTestInstance {
@@ -89,8 +90,14 @@ public final class PortableMpGameTests {
                         helper.assertTrue(data.getMutableCpOccupations().stream().anyMatch(occupation ->
                                         PortableAbilityResources.occupationId(Items.IRON_SAND_UNIT.get()).equals(occupation.getSkillId())),
                                 "A real item-owned CP receipt survives ordinary CP reconciliation");
-                        helper.succeed();
-                    } finally { level.getServer().getPlayerList().remove(player); }
+                        verifyFullCharge(helper, player, false, () -> verifyFullCharge(helper, player, true, () -> {
+                            level.getServer().getPlayerList().remove(player);
+                            helper.succeed();
+                        }));
+                    } catch (Throwable failure) {
+                        level.getServer().getPlayerList().remove(player);
+                        throw failure;
+                    }
                 });
             } catch (Throwable failure) {
                 level.getServer().getPlayerList().remove(player);
@@ -118,7 +125,7 @@ public final class PortableMpGameTests {
         system.setPlayerCurrMP(player.getUUID(), 3);
         var air = system.getAeromanipResourceManager();
         close(helper, 53, air.getCurrent(player), "Only matching resource reservoirs contribute");
-        close(helper, 128 + 2048, air.getCapacity(player), "Each carried canister adds exactly 1024 MP capacity");
+        close(helper, 128 + 2 * 2048, air.getCapacity(player), "Each carried canister adds exactly 2048 MP capacity");
         helper.assertTrue(air.tryConsume(player, 35), "One payment spans personal MP and multiple canisters");
         close(helper, 0, stored(first), "The earlier backpack slot is drained first");
         close(helper, 18, stored(second), "The next slot pays the remainder");
@@ -136,7 +143,7 @@ public final class PortableMpGameTests {
                 "Insufficient CP rejects the cast before paying stored MP");
         close(helper, 8, stored(second), "CP failure preserves the reservoir");
         player.getInventory().setItem(2, ItemStack.EMPTY);
-        close(helper, 128 + 1024, air.getCapacity(player), "Removing a canister removes its capacity");
+        close(helper, 128 + 2048, air.getCapacity(player), "Removing a canister removes its capacity");
         resetCp(player);
     }
 
@@ -173,7 +180,7 @@ public final class PortableMpGameTests {
         float before = system.getPlayerAvailableCP(player.getUUID());
         helper.assertTrue(PortableAbilityResources.fill(player, air, 16) == 0, "The wrong category cannot fill an air canister");
         close(helper, before, system.getPlayerAvailableCP(player.getUUID()), "Rejected filling preserves CP");
-        var unit = filled(Items.IRON_SAND_UNIT.get(), 1020);
+        var unit = filled(Items.IRON_SAND_UNIT.get(), 2044);
         close(helper, 4, PortableAbilityResources.fill(player, unit, 16), "Nearly full units accept only the remaining capacity");
         close(helper, before - 4, system.getPlayerAvailableCP(player.getUUID()), "Filling pays exactly one CP per inserted MP");
         close(helper, 0, PortableAbilityResources.fill(player, unit, 16), "A full unit accepts no more MP");
@@ -181,6 +188,51 @@ public final class PortableMpGameTests {
         unit.set(ItemDataComponents.STORED_MP.get(), Float.NaN);
         close(helper, 0, stored(unit), "Invalid legacy component values are normalized");
         resetCp(player);
+    }
+
+    private static void verifyFullCharge(GameTestHelper helper, ServerPlayer player, boolean ironSand, Runnable next) {
+        var system = AbilitySystemServer.getSystem(player);
+        var item = ironSand ? Items.IRON_SAND_UNIT.get() : Items.COMPRESSED_AIR_CANISTER.get();
+        system.setPlayerAbilityCategory(player.getUUID(),
+                ironSand ? AbilityCategories.ELECTROMASTER.get() : AbilityCategories.AEROMANIP.get());
+        system.setPlayerMaxCP(player.getUUID(), 1000);
+        var data = system.getPlayerData(player.getUUID());
+        data.getCpData().setCurrSP(data.getCpData().getMaxSP());
+        resetCp(player);
+        close(helper, 1000, system.getPlayerAvailableCP(player.getUUID()), "The player starts with 1000 CP");
+        var stack = new ItemStack(item);
+        player.getCooldowns().removeCooldown(player.getCooldowns().getCooldownGroup(stack));
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        item.use(player.level(), player, InteractionHand.MAIN_HAND);
+        close(helper, 16, stored(stack), "First use charges immediately");
+        int duration = item.getUseDuration(stack, player);
+        // The embedded connection has no client to drive the player's item-use ticks.
+        for (int elapsed = 20; elapsed <= 320; elapsed += 20) {
+            int remaining = duration - elapsed;
+            helper.runAfterDelay(elapsed, () -> item.onUseTick(player.level(), player, stack, remaining));
+        }
+        helper.runAfterDelay(318, () -> checkChargeProgress(helper, player, stack, 1936));
+        helper.runAfterDelay(322, () -> {
+            try {
+                checkChargeProgress(helper, player, stack, 2048);
+                helper.assertTrue(!player.isUsingItem(), "A full container stops charging");
+                helper.assertTrue(data.getCpData().getCurrSP() < data.getCpData().getMaxSP(),
+                        "The hold relies on ordinary CP and SP recovery");
+                next.run();
+            } catch (Throwable failure) {
+                player.level().getServer().getPlayerList().remove(player);
+                throw failure;
+            }
+        });
+    }
+
+    private static void checkChargeProgress(GameTestHelper helper, ServerPlayer player, ItemStack stack, float expected) {
+        try {
+            close(helper, expected, stored(stack), stack.getHoverName().getString() + " timed charge");
+        } catch (Throwable failure) {
+            player.level().getServer().getPlayerList().remove(player);
+            throw failure;
+        }
     }
 
     private static void resetCp(ServerPlayer player) {
@@ -191,7 +243,7 @@ public final class PortableMpGameTests {
         data.getCpData().setAvailableCP(system.getPlayerMaxCP(player.getUUID()), system.getPlayerMaxCP(player.getUUID()));
     }
 
-    private static ItemStack filled(org.academy.internal.common.world.item.ResourceContainerItem item, float amount) {
+    private static ItemStack filled(ResourceContainerItem item, float amount) {
         var stack = new ItemStack(item);
         item.receiveResource(stack, amount, false);
         return stack;

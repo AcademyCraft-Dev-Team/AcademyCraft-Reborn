@@ -81,6 +81,7 @@ public final class PortableMpClientSmoke {
                         var system = AbilitySystemServer.getSystem(player);
                         system.setPlayerAbilityCategory(player.getUUID(), AbilityCategories.AEROMANIP.get());
                         system.setPlayerLevel(player.getUUID(), 5);
+                        system.setPlayerMaxCP(player.getUUID(), 1000);
                         learnAndEnable(player, Skills.LAMINAR_CUTTER.get());
                         system.getAeromanipResourceManager().onPlayerLogin(player);
                         system.setPlayerCurrMP(player.getUUID(), 0);
@@ -97,15 +98,16 @@ public final class PortableMpClientSmoke {
                 case 1 -> {
                     if (!ready() || waited < 30 || AbilitySystemClient.getCategory() != AbilityCategories.AEROMANIP.get()) return;
                     close(80, AbilitySystemClient.getCurrMP(), "Air MP HUD includes backpack and charm reserves");
-                    close(3200, AbilitySystemClient.getMaxMP(), "The HUD includes three separate canister capacities");
+                    close(128 + 3 * ResourceContainerItem.CAPACITY, AbilitySystemClient.getMaxMP(),
+                            "The HUD includes three separate canister capacities");
                     beginUse(client);
                     next();
                 }
                 case 2 -> {
-                    if (waited < 46) return;
+                    if (waited < 330) return;
                     endUse(client);
-                    pending = server(player -> require(stored(player.getMainHandItem()) >= 48,
-                            "Holding the normal use action fills the canister over natural ticks"));
+                    pending = server(player -> close(ResourceContainerItem.CAPACITY, stored(player.getMainHandItem()),
+                            "Holding normal use for about 16 seconds fills the canister"));
                     requestCapture("portable-air-filled-scale2");
                     next();
                 }
@@ -133,7 +135,8 @@ public final class PortableMpClientSmoke {
                 }
                 case 5 -> {
                     if (!ready() || waited < 25) return;
-                    close(2176, AbilitySystemClient.getMaxMP(), "Removing a charm withdraws its capacity from the HUD");
+                    close(128 + 2 * ResourceContainerItem.CAPACITY, AbilitySystemClient.getMaxMP(),
+                            "Removing a charm withdraws its capacity from the HUD");
                     close(0, AbilitySystemClient.getCurrMP(), "Removing stored resources withdraws their MP from the HUD");
                     pending = server(player -> {
                         airLease.close();
@@ -141,6 +144,7 @@ public final class PortableMpClientSmoke {
                         var system = AbilitySystemServer.getSystem(player);
                         system.setPlayerAbilityCategory(player.getUUID(), AbilityCategories.ELECTROMASTER.get());
                         system.setPlayerLevel(player.getUUID(), 5);
+                        system.setPlayerMaxCP(player.getUUID(), 1000);
                         learnAndEnable(player, Skills.IRON_SAND_ARSENAL.get());
                         system.getIronSandResourceManager().reconcileCapacity(player);
                         resetCp(player);
@@ -158,10 +162,10 @@ public final class PortableMpClientSmoke {
                     next();
                 }
                 case 7 -> {
-                    if (waited < 46) return;
+                    if (waited < 330) return;
                     endUse(client);
-                    pending = server(player -> require(stored(player.getMainHandItem()) >= 48,
-                            "Electromastery fills the held iron-sand unit"));
+                    pending = server(player -> close(ResourceContainerItem.CAPACITY, stored(player.getMainHandItem()),
+                            "Holding normal use for about 16 seconds fills the iron-sand unit"));
                     requestCapture("portable-iron-sand-filled-scale2");
                     next();
                 }
@@ -249,6 +253,7 @@ public final class PortableMpClientSmoke {
         var system = AbilitySystemServer.getSystem(player);
         var data = system.getPlayerData(player.getUUID());
         data.getMutableCpOccupations().clear();
+        data.getCpData().setCurrSP(data.getCpData().getMaxSP());
         data.getCpData().setStatus(AbilityData.Status.NORMAL);
         data.getCpData().setAvailableCP(system.getPlayerMaxCP(player.getUUID()), system.getPlayerMaxCP(player.getUUID()));
     }

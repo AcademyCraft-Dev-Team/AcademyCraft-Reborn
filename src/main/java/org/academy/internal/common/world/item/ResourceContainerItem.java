@@ -13,6 +13,7 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
 import org.academy.api.common.ability.AbilityResourceItem;
+import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.PortableAbilityResources;
 
 import java.util.Locale;
@@ -20,8 +21,11 @@ import java.util.function.Consumer;
 
 /** CP-filled air and iron-sand reservoirs, carried in inventory or a Curios charm slot. */
 public final class ResourceContainerItem extends Item implements AbilityResourceItem {
-    public static final int CAPACITY = 1024;
-    public static final float FILL_PER_SECOND = 16;
+    public static final int CAPACITY = 2048;
+    private static final int FILL_INTERVAL_TICKS = 20;
+    private static final float INITIAL_FILL = 16;
+    private static final float MAX_FILL_PER_SECOND = 128;
+    private static final float MAX_FILL_REFERENCE_CP = 1000;
     private final Type type;
 
     public ResourceContainerItem(Properties properties, Type type) {
@@ -60,7 +64,7 @@ public final class ResourceContainerItem extends Item implements AbilityResource
                         ? "message.academy.resource_container.requires_air" : "message.academy.resource_container.requires_electro"));
                 return InteractionResult.FAIL;
             }
-            if (!fill(serverPlayer, stack)) return InteractionResult.FAIL;
+            if (!fill(serverPlayer, stack, INITIAL_FILL)) return InteractionResult.FAIL;
         }
         player.startUsingItem(hand);
         return InteractionResult.CONSUME;
@@ -70,17 +74,21 @@ public final class ResourceContainerItem extends Item implements AbilityResource
     public void onUseTick(Level level, LivingEntity entity, ItemStack stack, int remainingUseDuration) {
         if (!(entity instanceof ServerPlayer player)) return;
         int elapsed = getUseDuration(stack, entity) - remainingUseDuration;
-        if (elapsed > 0 && elapsed % 20 == 0 && !fill(player, stack)) player.stopUsingItem();
+        if (elapsed <= 0 || elapsed % FILL_INTERVAL_TICKS != 0) return;
+        float maxCp = AbilitySystemServer.getSystem(player).getPlayerMaxCP(player.getUUID());
+        float rate = Math.clamp(MAX_FILL_PER_SECOND * (maxCp / MAX_FILL_REFERENCE_CP),
+                INITIAL_FILL, MAX_FILL_PER_SECOND);
+        if (!fill(player, stack, rate) || getResourceStored(stack) >= CAPACITY) player.stopUsingItem();
     }
 
-    private boolean fill(ServerPlayer player, ItemStack stack) {
-        float received = PortableAbilityResources.fill(player, stack, FILL_PER_SECOND);
+    private boolean fill(ServerPlayer player, ItemStack stack, float limit) {
+        float received = PortableAbilityResources.fill(player, stack, limit);
         if (received <= 0) {
             player.sendOverlayMessage(Component.translatable(getResourceStored(stack) >= CAPACITY
-                    ? "message.academy.resource_container.full" : "message.academy.resource_container.no_cp"));
+                    ? "message.academy.resource_container.full" : "message.academy.resource_container.no_cp", CAPACITY));
             return false;
         }
-        player.getCooldowns().addCooldown(stack, 20);
+        player.getCooldowns().addCooldown(stack, FILL_INTERVAL_TICKS);
         player.sendOverlayMessage(Component.translatable("message.academy.resource_container.filled",
                 stack.getHoverName(), String.format(Locale.ROOT, "%.1f", getResourceStored(stack)), CAPACITY));
         return true;
