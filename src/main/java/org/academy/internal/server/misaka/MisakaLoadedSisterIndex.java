@@ -1,6 +1,7 @@
 package org.academy.internal.server.misaka;
 
 import org.academy.AcademyCraft;
+import org.academy.internal.common.util.WeakIdentityMap;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaGuardedCollections;
@@ -8,7 +9,10 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -20,10 +24,12 @@ import java.util.concurrent.ConcurrentHashMap;
  * Entries are validated on read; {@link #put} drops stale reverse keys when an entity rebinds.
  */
 public final class MisakaLoadedSisterIndex {
+    private static final IndexedMap<UUID> UUID_ENTRIES = new IndexedMap<>();
+    private static final IndexedMap<Integer> SERIAL_ENTRIES = new IndexedMap<>();
     private static final Map<UUID, MisakaSisterEntity> BY_MISAKA_UUID = MisakaGuardedCollections.map(
-            new ConcurrentHashMap<>(), MisakaLifecycleGuard::canWriteRosterIndex);
+            UUID_ENTRIES, MisakaLifecycleGuard::canWriteRosterIndex);
     private static final Map<Integer, MisakaSisterEntity> BY_SERIAL = MisakaGuardedCollections.map(
-            new ConcurrentHashMap<>(), MisakaLifecycleGuard::canWriteRosterIndex);
+            SERIAL_ENTRIES, MisakaLifecycleGuard::canWriteRosterIndex);
 
     public static void clearRuntime() {
         if (!MisakaLifecycleGuard.canClearRosterIndex()) return;
@@ -151,8 +157,48 @@ public final class MisakaLoadedSisterIndex {
     }
 
     private static void scrubInstance(MisakaSisterEntity sister) {
-        BY_MISAKA_UUID.entrySet().removeIf(entry -> entry.getValue() == sister);
-        BY_SERIAL.entrySet().removeIf(entry -> entry.getValue() == sister);
+        var uuids = UUID_ENTRIES.keys(sister);
+        var serials = SERIAL_ENTRIES.keys(sister);
+        if (uuids.isEmpty() && serials.isEmpty() || !MisakaLifecycleGuard.canWriteRosterIndex(sister)) return;
+        for (var uuid : uuids) UUID_ENTRIES.remove(uuid, sister);
+        for (var serial : serials) SERIAL_ENTRIES.remove(serial, sister);
+    }
+
+    // Update reverse keys only when an authorized write actually changes the backing map.
+    private static final class IndexedMap<K> extends ConcurrentHashMap<K, MisakaSisterEntity> {
+        private final WeakIdentityMap<MisakaSisterEntity, Set<K>> reverse = new WeakIdentityMap<>();
+
+        synchronized List<K> keys(MisakaSisterEntity sister) {
+            var keys = reverse.get(sister);
+            return keys == null ? List.of() : List.copyOf(keys);
+        }
+
+        @Override public synchronized MisakaSisterEntity put(K key, MisakaSisterEntity sister) {
+            var previous = super.put(key, sister);
+            if (previous != sister) {
+                forget(key, previous);
+                reverse.computeIfAbsent(sister, ignored -> new HashSet<>()).add(key);
+            }
+            return previous;
+        }
+
+        @Override public synchronized MisakaSisterEntity remove(Object key) {
+            var previous = super.remove(key);
+            forget(key, previous);
+            return previous;
+        }
+
+        @Override public synchronized boolean remove(Object key, Object expected) {
+            if (expected == null || get(key) != expected) return false;
+            remove(key);
+            return true;
+        }
+
+        private void forget(Object key, @Nullable MisakaSisterEntity sister) {
+            if (sister == null) return;
+            var keys = reverse.get(sister);
+            if (keys != null && keys.remove(key) && keys.isEmpty()) reverse.remove(sister);
+        }
     }
 
     private static boolean isUsable(MisakaSisterEntity sister) {
