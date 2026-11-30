@@ -3,6 +3,7 @@ package org.academy.internal.common.structure.upgrade.lifecycle;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -17,13 +18,16 @@ import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.upgrade.control.StructureRestSupport;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayDeque;
 import java.util.Comparator;
 import java.util.ConcurrentModificationException;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.PriorityQueue;
+import java.util.Set;
 
 /** Bounded due queue for marked creations. No all-cell scan and no chunk ticket on idle ticks. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
@@ -67,10 +71,9 @@ public final class SkillStructureRestoration {
         var settings = StructureRestSettings.get(server);
         // A disabled candidate policy cannot abandon an already committed ownership transfer.
         if (tick >= state.nextRecovery) {
-            if (state.recoveryLevels == null || !state.recoveryLevels.hasNext()) {
-                state.recoveryLevels = server.getAllLevels().iterator();
-            }
-            if (state.recoveryLevels.hasNext()) MarkedGridRestoration.INSTANCE.recover(state.recoveryLevels.next());
+            var dimension = nextRecoveryLevel(state.recoveryLevels, server.levelKeys());
+            var host = dimension == null ? null : server.getLevel(dimension);
+            if (host != null) MarkedGridRestoration.INSTANCE.recover(host);
             state.nextRecovery = tick + 20;
         }
         if (!settings.enabled()) {
@@ -97,6 +100,17 @@ public final class SkillStructureRestoration {
             }
             if (state.candidates.get(candidate.reference) == candidate) state.due.add(candidate);
         }
+    }
+
+    static @Nullable ResourceKey<Level> nextRecoveryLevel(Deque<ResourceKey<Level>> pending,
+                                                         Set<ResourceKey<Level>> loadedLevels) {
+        while (!pending.isEmpty()) {
+            var dimension = pending.removeFirst();
+            if (loadedLevels.contains(dimension)) return dimension;
+        }
+        // The live dimension map can change between recovery ticks.
+        pending.addAll(loadedLevels);
+        return pending.pollFirst();
     }
 
     private static void discover(MinecraftServer server, State state, long tick) {
@@ -202,8 +216,8 @@ public final class SkillStructureRestoration {
         final Map<StructureRef, Candidate> candidates = new HashMap<>();
         final PriorityQueue<Candidate> due = new PriorityQueue<>(Comparator.comparingLong((Candidate c) -> c.nextTick)
                 .thenComparing(c -> c.reference.id()));
+        final Deque<ResourceKey<Level>> recoveryLevels = new ArrayDeque<>();
         @Nullable Iterator<StructureProvenanceLedger.Entry> discovery;
-        @Nullable Iterator<net.minecraft.server.level.ServerLevel> recoveryLevels;
         long nextDiscovery, nextRecovery, observations, attempts, restored;
         boolean stopping;
     }
