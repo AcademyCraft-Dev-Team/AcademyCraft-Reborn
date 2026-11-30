@@ -5,7 +5,9 @@ import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.program.*;
 import org.academy.internal.common.ability.program.compile.PrecisionProgramCompilation;
+import org.academy.internal.common.ability.program.editor.PrecisionProgramImporter;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
 import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeIds;
 import org.junit.jupiter.api.Test;
 
@@ -98,7 +100,9 @@ class PrecisionProgramExecutionBridgeTest {
 
     @Test
     void computesNativeCasterAndCollectionChainWithoutPlannerValues() {
-        var compiled = PrecisionProgramCompilation.compile(collectionGraph());
+        var imported = PrecisionProgramImporter.importGraph(collectionGraph());
+        assertTrue(imported.valid());
+        var compiled = DeclaredProgramDefinitionFixture.mentalout().compile(imported.graph(), Set.of());
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
         var transaction = new ProgramActionTransaction();
         var caster = new Object();

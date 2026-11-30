@@ -70,12 +70,14 @@ class ServerTeleportProgramRuntimeTest {
     }
 
     @Test
-    void blockItemTeleportCostUsesRawDamageAndMaximumCp() {
+    void blockItemTeleportCostUsesStrongestPlannedHitAndMaximumCp() {
         assertEquals(11.5f, ServerTeleportProgramRuntime.blockItemTeleportCost(
                 ServerTeleportProgramRuntime.blockItemHardnessDamage(1.5f), 1_000.0f));
         assertEquals(20.0f, ServerTeleportProgramRuntime.blockItemTeleportCost(
                 ServerTeleportProgramRuntime.blockItemHardnessDamage(50.0f), 100.0f));
         assertEquals(10.0f, ServerTeleportProgramRuntime.blockItemTeleportCost(0.0f, 100.0f));
+        var healthFloor = ServerTeleportProgramRuntime.blockItemBaseDamage(0.0f, 100.0f, 1_000.0f);
+        assertEquals(15.0f, ServerTeleportProgramRuntime.blockItemTeleportCost(healthFloor, 100.0f));
     }
 
     @Test

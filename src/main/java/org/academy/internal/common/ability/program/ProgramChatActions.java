@@ -2,15 +2,14 @@ package org.academy.internal.common.ability.program;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import org.academy.internal.common.gui.AcademyTextStyle;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 final class ProgramChatActions {
-    private static final int MIN_OUTPUT_INTERVAL = 10;
     private static final int MAX_PREFIX_CODE_POINTS = 64;
-    private static final Map<UUID, Long> LAST_OUTPUT = new HashMap<>();
     private static final Map<UUID, String> OWN_PREFIX = new HashMap<>();
 
     private ProgramChatActions() {
@@ -19,13 +18,9 @@ final class ProgramChatActions {
     static void send(ServerPlayer player, String text, boolean publicly) {
         if (text.isEmpty() || text.codePointCount(0, text.length()) > ProgramChatHistory.MAX_CODE_POINTS
                 || text.codePoints().anyMatch(Character::isISOControl)) {
-            throw new ProgramActionFailure(ProgramVmDiagnostic.CHAT_TEXT_INVALID, null);
+            throw new ProgramActionFailure(ProgramVmDiagnostic.CHAT_TEXT_INVALID, "text", null);
         }
-        var now = player.level().getGameTime();
-        var previous = LAST_OUTPUT.get(player.getUUID());
-        if (previous != null && now >= previous && now - previous < MIN_OUTPUT_INTERVAL) return;
-        LAST_OUTPUT.put(player.getUUID(), now);
-        var message = Component.literal(text);
+        var message = AcademyTextStyle.apply(Component.literal(text));
         if (publicly) {
             var players = player.level().getServer().getPlayerList();
             players.broadcastSystemMessage(message, false);
@@ -54,12 +49,10 @@ final class ProgramChatActions {
     }
 
     static void clear(UUID player) {
-        LAST_OUTPUT.remove(player);
         OWN_PREFIX.remove(player);
     }
 
     static void clear() {
-        LAST_OUTPUT.clear();
         OWN_PREFIX.clear();
     }
 }

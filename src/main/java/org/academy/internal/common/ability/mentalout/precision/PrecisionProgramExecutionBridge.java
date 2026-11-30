@@ -149,7 +149,8 @@ final class PrecisionProgramExecutionBridge {
         var result = new ProgramVm.Session(program).run(
                 gameTime,
                 MAX_FUEL,
-                AbilityProgramDefinitions.mentalout().executors(),
+                org.academy.internal.common.ability.program.registry.ProgramExecutorLookup.firstOf(
+                        categoryExecutors(), AbilityProgramDefinitions.mentalout().executors()),
                 frame
         );
         if (result.status() == ProgramVmResult.Status.COMPLETED && trace.complete()) {

@@ -3,6 +3,7 @@ package org.academy.internal.client.ability.program;
 import com.google.gson.JsonParser;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.ProgramNodeRole;
+import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog.Entry;
@@ -12,6 +13,7 @@ import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeIds;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -25,6 +27,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -65,12 +68,17 @@ class ProgramPaletteCatalogTest {
                     if (!path.contains("/package_")) worksheet.putIfAbsent(path, group);
                 }
             }
+            if (group == Group.TARGET) {
+                for (var supplemental : plan.getAsJsonArray("supplemental_target_nodes")) {
+                    worksheet.put(supplemental.getAsJsonArray().get(0).getAsString(), group);
+                }
+            }
         }
         for (var definition : AbilityProgramDefinitions.all()) {
             var entries = definition.editorCatalog().entries();
             var expected = new ArrayList<Identifier>();
             for (var item : worksheet.entrySet()) {
-                var id = item.getKey().equals("entry/on_cast") ? BaseAbilityProgramDefinition.entryId(definition.category())
+                var id = item.getKey().equals("entry/on_cast") ? manualEntry(definition.category())
                         : Identifier.parse(prefix + item.getKey());
                 var entry = definition.editorCatalog().entry(id);
                 if (entry == null || !entry.visible() || entry.presentationStatus() != PresentationStatus.AVAILABLE) continue;
@@ -80,6 +88,15 @@ class ProgramPaletteCatalogTest {
             }
             var capabilities = allCapabilities(entries);
             var advanced = members(cards(entries, capabilities, ProgramPaletteCatalog.Layer.ADVANCED, ""));
+            for (var entry : advanced) {
+                if (entry.id().getNamespace().equals("academy") && entry.type().role() != ProgramNodeRole.ACTION) {
+                    var path = entry.id().getPath();
+                    assertTrue(worksheet.containsKey(path.substring("program/".length()))
+                                    || entry.id().equals(manualEntry(definition.category()))
+                                    || path.equals("program/core/value/empty_factor"),
+                            () -> "Unplanned non-action node: " + entry.id());
+                }
+            }
             assertEquals(expected, advanced.stream().map(Entry::id).filter(expected::contains).toList(),
                     definition.category().toString());
             var search = ProgramPaletteCatalog.cards(entries, capabilities, false,
@@ -90,11 +107,66 @@ class ProgramPaletteCatalogTest {
     }
 
     @Test
-    void commonLayerIsCuratedAndGroupControlComesBeforeSingleControl() {
+    void abilityActionsFollowTheirRequestedOrderAfterCommonActions() {
+        assertAbilityActions("aeromanip", "core/action/factor_airflow_push", "aeromanip/action/airflow_push",
+                "aeromanip/action/converging_airflow", "aeromanip/action/vortex_pull", "aeromanip/action/adiabatic_compression",
+                "aeromanip/action/place_temporary_jet_nozzle", "aeromanip/action/fire_jets",
+                "aeromanip/action/structure/extract", "core/action/aeromanip_center_motion", "aeromanip/action/laminar_cut");
+        assertAbilityActions("accelerator", "core/action/factor_vector_push", "accelerator/action/displace_target",
+                "accelerator/action/kinetic_shockwave", "accelerator/action/redirect_projectile", "accelerator/action/rewrite_motion",
+                "accelerator/action/structure/extract", "core/action/accelerator_center_motion");
+        assertAbilityActions("darkmatter", "darkmatter/action/darkmatter_cut", "darkmatter/action/darkmatter_interference",
+                "darkmatter/action/disassemble", "core/action/darkmatter_construct", "core/action/darkmatter_tune",
+                "core/action/darkmatter_collect", "core/query/darkmatter_entanglement", "core/action/darkmatter_settle",
+                "darkmatter/action/create_beetle");
+        assertAbilityActions("electromaster", "electromaster/action/arc_discharge", "electromaster/action/chain_discharge",
+                "core/action/factor_current_recharge", "core/action/factor_magnetic_push", "electromaster/action/magnetic_move",
+                "electromaster/action/structure/extract", "core/action/electromaster_center_motion");
+        assertAbilityActions("meltdowner", "meltdowner/action/electron_beam", "meltdowner/action/electron_fan",
+                "meltdowner/action/mining_beam", "meltdowner/action/atomic_jet", "core/action/destroy_projectile",
+                "meltdowner/action/block_transfer", "meltdowner/action/entity_transfer", "meltdowner/action/dimension_cut");
+    }
+
+    @Test
+    void currentRechargeOnlyOffersTheThreeModeNodeForNewGraphs() {
+        var catalog = AbilityProgramDefinitions.require(Identifier.parse("academy:electromaster")).editorCatalog();
+        var retired = Identifier.parse("academy:program/electromaster/action/current_recharge");
+        var current = Identifier.parse("academy:program/core/action/factor_current_recharge");
+        assertEquals(PresentationStatus.RETIRED, catalog.entry(retired).presentationStatus());
+        for (var layer : ProgramPaletteCatalog.Layer.values()) {
+            var entries = catalog.entries();
+            var nodes = members(cards(entries, allCapabilities(entries), layer, ""));
+            assertEquals(1, nodes.stream().filter(entry -> entry.id().equals(current)).count());
+            assertTrue(nodes.stream().noneMatch(entry -> entry.id().equals(retired)));
+        }
+        var entry = catalog.entry(current);
+        assertEquals(List.of("redstone", "energy", "entity"),
+                ProgramConfigurationOptions.options(entry, "mode", entry.defaultConfiguration().getAsJsonObject().get("mode"))
+                        .stream().map(option -> option.value().getAsString()).toList());
+    }
+
+    private static void assertAbilityActions(String category, String... expected) {
+        var entries = AbilityProgramDefinitions.require(Identifier.parse("academy:" + category)).editorCatalog().entries();
+        var actions = members(cards(entries, allCapabilities(entries), ProgramPaletteCatalog.Layer.ADVANCED, "")).stream()
+                .filter(entry -> entry.group() == Group.ACTION).toList();
+        var scoped = actions.stream().dropWhile(entry -> !entry.categoryRestricted()).toList();
+        assertTrue(scoped.size() < actions.size(), category + " common actions");
+        assertTrue(scoped.stream().allMatch(Entry::categoryRestricted), category + " common action after ability actions");
+        assertEquals(List.of(expected), scoped.stream().limit(expected.length)
+                .map(entry -> entry.id().getPath().substring("program/".length())).toList(), category);
+    }
+
+    private static Identifier manualEntry(Identifier category) {
+        return category.getPath().equals("mentalout") ? PrecisionProgramNodeIds.ON_CAST
+                : BaseAbilityProgramDefinition.entryId(category);
+    }
+
+    @Test
+    void commonLayerOffersExtractionAndCenterMotionInsteadOfLegacyStructureControl() {
         for (var definition : AbilityProgramDefinitions.all()) {
             var entries = definition.editorCatalog().entries();
             var common = cards(entries, allCapabilities(entries), ProgramPaletteCatalog.Layer.COMMON, "");
-            assertTrue(common.size() >= 6 && common.size() <= 12, definition.category() + ": " + common.size());
+            assertTrue(common.size() >= 5 && common.size() <= 12, definition.category() + ": " + common.size());
             assertTrue(common.stream().allMatch(ProgramPaletteCatalog.Card::family));
             assertFalse(members(common).stream().anyMatch(entry ->
                     entry.id().getPath().endsWith("/action/structure/control")));
@@ -111,12 +183,57 @@ class ProgramPaletteCatalogTest {
         assertEquals(List.of("union", "intersection", "difference", "at", "single", "empty").stream()
                         .map(operation -> Identifier.parse("academy:program/core/collection/factor_" + operation)).toList(),
                 family(common, "collections").members().stream().map(Entry::id).toList());
-        assertEquals(List.of(AcceleratorProgramNodeIds.STRUCTURE_MOVE_GROUP, AcceleratorProgramNodeIds.STRUCTURE_MOVE),
+        assertEquals(List.of(Identifier.parse("academy:program/core/action/accelerator_center_motion")),
                 family(common, "structure_move").members().stream().map(Entry::id).toList());
         assertEquals(List.of(AcceleratorProgramNodeIds.STRUCTURE_EXTRACT),
                 family(common, "structure_extract").members().stream().map(Entry::id).toList());
-        assertEquals(AcceleratorProgramNodeIds.STRUCTURE_ROTATE_GROUP,
-                family(common, "structure_pose").members().getFirst().id());
+        assertTrue(common.stream().noneMatch(card -> card.id().equals("family.structure_pose")));
+    }
+
+    @Test
+    void allAuthorableBuiltInPortsUseWorksheetFactorTypes() {
+        var allowed = Set.of(ProgramValueTypes.FLOW, ProgramValueTypes.VECTOR, ProgramValueTypes.FLOAT,
+                ProgramValueTypes.BOOLEAN, ProgramValueTypes.TEXT, ProgramValueTypes.FACTOR,
+                ProgramValueTypes.FACTOR_COLLECTION);
+        var violations = new ArrayList<String>();
+        for (var definition : AbilityProgramDefinitions.all()) {
+            var catalog = definition.editorCatalog();
+            for (var entry : catalog.entries()) {
+                if (!entry.visible() || entry.presentationStatus() != PresentationStatus.AVAILABLE) continue;
+                var configuration = entry.defaultConfiguration();
+                var configurations = new ArrayList<>(List.of(configuration));
+                if (configuration.isJsonObject()) {
+                    for (var field : configuration.getAsJsonObject().entrySet()) {
+                        for (var option : ProgramConfigurationOptions.options(entry, field.getKey(), field.getValue())) {
+                            var changed = configuration.getAsJsonObject().deepCopy();
+                            changed.add(field.getKey(), option.value());
+                            configurations.add(changed);
+                        }
+                    }
+                }
+                for (var variant : configurations) {
+                    var schema = catalog.schema(entry.id(), variant);
+                    if (schema == null) continue;
+                    Stream.concat(schema.inputs().stream(), schema.outputs().stream())
+                            .filter(port -> !allowed.contains(port.type()))
+                            .map(port -> entry.id() + " " + variant + " " + port)
+                            .distinct().forEach(violations::add);
+                }
+            }
+        }
+        assertTrue(violations.isEmpty(), () -> String.join("\n", new HashSet<>(violations)));
+    }
+
+    @Test
+    void chatTextIsTheOnlyChatOutputOfferedForNewGraphs() {
+        for (var definition : AbilityProgramDefinitions.all()) {
+            var entries = definition.editorCatalog().entries();
+            for (var layer : ProgramPaletteCatalog.Layer.values()) {
+                var result = members(cards(entries, allCapabilities(entries), layer, ""));
+                assertTrue(result.stream().anyMatch(entry -> entry.id().equals(CommonProgramNodeIds.CHAT_TEXT)));
+                assertTrue(result.stream().noneMatch(entry -> entry.id().equals(CommonProgramNodeIds.DEBUG_OUTPUT)));
+            }
+        }
     }
 
     @Test

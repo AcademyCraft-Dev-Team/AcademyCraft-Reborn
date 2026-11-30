@@ -32,12 +32,13 @@ public final class ProgramPackageSelection {
             if (source && destination) internal.add(edge);
             else if (source) outgoing.computeIfAbsent(edge.from(), ignored -> new ArrayList<>()).add(edge.to());
             else if (destination) incoming.computeIfAbsent(edge.to(), ignored -> new ArrayList<>()).add(edge.from());
-            else exterior.add(edge);
         }
 
         var internalInputs = internal.stream().map(ProgramGraph.Edge::to).collect(Collectors.toSet());
         var internalOutputs = internal.stream().map(ProgramGraph.Edge::from).collect(Collectors.toSet());
-        var inputs = new LinkedHashMap<ProgramGraph.Endpoint, ProgramPackage.Port>();
+        var inputs = new ArrayList<ProgramPackage.Port>();
+        var unwiredInputs = new LinkedHashMap<ProgramGraph.Endpoint, ProgramPackage.Port>();
+        var wiredInputs = new HashMap<ProgramGraph.Edge, ProgramPackage.Port>();
         var outputs = new LinkedHashMap<ProgramGraph.Endpoint, ProgramPackage.Port>();
         var roots = new ArrayList<ProgramGraph.Endpoint>();
         var exits = new ArrayList<ProgramGraph.Endpoint>();
@@ -48,17 +49,23 @@ public final class ProgramPackageSelection {
             }
             for (var port : schema.inputs()) {
                 var endpoint = new ProgramGraph.Endpoint(node.id(), port.name());
-                if (internalInputs.contains(endpoint)) {
-                    if (incoming.containsKey(endpoint)) throw new IllegalArgumentException("Mixed package input wiring");
+                if (port.type().equals(ProgramValueTypes.FLOW)) {
+                    if (!internalInputs.contains(endpoint) || incoming.containsKey(endpoint)) roots.add(endpoint);
                     continue;
                 }
-                if (port.type().equals(ProgramValueTypes.FLOW)) roots.add(endpoint);
-                else {
-                    if (incoming.getOrDefault(endpoint, List.of()).size() > 1) {
-                        throw new IllegalArgumentException("Package data input has multiple external sources");
+                var sources = incoming.get(endpoint);
+                if (sources == null) {
+                    if (!internalInputs.contains(endpoint)) {
+                        var input = new ProgramPackage.Port("input_" + (inputs.size() + 1), port.type(), port.required());
+                        inputs.add(input);
+                        unwiredInputs.put(endpoint, input);
                     }
-                    inputs.put(endpoint, new ProgramPackage.Port("input_" + (inputs.size() + 1), port.type(),
-                            port.required() || incoming.containsKey(endpoint)));
+                } else {
+                    for (var source : sources) {
+                        var input = new ProgramPackage.Port("input_" + (inputs.size() + 1), port.type(), true);
+                        inputs.add(input);
+                        wiredInputs.put(new ProgramGraph.Edge(source, endpoint), input);
+                    }
                 }
             }
             for (var port : schema.outputs()) {
@@ -77,7 +84,7 @@ public final class ProgramPackageSelection {
         var namedEntries = roots.size() > 1;
         var namedExits = exits.size() > 1;
         var signature = new ProgramPackageNodes.Signature(
-                signaturePorts(inputs.values(), "entry", namedEntries ? roots.size() : 0),
+                signaturePorts(inputs, "entry", namedEntries ? roots.size() : 0),
                 signaturePorts(outputs.values(), "exit", namedExits ? exits.size() : 0));
         var schemaConfig = ProgramPackageNodes.signatureConfig(signature);
         var maxId = selected.getLast().id();
@@ -95,41 +102,49 @@ public final class ProgramPackageSelection {
         bodyNodes.add(new ProgramGraph.Node(argsId, ProgramPackageNodes.ARGUMENTS, 1, schemaConfig));
         bodyNodes.add(new ProgramGraph.Node(returnId, ProgramPackageNodes.RETURN, 1, schemaConfig));
         var callId = selected.getFirst().id();
-        inputs.forEach((endpoint, port) -> {
-            internal.add(edge(argsId, port.name(), endpoint));
-            for (var source : incoming.getOrDefault(endpoint, List.of())) {
-                exterior.add(new ProgramGraph.Edge(source, new ProgramGraph.Endpoint(callId, port.name())));
-            }
-        });
-        outputs.forEach((endpoint, port) -> {
-            internal.add(new ProgramGraph.Edge(endpoint, new ProgramGraph.Endpoint(returnId, port.name())));
-            for (var destination : outgoing.getOrDefault(endpoint, List.of())) {
-                exterior.add(edge(callId, port.name(), destination));
-            }
-        });
+        var bodyEdges = new ArrayList<ProgramGraph.Edge>();
+        unwiredInputs.forEach((endpoint, port) -> bodyEdges.add(edge(argsId, port.name(), endpoint)));
+        outputs.forEach((endpoint, port) ->
+                bodyEdges.add(new ProgramGraph.Edge(endpoint, new ProgramGraph.Endpoint(returnId, port.name()))));
+        var inlets = new HashMap<ProgramGraph.Endpoint, String>();
+        var outlets = new HashMap<ProgramGraph.Endpoint, String>();
         if (usesFlow) {
             if (namedEntries) {
                 bodyNodes.add(new ProgramGraph.Node(routeId, ProgramPackageNodes.ROUTE, 1, schemaConfig));
-                internal.add(edge(entryId, "flow", new ProgramGraph.Endpoint(routeId, "flow")));
+                bodyEdges.add(edge(entryId, "flow", new ProgramGraph.Endpoint(routeId, "flow")));
             }
             for (int i = 0; i < roots.size(); i++) {
                 var root = roots.get(i);
                 var portName = namedEntries ? flowName("entry", i) : "flow";
-                internal.add(edge(namedEntries ? routeId : entryId, portName, root));
-                for (var source : incoming.getOrDefault(root, List.of())) {
-                    exterior.add(new ProgramGraph.Edge(source, new ProgramGraph.Endpoint(callId, portName)));
-                }
+                inlets.put(root, portName);
+                bodyEdges.add(edge(namedEntries ? routeId : entryId, portName, root));
             }
             for (int i = 0; i < exits.size(); i++) {
                 var exit = exits.get(i);
                 var portName = namedExits ? flowName("exit", i) : "flow";
-                internal.add(new ProgramGraph.Edge(exit, new ProgramGraph.Endpoint(returnId, portName)));
-                for (var destination : outgoing.getOrDefault(exit, List.of())) {
-                    exterior.add(edge(callId, portName, destination));
-                }
+                outlets.put(exit, portName);
+                bodyEdges.add(new ProgramGraph.Edge(exit, new ProgramGraph.Endpoint(returnId, portName)));
             }
         } else {
-            internal.add(edge(entryId, "flow", new ProgramGraph.Endpoint(returnId, "flow")));
+            bodyEdges.add(edge(entryId, "flow", new ProgramGraph.Endpoint(returnId, "flow")));
+        }
+        // Replay edges in authored order so variadic inputs on either side keep their sequence.
+        for (var originalEdge : allEdges) {
+            var from = originalEdge.from();
+            var to = originalEdge.to();
+            if (ids.contains(from.nodeId()) && ids.contains(to.nodeId())) {
+                bodyEdges.add(originalEdge);
+            } else if (ids.contains(to.nodeId())) {
+                var input = wiredInputs.get(originalEdge);
+                if (input != null) bodyEdges.add(edge(argsId, input.name(), to));
+                var portName = input == null ? inlets.get(to) : input.name();
+                exterior.add(new ProgramGraph.Edge(from, new ProgramGraph.Endpoint(callId, portName)));
+            } else if (ids.contains(from.nodeId())) {
+                var output = outputs.get(from);
+                exterior.add(edge(callId, output == null ? outlets.get(from) : output.name(), to));
+            } else {
+                exterior.add(originalEdge);
+            }
         }
 
         var bodyLayout = new HashMap<Integer, ProgramEditorLayout.NodePosition>();
@@ -140,7 +155,7 @@ public final class ProgramPackageSelection {
         }
         if (bodyLayout.containsKey(callId)) outerLayout.put(callId, bodyLayout.get(callId));
         var body = new AbilityProgram(original.schemaVersion(), UUID.randomUUID(), name, original.category(),
-                new ProgramGraph(bodyNodes, internal), new ProgramEditorLayout(bodyLayout));
+                new ProgramGraph(bodyNodes, bodyEdges), new ProgramEditorLayout(bodyLayout));
         var item = new ProgramPackage(name, body, signature.inputs(), signature.outputs());
         var outerNodes = new ArrayList<>(original.graph().nodes().stream().filter(node -> !ids.contains(node.id())).toList());
         outerNodes.add(new ProgramGraph.Node(callId, usesFlow ? ProgramPackageNodes.CALL : ProgramPackageNodes.QUERY,

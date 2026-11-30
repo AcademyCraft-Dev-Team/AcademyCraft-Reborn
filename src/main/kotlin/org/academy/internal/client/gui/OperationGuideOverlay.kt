@@ -6,6 +6,7 @@ import net.minecraft.network.chat.Component
 import net.minecraft.util.Util
 
 class OperationGuideOverlay {
+    private var referenceOpen = false
     private var enteredAt: Long? = null
 
     fun reset() {
@@ -56,7 +57,14 @@ class OperationGuideOverlay {
         leftSection: Component,
         rightSection: Component
     ) {
-        val right = hoveredRight(graphics, font, mouseX, mouseY, panelRight, labelY) ?: return
+        val right = minOf(panelRight, graphics.guiWidth()) - MARGIN
+        val left = right - referenceWidth(font) + MARGIN
+        val hovered = mouseX in left until right && mouseY in labelY - 2 until labelY + 12
+        graphics.text(font, QUESTION, left + PADDING, labelY, if (hovered || referenceOpen) WHITE else DIM, false)
+        if (!hovered) reset()
+        val now = Util.getMillis()
+        val first = if (hovered) enteredAt ?: now.also { enteredAt = it } else now
+        if (!referenceOpen && now - first < HOVER_DELAY_MS) return
         val width = minOf(464, graphics.guiWidth() - MARGIN * 2)
         val columnWidth = (width - PADDING * 3) / 2
         val top = labelY + 14
@@ -88,6 +96,22 @@ class OperationGuideOverlay {
         }
     }
 
+    fun toggleReference(font: Font, mouseX: Double, mouseY: Double, panelRight: Int, labelY: Int): Boolean {
+        if (mouseX < panelRight - referenceWidth(font) || mouseX >= panelRight - MARGIN ||
+            mouseY < labelY - 2 || mouseY >= labelY + 12
+        ) return false
+        referenceOpen = !referenceOpen
+        reset()
+        return true
+    }
+
+    fun closeReference(): Boolean {
+        val wasOpen = referenceOpen
+        referenceOpen = false
+        reset()
+        return wasOpen
+    }
+
     private fun hoveredRight(
         graphics: GuiGraphicsExtractor, font: Font, mouseX: Int, mouseY: Int, panelRight: Int, labelY: Int
     ): Int? {
@@ -106,12 +130,13 @@ class OperationGuideOverlay {
     }
 
     companion object {
-        fun labelWidth(font: Font, screenWidth: Int): Int = font.width(label(screenWidth)) + MARGIN + PADDING * 2
+        fun referenceWidth(font: Font): Int = font.width(QUESTION) + MARGIN + PADDING * 2
 
         private fun label(screenWidth: Int): Component = if (screenWidth >= 350)
             Component.translatable("screen.academy.operation_guide") else Component.literal("?")
 
         private const val HOVER_DELAY_MS = 300L
+        private val QUESTION = Component.literal("?")
         private const val MAX_WIDTH = 260
         private const val PADDING = 6
         private const val MARGIN = 4

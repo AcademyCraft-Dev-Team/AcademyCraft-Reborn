@@ -99,6 +99,8 @@ class ProgramNumericUpgradeEquivalenceTest {
         var checked = replaceOperation(old, operation); var newRun = run(checked, null, null, 0);
         assertEquals(ProgramVmResult.Status.FAILED, newRun.result.status());
         assertEquals(3, newRun.result.nodeId());
+        assertEquals(ProgramVmDiagnostic.INTEGER_DIVISION_OVERFLOW, newRun.result.diagnostic());
+        assertTrue(newRun.session.variables().isEmpty());
     }
 
     @Test void liveClockQueriesStillReevaluateOncePerActionAcrossWait() {

@@ -134,12 +134,14 @@ public final class AcceleratorProgramExecutionBridge {
             stage(context, runtime(context).separateEntity(entity(inputs, "entity")));
             return ProgramNodeStep.next("flow");
         });
-        put(result, AcceleratorProgramNodeIds.WING_SWEEP, (context, _, _) -> {
-            stage(context, runtime(context).wingSweep());
+        put(result, AcceleratorProgramNodeIds.WING_SWEEP, (ProgramVmContext context,
+                ProgramPowerScale.Configuration configuration, ProgramInputView inputs) -> {
+            stage(context, runtime(context).wingSweep(configuration.power()));
             return ProgramNodeStep.next("flow");
         });
-        put(result, AcceleratorProgramNodeIds.WING_DASH, (context, _, _) -> {
-            stage(context, runtime(context).wingDash());
+        put(result, AcceleratorProgramNodeIds.WING_DASH, (ProgramVmContext context,
+                ProgramPowerScale.Configuration configuration, ProgramInputView inputs) -> {
+            stage(context, runtime(context).wingDash(configuration.power()));
             return ProgramNodeStep.next("flow");
         });
         put(result, AcceleratorProgramNodeIds.GUARD_ENTITY, (context, _, inputs) -> {
@@ -179,18 +181,6 @@ public final class AcceleratorProgramExecutionBridge {
                     2.0 * incident.dot(normalVector)));
             return data("reflected", ProgramValueTypes.VECTOR, reflected);
         });
-        put(result, AcceleratorProgramNodeIds.APPLY_VECTOR,
-                (ProgramVmContext context,
-                 AcceleratorProgramNodeCatalog.StrengthConfiguration configuration,
-                 ProgramInputView inputs) -> {
-                    var runtime = runtime(context);
-                    stage(context, runtime.applyVector(
-                            entity(inputs, "entity"),
-                            direction(inputs),
-                            configuration.tier()
-                    ));
-                    return ProgramNodeStep.next("flow");
-                });
         put(result, AcceleratorProgramNodeIds.REWRITE_MOTION,
                 (ProgramVmContext context,
                  AcceleratorProgramNodeCatalog.PowerConfiguration configuration,
@@ -199,18 +189,6 @@ public final class AcceleratorProgramExecutionBridge {
                             entity(inputs, "entity"),
                             vector(inputs, "motion"),
                             configuration.power()
-                    ));
-                    return ProgramNodeStep.next("flow");
-                });
-        put(result, AcceleratorProgramNodeIds.KINETIC_IMPACT,
-                (ProgramVmContext context,
-                 AcceleratorProgramNodeCatalog.StrengthConfiguration configuration,
-                 ProgramInputView inputs) -> {
-                    var runtime = runtime(context);
-                    stage(context, runtime.kineticImpact(
-                            entity(inputs, "entity"),
-                            direction(inputs),
-                            configuration.tier()
                     ));
                     return ProgramNodeStep.next("flow");
                 });
@@ -237,26 +215,17 @@ public final class AcceleratorProgramExecutionBridge {
                     ));
                     return ProgramNodeStep.next("flow");
                 });
-        put(result, AcceleratorProgramNodeIds.DISPLACE_ENTITY,
+        put(result, AcceleratorProgramNodeIds.DISPLACE_TARGET,
                 (ProgramVmContext context,
-                 AcceleratorProgramNodeCatalog.StrengthConfiguration configuration,
+                 AcceleratorProgramNodeCatalog.DisplacementConfiguration configuration,
                  ProgramInputView inputs) -> {
-                    var runtime = runtime(context);
-                    stage(context, runtime.displaceEntity(
-                            entity(inputs, "entity"),
-                            worldPosition(inputs, "destination"),
-                            configuration.tier()
-                    ));
-                    return ProgramNodeStep.next("flow");
-                });
-        put(result, AcceleratorProgramNodeIds.DISPLACE_BLOCK,
-                (ProgramVmContext context,
-                 AcceleratorProgramNodeCatalog.StrengthConfiguration configuration,
-                 ProgramInputView inputs) -> {
-                    var runtime = runtime(context);
-                    stage(context, runtime.displaceBlock(
-                            blockPosition(inputs, "block"),
-                            blockPosition(inputs, "destination"),
+                    var vector = (ProgramVector) inputs.require("direction", ProgramValueTypes.VECTOR).value();
+                    if (vector.lengthSquared() < 1.0E-12) {
+                        throw new ProgramActionFailure(ProgramVmDiagnostic.DISPLACEMENT_DIRECTION_ZERO, "direction", null);
+                    }
+                    stage(context, runtime(context).displaceTarget(
+                            (ProgramFactor) inputs.require("target", ProgramValueTypes.FACTOR).value(),
+                            vector.direction(),
                             configuration.tier()
                     ));
                     return ProgramNodeStep.next("flow");

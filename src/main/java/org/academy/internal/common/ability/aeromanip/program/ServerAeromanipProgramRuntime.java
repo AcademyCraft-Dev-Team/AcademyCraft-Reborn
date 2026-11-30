@@ -33,7 +33,9 @@ import org.academy.internal.common.ability.aeromanip.skills.lv3.LaminarCutter;
 import org.academy.internal.common.ability.aeromanip.skills.lv4.HighSpeedJet;
 import org.academy.internal.common.ability.aeromanip.skills.lv4.VortexPull;
 import org.academy.internal.common.ability.aeromanip.skills.lv5.AdiabaticCompression;
+import org.academy.internal.common.ability.program.ProgramActionFailure;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
+import org.academy.internal.common.ability.program.ProgramVmDiagnostic;
 import org.academy.internal.common.ability.program.ProgramStructureCaptureMonitor;
 import org.academy.internal.common.ability.program.StructureProgramActions;
 import org.academy.internal.common.ability.program.SubLevelProgramControl;
@@ -329,13 +331,13 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
                 > MAX_QUERY_RANGE * MAX_QUERY_RANGE) {
             throw new IllegalArgumentException("Jet nozzle query center is outside program range");
         }
-        if (!Double.isFinite(radius) || radius < 1.0 || radius > 32.0) {
-            throw new IllegalArgumentException("Jet nozzle query radius must be between 1 and 32");
+        if (!Double.isFinite(radius) || radius < 1.0) {
+            throw new IllegalArgumentException("Invalid query radius");
         }
         return HighSpeedJetStructureService.countOwnedNozzles(
                 player,
                 resolvedCenter,
-                radius,
+                Math.min(radius, MAX_QUERY_RANGE),
                 direction == null ? null : normalizedVector(direction)
         );
     }
@@ -797,8 +799,9 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
             var value = normalizedVector(requestedDirection);
             if (value.subtract(attackDirection.scale(value.dot(attackDirection)))
                     .lengthSqr() <= 1.0e-8) {
-                throw new IllegalArgumentException(
-                        "Laminar Cut plane direction cannot be parallel to its attack direction");
+                throw new ProgramActionFailure(
+                        ProgramVmDiagnostic.LAMINAR_PLANE_PARALLEL,
+                        "plane_direction", null);
             }
             return value;
         }

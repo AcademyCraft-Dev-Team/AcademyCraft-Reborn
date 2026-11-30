@@ -16,6 +16,7 @@ import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramN
 import org.academy.internal.common.ability.mentalout.precision.PrecisionGraph;
 import org.academy.internal.common.ability.program.ProgramFactorNodes;
 import org.academy.internal.common.ability.program.ProgramFactorCatalog;
+import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog.EntityKind;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeIds;
@@ -118,13 +119,19 @@ public final class ProgramConfigurationOptions {
             if (field.equals("mode")) return stringOptions("screen.academy.darkmatter_shaping.form.", "solid", "liquid");
             if (field.equals("liquid")) return stringOptions("screen.academy.darkmatter_shaping.form.", "water", "lava");
         }
-        if (field.equals("kind") && ProgramFactorNodes.isBridge(entry.id())) {
-            return Arrays.stream(ProgramFactorNodes.BridgeKind.values())
-                    .map(kind -> option(kind.wireName(), "screen.academy.program.factor_kind." + kind.wireName()))
-                    .toList();
-        }
         if (field.equals("kind") && ProgramFactorNodes.selectsTargetKind(entry.id())) {
-            return stringOptions("screen.academy.program.factor_kind.", "any", "entity", "block", "structure");
+            return List.of(option("any", "screen.academy.program.factor_kind.any"),
+                    option("entity", "screen.academy.program.factor_kind.entity"),
+                    option("block", "screen.academy.program.factor_kind.vector"),
+                    option("structure", "screen.academy.program.factor_kind.structure"));
+        }
+        if (field.equals("kind") && entry.id().equals(CommonProgramNodeIds.FACTOR_BOX_TARGETS)) {
+            return List.of(option("entity", "screen.academy.program.factor_kind.entity"),
+                    option("block", "screen.academy.program.factor_kind.block_position"),
+                    option("structure", "screen.academy.program.factor_kind.structure"));
+        }
+        if (field.equals("kind") && entry.id().equals(CommonProgramNodeIds.FACTOR_VECTOR_PUSH)) {
+            return stringOptions("screen.academy.program.factor_kind.", "entity", "structure");
         }
         if (field.equals("kind") && switch (entry.id().getPath()) {
             case "program/core/query/factor_look_target", "program/core/query/factor_raycast",
@@ -137,7 +144,8 @@ public final class ProgramConfigurationOptions {
                     "max_cp", "sp", "max_sp", "mp", "max_mp");
         }
         if (field.equals("data") && entry.id().getPath().equals("program/core/query/factor_block_data")) {
-            return stringOptions("screen.academy.program.factor_data.", "registry_name", "hardness", "redstone", "energy");
+            return stringOptions("screen.academy.program.factor_data.", "registry_name", "hardness",
+                    "explosion_resistance", "redstone", "energy");
         }
         if (field.equals("operator") && entry.id().getPath().equals("program/core/filter/factor_block_hardness")) {
             return stringOptions("screen.academy.program.factor_data.", "greater", "equal", "less");
@@ -147,7 +155,7 @@ public final class ProgramConfigurationOptions {
                 case "program/core/spatial/factor_vector_operation" -> List.of("add", "subtract", "scale", "dot", "cross");
                 case "program/core/logic/factor_arithmetic" -> List.of("add", "subtract", "multiply", "divide",
                         "modulo", "power", "root");
-                case "program/core/logic/factor_numeric_compare", "program/core/filter/factor_health",
+                case "program/core/logic/factor_numeric_compare", "program/core/collection/factor_size_compare", "program/core/filter/factor_health",
                      "program/core/filter/factor_max_health" -> List.of("greater", "equal", "less");
                 default -> List.<String>of();
             };
@@ -155,9 +163,6 @@ public final class ProgramConfigurationOptions {
         }
         if (entry.id().getPath().equals("program/core/flow/resource_threshold") && field.equals("resource")) {
             return stringOptions("screen.academy.program.threshold_resource.", "hp", "cp", "sp", "mp");
-        }
-        if (field.equals("mode") && entry.id().getPath().equals("program/core/action/factor_block_item_teleport")) {
-            return stringOptions("screen.academy.program.factor_transfer_mode.", "entity", "world_block", "place", "take");
         }
         if (field.equals("mode") && entry.id().getPath().equals("program/core/action/factor_current_recharge")) {
             return stringOptions("screen.academy.program.factor_recharge_mode.", "redstone", "energy", "entity");
@@ -292,12 +297,10 @@ public final class ProgramConfigurationOptions {
                 );
             }
         }
-        if (id.equals(CommonProgramNodeIds.FILTER_ENTITY_TYPE) && field.equals("type")) {
-            return stringOptions(
-                    "screen.academy.program.configuration.entity_type.",
-                    "any", "living", "player", "mob", "hostile", "animal", "friendly",
-                    "projectile", "item"
-            );
+        if ((id.equals(CommonProgramNodeIds.FILTER_ENTITY_TYPE) || id.equals(CommonProgramNodeIds.FACTOR_ENTITY_TYPE))
+                && field.equals("type")) {
+            return Arrays.stream(EntityKind.values()).map(EntityKind::wireName)
+                    .map(kind -> option(kind, "screen.academy.program.configuration.entity_type." + kind)).toList();
         }
         if (id.equals(CommonProgramNodeIds.LOOK_TARGET) && field.equals("target_type")) {
             return stringOptions(
@@ -472,7 +475,8 @@ public final class ProgramConfigurationOptions {
     }
 
     public static boolean isToggle(String field, JsonElement currentValue) {
-        return (field.equals("enabled") || field.equals("force_magnetize"))
+        return (field.equals("enabled") || field.equals("impact_damage") || field.equals("force_magnetize")
+                || field.equals("include_air"))
                 && currentValue != null
                 && currentValue.isJsonPrimitive()
                 && currentValue.getAsJsonPrimitive().isBoolean();

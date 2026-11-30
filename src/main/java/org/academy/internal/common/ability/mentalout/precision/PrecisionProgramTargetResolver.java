@@ -7,10 +7,12 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.ability.program.ForwardingProgramTargetResolver;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramTargetResolver;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
+import org.academy.internal.common.ability.program.ServerProgramTargetResolver;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.ability.program.registry.AbilityProgramSpatialRanges;
 import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeCatalog;
@@ -25,15 +27,22 @@ import java.util.Optional;
  * <p>Every coordinate query is confined to the caster's current dimension and a bounded area
  * around the caster. Results are deterministically ordered and capped before entering the VM.</p>
  */
-final class PrecisionProgramTargetResolver implements ProgramTargetResolver {
+final class PrecisionProgramTargetResolver implements ForwardingProgramTargetResolver {
     static final double MAX_QUERY_RANGE = AbilityProgramSpatialRanges.forCategory(
             PrecisionProgramNodeCatalog.MENTALOUT).queryRange();
     static final int MAX_QUERY_RESULTS = 128;
 
     private final ServerPlayer player;
+    private final ServerProgramTargetResolver targets;
 
     PrecisionProgramTargetResolver(ServerPlayer player) {
         this.player = player;
+        targets = new ServerProgramTargetResolver(player, MAX_QUERY_RANGE, MAX_QUERY_RESULTS);
+    }
+
+    @Override
+    public ProgramTargetResolver targetResolver() {
+        return targets;
     }
 
     @Override
@@ -105,6 +114,7 @@ final class PrecisionProgramTargetResolver implements ProgramTargetResolver {
                         player,
                         new AABB(origin, origin).inflate(boundedRadius),
                         entity -> entity.isAlive() && !entity.isRemoved() && !entity.isSpectator()
+                                && ServerProgramTargetResolver.isWithinRadius(origin, entity.position(), boundedRadius)
                                 && !PvpSetting.shouldPrevent(player, entity)
                 ).stream()
                 .sorted(Comparator.comparing(entity -> entity.getUUID().toString()))

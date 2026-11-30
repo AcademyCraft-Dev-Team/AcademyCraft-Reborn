@@ -10,6 +10,7 @@ import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
 import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
+import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds;
 import org.academy.internal.common.ability.program.ProgramVm;
 import org.academy.internal.common.ability.program.ProgramVmResult;
@@ -32,9 +33,9 @@ class ProgramTaskPreviewTest {
                 ProgramTaskTemplates.requiredCapabilities(definition, kind), kind);
         var preview = ProgramTaskPreview.inspect(program, definition, Set.of());
         var action = preview.nodes().stream().filter(node -> node.role() == ProgramNodeRole.ACTION).findFirst().orElseThrow();
-        assertEquals(ProgramTaskPreview.Source.DEFAULT, input(action, "structure").source());
-        assertEquals("screen.academy.program.preview.default.look_structure", input(action, "structure").defaultKey());
-        assertEquals("3", input(action, "displacement").literal());
+        assertEquals(ProgramTaskPreview.Source.CONNECTED, input(action, "structure").source());
+        assertEquals(ProgramTaskPreview.Source.CONNECTED, input(action, "velocity").source());
+        assertEquals(ProgramValueTypes.VECTOR, input(action, "velocity").valueType());
         assertTrue(preview.notices().stream().anyMatch(notice -> notice.translationKey().endsWith("missing_capability")));
         assertTrue(preview.notices().stream().anyMatch(notice -> notice.translationKey().endsWith("cost_runtime")));
         assertThrows(UnsupportedOperationException.class, () -> preview.nodes().clear());
@@ -45,7 +46,7 @@ class ProgramTaskPreviewTest {
     @Test
     void sampledInputsRemainConnectionsAndDoNotPretendToBeLiveValues() {
         var kind = ProgramTaskTemplates.Kind.TELEPORT_CHECKED_FORWARD;
-        var definition = AbilityProgramDefinitions.require(kind.category());
+        var definition = DeclaredProgramDefinitionFixture.require(kind.category());
         var program = ProgramTaskTemplates.create(empty(kind.category()), definition,
                 ProgramTaskTemplates.requiredCapabilities(definition, kind), kind);
         var preview = ProgramTaskPreview.inspect(program, definition, Set.of());

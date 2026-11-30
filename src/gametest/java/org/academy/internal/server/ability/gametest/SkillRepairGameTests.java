@@ -20,6 +20,8 @@ import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -41,6 +43,7 @@ import org.academy.api.common.ability.program.ProgramVector;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.api.common.data.AbilityData;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.SkillTuning;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.program.ServerAcceleratorProgramRuntime;
@@ -54,6 +57,7 @@ import org.academy.internal.common.ability.teleport.targeting.TeleportTargeting;
 import org.academy.internal.common.ability.teleport.program.ServerTeleportProgramRuntime;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeCatalog;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
+import org.academy.internal.common.world.damagesource.DamageTypes;
 
 import java.util.List;
 import java.util.Optional;
@@ -72,7 +76,7 @@ public final class SkillRepairGameTests {
     @SubscribeEvent
     private static void registerTests(RegisterGameTestsEvent event) {
         for (var scenario : List.of("mining_held", "mining_program", "mining_silk", "teleport_air", "container_full",
-                "container_collect", "block_normals", "precision_factor_actions")) {
+                "container_collect", "block_normals", "precision_factor_actions", "precision_remote_teleport")) {
             var environment = event.registerEnvironment(AcademyCraft.academy("skill_repair/" + scenario),
                     new TestEnvironmentDefinition.AllOf(List.of()));
             event.registerTest(AcademyCraft.academy("skill_repair_" + scenario), new Instance(new TestData<>(
@@ -108,6 +112,8 @@ public final class SkillRepairGameTests {
             player.snapTo(origin.x, origin.y, origin.z, -90, 0);
             if (scenario.startsWith("container_")) {
                 verifyContainer(helper, player, scenario.equals("container_full"));
+            } else if (scenario.equals("precision_remote_teleport")) {
+                verifyRemoteTeleport(helper, player);
             } else if (scenario.equals("precision_factor_actions")) {
                 verifyFactorActions(helper, player);
             } else if (scenario.equals("block_normals")) {
@@ -220,15 +226,30 @@ public final class SkillRepairGameTests {
         var hotbar = player.getInventory().getSelectedSlot();
         player.getInventory().setItem(hotbar, new ItemStack(Items.GLASS, 2));
         var placement = TeleportProgramNodeCatalog.BlockItemTeleportMode.PLACE;
+        var cow = helper.spawn(EntityTypes.COW, 8, 3, 4);
+        cow.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+        cow.setHealth(100);
+        cow.setPos(Vec3.atBottomCenterOf(source.above()));
+        var skill = Skills.SELF_TELEPORT.get();
+        var priceScale = SkillTuning.costMultiplier(level.getServer(), skill);
+        var expectedFixed = system.quoteTimedOccupation(player, 10, skill) * priceScale;
         var before = system.getPlayerAvailableCP(player.getUUID());
         runtime.teleportBlockOrItem(position(player, source), 0, placement, false).apply();
         var fixed = before - system.getPlayerAvailableCP(player.getUUID());
+        helper.assertTrue(cow.getHealth() == 100 && Math.abs(fixed - expectedFixed) < .002,
+                "Disabled placement should charge " + expectedFixed + " CP and deal no damage. Charged: " + fixed);
+        cow.setPos(Vec3.atBottomCenterOf(source.east().above()));
+        var expectedWithDamage = system.quoteTimedOccupation(player, 10.5f, skill) * priceScale;
         before = system.getPlayerAvailableCP(player.getUUID());
         runtime.teleportBlockOrItem(position(player, source.east()), 0, placement, true).apply();
         var withDamage = before - system.getPlayerAvailableCP(player.getUUID());
-        helper.assertTrue(fixed > 0 && withDamage > fixed && player.getInventory().getItem(hotbar).isEmpty()
-                        && level.getBlockState(source).is(Blocks.GLASS) && level.getBlockState(source.east()).is(Blocks.GLASS),
-                "Hotbar placement did not distinguish fixed cost and added damage");
+        helper.assertTrue(Math.abs(withDamage - expectedWithDamage) < .002 && cow.getHealth() < 100
+                        && cow.getLastDamageSource() != null && cow.getLastDamageSource().is(DamageTypes.SPACE_DAMAGE),
+                "Enabled placement should charge " + expectedWithDamage + " CP and deal spatial damage. Charged: "
+                        + withDamage + ", target health: " + cow.getHealth());
+        helper.assertTrue(player.getInventory().getItem(hotbar).isEmpty() && level.getBlockState(source).is(Blocks.GLASS)
+                        && level.getBlockState(source.east()).is(Blocks.GLASS), "Hotbar placement did not consume and place both blocks");
+        cow.discard();
         runtime.teleportBlockOrItem(position(player, absoluteDestination), 0,
                 TeleportProgramNodeCatalog.BlockItemTeleportMode.COLLECT).apply();
         helper.assertTrue(level.getBlockState(absoluteDestination).isAir(), "Collect mode left the target block in the world");
@@ -251,6 +272,55 @@ public final class SkillRepairGameTests {
                 "Opposite pushes did not sum before applying the speed cap");
         accelerator.pushVelocity(player, east, 0).apply();
         helper.assertTrue(player.getDeltaMovement().distanceTo(new Vec3(0.25, 0, 0)) < 0.001, "Zero push changed motion");
+    }
+
+    private static void verifyRemoteTeleport(GameTestHelper helper, ServerPlayer player) throws Exception {
+        var level = player.level();
+        var server = level.getServer();
+        var system = AbilitySystemServer.getSystem(player);
+        system.setPlayerAbilityCategory(player.getUUID(), AbilityCategories.TELEPORT.get());
+        system.setPlayerStatus(player.getUUID(), AbilityData.Status.NORMAL);
+        for (var skill : List.of(Skills.QUICK_LOCATION_TELEPORT.get(), Skills.SELF_TELEPORT.get())) {
+            system.addPlayerSkill(player, skill.getKeyString());
+            if (!skill.isEnabled(player)) system.toggleSkill(player.getUUID(), skill.getKeyString());
+        }
+        system.setPlayerBaseMaxCP(player.getUUID(), 10_000);
+        system.setPlayerAvailableCP(player.getUUID(), 10_000);
+        var runtime = new ServerTeleportProgramRuntime(player);
+        var remote = server.getLevel(net.minecraft.world.level.Level.NETHER);
+        helper.assertTrue(remote != null, "The remote dimension is required");
+        var origin = player.position();
+        var far = new Vec3(origin.x + 384, level.getMaxY() - 8, origin.z);
+        var self = runtime.teleportSelf(new ProgramWorldPosition(level.dimension().identifier(), far.x, far.y, far.z), 1);
+        self.validate();
+        var undoSelf = self.apply();
+        helper.assertTrue(player.position().distanceToSqr(far) < .001, "Safe teleport did not reach the distant point");
+        undoSelf.close();
+
+        var dimensions = new java.util.ArrayList<String>();
+        for (var world : server.getAllLevels()) dimensions.add(world.dimension().identifier().toString());
+        dimensions.sort(String::compareTo);
+        int offset = dimensions.indexOf(remote.dimension().identifier().toString())
+                - dimensions.indexOf(level.dimension().identifier().toString());
+        var target = helper.spawn(EntityTypes.COW, 5, 3, 5);
+        var id = target.getUUID();
+        var targetOrigin = target.position();
+        var remotePoint = player.position().add(384, remote.getMaxY() - 8 - player.getY(), 0);
+        var targetBlock = BlockPos.containing(remotePoint);
+        for (var cell : BlockPos.betweenClosed(targetBlock.offset(-2, -2, -2), targetBlock.offset(2, 3, 2))) {
+            remote.setBlockAndUpdate(cell, Blocks.AIR.defaultBlockState());
+        }
+        var relative = runtime.teleportRelative(target, new ProgramVector(0, remotePoint.y - player.getY(), 384),
+                offset, TeleportProgramNodeCatalog.TargetType.ENTITY);
+        relative.validate();
+        var undoRelative = relative.apply();
+        var arrived = org.academy.internal.common.ability.teleport.targeting.TeleportEntityLookup.near(remote, id, remotePoint);
+        helper.assertTrue(arrived != null && arrived.position().distanceToSqr(remotePoint) < .001,
+                "Relative teleport did not deliver the entity to the distant dimension");
+        undoRelative.close();
+        var restored = org.academy.internal.common.ability.teleport.targeting.TeleportEntityLookup.near(level, id, targetOrigin);
+        helper.assertTrue(restored != null, "Cross-dimension compensation lost the entity");
+        restored.discard();
     }
 
     private static ProgramBlockPosition position(ServerPlayer player, BlockPos block) {

@@ -7,6 +7,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.StringRepresentable;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
+import org.academy.internal.common.ability.program.ProgramPowerScale;
 import org.academy.internal.common.ability.AbilityCategoryNames;
 import org.academy.internal.common.ability.program.registry.ProgramNodeLookup;
 
@@ -50,13 +51,13 @@ public final class MeltdownerProgramNodeCatalog implements ProgramNodeLookup {
         put(result, MeltdownerProgramNodeIds.ATOMIC_JET, beamType(
                 AtomicJetConfiguration.CODEC, _ -> atomicJetSchema(),
                 MeltdownerProgramCapabilities.ATOMIC_JET));
-        put(result, MeltdownerProgramNodeIds.DIMENSION_CUT, unitType(
-                new ProgramNodeSchema(List.of(
+        put(result, MeltdownerProgramNodeIds.DIMENSION_CUT, beamType(
+                ProgramPowerScale.Configuration.CODEC, _ -> new ProgramNodeSchema(List.of(
                         ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
                         ProgramPortDefinition.requiredInput("direction", ProgramValueTypes.DIRECTION),
                         ProgramPortDefinition.optionalInput("plane_normal", ProgramValueTypes.DIRECTION)
                 ), List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW))),
-                ProgramNodeRole.ACTION, ProgramNodePurity.ACTION, capabilityScope(MeltdownerProgramCapabilities.ZERO_DIMENSION_POINT)));
+                MeltdownerProgramCapabilities.ZERO_DIMENSION_POINT));
         put(result, MeltdownerProgramNodeIds.ENTITY_TRANSFER, beamType(
                 TransferConfiguration.ENTITY_CODEC, _ -> transferSchema(true), MeltdownerProgramCapabilities.SPATIAL_TRANSFER));
         put(result, MeltdownerProgramNodeIds.BLOCK_TRANSFER, beamType(

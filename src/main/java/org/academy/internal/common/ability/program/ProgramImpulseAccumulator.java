@@ -7,7 +7,9 @@ import org.academy.api.server.ability.aeromanip.AeromanipImpulse;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BiFunction;
 
 /** Retains a slice's unclamped total so successive opposite impulses can cancel. */
 public final class ProgramImpulseAccumulator {
@@ -16,10 +18,7 @@ public final class ProgramImpulseAccumulator {
 
     public ProgramActionTransaction.Undo add(ServerPlayer caster, Entity target, Vec3 amount, double maximumSpeed) {
         var tick = caster.level().getGameTime();
-        if (tick != sliceTick) {
-            accumulated.clear();
-            sliceTick = tick;
-        }
+        beginSlice(tick);
         var id = target.getUUID();
         var previousVelocity = target.getDeltaMovement();
         var previous = accumulated.get(id);
@@ -39,6 +38,33 @@ public final class ProgramImpulseAccumulator {
             org.academy.internal.common.entitycontrol.EntityMotionGuard.runWithMotionSource(caster,
                     () -> target.setDeltaMovement(previousVelocity));
         };
+    }
+
+    public ProgramActionTransaction.Undo addStructure(long tick, UUID runtimeId, Vec3 velocity, Vec3 amount,
+            double maximumSpeed, BiFunction<Vec3, Vec3, Optional<Vec3>> changeVelocity) {
+        beginSlice(tick);
+        var previous = accumulated.get(runtimeId);
+        var unclamped = previous != null && previous.velocity().equals(velocity)
+                ? previous.unclamped().add(amount) : velocity.add(amount);
+        var bounded = unclamped.lengthSqr() > maximumSpeed * maximumSpeed
+                ? unclamped.normalize().scale(maximumSpeed) : unclamped;
+        var actual = changeVelocity.apply(velocity, bounded)
+                .orElseThrow(() -> new IllegalArgumentException("Structure rejected the signed impulse"));
+        var now = new Applied(unclamped, actual);
+        accumulated.put(runtimeId, now);
+        return () -> {
+            if (sliceTick != tick || accumulated.get(runtimeId) != now
+                    || changeVelocity.apply(actual, velocity).isEmpty()) return;
+            if (previous == null) accumulated.remove(runtimeId);
+            else accumulated.put(runtimeId, previous);
+        };
+    }
+
+    private void beginSlice(long tick) {
+        if (tick != sliceTick) {
+            accumulated.clear();
+            sliceTick = tick;
+        }
     }
 
     private record Applied(Vec3 unclamped, Vec3 velocity) {}

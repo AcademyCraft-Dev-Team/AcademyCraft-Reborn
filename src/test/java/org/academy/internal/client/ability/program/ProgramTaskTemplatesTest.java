@@ -16,6 +16,7 @@ import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatal
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
 import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeIds;
 import org.junit.jupiter.api.Test;
 
@@ -78,7 +79,9 @@ class ProgramTaskTemplatesTest {
             var allRequired = kinds.stream().flatMap(kind ->
                     ProgramTaskTemplates.requiredCapabilities(definition, kind).stream()).collect(Collectors.toSet());
             var offered = ProgramTaskTemplates.available(definition, allRequired);
-            var expected = kinds.stream().filter(kind -> ProgramTaskTemplates.create(
+            var expected = kinds.stream()
+                    .filter(kind -> !kind.advanced() || kind == ProgramTaskTemplates.Kind.DARKMATTER_FILTERED_BLOCK)
+                    .filter(kind -> ProgramTaskTemplates.create(
                             empty(definition), definition, allRequired, kind).graph().nodes().stream()
                     .allMatch(node -> definition.editorCatalog().entry(node.type()).presentationStatus()
                             == ProgramEditorNodeCatalog.PresentationStatus.AVAILABLE)).toList();
@@ -181,7 +184,7 @@ class ProgramTaskTemplatesTest {
     }
 
     @Test
-    void basicStructureTasksReuseTheExistingTwoNodeDefaults() {
+    void basicStructureTasksWireTargetAndVelocityToTheCenterMotionNode() {
         var kinds = Arrays.stream(ProgramTaskTemplates.Kind.values())
                 .filter(kind -> kind.name().endsWith("_GUIDE_STRUCTURE")
                         || kind.name().endsWith("_ROTATE_STRUCTURE")).toList();
@@ -190,12 +193,13 @@ class ProgramTaskTemplatesTest {
             var definition = definition(kind);
             var program = ProgramTaskTemplates.create(empty(definition), definition,
                     ProgramTaskTemplates.requiredCapabilities(definition, kind), kind);
-            assertEquals(2, program.graph().nodes().size());
-            assertEquals(1, program.graph().edges().size());
             var action = program.graph().nodes().stream().filter(node ->
                     definition.nodeLookup().find(node.type()).role() == ProgramNodeRole.ACTION).findFirst().orElseThrow();
-            assertTrue(action.type().getPath().endsWith(kind.name().endsWith("_GUIDE_STRUCTURE")
-                    ? "/structure/move_group" : "/structure/rotate_group"));
+            assertTrue(action.type().getPath().endsWith("/" + kind.category().getPath() + "_center_motion"));
+            var inputs = program.graph().edges().stream().filter(edge -> edge.to().nodeId() == action.id())
+                    .map(edge -> edge.to().port()).collect(Collectors.toSet());
+            assertEquals(kind.name().endsWith("_GUIDE_STRUCTURE")
+                    ? Set.of("flow", "structure", "velocity") : Set.of("flow", "structure", "axis", "angular_velocity"), inputs);
             assertEquals(definition.editorCatalog().entry(action.type()).defaultConfiguration(), action.configuration());
         }
     }
@@ -207,16 +211,14 @@ class ProgramTaskTemplatesTest {
             var definition = definition(kind);
             var program = ProgramTaskTemplates.create(empty(definition), definition,
                     ProgramTaskTemplates.requiredCapabilities(definition, kind), kind);
-            var disassembly = kind == ProgramTaskTemplates.Kind.DARKMATTER_DISASSEMBLE_BLOCK;
-            var target = node(program, disassembly
-                    ? AcademyCraft.academy("program/core/query/factor_look_target") : CommonProgramNodeIds.LOOK_TARGET);
-            assertEquals(disassembly ? "block" : "entity",
-                    target.configuration().getAsJsonObject().get(disassembly ? "kind" : "target_type").getAsString());
+            var target = node(program, AcademyCraft.academy("program/core/query/factor_look_target"));
+            assertEquals(kind == ProgramTaskTemplates.Kind.DARKMATTER_DISASSEMBLE_BLOCK ? "block" : "entity",
+                    target.configuration().getAsJsonObject().get("kind").getAsString());
             assertFalse(program.graph().nodes().stream().anyMatch(node ->
                     node.type().equals(CommonProgramNodeIds.ENTITIES_AROUND)));
             if (kind == ProgramTaskTemplates.Kind.MENTALOUT_MENTAL_STUPOR) {
                 assertTrue(program.graph().nodes().stream().anyMatch(node ->
-                        node.type().equals(CommonProgramNodeIds.collection("entity", "singleton"))));
+                        node.type().equals(AcademyCraft.academy("program/core/collection/factor_single"))));
             }
         }
     }
@@ -228,27 +230,28 @@ class ProgramTaskTemplatesTest {
         var capabilities = ProgramTaskTemplates.requiredCapabilities(definition, kind);
         var program = ProgramTaskTemplates.create(empty(definition), definition, capabilities, kind);
         var distance = program.graph().nodes().stream().filter(node ->
-                node.type().equals(CommonProgramNodeIds.SCALAR_CONSTANT)).findFirst().orElseThrow();
-        assertEquals("float", distance.configuration().getAsJsonObject().get("type").getAsString());
+                node.type().equals(CommonProgramNodeIds.FLOAT_CONSTANT)).findFirst().orElseThrow();
         assertEquals(3.0, distance.configuration().getAsJsonObject().get("value").getAsDouble(), 1E-9);
         assertFalse(program.graph().nodes().stream().anyMatch(node ->
                 node.type().equals(CommonProgramNodeIds.WORLD_POSITION_CONSTANT)));
         var editedConfiguration = distance.configuration().getAsJsonObject();
-        editedConfiguration.addProperty("value", "5.0");
+        editedConfiguration.addProperty("value", 5.0);
         var edited = new ProgramEditorDocument(program, definition, capabilities)
                 .configureNode(distance.id(), editedConfiguration);
         assertTrue(edited.successful());
         assertTrue(edited.document().validation().valid());
         var independent = ProgramTaskTemplates.create(empty(definition), definition, capabilities, kind);
         assertEquals(3.0, independent.graph().nodes().stream().filter(node -> node.type().equals(
-                CommonProgramNodeIds.SCALAR_CONSTANT)).findFirst().orElseThrow().configuration()
+                CommonProgramNodeIds.FLOAT_CONSTANT)).findFirst().orElseThrow().configuration()
                 .getAsJsonObject().get("value").getAsDouble(), 1E-9);
         assertEquals("integer", definition.editorCatalog().entry(CommonProgramNodeIds.SCALAR_CONSTANT)
                 .defaultConfiguration().getAsJsonObject().get("type").getAsString());
     }
 
     private static AbilityProgramDefinition definition(ProgramTaskTemplates.Kind kind) {
-        return AbilityProgramDefinitions.require(kind.category());
+        return kind.advanced() && kind != ProgramTaskTemplates.Kind.DARKMATTER_CUT_INTERFERENCE
+                ? DeclaredProgramDefinitionFixture.require(kind.category())
+                : AbilityProgramDefinitions.require(kind.category());
     }
 
     private static AbilityProgram empty(AbilityProgramDefinition definition) {

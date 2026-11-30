@@ -7,6 +7,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ProgramVectorTest {
     @Test
+    void normalizesLargeFiniteDirectionsWithoutLosingTheirLength() {
+        var vector = new ProgramVector(Double.MAX_VALUE, Double.MAX_VALUE, 0);
+        var direction = ProgramVector.of(vector.direction());
+        assertEquals(1, direction.length(), 1.0E-12);
+        assertEquals(Math.sqrt(0.5), direction.x(), 1.0E-12);
+        assertEquals(Math.sqrt(0.5), direction.y(), 1.0E-12);
+    }
+
+    @Test
     void preservesMagnitudeAndSupportsVectorAlgebra() {
         var value = new ProgramVector(3.0, 4.0, 0.0);
 

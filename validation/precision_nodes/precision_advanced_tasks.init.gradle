@@ -10,8 +10,8 @@ allprojects {
                 || !directory.name.startsWith(prefix)) throw new GradleException('Advanced tasks require their isolated directory')
         if (directory.exists() && directory.listFiles()?.length > 0) throw new GradleException('Advanced tasks directory must be fresh')
         def selected = providers.gradleProperty('academyGameTests')
-        if (selected.isPresent() && selected.get() != 'academy:precision_advanced_tasks') {
-            throw new GradleException('Advanced tasks must select academy:precision_advanced_tasks only')
+        if (selected.isPresent() && !(selected.get() in ['academy:precision_advanced_tasks', 'academy:precision_deferred_feedback', 'academy:precision_owned_structure_move', 'academy:precision_low_battery_recharge', 'academy:precision_teleport_destination', 'academy:precision_template_spin'])) {
+            throw new GradleException('Select one of the isolated advanced precision GameTests')
         }
         neoForge.runs.named('gameTestServer') {
             gameDirectory.set(directory)

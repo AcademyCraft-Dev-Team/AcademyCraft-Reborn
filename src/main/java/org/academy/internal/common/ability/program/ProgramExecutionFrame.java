@@ -26,6 +26,7 @@ public final class ProgramExecutionFrame {
     private final @Nullable Object environment;
     private final @Nullable ProgramInvocationContext invocation;
     private final @Nullable LongSupplier gameTime;
+    private boolean soundsMuted;
 
     public ProgramExecutionFrame(
             ProgramActionTransaction transaction,
@@ -48,6 +49,14 @@ public final class ProgramExecutionFrame {
 
     public ProgramActionTransaction transaction() {
         return transaction;
+    }
+
+    void muteSounds() {
+        soundsMuted = true;
+    }
+
+    boolean soundsMuted() {
+        return soundsMuted;
     }
 
     public void stage(

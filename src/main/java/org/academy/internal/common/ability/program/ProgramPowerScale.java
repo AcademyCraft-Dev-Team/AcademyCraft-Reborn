@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.program;
 
+import com.mojang.serialization.Codec;
+
 /**
  * Shared continuous power semantics for configurable ability-program actions.
  */
@@ -14,6 +16,11 @@ public final class ProgramPowerScale {
     private static final float DEFAULT_TANGENT = 1.0f;
 
     private ProgramPowerScale() {
+    }
+
+    public record Configuration(float power) {
+        public static final Codec<Configuration> CODEC = Codec.floatRange(0, MAX)
+                .optionalFieldOf("power", DEFAULT).xmap(Configuration::new, Configuration::power).codec();
     }
 
     public static float require(float power) {

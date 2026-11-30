@@ -739,6 +739,10 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
                     }
                     entity = living;
                     requireEntityInRange(entity, MAX_ACTION_RANGE);
+                    if (!EnergyChargeHelper.hasEntityEnergyStorage(entity)) {
+                        throw new ProgramActionFailure(ProgramVmDiagnostic.RECHARGE_ENTITY_NO_STORAGE,
+                                "entity", null);
+                    }
                 } else {
                     block = requireLocalBlock(targetReference);
                 }

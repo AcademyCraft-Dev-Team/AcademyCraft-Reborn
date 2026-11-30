@@ -21,8 +21,7 @@ public final class AcceleratorProgramNodeIds {
     public static final Identifier WING_SWEEP = id("action/wing_sweep");
     public static final Identifier WING_DASH = id("action/wing_dash");
     public static final Identifier GUARD_ENTITY = id("action/guard_entity");
-    public static final Identifier DISPLACE_ENTITY = id("action/displace_entity");
-    public static final Identifier DISPLACE_BLOCK = id("action/displace_block");
+    public static final Identifier DISPLACE_TARGET = id("action/displace_target");
     public static final Identifier STRUCTURE_EXTRACT = id("action/structure/extract");
     public static final Identifier STRUCTURE_CONTROL = id("action/structure/control");
     public static final Identifier STRUCTURE_MOVE = id("action/structure/move");

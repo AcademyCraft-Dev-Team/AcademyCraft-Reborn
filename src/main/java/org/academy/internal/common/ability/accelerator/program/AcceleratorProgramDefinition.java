@@ -36,14 +36,12 @@ public final class AcceleratorProgramDefinition {
                 );
         AcceleratorProgramNodeCatalog.INSTANCE.types().forEach((id, type) -> {
             var configuration = new JsonObject();
-            if (id.equals(AcceleratorProgramNodeIds.APPLY_VECTOR)
-                    || id.equals(AcceleratorProgramNodeIds.KINETIC_IMPACT)
-                    || id.equals(AcceleratorProgramNodeIds.DISPLACE_ENTITY)
-                    || id.equals(AcceleratorProgramNodeIds.DISPLACE_BLOCK)
+            if (id.equals(AcceleratorProgramNodeIds.DISPLACE_TARGET)
                     || id.equals(AcceleratorProgramNodeIds.STRUCTURE_LAUNCH)) {
                 configuration.addProperty(
                         "strength", AcceleratorProgramStrength.STANDARD.wireId());
-            } else if (id.equals(AcceleratorProgramNodeIds.REWRITE_MOTION)) {
+            } else if (id.equals(AcceleratorProgramNodeIds.REWRITE_MOTION)
+                    || id.equals(AcceleratorProgramNodeIds.WING_SWEEP) || id.equals(AcceleratorProgramNodeIds.WING_DASH)) {
                 configuration.addProperty("power", 1.0f);
             } else if (id.equals(AcceleratorProgramNodeIds.KINETIC_SHOCKWAVE)) {
                 configuration.addProperty("power", 1.0f);

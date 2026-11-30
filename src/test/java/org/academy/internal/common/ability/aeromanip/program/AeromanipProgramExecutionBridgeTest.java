@@ -11,7 +11,7 @@ import org.academy.api.common.ability.program.ProgramStructureControl;
 import org.academy.api.common.ability.program.ProgramStructurePose;
 import org.academy.api.common.ability.program.ProgramStructureReference;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
+import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
 import org.academy.internal.common.ability.program.ProgramVmResult;
@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class AeromanipProgramExecutionBridgeTest {
     @Test
     void definitionExposesCategoryNodesAndCapabilityBounds() {
-        var definition = AbilityProgramDefinitions.require(
+        var definition = DeclaredProgramDefinitionFixture.require(
                 AeromanipProgramNodeCatalog.AEROMANIP);
         var catalog = definition.editorCatalog();
 
@@ -147,7 +147,7 @@ class AeromanipProgramExecutionBridgeTest {
                         edge(2, "direction", 3, "direction")
                 )
         );
-        var compiled = AbilityProgramDefinitions.require(
+        var compiled = DeclaredProgramDefinitionFixture.require(
                         AeromanipProgramNodeCatalog.AEROMANIP)
                 .compile(graph, Set.of(AeromanipProgramCapabilities.AIRFLOW_PUSH));
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
@@ -155,7 +155,7 @@ class AeromanipProgramExecutionBridgeTest {
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
-        var result = AeromanipProgramExecutionBridge.execute(
+        var result = DeclaredProgramDefinitionFixture.execute(AeromanipProgramNodeCatalog.AEROMANIP,
                 compiled.program(), 20L, runtime, transaction);
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
@@ -186,14 +186,14 @@ class AeromanipProgramExecutionBridgeTest {
                         edge(4, "direction", 2, "plane_direction")
                 )
         );
-        var compiled = AbilityProgramDefinitions.require(
+        var compiled = DeclaredProgramDefinitionFixture.require(
                         AeromanipProgramNodeCatalog.AEROMANIP)
                 .compile(graph, Set.of(AeromanipProgramCapabilities.LAMINAR_CUT));
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
-        var result = AeromanipProgramExecutionBridge.execute(
+        var result = DeclaredProgramDefinitionFixture.execute(AeromanipProgramNodeCatalog.AEROMANIP,
                 compiled.program(), 40L, runtime, transaction);
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
@@ -244,14 +244,14 @@ class AeromanipProgramExecutionBridgeTest {
                         edge(3, "flow", 4, "flow")
                 )
         );
-        var compiled = AbilityProgramDefinitions.require(
+        var compiled = DeclaredProgramDefinitionFixture.require(
                         AeromanipProgramNodeCatalog.AEROMANIP)
                 .compile(graph, Set.of(AeromanipProgramCapabilities.HIGH_SPEED_JET));
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
-        var result = AeromanipProgramExecutionBridge.execute(
+        var result = DeclaredProgramDefinitionFixture.execute(AeromanipProgramNodeCatalog.AEROMANIP,
                 compiled.program(), 60L, runtime, transaction);
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
@@ -282,14 +282,14 @@ class AeromanipProgramExecutionBridgeTest {
                         edge(1, "position", 4, "center")
                 )
         );
-        var compiled = AbilityProgramDefinitions.require(
+        var compiled = DeclaredProgramDefinitionFixture.require(
                         AeromanipProgramNodeCatalog.AEROMANIP)
                 .compile(graph, Set.of(AeromanipProgramCapabilities.CONVERGING_AIRFLOW));
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
-        var result = AeromanipProgramExecutionBridge.execute(
+        var result = DeclaredProgramDefinitionFixture.execute(AeromanipProgramNodeCatalog.AEROMANIP,
                 compiled.program(), 80L, runtime, transaction);
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
@@ -320,14 +320,14 @@ class AeromanipProgramExecutionBridgeTest {
                         edge(2, "direction", 3, "direction")
                 )
         );
-        var compiled = AbilityProgramDefinitions.require(
+        var compiled = DeclaredProgramDefinitionFixture.require(
                         AeromanipProgramNodeCatalog.AEROMANIP)
                 .compile(graph, Set.of(AeromanipProgramCapabilities.HIGH_SPEED_JET));
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
-        var result = AeromanipProgramExecutionBridge.execute(
+        var result = DeclaredProgramDefinitionFixture.execute(AeromanipProgramNodeCatalog.AEROMANIP,
                 compiled.program(), 100L, runtime, transaction);
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
@@ -343,7 +343,7 @@ class AeromanipProgramExecutionBridgeTest {
             Identifier type,
             JsonObject configuration
     ) {
-        var nodeType = AbilityProgramDefinitions.require(
+        var nodeType = DeclaredProgramDefinitionFixture.require(
                 AeromanipProgramNodeCatalog.AEROMANIP).nodeLookup().find(type);
         assertNotNull(nodeType, type.toString());
         return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), configuration);

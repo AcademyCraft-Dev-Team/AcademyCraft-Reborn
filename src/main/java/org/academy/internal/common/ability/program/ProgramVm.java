@@ -40,7 +40,7 @@ public final class ProgramVm {
         private final CompiledProgram program;
         private final Map<CompiledProgram.OutputKey, ProgramValue<?>> latchedOutputs = new HashMap<>();
         private final Map<String, Object> executorState = new HashMap<>();
-        private final ArrayDeque<Integer> returnNodes = new ArrayDeque<>();
+        private final ArrayDeque<ProgramGraph.Endpoint> returnNodes = new ArrayDeque<>();
         private final Map<Integer, Session> packageCalls = new HashMap<>();
         private final List<String> packagePath;
         private final ProgramVmContext.@Nullable PackageFrame packageFrame;
@@ -54,6 +54,7 @@ public final class ProgramVm {
         private long lastRunLogicalTick = -1;
         private int suspensionSource = -1;
         private @Nullable ProgramInputView retryInputs;
+        private ProgramNodeStep.@Nullable Directive pendingLoopControl;
         private org.academy.api.common.ability.program.ProgramRunStatus.WaitKind suspensionKind =
                 org.academy.api.common.ability.program.ProgramRunStatus.WaitKind.NONE;
         private @Nullable ProgramVmResult lastObservationResult;
@@ -84,7 +85,7 @@ public final class ProgramVm {
         ) {
             lastRunLogicalTick = gameTime;
             if (fuel <= 0) throw new IllegalArgumentException("Program VM fuel must be positive");
-            var result = runSlice(gameTime, new Fuel(fuel), executors, attachment);
+            var result = Objects.requireNonNull(runSlice(gameTime, new Fuel(fuel), executors, attachment));
             lastObservationResult = result;
             if (attachment instanceof ProgramExecutionFrame frame) {
                 ProgramRunObservations.vmSlice(this, result, frame);
@@ -93,7 +94,8 @@ public final class ProgramVm {
             return result;
         }
 
-        private ProgramVmResult runSlice(
+        // A null result hands an exported loop body to the caller while this session stays open.
+        private @Nullable ProgramVmResult runSlice(
                 long gameTime,
                 Fuel budget,
                 ProgramExecutorLookup executors,
@@ -139,7 +141,7 @@ public final class ProgramVm {
             while (true) {
                 // Existing graphs sometimes wire the end of a foreach body back explicitly.
                 // Treat that edge as the structured return instead of retaining a stale frame.
-                while (!returnNodes.isEmpty() && returnNodes.peek() == currentNodeId) {
+                while (!returnNodes.isEmpty() && returnNodes.peek().nodeId() == currentNodeId) {
                     returnNodes.pop();
                 }
                 var node = program.nodes().get(currentNodeId);
@@ -162,9 +164,16 @@ public final class ProgramVm {
                 }
 
                 try {
+                    if (node.typeId().equals(ProgramPackageNodes.RETURN) && packageFrame != null
+                            && !returnNodes.isEmpty() && !packageFrame.connectedExit.test(currentFlowInput)) {
+                        enter(returnNodes.pop());
+                        continue;
+                    }
                     var dataCache = new HashMap<CompiledProgram.OutputKey, ProgramValue<?>>();
                     var evaluated = new HashSet<Integer>();
-                    var inputs = retryInputs != null ? retryInputs : resolveInputs(
+                    var inputs = retryInputs != null ? retryInputs
+                            : node.typeId().equals(ProgramPackageNodes.CALL) && packageCalls.containsKey(node.id())
+                            ? new ProgramInputView(Map.of()) : resolveInputs(
                             node,
                             context,
                             executors,
@@ -180,6 +189,10 @@ public final class ProgramVm {
                     validateStep(node, step);
                     retryInputs = step.directive() == ProgramNodeStep.Directive.RETRY ? inputs : null;
                     if (trace != null) trace.record(node, step.flowOutput(), inputs);
+                    if (node.typeId().equals(ProgramPackageNodes.CALL) && retryInputs == null) {
+                        node.schema().outputs().forEach(port ->
+                                latchedOutputs.remove(new CompiledProgram.OutputKey(node.id(), port.name())));
+                    }
                     step.outputs().forEach((port, value) ->
                             latchedOutputs.put(new CompiledProgram.OutputKey(node.id(), port), value));
                     switch (step.directive()) {
@@ -194,6 +207,8 @@ public final class ProgramVm {
                             return fail(ProgramVmDiagnostic.INVALID_FLOW_OUTPUT);
                         }
                         case STOP -> {
+                            if (node.typeId().equals(ProgramPackageNodes.RETURN)
+                                    && !packagePath.isEmpty() && !returnNodes.isEmpty()) return null;
                             return complete();
                         }
                         case JUMP -> {
@@ -203,36 +218,16 @@ public final class ProgramVm {
                             }
                             // A direct jump leaves the current structured traversal.
                             while (!returnNodes.isEmpty()) {
-                                executorState.remove(ProgramVmContext.structuredLoopStateKey(returnNodes.pop()));
+                                var abandoned = returnNodes.pop();
+                                executorState.remove(ProgramVmContext.structuredLoopStateKey(abandoned.nodeId()));
+                                packageCalls.remove(abandoned.nodeId());
                             }
                             currentNodeId = destination.id();
                             currentFlowInput = "flow";
                         }
-                        case LOOP_CONTINUE -> {
-                            var loop = nearestStructuredLoop();
-                            if (loop == null) {
-                                return fail(ProgramVmDiagnostic.INVALID_FLOW_OUTPUT);
-                            }
-                            returnNodes.pop();
-                            currentNodeId = loop.id();
-                            currentFlowInput = "flow";
-                        }
-                        case LOOP_BREAK -> {
-                            var loop = nearestStructuredLoop();
-                            if (loop == null) {
-                                return fail(ProgramVmDiagnostic.INVALID_FLOW_OUTPUT);
-                            }
-                            returnNodes.pop();
-                            executorState.remove(ProgramVmContext.structuredLoopStateKey(loop.id()));
-                            var target = program.flowEndpoint(loop.id(), "done");
-                            if (target != null) {
-                                enter(target);
-                            } else if (returnNodes.isEmpty()) {
-                                return complete();
-                            } else {
-                                currentNodeId = returnNodes.pop();
-                                currentFlowInput = "flow";
-                            }
+                        case LOOP_CONTINUE, LOOP_BREAK -> {
+                            var result = transferLoopControl(step.directive());
+                            if (result != null) return result;
                         }
                         case CALL -> {
                             var target = program.flowEndpoint(node.id(), step.flowOutput());
@@ -240,7 +235,7 @@ public final class ProgramVm {
                                 currentNodeId = node.id();
                                 currentFlowInput = "flow";
                             } else {
-                                returnNodes.push(node.id());
+                                returnNodes.push(new ProgramGraph.Endpoint(node.id(), currentFlowInput));
                                 enter(target);
                             }
                         }
@@ -254,8 +249,7 @@ public final class ProgramVm {
                                     }
                                     terminalYield = true;
                                 } else {
-                                    currentNodeId = returnNodes.pop();
-                                    currentFlowInput = "flow";
+                                    enter(returnNodes.pop());
                                 }
                             } else {
                                 enter(target);
@@ -320,16 +314,24 @@ public final class ProgramVm {
                     throw packageFailure("package_requires_flow", name);
                 }
                 var bound = new LinkedHashMap<String, ProgramValue<?>>();
+                var required = new HashSet<String>();
                 for (var port : target.inputs()) {
+                    if (port.required()) required.add(port.name());
                     inputs.first(port.name()).ifPresent(value -> bound.put(port.name(), value));
                 }
                 var path = new ArrayList<>(packagePath);
                 path.add(name);
                 child = new Session(compiled.program(), variables, List.copyOf(path),
-                        new ProgramVmContext.PackageFrame(bound, pure ? "flow" : currentFlowInput));
+                        new ProgramVmContext.PackageFrame(bound, required, pure ? "flow" : currentFlowInput,
+                                exit -> pure || program.flowEndpoint(nodeId, exit) != null));
                 packageCalls.put(nodeId, child);
             }
-            var result = child.runSlice(gameTime, budget, executors, attachment);
+            var result = child.resumeExportedBody();
+            if (result == null) result = child.runSlice(gameTime, budget, executors, attachment);
+            if (result == null) {
+                return ProgramNodeStep.call(Objects.requireNonNull(child.packageFrame.outlet),
+                        Objects.requireNonNull(child.packageFrame.outputs));
+            }
             switch (result.status()) {
                 case FUEL_EXHAUSTED -> throw new FuelExhausted();
                 case SUSPENDED -> {
@@ -346,13 +348,16 @@ public final class ProgramVm {
                 }
                 case COMPLETED -> {
                     packageCalls.remove(nodeId);
+                    if (child.pendingLoopControl != null) {
+                        return child.pendingLoopControl == ProgramNodeStep.Directive.LOOP_BREAK
+                                ? ProgramNodeStep.breakLoop() : ProgramNodeStep.continueLoop();
+                    }
                     if (!pure && attachment instanceof ProgramExecutionFrame frame
                             && frame.invocation().map(ProgramInvocationContext::loopStopRequested).orElse(false)) {
                         return ProgramNodeStep.stop();
                     }
                     var outputs = child.packageFrame.outputs;
-                    if (outputs == null && call.signature().outputs().stream()
-                            .anyMatch(port -> !port.type().equals(ProgramValueTypes.FLOW))) {
+                    if (outputs == null && pure) {
                         throw packageFailure("package_outputs_unavailable", child.packagePath.getLast());
                     }
                     var values = outputs == null ? Map.<String, ProgramValue<?>>of() : outputs;
@@ -369,16 +374,47 @@ public final class ProgramVm {
             return new ProgramActionFailure(ProgramVmDiagnostic.ACTION_UNAVAILABLE, reason + ":" + name);
         }
 
-        private CompiledProgram.CompiledNode nearestStructuredLoop() {
-            if (returnNodes.isEmpty()) return null;
-            var caller = program.nodes().get(returnNodes.peek());
-            if (caller == null) return null;
+        private @Nullable ProgramVmResult resumeExportedBody() {
+            if (packageFrame == null || packageFrame.outlet == null || completed) return null;
+            packageFrame.outlet = null;
+            packageFrame.outputs = null;
+            var directive = pendingLoopControl;
+            pendingLoopControl = null;
+            if (directive != null) return transferLoopControl(directive);
+            enter(returnNodes.pop());
+            return null;
+        }
+
+        private @Nullable ProgramVmResult transferLoopControl(ProgramNodeStep.Directive directive) {
+            if (returnNodes.isEmpty()) {
+                if (packagePath.isEmpty()) return fail(ProgramVmDiagnostic.INVALID_FLOW_OUTPUT);
+                pendingLoopControl = directive;
+                return complete();
+            }
+            var resume = returnNodes.pop();
+            var child = packageCalls.get(resume.nodeId());
+            if (child != null) {
+                child.pendingLoopControl = directive;
+                enter(resume);
+                return null;
+            }
+            var caller = program.nodes().get(resume.nodeId());
             var body = caller.schema().output("body").orElse(null);
             var done = caller.schema().output("done").orElse(null);
-            return body != null && done != null
-                    && body.type().equals(ProgramValueTypes.FLOW)
-                    && done.type().equals(ProgramValueTypes.FLOW)
-                    ? caller : null;
+            if (body == null || done == null || !body.type().equals(ProgramValueTypes.FLOW)
+                    || !done.type().equals(ProgramValueTypes.FLOW)) {
+                return fail(ProgramVmDiagnostic.INVALID_FLOW_OUTPUT);
+            }
+            if (directive == ProgramNodeStep.Directive.LOOP_CONTINUE) {
+                enter(resume);
+            } else {
+                executorState.remove(ProgramVmContext.structuredLoopStateKey(caller.id()));
+                var target = program.flowEndpoint(caller.id(), "done");
+                if (target != null) enter(target);
+                else if (returnNodes.isEmpty()) return complete();
+                else enter(returnNodes.pop());
+            }
+            return null;
         }
 
         public Map<String, ProgramValue<?>> variables() {
@@ -425,6 +461,8 @@ public final class ProgramVm {
             var values = new HashMap<String, List<ProgramValue<?>>>();
             for (var input : node.schema().inputs()) {
                 if (input.type().equals(ProgramValueTypes.FLOW)) continue;
+                // A flow package can capture a value from a branch that did not run.
+                boolean deferMissing = input.required() && node.typeId().equals(ProgramPackageNodes.CALL);
                 var resolved = new ArrayList<ProgramValue<?>>();
                 for (var output : program.inputs(node.id(), input.name())) {
                     try {
@@ -446,6 +484,18 @@ public final class ProgramVm {
                                     input.name(), input.type().id().getPath());
                         }
                     } catch (ExecutionFailure failure) {
+                        if (deferMissing && failure.diagnostic == ProgramVmDiagnostic.MISSING_INPUT_VALUE) continue;
+                        if (!input.required() && node.typeId().equals(ProgramPackageNodes.RETURN)
+                                && (failure.diagnostic == ProgramVmDiagnostic.MISSING_INPUT_VALUE
+                                || failure.diagnostic == ProgramVmDiagnostic.EMPTY_FACTOR_INPUT)) {
+                            continue;
+                        }
+                        if (!input.required() && failure.diagnostic == ProgramVmDiagnostic.MISSING_INPUT_VALUE
+                                && failure.nodeId == output.nodeId()
+                                && program.nodes().get(output.nodeId()).typeId().equals(ProgramPackageNodes.ARGUMENTS)
+                                && (packageFrame == null || !packageFrame.requiredArguments.contains(output.port()))) {
+                            continue;
+                        }
                         if (failure.diagnostic == ProgramVmDiagnostic.MISSING_INPUT_VALUE
                                 && failure.nodeId < 0) {
                             throw new ExecutionFailure(
@@ -454,7 +504,7 @@ public final class ProgramVm {
                         throw failure;
                     }
                 }
-                if (input.required() && resolved.isEmpty()) {
+                if (input.required() && resolved.isEmpty() && !deferMissing) {
                     throw new ExecutionFailure(
                             ProgramVmDiagnostic.MISSING_INPUT_VALUE, node.id(), input.name(), null);
                 }
@@ -596,7 +646,8 @@ public final class ProgramVm {
         @SuppressWarnings("unchecked") var configuration = (C) node.configuration();
         @SuppressWarnings("unchecked") var type =
                 (org.academy.api.common.ability.program.ProgramNodeType<C>) node.type();
-        try {
+        try (var sound = ProgramActionSound.enter(context.attachment(ProgramExecutionFrame.class)
+                .map(ProgramExecutionFrame::soundsMuted).orElse(false))) {
             if (node.role() == ProgramNodeRole.ACTION && context.attachment(ProgramExecutionFrame.class)
                     .flatMap(ProgramExecutionFrame::invocation).flatMap(ProgramInvocationContext::blockEvent).isPresent()
                     && !blockEventAction(node.typeId())) {
@@ -615,7 +666,7 @@ public final class ProgramVm {
             throw new ExecutionFailure(failure.diagnostic(), failure.nodeId(), failure.port(), failure.detail());
         } catch (ProgramActionFailure failure) {
             throw new ExecutionFailure(
-                    failure.diagnostic(), node.id(), null, failure.detail());
+                    failure.diagnostic(), node.id(), failure.port(), failure.detail());
         } catch (ProgramConfigurationPorts.InvalidOverrideException failure) {
             var range = CONFIGURATION_RANGE.matcher(failure.getMessage());
             if (range.find()) {
@@ -648,6 +699,7 @@ public final class ProgramVm {
                  "academy:program/core/action/darkmatter_settle",
                  "academy:program/core/action/chat_text",
                  "academy:program/core/action/silence_errors",
+                 "academy:program/core/action/mute",
                  "academy:program/core/action/factor_variable_set",
                  "academy:program/core/action/factor_variable_clear",
                  "academy:program/core/action/factor_shared_variable_set",

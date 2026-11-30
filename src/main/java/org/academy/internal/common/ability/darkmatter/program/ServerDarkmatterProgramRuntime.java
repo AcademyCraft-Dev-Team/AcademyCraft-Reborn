@@ -281,32 +281,21 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
             float power
     ) {
         return new ProgramActionTransaction.ProgramAction() {
-            private Vec3 spawn;
-
             @Override
             public void validate() {
                 requireCasterReady(Skills.DARKMATTER_CREATION.get());
-                spawn = targets.requireLocalPosition(position);
-                requireInBlockRange(spawn);
-                if (!DarkmatterCreation.Server.canProgramCreate(
-                        player, spawn, creationRange(power))) {
-                    throw new IllegalArgumentException(
-                            "Darkmatter beetle cannot be created at this position");
-                }
+                var failure = DarkmatterCreation.Server.programCreationFailure(
+                        player, beetlePosition(position), creationRange(power));
+                if (failure != null) throw beetleFailure(failure);
             }
 
             @Override
             public ProgramActionTransaction.Undo apply() {
                 requireCasterReady(Skills.DARKMATTER_CREATION.get());
-                spawn = targets.requireLocalPosition(position);
-                requireInBlockRange(spawn);
-                var created = DarkmatterCreation.Server.tryProgramCreate(
-                        player,
-                        spawn,
-                        creationRange(power),
-                        creationCost(power) * costMultiplier
-                ).orElseThrow(() -> new IllegalStateException(
-                        "Darkmatter beetle creation was rejected"));
+                var result = DarkmatterCreation.Server.tryProgramCreateDetailed(
+                        player, beetlePosition(position), creationRange(power));
+                var created = result.entity();
+                if (created == null) throw beetleFailure(result.outcome());
                 return () -> DarkmatterCreation.Server.discardProgramCreated(player, created);
             }
         };
@@ -455,7 +444,24 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
                 ProgramPowerScale.interpolate(power, 8.0, 16.0, 32.0));
     }
 
-    private static float creationCost(float power) {
-        return ProgramPowerScale.cost(60.0f, power);
+    private Vec3 beetlePosition(ProgramWorldPosition position) {
+        try {
+            var spawn = targets.requireLocalPosition(position);
+            requireInBlockRange(spawn);
+            return spawn;
+        } catch (IllegalArgumentException invalidPosition) {
+            throw beetleFailure(DarkmatterCreation.SummonResult.NO_SPAWN_SPACE);
+        }
+    }
+
+    private static ProgramActionFailure beetleFailure(DarkmatterCreation.SummonResult result) {
+        return switch (result) {
+            case LIMIT_REACHED -> new ProgramActionFailure(ProgramVmDiagnostic.DARKMATTER_BEETLE_LIMIT, null);
+            case INSUFFICIENT_MP -> new ProgramActionFailure(ProgramVmDiagnostic.DARKMATTER_BEETLE_MATTER, null);
+            case INSUFFICIENT_CP -> new ProgramActionFailure(ProgramVmDiagnostic.DARKMATTER_BEETLE_CP, null);
+            case NO_SPAWN_SPACE -> new ProgramActionFailure(ProgramVmDiagnostic.DARKMATTER_BEETLE_POSITION, "position", null);
+            case UNAVAILABLE -> new ProgramActionFailure(ProgramVmDiagnostic.SKILL_UNAVAILABLE, null);
+            default -> new ProgramActionFailure(ProgramVmDiagnostic.ACTION_REJECTED, null);
+        };
     }
 }

@@ -52,7 +52,13 @@ public final class TeleportSync {
     public static boolean teleportInstantly(
             Entity entity, ServerLevel destinationLevel, Vec3 destination, float yaw, float pitch
     ) {
-        return teleportResolved(entity, destinationLevel, destination, yaw, pitch, false) != null;
+        return teleportInstantlyAndResolve(entity, destinationLevel, destination, yaw, pitch) != null;
+    }
+
+    public static @Nullable Entity teleportInstantlyAndResolve(
+            Entity entity, ServerLevel destinationLevel, Vec3 destination, float yaw, float pitch
+    ) {
+        return teleportResolved(entity, destinationLevel, destination, yaw, pitch, false);
     }
 
     /** Returns the admitted destination instance; cross-dimension travel can replace the source. */

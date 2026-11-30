@@ -33,7 +33,8 @@ class ProgramEditorDocumentTest {
                 CommonProgramNodeCatalog.INSTANCE.types().size()
                         + PrecisionProgramNodeCatalog.INSTANCE.types().size(),
                 catalog.entries().stream().filter(entry -> !(entry.type() instanceof
-                        org.academy.internal.common.ability.program.ProgramFactorCatalog.Adapter<?>)).count()
+                        org.academy.internal.common.ability.program.ProgramFactorCatalog.Adapter<?> adapter)
+                        || adapter.source().equals(entry.id())).count()
         );
         for (var entry : catalog.entries()) {
             assertNotNull(catalog.schema(entry.id(), entry.defaultConfiguration()), entry.id().toString());
@@ -171,6 +172,8 @@ class ProgramEditorDocumentTest {
         var mismatch = document.connect(endpoint(0, "value"), endpoint(3, "left"));
         assertFalse(mismatch.successful());
         assertEquals(ProgramDiagnosticCode.TYPE_MISMATCH, mismatch.diagnostic().code());
+        assertEquals(3, mismatch.diagnostic().nodeId());
+        assertEquals("left", mismatch.diagnostic().port());
 
         document = document.connect(endpoint(0, "value"), endpoint(2, "value")).orElseThrow();
         var occupied = document.connect(endpoint(1, "value"), endpoint(2, "value"));

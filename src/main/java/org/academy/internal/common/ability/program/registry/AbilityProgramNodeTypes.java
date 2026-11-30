@@ -21,6 +21,10 @@ public final class AbilityProgramNodeTypes {
         AbilityProgramDefinitions.all().forEach(definition -> {
             definition.categoryAndFactorTypes().forEach((id, type) -> {
                 var previous = builtIns.putIfAbsent(id, type);
+                if (type instanceof ProgramFactorCatalog.Adapter<?> adapter && previous == adapter.original()) {
+                    builtIns.put(id, type);
+                    return;
+                }
                 if (previous != null && !(type instanceof ProgramFactorCatalog.Adapter<?> && previous.equals(type))) {
                     throw new IllegalStateException("Duplicate built-in program node " + id);
                 }

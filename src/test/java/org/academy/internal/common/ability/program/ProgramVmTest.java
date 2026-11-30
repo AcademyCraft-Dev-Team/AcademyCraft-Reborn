@@ -11,6 +11,7 @@ import com.mojang.serialization.MapCodec;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
+import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeCatalog;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
@@ -137,6 +138,93 @@ class ProgramVmTest {
     }
 
     @Test
+    void malformedDataOutputAndMissingExecutorIdentifyTheProducerPort() {
+        var sourceId = AcademyCraft.academy("test/malformed_data");
+        var types = nodeTypes();
+        types.put(sourceId, type(ProgramNodeRole.VALUE, new ProgramNodeSchema(List.of(),
+                List.of(ProgramPortDefinition.output("value", ProgramValueTypes.BOOLEAN)))));
+        types.put(INCREMENT, type(ProgramNodeRole.ACTION, new ProgramNodeSchema(
+                List.of(ProgramPortDefinition.optionalInput("flow", ProgramValueTypes.FLOW),
+                        ProgramPortDefinition.requiredInput("condition", ProgramValueTypes.BOOLEAN)),
+                List.of(flowOutput("flow")))));
+        var graph = new ProgramGraph(List.of(node(1, ENTRY), node(2, INCREMENT), node(7, sourceId)),
+                List.of(edge(1, "flow", 2, "flow"), edge(7, "value", 2, "condition")));
+        var compiled = ProgramCompiler.compile(graph,
+                new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), types::get);
+        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var executors = executors();
+        assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 7,
+                        ProgramVmDiagnostic.MISSING_EXECUTOR, "value", null),
+                new ProgramVm.Session(compiled.program()).run(0, 10, executors::get, null));
+
+        executors.put(sourceId, (context, configuration, inputs) -> ProgramNodeStep.next("wrong_flow"));
+        assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 7,
+                        ProgramVmDiagnostic.INVALID_FLOW_OUTPUT, "wrong_flow", null),
+                new ProgramVm.Session(compiled.program()).run(0, 10, executors::get, null));
+
+        executors.put(sourceId, (context, configuration, inputs) -> ProgramNodeStep.data(
+                Map.of("wrong_port", new ProgramValue<>(ProgramValueTypes.BOOLEAN, true))));
+        assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 7,
+                        ProgramVmDiagnostic.INVALID_OUTPUT, "wrong_port", null),
+                new ProgramVm.Session(compiled.program()).run(0, 10, executors::get, null));
+    }
+
+    @Test
+    void distinguishesEmptyFactorsFromWrongTypesAtTheReceivingPort() {
+        var sourceId = AcademyCraft.academy("test/factor_source");
+        var types = nodeTypes();
+        types.put(sourceId, type(ProgramNodeRole.VALUE, new ProgramNodeSchema(List.of(),
+                List.of(ProgramPortDefinition.output("value", ProgramValueTypes.FACTOR)))));
+        types.put(INCREMENT, type(ProgramNodeRole.ACTION, new ProgramNodeSchema(
+                List.of(ProgramPortDefinition.optionalInput("flow", ProgramValueTypes.FLOW),
+                        ProgramPortDefinition.requiredInput("to", ProgramValueTypes.VECTOR)),
+                List.of(flowOutput("flow")))));
+        var graph = new ProgramGraph(List.of(node(1, ENTRY), node(2, INCREMENT), node(7, sourceId)),
+                List.of(edge(1, "flow", 2, "flow"), edge(7, "value", 2, "to")));
+        var compiled = ProgramCompiler.compile(graph,
+                new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), types::get);
+        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var executors = executors();
+        executors.put(sourceId, (_, _, _) -> ProgramNodeStep.data(Map.of(
+                "value", new ProgramValue<>(ProgramValueTypes.FACTOR, ProgramFactor.Empty.INSTANCE))));
+        var empty = new ProgramVm.Session(compiled.program()).run(0, 10, executors::get, null);
+        assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 2,
+                ProgramVmDiagnostic.EMPTY_FACTOR_INPUT, "to", null), empty);
+
+        executors.put(sourceId, (_, _, _) -> ProgramNodeStep.data(Map.of(
+                "value", new ProgramValue<>(ProgramValueTypes.FACTOR, new ProgramFactor.Numeric(10)))));
+        var mismatched = new ProgramVm.Session(compiled.program()).run(0, 10, executors::get, null);
+        assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 2,
+                ProgramVmDiagnostic.FACTOR_TYPE_MISMATCH, "to", "program_type/vector"), mismatched);
+    }
+
+    @Test
+    void rejectsInvalidStrengthWithTheInputAndAllowedRange() {
+        var sourceId = AcademyCraft.academy("test/strength_source");
+        var types = nodeTypes();
+        types.put(sourceId, type(ProgramNodeRole.VALUE, new ProgramNodeSchema(List.of(),
+                List.of(ProgramPortDefinition.output("value", ProgramValueTypes.INTEGER)))));
+        types.put(INCREMENT, type(AcceleratorProgramNodeCatalog.StrengthConfiguration.CODEC,
+                ProgramNodeRole.ACTION, new ProgramNodeSchema(
+                        List.of(ProgramPortDefinition.optionalInput("flow", ProgramValueTypes.FLOW)),
+                        List.of(flowOutput("flow")))));
+        var configuration = new JsonObject();
+        configuration.addProperty("strength", 0);
+        var graph = new ProgramGraph(
+                List.of(node(1, ENTRY), new ProgramGraph.Node(2, INCREMENT, 1, configuration), node(7, sourceId)),
+                List.of(edge(1, "flow", 2, "flow"), edge(7, "value", 2, "strength")));
+        var compiled = ProgramCompiler.compile(graph,
+                new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), types::get);
+        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var executors = executors();
+        executors.put(sourceId, (_, _, _) -> ProgramNodeStep.data(Map.of(
+                "value", new ProgramValue<>(ProgramValueTypes.INTEGER, 10))));
+        var result = new ProgramVm.Session(compiled.program()).run(0, 10, executors::get, null);
+        assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 2,
+                ProgramVmDiagnostic.CONFIGURATION_INPUT_RANGE, "strength", "10:0:2"), result);
+    }
+
+    @Test
     void reportsSpecificExecutorFailureAndItsNode() {
         var session = new ProgramVm.Session(compile(new ProgramGraph(
                 List.of(node(1, ENTRY), node(2, INCREMENT)),
@@ -185,6 +273,39 @@ class ProgramVmTest {
                 AbilityProgramManager.actionDiagnostic(transaction.abort().cause()));
         assertNull(result.detail());
         assertNull(result.port());
+    }
+
+    @Test
+    void muteAppliesInFlowOrderAcrossSuspensionAndDeferredSettlement() {
+        var mute = AcademyCraft.academy("program/core/action/mute");
+        var graph = new ProgramGraph(
+                List.of(node(1, ENTRY), node(2, INCREMENT), node(3, mute), node(4, YIELD), node(5, INCREMENT)),
+                List.of(edge(1, "flow", 2, "flow"), edge(2, "flow", 3, "flow"),
+                        edge(3, "flow", 4, "flow"), edge(4, "flow", 5, "flow")));
+        var types = nodeTypes();
+        var executors = executors();
+        ProgramFactorNodes.registerTypes(types);
+        ProgramFactorNodes.registerExecutors(executors);
+        var compiled = ProgramCompiler.compile(graph,
+                new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), types::get);
+        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var session = new ProgramVm.Session(compiled.program());
+        var transaction = new ProgramActionTransaction();
+        var frame = new ProgramExecutionFrame(transaction, null);
+        var sounds = new java.util.ArrayList<Boolean>();
+        executors.put(INCREMENT, (context, configuration, inputs) -> {
+            frame.stage(context, () -> {
+                sounds.add(ProgramActionSound.muted());
+                return ProgramActionTransaction.Undo.NONE;
+            });
+            return ProgramNodeStep.next("flow");
+        });
+
+        assertEquals(ProgramVmResult.Status.SUSPENDED, session.run(100, 10, executors::get, frame).status());
+        assertEquals(ProgramVmResult.Status.COMPLETED, session.run(103, 10, executors::get, frame).status());
+        assertTrue(transaction.commit().successful());
+        assertEquals(List.of(false, true), sounds);
+        org.junit.jupiter.api.Assertions.assertFalse(ProgramActionSound.muted());
     }
 
     @Test
@@ -528,10 +649,14 @@ class ProgramVmTest {
     }
 
     private static ProgramNodeType<Unit> type(ProgramNodeRole role, ProgramNodeSchema schema) {
+        return type(MapCodec.unit(Unit.INSTANCE).codec(), role, schema);
+    }
+
+    private static <C> ProgramNodeType<C> type(Codec<C> codec, ProgramNodeRole role, ProgramNodeSchema schema) {
         return new ProgramNodeType<>() {
             @Override
-            public Codec<Unit> configurationCodec() {
-                return MapCodec.unit(Unit.INSTANCE).codec();
+            public Codec<C> configurationCodec() {
+                return codec;
             }
 
             @Override
@@ -540,7 +665,7 @@ class ProgramVmTest {
             }
 
             @Override
-            public ProgramNodeSchema schema(Unit configuration) {
+            public ProgramNodeSchema schema(C configuration) {
                 return schema;
             }
 

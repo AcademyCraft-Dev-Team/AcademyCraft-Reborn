@@ -2,11 +2,13 @@ package org.academy.internal.common.ability.accelerator.program;
 
 import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
+import org.academy.internal.common.ability.program.ProgramPowerScale;
 import org.academy.internal.common.ability.AbilityCategoryNames;
 import org.academy.internal.common.ability.accelerator.skills.lv2.KineticEnergyApplied;
 import org.academy.internal.common.ability.program.registry.ProgramNodeLookup;
@@ -51,12 +53,8 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
         put(result, AcceleratorProgramNodeIds.VECTOR_REFLECTION, unitType(
                 vectorReflectionSchema(), ProgramNodeRole.VALUE, ProgramNodePurity.PURE,
                 categoryScope()));
-        put(result, AcceleratorProgramNodeIds.APPLY_VECTOR, strengthType(
-                actionSchema("entity"), AcceleratorProgramCapabilities.APPLY_VECTOR));
         put(result, AcceleratorProgramNodeIds.REWRITE_MOTION, powerType(
                 rewriteMotionSchema(), AcceleratorProgramCapabilities.REWRITE_MOTION));
-        put(result, AcceleratorProgramNodeIds.KINETIC_IMPACT, strengthType(
-                actionSchema("entity"), AcceleratorProgramCapabilities.KINETIC_IMPACT));
         put(result, AcceleratorProgramNodeIds.KINETIC_SHOCKWAVE, shockwaveType());
         put(result, AcceleratorProgramNodeIds.SEPARATE_ENTITY, unitType(
                 new ProgramNodeSchema(List.of(
@@ -65,9 +63,10 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
                         List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW))),
                 ProgramNodeRole.ACTION, ProgramNodePurity.ACTION,
                 capabilityScope(AcceleratorProgramCapabilities.SEPARATE_ENTITY)));
-        put(result, AcceleratorProgramNodeIds.WING_SWEEP, whiteWingActionType(false));
-        put(result, AcceleratorProgramNodeIds.WING_DASH, whiteWingActionType(false));
-        put(result, AcceleratorProgramNodeIds.GUARD_ENTITY, whiteWingActionType(true));
+        put(result, AcceleratorProgramNodeIds.WING_SWEEP, whiteWingAttackType());
+        put(result, AcceleratorProgramNodeIds.WING_DASH, whiteWingAttackType());
+        put(result, AcceleratorProgramNodeIds.GUARD_ENTITY, unitType(whiteWingSchema(true),
+                ProgramNodeRole.ACTION, ProgramNodePurity.ACTION, capabilityScope(AcceleratorProgramCapabilities.WHITE_WING)));
         put(result, AcceleratorProgramNodeIds.REDIRECT_PROJECTILE,
                 unitType(
                         actionSchema("projectile"),
@@ -75,10 +74,9 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
                         ProgramNodePurity.ACTION,
                         capabilityScope(AcceleratorProgramCapabilities.REDIRECT_PROJECTILE)
                 ));
-        put(result, AcceleratorProgramNodeIds.DISPLACE_ENTITY, strengthType(
-                entityDisplacementSchema(), AcceleratorProgramCapabilities.DISPLACE_ENTITY));
-        put(result, AcceleratorProgramNodeIds.DISPLACE_BLOCK, strengthType(
-                blockDisplacementSchema(), AcceleratorProgramCapabilities.DISPLACE_BLOCK));
+        put(result, AcceleratorProgramNodeIds.DISPLACE_TARGET, new FixedNodeType<>(
+                DisplacementConfiguration.CODEC, targetDisplacementSchema(),
+                ProgramNodeRole.ACTION, ProgramNodePurity.ACTION, categoryScope()));
         put(result, AcceleratorProgramNodeIds.STRUCTURE_EXTRACT, extractStructureType());
         put(result, AcceleratorProgramNodeIds.STRUCTURE_CONTROL, unitType(
                 structureControlSchema(),
@@ -152,14 +150,16 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
         );
     }
 
-    private static ProgramNodeType<EmptyConfiguration> whiteWingActionType(boolean requiresTargets) {
+    private static ProgramNodeType<ProgramPowerScale.Configuration> whiteWingAttackType() {
+        return new FixedNodeType<>(ProgramPowerScale.Configuration.CODEC, whiteWingSchema(false),
+                ProgramNodeRole.ACTION, ProgramNodePurity.ACTION, capabilityScope(AcceleratorProgramCapabilities.WHITE_WING));
+    }
+
+    private static ProgramNodeSchema whiteWingSchema(boolean requiresTargets) {
         var inputs = new java.util.ArrayList<ProgramPortDefinition>();
         inputs.add(ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW));
         if (requiresTargets) inputs.add(ProgramPortDefinition.requiredInput("entities", ProgramValueTypes.FACTOR_COLLECTION));
-        return unitType(new ProgramNodeSchema(inputs,
-                        List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW))),
-                ProgramNodeRole.ACTION, ProgramNodePurity.ACTION,
-                capabilityScope(AcceleratorProgramCapabilities.WHITE_WING));
+        return new ProgramNodeSchema(inputs, List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)));
     }
 
     private static ProgramNodeSchema observationInverseSchema() {
@@ -210,27 +210,12 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
         );
     }
 
-    private static ProgramNodeSchema entityDisplacementSchema() {
+    private static ProgramNodeSchema targetDisplacementSchema() {
         return new ProgramNodeSchema(
                 List.of(
                         ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
-                        ProgramPortDefinition.requiredInput(
-                                "entity", ProgramValueTypes.ENTITY_REFERENCE),
-                        ProgramPortDefinition.requiredInput(
-                                "destination", ProgramValueTypes.WORLD_POSITION)
-                ),
-                List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW))
-        );
-    }
-
-    private static ProgramNodeSchema blockDisplacementSchema() {
-        return new ProgramNodeSchema(
-                List.of(
-                        ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
-                        ProgramPortDefinition.requiredInput(
-                                "block", ProgramValueTypes.BLOCK_POSITION),
-                        ProgramPortDefinition.requiredInput(
-                                "destination", ProgramValueTypes.BLOCK_POSITION)
+                        ProgramPortDefinition.requiredInput("target", ProgramValueTypes.FACTOR),
+                        ProgramPortDefinition.requiredInput("direction", ProgramValueTypes.VECTOR)
                 ),
                 List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW))
         );
@@ -454,6 +439,19 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
 
         public AcceleratorProgramStrength tier() {
             return AcceleratorProgramStrength.byWireId(strength);
+        }
+    }
+
+    public record DisplacementConfiguration(double strength) {
+        public static final Codec<DisplacementConfiguration> CODEC = Codec.DOUBLE.comapFlatMap(value -> {
+            var tier = Math.floor(value);
+            if (tier >= 0 && tier <= 2) return DataResult.success(tier);
+            return DataResult.error(() -> "Value " + value + " outside of range [0:2]");
+        }, value -> value).fieldOf("strength").xmap(
+                DisplacementConfiguration::new, DisplacementConfiguration::strength).codec();
+
+        public AcceleratorProgramStrength tier() {
+            return AcceleratorProgramStrength.byWireId((int) strength);
         }
     }
 

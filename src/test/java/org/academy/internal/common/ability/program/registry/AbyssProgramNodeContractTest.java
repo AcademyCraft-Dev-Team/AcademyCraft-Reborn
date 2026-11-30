@@ -50,11 +50,11 @@ class AbyssProgramNodeContractTest {
     void actionCategoryScopePortsDefaultsAndExecutorMatchTheExplicitContract() throws IOException {
         var expected = nodeContract();
         var id = AcceleratorProgramNodeIds.SEPARATE_ENTITY;
-        var actualCategories = AbilityProgramDefinitions.all().stream()
+        var actualCategories = DeclaredProgramDefinitionFixture.all().stream()
                 .filter(definition -> definition.editorCatalog().entry(id) != null)
                 .map(definition -> definition.category().toString()).collect(Collectors.toSet());
         assertEquals(strings(expected.getAsJsonArray("categories")), actualCategories);
-        var definition = AbilityProgramDefinitions.require(AcceleratorProgramNodeCatalog.ACCELERATOR);
+        var definition = DeclaredProgramDefinitionFixture.require(AcceleratorProgramNodeCatalog.ACCELERATOR);
         var entry = definition.editorCatalog().entry(id);
         assertNotNull(entry);
         assertEquals(expected.get("visible").getAsBoolean(), entry.visible());
@@ -77,7 +77,7 @@ class AbyssProgramNodeContractTest {
     @Test
     void compilerRequiresCrossingTheAbyssCapabilityForTheNewAction() {
         var category = AcceleratorProgramNodeCatalog.ACCELERATOR;
-        var definition = AbilityProgramDefinitions.require(category);
+        var definition = DeclaredProgramDefinitionFixture.require(category);
         var graph = new ProgramGraph(List.of(
                 new ProgramGraph.Node(0, BaseAbilityProgramDefinition.entryId(category), 1, new JsonObject()),
                 new ProgramGraph.Node(1, AcceleratorProgramNodeIds.CASTER, 1, new JsonObject()),

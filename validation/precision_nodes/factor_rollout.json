@@ -12,7 +12,7 @@
   },
   "states": {
     "native": "改版因子节点或共用服务",
-    "bridge": "保留旧节点，使用显式因子转换",
+    "bridge": "在节点内部适配统一因子，沿用现有执行服务",
     "partial": "已有入口，仍有表中行为待核对或补齐",
     "pending": "需要补齐节点"
   },
@@ -39,7 +39,7 @@
     }
   },
   "rows": {
-    "1": {"A": ["core/value/factor_pack + core/value/factor_unpack + core/value/empty_factor", "native", "九类因子往返，UUID 失效、结构重新激活、负数取整、零向量、空值与未接线"]},
+    "1": {"A": ["core/value/empty_factor", "native", "九类因子直接接入消费节点，覆盖 UUID 失效、结构重新激活、负数取整、零向量、空值与未接线"]},
     "3": {
       "A": ["factor/core/query/caster", "native", "在各能力下直接输出能力者 UUID 因子"],
       "C": ["core/collection/factor_union", "native", "混合集合按首次出现顺序合并"],
@@ -47,7 +47,7 @@
       "G": ["core/spatial/factor_vector_operation", "native", "数乘、点乘、叉乘、加减和零向量"],
       "I": ["entry/on_cast", "bridge", "点击程序槽位后执行一次"],
       "K": ["core/action/cast_skill", "native", "普通施放、未习得拒绝、扣费与同链路回触"],
-      "M": ["core/value/float", "native", "保留双精度与负小数"]
+      "M": ["core/value/float + core/value/boolean", "native", "保留双精度与负小数，并输出可配置的布尔值"]
     },
     "4": {
       "A": ["core/query/factor_look_target", "native", "切换实体、方块和结构，比较能力者视线与显式实体视线"],
@@ -60,7 +60,7 @@
     },
     "5": {
       "A": ["factor/core/query/entity_position", "native", "脚下、中心、眼部与未接输入自查"],
-      "C": ["core/collection/factor_difference", "native", "差集按因子值比较"],
+      "C": ["core/collection/factor_difference + core/collection/factor_count + core/collection/factor_size_compare", "native", "差集按因子值比较，计数和大小比较覆盖混合集合"],
       "E": ["factor/core/filter/entity/alive", "native", "失效 UUID 和已死亡实体不进入结果"],
       "G": ["core/spatial/factor_vector_normalize", "native", "从任意非零向量得到单位向量，零向量保持零"],
       "I": ["core/flow/trigger/loop + core/flow/end_run", "native", "错误后重试，显式结束后快捷键重新启动"],
@@ -96,7 +96,7 @@
     "9": {
       "A": ["core/query/factor_entity_data", "native", "注册名、HP、CP、SP、MP 和属性注册名"],
       "C": ["core/collection/factor_at", "native", "按目标类型从 1 计数，越界返回空"],
-      "E": ["core/filter/factor_entity_type", "native", "注册名与输入字符串过滤类型"],
+      "E": ["core/filter/factor_entity_type", "native", "滚轮或箭头选择实体分类，连接分类字符串时覆盖所选类型"],
       "G": ["core/logic/text/compare", "bridge", "完全匹配与包含"],
       "I": ["core/flow/trigger/chat", "bridge", "发送与接收、完全匹配与包含"],
       "K": ["core/action/factor_variable_clear", "native", "清除后读到显式空"]
@@ -105,7 +105,7 @@
       "A": ["factor/core/query/entity_height", "native", "高低碰撞箱和姿势变化"],
       "C": ["core/collection/factor_sort_point", "native", "稳定升序、降序并处理无效 UUID"],
       "E": ["factor/core/filter/entity/visible_from", "native", "墙后遮挡和显式观察者"],
-      "G": ["core/logic/text_divide", "native", "以字符序号切分，多段结果组成因子集合"],
+      "G": ["core/logic/text_split", "native", "按从 1 起算的字符位置切分，多段结果组成因子集合"],
       "I": ["core/flow/skill_trigger", "native", "触发完成事件与自动预算"],
       "K": ["core/action/chat_prefix", "native", "同一前缀两名发送者只影响设规则的发送者"]
     },
@@ -155,7 +155,7 @@
       "E": ["core/filter/factor_distance", "native", "混合集合内实体、结构与方块坐标的半径边界"],
       "G": ["core/query/factor_entity_exists", "native", "实体 UUID 有效、失效及可选距离限制"],
       "I": ["core/state/factor_sample", "native", "保存一次数据，后续世界变化不影响取样结果"],
-      "K": ["core/action/factor_block_item_teleport", "native", "四模式、快捷栏位及固定和追加伤害消耗"]
+      "K": ["teleport/action/block_item_teleport", "native", "放置、收回、快捷栏及放置伤害开关与追加消耗上限"]
     },
     "17": {
       "A": ["core/query/text_to_factor", "native", "截段后解析 UUID、坐标和结构引用"],
@@ -163,12 +163,12 @@
       "E": ["factor/core/filter/structure/blocks", "native", "有效结构内注册名与标签"],
       "G": ["core/query/factor_block_exists", "native", "无方块、普通方块和未加载格"],
       "I": ["core/flow/jump", "native", "跳到已命名序号、目标不存在和预算耗尽"],
-      "K": ["core/action/factor_structure_teleport", "native", "带方向和不带方向、占位失败原子回滚"]
+      "K": ["teleport/action/entity_teleport", "native", "用目标传送的结构模式验证朝向和占位失败回滚"]
     },
     "18": {
       "A": ["core/query/factor_block_data", "native", "方块注册名、硬度、红石电量、储能比例与标签查询"],
       "E": ["factor/core/filter/structure/source", "native", "技能和创建实体"],
-      "G": ["core/logic/text_divide", "native", "按成对区间取得内部字符串及其余部分"],
+      "G": ["core/logic/text_cut", "native", "按成对位置提取字符，端点保留在独立输出的剩余片段中"],
       "K": ["core/action/disarm", "native", "非玩家真实装备只掉落一次"]
     },
     "19": {
@@ -233,5 +233,10 @@
     "42": {"A": ["factor/target/current_target", "native", "有效仇恨目标和显式空"]},
     "43": {"A": ["factor/target/last_attacker", "native", "有效攻击者、死亡或卸载"]},
     "44": {"A": ["core/query/factor_last_attacked", "native", "最后一次攻击命中目标与非攻击查询区别"]}
-  }
+  },
+  "supplemental_target_nodes": [
+    ["core/query/factor_to_text", "native", "普通值、实体 UUID、结构身份、混合集合及显式空值"],
+    ["core/query/text_concat", "native", "多输入连线顺序、混合集合成员顺序、分隔符及空集合"],
+    ["core/query/factor_box_targets", "native", "反向角点、边界、球形距离限制及三类当前维度已加载目标"]
+  ]
 }

@@ -2,6 +2,7 @@ package org.academy.internal.common.ability.accelerator.program;
 
 import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramDirection;
+import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.ability.program.ProgramStructureAnchor;
 import org.academy.api.common.ability.program.ProgramStructureControl;
 import org.academy.api.common.ability.program.ProgramStructureOperationResult;
@@ -42,8 +43,16 @@ public interface AcceleratorProgramRuntime extends ProgramTargetResolver,
         throw new UnsupportedOperationException("White-wing sweep is unavailable in this runtime");
     }
 
+    default ProgramActionTransaction.ProgramAction wingSweep(float power) {
+        return wingSweep();
+    }
+
     default ProgramActionTransaction.ProgramAction wingDash() {
         throw new UnsupportedOperationException("White-wing dash is unavailable in this runtime");
+    }
+
+    default ProgramActionTransaction.ProgramAction wingDash(float power) {
+        return wingDash();
     }
 
     default ProgramActionTransaction.ProgramAction guardEntities(org.academy.api.common.ability.program.ProgramFactor.Collection targets) {
@@ -81,15 +90,9 @@ public interface AcceleratorProgramRuntime extends ProgramTargetResolver,
             ProgramDirection direction
     );
 
-    ProgramActionTransaction.ProgramAction displaceEntity(
-            Object entity,
-            ProgramWorldPosition destination,
-            AcceleratorProgramStrength strength
-    );
-
-    ProgramActionTransaction.ProgramAction displaceBlock(
-            ProgramBlockPosition block,
-            ProgramBlockPosition destination,
+    ProgramActionTransaction.ProgramAction displaceTarget(
+            ProgramFactor target,
+            ProgramDirection direction,
             AcceleratorProgramStrength strength
     );
 

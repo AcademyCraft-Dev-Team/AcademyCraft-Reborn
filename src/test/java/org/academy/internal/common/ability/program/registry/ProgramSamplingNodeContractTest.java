@@ -48,11 +48,13 @@ class ProgramSamplingNodeContractTest {
         }
         var actual = AbilityProgramDefinitions.all().stream()
                 .flatMap(definition -> definition.editorCatalog().entries().stream())
-                .filter(entry -> !(entry.type() instanceof ProgramFactorCatalog.Adapter<?>))
+                .filter(entry -> !(entry.type() instanceof ProgramFactorCatalog.Adapter<?> adapter)
+                        || adapter.source().equals(entry.id()))
                 .map(entry -> entry.id().toString()).collect(Collectors.toSet());
         var allExpected = new HashSet<String>();
         legacy.getAsJsonArray("nodes").forEach(row -> allExpected.add(row.getAsJsonObject().get("id").getAsString()));
         allExpected.removeAll(PrecisionNodeCatalogContractTest.REMOVED_ACTION_IDS);
+        allExpected.add(org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.DISPLACE_TARGET.toString());
         allExpected.add(CommonProgramNodeIds.SAMPLE_VALUE.toString());
         allExpected.add(PrecisionProgramNodeIds.FILTER_MENTAL_IMMUNITY.toString());
         allExpected.add(org.academy.internal.common.ability.teleport.program.TeleportProgramNodeIds.FILTER_SPATIAL_IMMUNITY.toString());
@@ -70,7 +72,8 @@ class ProgramSamplingNodeContractTest {
         allExpected.add(org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds.DISASSEMBLE.toString());
         ProgramFactorNodeContractTest.IDS.forEach(id -> allExpected.add(id.toString()));
         assertEquals(allExpected, actual, "Every new ID requires its own explicit contract");
-        assertEquals(357 - PrecisionNodeCatalogContractTest.REMOVED_ACTION_IDS.size() + ProgramFactorNodeContractTest.IDS.size(), actual.size());
+        assertEquals(358 - PrecisionNodeCatalogContractTest.REMOVED_ACTION_IDS.size()
+                + ProgramFactorNodeContractTest.IDS.size(), actual.size());
     }
 
     @Test

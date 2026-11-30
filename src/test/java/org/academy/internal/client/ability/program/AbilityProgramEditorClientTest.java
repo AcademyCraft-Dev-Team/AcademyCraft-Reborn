@@ -7,6 +7,7 @@ import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramBook;
 import org.academy.api.common.ability.program.ProgramEditorLayout;
 import org.academy.api.common.ability.program.ProgramGraph;
+import org.academy.api.common.ability.program.ProgramPackage;
 import org.academy.internal.common.ability.AbilityCategoryNames;
 import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
 import org.junit.jupiter.api.Test;
@@ -14,12 +15,53 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class AbilityProgramEditorClientTest {
+    @Test
+    void dirtyGraphCannotDisplayTheSavedRunEvenWhenNodeIdsMatch() {
+        var category = AcademyCraft.academy(AbilityCategoryNames.ACCELERATOR);
+        var program = runtimeGraph(category, UUID.randomUUID(), 0);
+        var saved = ProgramBook.empty(AbilityProgramEditorClient.SLOT_COUNT).replaceSlot(3, program);
+        var state = new AbilityProgramEditorClient.State("saved", null, category, saved, List.of());
+        assertTrue(state.displaysSavedRunGraph(3));
+        state.edit(3, runtimeGraph(category, program.id(), 2));
+        assertTrue(state.hasRunGraph(3, saved.revision()));
+        assertFalse(state.displaysSavedRunGraph(3));
+        state.edit(3, program);
+        assertTrue(state.displaysSavedRunGraph(3));
+    }
+
+    @Test
+    void revisionsOfOtherSlotsDoNotInvalidateAnUnchangedSavedRunGraph() {
+        var category = AcademyCraft.academy(AbilityCategoryNames.ACCELERATOR);
+        var program = runtimeGraph(category, UUID.randomUUID(), 0);
+        var saved = ProgramBook.empty(AbilityProgramEditorClient.SLOT_COUNT).replaceSlot(3, program);
+        var state = new AbilityProgramEditorClient.State("saved", null, category, saved, List.of());
+        var otherSlotChanged = saved.replaceSlot(4, runtimeGraph(category, UUID.randomUUID(), 7));
+        state.install(otherSlotChanged);
+        assertTrue(state.hasRunGraph(3, saved.revision()));
+        assertFalse(state.hasRunGraph(4, saved.revision()));
+
+        var ownSlotChanged = otherSlotChanged.replaceSlot(3, runtimeGraph(category, program.id(), 2));
+        state.install(ownSlotChanged);
+        assertFalse(state.hasRunGraph(3, otherSlotChanged.revision()));
+        assertTrue(state.hasRunGraph(3, ownSlotChanged.revision()));
+        assertFalse(state.hasRunGraph(3, ownSlotChanged.revision() + 1));
+    }
+
+    private static AbilityProgram runtimeGraph(net.minecraft.resources.Identifier category, UUID id, int value) {
+        var configuration = new com.google.gson.JsonObject();
+        configuration.addProperty("value", value);
+        return new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION, id, "Graph", category, new ProgramGraph(
+                List.of(new ProgramGraph.Node(5, AcademyCraft.academy("program/core/data/integer_constant"), 1, configuration)),
+                List.of()), ProgramEditorLayout.EMPTY);
+    }
+
     @Test
     void sharedPrecisionOperationEditorUsesUnmodifiedBackslashKeyByDefault() {
         var key = AbilityProgramEditorClient.defaultOpenKey();
@@ -146,6 +188,66 @@ class AbilityProgramEditorClientTest {
         reloaded.edit(0, savedProgram);
         reloaded.install(saved.replaceSlot(1, null));
         assertTrue(reloaded.encodeDrafts(encoded, slot -> fail("Could not encode draft " + slot)).isEmpty());
+    }
+
+    @Test
+    void removedTeleportNodesCannotBlockCrossWorldImportOrHideTheSavedSlot() {
+        var category = AcademyCraft.academy(AbilityCategoryNames.TELEPORT);
+        var obsolete = new ProgramGraph.Node(1, AcademyCraft.academy("program/core/action/factor_block_item_teleport"),
+                1, new com.google.gson.JsonObject());
+        var surviving = new ProgramGraph.Node(2, AcademyCraft.academy("program/core/value/text"),
+                1, new com.google.gson.JsonObject());
+        var unconnected = new AbilityProgram(1, UUID.randomUUID(), "Good slot", category, ProgramGraph.EMPTY,
+                ProgramEditorLayout.EMPTY);
+        var old = new AbilityProgram(1, UUID.randomUUID(), "Old transfer", category,
+                new ProgramGraph(List.of(obsolete), List.of()), ProgramEditorLayout.EMPTY);
+        var cached = ProgramBook.empty(10).replaceSlot(0, unconnected).replaceSlot(1, old).select(1);
+        var restored = AbilityProgramEditorClient.decodeBook(category,
+                Base64.getEncoder().encodeToString(ProgramBookCodec.encode(cached)));
+        assertEquals(unconnected, restored.slot(0).program());
+        assertTrue(restored.slot(1).empty());
+        assertEquals(cached.selectedSlot(), restored.selectedSlot());
+        assertTrue(AbilityProgramEditorClient.shouldImportCachedBook(ProgramBook.empty(10), restored));
+
+        var position = new ProgramEditorLayout.NodePosition(40, 60);
+        var partial = new AbilityProgram(1, old.id(), old.name(), category,
+                new ProgramGraph(List.of(obsolete, surviving),
+                        List.of(new ProgramGraph.Edge(new ProgramGraph.Endpoint(2, "text"),
+                                new ProgramGraph.Endpoint(1, "target")))),
+                new ProgramEditorLayout(Map.of(1, position, 2, position)));
+        var drafts = List.of(draftBytes(old), draftBytes(partial));
+        var state = new AbilityProgramEditorClient.State("saved", "draft", category, restored, drafts);
+        assertEquals(unconnected, state.editable(0));
+        var editable = state.editable(1);
+        assertNotNull(editable);
+        assertEquals(List.of(surviving), editable.graph().nodes());
+        assertTrue(editable.graph().edges().isEmpty());
+        assertEquals(Map.of(2, position), editable.editorLayout().nodePositions());
+        var encoded = state.encodeDrafts(drafts, slot -> fail("Could not store recovered draft " + slot));
+        var reloaded = new AbilityProgramEditorClient.State("saved", "draft", category, restored, encoded);
+        assertEquals(editable, reloaded.editable(1));
+    }
+
+    private static String draftBytes(AbilityProgram draft) {
+        return Base64.getEncoder().encodeToString(ProgramBookCodec.encodeProgram(draft));
+    }
+
+    @Test
+    void unsentPackageUndoSurvivesReconnectAfterTheServerCommittedThePreviousEdit() {
+        var category = AcademyCraft.academy(AbilityCategoryNames.ACCELERATOR);
+        var item = new ProgramPackage("local", new AbilityProgram(1, UUID.randomUUID(), "Local",
+                category, ProgramGraph.EMPTY, ProgramEditorLayout.EMPTY), List.of(), List.of());
+        var other = new ProgramPackage("other", item.program(), List.of(), List.of());
+        var pending = new ProgramPackageDraft(Map.of(), Map.of(), Map.of(item.name(), item));
+        var restored = ProgramPackageDraft.decode(pending.encode(), category);
+        assertEquals(pending, restored);
+        assertEquals(Map.of(other.name(), other), restored.rebase(Map.of(item.name(), item, other.name(), other)));
+        assertNull(ProgramPackageDraft.decode(pending.encode(), AcademyCraft.academy(AbilityCategoryNames.TELEPORT)));
+        var changed = new ProgramPackage(item.name(), new AbilityProgram(1, UUID.randomUUID(), "Changed",
+                category, ProgramGraph.EMPTY, ProgramEditorLayout.EMPTY), List.of(), List.of());
+        assertNull(restored.rebase(Map.of(item.name(), changed)));
+        assertTrue(AbilityProgramEditorClient.shouldImportCachedBook(ProgramBook.empty(10),
+                ProgramBook.empty(10).withPackages(Map.of(item.name(), item))));
     }
 
     @Test

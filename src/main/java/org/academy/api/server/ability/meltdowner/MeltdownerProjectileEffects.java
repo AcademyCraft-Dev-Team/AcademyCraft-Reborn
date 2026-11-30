@@ -1,9 +1,11 @@
 package org.academy.api.server.ability.meltdowner;
 
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
+import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.server.vfx.SkillVfxRuntime;
 
 /** Paid effect shared by the shield and precise projectile targeting. */
 public final class MeltdownerProjectileEffects {
@@ -21,12 +23,14 @@ public final class MeltdownerProjectileEffects {
         var end = target.position();
         target.discard();
         if (target.isRemoved() && beam) {
-            var start = caster.getEyePosition();
-            var delta = end.subtract(start);
-            int samples = Math.clamp((int) Math.ceil(delta.length() * 4), 1, 48);
-            for (int index = 1; index <= samples; index++) {
-                var point = start.add(delta.scale((double) index / samples));
-                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, point.x, point.y, point.z, 1, 0, 0, 0, 0);
+            level.playSound(null, caster, SoundEvents.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get(),
+                    SoundSource.PLAYERS, 1.0f, 1.0f);
+            var eye = caster.getEyePosition();
+            var distance = eye.distanceTo(end);
+            if (distance > 1.0e-6) {
+                var forward = Math.min(1.75, distance * 0.5);
+                var origin = eye.lerp(end, forward / distance).add(0, -0.25 * forward, 0);
+                SkillVfxRuntime.emitBeamFlash(level, origin, end);
             }
         }
         return target.isRemoved();

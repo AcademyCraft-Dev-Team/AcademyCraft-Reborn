@@ -19,8 +19,6 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.TextureTransform;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.util.RandomSource;
 import org.academy.internal.common.world.level.block.DarkmatterConfigurableBlock;
@@ -60,7 +58,7 @@ final class DarkmatterBlockRenderer implements BlockEntityRenderer<DarkmatterBlo
         var behavior = block.profile().behavior();
         var observer = Minecraft.getInstance().player;
         if (observer == null || !behavior.visibility().permits(observer.getUUID())) return;
-        var template = behavior.template().flatMap(BuiltInRegistries.BLOCK::getOptional).map(Block::defaultBlockState);
+        var template = behavior.template().flatMap(DarkmatterConfigurableBlock::resolveTemplate);
         var appearance = template.orElseGet(() -> block.getBlockState()
                 .setValue(DarkmatterConfigurableBlock.CUSTOM_APPEARANCE, false));
         models.update(state.model, appearance, context);

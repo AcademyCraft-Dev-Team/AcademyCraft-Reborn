@@ -668,6 +668,9 @@ public final class PrecisionOperationRuntime {
                     return action(context, kind, configuration.parameter(), inputs);
                 }
                 return data(kind, configuration.parameter(), inputs);
+            } catch (ProgramActionFailure exception) {
+                // Keep the VM's reason and port instead of substituting the native fallback.
+                throw exception;
             } catch (ProtectedTargetException exception) {
                 recordFailure(PrecisionGraph.Diagnostic.PROTECTED_TARGET, context.nodeId());
                 throw exception;
@@ -878,9 +881,8 @@ public final class PrecisionOperationRuntime {
                             ? ControlCapability.PATH_CONTROL : ControlCapability.GUARD_CONTROL;
                     var subjects = requireSupportedSet(
                             setInput(inputs, "subjects"), capability, player);
-                    var destination = requireDestination(value(
+                    var destination = actionDestination(player, value(
                             inputs, "destination", ProgramValueTypes.CONTROL_DESTINATION));
-                    requireActionRange(player, destination);
                     subjects = excludeDestinationTarget(subjects, destination);
                     requireNonEmpty(subjects);
                     addSubjects(uniqueSubjects, subjects);
@@ -1515,6 +1517,28 @@ public final class PrecisionOperationRuntime {
         return value instanceof Entity entity ? entity : null;
     }
 
+    private static ControlDestination actionDestination(ServerPlayer player, Object value) {
+        ControlDestination destination;
+        ResolvedPosition position;
+        try {
+            destination = requireDestination(value);
+            position = resolvedPosition(destination, player);
+        } catch (EvaluationFailure failure) {
+            if (failure.diagnostic != PrecisionGraph.Diagnostic.TARGET_UNAVAILABLE) throw failure;
+            throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_ENTITY_UNAVAILABLE,
+                    "destination", null);
+        }
+        if (!position.dimension().equals(player.level().dimension().identifier())) {
+            throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_CROSS_DIMENSION,
+                    "destination", null);
+        }
+        if (position.value().distanceToSqr(player.position()) > MAX_ACTION_RANGE * MAX_ACTION_RANGE) {
+            throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_OUT_OF_RANGE,
+                    "destination", Double.toString(MAX_ACTION_RANGE));
+        }
+        return destination;
+    }
+
     private static ControlDestination requireDestination(Object value) {
         if (value instanceof LivingEntity living) {
             requireUsable(living);
@@ -1561,7 +1585,7 @@ public final class PrecisionOperationRuntime {
                 target = level.getEntity(uuid);
                 if (target != null) break;
             }
-            if (target == null) throw new EvaluationFailure(PrecisionGraph.Diagnostic.TARGET_UNAVAILABLE);
+            requireUsable(target);
             return new ResolvedPosition(target.level().dimension().identifier(), target.position());
         }
         throw new EvaluationFailure(PrecisionGraph.Diagnostic.NO_EFFECTIVE_TARGET);

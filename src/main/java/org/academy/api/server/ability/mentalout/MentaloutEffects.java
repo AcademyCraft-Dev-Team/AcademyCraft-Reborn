@@ -62,12 +62,18 @@ public final class MentaloutEffects {
     }
 
     public static boolean attack(ServerPlayer caster, LivingEntity subject) {
+        return attack(caster, subject, 1.0f, 1.0f);
+    }
+
+    public static boolean attack(ServerPlayer caster, LivingEntity subject, float damageMultiplier, float costMultiplier) {
         var skill = Skills.MIND_DESTRUCTION.get();
-        if (!valid(caster, subject) || !skill.isEnabled(caster)) return false;
+        if (!valid(caster, subject) || !skill.isEnabled(caster)
+                || !Float.isFinite(damageMultiplier) || damageMultiplier <= 0
+                || !Float.isFinite(costMultiplier) || costMultiplier <= 0) return false;
         return AbilitySystemServer.getSystem(caster).castCpIfPossible(caster, skill,
-                ctx -> skill.getCpCost(caster), (ctx, cost) -> {
+                ctx -> skill.getCpCost(caster) * costMultiplier, (ctx, cost) -> {
                     var hit = SkillDamageUtil.apply(caster, subject, skill, DamageTypes.MENTAL_DAMAGE,
-                            MindDestruction.damagePerPulse(subject.getMaxHealth()));
+                            MindDestruction.damagePerPulse(subject.getMaxHealth()) * damageMultiplier);
                     if (hit) feedback(subject);
                 });
     }

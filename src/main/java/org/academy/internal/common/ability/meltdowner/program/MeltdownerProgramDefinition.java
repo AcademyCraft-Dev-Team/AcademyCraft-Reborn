@@ -57,6 +57,7 @@ public final class MeltdownerProgramDefinition {
                 configuration.addProperty("power", 1.0f);
                 configuration.addProperty("destroy_blocks", true);
             }
+            if (id.equals(MeltdownerProgramNodeIds.DIMENSION_CUT)) configuration.addProperty("power", 1.0f);
             var suffix = id.getPath().substring(id.getPath().lastIndexOf('/') + 1);
             if (id.equals(MeltdownerProgramNodeIds.ENTITY_TRANSFER) || id.equals(MeltdownerProgramNodeIds.BLOCK_TRANSFER)) {
                 configuration.addProperty("fetch", false);

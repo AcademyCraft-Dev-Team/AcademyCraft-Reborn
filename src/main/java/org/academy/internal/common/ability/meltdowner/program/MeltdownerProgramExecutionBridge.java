@@ -165,9 +165,10 @@ public final class MeltdownerProgramExecutionBridge {
                             configuration.power()));
                     return ProgramNodeStep.next("flow");
                 });
-        put(result, MeltdownerProgramNodeIds.DIMENSION_CUT, (context, _, inputs) -> {
+        put(result, MeltdownerProgramNodeIds.DIMENSION_CUT, (ProgramVmContext context,
+                ProgramPowerScale.Configuration configuration, ProgramInputView inputs) -> {
             stage(context, runtime(context).dimensionCut(direction(inputs, "direction"),
-                    optionalDirection(inputs, "plane_normal")));
+                    optionalDirection(inputs, "plane_normal"), configuration.power()));
             return ProgramNodeStep.next("flow");
         });
         put(result, MeltdownerProgramNodeIds.ATOMIC_JET,

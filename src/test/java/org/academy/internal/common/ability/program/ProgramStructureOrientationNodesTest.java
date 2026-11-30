@@ -305,7 +305,7 @@ class ProgramStructureOrientationNodesTest {
     }
 
     private static AbilityProgramDefinition definition(String category) {
-        return AbilityProgramDefinitions.require(Identifier.parse("academy:" + category));
+        return DeclaredProgramDefinitionFixture.require(Identifier.parse("academy:" + category));
     }
 
     private static Object configuration(String category, Identifier nodeId) {

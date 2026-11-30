@@ -27,6 +27,7 @@ public final class AbilityProgramDefinition {
     private final Identifier category;
     private final Map<Identifier, ProgramNodeType<?>> categoryNodeTypes;
     private final Map<Identifier, ProgramNodeType<?>> categoryAndFactorTypes;
+    private final ProgramExecutorLookup categoryExecutors;
     private final ProgramNodeLookup nodeLookup;
     private final ProgramExecutorLookup executors;
     private final ProgramEditorNodeCatalog editorCatalog;
@@ -64,7 +65,7 @@ public final class AbilityProgramDefinition {
         this.editorCatalog = Objects.requireNonNull(editorCatalog, "editorCatalog");
         this.limits = Objects.requireNonNull(limits, "limits");
         this.spatialLimits = Objects.requireNonNull(spatialLimits, "spatialLimits");
-        Objects.requireNonNull(categoryExecutors, "categoryExecutors");
+        this.categoryExecutors = Objects.requireNonNull(categoryExecutors, "categoryExecutors");
         if (this.categoryNodeTypes.isEmpty()) {
             throw new IllegalArgumentException("Ability program definition needs category nodes");
         }
@@ -80,7 +81,7 @@ public final class AbilityProgramDefinition {
             if (!type.scope().allowsCategory(category)) {
                 throw new IllegalArgumentException("Category node rejects its definition " + id);
             }
-            if (editorCatalog.find(id) != type) {
+            if (!hasEditorType(editorCatalog.find(id), type)) {
                 throw new IllegalArgumentException("Editor catalog is missing category node " + id);
             }
             if (type.role() != ProgramNodeRole.ENTRY && categoryExecutors.find(id) == null) {
@@ -88,7 +89,7 @@ public final class AbilityProgramDefinition {
             }
         }
         CommonProgramNodeCatalog.INSTANCE.types().forEach((id, type) -> {
-            if (editorCatalog.find(id) != type) {
+            if (!hasEditorType(editorCatalog.find(id), type)) {
                 throw new IllegalArgumentException("Editor catalog is missing common node " + id);
             }
         });
@@ -122,7 +123,11 @@ public final class AbilityProgramDefinition {
             if (original == null) throw new IllegalArgumentException("Missing factor executor " + entry.getKey());
             factorExecutors.put(entry.getKey(), adapter.wrap(original));
         }
-        executors = ProgramExecutorLookup.firstOf(originalExecutors, Map.copyOf(factorExecutors)::get);
+        executors = ProgramExecutorLookup.firstOf(Map.copyOf(factorExecutors)::get, originalExecutors);
+    }
+
+    private static boolean hasEditorType(ProgramNodeType<?> editor, ProgramNodeType<?> declared) {
+        return editor == declared || editor instanceof ProgramFactorCatalog.Adapter<?> adapter && adapter.original() == declared;
     }
 
     public Identifier category() {
@@ -135,6 +140,10 @@ public final class AbilityProgramDefinition {
 
     Map<Identifier, ProgramNodeType<?>> categoryAndFactorTypes() {
         return categoryAndFactorTypes;
+    }
+
+    ProgramExecutorLookup categoryExecutors() {
+        return categoryExecutors;
     }
 
     public ProgramNodeLookup nodeLookup() {

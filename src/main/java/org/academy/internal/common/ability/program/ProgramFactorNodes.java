@@ -14,8 +14,8 @@ import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 
 import static org.academy.api.common.ability.program.ProgramPortDefinition.optionalInput;
@@ -26,22 +26,21 @@ import static org.academy.api.common.ability.program.ProgramValueTypes.*;
 /** Common factor nodes with their schema and executor declared together. */
 public final class ProgramFactorNodes {
     private static final Codec<VoidConfig> UNIT = MapCodec.unit(VoidConfig.INSTANCE).codec();
-    private static final Codec<BridgeKind> BRIDGE = Codec.STRING.comapFlatMap(name -> {
-        for (var kind : BridgeKind.values()) {
-            if (kind.wireName().equals(name)) return com.mojang.serialization.DataResult.success(kind);
-        }
-        return com.mojang.serialization.DataResult.error(() -> "Unknown factor conversion kind " + name);
-    }, BridgeKind::wireName).fieldOf("kind").codec();
     private static final Codec<String> NAME = Codec.STRING.fieldOf("name").codec();
     private static final Codec<String> TARGET_KIND = Codec.STRING.validate(kind -> switch (kind) {
         case "any", "entity", "block", "structure" -> com.mojang.serialization.DataResult.success(kind);
         default -> com.mojang.serialization.DataResult.error(() -> "Unknown factor target kind");
-    }).optionalFieldOf("kind", "any").codec();
+    }).optionalFieldOf("kind").xmap(value -> value.orElse("any"), Optional::of).codec();
     private static final Codec<String> SKILL = Codec.STRING.validate(name ->
             Identifier.tryParse(name) != null ? com.mojang.serialization.DataResult.success(name)
                     : com.mojang.serialization.DataResult.error(() -> "Invalid skill identifier")).fieldOf("skill").codec();
 
     private static final List<Entry<?>> ENTRIES = List.of(
+            // Saved legacy recipes can feed factor actions explicitly without relaxing port compatibility.
+            // This node deliberately stays out of the current authoring catalog.
+            new Entry<>("compat/template_factor", TemplateFactor.CODEC, TemplateFactor.BLOCK,
+                    kind -> schema(List.of(requiredInput("value", kind.input())), output("value", kind.output())),
+                    ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY, ProgramFactorNodes::convertTemplateFactor),
             pure("value/empty_factor", schema(List.of(), output("value", FACTOR)),
                     (context, config, inputs) -> data(ProgramFactor.Empty.INSTANCE)),
             pure("collection/factor_empty", schema(List.of(), output("value", FACTOR_COLLECTION)),
@@ -106,20 +105,6 @@ public final class ProgramFactorNodes {
                             output("value", FACTOR)),
                     (context, config, inputs) -> data(factor(inputs,
                             (Boolean) inputs.require("condition", BOOLEAN).value() ? "true_value" : "false_value"))),
-            new Entry<>("value/factor_pack", BRIDGE, BridgeKind.VECTOR,
-                    kind -> schema(List.of(requiredInput("value", kind.type)), output("result",
-                            kind.factorType())),
-                    ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY,
-                    (context, kind, inputs) -> {
-                        var packed = kind.pack(context, inputs.requireCompatible("value", kind.type).value());
-                        return ProgramNodeStep.data(Map.of("result", new ProgramValue<>(
-                                kind.factorType(), packed)));
-                    }),
-            new Entry<>("value/factor_unpack", BRIDGE, BridgeKind.VECTOR,
-                    kind -> schema(List.of(requiredInput("value", FACTOR)), output(kind.port(), kind.type)),
-                    ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY,
-                    (context, kind, inputs) -> ProgramNodeStep.data(Map.of(kind.port(),
-                            new ProgramValue<>(kind.type, kind.unpack(context, factor(inputs, "value")))))),
             variable("query/factor_variable", false, false, false),
             variable("query/factor_shared_variable", true, false, false),
             variable("action/factor_variable_set", false, true, false),
@@ -143,6 +128,12 @@ public final class ProgramFactorNodes {
                         var player = player(context);
                         var prefix = (String) inputs.requireCompatible("text", TEXT).value();
                         frame(context).stage(context, () -> ProgramChatActions.replacePrefix(player.getUUID(), prefix));
+                        return ProgramNodeStep.next("flow");
+                    }),
+            new Entry<>("action/mute", UNIT, VoidConfig.INSTANCE,
+                    ignored -> schema(List.of(flowInput()), flowOutput("flow")),
+                    ProgramNodeRole.ACTION, ProgramNodePurity.STATE, (context, config, inputs) -> {
+                        frame(context).muteSounds();
                         return ProgramNodeStep.next("flow");
                     }),
             new Entry<>("action/silence_errors", UNIT, VoidConfig.INSTANCE,
@@ -200,11 +191,6 @@ public final class ProgramFactorNodes {
             if (entry.id().equals(id)) return entry.encodeDefault();
         }
         return new JsonObject();
-    }
-
-    public static boolean isBridge(Identifier id) {
-        return id.equals(AcademyCraft.academy("program/core/value/factor_pack"))
-                || id.equals(AcademyCraft.academy("program/core/value/factor_unpack"));
     }
 
     public static boolean selectsTargetKind(Identifier id) {
@@ -343,7 +329,15 @@ public final class ProgramFactorNodes {
 
     private static List<Measured> measured(ProgramVmContext context, String kind, ProgramInputView inputs, boolean ray) {
         var origin = (ProgramVector) inputs.require("position", VECTOR).value();
-        var direction = ray ? ProgramVector.of(((ProgramVector) inputs.require("direction", VECTOR).value()).direction()) : null;
+        ProgramVector direction = null;
+        if (ray) {
+            var vector = (ProgramVector) inputs.require("direction", VECTOR).value();
+            try {
+                direction = ProgramVector.of(vector.direction());
+            } catch (IllegalStateException zeroDirection) {
+                throw new ProgramActionFailure(ProgramVmDiagnostic.RAY_DIRECTION_ZERO, "direction", null);
+            }
+        }
         var resolver = context.targetResolver().orElseThrow();
         var level = BridgeKind.level(context);
         var measured = new ArrayList<Measured>();
@@ -381,64 +375,54 @@ public final class ProgramFactorNodes {
         return ProgramNodeStep.data(Map.of("result", new ProgramValue<>(FACTOR_COLLECTION, value)));
     }
 
-    public enum BridgeKind {
-        NUMBER(FLOAT), INTEGER(ProgramValueTypes.INTEGER), BOOLEAN(ProgramValueTypes.BOOLEAN), TEXT(ProgramValueTypes.TEXT),
-        VECTOR(ProgramValueTypes.VECTOR), DIRECTION(ProgramValueTypes.DIRECTION), COORDINATE(WORLD_POSITION),
-        BLOCK(BLOCK_POSITION), ENTITY(ENTITY_REFERENCE), LIVING(LIVING_ENTITY_REFERENCE),
-        STRUCTURE(STRUCTURE_REFERENCE), COLLECTION(FACTOR_COLLECTION),
-        ENTITIES(ENTITY_SET), BLOCKS(BLOCK_POSITION_SET), STRUCTURES(STRUCTURE_SET), PACKAGE(ProgramValueTypes.TEXT);
+    private enum TemplateFactor implements net.minecraft.util.StringRepresentable {
+        BLOCK("block"), POSITION("position"), ENTITIES("entities");
 
-        private final ProgramValueType type;
+        static final Codec<TemplateFactor> CODEC = net.minecraft.util.StringRepresentable
+                .fromEnum(TemplateFactor::values).fieldOf("kind").codec();
+        private final String name;
 
-        BridgeKind(ProgramValueType type) {
-            this.type = type;
-        }
+        TemplateFactor(String name) { this.name = name; }
 
-        public String wireName() {
-            return name().toLowerCase(Locale.ROOT);
-        }
-
-        private ProgramValueType factorType() {
+        ProgramValueType input() {
             return switch (this) {
-                case COLLECTION, ENTITIES, BLOCKS, STRUCTURES -> FACTOR_COLLECTION;
-                default -> FACTOR;
+                case BLOCK -> BLOCK_POSITION;
+                case POSITION -> WORLD_POSITION;
+                case ENTITIES -> ENTITY_SET;
             };
         }
 
-        private String port() {
-            return switch (this) {
-                case DIRECTION -> "direction";
-                case COORDINATE, BLOCK -> "position";
-                default -> "result";
-            };
-        }
+        ProgramValueType output() { return this == ENTITIES ? FACTOR_COLLECTION : VECTOR; }
+
+        @Override public String getSerializedName() { return name; }
+    }
+
+    private static ProgramNodeStep convertTemplateFactor(ProgramVmContext context, TemplateFactor kind, ProgramInputView inputs) {
+        var value = inputs.require("value", kind.input()).value();
+        var result = switch (kind) {
+            case BLOCK -> ((ProgramFactor.Vector) BridgeKind.BLOCK.pack(context, value)).value();
+            case POSITION -> ((ProgramFactor.Vector) BridgeKind.COORDINATE.pack(context, value)).value();
+            case ENTITIES -> new ProgramFactor.Collection(((List<?>) value).stream()
+                    .map(entity -> BridgeKind.ENTITY.pack(context, entity)).toList());
+        };
+        return ProgramNodeStep.data(Map.of("value", new ProgramValue<>(kind.output(), result)));
+    }
+
+    enum BridgeKind {
+        DIRECTION, COORDINATE, BLOCK, ENTITY, LIVING, STRUCTURE;
 
         ProgramFactor pack(ProgramVmContext context, Object value) {
             return switch (this) {
-                case NUMBER, INTEGER -> new ProgramFactor.Numeric(((Number) value).doubleValue());
-                case BOOLEAN -> new ProgramFactor.Logical((Boolean) value);
-                case TEXT -> new ProgramFactor.Text((String) value);
-                case VECTOR -> new ProgramFactor.Vector((ProgramVector) value);
                 case DIRECTION -> new ProgramFactor.Vector(ProgramVector.of((ProgramDirection) value));
                 case COORDINATE -> fromPosition(context, (ProgramWorldPosition) value);
                 case BLOCK -> fromPosition(context, ((ProgramBlockPosition) value).center());
                 case ENTITY, LIVING -> new ProgramFactor.Entity(((Entity) value).getUUID());
                 case STRUCTURE -> new ProgramFactor.Structure((ProgramStructureReference) value);
-                case COLLECTION -> (ProgramFactor.Collection) value;
-                case ENTITIES -> packMembers(context, value, ENTITY);
-                case BLOCKS -> packMembers(context, value, BLOCK);
-                case STRUCTURES -> packMembers(context, value, STRUCTURE);
-                case PACKAGE -> new ProgramFactor.PackageReference((String) value);
             };
         }
 
         Object unpack(ProgramVmContext context, ProgramFactor factor) {
             return switch (this) {
-                case NUMBER -> require(factor, ProgramFactor.Numeric.class).value();
-                case INTEGER -> require(factor, ProgramFactor.Numeric.class).floorToInt(Integer.MIN_VALUE, Integer.MAX_VALUE);
-                case BOOLEAN -> require(factor, ProgramFactor.Logical.class).value();
-                case TEXT -> require(factor, ProgramFactor.Text.class).value();
-                case VECTOR -> require(factor, ProgramFactor.Vector.class).value();
                 case DIRECTION -> require(factor, ProgramFactor.Vector.class).value().direction();
                 case COORDINATE -> position(context, factor);
                 case BLOCK -> ProgramBlockPosition.containing(position(context, factor));
@@ -457,25 +441,7 @@ public final class ProgramFactorNodes {
                     }
                     yield structure;
                 }
-                case COLLECTION -> require(factor, ProgramFactor.Collection.class);
-                case ENTITIES -> unpackMembers(context, factor, ENTITY);
-                case BLOCKS -> unpackMembers(context, factor, BLOCK);
-                case STRUCTURES -> unpackMembers(context, factor, STRUCTURE);
-                case PACKAGE -> require(factor, ProgramFactor.PackageReference.class).name();
             };
-        }
-
-        private static ProgramFactor.Collection packMembers(ProgramVmContext context, Object value, BridgeKind member) {
-            var elements = (List<?>) value;
-            if (elements.size() > ProgramFactor.Collection.MAX_MEMBERS) {
-                throw new IllegalArgumentException("Too many factor members");
-            }
-            return new ProgramFactor.Collection(elements.stream().map(item -> member.pack(context, item)).toList());
-        }
-
-        private static List<?> unpackMembers(ProgramVmContext context, ProgramFactor value, BridgeKind member) {
-            var elements = require(value, ProgramFactor.Collection.class).values();
-            return elements.stream().map(item -> member.unpack(context, item)).toList();
         }
 
         private static ProgramFactor fromPosition(ProgramVmContext context, ProgramWorldPosition position) {

@@ -3,18 +3,19 @@ package org.academy.internal.common.ability.program;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
+import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog.EntityKind;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -27,6 +28,15 @@ public final class ProgramFactorAlgebra {
     private static final Codec<String> OPERATOR = Codec.STRING.fieldOf("operator").codec();
     private static final ProgramNodeScope MENTALOUT = ProgramNodeScope.category(AcademyCraft.academy("mentalout"));
     private static final List<ProgramFactorNodes.Entry<?>> ENTRIES = List.of(
+            value("query/factor_to_text", UNIT, false,
+                    ignored -> schema(List.of(requiredInput("value", FACTOR)), "text", TEXT),
+                    (context, config, inputs) -> data("text", TEXT, ProgramFactorText.format(
+                            (ProgramFactor) bindFactor(inputs.requireCompatible("value", FACTOR), FACTOR).value()))),
+            value("query/text_concat", UNIT, false,
+                    ignored -> schema(List.of(new ProgramPortDefinition("text", TEXT, false, ProgramFactor.Collection.MAX_MEMBERS),
+                            optionalInput("collection", FACTOR_COLLECTION), optionalInput("separator", TEXT)), "result", TEXT),
+                    (context, config, inputs) -> data("result", TEXT, ProgramFactorText.join(
+                            inputs.all("text"), inputs.first("collection"), text(inputs, "separator", "")))),
             value("spatial/factor_vector_operation", OPERATOR, "add",
                     ProgramFactorAlgebra::vectorOperationSchema, ProgramFactorAlgebra::vectorOperation),
             value("spatial/factor_direction_between", UNIT, false,
@@ -54,7 +64,11 @@ public final class ProgramFactorAlgebra {
                     (context, config, inputs) -> {
                         double left = number(inputs, "left", 0);
                         double right = number(inputs, "right", 0);
-                        return number("result", switch (text(inputs, "operator", config)) {
+                        var operator = text(inputs, "operator", config);
+                        if (right == 0 && (operator.equals("divide") || operator.equals("modulo"))) {
+                            throw new ProgramActionFailure(ProgramVmDiagnostic.DIVISION_BY_ZERO, "right", null);
+                        }
+                        return number("result", switch (operator) {
                             case "add" -> left + right;
                             case "subtract" -> left - right;
                             case "multiply" -> left * right;
@@ -62,19 +76,28 @@ public final class ProgramFactorAlgebra {
                             case "modulo" -> left % right;
                             case "power" -> Math.pow(left, right);
                             case "root" -> root(left, right);
-                            default -> throw new IllegalArgumentException("Unknown numeric operation");
+                            default -> throw new ProgramActionFailure(ProgramVmDiagnostic.NUMERIC_OPERATOR_UNKNOWN, "operator", null);
                         });
                     }),
             value("logic/factor_numeric_compare", OPERATOR, "equal",
                     ignored -> schema(List.of(requiredInput("left", FLOAT), requiredInput("right", FLOAT)), "result", BOOLEAN),
                     (context, config, inputs) -> data("result", BOOLEAN,
                             compare(number(inputs, "left", 0), number(inputs, "right", 0), config))),
+            value("collection/factor_count", UNIT, false,
+                    ignored -> schema(List.of(requiredInput("collection", FACTOR_COLLECTION)), "count", FLOAT),
+                    (context, config, inputs) -> number("count", factors(inputs).size())),
+            value("collection/factor_size_compare", OPERATOR, "equal",
+                    ignored -> schema(List.of(requiredInput("left", FACTOR_COLLECTION),
+                            requiredInput("right", FACTOR_COLLECTION)), "result", BOOLEAN),
+                    (context, config, inputs) -> data("result", BOOLEAN, compare(
+                            ((ProgramFactor.Collection) inputs.require("left", FACTOR_COLLECTION).value()).values().size(),
+                            ((ProgramFactor.Collection) inputs.require("right", FACTOR_COLLECTION).value()).values().size(), config))),
             value("value/random_factor_number", RandomConfiguration.CODEC, new RandomConfiguration(0, 100, false),
                     ignored -> schema(List.of(optionalInput("lower", FLOAT), optionalInput("upper", FLOAT)), "value", FLOAT),
                     (context, config, inputs) -> {
                         double lower = number(inputs, "lower", config.lower());
                         double upper = number(inputs, "upper", config.upper());
-                        if (lower > upper) throw new IllegalArgumentException("Lower bound exceeds upper bound");
+                        if (lower > upper) throw new ProgramActionFailure(ProgramVmDiagnostic.RANDOM_BOUNDS_REVERSED, "upper", null);
                         double weight = lower == upper ? 0 : ThreadLocalRandom.current().nextDouble();
                         double value = lower * (1 - weight) + upper * weight;
                         return number("value", config.roundDown() ? Math.floor(value) : value);
@@ -86,10 +109,12 @@ public final class ProgramFactorAlgebra {
                         var limit = new ProgramFactor.Numeric(number(inputs, "count", 0)).floorToInt(0, Integer.MAX_VALUE);
                         return collection(factors(inputs).stream().filter(ProgramFactor.Entity.class::isInstance).limit(limit).toList());
                     }, MENTALOUT),
-            filter("filter/factor_entity_type", Codec.STRING.fieldOf("type").codec(), "minecraft:player",
-                    List.of(optionalInput("type", TEXT)), (context, config, inputs, entity) -> {
-                        var type = Identifier.tryParse(text(inputs, "type", config));
-                        return type != null && BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).equals(type);
+            filter("filter/factor_entity_type", EntityKind.CODEC.fieldOf("type").codec(), EntityKind.PLAYER,
+                    List.of(optionalInput("type", TEXT)), (config, inputs) -> {
+                        var kind = inputs.first("type")
+                                .map(value -> EntityKind.byName(((String) value.value()).strip()))
+                                .orElse(config);
+                        return entity -> CommonProgramExecutors.matchesEntityKind(entity, kind);
                     }),
             health("filter/factor_health", false),
             health("filter/factor_max_health", true),
@@ -99,7 +124,10 @@ public final class ProgramFactorAlgebra {
                             "value", FACTOR_COLLECTION), ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY,
                     (context, config, inputs) -> {
                         var selector = text(inputs, "selectors", config).strip();
-                        var id = Identifier.parse(selector.startsWith("#") ? selector.substring(1) : selector);
+                        var id = Identifier.tryParse(selector.startsWith("#") ? selector.substring(1) : selector);
+                        if (id == null || selector.isBlank() || selector.equals("#")) {
+                            throw new ProgramActionFailure(ProgramVmDiagnostic.INVALID_BLOCK_TAG, "selectors", null);
+                        }
                         var tag = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BLOCK, id);
                         var level = BridgeKind.level(context);
                         return collection(factors(inputs).stream().filter(factor -> {
@@ -160,7 +188,7 @@ public final class ProgramFactorAlgebra {
     }
 
     private static double root(double value, double degree) {
-        if (degree == 0) throw new IllegalArgumentException("Root degree must be nonzero");
+        if (degree == 0) throw new ProgramActionFailure(ProgramVmDiagnostic.ROOT_DEGREE_ZERO, "right", null);
         if (value < 0 && Math.abs(degree % 2) == 1) return -Math.pow(-value, 1 / degree);
         return Math.pow(value, 1 / degree);
     }
@@ -168,7 +196,7 @@ public final class ProgramFactorAlgebra {
     private static ProgramFactorNodes.Entry<HealthConfiguration> health(String path, boolean maximum) {
         var defaults = new HealthConfiguration("greater", 10, false);
         return filter(path, maximum ? HealthConfiguration.MAXIMUM_CODEC : HealthConfiguration.CODEC, defaults,
-                List.of(optionalInput("health", FLOAT)), (context, config, inputs, entity) -> {
+                List.of(optionalInput("health", FLOAT)), (config, inputs) -> entity -> {
                     if (!(entity instanceof LivingEntity living)) return false;
                     var health = maximum ? living.getMaxHealth() : living.getHealth();
                     if (config.percent() && living.getMaxHealth() > 0) health = 100 * health / living.getMaxHealth();
@@ -186,17 +214,18 @@ public final class ProgramFactorAlgebra {
     }
 
     private static <C> ProgramFactorNodes.Entry<C> filter(String path, Codec<C> codec, C defaults,
-            List<ProgramPortDefinition> options, EntityTest<C> test) {
+            List<ProgramPortDefinition> options, BiFunction<C, ProgramInputView, Predicate<Entity>> predicate) {
         var ports = new java.util.ArrayList<>(options);
         ports.addFirst(requiredInput("collection", FACTOR_COLLECTION));
         return new ProgramFactorNodes.Entry<>(path, codec, defaults,
                 ignored -> schema(ports, "value", FACTOR_COLLECTION), ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY,
                 (context, config, inputs) -> {
+                    var test = predicate.apply(config, inputs);
                     ServerLevel level = BridgeKind.level(context);
                     Predicate<ProgramFactor> matches = factor -> {
                         if (!(factor instanceof ProgramFactor.Entity reference)) return false;
                         var entity = level.getEntity(reference.id());
-                        return entity != null && !entity.isRemoved() && test.test(context, config, inputs, entity);
+                        return entity != null && !entity.isRemoved() && test.test(entity);
                     };
                     return collection(factors(inputs).stream().filter(matches).toList());
                 });
@@ -234,16 +263,16 @@ public final class ProgramFactorAlgebra {
     }
 
     private static ProgramNodeStep number(String name, double number) {
-        return data(name, FLOAT, new ProgramFactor.Numeric(number).value());
+        if (!Double.isFinite(number)) {
+            throw new ProgramActionFailure(ProgramVmDiagnostic.NON_FINITE_RESULT, name, null);
+        }
+        return data(name, FLOAT, number);
     }
 
     private static ProgramNodeStep data(String port, ProgramValueType type, Object value) {
         return ProgramNodeStep.data(Map.of(port, new ProgramValue<>(type, value)));
     }
 
-    private interface EntityTest<C> {
-        boolean test(ProgramVmContext context, C config, ProgramInputView inputs, Entity entity);
-    }
 
     public record RandomConfiguration(double lower, double upper, boolean roundDown) {
         private static final Codec<RandomConfiguration> CODEC = RecordCodecBuilder.create(instance -> instance.group(

@@ -129,6 +129,8 @@ public class LightningNova extends Skill {
     public static final class Context extends ServerContext {
         private final ServerLevel castLevel;
         private final AbilityExecutionHandle effect;
+        private final boolean soundsMuted =
+                org.academy.internal.common.ability.program.ProgramActionSound.muted();
 
         private Context(ServerPlayer player, int milestone) {
             super(player);
@@ -143,11 +145,13 @@ public class LightningNova extends Skill {
 
         @SubscribeEvent
         public void onTick(ServerTickEvent.Pre event) {
-            if (player.hasDisconnected() || !player.isAlive() || level() != castLevel || !effect.tick()) {
-                unregister();
-                return;
+            try (var sound = org.academy.internal.common.ability.program.ProgramActionSound.enter(soundsMuted)) {
+                if (player.hasDisconnected() || !player.isAlive() || level() != castLevel || !effect.tick()) {
+                    unregister();
+                    return;
+                }
+                Skills.LIGHTNING_NOVA.get().reportActivity(player, false);
             }
-            Skills.LIGHTNING_NOVA.get().reportActivity(player, false);
         }
 
         @Override

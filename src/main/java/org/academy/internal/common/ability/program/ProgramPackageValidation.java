@@ -9,7 +9,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-final class ProgramPackageValidation {
+public final class ProgramPackageValidation {
     private ProgramPackageValidation() {
     }
 
@@ -23,6 +23,16 @@ final class ProgramPackageValidation {
             if (!acyclic(entry, packages, new HashSet<>(), checked)) return false;
         }
         return true;
+    }
+
+    public static boolean validReplacement(ProgramPackage item, Map<String, ProgramPackage> packages,
+                                           AbilityProgramDefinition definition, Set<Identifier> capabilities) {
+        var original = packages.get(item.name());
+        if (original == null || !ProgramPackageNodes.Signature.of(item).equals(ProgramPackageNodes.Signature.of(original))
+                || !validBody(item, definition, capabilities)) return false;
+        var updated = new java.util.HashMap<>(packages);
+        updated.put(item.name(), item);
+        return acyclic(item, updated, new HashSet<>(), new HashSet<>());
     }
 
     private static boolean validBody(ProgramPackage item, AbilityProgramDefinition definition,

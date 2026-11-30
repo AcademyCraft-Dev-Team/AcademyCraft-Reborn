@@ -1851,7 +1851,7 @@ public final class HighSpeedJetStructureService {
             Vec3 desiredDirection
     ) {
         if (player == null || center == null || !finite(center)
-                || !Double.isFinite(radius) || radius < 1.0 || radius > 32.0
+                || !Double.isFinite(radius) || radius < 1.0
                 || !(player.level() instanceof ServerLevel level)) {
             return List.of();
         }

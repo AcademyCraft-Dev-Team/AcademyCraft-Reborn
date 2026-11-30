@@ -5,6 +5,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.*;
 import org.academy.internal.common.structure.StructureBackendRouter;
+import org.academy.internal.common.structure.BlockStructureOrientedBox;
 import org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess;
 import org.academy.internal.common.ability.program.ProgramQueryProfiling;
 
@@ -61,6 +62,27 @@ public final class LoadedStructureProximity {
             profile.count(result.isPresent() ? RESULTS : UNAVAILABLE, 1);
             return result;
         }
+    }
+
+    public static List<StructureProximity> intersecting(ServerLevel host, AABB bounds, Vec3 observer, double radius) {
+        requireQuery(host, observer);
+        // Include touching surfaces and zero-width selections.
+        var area = bounds.inflate(1.0E-5);
+        var shape = BlockStructureOrientedBox.axisAligned(area);
+        var matches = new LinkedHashMap<StructureRef, StructureProximity>();
+        int remaining = MAX_CANDIDATES;
+        for (var backend : StructureBackendRouter.orientationBackends(host)) {
+            var candidates = backend.nearby(host, area, remaining);
+            if (!candidates.complete()) throw new IllegalStateException("structure_query_coverage_unavailable");
+            remaining -= candidates.bodies().size();
+            for (var body : candidates.bodies()) {
+                var pose = body.motion().pose();
+                if (body.localBoxes().stream().noneMatch(box -> shape.intersects(BlockStructureOrientedBox.transform(box, pose)))) continue;
+                var distance = measure(body, observer);
+                if (distance.distance() <= radius) matches.put(body.reference(), distance);
+            }
+        }
+        return matches.values().stream().sorted(ORDER).toList();
     }
 
     /** Distance to the union of rotated collision boxes, not the COM or enclosing world AABB. */

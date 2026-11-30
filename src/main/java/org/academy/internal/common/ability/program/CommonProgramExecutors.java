@@ -217,9 +217,8 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         put(result, CommonProgramNodeIds.NUMERIC_CONVERT,
                 (ProgramVmContext _, CommonProgramNodeCatalog.NumericConversionConfiguration configuration,
                  ProgramInputView inputs) -> data("result", configuration.target().type(),
-                        ProgramNumericMath.convert(
-                                (Number) inputs.requireCompatible("value", configuration.source().type()).value(),
-                                configuration.target().type())));
+                        convertNumeric((Number) inputs.requireCompatible("value", configuration.source().type()).value(),
+                                configuration.target())));
         put(result, CommonProgramNodeIds.NUMERIC_COMPARE,
                 (ProgramVmContext _,
                  CommonProgramNodeCatalog.NumericComparisonConfiguration configuration,
@@ -251,8 +250,11 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         legacyArithmetic(result, CommonProgramNodeIds.INTEGER_MULTIPLY, NumericKind.INTEGER, ArithmeticOperator.MULTIPLY);
         // Legacy int division deliberately keeps Java's MIN_VALUE / -1 wraparound. The unified
         // numeric node rejects that overflow; this ID is not an equivalent upgrade candidate.
-        put(result, CommonProgramNodeIds.INTEGER_DIVIDE, (_, _, inputs) -> data(
-                "result", ProgramValueTypes.INTEGER, integer(inputs, "left") / integer(inputs, "right")));
+        put(result, CommonProgramNodeIds.INTEGER_DIVIDE, (_, _, inputs) -> {
+            int right = integer(inputs, "right");
+            if (right == 0) throw new ProgramActionFailure(ProgramVmDiagnostic.DIVISION_BY_ZERO, "right", null);
+            return data("result", ProgramValueTypes.INTEGER, integer(inputs, "left") / right);
+        });
         legacyArithmetic(result, CommonProgramNodeIds.INTEGER_MODULO, NumericKind.INTEGER, ArithmeticOperator.MODULO);
         legacyComparison(result, CommonProgramNodeIds.INTEGER_EQUAL, NumericKind.INTEGER, ComparisonOperator.EQUAL);
         legacyComparison(result, CommonProgramNodeIds.INTEGER_LESS, NumericKind.INTEGER, ComparisonOperator.LESS);
@@ -323,7 +325,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         put(result, CommonProgramNodeIds.WAIT, (_, _, inputs) -> {
             var ticks = integer(inputs, "ticks");
             if (ticks < 1 || ticks > 72_000) {
-                throw new IllegalArgumentException("Wait duration must be between 1 and 72000 ticks");
+                throw new ProgramActionFailure(ProgramVmDiagnostic.WAIT_DURATION_RANGE, "ticks", null);
             }
             return ProgramNodeStep.yield("flow", ticks);
         });
@@ -332,7 +334,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                  CommonProgramNodeCatalog.VariableConfiguration configuration,
                  ProgramInputView _) -> {
                     var value = context.variable(configuration.name()).orElseThrow(() ->
-                            new IllegalStateException("Program variable is not initialized"));
+                            new ProgramActionFailure(ProgramVmDiagnostic.VARIABLE_NOT_INITIALIZED, null));
                     return data("value", coerce(value, configuration.type()));
                 });
         put(result, CommonProgramNodeIds.VARIABLE_SET,
@@ -420,11 +422,9 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                     var distance = optionalInteger(inputs, "distance", configuration.distance());
                     var start = optionalInteger(inputs, "start", configuration.start());
                     var length = optionalInteger(inputs, "length", configuration.length());
-                    if (distance < 0 || distance >= ProgramChatHistory.MAX_MESSAGES
-                            || start < 0 || start > ProgramChatHistory.MAX_CODE_POINTS
-                            || length < 1 || length > ProgramChatHistory.MAX_CODE_POINTS) {
-                        throw new IllegalArgumentException("Chat read position is out of range");
-                    }
+                    requireChatRange("distance", distance, 0, ProgramChatHistory.MAX_MESSAGES - 1);
+                    requireChatRange("start", start, 0, ProgramChatHistory.MAX_CODE_POINTS);
+                    requireChatRange("length", length, 1, ProgramChatHistory.MAX_CODE_POINTS);
                     var message = ProgramChatHistory.read(player.getUUID(), distance);
                     return chatData(message == null ? "" : ProgramChatHistory.slice(message, start, length),
                             message != null);
@@ -635,15 +635,14 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                 ProgramValueTypes.FLOAT,
                 direction(inputs, "left").dot(direction(inputs, "right"))
         ));
-        put(result, CommonProgramNodeIds.VECTOR_CONSTRUCT, (_, _, inputs) -> data(
-                "vector",
-                ProgramValueTypes.VECTOR,
-                new ProgramVector(
-                        floatValue(inputs, "x"),
-                        floatValue(inputs, "y"),
-                        floatValue(inputs, "z")
-                )
-        ));
+        put(result, CommonProgramNodeIds.VECTOR_CONSTRUCT, (ProgramVmContext _,
+                CommonProgramNodeCatalog.VectorConfiguration config, ProgramInputView inputs) -> {
+            var components = new ProgramVector(config.x(), config.y(), config.z());
+            var resultVector = inputs.first("vector")
+                    .map(value -> ((ProgramVector) value.value()).add(components))
+                    .orElse(components);
+            return data("vector", ProgramValueTypes.VECTOR, resultVector);
+        });
         put(result, CommonProgramNodeIds.VECTOR_COMPONENTS, (_, _, inputs) -> {
             var vector = (ProgramVector) raw(inputs, "value", ProgramValueTypes.VECTOR);
             return ProgramNodeStep.data(Map.of(
@@ -868,15 +867,18 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                 (ProgramVmContext context,
                  CommonProgramNodeCatalog.BlockNormalConfiguration configuration,
                  ProgramInputView inputs) -> {
+                    var targets = resolver(context);
+                    var range = targets.caster() instanceof ServerPlayer player
+                            ? ProgramFactorSpatialNodes.queryLimit(player) : 32.0;
                     var normal = switch (configuration.mode()) {
-                        case VIEW -> resolver(context).blockNormalFromView(
+                        case VIEW -> targets.blockNormalFromView(
                                 raw(inputs, "entity", ProgramValueTypes.ENTITY_REFERENCE),
-                                32.0
+                                range
                         );
-                        case POSITION_DIRECTION -> resolver(context).raycastBlockNormal(
+                        case POSITION_DIRECTION -> targets.raycastBlockNormal(
                                 worldPosition(inputs, "origin"),
                                 direction(inputs, "direction"),
-                                32.0
+                                range
                         );
                     };
                     return normal.map(value -> data(
@@ -1010,7 +1012,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                 || entity.getLastHurtByMob() == target);
     }
 
-    private static boolean matchesEntityKind(
+    static boolean matchesEntityKind(
             Object entity,
             CommonProgramNodeCatalog.EntityKind type
     ) {
@@ -1092,12 +1094,15 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                         case WORLD_POSITION -> CommonProgramNodeCatalog.CollectionDomain.WORLD_POSITION;
                         case BLOCK_POSITION -> CommonProgramNodeCatalog.CollectionDomain.BLOCK_POSITION;
                     };
-                    var values = new ArrayList<>(collection(inputs, "values", domain));
-                    var comparator = Comparator.comparingDouble(
-                            value -> pointDistanceSquared(context, origin, value));
+                    record MeasuredPoint(Object value, double distance) {}
+                    var values = collection(inputs, "values", domain).stream()
+                            .map(value -> new MeasuredPoint(value, pointDistanceSquared(context, origin, value)))
+                            .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+                    var comparator = Comparator.comparingDouble(MeasuredPoint::distance);
                     if (configuration.order().reversed()) comparator = comparator.reversed();
                     values.sort(comparator);
-                    return data("values", configuration.kind().collectionType(), List.copyOf(values));
+                    return data("values", configuration.kind().collectionType(),
+                            values.stream().map(MeasuredPoint::value).toList());
                 });
     }
 
@@ -1105,7 +1110,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         var first = blockPosition(inputs, "first");
         var second = blockPosition(inputs, "second");
         if (!first.dimension().equals(second.dimension())) {
-            throw new IllegalArgumentException("Block-volume corners are in different dimensions");
+            throw new ProgramActionFailure(ProgramVmDiagnostic.VOLUME_CROSS_DIMENSION, "second", null);
         }
         var minX = Math.min(first.x(), second.x());
         var minY = Math.min(first.y(), second.y());
@@ -1118,7 +1123,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         var sizeZ = (long) maxZ - minZ + 1L;
         if (sizeX > 32_768L || sizeY > 32_768L || sizeZ > 32_768L
                 || sizeX * sizeY > 32_768L || sizeX * sizeY * sizeZ > 32_768L) {
-            throw new IllegalArgumentException("Block volume exceeds 32768 positions");
+            throw new ProgramActionFailure(ProgramVmDiagnostic.VOLUME_TOO_LARGE, null);
         }
         var blocks = new ArrayList<ProgramBlockPosition>((int) (sizeX * sizeY * sizeZ));
         for (long x = minX; x <= maxX; x++) {
@@ -1290,10 +1295,10 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
             position = block.center();
         } else {
             position = resolver(context).positionOf(value).orElseThrow(() ->
-                    new IllegalArgumentException("Entity position is unavailable"));
+                    new ProgramActionFailure(ProgramVmDiagnostic.DISTANCE_SORT_TARGET_UNAVAILABLE, "values", null));
         }
         if (!origin.dimension().equals(position.dimension())) {
-            throw new IllegalArgumentException("Distance-sort point is in another dimension");
+            throw new ProgramActionFailure(ProgramVmDiagnostic.DISTANCE_SORT_CROSS_DIMENSION, "values", null);
         }
         return squaredDistance(origin, position);
     }
@@ -1409,11 +1414,12 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         ));
         put(result, domain.id("get"), (_, _, inputs) -> {
             var values = collection(inputs, "values", domain);
-            var index = integer(inputs, "index") - 1;
-            if (index < 0 || index >= values.size()) {
-                throw new IllegalArgumentException("Collection position is out of bounds");
+            var index = integer(inputs, "index");
+            if (index < 1 || index > values.size()) {
+                throw new ProgramActionFailure(ProgramVmDiagnostic.COLLECTION_INDEX_RANGE, "index",
+                        index + ":1:" + values.size());
             }
-            return data("value", domain.elementType(), values.get(index));
+            return data("value", domain.elementType(), values.get(index - 1));
         });
         put(result, domain.id("foreach"), (context, _, inputs) -> {
             var key = ProgramVmContext.structuredLoopStateKey(context.nodeId());
@@ -1549,6 +1555,12 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         return (Integer) value.value();
     }
 
+    private static void requireChatRange(String port, int value, int min, int max) {
+        if (value < min || value > max) {
+            throw new ProgramActionFailure(ProgramVmDiagnostic.CHAT_HISTORY_RANGE, port, value + ":" + min + ":" + max);
+        }
+    }
+
     private static ProgramNodeStep chatData(String message, boolean exists) {
         return ProgramNodeStep.data(Map.of(
                 "text", new ProgramValue<>(ProgramValueTypes.TEXT, message),
@@ -1633,28 +1645,39 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
             ProgramInputView inputs,
             CommonProgramNodeCatalog.NumericArithmeticConfiguration configuration
     ) {
+        if (switch (configuration.operator()) { case DIVIDE, INTEGER_DIVIDE, MODULO -> true; default -> false; }) {
+            boolean zero = switch (configuration.kind()) {
+                case INTEGER -> integer(inputs, "right") == 0;
+                case BIG_INTEGER -> bigInteger(inputs, "right").signum() == 0;
+                case FLOAT -> floatValue(inputs, "right") == 0;
+            };
+            if (zero) throw new ProgramActionFailure(ProgramVmDiagnostic.DIVISION_BY_ZERO, "right", null);
+        }
         return switch (configuration.kind()) {
             case INTEGER -> data(
                     "result",
                     ProgramValueTypes.INTEGER,
                     switch (configuration.operator()) {
-                        case ADD -> Math.addExact(integer(inputs, "left"), integer(inputs, "right"));
-                        case SUBTRACT -> Math.subtractExact(
-                                integer(inputs, "left"), integer(inputs, "right"));
-                        case MULTIPLY -> Math.multiplyExact(
-                                integer(inputs, "left"), integer(inputs, "right"));
-                        case DIVIDE, INTEGER_DIVIDE -> ProgramNumericMath.integerDivide(
-                                integer(inputs, "left"), integer(inputs, "right"));
-                        case POWER -> ProgramNumericMath.power(
-                                BigInteger.valueOf(integer(inputs, "left")), BigInteger.valueOf(integer(inputs, "right"))).intValueExact();
-                        case MODULO -> integer(inputs, "left") % integer(inputs, "right");
-                        case ABSOLUTE -> {
-                            var value = integer(inputs, "value");
-                            if (value == Integer.MIN_VALUE) {
-                                throw new ArithmeticException("Integer absolute overflow");
+                        case ADD -> checkedInteger(() -> Math.addExact(integer(inputs, "left"), integer(inputs, "right")));
+                        case SUBTRACT -> checkedInteger(() -> Math.subtractExact(
+                                integer(inputs, "left"), integer(inputs, "right")));
+                        case MULTIPLY -> checkedInteger(() -> Math.multiplyExact(
+                                integer(inputs, "left"), integer(inputs, "right")));
+                        case DIVIDE, INTEGER_DIVIDE -> {
+                            int left = integer(inputs, "left");
+                            int right = integer(inputs, "right");
+                            if (left == Integer.MIN_VALUE && right == -1) {
+                                throw new ProgramActionFailure(ProgramVmDiagnostic.INTEGER_DIVISION_OVERFLOW, "result", null);
                             }
-                            yield Math.abs(value);
+                            yield ProgramNumericMath.integerDivide(left, right);
                         }
+                        case POWER -> {
+                            var power = checkedPower(BigInteger.valueOf(integer(inputs, "left")),
+                                    BigInteger.valueOf(integer(inputs, "right")));
+                            yield checkedInteger(power::intValueExact);
+                        }
+                        case MODULO -> integer(inputs, "left") % integer(inputs, "right");
+                        case ABSOLUTE -> checkedInteger(() -> Math.absExact(integer(inputs, "value")));
                     }
             );
             case BIG_INTEGER -> data(
@@ -1665,8 +1688,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                         case SUBTRACT -> bigInteger(inputs, "left").subtract(bigInteger(inputs, "right"));
                         case MULTIPLY -> bigInteger(inputs, "left").multiply(bigInteger(inputs, "right"));
                         case DIVIDE, INTEGER_DIVIDE -> bigInteger(inputs, "left").divide(bigInteger(inputs, "right"));
-                        case POWER -> ProgramNumericMath.power(
-                                bigInteger(inputs, "left"), bigInteger(inputs, "right"));
+                        case POWER -> checkedPower(bigInteger(inputs, "left"), bigInteger(inputs, "right"));
                         case MODULO -> bigInteger(inputs, "left").remainder(bigInteger(inputs, "right"));
                         case ABSOLUTE -> bigInteger(inputs, "value").abs();
                     }
@@ -1687,6 +1709,36 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                     })
             );
         };
+    }
+
+    private static int checkedInteger(java.util.function.IntSupplier operation) {
+        try {
+            return operation.getAsInt();
+        } catch (ArithmeticException overflow) {
+            throw new ProgramActionFailure(ProgramVmDiagnostic.INTEGER_RESULT_OVERFLOW, "result", null);
+        }
+    }
+
+    private static BigInteger checkedPower(BigInteger base, BigInteger exponent) {
+        if (exponent.signum() < 0) {
+            throw new ProgramActionFailure(ProgramVmDiagnostic.INTEGER_POWER_NEGATIVE_EXPONENT, "right", null);
+        }
+        try {
+            return ProgramNumericMath.power(base, exponent);
+        } catch (ArithmeticException limit) {
+            // With a nonnegative exponent the shared helper's only rejection is its power budget.
+            throw new ProgramActionFailure(ProgramVmDiagnostic.INTEGER_POWER_LIMIT, "result", null);
+        }
+    }
+
+    private static Object convertNumeric(Number value, NumericKind target) {
+        try {
+            return ProgramNumericMath.convert(value, target.type());
+        } catch (ArithmeticException overflow) {
+            throw new ProgramActionFailure(target == NumericKind.FLOAT
+                    ? ProgramVmDiagnostic.CONVERSION_FLOAT_OVERFLOW : ProgramVmDiagnostic.CONVERSION_INTEGER_OVERFLOW,
+                    "value", null);
+        }
     }
 
     private static int integer(ProgramInputView inputs, String port) {

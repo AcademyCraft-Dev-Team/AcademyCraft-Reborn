@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.program.compile;
 
+import org.academy.internal.common.ability.program.ProgramPackageNodes;
 import org.academy.internal.common.ability.program.registry.ProgramNodeLookup;
 
 
@@ -273,8 +274,10 @@ public final class ProgramGraphValidator {
             if (!reachable.add(current)) continue;
             outgoing.getOrDefault(current, List.of()).stream().sorted().forEach(pending::addLast);
         }
+        // Packages containing only terminal controls still carry a signature return node.
         nodes.values().stream()
-                .filter(node -> node.role.requiresFlow() && !reachable.contains(node.node.id()))
+                .filter(node -> node.role.requiresFlow() && !reachable.contains(node.node.id())
+                        && !node.node.type().equals(ProgramPackageNodes.RETURN))
                 .sorted(Comparator.comparingInt(node -> node.node.id()))
                 .forEach(node -> diagnostics.add(ProgramDiagnostic.node(
                         ProgramDiagnosticCode.UNREACHABLE_FLOW_NODE,

@@ -40,14 +40,10 @@ import static org.academy.internal.common.ability.program.ProgramFactorNodes.Bri
 public final class ProgramFactorAbilityNodes {
     private static final Codec<Boolean> UNIT = MapCodec.unit(false).codec();
     private static final Codec<Boolean> FORCE_MAGNETIZE = Codec.BOOL.optionalFieldOf("force_magnetize", false).codec();
-    private static final Codec<String> TRANSFER_MODE = Codec.STRING.validate(value -> switch (value) {
-        case "entity", "world_block", "place", "take" -> DataResult.success(value);
-        default -> DataResult.error(() -> "Unknown factor teleport mode");
-    });
-    private static final Codec<Transfer> TRANSFER = RecordCodecBuilder.create(instance -> instance.group(
-            TRANSFER_MODE.fieldOf("mode").forGetter(Transfer::mode),
-            Codec.BOOL.optionalFieldOf("damage", false).forGetter(Transfer::damage)
-    ).apply(instance, Transfer::new));
+    private static final Codec<String> VECTOR_PUSH_KIND = Codec.STRING.validate(kind -> switch (kind) {
+        case "entity", "structure" -> DataResult.success(kind);
+        default -> DataResult.error(() -> "Unknown vector push target kind");
+    }).optionalFieldOf("kind", "entity").codec();
     private static final Codec<String> RECHARGE_MODE = Codec.STRING.validate(value -> switch (value) {
         case "redstone", "energy", "entity" -> DataResult.success(value);
         default -> DataResult.error(() -> "Unknown recharge mode");
@@ -73,36 +69,6 @@ public final class ProgramFactorAbilityNodes {
                         return stage(context, teleport(context).teleportRelative(raw, offset,
                                 integer(inputs, "dimension_offset", 0, Integer.MIN_VALUE, Integer.MAX_VALUE), kind));
                     }),
-            action("factor_block_item_teleport", "teleport", "self_teleport", TRANSFER, new Transfer("place", false),
-                    transfer -> switch (transfer.mode()) {
-                        case "entity", "world_block" -> List.of(requiredInput("target", FACTOR),
-                                requiredInput("destination", FACTOR));
-                        case "place" -> List.of(requiredInput("position", FACTOR), optionalInput("slot", FLOAT));
-                        default -> List.of(requiredInput("position", FACTOR));
-                    },
-                    (context, transfer, inputs) -> stage(context, switch (transfer.mode()) {
-                        case "entity" -> teleport(context).teleportEntity(BridgeKind.ENTITY.unpack(context, factor(inputs, "target")),
-                                BridgeKind.COORDINATE.unpack(context, factor(inputs, "destination")), null, 1,
-                                TeleportProgramNodeCatalog.TargetType.ENTITY);
-                        case "world_block" -> teleport(context).teleportEntity(BridgeKind.BLOCK.unpack(context, factor(inputs, "target")),
-                                BridgeKind.BLOCK.unpack(context, factor(inputs, "destination")), null, 1,
-                                TeleportProgramNodeCatalog.TargetType.BLOCK);
-                        case "place" -> teleport(context).teleportBlockOrItem(
-                                (ProgramBlockPosition) BridgeKind.BLOCK.unpack(context, factor(inputs, "position")),
-                                integer(inputs, "slot", 0, 0, 9), TeleportProgramNodeCatalog.BlockItemTeleportMode.PLACE,
-                                transfer.damage());
-                        default -> teleport(context).teleportBlockOrItem(
-                                (ProgramBlockPosition) BridgeKind.BLOCK.unpack(context, factor(inputs, "position")),
-                                0, TeleportProgramNodeCatalog.BlockItemTeleportMode.COLLECT);
-                    })),
-            action("factor_structure_teleport", "teleport", "quick_location_teleport", UNIT, false,
-                    ignored -> List.of(requiredInput("structure", FACTOR), requiredInput("destination", FACTOR),
-                            optionalInput("direction", VECTOR)),
-                    (context, config, inputs) -> stage(context, teleport(context).teleportEntity(
-                            BridgeKind.STRUCTURE.unpack(context, factor(inputs, "structure")),
-                            BridgeKind.COORDINATE.unpack(context, factor(inputs, "destination")),
-                            inputs.first("direction").map(value -> ((ProgramVector) value.value()).direction()).orElse(null),
-                            1, TeleportProgramNodeCatalog.TargetType.STRUCTURE))),
             action("factor_airflow_push", "aeromanip", "pneumatic_grasp", UNIT, false,
                     ignored -> List.of(requiredInput("entity", FACTOR), requiredInput("direction", VECTOR),
                             requiredInput("velocity", FLOAT)),
@@ -115,13 +81,17 @@ public final class ProgramFactorAbilityNodes {
                                 .orElseThrow();
                         return stage(context, runtime.pushVelocity(entity, direction, velocity));
                     }),
-            action("factor_vector_push", "accelerator", "vector_accel", UNIT, false,
-                    ignored -> signedPushPorts(), (context, ignored, inputs) -> {
-                        var target = BridgeKind.ENTITY.unpack(context, factor(inputs, "entity"));
+            action("factor_vector_push", "accelerator", "vector_accel", VECTOR_PUSH_KIND, "entity",
+                    kind -> List.of(requiredInput(kind, FACTOR), requiredInput("direction", VECTOR),
+                            requiredInput("velocity", FLOAT)), (context, kind, inputs) -> {
                         var speed = ((Number) inputs.requireCompatible("velocity", FLOAT).value()).doubleValue();
                         var runtime = frame(context).environment(org.academy.internal.common.ability.accelerator.program.ServerAcceleratorProgramRuntime.class)
                                 .orElseThrow();
-                        return stage(context, runtime.pushVelocity(target, pushDirection(inputs, speed), speed));
+                        var direction = pushDirection(inputs, speed);
+                        var target = factor(inputs, kind);
+                        return stage(context, kind.equals("structure")
+                                ? runtime.pushStructure((ProgramStructureReference) BridgeKind.STRUCTURE.unpack(context, target), direction, speed)
+                                : runtime.pushVelocity(BridgeKind.ENTITY.unpack(context, target), direction, speed));
                     }),
             action("factor_magnetic_push", "electromaster", "magnet_manipulation", FORCE_MAGNETIZE, false,
                     ignored -> signedPushPorts(), (context, forced, inputs) -> {
@@ -260,10 +230,12 @@ public final class ProgramFactorAbilityNodes {
                     ignored -> List.of(requiredInput("entity", FACTOR), requiredInput("target", FACTOR)),
                     (context, ignored, inputs) -> mental(context, () -> MentaloutEffects.offsetAttention(
                             caster(context), living(context, inputs, "entity"), living(context, inputs, "target")))),
-            action("mental_attack", "mentalout", "mind_destruction", UNIT, false,
+            action("mental_attack", "mentalout", "mind_destruction", ProgramPowerScale.Configuration.CODEC,
+                    new ProgramPowerScale.Configuration(ProgramPowerScale.DEFAULT),
                     ignored -> List.of(requiredInput("entity", FACTOR)),
-                    (context, ignored, inputs) -> mental(context, () -> MentaloutEffects.attack(
-                            caster(context), living(context, inputs, "entity")))),
+                    (context, config, inputs) -> mental(context, () -> MentaloutEffects.attack(
+                            caster(context), living(context, inputs, "entity"),
+                            ProgramPowerScale.damageMultiplier(config.power()), ProgramPowerScale.costMultiplier(config.power())))),
             mentalBatch("disarm", "mental_intervention", (player, subjects) -> {
                 boolean changed = false;
                 for (var subject : subjects) changed |= MentaloutEffects.disarm(player, subject);
@@ -308,8 +280,12 @@ public final class ProgramFactorAbilityNodes {
         for (var entry : ENTRIES) {
             if (entry.id().equals(id)) {
                 var config = entry.encodeDefault();
-                if (id.getPath().equals("program/core/action/factor_magnetic_push")) {
+                if (id.equals(org.academy.internal.common.ability.program.registry.CommonProgramNodeIds.FACTOR_VECTOR_PUSH)) {
+                    config.addProperty("kind", "entity");
+                } else if (id.getPath().equals("program/core/action/factor_magnetic_push")) {
                     config.addProperty("force_magnetize", false);
+                } else if (id.getPath().equals("program/core/action/mental_attack")) {
+                    config.addProperty("power", ProgramPowerScale.DEFAULT);
                 } else if (id.getPath().equals("program/core/action/darkmatter_construct")) {
                     config.addProperty("mode", Construction.DEFAULT.mode());
                     config.addProperty("liquid", Construction.DEFAULT.liquid().getSerializedName());
@@ -392,16 +368,25 @@ public final class ProgramFactorAbilityNodes {
                                 var angular = inputs.first("angular_velocity").map(value -> (ProgramVector) value.value());
                                 var velocity = inputs.first("velocity").map(value -> (ProgramVector) value.value());
                                 if (angular.isPresent() == velocity.isPresent()) {
-                                    throw new IllegalArgumentException("Choose one linear or angular velocity");
+                                    throw new ProgramActionFailure(ProgramVmDiagnostic.MOTION_VELOCITY_CHOICE, null);
                                 }
                                 if (velocity.isPresent()) return runtime.moveStructures(targets,
                                         new ProgramStructureMoveRequest(velocity.get().scale(ticks / 20.0), ticks));
-                                var axis = ((ProgramVector) inputs.require("axis", VECTOR).value()).direction();
+                                var axisInput = inputs.first("axis").map(value -> (ProgramVector) value.value()).orElse(null);
+                                if (axisInput == null) {
+                                    throw new ProgramActionFailure(ProgramVmDiagnostic.MOTION_AXIS_REQUIRED, "axis", null);
+                                }
+                                final ProgramDirection axis;
+                                try {
+                                    axis = axisInput.direction();
+                                } catch (IllegalStateException zeroDirection) {
+                                    throw new ProgramActionFailure(ProgramVmDiagnostic.MOTION_AXIS_REQUIRED, "axis", null);
+                                }
                                 var spin = angular.orElseThrow();
                                 var rate = spin.x() * axis.x() + spin.y() * axis.y() + spin.z() * axis.z();
                                 if (spin.lengthSquared() == 0) return ProgramStructureOrientationRuntime.Operation.completed("zero_spin");
                                 if (Math.abs(rate * rate - spin.lengthSquared()) > 1.0e-7 * spin.lengthSquared()) {
-                                    throw new IllegalArgumentException("Angular velocity must be parallel to its axis");
+                                    throw new ProgramActionFailure(ProgramVmDiagnostic.MOTION_AXIS_MISMATCH, "angular_velocity", null);
                                 }
                                 return runtime.spinStructures(targets, new ProgramStructureOrientationRuntime.SpinRequest(
                                         axis, StructureOrientation.AxisFrame.WORLD, rate, ticks,
@@ -511,6 +496,4 @@ public final class ProgramFactorAbilityNodes {
         return new DarkmatterBlockBehavior.AccessRule(denyList, ids);
     }
 
-    public record Transfer(String mode, boolean damage) {
-    }
 }

@@ -142,6 +142,9 @@ public final class CommonProgramNodeIds {
     public static final Identifier FILTER_ENTITY_LAST_DAMAGED_BY =
             id("filter/entity/last_damaged_by");
     public static final Identifier FILTER_ENTITY_TYPE = id("filter/entity/type");
+    public static final Identifier FACTOR_ENTITY_TYPE = id("filter/factor_entity_type");
+    public static final Identifier FACTOR_BOX_TARGETS = id("query/factor_box_targets");
+    public static final Identifier FACTOR_VECTOR_PUSH = id("action/factor_vector_push");
     public static final Identifier FILTER_ENTITY_HEALTH_AT_LEAST =
             id("filter/entity/health_at_least");
     public static final Identifier FILTER_ENTITY_HEALTH_AT_MOST =
@@ -169,6 +172,7 @@ public final class CommonProgramNodeIds {
     public static final Identifier RANDOM_DIRECTION = id("collection/direction/random");
     public static final Identifier SORT_POINTS_BY_DISTANCE = id("collection/point/distance_sort");
     public static final Identifier DEBUG_OUTPUT = id("action/debug_output");
+    public static final Identifier CHAT_TEXT = id("action/chat_text");
 
     private CommonProgramNodeIds() {
     }

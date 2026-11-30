@@ -6,7 +6,7 @@ import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramGraph;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
+import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
 import org.academy.internal.common.ability.program.ProgramVmResult;
@@ -26,7 +26,7 @@ class TeleportProgramExecutionBridgeTest {
         var decoded = TeleportProgramNodeCatalog.TargetTeleportConfiguration.CODEC.parse(
                 com.mojang.serialization.JsonOps.INSTANCE, oldConfiguration).getOrThrow();
         assertEquals(TeleportProgramNodeCatalog.TargetType.ENTITY, decoded.targetType());
-        var schema = AbilityProgramDefinitions.require(TeleportProgramNodeCatalog.TELEPORT).editorCatalog()
+        var schema = DeclaredProgramDefinitionFixture.require(TeleportProgramNodeCatalog.TELEPORT).editorCatalog()
                 .schema(TeleportProgramNodeIds.ENTITY_TELEPORT, oldConfiguration);
         assertNotNull(schema);
         assertEquals(org.academy.api.common.ability.program.ProgramValueTypes.ENTITY_REFERENCE,
@@ -36,7 +36,7 @@ class TeleportProgramExecutionBridgeTest {
 
     @Test
     void definitionExposesCategoryNodesAndCapabilityBounds() {
-        var definition = AbilityProgramDefinitions.require(
+        var definition = DeclaredProgramDefinitionFixture.require(
                 TeleportProgramNodeCatalog.TELEPORT);
         var catalog = definition.editorCatalog();
 
@@ -117,7 +117,7 @@ class TeleportProgramExecutionBridgeTest {
                 ),
                 List.of(edge(1, "position", 2, "destination"))
         );
-        var compiled = AbilityProgramDefinitions.require(
+        var compiled = DeclaredProgramDefinitionFixture.require(
                         TeleportProgramNodeCatalog.TELEPORT)
                 .compile(graph, Set.of(TeleportProgramCapabilities.SELF_TELEPORT));
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
@@ -125,7 +125,7 @@ class TeleportProgramExecutionBridgeTest {
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
-        var result = TeleportProgramExecutionBridge.execute(
+        var result = DeclaredProgramDefinitionFixture.execute(TeleportProgramNodeCatalog.TELEPORT,
                 compiled.program(), 20L, runtime, transaction);
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
@@ -148,14 +148,14 @@ class TeleportProgramExecutionBridgeTest {
                         edge(2, "position", 3, "destination")
                 )
         );
-        var compiled = AbilityProgramDefinitions.require(
+        var compiled = DeclaredProgramDefinitionFixture.require(
                         TeleportProgramNodeCatalog.TELEPORT)
                 .compile(graph, Set.of(TeleportProgramCapabilities.ENTITY_TELEPORT));
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
-        var result = TeleportProgramExecutionBridge.execute(
+        var result = DeclaredProgramDefinitionFixture.execute(TeleportProgramNodeCatalog.TELEPORT,
                 compiled.program(), 40L, runtime, transaction);
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
@@ -172,6 +172,7 @@ class TeleportProgramExecutionBridgeTest {
         trigger.addProperty("interval", 40);
         var blockTeleport = new JsonObject();
         blockTeleport.addProperty("mode", "place");
+        blockTeleport.addProperty("impact_damage", true);
         var integer = new JsonObject();
         integer.addProperty("value", 3);
         var graph = new ProgramGraph(
@@ -187,19 +188,19 @@ class TeleportProgramExecutionBridgeTest {
                         edge(3, "value", 4, "slot")
                 )
         );
-        var compiled = AbilityProgramDefinitions.require(
+        var compiled = DeclaredProgramDefinitionFixture.require(
                         TeleportProgramNodeCatalog.TELEPORT)
                 .compile(graph, Set.of(TeleportProgramCapabilities.SELF_TELEPORT));
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
-        var result = TeleportProgramExecutionBridge.execute(
+        var result = DeclaredProgramDefinitionFixture.execute(TeleportProgramNodeCatalog.TELEPORT,
                 compiled.program(), 40L, runtime, transaction);
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
         assertTrue(transaction.commit().successful());
-        assertEquals(List.of("block_item:4,65,-2:3:PLACE"), runtime.applied);
+        assertEquals(List.of("block_item:4,65,-2:3:PLACE:true"), runtime.applied);
         transaction.release();
     }
 
@@ -208,7 +209,7 @@ class TeleportProgramExecutionBridgeTest {
             Identifier type,
             JsonObject configuration
     ) {
-        var nodeType = AbilityProgramDefinitions.require(
+        var nodeType = DeclaredProgramDefinitionFixture.require(
                 TeleportProgramNodeCatalog.TELEPORT).nodeLookup().find(type);
         assertNotNull(nodeType, type.toString());
         return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), configuration);
@@ -306,10 +307,11 @@ class TeleportProgramExecutionBridgeTest {
         public ProgramActionTransaction.ProgramAction teleportBlockOrItem(
                 ProgramBlockPosition position,
                 int hotbarSlot,
-                TeleportProgramNodeCatalog.BlockItemTeleportMode mode
+                TeleportProgramNodeCatalog.BlockItemTeleportMode mode,
+                boolean damage
         ) {
             return action("block_item:" + position.x() + "," + position.y() + ","
-                    + position.z() + ":" + hotbarSlot + ":" + mode);
+                    + position.z() + ":" + hotbarSlot + ":" + mode + ":" + damage);
         }
 
         @Override

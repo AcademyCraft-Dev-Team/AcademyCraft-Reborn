@@ -8,6 +8,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -19,6 +20,7 @@ import org.academy.api.common.ability.accelerator.KineticLiftProfile;
 import org.academy.api.common.ability.accelerator.KineticStructureControl;
 import org.academy.api.common.structure.*;
 import org.academy.internal.common.structure.StructureBackendRouter;
+import org.academy.internal.common.structure.space.LoadedStructureProximity;
 import org.academy.internal.common.sublevel.SubLevelKineticLiftProfile;
 
 import java.nio.file.Files;
@@ -29,6 +31,7 @@ import java.util.*;
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class StructureParityProbe {
     private static final String MODE = System.getProperty("academy.structureParity", "");
+    private static final boolean BOX_QUERY_ONLY = Boolean.getBoolean("academy.structureParity.boxQueryOnly");
     private static final BlockPos BASE = new BlockPos(0, 192, 0);
     private static final Map<String, Object> result = new LinkedHashMap<>();
     private static final List<Map<String, Object>> samples = new ArrayList<>();
@@ -118,6 +121,21 @@ public final class StructureParityProbe {
             }
             if (captured && anchor == null) {
                 var motion = StructureDynamics.motion(host, reference);
+                if (BOX_QUERY_ONLY && motion.isPresent()) {
+                    var state = motion.get();
+                    var position = state.pose().localToWorldPoint(state.localCenterOfMass());
+                    var box = new AABB(position, position).inflate(1);
+                    var hit = LoadedStructureProximity.intersecting(host, box, position, 24).stream()
+                            .filter(candidate -> candidate.reference().equals(reference)).findFirst().orElseThrow();
+                    if (!StructureQueries.proximity(host, reference, position)
+                            .filter(current -> current.runtimeId().equals(hit.runtimeId())).isPresent()
+                            || !LoadedStructureProximity.intersecting(host, box.move(0, 12, 0), position, 24).isEmpty()) {
+                        throw new IllegalStateException("Wrong structure in point-to-point box");
+                    }
+                    result.put("box_query_passed", true);
+                    finish(null);
+                    return;
+                }
                 if (motion.isPresent() && StructureDirectControl.acquire(host, reference, actor, control) == StructureDirectControl.Status.ACTIVE) {
                     var state = motion.get();
                     baseline = state.pose().localToWorldPoint(state.localCenterOfMass());
@@ -232,7 +250,7 @@ public final class StructureParityProbe {
         result.put("measurement_status", failure == null ? "COMPLETE" : "FAILED");
         boolean liftPassed = tierResults.size() == 3 && tierResults.stream()
                 .allMatch(value -> ((Number) value.get("hover_ticks")).intValue() >= 200);
-        result.put("lift_status", liftPassed ? "PASSED" : "FAILED");
+        result.put("lift_status", BOX_QUERY_ONLY ? "SKIPPED" : liftPassed ? "PASSED" : "FAILED");
         result.put("tier_results", tierResults);
         result.put("samples", samples);
         if (failure != null) { result.put("error", failure.toString()); AcademyCraft.LOGGER.error("STRUCTURE_PARITY_FAILED", failure); }

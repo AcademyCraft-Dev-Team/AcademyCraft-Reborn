@@ -68,6 +68,32 @@ public final class SkillVfxRuntime {
         }
     }
 
+    /** Plays the standard firing visual without creating an attacking beam entity. */
+    public static void emitBeamFlash(ServerLevel level, Vec3 origin, Vec3 target) {
+        var beam = beamFlash(origin, target);
+        if (beam == null) return;
+        long id = ++nextId;
+        var dimension = level.dimension().identifier();
+        var start = new SkillVfxPacket(dimension, id, 1, beam);
+        var end = new SkillVfxPacket(dimension, id, 2, new SkillVfxState.End(target, false));
+        for (var observer : level.players()) {
+            if (distanceSquared(beam, observer.position()) <= 96 * 96) {
+                send(observer, start);
+                send(observer, end);
+            }
+        }
+    }
+
+    static SkillVfxState.Beam beamFlash(Vec3 origin, Vec3 target) {
+        var delta = target.subtract(origin);
+        double length = delta.length();
+        if (!Double.isFinite(length) || length < 1.0e-6) return null;
+        var pitch = (float) Math.toDegrees(-Math.atan2(delta.y, delta.horizontalDistance()));
+        var yaw = (float) Math.toDegrees(Math.atan2(-delta.x, delta.z));
+        return new SkillVfxState.Beam(origin, pitch, yaw, (float) length, 1, 0, 0, 0,
+                HighSpeedElectronBeam.MAX_RAY_LIFE_TICKS, 1, 0, 0, Vec3.ZERO, 1);
+    }
+
     @SubscribeEvent
     public static void tick(ServerTickEvent.Post event) {
         physicalTick++;

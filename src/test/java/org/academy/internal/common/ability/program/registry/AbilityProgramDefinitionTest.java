@@ -38,7 +38,8 @@ class AbilityProgramDefinitionTest {
                 CommonProgramNodeCatalog.INSTANCE.types().size()
                         + PrecisionProgramNodeCatalog.INSTANCE.types().size(),
                 definition.editorCatalog().entries().stream().filter(entry -> !(entry.type() instanceof
-                        org.academy.internal.common.ability.program.ProgramFactorCatalog.Adapter<?>)).count()
+                        org.academy.internal.common.ability.program.ProgramFactorCatalog.Adapter<?> adapter)
+                        || adapter.source().equals(entry.id())).count()
         );
     }
 

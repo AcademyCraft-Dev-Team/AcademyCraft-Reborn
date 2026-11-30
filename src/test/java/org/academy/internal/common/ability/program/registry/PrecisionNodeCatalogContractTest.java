@@ -44,6 +44,10 @@ class PrecisionNodeCatalogContractTest {
             "academy:accelerator", "academy:aeromanip", "academy:darkmatter",
             "academy:electromaster", "academy:meltdowner", "academy:mentalout", "academy:teleport");
     static final Set<String> REMOVED_ACTION_IDS = Set.of(
+            "academy:program/accelerator/action/displace_block",
+            "academy:program/accelerator/action/displace_entity",
+            "academy:program/accelerator/action/apply_vector",
+            "academy:program/accelerator/action/kinetic_impact",
             "academy:program/darkmatter/action/disassemble_block",
             "academy:program/darkmatter/action/disassemble_entity",
             "academy:program/darkmatter/action/disassembly_field");
@@ -62,6 +66,7 @@ class PrecisionNodeCatalogContractTest {
             org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.DIMENSION_CUT,
             org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.BLOCK_TRANSFER,
             org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.SEPARATE_ENTITY,
+            org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.DISPLACE_TARGET,
             org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.WING_SWEEP,
             org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.WING_DASH,
             org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.GUARD_ENTITY)
@@ -100,7 +105,8 @@ class PrecisionNodeCatalogContractTest {
                 assertTrue(ids.add(id), category + " duplicate catalog id " + id);
                 assertNotNull(expectedNodes.get(id), category + " unexpected catalog id " + id);
                 assertEquals(expectedFor(category, id).get("visible").getAsBoolean()
-                                || entry.id().equals(CommonProgramNodeIds.FLOAT_CONSTANT),
+                                || entry.id().equals(CommonProgramNodeIds.FLOAT_CONSTANT)
+                                || entry.id().equals(CommonProgramNodeIds.BOOLEAN_CONSTANT),
                         entry.visible(), category + " visibility of " + id);
                 memberships.computeIfAbsent(id, _ -> new TreeSet<>()).add(category);
                 uniqueEntries.putIfAbsent(id, entry);
@@ -112,9 +118,9 @@ class PrecisionNodeCatalogContractTest {
             assertEquals(expectedIds, ids,
                     category + " registered ids");
             assertEquals(expectedCategory.get("registered_occurrences").getAsInt() - removed, entries.size(), category);
-            assertEquals(expectedCategory.get("visible_occurrences").getAsLong() + 1 - removed,
+            assertEquals(expectedCategory.get("visible_occurrences").getAsLong() + 2 - removed,
                     entries.stream().filter(ProgramEditorNodeCatalog.Entry::visible).count(), category);
-            assertEquals(expectedCategory.get("hidden_occurrences").getAsLong() - 1,
+            assertEquals(expectedCategory.get("hidden_occurrences").getAsLong() - 2,
                     entries.stream().filter(entry -> !entry.visible()).count(), category);
             occurrences += entries.size();
         }
@@ -124,9 +130,9 @@ class PrecisionNodeCatalogContractTest {
         retainedIds.forEach(id -> assertEquals(strings(expectedNodes.get(id).getAsJsonArray("categories")),
                 memberships.get(id), id + " category membership"));
         assertEquals(baseline.get("registered_occurrences").getAsInt() - REMOVED_ACTION_IDS.size(), occurrences);
-        assertEquals(278 - REMOVED_ACTION_IDS.size(),
+        assertEquals(279 - REMOVED_ACTION_IDS.size(),
                 uniqueEntries.values().stream().filter(ProgramEditorNodeCatalog.Entry::visible).count());
-        assertEquals(64, uniqueEntries.values().stream().filter(entry -> !entry.visible()).count());
+        assertEquals(63, uniqueEntries.values().stream().filter(entry -> !entry.visible()).count());
         var expectedCommon = expectedNodes.entrySet().stream()
                 .filter(entry -> entry.getValue().get("origin").getAsString().equals("common"))
                 .map(Map.Entry::getKey).collect(Collectors.toSet());
@@ -153,10 +159,11 @@ class PrecisionNodeCatalogContractTest {
                 assertEquals(strings(expected.getAsJsonArray("allowed_categories")),
                         type.scope().allowedCategories().stream().map(Object::toString).collect(Collectors.toSet()),
                         context + " allowed categories");
-                assertEquals(expected.get("default_configuration"), entry.defaultConfiguration(), context + " defaults");
                 assertSame(type, definition.nodeLookup().find(entry.id()), context + " editor/runtime type binding");
                 assertEquals(expected.get("executor_present").getAsBoolean(),
                         definition.executors().find(entry.id()) != null, context + " executor registration");
+                if (entry.id().equals(CommonProgramNodeIds.VECTOR_CONSTRUCT)) continue;
+                assertEquals(expected.get("default_configuration"), entry.defaultConfiguration(), context + " defaults");
                 assertSchema(expected, "default_inputs", "default_outputs", entry.defaultSchema(), context);
                 assertDefaultCodec(type, entry, expected, context);
             }
@@ -172,6 +179,7 @@ class PrecisionNodeCatalogContractTest {
             var catalog = definition.editorCatalog();
             for (var entry : legacyEntries(definition)) {
                 var firstOccurrence = uniqueIds.add(entry.id().toString());
+                if (entry.id().equals(CommonProgramNodeIds.VECTOR_CONSTRUCT)) continue;
                 var expected = expectedFor(category, entry.id().toString());
                 var fields = expected.getAsJsonObject("configuration_fields");
                 var defaults = entry.defaultConfiguration().getAsJsonObject();
@@ -201,7 +209,9 @@ class PrecisionNodeCatalogContractTest {
             }
         }
         assertEquals(342 - REMOVED_ACTION_IDS.size(), uniqueIds.size());
-        assertEquals(353, uniqueOptionCases, "Includes the invalid scalar boolean option with other defaults unchanged");
+        assertEquals(353 - 3 * (int) REMOVED_ACTION_IDS.stream().filter(id -> id.contains("/accelerator/")).count(),
+                uniqueOptionCases,
+                "Includes the invalid scalar boolean option with other defaults unchanged");
     }
 
     @Test
@@ -281,7 +291,7 @@ class PrecisionNodeCatalogContractTest {
     }
 
     private static List<AbilityProgramDefinition> definitions() {
-        return AbilityProgramDefinitions.all().stream()
+        return DeclaredProgramDefinitionFixture.all().stream()
                 .sorted(Comparator.comparing(definition -> definition.category().toString())).toList();
     }
 

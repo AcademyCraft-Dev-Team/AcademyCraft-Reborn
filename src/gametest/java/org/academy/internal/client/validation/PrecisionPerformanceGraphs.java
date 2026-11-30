@@ -3,7 +3,6 @@ package org.academy.internal.client.validation;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.*;
-import org.academy.internal.client.ability.program.ProgramTaskTemplates;
 import org.academy.internal.common.ability.program.ProgramStructureMovementNodes;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
@@ -19,9 +18,14 @@ public final class PrecisionPerformanceGraphs {
 
     public static AbilityProgram editorGraph(int count) {
         var definition = AbilityProgramDefinitions.require(Identifier.parse("academy:accelerator"));
-        var empty = program(definition, "editor-" + count, ProgramGraph.EMPTY, Map.of());
-        if (count == 2) return ProgramTaskTemplates.create(empty, definition, capabilities(definition),
-                ProgramTaskTemplates.Kind.ACCELERATOR_GUIDE_STRUCTURE);
+        if (count == 2) {
+            var graph = new ProgramGraph(List.of(
+                    node(definition, 0, BaseAbilityProgramDefinition.entryId(definition.category()), null),
+                    node(definition, 1, Identifier.parse("academy:program/accelerator/action/structure/move_group"), null)),
+                    List.of(edge(0, "flow", 1, "flow")));
+            return program(definition, "editor-2", graph, Map.of(0, new ProgramEditorLayout.NodePosition(24, 48),
+                    1, new ProgramEditorLayout.NodePosition(320, 48)));
+        }
         if (count != 32 && count != 128) throw new IllegalArgumentException("Expected 2, 32 or 128 nodes");
         var nodes = new ArrayList<ProgramGraph.Node>();
         var edges = new ArrayList<ProgramGraph.Edge>();

@@ -7,7 +7,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 final class ProgramNodeWorksheetOrder {
-    // Columns A, C, E, G, I, K and M of the "节点" worksheet, in row order within each group.
+    // Worksheet order with explicit ability-specific action sequences.
     private static final Map<String, Placement> PLACEMENTS = placements();
 
     private ProgramNodeWorksheetOrder() {
@@ -72,11 +72,16 @@ final class ProgramNodeWorksheetOrder {
                 factor/target/current_target
                 factor/target/last_attacker
                 core/query/factor_last_attacked
+                core/query/factor_to_text
+                core/query/text_concat
+                core/query/factor_box_targets
                 """);
         add(result, Group.COLLECTION, """
                 core/collection/factor_union
                 core/collection/factor_intersection
                 core/collection/factor_difference
+                core/collection/factor_count
+                core/collection/factor_size_compare
                 core/collection/factor_nearest_point
                 core/collection/factor_nearest_ray
                 core/collection/factor_random
@@ -125,7 +130,7 @@ final class ProgramNodeWorksheetOrder {
                 core/logic/factor_numeric_compare
                 core/logic/factor_vector_compare
                 core/logic/text/compare
-                core/logic/text_divide
+                core/logic/text_split
                 core/logic/boolean/and
                 core/logic/boolean/or
                 core/logic/boolean/not
@@ -133,6 +138,7 @@ final class ProgramNodeWorksheetOrder {
                 core/logic/key_down
                 core/query/factor_entity_exists
                 core/query/factor_block_exists
+                core/logic/text_cut
                 """);
         add(result, Group.FLOW, """
                 entry/on_cast
@@ -156,6 +162,7 @@ final class ProgramNodeWorksheetOrder {
                 core/action/cast_skill
                 core/action/chat_text
                 core/action/silence_errors
+                core/action/mute
                 core/action/factor_shared_variable_set
                 core/action/factor_shared_variable_clear
                 core/action/factor_variable_set
@@ -205,8 +212,8 @@ final class ProgramNodeWorksheetOrder {
                 core/action/relative_teleport
                 core/action/offset_attention
                 core/action/mental_attack
-                core/action/factor_block_item_teleport
-                core/action/factor_structure_teleport
+                teleport/action/block_item_teleport
+                teleport/action/entity_teleport
                 core/action/disarm
                 core/action/mental_enroll
                 core/action/mental_filter
@@ -218,12 +225,11 @@ final class ProgramNodeWorksheetOrder {
                 """);
         add(result, Group.VALUE, """
                 core/value/float
+                core/value/boolean
                 core/value/random_factor_number
                 core/value/text
                 core/value/pi
                 core/value/e
-                core/value/factor_pack
-                core/value/factor_unpack
                 core/value/empty_factor
                 """);
         return Map.copyOf(result);

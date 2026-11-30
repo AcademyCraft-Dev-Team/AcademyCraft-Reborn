@@ -475,6 +475,44 @@ public final class VectorStructureService {
         return ProgramResult.completed("move", reference);
     }
 
+    /** Access to one active body for vector impulses without taking over its controller. */
+    public static Optional<PushBody> pushBody(ServerPlayer player, StructureRef reference, UUID runtimeId, double range) {
+        requireThread(player);
+        var level = player.level();
+        var hit = StructureQueries.proximity(level, reference, player.position()).orElse(null);
+        if (hit == null || !hit.runtimeId().equals(runtimeId) || hit.distance() > range
+                || !level.mayInteract(player, BlockPos.containing(hit.closestPoint()))
+                || StructureDirectControl.occupied(reference, runtimeId)) return Optional.empty();
+        var access = StructureBackendRouter.orientationAccess(level, reference).orElse(null);
+        if (access != null) {
+            var body = access.observeLinear(level, reference).orElse(null);
+            if (body == null || !body.body().terrainReady() || !body.body().runtimeId().equals(runtimeId)) {
+                return Optional.empty();
+            }
+            return Optional.of(new PushBody(body.body().linearVelocity(), (expected, velocity) -> {
+                if (StructureDirectControl.occupied(reference, runtimeId)) return Optional.empty();
+                var current = access.observeLinear(level, reference).orElse(null);
+                if (current == null || !current.body().runtimeId().equals(runtimeId)
+                        || !current.body().linearVelocity().equals(expected)
+                        || !access.applyLinear(level, current, velocity)) return Optional.empty();
+                return access.observeLinear(level, reference).map(updated -> updated.body().linearVelocity())
+                        .or(() -> Optional.of(velocity));
+            }));
+        }
+        var region = StructurePhysics.activeRegion(level, reference).orElse(null);
+        if (region == null || region.control(reference).isPresent()) return Optional.empty();
+        return region.motion(reference).map(body -> new PushBody(body.linearVelocity(), (expected, velocity) -> {
+            var current = region.motion(reference).orElse(null);
+            if (current == null || !current.linearVelocity().equals(expected) || region.control(reference).isPresent()
+                    || StructureSpaces.resolve(level.getServer(), reference)
+                    .filter(handle -> handle.runtimeId().equals(runtimeId)).isEmpty()) return Optional.empty();
+            region.setVelocity(reference, velocity, current.angularVelocity());
+            return region.motion(reference).map(StructureMotionState::linearVelocity).or(() -> Optional.of(velocity));
+        }));
+    }
+
+    public record PushBody(Vec3 velocity, java.util.function.BiFunction<Vec3, Vec3, Optional<Vec3>> changeVelocity) {}
+
     /**
      * Program launch entry: one bounded impulse along an explicit direction. No trajectory damage
      * is pre-settled; contact damage stays tied to real contacts during flight.

@@ -21,7 +21,7 @@ import org.academy.internal.common.ability.electromaster.program.ElectromasterPr
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeCatalog;
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeIds;
 import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
+import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.ProgramNodeLookup;
@@ -46,7 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ProgramGraphMigrationTest {
     @Test
     void aeromanipLegacyLaunchIsRewrittenIntoTheUnifiedSubgraph() {
-        var definition = AbilityProgramDefinitions.require(AeromanipProgramNodeCatalog.AEROMANIP);
+        var definition = DeclaredProgramDefinitionFixture.require(AeromanipProgramNodeCatalog.AEROMANIP);
         var legacyConfiguration = legacyLaunchConfiguration(1.5f, 4, 6, false);
         var entryId = BaseAbilityProgramDefinition.entryId(AeromanipProgramNodeCatalog.AEROMANIP);
         var program = program(
@@ -106,7 +106,7 @@ class ProgramGraphMigrationTest {
 
     @Test
     void legacyBinaryEnvelopeIsMigratedAfterDecode() {
-        var definition = AbilityProgramDefinitions.require(AeromanipProgramNodeCatalog.AEROMANIP);
+        var definition = DeclaredProgramDefinitionFixture.require(AeromanipProgramNodeCatalog.AEROMANIP);
         var entryId = BaseAbilityProgramDefinition.entryId(AeromanipProgramNodeCatalog.AEROMANIP);
         var legacy = program(
                 AeromanipProgramNodeCatalog.AEROMANIP,
@@ -141,7 +141,7 @@ class ProgramGraphMigrationTest {
 
     @Test
     void unmigratableLegacyConfigurationIsReportedPerNodeAndTheNodeIsKept() {
-        var definition = AbilityProgramDefinitions.require(AeromanipProgramNodeCatalog.AEROMANIP);
+        var definition = DeclaredProgramDefinitionFixture.require(AeromanipProgramNodeCatalog.AEROMANIP);
         var entryId = BaseAbilityProgramDefinition.entryId(AeromanipProgramNodeCatalog.AEROMANIP);
         var invalid = legacyLaunchConfiguration(1.0f, 99, 8, true);
         var program = program(
@@ -180,7 +180,7 @@ class ProgramGraphMigrationTest {
 
     @Test
     void acceleratorGraphsWithoutLegacyFormatsMigrateAsAVerifiedNoOp() {
-        var definition = AbilityProgramDefinitions.require(AcceleratorProgramNodeCatalog.ACCELERATOR);
+        var definition = DeclaredProgramDefinitionFixture.require(AcceleratorProgramNodeCatalog.ACCELERATOR);
         var entryId = BaseAbilityProgramDefinition.entryId(
                 AcceleratorProgramNodeCatalog.ACCELERATOR);
         var program = program(
@@ -205,7 +205,7 @@ class ProgramGraphMigrationTest {
 
     @Test
     void electromasterBlockTargetedMagneticMoveIsDiagnosedWithoutRejectingTheGraph() {
-        var definition = AbilityProgramDefinitions.require(
+        var definition = DeclaredProgramDefinitionFixture.require(
                 ElectromasterProgramNodeCatalog.ELECTROMASTER);
         var entryId = BaseAbilityProgramDefinition.entryId(
                 ElectromasterProgramNodeCatalog.ELECTROMASTER);
@@ -287,7 +287,7 @@ class ProgramGraphMigrationTest {
 
     @Test
     void mixedLegacyGraphsRewriteWhatTheyCanAndReportEachFailureOnce() {
-        var definition = AbilityProgramDefinitions.require(AeromanipProgramNodeCatalog.AEROMANIP);
+        var definition = DeclaredProgramDefinitionFixture.require(AeromanipProgramNodeCatalog.AEROMANIP);
         var entryId = BaseAbilityProgramDefinition.entryId(AeromanipProgramNodeCatalog.AEROMANIP);
         var program = program(
                 AeromanipProgramNodeCatalog.AEROMANIP,

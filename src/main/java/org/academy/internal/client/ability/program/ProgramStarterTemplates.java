@@ -44,23 +44,20 @@ public final class ProgramStarterTemplates {
             entryConfiguration.addProperty("keyword", chatKeyword);
             entryConfiguration.addProperty("sender", "self");
         }
-        var outputConfiguration = catalog.entry(CommonProgramNodeIds.DEBUG_OUTPUT)
-                .defaultConfiguration().getAsJsonObject().deepCopy();
-        outputConfiguration.addProperty("value_type", "text");
-        outputConfiguration.addProperty("text", "{value}");
-        outputConfiguration.addProperty("audience", "self");
+        var outputConfiguration = catalog.entry(CommonProgramNodeIds.CHAT_TEXT)
+                .defaultConfiguration().getAsJsonObject();
         var valueConfiguration = new JsonObject();
         valueConfiguration.addProperty("value", outputText);
 
         var document = new ProgramEditorDocument(empty, definition, capabilities);
         var entry = add(document, entryId, 12, 42, entryConfiguration);
-        var output = add(entry.document, CommonProgramNodeIds.DEBUG_OUTPUT,
+        var output = add(entry.document, CommonProgramNodeIds.CHAT_TEXT,
                 260, 42, outputConfiguration);
         var value = add(output.document, CommonProgramNodeIds.TEXT_CONSTANT,
                 120, 130, valueConfiguration);
         document = value.document;
         document = connect(document, entry.id, "flow", output.id, "flow");
-        document = connect(document, value.id, "value", output.id, "value");
+        document = connect(document, value.id, "value", output.id, "text");
         if (!document.validation().valid()) {
             throw new IllegalStateException("Starter template did not compile");
         }

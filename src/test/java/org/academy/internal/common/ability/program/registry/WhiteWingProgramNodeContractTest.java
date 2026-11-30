@@ -39,7 +39,7 @@ class WhiteWingProgramNodeContractTest {
         var expectedIds = Set.of(AcceleratorProgramNodeIds.WING_SWEEP,
                 AcceleratorProgramNodeIds.WING_DASH, AcceleratorProgramNodeIds.GUARD_ENTITY);
         var seen = new java.util.HashSet<Identifier>();
-        var definition = AbilityProgramDefinitions.require(AcceleratorProgramNodeCatalog.ACCELERATOR);
+        var definition = DeclaredProgramDefinitionFixture.require(AcceleratorProgramNodeCatalog.ACCELERATOR);
         for (var value : additions.getAsJsonArray("nodes")) {
             var row = value.getAsJsonObject();
             var id = Identifier.parse(row.get("id").getAsString());
@@ -51,7 +51,7 @@ class WhiteWingProgramNodeContractTest {
             assertEquals(row.get("schema_version").getAsInt(), entry.type().schemaVersion());
             assertEquals(row.get("role").getAsString(), entry.type().role().name());
             assertEquals(row.get("purity").getAsString(), entry.type().purity().name());
-            assertEquals(strings(row.getAsJsonArray("categories")), AbilityProgramDefinitions.all().stream()
+            assertEquals(strings(row.getAsJsonArray("categories")), DeclaredProgramDefinitionFixture.all().stream()
                     .filter(category -> category.editorCatalog().entry(id) != null)
                     .map(category -> category.category().toString()).collect(Collectors.toSet()));
             assertEquals(strings(row.getAsJsonArray("allowed_categories")), entry.type().scope().allowedCategories()
@@ -60,7 +60,15 @@ class WhiteWingProgramNodeContractTest {
                     .stream().map(Object::toString).collect(Collectors.toSet()));
             assertEquals(row.get("executor_present").getAsBoolean(), definition.executors().find(id) != null);
             assertSame(AcceleratorProgramNodeCatalog.INSTANCE.find(id), definition.nodeLookup().find(id));
-            assertEquals(row.get("default_configuration"), entry.defaultConfiguration());
+            boolean guard = id.equals(AcceleratorProgramNodeIds.GUARD_ENTITY);
+            if (guard) {
+                assertEquals(row.get("default_configuration"), entry.defaultConfiguration());
+            } else {
+                assertEquals(1.0f, entry.defaultConfiguration().getAsJsonObject().get("power").getAsFloat());
+                var power = entry.defaultSchema().input("power").orElseThrow();
+                assertEquals(org.academy.api.common.ability.program.ProgramValueTypes.FLOAT, power.type());
+                assertFalse(power.required());
+            }
             for (var language : List.of("zh_cn", "en_us")) {
                 var resource = Path.of("src/main/resources/assets/academy/lang/" + language + ".json");
                 var labels = JsonParser.parseString(Files.readString(resource)).getAsJsonObject();
@@ -71,9 +79,10 @@ class WhiteWingProgramNodeContractTest {
                 for (var port : entry.defaultSchema().inputs()) assertTrue(labels.has(entry.portTranslationKey(port.name())));
                 for (var port : entry.defaultSchema().outputs()) assertTrue(labels.has(entry.portTranslationKey(port.name())));
             }
-            assertPorts(row.getAsJsonArray("inputs"), entry.defaultSchema().inputs());
+            assertPorts(row.getAsJsonArray("inputs"), entry.defaultSchema().inputs().stream()
+                    .filter(port -> !port.name().equals("power")).toList());
             assertPorts(row.getAsJsonArray("outputs"), entry.defaultSchema().outputs());
-            assertEmptyConfiguration(entry.type());
+            if (guard) assertEmptyConfiguration(entry.type());
         }
         assertEquals(expectedIds, seen);
     }
@@ -81,7 +90,7 @@ class WhiteWingProgramNodeContractTest {
     @Test
     void everyActionRequiresWhiteWingCapabilityAndGuardRequiresAnEntityCollection() {
         var category = AcceleratorProgramNodeCatalog.ACCELERATOR;
-        var definition = AbilityProgramDefinitions.require(category);
+        var definition = DeclaredProgramDefinitionFixture.require(category);
         for (var id : List.of(AcceleratorProgramNodeIds.WING_SWEEP,
                 AcceleratorProgramNodeIds.WING_DASH, AcceleratorProgramNodeIds.GUARD_ENTITY)) {
             var nodes = List.of(

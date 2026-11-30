@@ -8,6 +8,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 public final class ProgramVmContext implements ProgramExecutionContext {
     private final long gameTime;
@@ -110,17 +111,22 @@ public final class ProgramVmContext implements ProgramExecutionContext {
 
     static final class PackageFrame {
         final Map<String, ProgramValue<?>> arguments;
+        final Set<String> requiredArguments;
         final String inlet;
+        final java.util.function.Predicate<String> connectedExit;
         @Nullable Map<String, ProgramValue<?>> outputs;
         @Nullable String outlet;
 
         PackageFrame(Map<String, ProgramValue<?>> arguments) {
-            this(arguments, "flow");
+            this(arguments, Set.of(), "flow", exit -> true);
         }
 
-        PackageFrame(Map<String, ProgramValue<?>> arguments, String inlet) {
+        PackageFrame(Map<String, ProgramValue<?>> arguments, Set<String> requiredArguments, String inlet,
+                     java.util.function.Predicate<String> connectedExit) {
             this.arguments = Map.copyOf(arguments);
+            this.requiredArguments = Set.copyOf(requiredArguments);
             this.inlet = inlet;
+            this.connectedExit = connectedExit;
         }
     }
 

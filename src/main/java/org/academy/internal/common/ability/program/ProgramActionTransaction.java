@@ -50,7 +50,7 @@ public final class ProgramActionTransaction {
         if (staged.size() >= maxActions) {
             throw new IllegalStateException("Program action transaction exceeds its action limit");
         }
-        var entry = new StagedAction(nodeId, Objects.requireNonNull(action, "action"));
+        var entry = new StagedAction(nodeId, Objects.requireNonNull(action, "action"), ProgramActionSound.muted());
         staged.add(entry);
         if (settlementMode == SettlementMode.SEQUENTIAL) settle(entry);
     }
@@ -132,17 +132,17 @@ public final class ProgramActionTransaction {
     }
 
     private Result settle(StagedAction entry) {
-        try {
+        try (var sound = ProgramActionSound.enter(entry.muted)) {
             entry.action.validate();
         } catch (Exception exception) {
             return fail(entry, Phase.VALIDATE, exception);
         }
-        try {
+        try (var sound = ProgramActionSound.enter(entry.muted)) {
             var undo = Objects.requireNonNull(
                     entry.action.apply(),
                     "Program action returned a null compensator"
             );
-            applied.add(new AppliedAction(entry.nodeId, undo));
+            applied.add(new AppliedAction(entry.nodeId, undo, entry.muted));
             return Result.success(state, Phase.APPLY);
         } catch (Exception exception) {
             return fail(entry, Phase.APPLY, exception);
@@ -161,8 +161,9 @@ public final class ProgramActionTransaction {
     private int rollbackApplied() {
         var failures = 0;
         for (var index = applied.size() - 1; index >= 0; index--) {
-            try {
-                applied.get(index).undo.close();
+            var action = applied.get(index);
+            try (var sound = ProgramActionSound.enter(action.muted)) {
+                action.undo.close();
             } catch (Exception exception) {
                 failures++;
             }
@@ -252,9 +253,9 @@ public final class ProgramActionTransaction {
         }
     }
 
-    private record StagedAction(int nodeId, ProgramAction action) {
+    private record StagedAction(int nodeId, ProgramAction action, boolean muted) {
     }
 
-    private record AppliedAction(int nodeId, Undo undo) {
+    private record AppliedAction(int nodeId, Undo undo, boolean muted) {
     }
 }

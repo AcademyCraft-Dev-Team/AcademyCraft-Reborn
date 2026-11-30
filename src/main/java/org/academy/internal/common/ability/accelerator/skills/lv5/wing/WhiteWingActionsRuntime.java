@@ -248,8 +248,13 @@ public final class WhiteWingActionsRuntime {
     /** Returns a cancellable lease. Cancel before the first tick refunds precisely this action's reservation. */
     public static @Nullable AbilityExecutionHandle tryAction(AbilityActorContext requestedActor, WhiteWingAction action,
             @Nullable LivingEntity ally, Predicate<LivingEntity> hostile, float programMultiplier) {
+        return tryAction(requestedActor, action, ally, hostile, programMultiplier, 1.0f);
+    }
+
+    private static @Nullable AbilityExecutionHandle tryAction(AbilityActorContext requestedActor, WhiteWingAction action,
+            @Nullable LivingEntity ally, Predicate<LivingEntity> hostile, float programMultiplier, float damageScale) {
         var actor = authoritative(requestedActor);
-        if (actor == null) return null;
+        if (actor == null || !Float.isFinite(damageScale) || damageScale <= 0) return null;
         if (action == WhiteWingAction.GUARD) return tryGuard(actor, null, programMultiplier);
         if (check(actor, action, ally, programMultiplier) != AbilityCastResult.ACCEPTED) return null;
         var debit = actor.resource().debit(actionCost(actor, action, programMultiplier));
@@ -263,8 +268,8 @@ public final class WhiteWingActionsRuntime {
         session.debit = debit;
         try {
             session.running = switch (action) {
-                case SWEEP -> VectorWingActions.slash(actor, hostile, segment -> segment(subject, session, segment));
-                case DASH -> VectorWingActions.dash(actor, hostile, segment -> segment(subject, session, segment));
+                case SWEEP -> VectorWingActions.slash(actor, hostile, segment -> segment(subject, session, segment), damageScale);
+                case DASH -> VectorWingActions.dash(actor, hostile, segment -> segment(subject, session, segment), damageScale);
                 case GUARD -> throw new IllegalStateException("Guard uses its own session");
             };
         } catch (RuntimeException failure) {
@@ -290,8 +295,13 @@ public final class WhiteWingActionsRuntime {
 
     public static @Nullable AbilityExecutionHandle tryAction(ServerPlayer player, WhiteWingAction action,
                                                             @Nullable LivingEntity ally, float multiplier) {
+        return tryAction(player, action, ally, multiplier, 1.0f);
+    }
+
+    public static @Nullable AbilityExecutionHandle tryAction(ServerPlayer player, WhiteWingAction action,
+            @Nullable LivingEntity ally, float multiplier, float damageScale) {
         return tryAction(context(player), action, ally, target -> target != player && target.isAlive()
-                && !CtaFriendlyFireWhitelist.shouldProtect(player, target), multiplier);
+                && !CtaFriendlyFireWhitelist.shouldProtect(player, target), multiplier, damageScale);
     }
 
     private static void segment(LivingEntity subject, Session session, VectorWingActions.BladeSegment segment) {

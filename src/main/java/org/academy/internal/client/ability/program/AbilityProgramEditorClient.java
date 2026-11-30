@@ -28,7 +28,9 @@ import org.academy.internal.common.ability.program.*;
 import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
 import org.academy.internal.common.ability.program.migrate.ProgramGraphMigrations;
+import org.academy.internal.common.ability.program.migrate.ProgramStoredGraphRecovery;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
+import org.academy.internal.common.gui.AcademyTextStyle;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 import org.misaka.MisakaNetworkClient;
@@ -244,19 +246,21 @@ public final class AbilityProgramEditorClient {
                 || book.slots().size() != SLOT_COUNT) {
             return false;
         }
-        return book.slots().stream().allMatch(slot -> slot.empty()
+        return book.packages().values().stream().allMatch(item -> item.program().category().equals(category))
+                && book.slots().stream().allMatch(slot -> slot.empty()
                 || slot.program().schemaVersion() == AbilityProgram.CURRENT_SCHEMA_VERSION
                 && slot.program().category().equals(category));
     }
 
     private static boolean emptyBook(ProgramBook book) {
-        return book.revision() == 0L && book.slots().stream().allMatch(ProgramBook.Slot::empty);
+        return book.revision() == 0L && book.packages().isEmpty()
+                && book.slots().stream().allMatch(ProgramBook.Slot::empty);
     }
 
     static boolean shouldImportCachedBook(ProgramBook server, ProgramBook cached) {
         return emptyBook(server)
                 && cached != null
-                && cached.slots().stream().anyMatch(slot -> !slot.empty());
+                && (!cached.packages().isEmpty() || cached.slots().stream().anyMatch(slot -> !slot.empty()));
     }
 
     static ProgramBook decodeBook(Identifier category, @Nullable String encoded) {
@@ -268,13 +272,16 @@ public final class AbilityProgramEditorClient {
                 if (book.schemaVersion() == ProgramBook.CURRENT_SCHEMA_VERSION
                         && book.slots().size() > 0
                         && book.slots().size() <= SLOT_COUNT
+                        && book.packages().values().stream().allMatch(item -> item.program().category().equals(category))
                         && book.slots().stream().allMatch(slot -> slot.empty()
                         || slot.program().schemaVersion() == AbilityProgram.CURRENT_SCHEMA_VERSION
                         && slot.program().category().equals(category))) {
                     var definition = AbilityProgramDefinitions.find(category);
-                    return (definition == null ? book
-                            : ProgramGraphMigrations.migrateBook(
-                            book, category, definition.nodeLookup())).resize(SLOT_COUNT);
+                    if (definition != null) {
+                        var lookup = definition.nodeLookup();
+                        book = ProgramStoredGraphRecovery.book(ProgramGraphMigrations.migrateBook(book, category, lookup), lookup);
+                    }
+                    return book.resize(SLOT_COUNT);
                 }
             }
         } catch (IllegalArgumentException ignored) {
@@ -286,11 +293,18 @@ public final class AbilityProgramEditorClient {
     private static State state(UUID playerId, Identifier category) {
         var key = storageKey(playerId, category);
         return STATES.computeIfAbsent(key, ignored -> {
-            var book = decodeBook(category, config.programBooks.get(key));
             var draftKey = draftStorageKey(playerId, category);
+            var cached = draftKey == null ? null : config.programBooks.get(draftKey);
+            var book = decodeBook(category, cached == null ? config.programBooks.get(key) : cached);
+            if (cached == null && !book.packages().isEmpty()) {
+                book = new ProgramBook(book.schemaVersion(), book.revision(), book.selectedSlot(), book.slots());
+            }
             var encodedDrafts = draftKey == null ? List.<String>of()
                     : config.programDrafts.getOrDefault(draftKey, List.of());
-            return new State(key, draftKey, category, book, encodedDrafts);
+            var state = new State(key, draftKey, category, book, encodedDrafts);
+            if (draftKey != null) state.packageDraft = ProgramPackageDraft.decode(
+                    config.packageDrafts.getOrDefault(draftKey, List.of()), category);
+            return state;
         });
     }
 
@@ -317,7 +331,12 @@ public final class AbilityProgramEditorClient {
                     && decoded.book().slots().size() == 1) {
                 var draft = decoded.book().slot(0).program();
                 if (draft != null && draft.schemaVersion() == AbilityProgram.CURRENT_SCHEMA_VERSION
-                        && draft.category().equals(category)) return draft;
+                        && draft.category().equals(category)) {
+                    var definition = AbilityProgramDefinitions.find(category);
+                    if (definition == null) return draft;
+                    var lookup = definition.nodeLookup();
+                    return ProgramStoredGraphRecovery.draft(ProgramGraphMigrations.migrate(draft, lookup).program(), lookup);
+                }
             }
         } catch (IllegalArgumentException ignored) {
             // A malformed local draft must not affect any other slot.
@@ -353,8 +372,13 @@ public final class AbilityProgramEditorClient {
 
     private static void persist(State state) {
         var books = new LinkedHashMap<>(config.programBooks);
+        if (state.draftKey != null) {
+            books.put(state.draftKey, Base64.getEncoder().encodeToString(ProgramBookCodec.encode(state.saved)));
+        }
+        var slots = new ProgramBook(state.saved.schemaVersion(), state.saved.revision(),
+                state.saved.selectedSlot(), state.saved.slots());
         books.put(state.storageKey, Base64.getEncoder().encodeToString(
-                ProgramBookCodec.encode(state.saved)));
+                ProgramBookCodec.encode(slots)));
         config.programBooks = books;
         saveConfig();
     }
@@ -375,6 +399,58 @@ public final class AbilityProgramEditorClient {
     private static void saveConfig() {
         AcademyCraftClient.Config.INSTANCE.setConfig(CONFIG_KEY, config);
         AcademyCraftClient.Config.INSTANCE.save();
+    }
+
+    private static void persistPackageDraft(State state) {
+        if (state.draftKey == null) return;
+        if (state.packageDraft == null && !config.packageDrafts.containsKey(state.draftKey)) return;
+        var drafts = new LinkedHashMap<>(config.packageDrafts);
+        if (state.packageDraft == null) drafts.remove(state.draftKey);
+        else drafts.put(state.draftKey, state.packageDraft.encode());
+        config.packageDrafts = drafts;
+        saveConfig();
+    }
+
+    private static void sendPendingWrites(Identifier category, State state) {
+        if (!state.serverSynchronized || !state.extensionCompatible || state.writingLibrary || state.writingSlot >= 0) return;
+        var draft = state.packageDraft;
+        if (draft != null) {
+            try {
+                var payload = ProgramBookCodec.encodePackageEdit(null, draft.target());
+                state.packageDraft = new ProgramPackageDraft(draft.base(), draft.target(), draft.target());
+                persistPackageDraft(state);
+                state.writingLibrary = true;
+                ProgramNetworkMetrics.sendToServer(new AbilityProgramManager.SavePacket(category,
+                        AbilityProgramManager.SavePacket.PACKAGE_LIBRARY, state.saved.revision(), payload));
+                return;
+            } catch (IllegalArgumentException invalid) {
+                discardPackageDraft(category, state, AbilityProgramManager.ResultCode.TOO_LARGE);
+            }
+        }
+        if (state.slotSaves.isEmpty()) return;
+        var next = state.slotSaves.pollFirstEntry();
+        state.writingSlot = next.getKey();
+        ProgramNetworkMetrics.sendToServer(new AbilityProgramManager.SavePacket(category,
+                state.writingSlot, state.saved.revision(), next.getValue()));
+    }
+
+    private static void discardPackageDraft(Identifier category, State state, AbilityProgramManager.ResultCode code) {
+        state.packageDraft = null;
+        persistPackageDraft(state);
+        var key = switch (code) {
+            case REVISION_CONFLICT -> "package_conflict";
+            case TOO_LARGE -> "too_large";
+            default -> "package_save_failed";
+        };
+        notify("message.academy.program.editor." + key, ChatFormatting.RED);
+        updatePackageView(category, state);
+    }
+
+    private static void updatePackageView(Identifier category, State state) {
+        if (activeSession != null && activeSession.category.getKey().equals(category)
+                && screen != null && Minecraft.getInstance().gui.screen() == screen) {
+            screen.applyPackageLibrary(state.packages());
+        }
     }
 
     public static void handleSync(Identifier category, byte[] encoded, boolean dismissedStarter) {
@@ -406,9 +482,33 @@ public final class AbilityProgramEditorClient {
             return;
         }
         var selected = Math.clamp(state.saved.selectedSlot(), 0, SLOT_COUNT - 1);
+        var packageResult = state.packageResult;
         state.install(decoded.book().select(selected));
         state.serverSynchronized = true;
         state.importPending = false;
+        if (packageResult != null) {
+            state.packageResult = null;
+            state.writingLibrary = false;
+        }
+        if (state.slotWriteAcknowledged) {
+            state.slotWriteAcknowledged = false;
+            state.writingSlot = -1;
+        }
+        if (!state.writingLibrary && state.packageDraft != null) {
+            if (packageResult != null && packageResult != AbilityProgramManager.ResultCode.OK
+                    && packageResult != AbilityProgramManager.ResultCode.REVISION_CONFLICT) {
+                discardPackageDraft(category, state, packageResult);
+            } else {
+                var library = state.saved.packages();
+                var merged = state.packageDraft.rebase(library);
+                if (merged == null) {
+                    discardPackageDraft(category, state, AbilityProgramManager.ResultCode.REVISION_CONFLICT);
+                } else {
+                    state.packageDraft = merged.equals(library) ? null : new ProgramPackageDraft(library, merged, library);
+                    persistPackageDraft(state);
+                }
+            }
+        }
         persist(state);
         if (state.draftKey != null && config.programDrafts.containsKey(state.draftKey)) persistDrafts(state);
         var currentCategory = AbilitySystemClient.category;
@@ -420,6 +520,8 @@ public final class AbilityProgramEditorClient {
             screen.applyServerState(selected, editable == null ? emptyProgram(player.getUUID(), category, selected) : editable,
                     state.saved.revision());
         }
+        updatePackageView(category, state);
+        sendPendingWrites(category, state);
     }
 
     public static void handleExtensionMismatch(Identifier category) {
@@ -467,7 +569,7 @@ public final class AbilityProgramEditorClient {
         var player = Minecraft.getInstance().player;
         if (player == null) return;
         player.sendOverlayMessage(message.copy().withStyle(ChatFormatting.RED));
-        player.sendSystemMessage(message.copy().withStyle(ChatFormatting.RED));
+        player.sendSystemMessage(AcademyTextStyle.apply(message).withStyle(ChatFormatting.RED));
     }
 
     private static void handleResultInternal(
@@ -477,33 +579,60 @@ public final class AbilityProgramEditorClient {
             List<ProgramRunTrace.Step> trace, boolean traceTruncated
     ) {
         if (!isSupportedCategoryId(category)) return;
-        slot = Math.clamp(slot, 0, SLOT_COUNT - 1);
         var player = Minecraft.getInstance().player;
         var state = player == null ? null : STATES.get(storageKey(player.getUUID(), category));
+        if (type == AbilityProgramManager.FeedbackType.PACKAGE_SAVE) {
+            if (state != null && state.writingLibrary) {
+                if (code == AbilityProgramManager.ResultCode.INVALID_CATEGORY) {
+                    state.writingLibrary = false;
+                    discardPackageDraft(category, state, code);
+                    sendPendingWrites(category, state);
+                } else {
+                    state.packageResult = code;
+                }
+            }
+            return;
+        }
+        slot = Math.clamp(slot, 0, SLOT_COUNT - 1);
+        if (state != null && state.writingSlot == slot) {
+            if (type == AbilityProgramManager.FeedbackType.SAVE || code == AbilityProgramManager.ResultCode.REVISION_CONFLICT) {
+                state.slotWriteAcknowledged = true;
+            } else if (type == AbilityProgramManager.FeedbackType.ERROR) {
+                state.writingSlot = -1;
+                sendPendingWrites(category, state);
+            }
+        }
         boolean deferredError = type == AbilityProgramManager.FeedbackType.DEFERRED_ERROR;
         boolean traceFeedback = type == AbilityProgramManager.FeedbackType.TRACE || deferredError;
-        if (state != null && (traceFeedback || !trace.isEmpty())) {
+        boolean runtimeFailure = code == AbilityProgramManager.ResultCode.EXECUTION_FAILED
+                && diagnostic == null && vmDiagnostic != ProgramVmDiagnostic.NONE;
+        boolean runtimeFeedback = traceFeedback || runtimeFailure
+                || type == AbilityProgramManager.FeedbackType.COMPLETED
+                || type == AbilityProgramManager.FeedbackType.DEFERRED;
+        boolean savedRun = state != null && state.hasRunGraph(slot, revision);
+        boolean displayedRun = savedRun && state.displaysSavedRunGraph(slot);
+        if (savedRun && (traceFeedback || !trace.isEmpty())) {
             state.runTraces.put(slot, List.copyOf(trace));
             state.truncatedTraces.put(slot, traceTruncated);
         }
         if (traceFeedback) {
             if (deferredError && code == AbilityProgramManager.ResultCode.EXECUTION_FAILED && player != null) {
-                var program = state == null ? null : state.saved.slot(slot).program();
+                var program = savedRun ? state.saved.slot(slot).program() : null;
                 var catalog = AbilityProgramDefinitions.require(category).editorCatalog();
                 var detail = ProgramDiagnosticText.locateRuntimeFailure(program, catalog, nodeId,
                         diagnosticPort, diagnosticDetail, vmDiagnostic);
                 showFailure(Component.translatable("message.academy.program.execution.failed", slot + 1, detail));
             }
-            if (state != null) {
+            if (savedRun) {
                 if (code == AbilityProgramManager.ResultCode.EXECUTION_FAILED) {
                     state.failures.put(slot, new FailureFeedback(
-                            null, nodeId, vmDiagnostic, diagnosticPort, diagnosticDetail));
+                            null, nodeId, vmDiagnostic, diagnosticPort, diagnosticDetail, true));
                 } else {
                     state.failures.remove(slot);
                 }
             }
             var currentCategory = AbilitySystemClient.category;
-            if (screen != null && Minecraft.getInstance().gui.screen() == screen
+            if (displayedRun && screen != null && Minecraft.getInstance().gui.screen() == screen
                     && currentCategory != null && currentCategory.getKey().equals(category)) {
                 screen.applyRunTrace(slot, trace, traceTruncated);
                 screen.applyProgramResult(slot, revision, null, nodeId,
@@ -518,10 +647,10 @@ public final class AbilityProgramEditorClient {
             state.runTraces.remove(slot);
             state.truncatedTraces.remove(slot);
         }
-        if (state != null) {
+        if (state != null && (!runtimeFeedback || savedRun)) {
             if (type == AbilityProgramManager.FeedbackType.ERROR) {
                 state.failures.put(slot, new FailureFeedback(
-                        diagnostic, nodeId, vmDiagnostic, diagnosticPort, diagnosticDetail));
+                        diagnostic, nodeId, vmDiagnostic, diagnosticPort, diagnosticDetail, runtimeFailure));
             } else {
                 state.failures.remove(slot);
             }
@@ -556,7 +685,7 @@ public final class AbilityProgramEditorClient {
                 case EXECUTION_FAILED -> "message.academy.program.execution.failed";
                 case INVALID_PROGRAM, OK -> "message.academy.program.editor.invalid_program";
             };
-            var program = state == null ? null : state.saved.slot(slot).program();
+            var program = state == null || (runtimeFailure && !savedRun) ? null : state.saved.slot(slot).program();
             var catalog = AbilityProgramDefinitions.require(category).editorCatalog();
             var detail = diagnostic == null
                     ? ProgramDiagnosticText.locateRuntimeFailure(program, catalog, nodeId,
@@ -574,7 +703,8 @@ public final class AbilityProgramEditorClient {
         if (screen != null
                 && Minecraft.getInstance().gui.screen() == screen
                 && currentCategory != null
-                && currentCategory.getKey().equals(category)) {
+                && currentCategory.getKey().equals(category)
+                && (!runtimeFeedback || displayedRun)) {
             screen.applyProgramResult(
                     slot,
                     revision,
@@ -666,18 +796,20 @@ public final class AbilityProgramEditorClient {
         @Override
         public void restoreDiagnostic(ModularProgramScreen screen, int slot) {
             var failure = state.failures.get(slot);
-            if (failure != null) screen.applyProgramResult(slot, revision(), failure.diagnostic(),
-                    failure.nodeId(), failure.vmDiagnostic(), false, failure.port(), failure.detail());
+            if (failure != null && (!failure.runtime() || state.displaysSavedRunGraph(slot))) {
+                screen.applyProgramResult(slot, revision(), failure.diagnostic(),
+                        failure.nodeId(), failure.vmDiagnostic(), false, failure.port(), failure.detail());
+            }
         }
 
         @Override
         public List<ProgramRunTrace.Step> lastRunTrace(int slot) {
-            return state.runTraces.getOrDefault(slot, List.of());
+            return state.displaysSavedRunGraph(slot) ? state.runTraces.getOrDefault(slot, List.of()) : List.of();
         }
 
         @Override
         public boolean lastRunTraceTruncated(int slot) {
-            return state.truncatedTraces.getOrDefault(slot, false);
+            return state.displaysSavedRunGraph(slot) && state.truncatedTraces.getOrDefault(slot, false);
         }
 
         @Override
@@ -730,7 +862,25 @@ public final class AbilityProgramEditorClient {
 
         @Override
         public java.util.Map<String, org.academy.api.common.ability.program.ProgramPackage> packages() {
-            return state.saved.packages();
+            return state.packages();
+        }
+
+        @Override
+        public void updatePackages(Map<String, ProgramPackage> packages) {
+            if (state.packages().equals(packages)) return;
+            try {
+                ProgramBookCodec.encodePackageEdit(null, packages);
+                var previous = state.packageDraft;
+                var base = previous == null ? state.saved.packages() : previous.base();
+                var submitted = previous == null ? base : previous.submitted();
+                state.packageDraft = !state.writingLibrary && state.saved.packages().equals(packages) ? null
+                        : new ProgramPackageDraft(base, packages, submitted);
+                persistPackageDraft(state);
+                sendPendingWrites(category.getKey(), state);
+            } catch (IllegalArgumentException invalid) {
+                AbilityProgramEditorClient.notify("message.academy.program.editor.too_large", ChatFormatting.RED);
+                updatePackageView(category.getKey(), state);
+            }
         }
 
         @Override
@@ -739,7 +889,7 @@ public final class AbilityProgramEditorClient {
                 @Nullable AbilityProgram program,
                 long expectedRevision
         ) {
-            saveProgram(slot, program, expectedRevision, state.saved.packages());
+            saveProgram(slot, program, expectedRevision, state.packages());
         }
 
         @Override
@@ -775,15 +925,15 @@ public final class AbilityProgramEditorClient {
             }
             final byte[] encoded;
             try {
-                encoded = state.saved.packages().equals(packages) ? ProgramBookCodec.encodeProgram(program)
-                        : ProgramBookCodec.encodePackageEdit(program, packages);
+                encoded = ProgramBookCodec.encodeProgram(program);
             } catch (IllegalArgumentException exception) {
                 AbilityProgramEditorClient.notify(
                         "message.academy.program.editor.too_large", ChatFormatting.RED);
                 return;
             }
-            ProgramNetworkMetrics.sendToServer(new AbilityProgramManager.SavePacket(
-                    category.getKey(), slot, expectedRevision, encoded));
+            updatePackages(packages);
+            state.slotSaves.put(slot, encoded);
+            sendPendingWrites(category.getKey(), state);
         }
 
         @Override
@@ -833,7 +983,7 @@ public final class AbilityProgramEditorClient {
 
     private record FailureFeedback(
             @Nullable ProgramDiagnosticCode diagnostic, int nodeId,
-            ProgramVmDiagnostic vmDiagnostic, String port, String detail
+            ProgramVmDiagnostic vmDiagnostic, String port, String detail, boolean runtime
     ) {
     }
 
@@ -857,18 +1007,28 @@ public final class AbilityProgramEditorClient {
         private final String storageKey;
         private final @Nullable String draftKey;
         private final AbilityProgram[] drafts = new AbilityProgram[SLOT_COUNT];
+        private final long[] graphSinceRevision = new long[SLOT_COUNT];
+        private final boolean[] draftMatchesRunGraph = new boolean[SLOT_COUNT];
         private ProgramBook saved;
         private boolean serverSynchronized;
         private boolean importPending;
         private boolean extensionCompatible = true;
+        private @Nullable ProgramPackageDraft packageDraft;
+        private AbilityProgramManager.@Nullable ResultCode packageResult;
+        private boolean writingLibrary;
+        private final LinkedHashMap<Integer, byte[]> slotSaves = new LinkedHashMap<>();
+        private int writingSlot = -1;
+        private boolean slotWriteAcknowledged;
 
         State(String storageKey, @Nullable String draftKey, Identifier category, ProgramBook saved, List<String> encoded) {
             this.storageKey = storageKey;
             this.draftKey = draftKey;
             this.saved = saved;
+            java.util.Arrays.fill(graphSinceRevision, saved.revision());
             for (var slot = 0; slot < Math.min(SLOT_COUNT, encoded.size()); slot++) {
                 var value = encoded.get(slot);
                 if (value != null) drafts[slot] = decodeDraft(category, value);
+                updateRunGraphMatch(slot, saved.slot(slot).program());
             }
         }
 
@@ -876,11 +1036,51 @@ public final class AbilityProgramEditorClient {
             return saved == null ? draft.graph().nodes().isEmpty() : saved.equals(draft);
         }
 
+        private static boolean sameRunGraph(@Nullable AbilityProgram left, @Nullable AbilityProgram right) {
+            return left != null && right != null && left.id().equals(right.id())
+                    && left.schemaVersion() == right.schemaVersion() && left.graph().equals(right.graph());
+        }
+
+        boolean hasRunGraph(int slot, long revision) {
+            // Feedback carries the book revision at cast time, not the revision on arrival.
+            return saved.slot(slot).program() != null
+                    && revision >= graphSinceRevision[slot] && revision <= saved.revision();
+        }
+
+        boolean displaysSavedRunGraph(int slot) {
+            return saved.slot(slot).program() != null && (drafts[slot] == null || draftMatchesRunGraph[slot]);
+        }
+
+        private void updateRunGraphMatch(int slot, @Nullable AbilityProgram recorded) {
+            var draft = drafts[slot];
+            draftMatchesRunGraph[slot] = sameRunGraph(recorded, draft);
+            if (draftMatchesRunGraph[slot] || recorded == null || draft == null || !recorded.id().equals(draft.id())) return;
+            var definition = AbilityProgramDefinitions.find(recorded.category());
+            if (definition == null) return;
+            // The editor adds defaults and migrates both documents before showing them.
+            // This is not a semantic edit and must not hide feedback on a reopened saved graph.
+            var shownSaved = new ProgramEditorDocument(recorded, definition, Set.of()).program();
+            var shownDraft = new ProgramEditorDocument(draft, definition, Set.of()).program();
+            draftMatchesRunGraph[slot] = sameRunGraph(shownSaved, shownDraft);
+        }
+
         void install(ProgramBook saved) {
-            this.saved = saved;
+            boolean libraryChanged = !this.saved.packages().equals(saved.packages());
             for (var slot = 0; slot < SLOT_COUNT; slot++) {
+                if (libraryChanged || !sameRunGraph(this.saved.slot(slot).program(), saved.slot(slot).program())) {
+                    graphSinceRevision[slot] = saved.revision();
+                    failures.remove(slot);
+                    runTraces.remove(slot);
+                    truncatedTraces.remove(slot);
+                }
                 if (drafts[slot] != null && matchesSaved(drafts[slot], saved.slot(slot).program())) drafts[slot] = null;
+                updateRunGraphMatch(slot, saved.slot(slot).program());
             }
+            this.saved = saved;
+        }
+
+        Map<String, ProgramPackage> packages() {
+            return packageDraft == null ? saved.packages() : packageDraft.target();
         }
 
         @Nullable AbilityProgram editable(int slot) {
@@ -888,7 +1088,11 @@ public final class AbilityProgramEditorClient {
         }
 
         void edit(int slot, AbilityProgram program) {
-            drafts[slot] = matchesSaved(program, saved.slot(slot).program()) ? null : program;
+            var recorded = saved.slot(slot).program();
+            var next = matchesSaved(program, recorded) ? null : program;
+            if (Objects.equals(drafts[slot], next)) return;
+            drafts[slot] = next;
+            updateRunGraphMatch(slot, recorded);
         }
 
         List<String> encodeDrafts(List<String> previous, java.util.function.IntConsumer onFailure) {
@@ -915,6 +1119,7 @@ public final class AbilityProgramEditorClient {
     public static final class Config extends KeyBindingConfig {
         private Map<String, String> programBooks = new LinkedHashMap<>();
         private Map<String, List<String>> programDrafts = new LinkedHashMap<>();
+        private Map<String, List<String>> packageDrafts = new LinkedHashMap<>();
 
         public Map<String, String> programBooks() {
             return Map.copyOf(programBooks);

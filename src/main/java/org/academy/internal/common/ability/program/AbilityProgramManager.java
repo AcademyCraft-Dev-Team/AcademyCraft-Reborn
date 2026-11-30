@@ -4,6 +4,7 @@ import org.academy.internal.common.ability.program.compile.CompiledProgram;
 import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
 import org.academy.internal.common.ability.program.compile.ProgramCompileResult;
 import org.academy.internal.common.ability.program.migrate.ProgramGraphMigrations;
+import org.academy.internal.common.ability.program.migrate.ProgramStoredGraphRecovery;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
 import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeCatalog;
@@ -429,6 +430,15 @@ public final class AbilityProgramManager {
     private static ProgramBook book(Player playerData, Identifier category, UUID ownerId) {
         var current = decodeStoredBook(
                 category, playerData.getAbilityProgramBook(category.toString()));
+        var definition = AbilityProgramDefinitions.find(category);
+        if (definition != null) {
+            var recovered = ProgramStoredGraphRecovery.book(current, definition.nodeLookup());
+            if (recovered != current) {
+                current = new ProgramBook(recovered.schemaVersion(), recovered.revision() + 1,
+                        recovered.selectedSlot(), recovered.slots(), recovered.packages());
+                store(playerData, category, current);
+            }
+        }
         if (!category.equals(PrecisionProgramNodeCatalog.MENTALOUT)) {
             return current;
         }
@@ -460,7 +470,8 @@ public final class AbilityProgramManager {
     }
 
     private static boolean empty(ProgramBook book) {
-        return book.revision() == 0L && book.slots().stream().allMatch(ProgramBook.Slot::empty);
+        return book.revision() == 0L && book.packages().isEmpty()
+                && book.slots().stream().allMatch(ProgramBook.Slot::empty);
     }
 
     private static void store(Player playerData, Identifier category, ProgramBook book) {
@@ -820,10 +831,12 @@ public final class AbilityProgramManager {
 
     public static ProgramVmResult settlementFailure(ProgramActionTransaction.Result transaction) {
         String detail = "commit_failed";
+        String port = null;
         var seen = Collections.newSetFromMap(new IdentityHashMap<Throwable, Boolean>());
         for (var cause = transaction.cause(); cause != null && seen.add(cause); cause = cause.getCause()) {
             if (cause instanceof ProgramActionFailure failure) {
                 detail = failure.detail().isBlank() ? null : failure.detail();
+                port = failure.port();
                 break;
             }
             if (cause instanceof ProgramActionRejection) {
@@ -832,7 +845,7 @@ public final class AbilityProgramManager {
             }
         }
         return new ProgramVmResult(ProgramVmResult.Status.FAILED, transaction.nodeId(),
-                actionDiagnostic(transaction.cause()), null, detail);
+                actionDiagnostic(transaction.cause()), port, detail);
     }
 
     static ProgramVmDiagnostic actionDiagnostic(@Nullable Throwable cause) {
@@ -1038,7 +1051,8 @@ public final class AbilityProgramManager {
         LOOP_DISABLED,
         DEFERRED,
         TRACE,
-        DEFERRED_ERROR
+        DEFERRED_ERROR,
+        PACKAGE_SAVE
     }
 
     public enum ResultCode {
@@ -1123,8 +1137,9 @@ public final class AbilityProgramManager {
             }
             var capabilities = learnedCapabilities(playerData);
             var definition = AbilityProgramDefinitions.require(category);
-            var migrated = ProgramGraphMigrations.migrateBook(
-                    decoded.book(), category, definition.nodeLookup());
+            var lookup = definition.nodeLookup();
+            var migrated = ProgramStoredGraphRecovery.book(
+                    ProgramGraphMigrations.migrateBook(decoded.book(), category, lookup), lookup);
             if (!ProgramPackageValidation.valid(migrated.packages(), definition, capabilities)) {
                 result(player, packet.category, migrated.selectedSlot(), FeedbackType.ERROR, current.revision(),
                         ResultCode.INVALID_PROGRAM, ProgramDiagnosticCode.INVALID_CONFIGURATION, -1, ProgramVmDiagnostic.NONE);
@@ -1168,16 +1183,21 @@ public final class AbilityProgramManager {
         @SubscribePacket
         public static void save(SavePacket packet) {
             var player = packet.getPacketListener().getPlayer();
-            if (!unlocked(player)) return;
+            var libraryOnly = packet.slot == SavePacket.PACKAGE_LIBRARY;
+            if (!unlocked(player) && !libraryOnly) return;
             var category = parseCategory(packet.category);
-            if (!isSupportedCategory(category) || !ownsCategory(player, category)) {
-                result(player, packet.category, packet.slot, FeedbackType.ERROR, 0L,
+            if (!isSupportedCategory(category) || !ownsCategory(player, category) || !unlocked(player)) {
+                result(player, packet.category, packet.slot, libraryOnly ? FeedbackType.PACKAGE_SAVE : FeedbackType.ERROR, 0L,
                         ResultCode.INVALID_CATEGORY, null, -1, ProgramVmDiagnostic.NONE);
                 return;
             }
             var playerData = AbilitySystemServer.getSystem(player)
                     .getPlayerData(player.getUUID());
             var current = book(playerData, category, player.getUUID());
+            if (libraryOnly) {
+                saveLibrary(player, playerData, category, current, packet);
+                return;
+            }
             if (packet.slot < 0 || packet.slot >= SLOT_COUNT
                     || packet.expectedRevision != current.revision()) {
                 result(player, packet.category, packet.slot, FeedbackType.ERROR,
@@ -1253,6 +1273,30 @@ public final class AbilityProgramManager {
             result(player, packet.category, packet.slot, FeedbackType.SAVE,
                     changed.revision(), ResultCode.OK, null, -1, ProgramVmDiagnostic.NONE);
             sync(player, category, changed);
+        }
+
+        private static void saveLibrary(ServerPlayer player, Player playerData, Identifier category,
+                                        ProgramBook current, SavePacket packet) {
+            var resultCode = ResultCode.REVISION_CONFLICT;
+            var stored = current;
+            if (packet.expectedRevision == current.revision()) {
+                var decoded = ProgramBookCodec.decodePackageLibrary(packet.program);
+                resultCode = ResultCode.INVALID_PROGRAM;
+                if (decoded.valid() && ProgramPackageValidation.valid(decoded.book().packages(),
+                        AbilityProgramDefinitions.require(category), learnedCapabilities(playerData))) {
+                    var changed = current.withPackages(decoded.book().packages());
+                    try {
+                        if (changed != current) store(playerData, category, changed);
+                        stored = changed;
+                        resultCode = ResultCode.OK;
+                    } catch (IllegalArgumentException oversized) {
+                        resultCode = ResultCode.TOO_LARGE;
+                    }
+                }
+            }
+            result(player, packet.category, SavePacket.PACKAGE_LIBRARY, FeedbackType.PACKAGE_SAVE,
+                    stored.revision(), resultCode, null, -1, ProgramVmDiagnostic.NONE);
+            sync(player, category, stored);
         }
 
         private static void cancelReplacedPrograms(ServerPlayer player, Identifier category, int editedSlot,
@@ -1600,6 +1644,7 @@ public final class AbilityProgramManager {
 
     @PacketTarget(ThreadType.SERVER)
     public static final class SavePacket extends Packet<ServerGamePacketListenerImpl, SavePacket> {
+        public static final int PACKAGE_LIBRARY = -1;
         public static final StreamCodec<ByteBuf, SavePacket> CODEC = ProgramNetworkMetrics.instrument(
                 ProgramNetworkMetrics.Kind.SAVE, StreamCodec.of(
                 (buf, packet) -> {

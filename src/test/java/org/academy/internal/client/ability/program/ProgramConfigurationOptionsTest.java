@@ -1,6 +1,7 @@
 package org.academy.internal.client.ability.program;
 
 import com.google.gson.JsonPrimitive;
+import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeCatalog;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeCatalog;
@@ -21,9 +22,30 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProgramConfigurationOptionsTest {
+    @Test
+    void factorEntityFilterOffersCategoriesAndAcceptsAConnectedCategoryString() {
+        var catalog = AbilityProgramDefinitions.mentalout().editorCatalog();
+        var id = CommonProgramNodeIds.FACTOR_ENTITY_TYPE;
+        var entry = catalog.entry(id);
+        var configuration = entry.defaultConfiguration().getAsJsonObject();
+        var options = ProgramConfigurationOptions.options(entry, "type", configuration.get("type"));
+        assertEquals(List.of("any", "living", "player", "mob", "hostile", "animal", "friendly", "projectile", "item"),
+                values(options));
+        assertEquals("mob", ProgramConfigurationOptions.step(options, configuration.get("type"), 1).value().getAsString());
+        assertEquals(ProgramValueTypes.FACTOR_COLLECTION, entry.defaultSchema().input("collection").orElseThrow().type());
+        assertEquals(ProgramValueTypes.TEXT, entry.defaultSchema().input("type").orElseThrow().type());
+        assertEquals("screen.academy.program.port.entity_kind", entry.portTranslationKey("type"));
+        assertEquals("screen.academy.program.port.collection", entry.portTranslationKey("value"));
+        configuration.addProperty("type", "minecraft:zombie");
+        assertNull(catalog.schema(id, configuration));
+        configuration.addProperty("type", "minecraft:player");
+        assertEquals("player", catalog.normalizeConfiguration(id, configuration).getAsJsonObject().get("type").getAsString());
+    }
+
     @Test
     void transferInspectorExposesDirectionAndBoundedBlockGeometry() {
         var catalog = AbilityProgramDefinitions.require(MeltdownerProgramNodeCatalog.MELTDOWNER).editorCatalog();
@@ -181,7 +203,7 @@ class ProgramConfigurationOptionsTest {
 
         var accelerator = AbilityProgramDefinitions.require(
                 AcceleratorProgramNodeCatalog.ACCELERATOR).editorCatalog();
-        var action = accelerator.entry(AcceleratorProgramNodeIds.APPLY_VECTOR);
+        var action = accelerator.entry(AcceleratorProgramNodeIds.DISPLACE_TARGET);
         assertEquals(List.of("0", "1", "2"), values(ProgramConfigurationOptions.options(
                 action, "strength", new JsonPrimitive(1))));
         var shockwave = accelerator.entry(AcceleratorProgramNodeIds.KINETIC_SHOCKWAVE);

@@ -51,4 +51,9 @@ public interface TeleportProgramRuntime extends ProgramTargetResolver {
             TeleportProgramNodeCatalog.BlockItemTeleportMode mode, boolean damage) {
         return teleportBlockOrItem(position, hotbarSlot, mode);
     }
+
+    default ProgramActionTransaction.ProgramAction teleportBlockOrItem(ProgramBlockPosition position, int hotbarSlot,
+            TeleportProgramNodeCatalog.BlockItemTeleportMode mode, boolean damage, float power) {
+        return teleportBlockOrItem(position, hotbarSlot, mode, damage);
+    }
 }

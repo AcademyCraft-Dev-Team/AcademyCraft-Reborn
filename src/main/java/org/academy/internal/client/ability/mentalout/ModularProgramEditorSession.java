@@ -43,6 +43,8 @@ public interface ModularProgramEditorSession {
 
     default Map<String, ProgramPackage> packages() { return Map.of(); }
 
+    default void updatePackages(Map<String, ProgramPackage> packages) {}
+
     default void saveProgram(int slot, @Nullable AbilityProgram program, long expectedRevision,
                              Map<String, ProgramPackage> packages) {
         saveProgram(slot, program, expectedRevision);

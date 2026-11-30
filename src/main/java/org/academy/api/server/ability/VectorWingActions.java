@@ -33,6 +33,11 @@ public final class VectorWingActions {
 
     public static AbilityExecutionHandle slash(AbilityActorContext actor, Predicate<LivingEntity> permitted,
                                                 Consumer<BladeSegment> segments) {
+        return slash(actor, permitted, segments, 1.0f);
+    }
+
+    public static AbilityExecutionHandle slash(AbilityActorContext actor, Predicate<LivingEntity> permitted,
+                                                Consumer<BladeSegment> segments, float damageScale) {
         requireThread(actor);
         Objects.requireNonNull(permitted);
         Objects.requireNonNull(segments);
@@ -71,7 +76,8 @@ public final class VectorWingActions {
                     boolean intersects = tips.stream().anyMatch(tip -> WingBladeGeometry.intersectsBlade(
                             target.getBoundingBox(), origin, tip, WingBladeGeometry.BLADE_RADIUS));
                     if (intersects && StructureQueries.clearSightline(level, origin, target.getBoundingBox().getCenter())) {
-                        damage(actor, target, hit, (float) ((attack + 40) * actor.damageMultiplier() / 4), 0.0125f, null);
+                        damage(actor, target, hit, (float) ((attack + 40) * actor.damageMultiplier() * damageScale / 4),
+                                0.0125f * damageScale, null);
                     }
                 }
                 segments.accept(new BladeSegment(blade, origin, lastClip.position(), lastClip.hit()));
@@ -84,6 +90,11 @@ public final class VectorWingActions {
 
     public static AbilityExecutionHandle dash(AbilityActorContext actor, Predicate<LivingEntity> permitted,
                                                Consumer<BladeSegment> segments) {
+        return dash(actor, permitted, segments, 1.0f);
+    }
+
+    public static AbilityExecutionHandle dash(AbilityActorContext actor, Predicate<LivingEntity> permitted,
+                                               Consumer<BladeSegment> segments, float damageScale) {
         requireThread(actor);
         Objects.requireNonNull(permitted);
         Objects.requireNonNull(segments);
@@ -123,7 +134,7 @@ public final class VectorWingActions {
                 boolean blocked = end.distanceToSqr(desired) > 1.0E-4;
                 strike(actor, start.add(0, subject.getBbHeight() * 0.5, 0),
                         end.add(0, subject.getBbHeight() * 0.5, 0), hit, permitted,
-                        (float) (24 * actor.damageMultiplier()), 0.02f, direction);
+                        (float) (24 * actor.damageMultiplier() * damageScale), 0.02f * damageScale, direction);
                 segments.accept(new BladeSegment(0, start, end, blocked));
                 age++;
                 if (blocked || age >= WingBladeGeometry.DASH_TICKS) { stop(); return false; }

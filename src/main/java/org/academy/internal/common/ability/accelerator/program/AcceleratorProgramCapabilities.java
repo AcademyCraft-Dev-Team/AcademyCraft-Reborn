@@ -19,8 +19,6 @@ public final class AcceleratorProgramCapabilities {
     public static final Identifier SEPARATE_ENTITY =
             AcademyCraft.academy(SkillNames.CROSSING_THE_ABYSS);
     public static final Identifier WHITE_WING = AcademyCraft.academy(SkillNames.WHITE_WING);
-    public static final Identifier DISPLACE_ENTITY = APPLY_VECTOR;
-    public static final Identifier DISPLACE_BLOCK = KINETIC_IMPACT;
     public static final Identifier STRUCTURE =
             AcademyCraft.academy(SkillNames.KINETIC_THROW);
 

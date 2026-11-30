@@ -40,6 +40,15 @@ public final class ProgramBookCodec {
         return payload != null && payload.length > 0 && payload[0] == PACKAGE_VERSION;
     }
 
+    public static DecodeResult decodePackageLibrary(byte[] encoded) {
+        if (!isPackageEdit(encoded)) return malformed();
+        var decoded = decode(encoded);
+        if (!decoded.valid()) return decoded;
+        var book = decoded.book();
+        return book.schemaVersion() == ProgramBook.CURRENT_SCHEMA_VERSION && book.slots().size() == 1
+                && book.slot(0).empty() ? decoded : malformed();
+    }
+
     private static byte[] encode(ProgramBook book, boolean forcePackageVersion) {
         if (book == null) throw new IllegalArgumentException("Program book cannot be null");
         var packageVersion = forcePackageVersion || !book.packages().isEmpty();

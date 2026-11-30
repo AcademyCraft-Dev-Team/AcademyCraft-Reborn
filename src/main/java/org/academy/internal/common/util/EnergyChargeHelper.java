@@ -195,6 +195,15 @@ public final class EnergyChargeHelper {
         return false;
     }
 
+    /** Checks the same entity and equipment destinations as chargeEntity, without transferring energy. */
+    public static boolean hasEntityEnergyStorage(LivingEntity entity) {
+        if (entity.getCapability(Capabilities.Energy.ENTITY, null) != null) return true;
+        for (var slot : EquippedItemSlots.of(entity)) {
+            if (hasEnergyStorage(slot.get())) return true;
+        }
+        return false;
+    }
+
     public static boolean chargeEntity(LivingEntity entity) {
         var charged = charge(entity.getCapability(Capabilities.Energy.ENTITY, null)) > 0;
         return chargeEquipment(entity) || charged;

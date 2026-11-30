@@ -72,9 +72,56 @@ public enum ProgramVmDiagnostic {
     DARKMATTER_LIQUID_OCCUPIED,
     DARKMATTER_LIQUID_EVAPORATES,
     DARKMATTER_LIQUID_INSUFFICIENT_MP,
-    CHAT_TEXT_INVALID;
+    CHAT_TEXT_INVALID,
+    INTEGER_DIVISION_OVERFLOW,
+    NO_MAGNETIC_PARTICIPATION,
+    SUPPORT_UNRESOLVED,
+    WAIT_DURATION_RANGE,
+    COLLECTION_INDEX_RANGE,
+    CHAT_HISTORY_RANGE,
+    VARIABLE_NOT_INITIALIZED,
+    NUMERIC_OPERATOR_UNKNOWN,
+    ROOT_DEGREE_ZERO,
+    RANDOM_BOUNDS_REVERSED,
+    INVALID_BLOCK_TAG,
+    TEXT_CUT_UNPAIRED,
+    TEXT_CUT_ORDER,
+    TEXT_CUT_OVERLAP,
+    MOTION_VELOCITY_CHOICE,
+    MOTION_AXIS_REQUIRED,
+    MOTION_AXIS_MISMATCH,
+    VOLUME_CROSS_DIMENSION,
+    VOLUME_TOO_LARGE,
+    DISTANCE_SORT_TARGET_UNAVAILABLE,
+    DISTANCE_SORT_CROSS_DIMENSION,
+    RAY_DIRECTION_ZERO,
+    INTEGER_RESULT_OVERFLOW,
+    INTEGER_POWER_NEGATIVE_EXPONENT,
+    INTEGER_POWER_LIMIT,
+    CONVERSION_INTEGER_OVERFLOW,
+    CONVERSION_FLOAT_OVERFLOW,
+    CONTROL_DESTINATION_ENTITY_UNAVAILABLE,
+    CONTROL_DESTINATION_CROSS_DIMENSION,
+    CONTROL_DESTINATION_OUT_OF_RANGE,
+    CONTROL_DESTINATION_INPUT_INVALID,
+    LAMINAR_PLANE_PARALLEL,
+    RECHARGE_ENTITY_NO_STORAGE,
+    DARKMATTER_BEETLE_CP,
+    DARKMATTER_BEETLE_LIMIT,
+    DARKMATTER_BEETLE_MATTER,
+    DARKMATTER_BEETLE_POSITION,
+    BEAM_AIM_POINTS_COINCIDE,
+    BLOCK_DISPLACEMENT_DESTINATION_ENTITY,
+    BLOCK_DISPLACEMENT_DESTINATION_OCCUPIED,
+    BLOCK_DISPLACEMENT_DESTINATION_UNSUPPORTED,
+    BLOCK_DISPLACEMENT_SOURCE_AIR,
+    BLOCK_DISPLACEMENT_SOURCE_IMMOVABLE,
+    DISPLACEMENT_DIRECTION_ZERO,
+    TELEPORT_HOTBAR_SELECTED_EMPTY,
+    TELEPORT_HOTBAR_SLOT_EMPTY,
+    TELEPORT_HOTBAR_SLOT_OUT_OF_RANGE;
 
-    /** Capture services prefix stable reason tokens with their transaction status. */
+    /** Structure operations may prefix stable reason tokens with a status or group member ID. */
     public static ProgramVmDiagnostic structureFailure(ProgramStructureOperationResult result) {
         for (var token : result.detail().split(":")) {
             var diagnostic = switch (token.trim().toLowerCase(Locale.ROOT)) {
@@ -84,6 +131,8 @@ public enum ProgramVmDiagnostic {
                 case "target_finalize_failed", "target_physics_finalize_failed" -> TARGET_PHYSICS_FINALIZE_FAILED;
                 case "no_free_native_slot" -> NO_FREE_NATIVE_SLOT;
                 case "not_in_plain_block_whitelist" -> NOT_IN_PLAIN_BLOCK_WHITELIST;
+                case "no_magnetic_participation" -> NO_MAGNETIC_PARTICIPATION;
+                case "support_unresolved" -> SUPPORT_UNRESOLVED;
                 default -> null;
             };
             if (diagnostic != null) return diagnostic;

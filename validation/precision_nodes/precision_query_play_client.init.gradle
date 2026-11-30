@@ -10,14 +10,22 @@ allprojects {
         if (!new File(directory, 'saves/test/level.dat').isFile()) {
             throw new GradleException('Prepare a disposable saves/test copied world before the query/play client')
         }
-        if (directory.listFiles()?.any { it.name.startsWith('precision-query-play-') && it.name.endsWith('-result.json') }) {
+        def reload = providers.gradleProperty('academyPrecisionPackageReload').map { it.toBoolean() }.getOrElse(false)
+        def results = directory.listFiles()?.findAll {
+            it.name.startsWith('precision-query-play-') && it.name.endsWith('-result.json')
+        } ?: []
+        if ((!reload && !results.isEmpty()) || (reload && (results.isEmpty()
+                || results.any { it.name.endsWith('-reload-result.json') }))) {
             throw new GradleException('Query/play smoke requires a fresh result directory')
         }
         neoForge.runs.named('clientDev') {
             gameDirectory.set(directory)
             systemProperty 'academy.precisionQueryPlaySmoke', 'true'
+            systemProperty 'academy.precisionDiagnosticClientSmoke',
+                    providers.gradleProperty('academyPrecisionDiagnosticClientSmoke').getOrElse('false')
             systemProperty 'academy.precisionWorkModesSmoke',
                     providers.gradleProperty('academyPrecisionWorkModesSmoke').getOrElse('false')
+            systemProperty 'academy.precisionPackageReloadSmoke', reload.toString()
             systemProperty 'academy.precisionAutomaticNetworkSmoke', 'false'
             systemProperty 'academy.precisionPerformanceSmoke', 'false'
             systemProperty 'academy.precisionLearningPathSmoke', 'false'

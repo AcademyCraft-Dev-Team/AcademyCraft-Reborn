@@ -33,6 +33,11 @@ public interface MeltdownerProgramRuntime extends ProgramTargetResolver {
 
     ProgramActionTransaction.ProgramAction dimensionCut(ProgramDirection direction, @Nullable ProgramDirection planeNormal);
 
+    default ProgramActionTransaction.ProgramAction dimensionCut(ProgramDirection direction,
+            @Nullable ProgramDirection planeNormal, float power) {
+        return dimensionCut(direction, planeNormal);
+    }
+
     ProgramActionTransaction.ProgramAction fireElectronBeam(
             @Nullable ProgramWorldPosition origin,
             @Nullable ProgramDirection direction,

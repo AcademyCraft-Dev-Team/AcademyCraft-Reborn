@@ -50,13 +50,20 @@ public final class ProgramDiagnosticText {
         var reason = Component.translatable(key);
         if (detail != null && !detail.isBlank()) {
             switch (diagnostic) {
-                case CONFIGURATION_INPUT_RANGE -> {
+                case CONFIGURATION_INPUT_RANGE, CHAT_HISTORY_RANGE, COLLECTION_INDEX_RANGE -> {
                     var values = detail.split(":", -1);
                     if (values.length == 3) {
-                        reason = Component.translatable(key + "_values", values[0], values[1], values[2]);
+                        reason = diagnostic == ProgramVmDiagnostic.COLLECTION_INDEX_RANGE && values[2].equals("0")
+                                ? Component.translatable(key + "_empty")
+                                : Component.translatable(key + "_values", values[0], values[1], values[2]);
                     }
                 }
+                case CONTROL_DESTINATION_OUT_OF_RANGE ->
+                        reason = Component.translatable(key + "_limit", detail);
                 case FACTOR_TYPE_MISMATCH -> reason = Component.translatable(key + "_expected", factorType(detail));
+                case NO_MAGNETIC_PARTICIPATION, SUPPORT_UNRESOLVED -> {
+                    // The localized reason already explains these backend tokens.
+                }
                 default -> reason.append(Component.translatable("screen.academy.program.diagnostic.detail", detail));
             }
         }

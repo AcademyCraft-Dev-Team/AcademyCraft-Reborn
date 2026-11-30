@@ -1,6 +1,7 @@
 package org.academy.internal.common.ability.program.registry;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
@@ -529,10 +530,14 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
                 ProgramValueTypes.DIRECTION,
                 ProgramValueTypes.FLOAT
         )));
-        put(result, CommonProgramNodeIds.VECTOR_CONSTRUCT, unitType(constructSchema(
-                ProgramValueTypes.FLOAT,
-                ProgramValueTypes.VECTOR
-        )));
+        put(result, CommonProgramNodeIds.VECTOR_CONSTRUCT, type(
+                VectorConfiguration.CODEC,
+                _ -> new ProgramNodeSchema(
+                        List.of(ProgramPortDefinition.optionalInput("vector", ProgramValueTypes.VECTOR)),
+                        List.of(ProgramPortDefinition.output("vector", ProgramValueTypes.VECTOR))),
+                ProgramNodeRole.VALUE,
+                ProgramNodePurity.PURE
+        ));
         put(result, CommonProgramNodeIds.VECTOR_COMPONENTS, unitType(componentSchema(
                 ProgramValueTypes.VECTOR,
                 ProgramValueTypes.FLOAT
@@ -1971,6 +1976,17 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
                 .codec();
     }
 
+    public record VectorConfiguration(double x, double y, double z) {
+        private static final Codec<Double> COMPONENT = Codec.DOUBLE.validate(value -> Double.isFinite(value)
+                ? DataResult.success(value) : DataResult.error(() -> "Vector components must be finite"));
+        public static final Codec<VectorConfiguration> CODEC = RecordCodecBuilder.create(instance ->
+                instance.group(
+                        COMPONENT.optionalFieldOf("x", 0.0).forGetter(VectorConfiguration::x),
+                        COMPONENT.optionalFieldOf("y", 0.0).forGetter(VectorConfiguration::y),
+                        COMPONENT.optionalFieldOf("z", 0.0).forGetter(VectorConfiguration::z)
+                ).apply(instance, VectorConfiguration::new));
+    }
+
     public record DirectionConfiguration(double x, double y, double z) {
         public static final Codec<DirectionConfiguration> CODEC = RecordCodecBuilder.create(instance ->
                 instance.group(
@@ -2183,7 +2199,7 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
         PROJECTILE("projectile"),
         ITEM("item");
 
-        private static final Codec<EntityKind> CODEC = Codec.STRING.xmap(
+        public static final Codec<EntityKind> CODEC = Codec.STRING.xmap(
                 EntityKind::byName,
                 EntityKind::wireName
         );
@@ -2197,7 +2213,8 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
             return wireName;
         }
 
-        private static EntityKind byName(String name) {
+        public static EntityKind byName(String name) {
+            if ("minecraft:player".equals(name)) return PLAYER;
             for (var type : values()) if (type.wireName.equals(name)) return type;
             throw new IllegalArgumentException("Unknown entity type " + name);
         }

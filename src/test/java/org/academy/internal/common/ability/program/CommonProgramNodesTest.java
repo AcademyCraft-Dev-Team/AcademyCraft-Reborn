@@ -266,6 +266,75 @@ class CommonProgramNodesTest {
     }
 
     @Test
+    void integerPowerDistinguishesExponentRangeResultOverflowAndComputationLimit() {
+        assertNumericFailure(arithmeticGraph("integer", "power", "2", "-1", ProgramValueTypes.INTEGER.id()),
+                4, ProgramVmDiagnostic.INTEGER_POWER_NEGATIVE_EXPONENT, "right");
+        assertNumericFailure(arithmeticGraph("integer", "power", "2", "31", ProgramValueTypes.INTEGER.id()),
+                4, ProgramVmDiagnostic.INTEGER_RESULT_OVERFLOW, "result");
+        assertNumericFailure(arithmeticGraph("big_integer", "power", "2", "8193", ProgramValueTypes.BIG_INTEGER.id()),
+                4, ProgramVmDiagnostic.INTEGER_POWER_LIMIT, "result");
+        assertEquals(1_073_741_824, run(arithmeticGraph("integer", "power",
+                "2", "30", ProgramValueTypes.INTEGER.id()), null).variables().get("result").value());
+        assertEquals(BigInteger.ONE.negate(), run(arithmeticGraph("big_integer", "power",
+                "-1", "8193", ProgramValueTypes.BIG_INTEGER.id()), null).variables().get("result").value());
+    }
+
+    @Test
+    void checkedIntegerOperationsReportOutputOverflow() {
+        for (var inputs : List.of(List.of("add", "2147483647", "1"),
+                List.of("subtract", "-2147483648", "1"),
+                List.of("multiply", "46341", "46341"),
+                List.of("absolute", "-2147483648", "0"))) {
+            assertNumericFailure(arithmeticGraph("integer", inputs.get(0), inputs.get(1), inputs.get(2),
+                    ProgramValueTypes.INTEGER.id()), 4, ProgramVmDiagnostic.INTEGER_RESULT_OVERFLOW, "result");
+        }
+    }
+
+    private static ProgramGraph arithmeticGraph(String kind, String operator, String left, String right, Identifier output) {
+        var nodes = new java.util.ArrayList<>(List.of(node(1, PrecisionProgramNodeIds.ON_CAST), scalarNode(2, kind, left),
+                numericArithmeticNode(4, kind, operator), variableNode(5, CommonProgramNodeIds.VARIABLE_SET, "result", output)));
+        var edges = new java.util.ArrayList<>(List.of(edge(1, "flow", 5, "flow"), edge(4, "result", 5, "value")));
+        if (operator.equals("absolute")) {
+            edges.add(edge(2, "value", 4, "value"));
+        } else {
+            nodes.add(scalarNode(3, kind, right));
+            edges.addAll(List.of(edge(2, "value", 4, "left"), edge(3, "value", 4, "right")));
+        }
+        return new ProgramGraph(nodes, edges);
+    }
+
+    @Test
+    void numericConversionDistinguishesIntegerNarrowingFromFloatOverflow() {
+        assertEquals(Integer.MIN_VALUE,
+                run(conversionGraph("float", "integer", "-2147483648.75", ProgramValueTypes.INTEGER.id()), null)
+                        .variables().get("result").value());
+        assertNumericFailure(conversionGraph("float", "integer", "-2147483649.0", ProgramValueTypes.INTEGER.id()),
+                3, ProgramVmDiagnostic.CONVERSION_INTEGER_OVERFLOW, "value");
+        var huge = BigInteger.ONE.shiftLeft(1024).toString();
+        assertNumericFailure(conversionGraph("big_integer", "float", huge, ProgramValueTypes.FLOAT.id()),
+                3, ProgramVmDiagnostic.CONVERSION_FLOAT_OVERFLOW, "value");
+        assertEquals(Math.scalb(1.0, 1023), run(conversionGraph("big_integer", "float",
+                BigInteger.ONE.shiftLeft(1023).toString(), ProgramValueTypes.FLOAT.id()), null)
+                .variables().get("result").value());
+    }
+
+    private static ProgramGraph conversionGraph(String from, String to, String value, Identifier output) {
+        var config = new JsonObject();
+        config.addProperty("source_type", from);
+        config.addProperty("target_type", to);
+        return new ProgramGraph(List.of(node(1, PrecisionProgramNodeIds.ON_CAST), scalarNode(2, from, value),
+                new ProgramGraph.Node(3, CommonProgramNodeIds.NUMERIC_CONVERT, 1, config),
+                variableNode(4, CommonProgramNodeIds.VARIABLE_SET, "result", output)),
+                List.of(edge(1, "flow", 4, "flow"), edge(2, "value", 3, "value"), edge(3, "result", 4, "value")));
+    }
+
+    private static void assertNumericFailure(ProgramGraph graph, int node, ProgramVmDiagnostic diagnostic, String port) {
+        var actual = execute(graph, null);
+        assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, node, diagnostic, port, ""), actual.result());
+        assertTrue(actual.session().variables().isEmpty());
+    }
+
+    @Test
     void numericConversionExposesTypedPortsAndExecutes() {
         var config = new JsonObject();
         config.addProperty("source_type", "float");
@@ -721,6 +790,57 @@ class CommonProgramNodesTest {
                 new ProgramBlockPosition(OVERWORLD, Integer.MAX_VALUE, 64, 0)
         ), run(graph, null).variables().get("volume").value());
     }
+
+    @Test
+    void volumeUsesInclusiveLimitAndReportsTheActualProducer() {
+        assertEquals(32768, ((List<?>) run(volumeGraph(OVERWORLD, 31), null).variables().get("volume").value()).size());
+        assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 4,
+                ProgramVmDiagnostic.VOLUME_CROSS_DIMENSION, "second", ""),
+                execute(volumeGraph(Identifier.withDefaultNamespace("the_nether"), 31), null).result());
+        assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 4,
+                ProgramVmDiagnostic.VOLUME_TOO_LARGE, null, ""), execute(volumeGraph(OVERWORLD, 32), null).result());
+    }
+
+    private static ProgramGraph volumeGraph(Identifier dimension, int maxX) {
+        return new ProgramGraph(List.of(node(1, PrecisionProgramNodeIds.ON_CAST),
+                blockPositionNode(2, OVERWORLD, 0, 0, 0), blockPositionNode(3, dimension, maxX, 31, 31),
+                node(4, CommonProgramNodeIds.BLOCK_VOLUME),
+                variableNode(5, CommonProgramNodeIds.VARIABLE_SET, "volume", ProgramValueTypes.BLOCK_POSITION_SET.id())),
+                List.of(edge(1, "flow", 5, "flow"), edge(2, "position", 4, "first"),
+                        edge(3, "position", 4, "second"), edge(4, "blocks", 5, "value")));
+    }
+
+    @Test
+    void distanceSortValidatesSingletonAndMixedPositionListsAtTheProducer() {
+        var foreign = Identifier.withDefaultNamespace("the_nether");
+        for (boolean multiple : List.of(false, true)) {
+            assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 8,
+                            ProgramVmDiagnostic.DISTANCE_SORT_CROSS_DIMENSION, "values", ""),
+                    execute(distanceSortGraph(foreign, multiple), null).result());
+            var actual = run(distanceSortGraph(OVERWORLD, multiple), null).variables().get("sorted").value();
+            var far = new ProgramWorldPosition(OVERWORLD, 8, 64, 0);
+            var near = new ProgramWorldPosition(OVERWORLD, 2, 64, 0);
+            assertEquals(multiple ? List.of(near, far) : List.of(far), actual);
+        }
+    }
+
+    private static ProgramGraph distanceSortGraph(Identifier dimension, boolean multiple) {
+        var domain = CommonProgramNodeCatalog.CollectionDomain.WORLD_POSITION;
+        var nodes = new java.util.ArrayList<>(List.of(node(1, PrecisionProgramNodeIds.ON_CAST),
+                worldPositionNode(2, dimension, 8, 64, 0), node(3, domain.id("singleton")),
+                worldPositionNode(7, OVERWORLD, 0, 64, 0), distanceSortNode(8, "world_position", "ascending"),
+                variableNode(9, CommonProgramNodeIds.VARIABLE_SET, "sorted", ProgramValueTypes.WORLD_POSITION_SET.id())));
+        var edges = new java.util.ArrayList<>(List.of(edge(1, "flow", 9, "flow"), edge(2, "position", 3, "value"),
+                edge(7, "position", 8, "origin"), edge(8, "values", 9, "value")));
+        if (multiple) {
+            nodes.addAll(List.of(worldPositionNode(4, OVERWORLD, 2, 64, 0), node(5, domain.id("singleton")),
+                    node(6, domain.id("union"))));
+            edges.addAll(List.of(edge(4, "position", 5, "value"), edge(3, "values", 6, "left"),
+                    edge(5, "values", 6, "right"), edge(6, "values", 8, "values")));
+        } else edges.add(edge(3, "values", 8, "values"));
+        return new ProgramGraph(nodes, edges);
+    }
+
 
     @Test
     void commonCasterLookTargetAndDistanceFilterComposeAcrossCategories() {
@@ -1456,7 +1576,15 @@ class CommonProgramNodesTest {
         assertNotNull(editor.entry(CommonProgramNodeIds.STRUCTURE_ANCHOR));
     }
 
+    private record Run(ProgramVm.Session session, ProgramVmResult result) {}
+
     private static ProgramVm.Session run(ProgramGraph graph, Object attachment) {
+        var run = execute(graph, attachment);
+        assertEquals(ProgramVmResult.Status.COMPLETED, run.result().status(), () -> run.result().toString());
+        return run.session();
+    }
+
+    private static Run execute(ProgramGraph graph, Object attachment) {
         var compiled = ProgramCompiler.compile(
                 graph,
                 new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT),
@@ -1468,8 +1596,7 @@ class CommonProgramNodesTest {
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
         var session = new ProgramVm.Session(compiled.program());
         var result = session.run(0, 1_000, CommonProgramExecutors.INSTANCE, attachment);
-        assertEquals(ProgramVmResult.Status.COMPLETED, result.status(), () -> result.toString());
-        return session;
+        return new Run(session, result);
     }
 
     private static ProgramGraph.Node node(int id, Identifier type) {

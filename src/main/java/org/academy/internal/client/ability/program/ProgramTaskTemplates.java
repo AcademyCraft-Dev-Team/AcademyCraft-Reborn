@@ -31,16 +31,22 @@ import java.util.function.Consumer;
 /** Editable task examples made only from existing, entitled node types. Creation has no runtime side effects. */
 public final class ProgramTaskTemplates {
     private static final Identifier LOOK_FACTOR = AcademyCraft.academy("program/core/query/factor_look_target");
+    private static final Identifier VECTOR_OPERATION = AcademyCraft.academy("program/core/spatial/factor_vector_operation");
+    private static final Identifier CASTER = ProgramFactorCatalog.variant(CommonProgramNodeIds.CASTER);
+    private static final Identifier ENTITY_POSITION = ProgramFactorCatalog.variant(CommonProgramNodeIds.ENTITY_POSITION);
+    private static final Identifier LOOK_DIRECTION = ProgramFactorCatalog.variant(CommonProgramNodeIds.ENTITY_LOOK_DIRECTION);
+    private static final Identifier TEMPLATE_FACTOR = AcademyCraft.academy("program/core/compat/template_factor");
     private static final Identifier SINGLE_FACTOR = AcademyCraft.academy("program/core/collection/factor_single");
+
     private ProgramTaskTemplates() {}
 
     public enum Kind {
-        ACCELERATOR_GUIDE_STRUCTURE("accelerator", "structure/move_group", Shape.STRUCTURE),
-        ACCELERATOR_ROTATE_STRUCTURE("accelerator", "structure/rotate_group", Shape.STRUCTURE),
-        ELECTROMASTER_GUIDE_STRUCTURE("electromaster", "structure/move_group", Shape.STRUCTURE),
-        ELECTROMASTER_ROTATE_STRUCTURE("electromaster", "structure/rotate_group", Shape.STRUCTURE),
-        AEROMANIP_GUIDE_STRUCTURE("aeromanip", "structure/move_group", Shape.STRUCTURE),
-        AEROMANIP_ROTATE_STRUCTURE("aeromanip", "structure/rotate_group", Shape.STRUCTURE),
+        ACCELERATOR_GUIDE_STRUCTURE("accelerator", "accelerator_center_motion", Shape.STRUCTURE_MOVE),
+        ACCELERATOR_ROTATE_STRUCTURE("accelerator", "accelerator_center_motion", Shape.STRUCTURE_SPIN),
+        ELECTROMASTER_GUIDE_STRUCTURE("electromaster", "electromaster_center_motion", Shape.STRUCTURE_MOVE),
+        ELECTROMASTER_ROTATE_STRUCTURE("electromaster", "electromaster_center_motion", Shape.STRUCTURE_SPIN),
+        AEROMANIP_GUIDE_STRUCTURE("aeromanip", "aeromanip_center_motion", Shape.STRUCTURE_MOVE),
+        AEROMANIP_ROTATE_STRUCTURE("aeromanip", "aeromanip_center_motion", Shape.STRUCTURE_SPIN),
         AEROMANIP_LAMINAR_CUT("aeromanip", "laminar_cut", Shape.LOOK_DIRECTION),
         TELEPORT_FORWARD("teleport", "self_teleport", Shape.TELEPORT),
         MELTDOWNER_MINING_BEAM("meltdowner", "mining_beam", Shape.MINING),
@@ -63,7 +69,11 @@ public final class ProgramTaskTemplates {
 
         Kind(String category, String action, Shape shape) {
             this.category = AcademyCraft.academy(category);
-            this.action = AcademyCraft.academy("program/" + (shape == Shape.LOW_BATTERY ? "core" : category) + "/action/" + action);
+            var domain = switch (shape) {
+                case STRUCTURE_MOVE, STRUCTURE_SPIN, LOW_BATTERY -> "core";
+                default -> category;
+            };
+            this.action = AcademyCraft.academy("program/" + domain + "/action/" + action);
             this.shape = shape;
         }
 
@@ -76,7 +86,7 @@ public final class ProgramTaskTemplates {
     }
 
     private enum Shape {
-        STRUCTURE, TELEPORT, MINING, BLOCK_TARGET, ENTITY_SET_TARGET, LOOK_DIRECTION, ENTITY_TARGET,
+        STRUCTURE_MOVE, STRUCTURE_SPIN, TELEPORT, MINING, BLOCK_TARGET, ENTITY_SET_TARGET, LOOK_DIRECTION, ENTITY_TARGET,
         OWNED_STRUCTURE_SET, LOW_BATTERY, NOZZLE_STRUCTURE_SET, CHECKED_TELEPORT,
         LOCKED_MINING, FILTERED_BLOCK, ROSTER_GUARD, VORTEX_COMPRESSION, CUT_INTERFERENCE
     }
@@ -129,7 +139,8 @@ public final class ProgramTaskTemplates {
         var builder = new Builder(empty, definition, capabilities);
         int entry = builder.add(manualEntry(definition), 24, 48);
         switch (kind.shape) {
-            case STRUCTURE, MINING -> {
+            case STRUCTURE_MOVE, STRUCTURE_SPIN -> centerMotionTask(builder, entry, kind);
+            case MINING -> {
                 int action = builder.add(kind.action, 320, 48);
                 builder.connect(entry, "flow", action, "flow");
             }
@@ -143,8 +154,10 @@ public final class ProgramTaskTemplates {
                 builder.connect(singleton, "result", action, "targets");
             }
             case LOOK_DIRECTION, CUT_INTERFERENCE -> {
-                int caster = builder.add(CommonProgramNodeIds.CASTER, 24, 220);
-                int direction = builder.add(CommonProgramNodeIds.ENTITY_LOOK_DIRECTION, 270, 220);
+                boolean legacy = kind.shape == Shape.CUT_INTERFERENCE
+                        && !(definition.nodeLookup().find(kind.action) instanceof ProgramFactorCatalog.Adapter<?>);
+                int caster = builder.add(legacy ? CommonProgramNodeIds.CASTER : CASTER, 24, 220);
+                int direction = builder.add(legacy ? CommonProgramNodeIds.ENTITY_LOOK_DIRECTION : LOOK_DIRECTION, 270, 220);
                 int action = builder.add(kind.action, kind.shape == Shape.CUT_INTERFERENCE ? 790 : 530, 48);
                 builder.connect(caster, "entity", direction, "entity");
                 builder.connect(direction, "direction", action, "direction");
@@ -167,38 +180,37 @@ public final class ProgramTaskTemplates {
                 builder.connect(entry, "flow", sample, "flow");
                 builder.connect(target, "entity", position, "entity");
                 builder.connect(position, "position", sample, "value");
-                builder.connect(sample, "value", vortex, "position");
-                builder.connect(sample, "value", compression, "position");
+                builder.connectLegacySample(sample, vortex, "position", "position", 640, 230);
+                builder.connectLegacySample(sample, compression, "position", "position", 890, 370);
                 builder.connect(sample, "flow", vortex, "flow");
                 builder.connect(vortex, "flow", compression, "flow");
             }
             case ENTITY_SET_TARGET -> {
                 int action = builder.add(kind.action, 560, 48);
-                int target = builder.add(CommonProgramNodeIds.LOOK_TARGET, 24, 230,
-                        config -> config.addProperty("target_type", "entity"));
-                int singleton = builder.add(CommonProgramNodeIds.collection("entity", "singleton"), 280, 230);
+                int target = builder.add(LOOK_FACTOR, 24, 230, config -> config.addProperty("kind", "entity"));
+                int singleton = builder.add(SINGLE_FACTOR, 280, 230);
                 builder.connect(entry, "flow", action, "flow");
-                builder.connect(target, "entity", singleton, "value");
-                builder.connect(singleton, "values", action, "subjects");
+                builder.connect(target, "value", singleton, "value");
+                builder.connect(singleton, "result", action, "subjects");
             }
             case TELEPORT -> {
-                int action = builder.add(kind.action, 850, 48);
-                int caster = builder.add(CommonProgramNodeIds.CASTER, 24, 230);
-                int position = builder.add(CommonProgramNodeIds.ENTITY_POSITION, 270, 190,
+                int action = builder.add(kind.action, 1050, 48);
+                int caster = builder.add(CASTER, 24, 230);
+                int position = builder.add(ENTITY_POSITION, 270, 190,
                         config -> config.addProperty("anchor", "feet"));
-                int direction = builder.add(CommonProgramNodeIds.ENTITY_LOOK_DIRECTION, 270, 350);
-                int distance = builder.add(CommonProgramNodeIds.SCALAR_CONSTANT, 270, 510, config -> {
-                    config.addProperty("type", "float");
-                    config.addProperty("value", "3.0");
-                });
-                int destination = builder.add(CommonProgramNodeIds.WORLD_POSITION_OFFSET, 550, 190);
+                int direction = builder.add(LOOK_DIRECTION, 270, 350);
+                int distance = builder.add(CommonProgramNodeIds.FLOAT_CONSTANT, 270, 510,
+                        config -> config.addProperty("value", 3.0));
+                int offset = builder.add(VECTOR_OPERATION, 540, 350, config -> config.addProperty("operator", "scale"));
+                int destination = builder.add(VECTOR_OPERATION, 800, 190, config -> config.addProperty("operator", "add"));
                 builder.connect(entry, "flow", action, "flow");
                 builder.connect(caster, "entity", position, "entity");
                 builder.connect(caster, "entity", direction, "entity");
-                builder.connect(position, "position", destination, "position");
-                builder.connect(direction, "direction", destination, "direction");
-                builder.connect(distance, "value", destination, "distance");
-                builder.connect(destination, "position", action, "destination");
+                builder.connect(direction, "direction", offset, "left");
+                builder.connect(distance, "value", offset, "scalar");
+                builder.connect(position, "position", destination, "left");
+                builder.connect(offset, "result", destination, "right");
+                builder.connect(destination, "result", action, "destination");
             }
             case OWNED_STRUCTURE_SET, NOZZLE_STRUCTURE_SET -> structureSetTask(builder, entry, kind);
             case LOW_BATTERY -> lowBatteryTask(builder, entry, kind);
@@ -212,6 +224,35 @@ public final class ProgramTaskTemplates {
             throw new IllegalStateException("Task template did not compile: " + kind);
         }
         return program;
+    }
+
+    private static void centerMotionTask(Builder b, int entry, Kind kind) {
+        int action = b.add(kind.action, 815, 48);
+        int target = b.add(LOOK_FACTOR, 24, 200, config -> config.addProperty("kind", "structure"));
+        b.connect(entry, "flow", action, "flow");
+        b.connect(target, "value", action, "structure");
+        int direction;
+        double speed;
+        if (kind.shape == Shape.STRUCTURE_SPIN) {
+            int zero = b.add(CommonProgramNodeIds.FLOAT_CONSTANT, 24, 360, config -> config.addProperty("value", 0.0));
+            int one = b.add(CommonProgramNodeIds.FLOAT_CONSTANT, 24, 510, config -> config.addProperty("value", 1.0));
+            direction = b.add(CommonProgramNodeIds.VECTOR_CONSTRUCT, 270, 200);
+            b.connect(zero, "value", direction, "x");
+            b.connect(one, "value", direction, "y");
+            b.connect(zero, "value", direction, "z");
+            b.connect(direction, "vector", action, "axis");
+            speed = Math.PI / 2;
+        } else {
+            int caster = b.add(CASTER, 24, 360);
+            direction = b.add(LOOK_DIRECTION, 270, 200);
+            b.connect(caster, "entity", direction, "entity");
+            speed = 3.0;
+        }
+        int rate = b.add(CommonProgramNodeIds.FLOAT_CONSTANT, 270, 380, config -> config.addProperty("value", speed));
+        int velocity = b.add(VECTOR_OPERATION, 540, 200, config -> config.addProperty("operator", "scale"));
+        b.connect(direction, kind.shape == Shape.STRUCTURE_SPIN ? "vector" : "direction", velocity, "left");
+        b.connect(rate, "value", velocity, "scalar");
+        b.connect(velocity, "result", action, kind.shape == Shape.STRUCTURE_SPIN ? "angular_velocity" : "velocity");
     }
 
     private static void structureSetTask(Builder b, int entry, Kind kind) {
@@ -262,7 +303,7 @@ public final class ProgramTaskTemplates {
         int availableAndLow = b.add(CommonProgramNodeIds.BOOLEAN_AND, 1080, 250);
         int branch = b.add(CommonProgramNodeIds.BRANCH, 1340, 48);
         int action = b.add(kind.action, 1600, 48, config -> config.addProperty("mode", "energy"));
-        int coordinate = b.add(AcademyCraft.academy("program/core/value/factor_pack"), 1080, 460, config -> config.addProperty("kind", "block"));
+        int coordinate = b.add(TEMPLATE_FACTOR, 1080, 460, config -> config.addProperty("kind", "block"));
         int blocks = b.add(SINGLE_FACTOR, 1340, 460);
         b.connect(entry, "flow", sample, "flow");
         b.connect(target, "block", sample, "value");
@@ -275,7 +316,7 @@ public final class ProgramTaskTemplates {
         b.connect(availableAndLow, "result", branch, "condition");
         b.connect(branch, "true", action, "flow");
         b.connect(sample, "value", coordinate, "value");
-        b.connect(coordinate, "result", blocks, "value");
+        b.connect(coordinate, "value", blocks, "value");
         b.connect(blocks, "result", action, "blocks");
         b.finishBranches(branch, action, 1860);
     }
@@ -302,7 +343,7 @@ public final class ProgramTaskTemplates {
         b.connect(sample, "flow", branch, "flow");
         b.connect(safety, "result", branch, "condition");
         b.connect(branch, "true", action, "flow");
-        b.connect(sample, "value", action, "destination");
+        b.connectLegacySample(sample, action, "destination", "position", 1320, 420);
         b.finishBranches(branch, action, 1840);
     }
 
@@ -329,7 +370,7 @@ public final class ProgramTaskTemplates {
         b.connect(sample, "flow", branch, "flow");
         b.connect(inside, "result", branch, "condition");
         b.connect(branch, "true", action, "flow");
-        b.connect(sample, "value", action, "target_position");
+        b.connectLegacySample(sample, action, "target_position", "position", 1320, 420);
         b.finishBranches(branch, action, 1840);
     }
 
@@ -362,8 +403,9 @@ public final class ProgramTaskTemplates {
         b.connect(sample, "flow", branch, "flow");
         b.connect(condition, "result", branch, "condition");
         b.connect(branch, "true", action, "flow");
-        b.connect(sample, "value", action, "subjects");
-        b.connect(caster, "entity", action, "destination");
+        b.connectLegacySample(sample, action, "subjects", "entities", 1580, 300);
+        int destination = b.isFactorAdapter(action) ? b.add(CASTER, 1580, 570) : caster;
+        b.connect(destination, "entity", action, "destination");
         b.finishBranches(branch, action, 2100);
     }
 
@@ -387,20 +429,21 @@ public final class ProgramTaskTemplates {
 
     private static List<Identifier> nodeTypes(Kind kind) {
         return switch (kind.shape) {
-            case STRUCTURE, MINING -> List.of(kind.action);
+            case STRUCTURE_MOVE -> List.of(kind.action, LOOK_FACTOR, VECTOR_OPERATION, CommonProgramNodeIds.FLOAT_CONSTANT,
+                    CASTER, LOOK_DIRECTION);
+            case STRUCTURE_SPIN -> List.of(kind.action, LOOK_FACTOR, VECTOR_OPERATION, CommonProgramNodeIds.FLOAT_CONSTANT,
+                    CommonProgramNodeIds.VECTOR_CONSTRUCT);
+            case MINING -> List.of(kind.action);
             case BLOCK_TARGET, ENTITY_TARGET -> List.of(kind.action, LOOK_FACTOR, SINGLE_FACTOR);
-            case LOOK_DIRECTION -> List.of(kind.action, CommonProgramNodeIds.CASTER,
-                    CommonProgramNodeIds.ENTITY_LOOK_DIRECTION);
+            case LOOK_DIRECTION -> List.of(kind.action, CASTER, LOOK_DIRECTION);
             case CUT_INTERFERENCE -> List.of(kind.action, CommonProgramNodeIds.CASTER,
                     CommonProgramNodeIds.ENTITY_LOOK_DIRECTION, DarkmatterProgramNodeIds.DARKMATTER_CUT);
             case VORTEX_COMPRESSION -> List.of(kind.action, AeromanipProgramNodeIds.VORTEX_PULL,
                     CommonProgramNodeIds.LOOK_TARGET, CommonProgramNodeIds.ENTITY_POSITION,
                     CommonProgramNodeIds.SAMPLE_VALUE);
-            case ENTITY_SET_TARGET -> List.of(kind.action, CommonProgramNodeIds.LOOK_TARGET,
-                    CommonProgramNodeIds.collection("entity", "singleton"));
-            case TELEPORT -> List.of(kind.action, CommonProgramNodeIds.CASTER, CommonProgramNodeIds.ENTITY_POSITION,
-                    CommonProgramNodeIds.ENTITY_LOOK_DIRECTION, CommonProgramNodeIds.SCALAR_CONSTANT,
-                    CommonProgramNodeIds.WORLD_POSITION_OFFSET);
+            case ENTITY_SET_TARGET -> List.of(kind.action, LOOK_FACTOR, SINGLE_FACTOR);
+            case TELEPORT -> List.of(kind.action, CASTER, ENTITY_POSITION, LOOK_DIRECTION,
+                    CommonProgramNodeIds.FLOAT_CONSTANT, VECTOR_OPERATION);
             case OWNED_STRUCTURE_SET, NOZZLE_STRUCTURE_SET -> {
                 var types = new java.util.ArrayList<>(List.of(kind.action, CommonProgramNodeIds.CASTER,
                         CommonProgramNodeIds.ENTITY_POSITION, CommonProgramNodeIds.SCALAR_CONSTANT,
@@ -416,7 +459,7 @@ public final class ProgramTaskTemplates {
             case LOW_BATTERY -> List.of(kind.action, CommonProgramNodeIds.LOOK_TARGET, CommonProgramNodeIds.SAMPLE_VALUE,
                     AcademyCraft.academy("program/electromaster/query/energy_level"), CommonProgramNodeIds.SCALAR_CONSTANT,
                     CommonProgramNodeIds.NUMERIC_COMPARE, CommonProgramNodeIds.BOOLEAN_AND,
-                    CommonProgramNodeIds.BRANCH, CommonProgramNodeIds.STOP);
+                    CommonProgramNodeIds.BRANCH, CommonProgramNodeIds.STOP, SINGLE_FACTOR);
             case CHECKED_TELEPORT -> List.of(kind.action, CommonProgramNodeIds.CASTER, CommonProgramNodeIds.ENTITY_POSITION,
                     CommonProgramNodeIds.ENTITY_LOOK_DIRECTION, CommonProgramNodeIds.SCALAR_CONSTANT,
                     CommonProgramNodeIds.WORLD_POSITION_OFFSET, CommonProgramNodeIds.SAMPLE_VALUE,
@@ -473,8 +516,31 @@ public final class ProgramTaskTemplates {
 
         private void connect(int from, String output, int to, String input) {
             var result = document.connect(new ProgramGraph.Endpoint(from, output), new ProgramGraph.Endpoint(to, input));
-            if (!result.successful()) throw new IllegalStateException("Task template connection failed: " + output + " -> " + input);
+            if (!result.successful()) {
+                var nodes = document.program().graph().nodes();
+                var source = nodes.stream().filter(node -> node.id() == from).findFirst().orElse(null);
+                var target = nodes.stream().filter(node -> node.id() == to).findFirst().orElse(null);
+                throw new IllegalStateException("Task template connection failed: " + document.program().category()
+                        + " / #" + from + " (" + (source == null ? "?" : source.type()) + ")." + output
+                        + " -> #" + to + " (" + (target == null ? "?" : target.type()) + ")." + input
+                        + " / " + result.diagnostic());
+            }
             document = result.document();
+        }
+
+        private void connectLegacySample(int source, int action, String port, String kind, double x, double y) {
+            if (isFactorAdapter(action)) {
+                int bridge = add(TEMPLATE_FACTOR, x, y, config -> config.addProperty("kind", kind));
+                connect(source, "value", bridge, "value");
+                source = bridge;
+            }
+            connect(source, "value", action, port);
+        }
+
+        private boolean isFactorAdapter(int nodeId) {
+            var type = document.program().graph().nodes().stream().filter(node -> node.id() == nodeId)
+                    .map(ProgramGraph.Node::type).findFirst().orElseThrow();
+            return definition.nodeLookup().find(type) instanceof ProgramFactorCatalog.Adapter<?>;
         }
 
         private int scalar(String type, String value, double x, double y) {

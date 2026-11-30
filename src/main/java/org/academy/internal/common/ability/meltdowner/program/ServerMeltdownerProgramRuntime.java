@@ -27,7 +27,9 @@ import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTrans
 import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferData.Point;
 import org.academy.internal.common.ability.meltdowner.skills.lv1.SingleHighSpeedElectronBeam;
 import org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint;
+import org.academy.internal.common.ability.program.ProgramActionFailure;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
+import org.academy.internal.common.ability.program.ProgramVmDiagnostic;
 import org.academy.internal.common.ability.program.registry.AbilityProgramSpatialRanges;
 import org.academy.internal.common.ability.program.ProgramPowerScale;
 import org.academy.internal.common.ability.program.ServerProgramTargetResolver;
@@ -97,11 +99,19 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
 
     @Override
     public ProgramActionTransaction.ProgramAction dimensionCut(ProgramDirection direction, @Nullable ProgramDirection planeNormal) {
+        return dimensionCut(direction, planeNormal, ProgramPowerScale.DEFAULT);
+    }
+
+    @Override
+    public ProgramActionTransaction.ProgramAction dimensionCut(ProgramDirection direction,
+            @Nullable ProgramDirection planeNormal, float power) {
         var forward = normalize(direction);
         var normal = planeNormal == null ? null : normalize(planeNormal);
+        var damageScale = ProgramPowerScale.damageMultiplier(power);
+        var costScale = ProgramPowerScale.costMultiplier(power) * costMultiplier;
         return () -> {
             requireCasterReady(Skills.ZERO_DIMENSION_POINT.get());
-            if (!ZeroDimensionPoint.Server.tryCast(player, forward, normal, costMultiplier)) {
+            if (!ZeroDimensionPoint.Server.tryCast(player, forward, normal, costScale, damageScale)) {
                 throw new IllegalStateException("Zero-Dimension cut was rejected");
             }
             return ProgramActionTransaction.Undo.NONE;
@@ -116,15 +126,6 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         requireCasterReady(Skills.ZERO_DIMENSION_POINT.get());
         var sourceAddress = address(source);
         var destinationAddress = address(destination);
-        if (configuration.fetch()) {
-            if (destinationAddress.dimension() != player.level().dimension()
-                    || destinationAddress.position().distanceToSqr(player.position()) > 64) {
-                throw new IllegalArgumentException("Fetch destination must be within eight blocks of the caster");
-            }
-        } else if (sourceAddress.dimension() != player.level().dimension()
-                || sourceAddress.position().distanceToSqr(player.getEyePosition()) > 32 * 32) {
-            throw new IllegalArgumentException("Send source must be within the caster's local range");
-        }
         List<BlockPos> cells = List.of();
         if (blocks) {
             if (secondCorner != null && !source.dimension().equals(secondCorner.dimension())) {
@@ -134,12 +135,11 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
             var last = secondCorner == null ? first.offset(configuration.width() - 1, configuration.height() - 1, configuration.depth() - 1)
                     : BlockPos.containing(secondCorner.x(), secondCorner.y(), secondCorner.z());
             cells = ZeroDimensionTransferData.selection(first, last, ZeroDimensionTransferServer.maximumSpan(player));
-            if (!configuration.fetch() && cells.stream().anyMatch(pos -> Vec3.atCenterOf(pos).distanceToSqr(player.getEyePosition()) > 32 * 32)) {
-                throw new IllegalArgumentException("Send block selection exceeds local range");
-            }
         }
         java.util.UUID target = null;
-        if (entityReference != null) {
+        if (entityReference instanceof java.util.UUID id) {
+            target = id;
+        } else if (entityReference != null) {
             if (!(entityReference instanceof LivingEntity entity) || !entity.isAlive() || entity.isRemoved()
                     || entity.level().dimension() != sourceAddress.dimension()
                     || entity.position().distanceToSqr(sourceAddress.position()) > 4) {
@@ -150,7 +150,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         return ZeroDimensionTransferServer.prepareProgram(player, new SpatialTransferOperations.Request(
                 blocks ? SpatialTransferOperations.Kind.BLOCKS : SpatialTransferOperations.Kind.ENTITY,
                 sourceAddress, destinationAddress, target, cells, net.minecraft.world.level.block.Rotation.values()[configuration.rotation()],
-                configuration.fetch(), !blocks && !configuration.fetch() && entityReference != player, configuration.fetch()), active, costMultiplier);
+                configuration.fetch(), false, false), active, costMultiplier);
     }
 
     private static EntitySpatialTransfers.Address address(ProgramWorldPosition position) {
@@ -376,7 +376,10 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         var center = Vec3.atCenterOf(position);
         var offset = center.subtract(eye);
         var distance = offset.length();
-        if (!Double.isFinite(distance) || distance < 1.0e-6 || distance > maximumRange) {
+        if (distance < 1.0e-6) {
+            throw new ProgramActionFailure(ProgramVmDiagnostic.BEAM_AIM_POINTS_COINCIDE, "block", null);
+        }
+        if (!Double.isFinite(distance) || distance > maximumRange) {
             throw new IllegalArgumentException("Mining target is outside program range");
         }
         return new MiningPlan(eye, offset.scale(1.0 / distance), distance);
@@ -398,6 +401,9 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         if (requestedTarget != null) {
             var target = targets.requireLocalPosition(requestedTarget);
             direction = target.subtract(origin);
+            if (direction.lengthSqr() < 1.0e-12) {
+                throw new ProgramActionFailure(ProgramVmDiagnostic.BEAM_AIM_POINTS_COINCIDE, "target_position", null);
+            }
         } else if (requestedDirection != null) {
             direction = new Vec3(
                     requestedDirection.x(), requestedDirection.y(), requestedDirection.z());

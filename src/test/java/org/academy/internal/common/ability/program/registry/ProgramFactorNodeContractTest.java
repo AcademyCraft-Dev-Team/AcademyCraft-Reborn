@@ -4,7 +4,6 @@ import com.google.gson.JsonParser;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ProgramValueTypes;
-import org.academy.internal.client.ability.program.ProgramConfigurationOptions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -18,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramFactorNodeContractTest {
     static final Set<Identifier> IDS = List.of(
-            "value/empty_factor", "value/factor_pack", "value/factor_unpack",
+            "value/empty_factor", "compat/template_factor",
             "collection/factor_empty", "collection/factor_single", "collection/factor_add",
             "collection/factor_exclude", "collection/factor_union", "collection/factor_intersection",
             "collection/factor_difference", "collection/factor_at", "collection/factor_foreach",
@@ -27,10 +26,10 @@ class ProgramFactorNodeContractTest {
             "state/factor_sample", "logic/factor_select", "query/factor_variable", "query/factor_shared_variable",
             "action/factor_variable_set", "action/factor_variable_clear",
             "action/factor_shared_variable_set", "action/factor_shared_variable_clear",
-            "action/chat_text", "action/chat_prefix", "action/silence_errors",
+            "action/chat_text", "action/chat_prefix", "action/silence_errors", "action/mute",
             "action/cast_skill", "flow/resource_threshold", "flow/skill_trigger",
             "query/package_arguments", "flow/package_route", "flow/package_return", "action/package_call", "query/package_call",
-            "action/relative_teleport", "action/factor_block_item_teleport", "action/factor_structure_teleport",
+            "action/relative_teleport",
             "action/factor_airflow_push", "action/destroy_projectile", "action/factor_current_recharge",
             "action/darkmatter_construct", "action/darkmatter_tune", "action/darkmatter_collect",
             "action/darkmatter_settle", "query/darkmatter_entanglement",
@@ -40,16 +39,18 @@ class ProgramFactorNodeContractTest {
             "flow/jump", "flow/end_run", "action/accelerator_center_motion", "action/aeromanip_center_motion",
             "action/electromaster_center_motion", "query/factor_look_target", "query/factor_raycast",
             "query/factor_nearby", "query/factor_darkmatter_nearby", "filter/darkmatter_factor",
+            "query/factor_to_text", "query/text_concat", "query/factor_box_targets",
             "filter/hostile_factor", "query/factor_entity_exists", "query/factor_block_exists", "query/factor_block_data",
             "query/factor_entity_data", "filter/factor_block_hardness", "collection/factor_sort_entity_data",
-            "logic/key_down", "filter/factor_distance", "query/text_to_factor", "logic/text_divide",
+            "logic/key_down", "filter/factor_distance", "query/text_to_factor", "logic/text_split", "logic/text_cut",
             "query/threat_projectiles", "query/reflected_projectiles", "filter/reflected_factor", "filter/magnetic_factor",
             "filter/chargeable_factor", "query/factor_chargeable_nearby", "query/factor_magnetic_nearby",
             "action/factor_vector_push", "action/factor_magnetic_push", "filter/factor_spatial_immunity",
             "query/factor_last_attacked", "spatial/factor_vector_operation", "spatial/factor_vector_distance",
             "spatial/factor_direction_between", "spatial/factor_vector_reverse", "spatial/factor_vector_normalize",
             "logic/factor_vector_compare", "logic/factor_arithmetic", "logic/factor_numeric_compare",
-            "value/random_factor_number", "collection/factor_limit", "filter/factor_entity_type",
+            "value/random_factor_number", "collection/factor_limit", "collection/factor_count",
+            "collection/factor_size_compare", "filter/factor_entity_type",
             "filter/factor_health", "filter/factor_max_health", "filter/factor_block_tag"
     ).stream().map(ProgramFactorNodeContractTest::id).collect(Collectors.toUnmodifiableSet());
 
@@ -80,22 +81,49 @@ class ProgramFactorNodeContractTest {
     }
 
     @Test
-    void bridgesUseFixedPortsForTheirSelectedKind() {
-        var catalog = AbilityProgramDefinitions.all().iterator().next().editorCatalog();
-        for (var id : List.of(id("value/factor_pack"), id("value/factor_unpack"))) {
-            var entry = catalog.entry(id);
-            var options = ProgramConfigurationOptions.options(entry, "kind",
-                    entry.defaultConfiguration().getAsJsonObject().get("kind"));
-            assertEquals(16, options.size());
-            for (var option : options) {
-                var config = entry.defaultConfiguration().getAsJsonObject().deepCopy();
-                config.add("kind", option.value());
-                var schema = catalog.schema(id, config);
-                assertNotNull(schema, config.toString());
-                assertTrue(schema.input("kind").isEmpty());
+    void legacyTemplateBridgeHasOnlyExplicitTypedPairsAndIsNotAuthorable() {
+        var bridge = id("compat/template_factor");
+        var pairs = java.util.Map.of(
+                "block", java.util.List.of(ProgramValueTypes.BLOCK_POSITION, ProgramValueTypes.VECTOR),
+                "position", java.util.List.of(ProgramValueTypes.WORLD_POSITION, ProgramValueTypes.VECTOR),
+                "entities", java.util.List.of(ProgramValueTypes.ENTITY_SET, ProgramValueTypes.FACTOR_COLLECTION));
+        for (var definition : AbilityProgramDefinitions.all()) {
+            var entry = definition.editorCatalog().entry(bridge);
+            assertEquals(org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog.PresentationStatus.RETIRED,
+                    entry.presentationStatus());
+            assertEquals("block", entry.defaultConfiguration().getAsJsonObject().get("kind").getAsString());
+            for (var pair : pairs.entrySet()) {
+                var json = new com.google.gson.JsonObject();
+                json.addProperty("kind", pair.getKey());
+                assertBridgePorts(entry.type(), json, pair.getValue());
             }
+            var invalid = new com.google.gson.JsonObject();
+            invalid.addProperty("kind", "implicit");
+            assertFalse(entry.type().configurationCodec().parse(com.mojang.serialization.JsonOps.INSTANCE, invalid).result().isPresent());
+        }
+    }
+
+    private static <C> void assertBridgePorts(org.academy.api.common.ability.program.ProgramNodeType<C> type,
+                                          com.google.gson.JsonObject json,
+                                          java.util.List<org.academy.api.common.ability.program.ProgramValueType> expected) {
+        var config = type.configurationCodec().parse(com.mojang.serialization.JsonOps.INSTANCE, json).result().orElseThrow();
+        var schema = type.resolvedSchema(config);
+        assertEquals(expected.get(0), schema.input("value").orElseThrow().type());
+        assertEquals(expected.get(1), schema.output("value").orElseThrow().type());
+        assertFalse(ProgramValueTypes.canConnect(expected.get(0), expected.get(1)));
+    }
+
+    @Test
+    void factorConnectionUsesConsumerTypesWithoutConversionNodes() {
+        var definition = AbilityProgramDefinitions.mentalout();
+        for (var id : List.of(id("value/factor_pack"), id("value/factor_unpack"))) {
+            assertNull(definition.editorCatalog().entry(id));
+            assertNull(definition.nodeLookup().find(id));
+            assertNull(definition.executors().find(id));
         }
         assertTrue(ProgramValueTypes.canConnect(ProgramValueTypes.FACTOR_COLLECTION, ProgramValueTypes.FACTOR));
+        assertTrue(ProgramValueTypes.canConnect(ProgramValueTypes.VECTOR, ProgramValueTypes.FACTOR));
+        assertTrue(ProgramValueTypes.canConnect(ProgramValueTypes.FACTOR, ProgramValueTypes.VECTOR));
         assertFalse(ProgramValueTypes.canConnect(ProgramValueTypes.FACTOR, ProgramValueTypes.WORLD_POSITION));
         assertFalse(ProgramValueTypes.canConnect(ProgramValueTypes.ENTITY_REFERENCE, ProgramValueTypes.FACTOR));
     }

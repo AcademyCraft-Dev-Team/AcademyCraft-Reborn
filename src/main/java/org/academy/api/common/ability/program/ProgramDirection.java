@@ -14,6 +14,13 @@ public record ProgramDirection(double x, double y, double z) {
         if (lengthSquared < MIN_LENGTH_SQUARED) {
             throw new IllegalArgumentException("Direction cannot be a zero vector");
         }
+        if (!Double.isFinite(lengthSquared)) {
+            var maxComponent = Math.max(Math.abs(x), Math.max(Math.abs(y), Math.abs(z)));
+            x /= maxComponent;
+            y /= maxComponent;
+            z /= maxComponent;
+            lengthSquared = x * x + y * y + z * z;
+        }
         var inverseLength = 1.0 / Math.sqrt(lengthSquared);
         x *= inverseLength;
         y *= inverseLength;

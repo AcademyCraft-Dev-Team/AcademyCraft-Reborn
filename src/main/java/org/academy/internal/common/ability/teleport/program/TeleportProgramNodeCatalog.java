@@ -201,13 +201,14 @@ public final class TeleportProgramNodeCatalog implements ProgramNodeLookup {
                 ).apply(instance, TargetTeleportConfiguration::new));
     }
 
-    public record BlockItemTeleportConfiguration(BlockItemTeleportMode mode) {
+    public record BlockItemTeleportConfiguration(BlockItemTeleportMode mode, boolean damage, float power) {
         public static final Codec<BlockItemTeleportConfiguration> CODEC =
-                BlockItemTeleportMode.CODEC.optionalFieldOf(
-                                "mode", BlockItemTeleportMode.PLACE)
-                        .xmap(BlockItemTeleportConfiguration::new,
-                                BlockItemTeleportConfiguration::mode)
-                        .codec();
+                RecordCodecBuilder.create(instance -> instance.group(
+                        BlockItemTeleportMode.CODEC.optionalFieldOf("mode", BlockItemTeleportMode.PLACE)
+                                .forGetter(BlockItemTeleportConfiguration::mode),
+                        Codec.BOOL.optionalFieldOf("impact_damage", false).forGetter(BlockItemTeleportConfiguration::damage),
+                        Codec.floatRange(0, 2).optionalFieldOf("power", 1.0f).forGetter(BlockItemTeleportConfiguration::power)
+                ).apply(instance, BlockItemTeleportConfiguration::new));
     }
 
     public enum BlockItemTeleportMode {
@@ -305,6 +306,16 @@ public final class TeleportProgramNodeCatalog implements ProgramNodeLookup {
         @Override
         public ProgramNodeSchema schema(C configuration) {
             return schemaFactory.apply(configuration);
+        }
+
+        @Override
+        public List<ProgramConfigurationPort> configurationPorts(C configuration) {
+            var ports = ProgramNodeType.super.configurationPorts(configuration);
+            if (configuration instanceof BlockItemTeleportConfiguration placement
+                    && (placement.mode() != BlockItemTeleportMode.PLACE || !placement.damage())) {
+                return ports.stream().filter(port -> !port.field().equals("power")).toList();
+            }
+            return ports;
         }
     }
 }

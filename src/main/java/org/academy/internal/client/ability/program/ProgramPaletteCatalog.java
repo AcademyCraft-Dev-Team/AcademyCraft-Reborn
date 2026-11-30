@@ -34,7 +34,7 @@ public final class ProgramPaletteCatalog {
             ProgramFactorCatalog.variant(CommonProgramNodeIds.CASTER), core("query/factor_look_target"),
             core("query/factor_raycast"), core("query/factor_nearby"), CommonProgramNodeIds.VECTOR_CONSTRUCT);
     private static final List<Identifier> VALUES = List.of(
-            CommonProgramNodeIds.FLOAT_CONSTANT, core("value/random_factor_number"),
+            CommonProgramNodeIds.FLOAT_CONSTANT, CommonProgramNodeIds.BOOLEAN_CONSTANT, core("value/random_factor_number"),
             CommonProgramNodeIds.TEXT_CONSTANT, core("value/pi"), core("value/e"));
     private static final List<Identifier> FLOW = List.of(
             core("flow/end_run"), core("collection/factor_foreach"),
@@ -44,9 +44,6 @@ public final class ProgramPaletteCatalog {
             core("collection/factor_intersection"), core("collection/factor_difference"),
             core("collection/factor_at"));
     private static final Set<Identifier> COMMON_ACTIONS = Set.of(core("action/cast_skill"), core("action/chat_text"));
-    private static final List<String> MOVE = List.of("move_group", "move");
-    private static final List<String> POSE = List.of(
-            "rotate_group", "reset_group", "spin_group", "rotate", "reset_orientation", "spin");
 
     private ProgramPaletteCatalog() {
     }
@@ -185,23 +182,10 @@ public final class ProgramPaletteCatalog {
                         && (COMMON_ACTIONS.contains(entry.id()) || entry.categoryRestricted()
                             || !entry.id().getPath().startsWith("program/core/"))
                         && !isStructureAction(entry));
-        addFamily(result, entries, "debug", Group.ACTION, entry -> entry.id().equals(CommonProgramNodeIds.DEBUG_OUTPUT));
-        addStructureFamily(result, entries, "structure_extract", List.of("extract"));
-        addStructureFamily(result, entries, "structure_move", MOVE);
-        addStructureFamily(result, entries, "structure_pose", POSE);
-        addStructureFamily(result, entries, "structure_launch", List.of("launch"));
-        addStructureFamily(result, entries, "structure_release", List.of("release"));
+        addFamily(result, entries, "structure_extract", Group.ACTION, ProgramPaletteCatalog::isStructureExtraction);
+        addFamily(result, entries, "structure_move", Group.ACTION, ProgramPaletteCatalog::isCenterMotion);
         addFamily(result, entries, "values", Group.VALUE, entry -> VALUES.contains(entry.id()));
         return List.copyOf(result);
-    }
-
-    private static void addStructureFamily(List<Card> result, List<Entry> entries, String id,
-                                           List<String> operations) {
-        var members = entries.stream().filter(ProgramPaletteCatalog::isStructureAction)
-                .filter(entry -> operations.contains(structureOperation(entry)))
-                .sorted(Comparator.comparingInt(entry -> operations.indexOf(structureOperation(entry))))
-                .toList();
-        addFamily(result, id, Group.ACTION, members);
     }
 
     private static void addFamily(List<Card> result, List<Entry> entries, String id, Group group,
@@ -220,14 +204,18 @@ public final class ProgramPaletteCatalog {
     }
 
     private static boolean isStructureAction(Entry entry) {
-        if (!builtIn(entry)) return false;
-        return STRUCTURE_CATEGORIES.stream().anyMatch(category ->
-                entry.id().getPath().startsWith("program/" + category + "/action/structure/"));
+        return isStructureExtraction(entry) || isCenterMotion(entry);
     }
 
-    private static String structureOperation(Entry entry) {
-        var path = entry.id().getPath();
-        return path.substring(path.lastIndexOf('/') + 1);
+    private static boolean isStructureExtraction(Entry entry) {
+        if (!builtIn(entry)) return false;
+        return STRUCTURE_CATEGORIES.stream().anyMatch(category ->
+                ProgramFactorCatalog.source(entry.id()).getPath().equals("program/" + category + "/action/structure/extract"));
+    }
+
+    private static boolean isCenterMotion(Entry entry) {
+        return builtIn(entry) && STRUCTURE_CATEGORIES.stream().anyMatch(category ->
+                entry.id().equals(core("action/" + category + "_center_motion")));
     }
 
     private static Identifier core(String path) {

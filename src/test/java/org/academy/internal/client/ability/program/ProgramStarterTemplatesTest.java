@@ -30,7 +30,7 @@ class ProgramStarterTemplatesTest {
             assertEquals(2, example.graph().edges().size());
             assertTrue(definition.compile(example, Set.of()).valid());
             assertTrue(example.graph().nodes().stream().anyMatch(node ->
-                    node.type().equals(CommonProgramNodeIds.DEBUG_OUTPUT)));
+                    node.type().equals(CommonProgramNodeIds.CHAT_TEXT)));
             if (kind == ProgramStarterTemplates.Kind.CHAT) {
                 assertTrue(ProgramTriggers.matchesChat(example, "start", true));
                 assertFalse(ProgramTriggers.matchesChat(example, "start", false));

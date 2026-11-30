@@ -106,8 +106,14 @@ public final class ZeroDimensionPoint extends Skill {
 
         /** A supplied normal sets blade roll around the firing axis. A parallel normal cannot define a cut. */
         public static boolean tryCast(ServerPlayer player, Vec3 direction, @Nullable Vec3 planeNormal, float costMultiplier) {
+            return tryCast(player, direction, planeNormal, costMultiplier, 1.0f);
+        }
+
+        public static boolean tryCast(ServerPlayer player, Vec3 direction, @Nullable Vec3 planeNormal,
+                                      float costMultiplier, float damageMultiplier) {
             if (direction == null || !Double.isFinite(direction.lengthSqr())
-                    || direction.lengthSqr() < 1.0e-8 || !Float.isFinite(costMultiplier) || costMultiplier <= 0) return false;
+                    || direction.lengthSqr() < 1.0e-8 || !Float.isFinite(costMultiplier) || costMultiplier <= 0
+                    || !Float.isFinite(damageMultiplier) || damageMultiplier <= 0) return false;
             var forward = direction.normalize();
             var across = bladeAcross(forward, planeNormal, player.getYRot());
             if (across == null) return false;
@@ -125,7 +131,7 @@ public final class ZeroDimensionPoint extends Skill {
                 if (target != null) {
                     var damage = calculateDamage(org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt.readTrueHealth(target))
                             * context.system().getPlayerAbilityPowerMultiplier(player.getUUID())
-                            * context.system().getPlayerDamageMultiplier(player.getUUID());
+                            * context.system().getPlayerDamageMultiplier(player.getUUID()) * damageMultiplier;
                     EntityCutEffects.apply(target, plane, () -> SkillDamageUtil.apply(
                             player, target, skill, DamageTypes.ZERO_DIMENSION_POINT, damage));
                     end = origin.add(forward.scale(origin.distanceTo(target.getBoundingBox().getCenter())));

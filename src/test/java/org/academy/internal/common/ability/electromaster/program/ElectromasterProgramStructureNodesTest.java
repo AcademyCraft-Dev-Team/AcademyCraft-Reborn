@@ -12,7 +12,7 @@ import org.academy.internal.common.ability.program.ProgramActionTransaction;
 import org.academy.internal.common.ability.program.ProgramPowerScale;
 import org.academy.internal.common.ability.program.ProgramVmDiagnostic;
 import org.academy.internal.common.ability.program.ProgramVmResult;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
+import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 import org.junit.jupiter.api.Test;
@@ -40,7 +40,7 @@ class ElectromasterProgramStructureNodesTest {
 
     @Test
     void catalogExposesTheFullStructureFamilyWithExplicitAvailability() {
-        var definition = AbilityProgramDefinitions.require(
+        var definition = DeclaredProgramDefinitionFixture.require(
                 ElectromasterProgramNodeCatalog.ELECTROMASTER);
         var catalog = definition.editorCatalog();
         for (var id : List.of(
@@ -105,7 +105,7 @@ class ElectromasterProgramStructureNodesTest {
                         edge(3, "control", 7, "control")
                 )
         );
-        var compiled = AbilityProgramDefinitions.require(
+        var compiled = DeclaredProgramDefinitionFixture.require(
                         ElectromasterProgramNodeCatalog.ELECTROMASTER)
                 .compile(graph, Set.of(ElectromasterProgramCapabilities.STRUCTURE));
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
@@ -155,7 +155,7 @@ class ElectromasterProgramStructureNodesTest {
                         edge(3, "control", 8, "control")
                 )
         );
-        var compiled = AbilityProgramDefinitions.require(
+        var compiled = DeclaredProgramDefinitionFixture.require(
                         ElectromasterProgramNodeCatalog.ELECTROMASTER)
                 .compile(graph, Set.of(ElectromasterProgramCapabilities.STRUCTURE));
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
@@ -203,7 +203,7 @@ class ElectromasterProgramStructureNodesTest {
                         edge(3, "control", 5, "control")
                 )
         );
-        var rotateCompiled = AbilityProgramDefinitions.require(
+        var rotateCompiled = DeclaredProgramDefinitionFixture.require(
                         ElectromasterProgramNodeCatalog.ELECTROMASTER)
                 .compile(rotateGraph, Set.of(ElectromasterProgramCapabilities.STRUCTURE));
         assertTrue(rotateCompiled.valid(), () -> rotateCompiled.diagnostics().toString());
@@ -243,7 +243,7 @@ class ElectromasterProgramStructureNodesTest {
                         edge(3, "control", 7, "control")
                 )
         );
-        var terminateCompiled = AbilityProgramDefinitions.require(
+        var terminateCompiled = DeclaredProgramDefinitionFixture.require(
                         ElectromasterProgramNodeCatalog.ELECTROMASTER)
                 .compile(terminateGraph, Set.of(ElectromasterProgramCapabilities.STRUCTURE));
         assertTrue(terminateCompiled.valid(), () -> terminateCompiled.diagnostics().toString());
@@ -288,7 +288,7 @@ class ElectromasterProgramStructureNodesTest {
                         edge(6, "direction", 4, "direction")
                 )
         );
-        var compiled = AbilityProgramDefinitions.require(
+        var compiled = DeclaredProgramDefinitionFixture.require(
                         ElectromasterProgramNodeCatalog.ELECTROMASTER)
                 .compile(graph, Set.of(ElectromasterProgramCapabilities.STRUCTURE));
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
@@ -338,7 +338,7 @@ class ElectromasterProgramStructureNodesTest {
                         edge(3, "control", 6, "control")
                 )
         );
-        var compiled = AbilityProgramDefinitions.require(
+        var compiled = DeclaredProgramDefinitionFixture.require(
                         ElectromasterProgramNodeCatalog.ELECTROMASTER)
                 .compile(graph, Set.of(ElectromasterProgramCapabilities.STRUCTURE));
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
@@ -381,7 +381,7 @@ class ElectromasterProgramStructureNodesTest {
                         edge(1, "position", 2, "host")
                 )
         );
-        var compiled = AbilityProgramDefinitions.require(
+        var compiled = DeclaredProgramDefinitionFixture.require(
                         ElectromasterProgramNodeCatalog.ELECTROMASTER)
                 .compile(graph, Set.of(ElectromasterProgramCapabilities.STRUCTURE));
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
@@ -426,7 +426,7 @@ class ElectromasterProgramStructureNodesTest {
                         edge(2, "structure", 5, "structure")
                 )
         );
-        var compiled = AbilityProgramDefinitions.require(
+        var compiled = DeclaredProgramDefinitionFixture.require(
                         ElectromasterProgramNodeCatalog.ELECTROMASTER)
                 .compile(graph, Set.of(ElectromasterProgramCapabilities.STRUCTURE));
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
@@ -474,7 +474,7 @@ class ElectromasterProgramStructureNodesTest {
                         edge(2, "structure", 5, "structure")
                 )
         );
-        var compiled = AbilityProgramDefinitions.require(
+        var compiled = DeclaredProgramDefinitionFixture.require(
                         ElectromasterProgramNodeCatalog.ELECTROMASTER)
                 .compile(graph, Set.of(ElectromasterProgramCapabilities.STRUCTURE));
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
@@ -513,7 +513,7 @@ class ElectromasterProgramStructureNodesTest {
                         edge(1, "position", 2, "host")
                 )
         );
-        var compiled = AbilityProgramDefinitions.require(
+        var compiled = DeclaredProgramDefinitionFixture.require(
                         ElectromasterProgramNodeCatalog.ELECTROMASTER)
                 .compile(graph, Set.of(ElectromasterProgramCapabilities.STRUCTURE));
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
@@ -521,7 +521,7 @@ class ElectromasterProgramStructureNodesTest {
         var session = new org.academy.internal.common.ability.program.ProgramVm.Session(compiled.program());
         var frame = new org.academy.internal.common.ability.program.ProgramExecutionFrame(
                 new ProgramActionTransaction(), runtime);
-        var executors = AbilityProgramDefinitions.require(ElectromasterProgramNodeCatalog.ELECTROMASTER).executors();
+        var executors = DeclaredProgramDefinitionFixture.require(ElectromasterProgramNodeCatalog.ELECTROMASTER).executors();
         var result = session.run(600L, 1000, executors, frame);
 
         assertEquals(ProgramVmResult.Status.SUSPENDED, result.status());
@@ -546,7 +546,7 @@ class ElectromasterProgramStructureNodesTest {
             ElectromasterProgramRuntime runtime, ProgramActionTransaction transaction) {
         var session = new org.academy.internal.common.ability.program.ProgramVm.Session(program);
         var frame = new org.academy.internal.common.ability.program.ProgramExecutionFrame(transaction, runtime);
-        var definition = AbilityProgramDefinitions.require(ElectromasterProgramNodeCatalog.ELECTROMASTER);
+        var definition = DeclaredProgramDefinitionFixture.require(ElectromasterProgramNodeCatalog.ELECTROMASTER);
         for (long tick = start; tick <= start + 2400; tick++) {
             var result = session.run(tick, 10000, definition.executors(), frame);
             if (result.status() != ProgramVmResult.Status.SUSPENDED) return result;
@@ -826,7 +826,7 @@ class ElectromasterProgramStructureNodesTest {
             Identifier type,
             JsonObject configuration
     ) {
-        var nodeType = AbilityProgramDefinitions.require(
+        var nodeType = DeclaredProgramDefinitionFixture.require(
                 ElectromasterProgramNodeCatalog.ELECTROMASTER).nodeLookup().find(type);
         assertNotNull(nodeType, type.toString());
         return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), configuration);

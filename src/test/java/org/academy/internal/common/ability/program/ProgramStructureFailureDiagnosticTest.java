@@ -25,6 +25,12 @@ class ProgramStructureFailureDiagnosticTest {
     }
 
     @Test
+    void structureControlExplainsMissingMagneticMaterialAndNozzleSupport() {
+        assertReason("group_rejected:no_magnetic_participation", ProgramVmDiagnostic.NO_MAGNETIC_PARTICIPATION);
+        assertReason("group_rejected:support_unresolved", ProgramVmDiagnostic.SUPPORT_UNRESOLVED);
+    }
+
+    @Test
     void unknownDetailsRetainStatusAndDoNotMatchPartialReasonTokens() {
         assertEquals(ProgramVmDiagnostic.ACTION_UNAVAILABLE, ProgramVmDiagnostic.structureFailure(
                 ProgramStructureOperationResult.unavailable("unknown_backend_condition")));
