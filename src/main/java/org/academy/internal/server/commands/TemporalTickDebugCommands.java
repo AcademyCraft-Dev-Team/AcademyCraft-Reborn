@@ -144,7 +144,7 @@ final class TemporalTickDebugCommands {
                                                 "sources",
                                                 StringArgumentType.word()
                                         )
-                                        .suggests(TemporalTickDebugCommands::suggestSources)
+                                        .suggests((context, builder) -> suggestSources(builder, true))
                                         .executes(context -> addImmunity(
                                                 context,
                                                 parseSources(StringArgumentType.getString(
@@ -243,7 +243,7 @@ final class TemporalTickDebugCommands {
                         "pause_source",
                         StringArgumentType.word()
                 )
-                .suggests(TemporalTickDebugCommands::suggestSources)
+                .suggests((context, builder) -> suggestSources(builder, false))
                 .executes(context -> addEntityField(
                         context,
                         entityChannels(),
@@ -273,7 +273,7 @@ final class TemporalTickDebugCommands {
                                         "pause_source",
                                         StringArgumentType.word()
                                 )
-                                .suggests(TemporalTickDebugCommands::suggestSources)
+                                .suggests((context, builder) -> suggestSources(builder, false))
                                 .executes(context -> addEntityField(
                                         context,
                                         parseChannels(StringArgumentType.getString(
@@ -314,7 +314,7 @@ final class TemporalTickDebugCommands {
                                         "pause_source",
                                         StringArgumentType.word()
                                 )
-                                .suggests(TemporalTickDebugCommands::suggestSources)
+                                .suggests((context, builder) -> suggestSources(builder, false))
                                 .executes(context -> addField(
                                         context,
                                         scopeResolver.resolve(context),
@@ -812,11 +812,11 @@ final class TemporalTickDebugCommands {
     }
 
     private static CompletableFuture<Suggestions> suggestSources(
-            CommandContext<CommandSourceStack> context,
-            SuggestionsBuilder builder
+            SuggestionsBuilder builder,
+            boolean includeAll
     ) {
         var values = new LinkedHashSet<String>();
-        values.add("all");
+        if (includeAll) values.add("all");
         for (var source : TemporalPauseSource.values()) {
             values.add(source.name().toLowerCase(Locale.ROOT));
         }
