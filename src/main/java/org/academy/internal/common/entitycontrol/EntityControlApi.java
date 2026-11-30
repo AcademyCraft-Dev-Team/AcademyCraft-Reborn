@@ -26,15 +26,18 @@ public final class EntityControlApi {
     private static final float EPSILON = 0.05f;
     private static final Map<UUID, State> STATES = new ConcurrentHashMap<>();
     private static final ThreadLocal<Boolean> BYPASS_GUARDS = ThreadLocal.withInitial(() -> false);
-    private static final ClassValue<NumericAccessor> HEALTH_ACCESSORS = new ClassValue<>() {
+    private record HealthReader(NumericAccessor numeric, HealthGetterStorage.Shape shape) {}
+
+    private static final ClassValue<HealthReader> HEALTH_ACCESSORS = new ClassValue<>() {
         @Override
-        protected NumericAccessor computeValue(Class<?> type) {
-            return NumericAccessor.resolve(
+        protected HealthReader computeValue(Class<?> type) {
+            var numeric = NumericAccessor.resolve(
                     type,
                     new String[]{"getTrueHealth", "getRealHealth", "getCurrentHealth", "getHealth"},
                     new String[]{"setTrueHealth", "setRealHealth", "setCurrentHealth", "setHealth"},
                     new String[]{"trueHealth", "realHealth", "currentHealth", "health", "currentHp", "hp"}
             );
+            return new HealthReader(numeric, HealthGetterStorage.resolve(type));
         }
     };
     private static final ClassValue<NumericAccessor> MAX_HEALTH_ACCESSORS = new ClassValue<>() {
@@ -75,7 +78,9 @@ public final class EntityControlApi {
                 float accepted = org.academy.api.server.entity.CombatHealthAdapters.current(adapter, entity);
                 if (Float.isFinite(accepted) && accepted >= 0) return accepted;
             }
-            var value = HEALTH_ACCESSORS.get(entity.getClass()).read(entity, Float.NaN);
+            var reader = HEALTH_ACCESSORS.get(entity.getClass());
+            var value = reader.shape().slot() != null
+                    ? safeVisibleHealth(entity) : reader.numeric().read(entity, Float.NaN);
             if (!Float.isFinite(value)) value = safeVisibleHealth(entity);
             return value;
         });
@@ -84,7 +89,15 @@ public final class EntityControlApi {
     public static String describeTrueHealthLocator(LivingEntity entity) {
         var adapter = entity == null ? null : org.academy.api.server.entity.CombatHealthAdapters.resolve(entity);
         if (adapter != null) return "adapter:" + adapter.id();
-        return entity == null ? "none" : HEALTH_ACCESSORS.get(entity.getClass()).description;
+        if (entity == null) return "none";
+        var reader = HEALTH_ACCESSORS.get(entity.getClass());
+        var slot = reader.shape().slot();
+        return slot != null ? slot.description() : reader.numeric().description;
+    }
+
+    /** A literal-return override has no backing slot of its own. */
+    public static boolean hasConstantHealthReader(LivingEntity entity) {
+        return HEALTH_ACCESSORS.get(entity.getClass()).shape().constant();
     }
 
     public static boolean setTrueHealth(LivingEntity entity, double value) {
@@ -117,7 +130,18 @@ public final class EntityControlApi {
                         return accepted && Float.isFinite(actual) && Math.abs(actual - writeTarget) <= EPSILON;
                     }
                 }
-                var accessor = HEALTH_ACCESSORS.get(entity.getClass());
+                var reader = HEALTH_ACCESSORS.get(entity.getClass());
+                var stringSlot = reader.shape().slot();
+                if (stringSlot != null) {
+                    return VitalSuppressionService.rawRead(entity, () -> {
+                        float stored = stringSlot.read(entity);
+                        if (!Float.isFinite(stored) || Float.compare(stored, safeVisibleHealth(entity)) != 0) return false;
+                        if (!stringSlot.write(entity, writeTarget)) return false;
+                        float accepted = safeVisibleHealth(entity);
+                        return Float.isFinite(accepted) && Math.abs(accepted - writeTarget) <= EPSILON;
+                    });
+                }
+                var accessor = reader.numeric();
                 var wrote = VectorDeviation.Server.runWithHealthWriteLimitBypassed(
                         () -> accessor.write(entity, writeTarget));
                 if (!wrote || Math.abs(getAuthoritativeHealth(entity) - writeTarget) > EPSILON) {
@@ -295,9 +319,9 @@ public final class EntityControlApi {
     }
 
     public static float applyHealthReadGuards(LivingEntity entity, float original) {
-        if (entity == null || BYPASS_GUARDS.get() || VitalSuppressionService.isRawRead(entity)) return original;
+        if (entity == null || STATES.isEmpty()) return original;
         var state = STATES.get(entity.getUUID());
-        if (state == null) return original;
+        if (state == null || BYPASS_GUARDS.get() || VitalSuppressionService.isRawRead(entity)) return original;
         expire(state, gameTime(entity));
         if (state.trueHealthLocked) return (float) state.trueHealthLock;
         return state.healthCapActive ? Math.min(original, (float) state.healthCap) : original;
@@ -428,12 +452,14 @@ public final class EntityControlApi {
         private final Method setter;
         private final Field field;
         private final String description;
+        private final boolean readsVisibleHealth;
 
         private NumericAccessor(Method getter, Method setter, Field field, String description) {
             this.getter = getter;
             this.setter = setter;
             this.field = field;
             this.description = description;
+            readsVisibleHealth = getter != null && description.equals("vanilla") && getter.getName().equals("getHealth");
         }
 
         static NumericAccessor resolve(Class<?> type, String[] getterNames,
@@ -549,6 +575,7 @@ public final class EntityControlApi {
         float read(Object instance, float fallback) {
             try {
                 Object value;
+                if (readsVisibleHealth && instance instanceof LivingEntity living) return living.getHealth();
                 if (getter != null) value = getter.invoke(instance);
                 else if (field != null) value = field.get(instance);
                 else return fallback;

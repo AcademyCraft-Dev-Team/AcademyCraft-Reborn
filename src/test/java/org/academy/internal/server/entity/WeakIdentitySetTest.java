@@ -1,9 +1,10 @@
 package org.academy.internal.server.entity;
 
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import org.junit.jupiter.api.Test;
 
 import java.lang.ref.Reference;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -17,7 +18,7 @@ class WeakIdentitySetTest {
         values.add(target);
         var field = WeakIdentitySet.class.getDeclaredField("buckets");
         field.setAccessible(true);
-        var buckets = (Int2ObjectOpenHashMap) field.get(values);
+        var buckets = (Map) field.get(values);
         int hash = System.identityHashCode(target);
         var head = (Reference<?>) buckets.get(hash);
         var queueField = WeakIdentitySet.class.getDeclaredField("collected");
@@ -70,7 +71,7 @@ class WeakIdentitySetTest {
         values.add(other);
         var field = WeakIdentitySet.class.getDeclaredField("buckets");
         field.setAccessible(true);
-        var buckets = (Int2ObjectOpenHashMap<?>) field.get(values);
+        var buckets = (Map<?, ?>) field.get(values);
         var reference = (Reference<?>) buckets.get(System.identityHashCode(first));
         reference.clear();
         assertTrue(reference.enqueue());
@@ -79,5 +80,19 @@ class WeakIdentitySetTest {
         assertTrue(values.contains(other));
         values.removeIf(value -> true);
         assertTrue(buckets.isEmpty());
+    }
+
+    @Test
+    void readersSeePublishedMembershipWhileWriterLockIsHeld() throws Exception {
+        var values = new WeakIdentitySet<Object>();
+        var value = new Object();
+        synchronized (values) {
+            values.add(value);
+            assertTrue(CompletableFuture.supplyAsync(() -> values.contains(value))
+                    .get(2, java.util.concurrent.TimeUnit.SECONDS));
+        }
+        values.removeIf(candidate -> candidate == value);
+        assertFalse(CompletableFuture.supplyAsync(() -> values.contains(value))
+                .get(2, java.util.concurrent.TimeUnit.SECONDS));
     }
 }

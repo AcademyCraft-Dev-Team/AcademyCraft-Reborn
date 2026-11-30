@@ -33,6 +33,7 @@ public final class SurvivalDefenseRuntime {
     private static final Logger LOGGER = AcademyCraft.getLogger();
     private static final AtomicLong NEXT_LEASE_ID = new AtomicLong();
     private static final Map<UUID, Entry> ENTRIES = new ConcurrentHashMap<>();
+    private static final EffectiveDefense EMPTY_DEFENSE = new EffectiveDefense(Map.of(), 0.0F);
     private static final ThreadLocal<Boolean> BYPASS_HEALTH_GUARDS =
             ThreadLocal.withInitial(() -> false);
 
@@ -64,6 +65,7 @@ public final class SurvivalDefenseRuntime {
                     result.lastStableHealth = safeAuthoritativeHealth(entity, profile.minimumHealth());
                 }
                 result.contributions.put(leaseId, contribution);
+                result.publishDefense();
             }
             return result;
         });
@@ -144,6 +146,7 @@ public final class SurvivalDefenseRuntime {
             synchronized (entry) {
                 entry.contributions.values().forEach(contribution -> contribution.active = false);
                 entry.contributions.clear();
+                entry.defense = EMPTY_DEFENSE;
             }
         }
         ENTRIES.clear();
@@ -241,12 +244,7 @@ public final class SurvivalDefenseRuntime {
     }
 
     private static EffectiveDefense effective(Entry entry) {
-        synchronized (entry) {
-            return combine(entry.contributions.values().stream()
-                    .filter(contribution -> contribution.active)
-                    .map(contribution -> contribution.profile)
-                    .toList());
-        }
+        return entry.defense;
     }
 
     private static void close(UUID entityId, Contribution contribution) {
@@ -264,6 +262,7 @@ public final class SurvivalDefenseRuntime {
             if (!contribution.active) return;
             contribution.active = false;
             entry.contributions.remove(contribution.id, contribution);
+            entry.publishDefense();
             if (entry.contributions.isEmpty()) ENTRIES.remove(entityId, entry);
         }
     }
@@ -340,6 +339,7 @@ public final class SurvivalDefenseRuntime {
         synchronized (entry) {
             entry.contributions.values().forEach(contribution -> contribution.active = false);
             entry.contributions.clear();
+            entry.defense = EMPTY_DEFENSE;
         }
     }
 
@@ -359,12 +359,20 @@ public final class SurvivalDefenseRuntime {
     private static final class Entry {
         private WeakReference<LivingEntity> entity;
         private final Map<Long, Contribution> contributions = new ConcurrentHashMap<>();
+        private volatile EffectiveDefense defense = EMPTY_DEFENSE;
         private float lastStableHealth;
         private long lastFailureLogNanos;
 
         private Entry(LivingEntity entity) {
             this.entity = new WeakReference<>(entity);
             lastStableHealth = safeAuthoritativeHealth(entity, 1.0f);
+        }
+
+        private void publishDefense() {
+            defense = contributions.isEmpty() ? EMPTY_DEFENSE : combine(contributions.values().stream()
+                    .filter(contribution -> contribution.active)
+                    .map(contribution -> contribution.profile)
+                    .toList());
         }
     }
 

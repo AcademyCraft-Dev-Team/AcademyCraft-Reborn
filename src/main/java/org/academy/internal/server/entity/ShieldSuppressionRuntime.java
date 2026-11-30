@@ -31,7 +31,8 @@ public final class ShieldSuppressionRuntime {
     private static final Map<Entity, Map<Identifier, VitalSuppressionState>> STATES = new IdentityHashMap<>();
     private static final Map<Identifier, ShieldPoolAdapter> POOLS = new LinkedHashMap<>();
     private static final Map<ShieldPoolAdapter, Identifier> IDS = new IdentityHashMap<>();
-    private static final Set<ShieldPoolAdapter> DISABLED = Collections.newSetFromMap(new IdentityHashMap<>());
+    private static volatile List<RegisteredPool> poolSnapshot = List.of();
+    private static volatile Set<ShieldPoolAdapter> disabled = Set.of();
     private static final ShieldSuppressionLease INACTIVE = new ShieldSuppressionLease() {
         public boolean isActive() { return false; }
         public boolean refresh(int durationTicks) { requireDuration(durationTicks); return false; }
@@ -61,16 +62,20 @@ public final class ShieldSuppressionRuntime {
         if (existing != null && existing != adapter)
             throw new IllegalArgumentException("Duplicate shield pool " + id);
         IDS.put(adapter, id);
+        if (existing == null) {
+            poolSnapshot = POOLS.entrySet().stream()
+                    .map(entry -> new RegisteredPool(entry.getKey(), entry.getValue()))
+                    .toList();
+        }
     }
 
-    private static synchronized List<ShieldPoolAdapter> pools() { return List.copyOf(POOLS.values()); }
     private static synchronized ShieldPoolAdapter pool(Identifier id) {
         var pool = POOLS.get(id);
         if (pool == null) throw new IllegalArgumentException("Unknown shield pool " + id);
         return pool;
     }
     private static synchronized Identifier id(ShieldPoolAdapter adapter) { return IDS.get(adapter); }
-    private static synchronized boolean enabled(ShieldPoolAdapter adapter) { return !DISABLED.contains(adapter); }
+    private static boolean enabled(ShieldPoolAdapter adapter) { return !disabled.contains(adapter); }
 
     /** A broken integration is isolated once; exceptions from the actual damage action are not caught here. */
     private static <T> T provider(ShieldPoolAdapter adapter, Supplier<T> call, T fallback) {
@@ -80,8 +85,14 @@ public final class ShieldSuppressionRuntime {
             if (failure instanceof VirtualMachineError fatal) throw fatal;
             if (failure instanceof ThreadDeath fatal) throw fatal;
             synchronized (ShieldSuppressionRuntime.class) {
-                if (DISABLED.add(adapter)) AcademyCraft.LOGGER.warn("Disabled failing shield adapter {} ({})",
-                        IDS.get(adapter), adapter.getClass().getName(), failure);
+                if (enabled(adapter)) {
+                    var updated = Collections.newSetFromMap(new IdentityHashMap<ShieldPoolAdapter, Boolean>());
+                    updated.addAll(disabled);
+                    updated.add(adapter);
+                    disabled = Collections.unmodifiableSet(updated);
+                    AcademyCraft.LOGGER.warn("Disabled failing shield adapter {} ({})",
+                            IDS.get(adapter), adapter.getClass().getName(), failure);
+                }
             }
             return fallback;
         }
@@ -149,13 +160,14 @@ public final class ShieldSuppressionRuntime {
 
     public static List<ShieldPoolSnapshot> snapshot(Entity target) {
         var result = new ArrayList<ShieldPoolSnapshot>();
-        for (var adapter : pools()) {
+        for (var pool : poolSnapshot) {
+            var adapter = pool.adapter();
             if (!supports(adapter, target)) continue;
             var subject = provider(adapter, () -> adapter.canonicalSubject(target), null);
             if (subject == null) continue;
             float stored = current(adapter, subject);
             if (!valid(stored)) continue;
-            var id = id(adapter);
+            var id = pool.id();
             float projected = projected(subject, id, stored);
             float amount = Float.isFinite(projected) ? projected : stored;
             if (amount > 0) result.add(new ShieldPoolSnapshot(subject, id, amount));
@@ -295,13 +307,14 @@ public final class ShieldSuppressionRuntime {
         if (observations == null) { observations = new ArrayDeque<>(); OBSERVATIONS.set(observations); }
         var captured = new ArrayList<Observation>();
         try {
-            for (var adapter : pools()) {
+            for (var pool : poolSnapshot) {
+                var adapter = pool.adapter();
                 if (!supports(adapter, target)) continue;
                 var subject = provider(adapter, () -> adapter.canonicalSubject(target), null);
                 if (subject == null || isReconciling(subject) || isHurtNotification(subject)) continue;
                 float before = current(adapter, subject);
                 if (!valid(before)) continue;
-                var observation = new Observation(subject, adapter, source, before);
+                var observation = new Observation(subject, pool, source, before);
                 captured.add(observation);
                 observations.push(observation);
             }
@@ -319,14 +332,14 @@ public final class ShieldSuppressionRuntime {
         var observations = OBSERVATIONS.get();
         if (observations != null) {
             for (var observation : observations) {
-                if (observation.subject == subject && id(observation.adapter).equals(pool)) {
+                if (observation.subject == subject && observation.pool.id().equals(pool)) {
                     before = Math.min(before, observation.notified);
                     source = observation.source;
                     break;
                 }
             }
             if (remaining >= before) return;
-            for (var observation : observations) if (observation.subject == subject && id(observation.adapter).equals(pool))
+            for (var observation : observations) if (observation.subject == subject && observation.pool.id().equals(pool))
                 observation.notified = Math.min(observation.notified, remaining);
         }
         if (source != null) NeoForge.EVENT_BUS.post(new ShieldDamageCommitEvent(subject, source, pool, before, remaining));
@@ -335,7 +348,7 @@ public final class ShieldSuppressionRuntime {
     private static void reconcileObservations(Entity subject, Identifier pool, float remaining) {
         var observations = OBSERVATIONS.get();
         if (observations == null) return;
-        for (var observation : observations) if (observation.subject == subject && id(observation.adapter).equals(pool))
+        for (var observation : observations) if (observation.subject == subject && observation.pool.id().equals(pool))
             observation.notified = Math.min(observation.notified, remaining);
     }
 
@@ -421,13 +434,15 @@ public final class ShieldSuppressionRuntime {
         }
     }
 
+    private record RegisteredPool(Identifier id, ShieldPoolAdapter adapter) {}
+
     private static final class Observation {
         final Entity subject;
-        final ShieldPoolAdapter adapter;
+        final RegisteredPool pool;
         final DamageSource source;
         float notified;
-        Observation(Entity subject, ShieldPoolAdapter adapter, DamageSource source, float before) {
-            this.subject = subject; this.adapter = adapter; this.source = source; this.notified = before;
+        Observation(Entity subject, RegisteredPool pool, DamageSource source, float before) {
+            this.subject = subject; this.pool = pool; this.source = source; this.notified = before;
         }
     }
 
@@ -443,9 +458,9 @@ public final class ShieldSuppressionRuntime {
             closed = true;
             try {
                 for (var observation : captured) {
-                    float after = current(observation.adapter, observation.subject);
-                    recordCommitted(observation.subject, id(observation.adapter), after);
-                    notifyLoss(observation.subject, id(observation.adapter), observation.notified, after, observation.source);
+                    float after = current(observation.pool.adapter(), observation.subject);
+                    recordCommitted(observation.subject, observation.pool.id(), after);
+                    notifyLoss(observation.subject, observation.pool.id(), observation.notified, after, observation.source);
                 }
             } finally {
                 for (var observation : captured) observations.remove(observation);

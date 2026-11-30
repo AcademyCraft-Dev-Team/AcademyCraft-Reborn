@@ -56,7 +56,9 @@ public final class AbyssDamageGameTests {
 
     private static void verify(GameTestHelper helper) {
         var level = helper.getLevel();
-        var profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "abyss-damage");
+        boolean inverse = net.neoforged.fml.ModList.get().isLoaded("academy_inverse_reasoning");
+        // Inverse Reasoning reserves Abyss access for explicitly authorized test actors.
+        var profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), inverse ? "Dusk_ark" : "abyss-damage");
         var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false);
         var player = new ServerPlayer(level.getServer(), level, profile, cookie.clientInformation());
         var connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND) {
@@ -78,7 +80,7 @@ public final class AbyssDamageGameTests {
             data.setAcademyMaxCp(1000);
             data.getCpData().setMaxCP(1000);
             data.getCpData().setAvailableCP(1000);
-            Skills.CROSSING_THE_ABYSS.get().toggle(player);
+            if (!Skills.CROSSING_THE_ABYSS.get().isEnabled(player)) Skills.CROSSING_THE_ABYSS.get().toggle(player);
             player.setData(AttachmentTypes.CROSSING_THE_ABYSS_ACTIVE.get(), true);
             helper.assertTrue(CrossingTheAbyss.Server.isActive(player), "Abyss passive could not be enabled");
 

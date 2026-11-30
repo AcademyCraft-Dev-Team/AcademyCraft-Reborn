@@ -26,7 +26,8 @@ import java.util.function.Supplier;
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class VitalSuppressionRuntime {
     private static final Map<LivingEntity, VitalSuppressionState> STATES = new IdentityHashMap<>();
-    private static final ThreadLocal<IdentityHashMap<LivingEntity, Integer>> RAW_READS = new ThreadLocal<>();
+    private static volatile boolean hasStates;
+    private static final ThreadLocal<RawRead> RAW_READS = new ThreadLocal<>();
     private static final ThreadLocal<IdentityHashMap<LivingEntity, Submission>> SUBMISSIONS = new ThreadLocal<>();
     private static final ThreadLocal<IdentityHashMap<LivingEntity, Integer>> RECONCILING = new ThreadLocal<>();
 
@@ -59,6 +60,7 @@ public final class VitalSuppressionRuntime {
         VitalSuppressionState state;
         synchronized (STATES) {
             state = STATES.computeIfAbsent(subject, ignored -> new VitalSuppressionState());
+            hasStates = true;
         }
         long token = state.acquire(source, health, now(subject), durationTicks);
         if (!reconciled(subject, health)) {
@@ -99,30 +101,30 @@ public final class VitalSuppressionRuntime {
         if (state == null) return Float.NaN;
         float ceiling = state.ceiling(now(subject));
         if (!Float.isFinite(ceiling)) return Float.NaN;
-        return Float.isFinite(observed) ? Math.min(Math.max(0, observed), ceiling) : ceiling;
+        if (!Float.isFinite(observed)) return ceiling;
+        // Compatibility getters may start from raw storage after the base getter applied its offset.
+        float offsetHealth = TrueHealthOffsetRuntime.applyStoredOffset(subject, observed);
+        return Math.min(Math.max(0, offsetHealth), ceiling);
     }
 
     public static boolean isRawRead(LivingEntity subject) {
-        var reads = RAW_READS.get();
-        return reads != null && reads.containsKey(subject);
+        for (var read = RAW_READS.get(); read != null; read = read.parent()) {
+            if (read.subject() == subject) return true;
+        }
+        return false;
     }
 
     public static <T> T rawRead(LivingEntity subject, Supplier<T> reader) {
         Objects.requireNonNull(subject);
         Objects.requireNonNull(reader);
-        var reads = RAW_READS.get();
-        if (reads == null) {
-            reads = new IdentityHashMap<>();
-            RAW_READS.set(reads);
-        }
-        reads.merge(subject, 1, Integer::sum);
+        var parent = RAW_READS.get();
+        if (parent != null && parent.subject() == subject) return reader.get();
+        RAW_READS.set(new RawRead(subject, parent));
         try {
             return reader.get();
         } finally {
-            int remaining = reads.get(subject) - 1;
-            if (remaining == 0) reads.remove(subject);
-            else reads.put(subject, remaining);
-            if (reads.isEmpty()) RAW_READS.remove();
+            if (parent == null) RAW_READS.remove();
+            else RAW_READS.set(parent);
         }
     }
 
@@ -184,6 +186,7 @@ public final class VitalSuppressionRuntime {
     }
 
     private static VitalSuppressionState state(LivingEntity subject) {
+        if (!hasStates) return null;
         synchronized (STATES) { return STATES.get(subject); }
     }
 
@@ -196,6 +199,7 @@ public final class VitalSuppressionRuntime {
             state.rebaseClock(delta);
             SuppressionSubject.rebind(state, replacement);
             STATES.put(replacement, state);
+            hasStates = true;
         }
     }
 
@@ -229,7 +233,10 @@ public final class VitalSuppressionRuntime {
     }
 
     static void clear(LivingEntity subject) {
-        synchronized (STATES) { STATES.remove(subject); }
+        synchronized (STATES) {
+            STATES.remove(subject);
+            hasStates = !STATES.isEmpty();
+        }
     }
 
     @SubscribeEvent
@@ -237,6 +244,7 @@ public final class VitalSuppressionRuntime {
         synchronized (STATES) {
             STATES.entrySet().removeIf(entry -> entry.getKey().level().getServer() == event.getServer()
                     && entry.getValue().prune(now(entry.getKey())));
+            hasStates = !STATES.isEmpty();
         }
     }
 
@@ -244,8 +252,11 @@ public final class VitalSuppressionRuntime {
     public static void stopped(ServerStoppedEvent event) {
         synchronized (STATES) {
             STATES.keySet().removeIf(entity -> entity.level().getServer() == event.getServer());
+            hasStates = !STATES.isEmpty();
         }
     }
+
+    private record RawRead(LivingEntity subject, RawRead parent) {}
 
     private static final class Submission { float health = Float.POSITIVE_INFINITY; }
 

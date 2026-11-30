@@ -28,6 +28,7 @@ import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.entity.*;
 import org.academy.api.server.ability.AbilityCpAccount;
 import org.academy.api.server.damage.HealthLossGuards;
+import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
 import org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt;
 import org.academy.internal.common.ability.Skills;
@@ -259,6 +260,7 @@ public final class AbyssExecutionGameTests {
         verifyAbsorbedSubmission(helper, source, subject);
         verifyNestedSubmissions(helper);
         verifyOffsetAcquisition(helper);
+        verifyStringHealthStorage(helper);
         verifyConstantHealthAcquisition(helper, source);
         for (int i = 0; i < 100; i++) helper.assertTrue(subject.getHealth() == 30, "Read mutated health");
         subject.heal(100);
@@ -343,6 +345,20 @@ public final class AbyssExecutionGameTests {
         }
     }
 
+    private static void verifyStringHealthStorage(GameTestHelper helper) {
+        var subject = new StringHealthCow(helper.getLevel());
+        var accessor = org.academy.mixin.common.LivingHealthDataAccessor.academy$healthAccessor();
+        float vanilla = subject.getEntityData().get(accessor);
+        helper.assertTrue(EntityControlApi.describeTrueHealthLocator(subject).endsWith("#compatValue")
+                        && EntityControlApi.getAuthoritativeHealth(subject) == 36.5F,
+                "Encoded health getter did not resolve its backing String");
+        helper.assertTrue(EntityControlApi.setTrueHealth(subject, 23.25)
+                        && subject.compatValue.equals(Float.toHexString(23.25F))
+                        && subject.getHealth() == 23.25F && subject.getEntityData().get(accessor) == vanilla,
+                "True-health write did not change the String backing slot independently of vanilla health");
+        subject.discard();
+    }
+
     private static void verifyConstantHealthAcquisition(GameTestHelper helper, DamageSource source) {
         var accessor = LivingHealthDataAccessor.academy$healthAccessor();
         var subject = new ConstantHealthCow(helper.getLevel());
@@ -352,6 +368,8 @@ public final class AbyssExecutionGameTests {
         subject.setHealth(40);
         subject.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(9, 3, 7)));
         helper.getLevel().addFreshEntity(subject);
+        helper.assertTrue(EntityControlApi.hasConstantHealthReader(subject) && subject.getHealth() == 40,
+                "Literal getter was not identified as independent of its health storage");
         float committed = org.academy.api.server.damage.HealthDamageObservations.observe(subject, source, () -> {
             subject.setHealth(30);
             return org.academy.api.server.damage.HealthDamageObservations.committedDamageHealth(subject, source);
@@ -364,7 +382,9 @@ public final class AbyssExecutionGameTests {
             helper.assertTrue(lease.isActive() == agent,
                     "Constant reader was claimed without a working direct getter projection");
             if (agent) {
-                helper.assertTrue(subject.getHealth() == 30, "Agent did not override a constant health reader");
+                helper.assertTrue(subject.getHealth() == 30
+                                && VitalSuppressionService.rawRead(subject, subject::getHealth) == 40,
+                        "Agent did not project the reduced health while preserving the raw constant");
                 subject.setHealth(40);
                 helper.assertTrue(subject.getHealth() == 30 && subject.getEntityData().get(accessor) == 30,
                         "Constant getter setter admitted healing behind its projected value");
@@ -471,6 +491,14 @@ public final class AbyssExecutionGameTests {
             super.dropAllDeathLoot(level, source);
         }
     }
+    private static final class StringHealthCow extends Cow {
+        private String compatValue = Float.toHexString(36.5F);
+        private StringHealthCow(Level level) { super(EntityTypes.COW, level); }
+        @Override public float getHealth() { return decodeHealth(); }
+        @Override public void setHealth(float ignored) {}
+        private float decodeHealth() { return Float.parseFloat(compatValue); }
+    }
+
     private static final class ConstantHealthCow extends Cow {
         private boolean rejectWrites;
         private ConstantHealthCow(Level level) { super(EntityTypes.COW, level); }

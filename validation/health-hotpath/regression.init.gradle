@@ -1,0 +1,26 @@
+allprojects {
+    afterEvaluate {
+        def inverseJar = providers.gradleProperty('academyHealthInverseJar').orNull
+        if (inverseJar) {
+            def addon = file(inverseJar)
+            if (!addon.isFile()) throw new GradleException("Inverse Reasoning fixture is missing: $addon")
+            dependencies.add('runtimeOnly', files(addon))
+        }
+        neoForge.runs.named('gameTestServer') {
+            gameDirectory.set(file(inverseJar ? 'run/health-hotpath-inverse' : 'run/health-hotpath'))
+        }
+        def clientFixture = providers.gradleProperty('academyAbyssClientFixture').orNull
+        if (clientFixture) {
+            def world = file(clientFixture).canonicalFile
+            if (!world.toPath().startsWith(file('run').canonicalFile.toPath())
+                    || !world.name.startsWith('abyss-client-smoke')
+                    || !new File(world, 'saves/New World/level.dat').isFile()) {
+                throw new GradleException('Abyss client regression requires a copied smoke world')
+            }
+            neoForge.runs.named('clientDev') {
+                gameDirectory.set(world)
+                systemProperty 'academy.abyssSmoke', 'true'
+            }
+        }
+    }
+}

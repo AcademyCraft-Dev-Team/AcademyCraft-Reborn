@@ -1,17 +1,17 @@
 package org.academy.internal.server.entity;
 
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-
 import java.lang.ref.ReferenceQueue;
 import java.lang.ref.WeakReference;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 
-/** Weak instance membership with allocation-free reads, independent of mutable entity IDs. */
+/** Weak instance membership with lock-free reads, independent of mutable entity IDs. */
 final class WeakIdentitySet<T> {
-    private final Int2ObjectOpenHashMap<Entry<T>> buckets = new Int2ObjectOpenHashMap<>();
+    private final ConcurrentHashMap<Integer, Entry<T>> buckets = new ConcurrentHashMap<>();
     private final ReferenceQueue<T> collected = new ReferenceQueue<>();
 
-    synchronized boolean contains(T value) {
+    boolean contains(T value) {
+        if (buckets.isEmpty()) return false;
         for (var entry = buckets.get(System.identityHashCode(value)); entry != null; entry = entry.next) {
             if (entry.get() == value) return true;
         }
@@ -44,7 +44,7 @@ final class WeakIdentitySet<T> {
 
     synchronized void removeIf(Predicate<T> predicate) {
         drain();
-        var iterator = buckets.int2ObjectEntrySet().iterator();
+        var iterator = buckets.entrySet().iterator();
         while (iterator.hasNext()) {
             var bucket = iterator.next();
             Entry<T> head = bucket.getValue();
@@ -63,7 +63,7 @@ final class WeakIdentitySet<T> {
 
     private static final class Entry<T> extends WeakReference<T> {
         private final int hash;
-        private Entry<T> next;
+        private volatile Entry<T> next;
 
         private Entry(T value, ReferenceQueue<T> queue, int hash, Entry<T> next) {
             super(value, queue);

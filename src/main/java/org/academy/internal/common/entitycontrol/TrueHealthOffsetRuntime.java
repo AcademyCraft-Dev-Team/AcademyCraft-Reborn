@@ -47,11 +47,16 @@ public final class TrueHealthOffsetRuntime {
         }
         float raw = EntityControlApi.getAuthoritativeHealth(entity);
         if (VitalSuppressionService.isRawRead(entity)) return raw;
+        return projectHealth(entity, applyStoredOffset(entity, raw));
+    }
+
+    /** Applies the current instance offset to a finite value read from its authoritative storage. */
+    public static float applyStoredOffset(LivingEntity entity, float observed) {
         var state = ((HealthOffsetAccess) entity).academy$getHealthOffset();
-        if (state == null) return projectHealth(entity, raw);
+        if (state == null) return observed;
         double offset = Double.longBitsToDouble(state.encodedOffset ^ state.mask);
-        if (!Double.isFinite(offset) || offset < 0) return projectHealth(entity, raw);
-        return projectHealth(entity, Math.min(raw, (float) Math.max(0, state.maximum - offset)));
+        if (!Double.isFinite(offset) || offset < 0) return observed;
+        return Math.min(observed, (float) Math.max(0, state.maximum - offset));
     }
 
     private static float projectHealth(LivingEntity entity, float observed) {

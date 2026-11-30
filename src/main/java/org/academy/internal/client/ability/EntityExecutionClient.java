@@ -18,54 +18,54 @@ import org.academy.mixin.common.ExecutionEntitySectionAccess;
 import org.academy.mixin.common.ExecutionClassInstancesAccess;
 import org.academy.mixin.common.ExecutionEntitySectionsAccess;
 import org.academy.mixin.common.ExecutionEntityTickListAccess;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 
 import java.lang.ref.WeakReference;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 /** Server packets identify cleanup by dimension and UUID. Numeric IDs alone never select a subject. */
 public final class EntityExecutionClient {
-    private static final Map<UUID, WeakReference<Entity>> TERMINAL = Collections.synchronizedMap(new HashMap<>());
-    private static Object currentLevel;
+    private static final LevelMirror NO_LEVEL = new LevelMirror(null, Map.of());
+    private static volatile LevelMirror current = NO_LEVEL;
 
     private EntityExecutionClient() {
     }
 
     public static void initialize() {
         EntityExecutionRuntime.installClientTerminalPredicate(entity -> {
-            var level = Minecraft.getInstance().level;
-            if (level != currentLevel) {
-                TERMINAL.clear();
-                currentLevel = level;
-            }
-            var reference = TERMINAL.get(entity.getUUID());
+            var reference = mirror(Minecraft.getInstance().level).terminal.get(entity.getUUID());
             return reference != null && reference.get() == entity;
         });
     }
 
-    public static boolean rejectAdmission(Entity entity) {
-        var level = Minecraft.getInstance().level;
-        if (level != currentLevel) {
-            TERMINAL.clear();
-            currentLevel = level;
+    private static LevelMirror mirror(@Nullable ClientLevel level) {
+        var observed = current;
+        if (observed.level == level) return observed;
+        synchronized (EntityExecutionClient.class) {
+            if (current.level == level) return current;
+            if (Minecraft.getInstance().level != level) return NO_LEVEL;
+            current = level == null ? NO_LEVEL : new LevelMirror(level, new ConcurrentHashMap<>());
+            return current;
         }
-        if (entity instanceof Player || !TERMINAL.containsKey(entity.getUUID())) return false;
-        TERMINAL.put(entity.getUUID(), new WeakReference<>(entity));
+    }
+
+    public static boolean rejectAdmission(Entity entity) {
+        var terminal = mirror(Minecraft.getInstance().level).terminal;
+        if (entity instanceof Player || !terminal.containsKey(entity.getUUID())) return false;
+        terminal.put(entity.getUUID(), new WeakReference<>(entity));
         return true;
     }
 
     public static void accept(EntityExecutionStatePacket packet) {
         var level = Minecraft.getInstance().level;
-        if (level != currentLevel) {
-            TERMINAL.clear();
-            currentLevel = level;
-        }
+        var terminal = mirror(level).terminal;
         if (level == null || !level.dimension().identifier().equals(packet.dimension)) return;
         if (packet.phase == EntityExecutionStatePacket.PREPARING) {
             FrozenExecutionClient.prepare(packet.executionId, packet.targetId, packet.entityId, packet.delayTicks);
@@ -79,10 +79,10 @@ public final class EntityExecutionClient {
             try {
                 for (var target : findSubjects(level, packet.targetId)) {
                     org.academy.internal.client.render.entitycut.EntityCutClient.retainBeforeRemoval(target);
-                    TERMINAL.put(packet.targetId, new WeakReference<>(target));
+                    terminal.put(packet.targetId, new WeakReference<>(target));
                     cleanSubject(level, target);
                 }
-                TERMINAL.putIfAbsent(packet.targetId, new WeakReference<>(null));
+                terminal.putIfAbsent(packet.targetId, new WeakReference<>(null));
                 clean = findSubjects(level, packet.targetId).isEmpty();
             } catch (RuntimeException exception) {
                 clean = false;
@@ -90,6 +90,8 @@ public final class EntityExecutionClient {
             MisakaNetworkClient.send(new EntityExecutionAckPacket(packet.executionId, packet.targetId, clean));
         }
     }
+
+    private record LevelMirror(@Nullable ClientLevel level, Map<UUID, WeakReference<Entity>> terminal) {}
 
     private static Set<Entity> findSubjects(ClientLevel level, UUID targetId) {
         var subjects = Collections.newSetFromMap(new IdentityHashMap<Entity, Boolean>());
