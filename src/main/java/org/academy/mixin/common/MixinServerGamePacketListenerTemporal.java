@@ -7,6 +7,8 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.server.time.TemporalRuntime;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -14,6 +16,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = ServerGamePacketListenerImpl.class, priority = 1900)
 public abstract class MixinServerGamePacketListenerTemporal {
+    @Shadow
+    private int tickCount;
+    @Unique
+    private int academy$lastTemporalCorrection = -20;
+
+    @Unique
+    private static TemporalRuntime.PlayerSimulationHook academy$playerSimulationHook;
+
     private static final String ENSURE_MAIN_THREAD =
             "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/server/level/ServerLevel;)V";
 
@@ -30,15 +40,16 @@ public abstract class MixinServerGamePacketListenerTemporal {
             player.doTick();
             return;
         }
-        runtime.dispatchPlayerSimulationTicks(player, player::doTick);
+        var hook = academy$playerSimulationHook;
+        if (hook == null) academy$playerSimulationHook = hook = TemporalRuntime.linkPlayerSimulationHook();
+        hook.dispatch(runtime, player, player::doTick);
     }
 
     @Inject(
             method = "handleMovePlayer",
             at = @At(
                     value = "INVOKE",
-                    target = ENSURE_MAIN_THREAD,
-                    shift = At.Shift.AFTER
+                    target = "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;hasClientLoaded()Z"
             ),
             cancellable = true
     )
@@ -50,6 +61,31 @@ public abstract class MixinServerGamePacketListenerTemporal {
         var player = listener.player;
         var runtime = academy$runtime(player);
         if (runtime == null || !runtime.isPlayerSimulationPaused(player)) return;
+        double dx = packet.getX(player.getX()) - player.getX();
+        double dy = packet.getY(player.getY()) - player.getY();
+        double dz = packet.getZ(player.getZ()) - player.getZ();
+        if (dx * dx + dy * dy + dz * dz > 1.0E-6D && tickCount - academy$lastTemporalCorrection >= 20) {
+            academy$correctTemporalPosition(listener, player);
+        }
+        ci.cancel();
+    }
+
+    @Inject(method = "handleMovePlayer", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/server/level/ServerPlayer;move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V",
+            shift = At.Shift.AFTER), cancellable = true)
+    private void academy$correctTemporalBoundary(ServerboundMovePlayerPacket packet, CallbackInfo ci) {
+        var listener = (ServerGamePacketListenerImpl) (Object) this;
+        var player = listener.player;
+        var runtime = academy$runtime(player);
+        if (runtime == null || !runtime.isPlayerSimulationPaused(player)) return;
+        academy$correctTemporalPosition(listener, player);
+        player.level().getChunkSource().move(player);
+        ci.cancel();
+    }
+
+    @Unique
+    private void academy$correctTemporalPosition(ServerGamePacketListenerImpl listener, ServerPlayer player) {
+        academy$lastTemporalCorrection = tickCount;
         listener.teleport(
                 player.getX(),
                 player.getY(),
@@ -57,7 +93,6 @@ public abstract class MixinServerGamePacketListenerTemporal {
                 player.getYRot(),
                 player.getXRot()
         );
-        ci.cancel();
     }
 
     @Inject(

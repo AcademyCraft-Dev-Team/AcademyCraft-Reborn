@@ -1,0 +1,28 @@
+def tensuraMods = gradle.startParameter.projectProperties['temporalTensuraMods']
+if (tensuraMods) {
+    gradle.settingsEvaluated { settings ->
+        settings.dependencyResolutionManagement.versionCatalogs.maybeCreate('libs').version('neoforge', '26.2.0.93')
+    }
+}
+
+allprojects {
+    afterEvaluate {
+        sourceSets.main.java.srcDir(file('validation/temporal/presentation'))
+        if (tensuraMods) {
+            dependencies.add('runtimeOnly', fileTree(tensuraMods) {
+                include '*.jar'
+                exclude 'dragonminez-*.jar'
+            })
+            tasks.named('createMinecraftArtifacts') {
+                disableRecompilation.set(true)
+                gameSourcesArtifact.unset()
+                gameJarWithSourcesArtifact.unset()
+            }
+        }
+        neoForge.runs.named('clientDev') {
+            gameDirectory.set(file(tensuraMods ? 'run/temporal-presentation-tensura-smoke' : 'run/temporal-presentation-smoke'))
+            if (tensuraMods) systemProperty('academy.temporalTensuraSmoke', 'true')
+            programArguments.addAll('--width', '960', '--height', '540')
+        }
+    }
+}

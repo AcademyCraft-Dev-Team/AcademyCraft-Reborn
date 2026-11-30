@@ -10,6 +10,7 @@ import org.academy.internal.client.ability.teleport.ChunkLeapGodView;
 import org.academy.internal.client.ability.mentalout.PlayerControlClientState;
 import org.academy.internal.client.ability.mentalout.WideAreaInterferenceClientState;
 import org.academy.internal.client.render.vfx.CameraShakeManager;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.gen.Invoker;
@@ -20,6 +21,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Camera.class)
 public abstract class MixinCamera implements CameraSmoothingBridge {
+    @Inject(method = "getCameraEntityPartialTicks", at = @At("HEAD"), cancellable = true)
+    private void academy$sampleTemporalCamera(DeltaTracker deltaTracker, CallbackInfoReturnable<Float> cir) {
+        var entity = ((Camera) (Object) this).entity();
+        if (entity != null && TemporalEntityPresentation.hold(entity)) cir.setReturnValue(1.0F);
+    }
+
     @Shadow
     private float depthFar;
     @Shadow

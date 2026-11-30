@@ -9,7 +9,6 @@ import org.academy.api.server.time.TemporalPauseSource;
 import org.academy.api.server.time.TemporalScale;
 import org.academy.api.server.time.TemporalScope;
 
-import java.util.ArrayList;
 import java.util.UUID;
 import java.util.function.Predicate;
 
@@ -59,7 +58,7 @@ final class TemporalFieldResolver {
         if (channel == null) {
             throw new IllegalArgumentException("Temporal channel cannot be null.");
         }
-        var scales = new ArrayList<Double>();
+        double logarithmicScale = 0.0D;
         for (var field : fields) {
             if (!field.channels().contains(channel)
                     || !field.scope().contains(dimension, position, entityId)) {
@@ -69,13 +68,10 @@ final class TemporalFieldResolver {
                     || field.scale() == 0.0D && pauseImmunity.test(field.pauseSource())) {
                 continue;
             }
-            scales.add(field.scale());
+            if (field.scale() == 0.0D) return 0.0D;
+            logarithmicScale += Math.log(field.scale());
         }
-        return TemporalScale.compose(
-                scales,
-                false,
-                TemporalScale.DEFAULT_MAX_SCALE
-        );
+        return finish(logarithmicScale);
     }
 
     /** Resolves only save-scoped contributions for a server-global clock. */
@@ -86,17 +82,19 @@ final class TemporalFieldResolver {
         if (channel == null) {
             throw new IllegalArgumentException("Temporal channel cannot be null.");
         }
-        var scales = new ArrayList<Double>();
+        double logarithmicScale = 0.0D;
         for (var field : fields) {
             if (field.scope() instanceof TemporalScope.Save
                     && field.channels().contains(channel)) {
-                scales.add(field.scale());
+                if (field.scale() == 0.0D) return 0.0D;
+                logarithmicScale += Math.log(field.scale());
             }
         }
-        return TemporalScale.compose(
-                scales,
-                false,
-                TemporalScale.DEFAULT_MAX_SCALE
-        );
+        return finish(logarithmicScale);
+    }
+
+    private static double finish(double logarithmicScale) {
+        if (logarithmicScale >= Math.log(TemporalScale.DEFAULT_MAX_SCALE)) return TemporalScale.DEFAULT_MAX_SCALE;
+        return Math.exp(logarithmicScale);
     }
 }

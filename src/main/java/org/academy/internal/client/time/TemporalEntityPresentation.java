@@ -1,0 +1,152 @@
+package org.academy.internal.client.time;
+
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import org.academy.AcademyCraft;
+import org.academy.api.server.time.TemporalAccumulator;
+import org.academy.internal.common.network.TemporalEntityState;
+import org.academy.internal.common.network.TemporalVisualFields;
+import org.jspecify.annotations.Nullable;
+
+import java.util.IdentityHashMap;
+import java.util.Map;
+
+@EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
+public final class TemporalEntityPresentation {
+    private static final Map<Entity, TemporalEntityState.Anchor> FROZEN = new IdentityHashMap<>();
+    private static final Map<Entity, RateState> SCALED = new IdentityHashMap<>();
+
+    private TemporalEntityPresentation() {}
+
+    @SubscribeEvent
+    public static void register(RegisterClientPayloadHandlersEvent event) {
+        event.register(TemporalEntityState.TYPE, (packet, context) -> {
+            if (context.player().level() instanceof ClientLevel level) receive(level, packet);
+        });
+        event.register(TemporalVisualFields.TYPE, (packet, context) -> {
+            if (context.player().level() instanceof ClientLevel level) TemporalSpatialPresentation.receive(level, packet);
+        });
+    }
+
+    static void receive(ClientLevel level, TemporalEntityState packet) {
+        if (!level.dimension().identifier().equals(packet.dimension())) return;
+        var entity = level.getEntity(packet.entityId());
+        if (entity == null || !entity.getUUID().equals(packet.uuid())) return;
+        if (packet.anchor() == null) {
+            var previous = FROZEN.remove(entity);
+            if (previous != null) align(entity, previous);
+            if (packet.scale() == 1.0D || entity instanceof Player) {
+                SCALED.remove(entity);
+            } else {
+                SCALED.computeIfAbsent(entity, ignored -> new RateState()).scale = packet.scale();
+            }
+        } else {
+            SCALED.remove(entity);
+            FROZEN.put(entity, packet.anchor());
+            align(entity, packet.anchor());
+        }
+    }
+
+    @SubscribeEvent
+    public static void leave(EntityLeaveLevelEvent event) {
+        if (event.getLevel() instanceof ClientLevel) {
+            FROZEN.remove(event.getEntity());
+            SCALED.remove(event.getEntity());
+        }
+    }
+
+    @SubscribeEvent
+    public static void unload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ClientLevel level) {
+            TemporalSpatialPresentation.unload(level);
+            FROZEN.keySet().removeIf(entity -> entity.level() == level);
+            SCALED.keySet().removeIf(entity -> entity.level() == level);
+        }
+    }
+
+    public static boolean dispatchTicks(ClientLevel level, Entity entity) {
+        if (hold(entity)) return true;
+        var state = rate(entity);
+        if (state == null || state.dispatching) return false;
+        int ticks = state.accumulator.advance(state.scale, 8);
+        state.phase = state.accumulator.credit();
+        state.renderStart = ticks > 1 ? entity.position() : null;
+        state.ageStart = entity.tickCount;
+        state.dispatching = true;
+        try {
+            for (int i = 0; i < ticks && !entity.isRemoved(); i++) level.tickNonPassenger(entity);
+        } finally {
+            state.dispatching = false;
+        }
+        return true;
+    }
+
+    public static float samplePhase(Entity entity, float frame) {
+        if (hold(entity)) return 1.0F;
+        var state = rate(entity);
+        if (state == null || state.scale >= 1.0D) return frame;
+        return (float) Math.clamp(state.phase + frame * state.scale, 0.0D, 1.0D);
+    }
+
+    public static void sampleAcceleratedMotion(Entity entity, EntityRenderState renderState, float frame) {
+        var state = rate(entity);
+        if (state == null || state.renderStart == null) return;
+        var position = entity.position();
+        renderState.x = Mth.lerp(frame, state.renderStart.x, position.x);
+        renderState.y = Mth.lerp(frame, state.renderStart.y, position.y);
+        renderState.z = Mth.lerp(frame, state.renderStart.z, position.z);
+        renderState.ageInTicks = Mth.lerp(frame, (float) state.ageStart, entity.tickCount);
+    }
+
+    private static @Nullable RateState rate(Entity entity) {
+        return SCALED.isEmpty() ? null : SCALED.get(entity);
+    }
+
+    /** Reconcile vanilla interpolation without replacing the packet decoder's position base. */
+    public static boolean hold(Entity entity) {
+        if (FROZEN.isEmpty()) return false;
+        var anchor = FROZEN.get(entity);
+        if (anchor == null) return false;
+        var interpolation = entity.getInterpolation();
+        if (!entity.position().equals(anchor.position())
+                || entity.xOld != anchor.position().x || entity.yOld != anchor.position().y
+                || entity.zOld != anchor.position().z || entity.getYRot() != anchor.yaw()
+                || entity.getXRot() != anchor.pitch()
+                || interpolation != null && interpolation.hasActiveInterpolation()) {
+            align(entity, anchor);
+        }
+        return true;
+    }
+
+    private static void align(Entity entity, TemporalEntityState.Anchor anchor) {
+        if (entity.getInterpolation() != null) entity.getInterpolation().cancel();
+        if (!entity.position().equals(anchor.position())) entity.setPos(anchor.position());
+        entity.setYRot(anchor.yaw());
+        entity.setXRot(anchor.pitch());
+        entity.setOldPosAndRot(anchor.position(), anchor.yaw(), anchor.pitch());
+        if (entity instanceof LivingEntity living) {
+            living.yBodyRot = living.yBodyRotO = anchor.bodyYaw();
+            living.yHeadRot = living.yHeadRotO = anchor.headYaw();
+        }
+    }
+
+    private static final class RateState {
+        private final TemporalAccumulator accumulator = new TemporalAccumulator();
+        private double scale;
+        private double phase;
+        private boolean dispatching;
+        private @Nullable Vec3 renderStart;
+        private int ageStart;
+    }
+}

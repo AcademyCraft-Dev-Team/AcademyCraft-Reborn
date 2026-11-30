@@ -24,6 +24,7 @@ import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.sublevel.SubLevelContactResolver;
+import org.academy.internal.server.time.TemporalEntityTracking;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -63,7 +64,19 @@ public abstract class MixinEntity {
 
     @Inject(method = "move", at = @At("HEAD"), cancellable = true)
     private void academy$guardMovement(MoverType moverType, Vec3 movement, CallbackInfo ci) {
-        if (EntityMotionGuard.shouldBlockMovement((Entity) (Object) this, movement)) ci.cancel();
+        var entity = (Entity) (Object) this;
+        if (EntityMotionGuard.shouldBlockMovement(entity, movement) || TemporalEntityTracking.blockMotion(entity)) ci.cancel();
+    }
+
+    @ModifyVariable(method = "move", at = @At("HEAD"), argsOnly = true)
+    private Vec3 academy$clipTemporalNoPhysicsMotion(Vec3 movement) {
+        var entity = (Entity) (Object) this;
+        return entity.noPhysics ? TemporalEntityTracking.clipMotion(entity, movement) : movement;
+    }
+
+    @Inject(method = "move", at = @At("RETURN"))
+    private void academy$captureTemporalBoundary(MoverType moverType, Vec3 movement, CallbackInfo ci) {
+        TemporalEntityTracking.afterMove((Entity) (Object) this);
     }
 
     /**
@@ -74,7 +87,8 @@ public abstract class MixinEntity {
     @ModifyReturnValue(method = "collide", at = @At("RETURN"))
     private Vec3 academy$resolveSubLevelContacts(Vec3 resolved, Vec3 movement) {
         var entity = (Entity) (Object) this;
-        return entity.level() == null ? resolved : SubLevelContactResolver.resolveMovement(entity, movement, resolved);
+        return entity.level() == null ? resolved : TemporalEntityTracking.clipMotion(entity,
+                SubLevelContactResolver.resolveMovement(entity, movement, resolved));
     }
 
     @Inject(

@@ -8,12 +8,16 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.server.time.TemporalRuntime;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 /** Applies spatial temporal fields to natural-spawn category attempts. */
 @Mixin(value = NaturalSpawner.class, priority = 1900)
 public abstract class MixinNaturalSpawnerTemporalScaling {
+    @Unique
+    private static TemporalRuntime.NaturalSpawningHook academy$naturalSpawningHook;
+
     @Redirect(
             method = "spawnCategoryForChunk",
             at = @At(
@@ -43,7 +47,10 @@ public abstract class MixinNaturalSpawnerTemporalScaling {
         }
         var runtime = (TemporalRuntime) context.getAcademyCraftServer()
                 .getTemporalService();
-        runtime.dispatchNaturalSpawningTicks(
+        var hook = academy$naturalSpawningHook;
+        if (hook == null) academy$naturalSpawningHook = hook = TemporalRuntime.linkNaturalSpawningHook();
+        hook.dispatch(
+                runtime,
                 level,
                 position,
                 () -> NaturalSpawner.spawnCategoryForPosition(
