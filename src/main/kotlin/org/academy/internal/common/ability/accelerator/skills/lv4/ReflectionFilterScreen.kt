@@ -9,6 +9,7 @@ import net.minecraft.world.effect.MobEffectCategory
 import org.academy.api.client.gui.imgui.ImGuiUtilApi
 import org.academy.api.client.gui.screen.UiScreen
 import org.academy.api.client.gui.util.border
+import org.academy.internal.client.gui.AcademyGuiFont
 import org.academy.internal.client.gui.OperationGuideOverlay
 import org.academy.internal.client.gui.layout.ReflectionFilterLayout
 import org.academy.internal.client.gui.layout.ReflectionFilterLayout.Body
@@ -19,7 +20,7 @@ import org.academy.internal.client.gui.layout.buildReflectionFilterLayout
 import org.misaka.MisakaNetworkClient
 import java.util.Locale
 
-class ReflectionFilterScreen(data: ReflectionFilter.Data) : UiScreen(label("title")) {
+class ReflectionFilterScreen(data: ReflectionFilter.Data) : UiScreen(label("title"), AcademyGuiFont.get()) {
     private var data = ReflectionFilter.normalizeData(data.copy())
     private val allEffects = BuiltInRegistries.MOB_EFFECT.mapNotNull { effect ->
         val id = BuiltInRegistries.MOB_EFFECT.getKey(effect) ?: return@mapNotNull null
@@ -114,8 +115,8 @@ class ReflectionFilterScreen(data: ReflectionFilter.Data) : UiScreen(label("titl
             val addLabel = if (font.width(fullLabel) <= add.width - 6) fullLabel else label(list.shortAddKey)
             drawButton(graphics, add, addLabel, mouseX, mouseY, enabled = enabled, leftAligned = true)
             if (add.contains(mouseX.toDouble(), mouseY.toDouble())) {
-                if (full) graphics.setTooltipForNextFrame(label("list_full", label(list.headingKey)), mouseX, mouseY)
-                else if (addLabel != fullLabel) graphics.setTooltipForNextFrame(fullLabel, mouseX, mouseY)
+                if (full) graphics.setTooltipForNextFrame(font, label("list_full", label(list.headingKey)), mouseX, mouseY)
+                else if (addLabel != fullLabel) graphics.setTooltipForNextFrame(font, fullLabel, mouseX, mouseY)
             }
             if (body.narrow) {
                 drawButton(
@@ -183,7 +184,7 @@ class ReflectionFilterScreen(data: ReflectionFilter.Data) : UiScreen(label("titl
             if (hover) tooltip = Component.literal("$name\n$id")
         }
         graphics.disableScissor()
-        tooltip?.let { graphics.setTooltipForNextFrame(it, mouseX, mouseY) }
+        tooltip?.let { graphics.setTooltipForNextFrame(font, it, mouseX, mouseY) }
         drawScrollBar(graphics, bounds.scrollbar, state.scroll, bounds.maxScroll(items.size))
     }
 
@@ -382,7 +383,7 @@ class ReflectionFilterScreen(data: ReflectionFilter.Data) : UiScreen(label("titl
             selected || hover || primary -> TEXT
             else -> DIM
         }, centered = !leftAligned)
-        if (hover && font.width(value) > content.width) graphics.setTooltipForNextFrame(value, mouseX, mouseY)
+        if (hover && font.width(value) > content.width) graphics.setTooltipForNextFrame(font, value, mouseX, mouseY)
     }
 
     private class ListState(var scroll: Int = 0, var selected: String? = null)

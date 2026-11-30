@@ -8,9 +8,11 @@ import net.minecraft.network.chat.Component
 import org.academy.api.client.gui.imgui.ImGuiUtilApi
 import org.academy.api.client.gui.screen.UiScreen
 import org.academy.api.client.gui.util.border
+import org.academy.internal.client.gui.AcademyGuiFont
 import org.academy.internal.client.gui.OperationGuideOverlay
 import org.academy.internal.client.gui.layout.LocationTeleportDetailLayout
 import org.academy.internal.client.gui.layout.LocationTeleportFormLayout
+import org.academy.internal.client.gui.layout.LocationTeleportHeaderWidths
 import org.academy.internal.client.gui.layout.LocationTeleportLayout
 import org.academy.internal.client.gui.layout.LocationTeleportListLayout
 import org.academy.internal.client.gui.layout.LocationTeleportPage
@@ -21,7 +23,7 @@ import org.academy.internal.common.skilldata.LocationTeleportData.Mark
 import org.lwjgl.glfw.GLFW
 import org.misaka.MisakaNetworkClient
 
-class LocationTeleportScreen : UiScreen(label("title")) {
+class LocationTeleportScreen : UiScreen(label("title"), AcademyGuiFont.get()) {
     private val book = LocationTeleportBook()
     private val guide = OperationGuideOverlay()
     private lateinit var layout: LocationTeleportLayout
@@ -69,7 +71,10 @@ class LocationTeleportScreen : UiScreen(label("title")) {
         })
 
     private fun updateLayout() {
-        layout = buildLocationTeleportLayout(width, height, page)
+        val guideLabel = if (width < 350) Component.literal("?") else Component.translatable("screen.academy.operation_guide")
+        val header = LocationTeleportHeaderWidths(font.width(label("refresh")) + 8,
+            font.width(label("close")) + 8, font.width(guideLabel) + 20)
+        layout = buildLocationTeleportLayout(width, height, page, header)
         guide.reset()
         val form = layout.form
         placeInput(nameBox, form?.name, 5)
@@ -95,20 +100,25 @@ class LocationTeleportScreen : UiScreen(label("title")) {
         if (!::layout.isInitialized) return
         val panel = layout.panel
         if (layout.title.width <= 0 || panel.height < 48) return
-        surface(graphics, panel, PANEL, RULE)
-        val titleFrame = if (layout.restricted) layout.title else layout.title.copy(width = layout.title.width - 94)
-        text(graphics, titleFrame, title, TEXT, mouseX, mouseY)
-        graphics.fill(layout.title.x, panel.y + 23, layout.title.right, panel.y + 24, RULE)
+        fill(graphics, panel, PANEL)
+        fill(graphics, panel.copy(height = 1), FRAME)
+        fill(graphics, panel.copy(y = panel.bottom - 1, height = 1), RULE)
+        text(graphics, layout.title, title, TEXT, mouseX, mouseY)
+        fill(graphics, layout.headerRule, RULE)
+        fill(graphics, layout.footerRule, RULE)
+        layout.splitRule?.let { fill(graphics, it, DIVIDER) }
 
         if (layout.restricted) {
             guide.reset()
             if (panel.height >= 66) {
                 text(graphics, layout.title.copy(y = panel.y + 29), label("small_window"), MUTED, mouseX, mouseY)
             }
-            action(graphics, layout.footer.single(), Component.translatable("gui.done"), mouseX, mouseY)
+            action(graphics, layout.footerPrimary, label("close"), mouseX, mouseY)
             return
         }
 
+        layout.refresh?.let { action(graphics, it, label("refresh"), mouseX, mouseY, quiet = true) }
+        layout.close?.let { action(graphics, it, label("close"), mouseX, mouseY, quiet = true) }
         layout.tabs.getOrNull(0)?.let {
             action(graphics, it, label("marks"), mouseX, mouseY, selected = page == LocationTeleportPage.LIST)
             action(graphics, layout.tabs[1], label("details"), mouseX, mouseY, selected = page == LocationTeleportPage.DETAIL)
@@ -122,43 +132,47 @@ class LocationTeleportScreen : UiScreen(label("title")) {
     }
 
     private fun renderMarks(graphics: GuiGraphicsExtractor, list: LocationTeleportListLayout, mouseX: Int, mouseY: Int) {
-        surface(graphics, list.panel, SECTION, RULE)
-        val status = when {
+        text(graphics, list.heading, label("marks"), TEXT, mouseX, mouseY)
+        val hint = when {
             book.awaitingRemoval -> label("waiting_update")
             !book.hasSnapshot -> label("loading")
             book.marks.isEmpty() -> Component.translatable("academy.location_teleport.empty")
-            else -> label("marks")
+            else -> label("selection_hint")
         }
-        val heading = LocationTeleportRect(list.panel.x + 6, list.panel.y + 5, list.panel.width - 12, 10)
-        text(graphics, heading, status, MUTED, mouseX, mouseY)
 
         val rows = list.rows
+        val visible = minOf(list.visibleRows, book.marks.size - scroll)
         graphics.enableScissor(rows.x, rows.y, rows.right, rows.bottom)
-        for (slot in 0 until list.visibleRows) {
+        for (slot in 0 until visible) {
             val index = scroll + slot
             val mark = book.marks.getOrNull(index) ?: break
             val row = list.row(slot)
             val selected = index == book.selectedIndex
             val hovered = book.canUseIndices && contains(row, mouseX, mouseY)
-            val confirming = index == book.confirmingIndex
-            val color = when {
-                selected -> SELECTED
+            fill(graphics, row, when {
                 hovered -> HOVER
-                slot % 2 == 0 -> ROW
-                else -> ROW_ALTERNATE
+                selected -> SELECTED
+                else -> ROW
+            })
+            if (selected) graphics.fill(row.x, row.y, row.x + 1, row.bottom, FRAME)
+            val name = displayName(mark, index)
+            val flags = when {
+                index == book.quickIndex && index == book.defensiveIndex -> label("row_both")
+                index == book.quickIndex -> label("row_quick")
+                index == book.defensiveIndex -> label("row_defensive")
+                else -> null
             }
-            fill(graphics, row, color)
-            if (selected) graphics.fill(row.x, row.y + 1, row.x + 2, row.bottom - 1, TEXT)
-            val actions = if (selected) list.removeActions(row, confirming) else emptyList()
-            val textRight = actions.firstOrNull()?.x ?: row.right
-            val name = LocationTeleportRect(row.x + 5, row.y + 4, textRight - row.x - 8, 10)
-            text(graphics, name, displayName(mark, index), if (selected || hovered) TEXT else MUTED, mouseX, mouseY)
-            if (actions.isNotEmpty()) {
-                action(graphics, actions[0], label(if (confirming) "confirm_remove" else "remove"), mouseX, mouseY)
-                if (confirming) action(graphics, actions[1], Component.translatable("gui.cancel"), mouseX, mouseY)
+            val content = row.inset(5, 0).copy(y = baseline(row), height = 10)
+            val flagsWidth = flags?.let { font.width(it) + 8 } ?: 0
+            val nameFrame = content.copy(width = content.width - flagsWidth)
+            text(graphics, nameFrame, name, if (book.canUseIndices) TEXT else MUTED, mouseX, mouseY)
+            if (flags != null) {
+                val flagX = nameFrame.x + font.width(clipped(name.string, nameFrame.width)) + 8
+                text(graphics, content.copy(x = flagX, width = content.right - flagX), flags, MUTED, mouseX, mouseY)
             }
         }
         graphics.disableScissor()
+        text(graphics, list.hint(visible), hint, MUTED, mouseX, mouseY)
 
         val maxScroll = maxScroll(list)
         if (maxScroll > 0) {
@@ -170,7 +184,6 @@ class LocationTeleportScreen : UiScreen(label("title")) {
     }
 
     private fun renderDetail(graphics: GuiGraphicsExtractor, detail: LocationTeleportDetailLayout, mouseX: Int, mouseY: Int) {
-        surface(graphics, detail.panel, SECTION, RULE)
         val index = book.selectedIndex
         val mark = index?.let { book.marks[it] }
         if (index == null || mark == null) {
@@ -179,42 +192,55 @@ class LocationTeleportScreen : UiScreen(label("title")) {
             return
         }
         text(graphics, detail.name, displayName(mark, index), TEXT, mouseX, mouseY)
-        text(graphics, detail.dimension, label("dimension", mark.dimension()), MUTED, mouseX, mouseY)
-        val values = listOf(mark.x(), mark.y(), mark.z())
-        detail.coordinates.forEachIndexed { axis, frame ->
-            fill(graphics, frame, ROW)
-            graphics.text(font, AXES[axis], frame.x + 3, frame.y + 1, MUTED, false)
-            coordinate(graphics, frame, values[axis])
+        val dimension = when (mark.dimension()) {
+            "minecraft:overworld" -> label("overworld")
+            "minecraft:the_nether" -> label("nether")
+            "minecraft:the_end" -> label("end")
+            else -> Component.literal(mark.dimension())
         }
-        renderSwitch(graphics, detail.switches[0], label("quick"), index == book.quickIndex, mouseX, mouseY)
-        renderSwitch(graphics, detail.switches[1], label("defensive"), index == book.defensiveIndex, mouseX, mouseY)
-    }
-
-    private fun coordinate(graphics: GuiGraphicsExtractor, frame: LocationTeleportRect, value: Int) {
-        val text = value.toString()
-        val scale = minOf(1f, (frame.width - 6).toFloat() / font.width(text).coerceAtLeast(1))
+        detailRow(graphics, detail.dimension, label("dimension", dimension), mouseX, mouseY)
+        val xyz = "X ${mark.x()}   Y ${mark.y()}   Z ${mark.z()}"
+        fill(graphics, detail.coordinates, ROW)
+        val content = rowText(detail.coordinates)
+        val scale = minOf(1f, content.width.toFloat() / font.width(xyz))
         val pose = graphics.pose()
         pose.pushMatrix()
-        pose.translate((frame.x + 3).toFloat(), (frame.y + 12).toFloat())
+        pose.translate(content.x.toFloat(), content.y + (1 - scale) * font.lineHeight / 2)
         pose.scale(scale, scale)
-        graphics.text(font, text, 0, 0, TEXT, false)
+        graphics.text(font, xyz, 0, 0, TEXT, false)
         pose.popMatrix()
+        if (scale < 1f && contains(detail.coordinates, mouseX, mouseY)) {
+            graphics.setTooltipForNextFrame(font, Component.literal(xyz), mouseX, mouseY)
+        }
+        fill(graphics, detail.separator, DIVIDER)
+        detailRow(graphics, detail.quick, flagLabel("quick", index == book.quickIndex), mouseX, mouseY, interactive = true)
+        detailRow(graphics, detail.defensive, flagLabel("defensive", index == book.defensiveIndex), mouseX, mouseY, interactive = true)
+        if (book.confirmingIndex == index) {
+            action(graphics, detail.removalActions[0], label("confirm_remove"), mouseX, mouseY)
+            action(graphics, detail.removalActions[1], Component.translatable("gui.cancel"), mouseX, mouseY, quiet = true)
+        } else {
+            action(graphics, detail.remove, label("remove"), mouseX, mouseY, quiet = true, leftAligned = true)
+        }
     }
 
-    private fun renderSwitch(
-        graphics: GuiGraphicsExtractor, bounds: LocationTeleportRect, name: Component,
-        selected: Boolean, mouseX: Int, mouseY: Int
+    private fun flagLabel(key: String, selected: Boolean): Component =
+        label("flag_state", label(key), label(if (selected) "flag_set" else "flag_unset"))
+
+    private fun detailRow(
+        graphics: GuiGraphicsExtractor, bounds: LocationTeleportRect, value: Component,
+        mouseX: Int, mouseY: Int, interactive: Boolean = false
     ) {
-        val hovered = contains(bounds, mouseX, mouseY)
-        controlSurface(graphics, bounds, true, selected, hovered)
-        val tick = LocationTeleportRect(bounds.x + 5, bounds.y + 6, 8, 8)
-        surface(graphics, tick, if (selected) TEXT else SECTION, if (selected) TEXT else MUTED)
-        text(graphics, LocationTeleportRect(tick.right + 5, bounds.y + 6, bounds.width - 22, 10),
-            name, if (selected || hovered) TEXT else MUTED, mouseX, mouseY)
+        fill(graphics, bounds, if (interactive && contains(bounds, mouseX, mouseY)) HOVER else ROW)
+        text(graphics, rowText(bounds), value, TEXT, mouseX, mouseY)
     }
+
+    private fun baseline(bounds: LocationTeleportRect): Int = bounds.y + (bounds.height - font.lineHeight) / 2
+
+    private fun rowText(bounds: LocationTeleportRect): LocationTeleportRect =
+        bounds.inset(4, 0).copy(y = baseline(bounds), height = font.lineHeight)
 
     private fun renderForm(graphics: GuiGraphicsExtractor, form: LocationTeleportFormLayout, mouseX: Int, mouseY: Int, a: Float) {
-        surface(graphics, form.panel, SECTION, RULE)
+        text(graphics, form.heading, label("form_title"), TEXT, mouseX, mouseY)
         action(graphics, form.mode[0], label("current_position"), mouseX, mouseY, selected = useCurrent)
         action(graphics, form.mode[1], label("manual_coordinates"), mouseX, mouseY, selected = !useCurrent)
         renderInput(graphics, form.name, nameBox, mouseX, mouseY, a)
@@ -240,32 +266,32 @@ class LocationTeleportScreen : UiScreen(label("title")) {
     }
 
     private fun renderFooter(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
-        val bounds = layout.footer
-        if (layout.form != null) {
-            action(graphics, bounds[0], Component.translatable("gui.cancel"), mouseX, mouseY)
-            action(graphics, bounds[1], label("save"), mouseX, mouseY, primary = true)
-            return
+        val adding = layout.form != null
+        val secondary = if (adding) Component.translatable("gui.cancel") else label("add")
+        layout.footerSecondary?.let {
+            action(graphics, it, secondary, mouseX, mouseY, enabled = adding || !book.awaitingRemoval,
+                quiet = true, leftAligned = true)
         }
-        action(graphics, bounds[0], label("add"), mouseX, mouseY, enabled = !book.awaitingRemoval)
-        action(graphics, bounds[1], Component.translatable("academy.location_teleport.refresh"), mouseX, mouseY)
-        action(graphics, bounds[2], Component.translatable("gui.done"), mouseX, mouseY)
-        action(graphics, bounds[3], label("teleport"), mouseX, mouseY, enabled = book.selectedIndex != null, primary = true)
+        action(graphics, layout.footerPrimary, label(if (adding) "save" else "teleport"), mouseX, mouseY,
+            enabled = adding || book.selectedIndex != null, primary = true)
     }
 
     private fun action(
         graphics: GuiGraphicsExtractor, bounds: LocationTeleportRect, label: Component, mouseX: Int, mouseY: Int,
-        enabled: Boolean = true, selected: Boolean = false, primary: Boolean = false
+        enabled: Boolean = true, selected: Boolean = false, primary: Boolean = false,
+        quiet: Boolean = false, leftAligned: Boolean = false
     ) {
         val hovered = enabled && contains(bounds, mouseX, mouseY)
-        controlSurface(graphics, bounds, enabled, selected, hovered, primary)
-        val text = clipped(label.string, bounds.width - 4)
+        if (!quiet) controlSurface(graphics, bounds, enabled, selected, hovered, primary)
+        else if (hovered) fill(graphics, bounds, HOVER)
+        val text = clipped(label.string, bounds.width - 8)
         val color = when {
             !enabled -> DISABLED
             selected || hovered || primary -> TEXT
             else -> MUTED
         }
-        graphics.text(font, text, bounds.x + (bounds.width - font.width(text)) / 2,
-            bounds.y + (bounds.height - 8) / 2, color, false)
+        val x = if (leftAligned) bounds.x else bounds.x + (bounds.width - font.width(text)) / 2
+        graphics.text(font, text, x, baseline(bounds), color, false)
         if (hovered && text != label.string) graphics.setTooltipForNextFrame(font, label, mouseX, mouseY)
     }
 
@@ -308,14 +334,19 @@ class LocationTeleportScreen : UiScreen(label("title")) {
     override fun mouseClicked(e: MouseButtonEvent, isDoubleClick: Boolean): Boolean {
         if (ImGuiUtilApi.wantCaptureMouse()) return true
         if (e.button() != 0 || !::layout.isInitialized) return super.mouseClicked(e, isDoubleClick)
-        val footer = layout.footer
         if (layout.restricted) {
-            if (layout.panel.height >= 48 && hit(footer.single(), e)) {
+            if (layout.panel.height >= 48 && hit(layout.footerPrimary, e)) {
                 onClose()
                 return true
             }
             return super.mouseClicked(e, isDoubleClick)
         }
+        if (layout.close?.let { hit(it, e) } == true) {
+            onClose()
+            return true
+        }
+        val secondary = layout.footerSecondary?.let { hit(it, e) } == true
+        val primary = hit(layout.footerPrimary, e)
         val form = layout.form
         if (form != null) {
             if (clickInput(form.name, nameBox, e, isDoubleClick)) return true
@@ -328,53 +359,48 @@ class LocationTeleportScreen : UiScreen(label("title")) {
             when {
                 hit(form.mode[0], e) -> setSaveMode(true)
                 hit(form.mode[1], e) -> setSaveMode(false)
-                hit(footer[0], e) -> changePage(returnPage)
-                hit(footer[1], e) -> saveMark()
+                secondary -> changePage(returnPage)
+                primary -> saveMark()
                 else -> return super.mouseClicked(e, isDoubleClick)
             }
             return true
         }
 
-        val list = layout.marks
-        val slot = list?.rowAt(e.x(), e.y())
-        val index = slot?.let { scroll + it }
-        if (list != null && slot != null && index != null && index in book.marks.indices && book.canUseIndices) {
-            if (handleRowClick(list, slot, index, e)) return true
+        val index = layout.marks?.rowAt(e.x(), e.y())?.let { scroll + it }
+        if (index != null && index in book.marks.indices && book.canUseIndices) {
+            book.select(index)
+            return true
+        }
+        val detail = layout.detail
+        val selectedIndex = book.selectedIndex
+        if (detail != null && selectedIndex != null && hit(detail.remove, e)) {
+            if (book.confirmingIndex == null) {
+                book.beginRemoval(selectedIndex)
+            } else if (hit(detail.removalActions[0], e)) {
+                book.confirmRemoval()?.let { MisakaNetworkClient.send(LocationTeleport.RemoveMarkPacket(it)) }
+            } else {
+                book.cancelRemoval()
+            }
+            guide.reset()
+            return true
         }
         book.cancelRemoval()
         when {
             layout.tabs.getOrNull(0)?.let { hit(it, e) } == true -> changePage(LocationTeleportPage.LIST)
             layout.tabs.getOrNull(1)?.let { hit(it, e) } == true -> changePage(LocationTeleportPage.DETAIL)
-            hit(footer[0], e) -> if (!book.awaitingRemoval) {
+            secondary -> if (!book.awaitingRemoval) {
                 returnPage = page
                 changePage(LocationTeleportPage.ADD)
             }
-            hit(footer[1], e) -> requestMarks()
-            hit(footer[2], e) -> onClose()
-            hit(footer[3], e) -> book.selectedIndex?.let {
+            layout.refresh?.let { hit(it, e) } == true -> requestMarks()
+            primary -> selectedIndex?.let {
                 MisakaNetworkClient.send(LocationTeleport.TeleportToMarkPacket(it))
                 onClose() // Preserve the existing cast flow, not a result acknowledgement.
             }
-            layout.detail?.switches?.get(0)?.let { hit(it, e) } == true -> selectFlag(false)
-            layout.detail?.switches?.get(1)?.let { hit(it, e) } == true -> selectFlag(true)
+            selectedIndex != null && detail != null && hit(detail.quick, e) -> selectFlag(false)
+            selectedIndex != null && detail != null && hit(detail.defensive, e) -> selectFlag(true)
             else -> return super.mouseClicked(e, isDoubleClick)
         }
-        return true
-    }
-
-    private fun handleRowClick(list: LocationTeleportListLayout, slot: Int, index: Int, e: MouseButtonEvent): Boolean {
-        if (book.selectedIndex == index) {
-            val confirming = book.confirmingIndex == index
-            val actions = list.removeActions(list.row(slot), confirming)
-            if (hit(actions[0], e)) {
-                if (confirming) {
-                    book.confirmRemoval()?.let { MisakaNetworkClient.send(LocationTeleport.RemoveMarkPacket(it)) }
-                } else book.beginRemoval(index)
-                guide.reset()
-                return true
-            }
-        }
-        book.select(index) // Selecting (or clicking Cancel on the selected row) sends no packet.
         return true
     }
 
@@ -474,13 +500,14 @@ class LocationTeleportScreen : UiScreen(label("title")) {
 
     private companion object {
         private val AXES = listOf("X", "Y", "Z")
-        private const val PANEL = 0x70000000
-        private const val SECTION = 0x40000000
-        private const val ROW = 0x16FFFFFF
-        private const val ROW_ALTERNATE = 0x0BFFFFFF
-        private const val HOVER = 0x28FFFFFF
-        private const val SELECTED = 0x3BFFFFFF
-        private const val RULE = 0x60FFFFFF
+        private const val PANEL = 0x80000000.toInt()
+        private const val SECTION = 0x38000000
+        private const val ROW = 0x40000000
+        private const val HOVER = 0x18FFFFFF
+        private const val SELECTED = 0x28000000
+        private const val FRAME = 0xC8FFFFFF.toInt()
+        private const val RULE = 0x5EFFFFFF
+        private const val DIVIDER = 0x38FFFFFF
         private const val TEXT = 0xFFFFFFFF.toInt()
         private const val MUTED = 0xC4FFFFFF.toInt()
         private const val DISABLED = 0x66FFFFFF

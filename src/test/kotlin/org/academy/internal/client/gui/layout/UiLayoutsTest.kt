@@ -21,20 +21,39 @@ class UiLayoutsTest {
 
     @Test
     fun `location mark book keeps details and actions within the panel`() {
-        val wide = buildLocationTeleportLayout(854, 480, LocationTeleportPage.LIST)
-        assertEquals(LocationTeleportRect(217, 122, 420, 236), wide.panel)
-        assertTrue(wide.marks!!.panel.right < wide.detail!!.panel.x)
-        assertEquals(3, wide.detail.coordinates.size)
-        assertEquals(4, wide.footer.size)
+        val header = LocationTeleportHeaderWidths(refresh = 78, close = 34, guide = 104)
+        val wide = buildLocationTeleportLayout(427, 240, LocationTeleportPage.LIST, header)
+        val listPane = wide.marks!!
+        val detailPane = wide.detail!!
+        assertTrue(listPane.panel.width > detailPane.panel.width * 2)
+        assertEquals(listPane.panel.right, wide.splitRule!!.x)
+        assertEquals(wide.splitRule.right, detailPane.panel.x)
+        assertTrue(wide.title.right < wide.refresh!!.x && wide.refresh.right < wide.close!!.x)
+        assertEquals(wide.panel.right - header.guide, wide.close!!.right)
+        assertTrue(detailPane.dimension.bottom < detailPane.coordinates.y)
+        assertTrue(detailPane.coordinates.bottom < detailPane.quick.y)
+        assertTrue(detailPane.quick.bottom < detailPane.defensive.y)
+        assertTrue(detailPane.defensive.bottom < detailPane.remove.y)
+        assertTrue(detailPane.remove.bottom <= wide.footerRule.y)
+        assertTrue(wide.footerSecondary!!.right < wide.footerPrimary.x)
+        assertEquals(0, listPane.rowAt(listPane.row(0).x.toDouble(), listPane.row(0).y.toDouble()))
+        assertEquals(null, listPane.rowAt(listPane.row(0).x.toDouble(), listPane.row(0).bottom.toDouble()))
+        assertTrue(listPane.hint(listPane.visibleRows).bottom <= wide.footerRule.y)
 
-        val list = buildLocationTeleportLayout(328, 220, LocationTeleportPage.LIST)
-        val detail = buildLocationTeleportLayout(328, 220, LocationTeleportPage.DETAIL)
-        val add = buildLocationTeleportLayout(328, 220, LocationTeleportPage.ADD)
+        val compactHeader = header.copy(guide = 24)
+        val list = buildLocationTeleportLayout(328, 196, LocationTeleportPage.LIST, compactHeader)
+        val detail = buildLocationTeleportLayout(328, 196, LocationTeleportPage.DETAIL, compactHeader)
+        val add = buildLocationTeleportLayout(328, 196, LocationTeleportPage.ADD, compactHeader)
         assertEquals(2, list.tabs.size)
         assertTrue(list.marks != null && list.detail == null)
         assertTrue(detail.marks == null && detail.detail != null)
+        assertTrue(detail.detail!!.remove.bottom <= detail.footerRule.y)
+        assertEquals(detail.detail.remove.x, detail.detail.removalActions.first().x)
+        assertEquals(detail.detail.remove.right, detail.detail.removalActions.last().right)
         assertEquals(3, add.form!!.coordinates.size)
-        assertTrue(add.form.error.bottom < add.footer[0].y)
+        assertTrue(add.form.error.bottom < add.footerRule.y)
+        assertEquals(null, add.refresh)
+        assertTrue(buildLocationTeleportLayout(210, 146, LocationTeleportPage.LIST, compactHeader).restricted)
     }
 
     @Test
@@ -81,14 +100,15 @@ class UiLayoutsTest {
     fun `precision chrome reserves separate slots guide tools and save`() {
         for ((width, height) in listOf(206 to 142, 324 to 192, 362 to 214, 423 to 236, 850 to 476)) {
             val panel = ProgramEditorBounds(2, 2, width, height)
-            val guide = if (width < 346) 22 else 108
+            val guide = 22
             val chrome = buildPrecisionEditorChrome(panel, 10, guide, 158)
             assertEquals(10, chrome.slots.size)
             assertTrue(chrome.slots.first().x >= panel.x)
             assertTrue(chrome.slots.all { it.width >= 12 && it.right <= panel.right })
             assertTrue(chrome.slots.zipWithNext().all { (a, b) -> a.right < b.x })
             assertTrue(chrome.title.right <= chrome.tools.first().bounds.x)
-            if (width < 500) assertTrue(chrome.title.bottom < chrome.slots.first().y)
+            if (width < 350) assertTrue(chrome.title.bottom < chrome.slots.first().y)
+            else if (width < 430) assertTrue(chrome.slots.last().bottom < chrome.headerRule.y)
             else assertTrue(chrome.title.right < chrome.slots.first().x &&
                 chrome.slots.last().right <= chrome.tools.first().bounds.x)
             assertTrue(chrome.more.right <= panel.right - guide)

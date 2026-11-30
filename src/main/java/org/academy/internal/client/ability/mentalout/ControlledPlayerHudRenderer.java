@@ -1,7 +1,6 @@
 package org.academy.internal.client.ability.mentalout;
 
 import net.minecraft.client.DeltaTracker;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
@@ -10,6 +9,7 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import org.academy.internal.client.gui.AcademyGuiFont;
 import org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager;
 
 /**
@@ -119,7 +119,7 @@ public final class ControlledPlayerHudRenderer {
         if (stack.isEmpty()) return;
         if (entity == null) graphics.item(stack, x, y, seed);
         else graphics.item(entity, stack, x, y, seed);
-        graphics.itemDecorations(Minecraft.getInstance().font, stack, x, y);
+        graphics.itemDecorations(AcademyGuiFont.get(), stack, x, y);
     }
 
     private static void renderStatus(
@@ -191,7 +191,7 @@ public final class ControlledPlayerHudRenderer {
                 xLeft + 1 + Math.round(180 * state.experienceProgress()), xpY + 4, 0xFF80C71F);
         if (state.experienceLevel() > 0) {
             graphics.centeredText(
-                    Minecraft.getInstance().font,
+                    AcademyGuiFont.get(),
                     Integer.toString(state.experienceLevel()),
                     graphics.guiWidth() / 2,
                     graphics.guiHeight() - 36,

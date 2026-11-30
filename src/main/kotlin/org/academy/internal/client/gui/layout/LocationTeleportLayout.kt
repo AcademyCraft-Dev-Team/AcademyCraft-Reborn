@@ -22,49 +22,66 @@ internal data class LocationTeleportRect(val x: Int, val y: Int, val width: Int,
 
 internal enum class LocationTeleportPage { LIST, DETAIL, ADD }
 
-internal data class LocationTeleportListLayout(val panel: LocationTeleportRect, val rows: LocationTeleportRect) {
-    val visibleRows: Int get() = rows.height / ROW_HEIGHT
-    val track: LocationTeleportRect get() = LocationTeleportRect(rows.right + 2, rows.y, 3, visibleRows * ROW_HEIGHT)
+internal data class LocationTeleportListLayout(val panel: LocationTeleportRect) {
+    val heading = LocationTeleportRect(panel.x + 6, panel.y + 6, panel.width - 12, 10)
+    val rows = LocationTeleportRect(heading.x, heading.bottom + 4, heading.width, panel.bottom - heading.bottom - 20)
+    val visibleRows: Int get() = rows.height / ROW_STEP
+    val track: LocationTeleportRect get() = LocationTeleportRect(rows.right + 2, rows.y, 2, visibleRows * ROW_STEP)
 
     fun row(slot: Int): LocationTeleportRect =
-        LocationTeleportRect(rows.x, rows.y + slot * ROW_HEIGHT, rows.width, ROW_HEIGHT - 1)
+        LocationTeleportRect(rows.x, rows.y + slot * ROW_STEP, rows.width, ROW_STEP - 3)
 
     fun rowAt(mouseX: Double, mouseY: Double): Int? {
         if (!rows.contains(mouseX, mouseY)) return null
-        val slot = ((mouseY - rows.y) / ROW_HEIGHT).toInt()
+        val slot = ((mouseY - rows.y) / ROW_STEP).toInt()
         return slot.takeIf { it < visibleRows && row(it).contains(mouseX, mouseY) }
     }
 
-    fun removeActions(row: LocationTeleportRect, confirming: Boolean): List<LocationTeleportRect> {
-        val width = if (confirming) 90 else 44
-        return LocationTeleportRect(row.right - width - 2, row.y + 1, width, row.height - 2)
-            .columns(if (confirming) 2 else 1)
-    }
+    fun hint(visible: Int): LocationTeleportRect =
+        heading.copy(y = rows.y + visible * ROW_STEP + 2)
 
     private companion object {
-        const val ROW_HEIGHT = 18
+        const val ROW_STEP = 21
     }
 }
 
 internal data class LocationTeleportDetailLayout(val panel: LocationTeleportRect) {
+    private val rowHeight = when {
+        panel.height >= 128 -> 18
+        panel.height >= 116 -> 16
+        else -> 15
+    }
     val name = LocationTeleportRect(panel.x + 6, panel.y + 6, panel.width - 12, 10)
-    val dimension = name.copy(y = panel.y + 20)
-    val coordinates = name.copy(y = panel.y + 33, height = 22).columns(3)
-    val switches = LocationTeleportRect(panel.x + 6, panel.bottom - 24, panel.width - 12, 20).columns(2)
+    val dimension = name.copy(y = panel.y + (if (rowHeight == 18) 20 else 17), height = rowHeight)
+    val coordinates = dimension.copy(y = dimension.bottom + 3)
+    val separator = coordinates.copy(y = coordinates.bottom + 4, height = 1)
+    val quick = dimension.copy(y = separator.bottom + 4)
+    val defensive = quick.copy(y = quick.bottom + 3)
+    val remove = defensive.copy(y = defensive.bottom + 2, height = 16)
+    val removalActions = remove.columns(2)
 }
 
 internal data class LocationTeleportFormLayout(val panel: LocationTeleportRect) {
-    val mode = LocationTeleportRect(panel.x + 6, panel.y + 6, panel.width - 12, 20).columns(2)
-    val name = LocationTeleportRect(panel.x + 6, panel.y + 30, panel.width - 12, 18)
-    val coordinates = name.copy(y = panel.y + 52).columns(3)
-    val error = name.copy(y = panel.y + 74, height = 10)
+    val heading = LocationTeleportRect(panel.x + 6, panel.y + 6, panel.width - 12, 10)
+    val mode = heading.copy(y = heading.bottom + 4, height = 20).columns(2)
+    val name = heading.copy(y = panel.y + 48, height = 18)
+    val coordinates = name.copy(y = name.bottom + 5).columns(3)
+    val error = name.copy(y = name.bottom + 27, height = 10)
 }
+
+internal data class LocationTeleportHeaderWidths(val refresh: Int, val close: Int, val guide: Int)
 
 internal data class LocationTeleportLayout(
     val panel: LocationTeleportRect,
     val title: LocationTeleportRect,
-    val footer: List<LocationTeleportRect>,
+    val headerRule: LocationTeleportRect,
+    val footerRule: LocationTeleportRect,
+    val footerPrimary: LocationTeleportRect,
+    val footerSecondary: LocationTeleportRect? = null,
+    val refresh: LocationTeleportRect? = null,
+    val close: LocationTeleportRect? = null,
     val tabs: List<LocationTeleportRect> = emptyList(),
+    val splitRule: LocationTeleportRect? = null,
     val marks: LocationTeleportListLayout? = null,
     val detail: LocationTeleportDetailLayout? = null,
     val form: LocationTeleportFormLayout? = null
@@ -72,29 +89,45 @@ internal data class LocationTeleportLayout(
     val restricted: Boolean get() = marks == null && detail == null && form == null
 }
 
-internal fun buildLocationTeleportLayout(width: Int, height: Int, page: LocationTeleportPage): LocationTeleportLayout {
-    val panelWidth = (width - 8).coerceIn(0, 420)
-    val panelHeight = (height - 8).coerceIn(0, 236)
+internal fun buildLocationTeleportLayout(
+    width: Int, height: Int, page: LocationTeleportPage, header: LocationTeleportHeaderWidths
+): LocationTeleportLayout {
+    val horizontalInset = (width / 32).coerceIn(6, 20)
+    val panelWidth = (width - horizontalInset * 2).coerceIn(0, 600)
+    val compact = panelWidth < 365
+    val panelHeight = (height - 12).coerceIn(0, (panelWidth * 43 / 100).coerceIn(186, 244))
     val panel = LocationTeleportRect((width - panelWidth) / 2, (height - panelHeight) / 2, panelWidth, panelHeight)
-    val title = LocationTeleportRect(panel.x + 8, panel.y + 8, (panel.width - 16).coerceAtLeast(0), 10)
-    val footer = LocationTeleportRect(panel.x + 8, panel.bottom - 26, title.width, 20)
-    if (panel.width < 232 || panel.height < 168) return LocationTeleportLayout(panel, title, listOf(footer))
+    val title = LocationTeleportRect(panel.x + 6, panel.y + 6, (panel.width - 12).coerceAtLeast(0), 10)
+    val headerRule = LocationTeleportRect(panel.x, panel.y + 22, panel.width, 1)
+    val footerRule = headerRule.copy(y = panel.bottom - 28)
+    val primaryWidth = minOf(82, title.width)
+    val primary = LocationTeleportRect(title.right - primaryWidth, footerRule.y + 4, primaryWidth, 20)
+    val minHeight = if (compact) 184 else 164
+    if (panel.width < 232 || panel.height < minHeight) {
+        return LocationTeleportLayout(panel, title, headerRule, footerRule, primary)
+    }
 
-    val compact = panel.width < 360
     val adding = page == LocationTeleportPage.ADD
-    val tabs = if (compact && !adding) title.copy(y = panel.y + 28, height = 20).columns(2) else emptyList()
-    val bodyTop = panel.y + if (tabs.isEmpty()) 29 else 54
-    val body = LocationTeleportRect(title.x, bodyTop, title.width, footer.y - bodyTop - 5)
-    if (adding) return LocationTeleportLayout(panel, title, footer.columns(2), form = LocationTeleportFormLayout(body))
+    val close = LocationTeleportRect(panel.right - header.guide - header.close, panel.y + 3, header.close, 16)
+    val refresh = if (adding) null else close.copy(x = close.x - header.refresh - 6, width = header.refresh)
+    val headerTitle = title.copy(width = (refresh ?: close).x - title.x - 6)
+    val secondary = LocationTeleportRect(title.x, primary.y, 96, primary.height)
+    val body = LocationTeleportRect(panel.x, headerRule.bottom, panel.width, footerRule.y - headerRule.bottom)
+    if (adding) {
+        return LocationTeleportLayout(panel, headerTitle, headerRule, footerRule, primary, secondary, close = close,
+            form = LocationTeleportFormLayout(body.inset(6, 2)))
+    }
 
-    val listWidth = if (compact) body.width else body.width * 2 / 5
+    val tabs = if (compact) LocationTeleportRect(title.x, body.y + 3, title.width, 16).columns(2) else emptyList()
+    val content = if (compact) body.copy(y = body.y + 21, height = body.height - 21) else body
+    val railWidth = maxOf(126, content.width * 31 / 100)
+    val split = if (compact) null else LocationTeleportRect(content.right - railWidth - 1, content.y, 1, content.height)
     val marks = if (!compact || page == LocationTeleportPage.LIST) {
-        val list = body.copy(width = listWidth)
-        LocationTeleportListLayout(list, LocationTeleportRect(list.x + 3, list.y + 18, list.width - 11, list.height - 21))
+        LocationTeleportListLayout(if (split == null) content else content.copy(width = split.x - content.x))
     } else null
     val detail = if (!compact || page == LocationTeleportPage.DETAIL) {
-        val left = if (compact) body.x else body.x + listWidth + 6
-        LocationTeleportDetailLayout(LocationTeleportRect(left, body.y, body.right - left, body.height))
+        LocationTeleportDetailLayout(if (split == null) content else content.copy(x = split.right, width = railWidth))
     } else null
-    return LocationTeleportLayout(panel, title, footer.columns(4), tabs, marks, detail)
+    return LocationTeleportLayout(panel, headerTitle, headerRule, footerRule, primary, secondary, refresh, close,
+        tabs, split, marks, detail)
 }

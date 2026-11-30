@@ -11,6 +11,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.gui.screen.UiScreen;
+import org.academy.internal.client.gui.AcademyGuiFont;
 import org.academy.internal.client.ability.teleport.ChunkLeapClientConfig;
 import org.academy.internal.client.ability.teleport.ChunkLeapTransition;
 import org.academy.internal.client.ability.teleport.ChunkLeapGodView;
@@ -48,7 +49,7 @@ import java.util.UUID;
 public final class ChunkLeapScreen extends UiScreen {
     private static final int PANEL_BORDER = 0xC0FFFFFF;
     private static final int BORDER_DIM = 0x45FFFFFF;
-    private static final int PANEL = 0xDD151C20;
+    private static final int PANEL = 0x80000000;
     private static final int INSET = 0x48000000;
     private static final int TEXT = 0xFFFFFFFF;
     private static final int DIM = 0xCFFFFFFF;
@@ -120,7 +121,7 @@ public final class ChunkLeapScreen extends UiScreen {
     private final ChunkMapClientState.Listener dataListener = this::onDataChanged;
 
     public ChunkLeapScreen() {
-        super(Component.translatable("skill.academy.chunk_leap"));
+        super(Component.translatable("skill.academy.chunk_leap"), AcademyGuiFont.get());
     }
 
     // ---------------------------------------------------------------- lifecycle

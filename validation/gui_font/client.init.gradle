@@ -1,0 +1,15 @@
+allprojects {
+    afterEvaluate {
+        def directory = rootProject.file(providers.gradleProperty('academyGuiFontDirectory').get()).canonicalFile
+        if (!directory.toPath().startsWith(rootProject.file('run').canonicalFile.toPath())
+                || !directory.name.startsWith('academy-gui-font-')
+                || !new File(directory, 'saves/test/level.dat').isFile()) {
+            throw new GradleException('Prepare an isolated academy-gui-font-* world')
+        }
+        neoForge.runs.named('clientDev') {
+            gameDirectory.set(directory)
+            systemProperty 'academy.guiFontSmoke', 'true'
+            programArguments.addAll('--width', '1600', '--height', '900', '--quickPlaySingleplayer', 'test')
+        }
+    }
+}

@@ -2,6 +2,8 @@ package org.academy.api.client.gui.screen
 
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.textures.FilterMode
+import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.input.CharacterEvent
@@ -16,7 +18,10 @@ import org.academy.api.client.gui.imgui.ImGuiUtilApi
 import org.academy.api.client.gui.widget.FrameLayoutWidget
 import org.academy.api.client.render.Render
 
-abstract class UiScreen protected constructor(title: Component) : Screen(title), RenderRoot {
+abstract class UiScreen @JvmOverloads protected constructor(
+    title: Component,
+    font: Font = Minecraft.getInstance().font
+) : Screen(Minecraft.getInstance(), font, title), RenderRoot {
     override val root: FrameLayoutWidget = FrameLayoutWidget()
 
     override fun init() {

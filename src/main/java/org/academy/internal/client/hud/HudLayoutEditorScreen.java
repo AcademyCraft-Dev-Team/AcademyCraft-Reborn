@@ -7,6 +7,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.academy.api.client.hud.HudManager;
+import org.academy.internal.client.gui.AcademyGuiFont;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -37,7 +38,7 @@ public final class HudLayoutEditorScreen extends Screen {
     private float initialTranslateY;
 
     public HudLayoutEditorScreen(@Nullable Screen previousScreen) {
-        super(Component.translatable("hud.academy.layout.title"));
+        super(Minecraft.getInstance(), AcademyGuiFont.get(), Component.translatable("hud.academy.layout.title"));
         this.previousScreen = previousScreen;
     }
 
@@ -66,9 +67,6 @@ public final class HudLayoutEditorScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.centeredText(font, title, width / 2, 8, TEXT);
-        graphics.centeredText(font, Component.translatable("hud.academy.layout.hint"), width / 2, 20, TEXT_DIM);
-
         var minecraft = Minecraft.getInstance();
         var hiddenLabel = Component.translatable("hud.academy.layout.hidden").getString();
         for (var region : editableRegions()) {
@@ -85,14 +83,48 @@ public final class HudLayoutEditorScreen extends Screen {
             var label = Component.translatable(region.getNameKey()).getString()
                     + "  " + Math.round(region.getScaleXY() * 100.0f)
                     + "%" + (hidden ? "  " + hiddenLabel : "");
-            graphics.text(font, label, x0 + 2, Math.max(0, y0 + 2), hidden ? TEXT_DIM : (active ? BOX_ACTIVE : TEXT), true);
+            var labelX = Math.max(0, x0) + 2;
+            var labelY = Math.max(0, y0) + 2;
+            var available = Math.min(width, x1) - labelX - 2;
+            if (available > 0 && labelY + font.lineHeight <= Math.min(height, y1)) {
+                var shown = fit(label, available);
+                graphics.text(font, shown, labelX, labelY, hidden ? TEXT_DIM : TEXT, false);
+                if (!shown.equals(label) && inside(mouseX, mouseY, labelX, labelY, available, font.lineHeight)) {
+                    graphics.setTooltipForNextFrame(font, Component.literal(label), mouseX, mouseY);
+                }
+            }
         }
 
         var buttonY = height - BUTTON_HEIGHT - 8;
+        drawInstructions(graphics, buttonY);
         var resetX = width / 2 - BUTTON_WIDTH - BUTTON_GAP / 2;
         var doneX = width / 2 + BUTTON_GAP / 2;
         drawButton(graphics, resetX, buttonY, Component.translatable("hud.academy.layout.reset"), mouseX, mouseY);
         drawButton(graphics, doneX, buttonY, Component.translatable("hud.academy.layout.done"), mouseX, mouseY);
+    }
+
+    private void drawInstructions(GuiGraphicsExtractor graphics, int buttonY) {
+        var hint = Component.translatable("hud.academy.layout.hint");
+        var textWidth = Math.min(width - 24, Math.max(font.width(title), font.width(hint)));
+        if (textWidth <= 0) return;
+        var lines = font.split(hint, textWidth);
+        var stride = font.lineHeight + 2;
+        var top = buttonY - (lines.size() + 1) * stride - 5;
+        var left = (width - textWidth) / 2 - 5;
+        graphics.fill(left, top - 3, left + textWidth + 10, buttonY - 3, 0xD0141414);
+        var titleText = fit(title.getString(), textWidth);
+        graphics.text(font, titleText, (width - font.width(titleText)) / 2, top, TEXT, false);
+        for (int i = 0; i < lines.size(); i++) {
+            var line = lines.get(i);
+            graphics.text(font, line, (width - font.width(line)) / 2, top + (i + 1) * stride, TEXT_DIM, false);
+        }
+    }
+
+    private String fit(String label, int available) {
+        if (font.width(label) <= available) return label;
+        var ellipsis = "\u2026";
+        var remaining = available - font.width(ellipsis);
+        return remaining <= 0 ? "" : font.plainSubstrByWidth(label, remaining) + ellipsis;
     }
 
     @Override
@@ -192,7 +224,8 @@ public final class HudLayoutEditorScreen extends Screen {
         var hovered = inside(mouseX, mouseY, x, y, BUTTON_WIDTH, BUTTON_HEIGHT);
         graphics.fill(x, y, x + BUTTON_WIDTH, y + BUTTON_HEIGHT, hovered ? 0x40FFFFFF : 0x20FFFFFF);
         border(graphics, x, y, BUTTON_WIDTH, BUTTON_HEIGHT, hovered ? BOX_ACTIVE : BOX);
-        graphics.centeredText(font, label, x + BUTTON_WIDTH / 2, y + 6, TEXT);
+        var shown = fit(label.getString(), BUTTON_WIDTH - 8);
+        graphics.text(font, shown, x + (BUTTON_WIDTH - font.width(shown)) / 2, y + 6, TEXT, false);
     }
 
     private static List<HudLayout.Region> editableRegions() {

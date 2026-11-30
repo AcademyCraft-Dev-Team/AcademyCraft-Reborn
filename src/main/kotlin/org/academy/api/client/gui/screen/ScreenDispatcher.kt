@@ -30,6 +30,9 @@ class ScreenDispatcher private constructor() {
     private val uiContext: UiContext
 
     @Volatile
+    private var preparedScreen: RenderRoot? = null
+
+    @Volatile
     private var pendingLayers: List<Pair<List<SubmittedCommand>, List<BlurRegion>>> = emptyList()
 
     init {
@@ -56,6 +59,7 @@ class ScreenDispatcher private constructor() {
             mc.mouseHandler.getScaledXPos(w), mc.mouseHandler.getScaledYPos(w),
             mc.deltaTracker.gameTimeDeltaTicks
         )
+        preparedScreen = screen
     }
 
     @SubscribeEvent
@@ -64,6 +68,15 @@ class ScreenDispatcher private constructor() {
         val screen = mc.gui.screen()
         if (screen is RenderRoot) {
             val env = UiEnvironment.get()
+            // Upload runs before the current frame's screen extraction.
+            if (preparedScreen !== screen) {
+                pendingLayers = emptyList()
+                uiContext.drawCommands(
+                    renderTarget, emptyList(), true,
+                    env.physicalWidth / env.guiScale, env.physicalHeight / env.guiScale
+                )
+                return
+            }
             val regions = uiContext.blurRegions()
             if (regions.isEmpty()) {
                 pendingLayers = emptyList()

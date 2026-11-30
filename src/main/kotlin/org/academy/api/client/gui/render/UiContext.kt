@@ -148,7 +148,10 @@ open class UiContext {
         val effectiveScale = environment.guiScale
 
         val commands = commandList.getAndSet(null)
-        if (commands.isNullOrEmpty()) return
+        if (commands.isNullOrEmpty()) {
+            if (clear) drawPrepared(target, mutableListOf(), true, guiScaledW, guiScaledH, effectiveScale)
+            return
+        }
 
         val preparedCommands = prepareItemCommands(commands, effectiveScale)
 

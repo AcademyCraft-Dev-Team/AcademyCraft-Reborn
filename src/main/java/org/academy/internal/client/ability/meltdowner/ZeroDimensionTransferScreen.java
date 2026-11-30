@@ -1,7 +1,6 @@
 package org.academy.internal.client.ability.meltdowner;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -12,6 +11,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.gui.screen.UiScreen;
+import org.academy.internal.client.gui.AcademyGuiFont;
+import org.academy.internal.common.gui.AcademyTextStyle;
 import org.academy.api.client.gui.widget.BlendQuadWidget;
 import org.academy.api.client.gui.widget.FrameLayoutWidget;
 import org.academy.api.server.ability.spatial.SpatialTransferOperations.Status;
@@ -46,7 +47,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
     private int left, top, panelWidth, panelHeight, bodyTop, bodyBottom, rows, scroll;
 
     public ZeroDimensionTransferScreen(State state) {
-        super(text("title"));
+        super(text("title"), AcademyGuiFont.get());
         this.state = state;
         draft = editable(state.settings());
         page = inSession(state) ? Page.REVIEW : Page.HOME;
@@ -297,7 +298,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
             if (transfer) {
                 var preview = fixed(1, 2, y, text("prepare"), Style.PRIMARY, () -> send(Action.PREPARE, "", -1, null));
                 preview.available = state.enabled();
-                preview.setTooltip(Tooltip.create(text("prepare_fee")));
+                preview.setTooltip(Tooltip.create(AcademyTextStyle.apply(text("prepare_fee"))));
             }
         } else fixed(0, 1, y, text("back"), Style.ACTION, () -> go(Page.HOME));
     }
@@ -422,7 +423,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
     private void scrollButton(boolean down) {
         var button = addControl(-1, left + panelWidth - 19, 14, text(down ? "scroll_down" : "scroll_up"), Style.ACTION, () -> scrollBy(down ? 1 : -1));
         button.symbol = down ? "▾" : "▴";
-        button.setTooltip(Tooltip.create(button.getMessage()));
+        button.setTooltip(Tooltip.create(AcademyTextStyle.apply(button.getMessage())));
         button.setY(down ? bodyBottom - 17 : bodyTop);
     }
 
@@ -540,7 +541,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
             super(x, 0, width, 17, title, ignored -> run.run(), DEFAULT_NARRATION);
             this.style = style;
             this.row = row;
-            if (Minecraft.getInstance().font.width(title) > width - 6) setTooltip(Tooltip.create(title));
+            if (AcademyGuiFont.get().width(title) > width - 6) setTooltip(Tooltip.create(AcademyTextStyle.apply(title)));
         }
         @Override protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
             boolean focus = isHoveredOrFocused();
@@ -549,7 +550,7 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
             g.fill(getX(), getY(), getRight(), getBottom(), selected ? 0x50FFFFFF : focus ? 0x38FFFFFF : 0x38000000);
             if (selected || focus) g.fill(getX(), getBottom() - 1, getRight(), getBottom(),
                     selected && active ? 0xFFABEFCA : color);
-            var font = Minecraft.getInstance().font;
+            var font = AcademyGuiFont.get();
             String value = symbol == null ? getMessage().getString() : symbol;
             int limit = getWidth() - 6;
             if (font.width(value) > limit) value = font.plainSubstrByWidth(value, Math.max(0, limit - font.width("…"))) + "…";

@@ -199,6 +199,7 @@
     "client.MixinEntityHitboxDebugRenderer",
     "client.MixinEntityRenderDispatcher",
     "client.MixinFluidRenderer",
+    "client.MixinFont",
     "client.MixinGameRenderer",
     "client.MixinHud",
     "client.MixinHumanoidModel",
