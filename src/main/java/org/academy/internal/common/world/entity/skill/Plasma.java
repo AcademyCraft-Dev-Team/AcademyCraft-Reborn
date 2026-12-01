@@ -23,6 +23,7 @@ import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.academy.internal.common.world.entity.RenderOnlyEntity;
+import org.academy.internal.server.time.TemporalEntityTracking;
 import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
@@ -37,7 +38,7 @@ public class Plasma extends RenderOnlyEntity {
     private static final EntityDataAccessor<Integer> OWNER_ENTITY_ID = SynchedEntityData.defineId(
             Plasma.class, EntityDataSerializers.INT
     );
-    private static final int MAX_LIFETIME = 20 * 30;
+    private static final int MAX_FLIGHT_TICKS = 20 * 30;
     private static final int LAUNCH_DELAY_TICKS = 4;
 
     private @Nullable UUID ownerUUID;
@@ -50,6 +51,7 @@ public class Plasma extends RenderOnlyEntity {
     private boolean destroyBlocks;
     private int proficiencyMilestone;
     private int launchDelayTicks;
+    private int flightTicks;
     private Vec3 visualChargeOrigin;
     private SkillVfxState.Plasma visualSnapshot;
     private long visualReceivedAt;
@@ -100,13 +102,9 @@ public class Plasma extends RenderOnlyEntity {
     @Override
     public void tick() {
         super.tick();
-        if (level().isClientSide()) return;
-        if (tickCount > MAX_LIFETIME) {
-            discard();
-            return;
-        }
-        if (!isLaunched()) return;
-        if (targetPosition == null) {
+        if (level().isClientSide() || !isLaunched()) return;
+        var target = targetPosition;
+        if (++flightTicks > MAX_FLIGHT_TICKS || target == null) {
             discard();
             return;
         }
@@ -116,18 +114,16 @@ public class Plasma extends RenderOnlyEntity {
             return;
         }
 
-        var delta = targetPosition.subtract(position());
+        var delta = target.subtract(position());
         var distance = delta.length();
-        if (distance <= Math.max(0.05, travelSpeed)) {
-            setPos(targetPosition);
-            impact();
-            discard();
-            return;
-        }
-
-        var movement = delta.scale(travelSpeed / distance);
+        var finalStep = distance <= travelSpeed;
+        var movement = finalStep ? delta : delta.scale(travelSpeed / distance);
         setDeltaMovement(movement);
         move(MoverType.SELF, movement);
+        if (finalStep && position().distanceToSqr(target) <= 1.0E-12 && !TemporalEntityTracking.blockMotion(this)) {
+            impact();
+            discard();
+        }
     }
 
     public void launch(UUID ownerUUID, Vec3 targetPosition, double travelSpeed,
@@ -150,6 +146,7 @@ public class Plasma extends RenderOnlyEntity {
         this.destroyBlocks = destroyBlocks;
         this.proficiencyMilestone = Math.clamp(proficiencyMilestone, 0, 3);
         this.launchDelayTicks = LAUNCH_DELAY_TICKS;
+        this.flightTicks = 0;
         this.launchScale = Float.isFinite(launchScale) ? Math.clamp(launchScale, 0f, 1f) : 0f;
         entityData.set(LAUNCHED, true);
     }

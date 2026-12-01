@@ -36,6 +36,7 @@ import org.academy.api.server.time.TemporalScope;
 import org.academy.internal.common.ability.program.ServerProgramScheduler;
 import org.academy.internal.common.network.TemporalImmunitySyncPacket;
 import org.academy.internal.common.authority.CallerAuthority;
+import org.academy.internal.common.time.TemporalPlayerImmunity;
 import org.academy.mixin.common.LevelTicksAccessor;
 
 import java.lang.ref.WeakReference;
@@ -376,7 +377,7 @@ public final class TemporalRuntime implements TemporalService {
         var leases = new ArrayList<TemporalImmunityLease>();
         try {
             for (var entity : uniqueEntities.values()) {
-                leases.add(acquireImmunity(entity, sources));
+                leases.add(acquireImmunity(entity, sources, TemporalImmunityPolicy.ALL_RATES));
             }
         } catch (RuntimeException exception) {
             for (var lease : leases) lease.close();
@@ -453,14 +454,16 @@ public final class TemporalRuntime implements TemporalService {
     @Override
     public boolean isRateImmune(Entity entity, TemporalPauseSource source) {
         return !stopped && entity != null && entity.level().getServer() == server
-                && transientRateImmunities.isImmune(entity.getUUID(), source);
+                && (TemporalPlayerImmunity.isAutomatic(entity)
+                    || transientRateImmunities.isImmune(entity.getUUID(), source));
     }
 
     @Override
     public boolean isImmune(Entity entity, TemporalPauseSource source) {
         if (stopped || entity.level().getServer() != server) return false;
         var entityId = entity.getUUID();
-        return transientImmunities.isImmune(entityId, source)
+        return TemporalPlayerImmunity.isAutomatic(entity)
+                || transientImmunities.isImmune(entityId, source)
                 || savedData.isImmune(entityId, source);
     }
 
@@ -468,7 +471,8 @@ public final class TemporalRuntime implements TemporalService {
     public boolean isTimeStopImmune(Entity entity) {
         if (stopped || entity.level().getServer() != server) return false;
         var entityId = entity.getUUID();
-        return transientImmunities.hasAny(entityId) || savedData.hasAny(entityId);
+        return TemporalPlayerImmunity.isAutomatic(entity)
+                || transientImmunities.hasAny(entityId) || savedData.hasAny(entityId);
     }
 
     public boolean dispatchEntityTicks(ServerLevel level, Entity entity) {
@@ -498,7 +502,7 @@ public final class TemporalRuntime implements TemporalService {
         if (inProgress.contains(entityId)) return false;
 
         var logicalTicks = entity instanceof ServerPlayer player
-                ? playerTickPlan(player).logicalTicks()
+                ? playerTickPlan(player, scale).logicalTicks()
                 : logicalTicks(
                         entityTickAccumulators,
                         entityId,
@@ -551,7 +555,7 @@ public final class TemporalRuntime implements TemporalService {
         var scale = effectiveScale(player, TemporalChannel.ENTITY);
         entityTracking.update(player, scale);
         if (scale == 0.0D) return;
-        var logicalTicks = playerTickPlan(player).logicalTicks();
+        var logicalTicks = playerTickPlan(player, scale).logicalTicks();
         for (var index = 0; index < logicalTicks && !player.isRemoved(); index++) {
             vanillaPlayerTick.run();
             if (entityTracking.isFrozen(player)) break;
@@ -562,7 +566,7 @@ public final class TemporalRuntime implements TemporalService {
         requireServerThread();
         if (stopped || player.level().getServer() != server) return true;
         var scale = effectiveScale(player, TemporalChannel.ENTITY);
-        return scale > 0.0D && (scale >= 1.0D || playerTickPlan(player).logicalTicks() > 0);
+        return scale > 0.0D && (scale >= 1.0D || playerTickPlan(player, scale).logicalTicks() > 0);
     }
 
     public boolean isPlayerSimulationPaused(ServerPlayer player) {
@@ -1030,7 +1034,7 @@ public final class TemporalRuntime implements TemporalService {
 
     private Map<UUID, Integer> collectImmunityMasks() {
         var masks = new HashMap<UUID, Integer>();
-        for (var entityId : protectedEntityIds()) {
+        for (var entityId : registeredImmunityIds()) {
             var sources = EnumSet.noneOf(TemporalPauseSource.class);
             sources.addAll(savedData.sources(entityId));
             sources.addAll(transientImmunities.sources(entityId));
@@ -1126,7 +1130,7 @@ public final class TemporalRuntime implements TemporalService {
     public void compensateWallClockDebt() {
         requireHookCaller("compensateWallClockDebt", MinecraftServer.class);
         requireServerThread();
-        if (stopped) {
+        if (stopped || server.isPaused()) {
             wallClockDebtStates.clear();
             return;
         }
@@ -1567,19 +1571,18 @@ public final class TemporalRuntime implements TemporalService {
         var online = new HashSet<UUID>();
         for (var player : server.getPlayerList().getPlayers()) {
             online.add(player.getUUID());
-            createPlayerTickPlan(player);
+            createPlayerTickPlan(player, effectiveScale(player, TemporalChannel.ENTITY));
         }
         playerTickAccumulators.keySet().removeIf(entityId -> !online.contains(entityId));
     }
 
-    private PlayerTickPlan playerTickPlan(ServerPlayer player) {
+    private PlayerTickPlan playerTickPlan(ServerPlayer player, double scale) {
         var existing = playerTickPlans.get(player.getUUID());
-        if (existing != null && existing.heartbeat() == heartbeat) return existing;
-        return createPlayerTickPlan(player);
+        if (existing != null && existing.heartbeat() == heartbeat && existing.scale() == scale) return existing;
+        return createPlayerTickPlan(player, scale);
     }
 
-    private PlayerTickPlan createPlayerTickPlan(ServerPlayer player) {
-        var scale = effectiveScale(player, TemporalChannel.ENTITY);
+    private PlayerTickPlan createPlayerTickPlan(ServerPlayer player, double scale) {
         var plan = new PlayerTickPlan(
                 heartbeat,
                 scale,
@@ -1790,9 +1793,17 @@ public final class TemporalRuntime implements TemporalService {
         }
     }
 
-    private Set<UUID> protectedEntityIds() {
+    private Set<UUID> registeredImmunityIds() {
         var result = new HashSet<>(savedData.entityIds());
         result.addAll(transientImmunities.entityIds());
+        return result;
+    }
+
+    private Set<UUID> protectedEntityIds() {
+        var result = registeredImmunityIds();
+        for (var player : server.getPlayerList().getPlayers()) {
+            if (TemporalPlayerImmunity.isAutomatic(player)) result.add(player.getUUID());
+        }
         return result;
     }
 
@@ -1836,7 +1847,6 @@ public final class TemporalRuntime implements TemporalService {
             return false;
         }
         if (expectedLevel != null && level != expectedLevel) return false;
-        if (entity instanceof ServerPlayer player && player.isSpectator()) return false;
         return isTimeStopImmune(entity);
     }
 

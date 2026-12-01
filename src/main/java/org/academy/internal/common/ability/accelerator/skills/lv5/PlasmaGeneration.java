@@ -19,7 +19,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.AcademyCraft;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
@@ -31,7 +30,11 @@ import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.common.vfx.PlasmaChargeVisuals;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.WorldBlockTargets;
+import org.academy.api.server.time.TemporalApi;
+import org.academy.api.server.time.TemporalChannel;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
@@ -93,8 +96,8 @@ public class PlasmaGeneration extends Skill {
         return Mth.clamp((int) (Math.max(0L, chargeTicks) / TICKS_PER_STAGE), 0, MAX_STAGE);
     }
 
-    public static float getChargeProgress(long startTick, long currentTick) {
-        return Mth.clamp((float) Math.max(0, currentTick - startTick) / MAX_CHARGE_TICKS, 0.0f, 1.0f);
+    public static float getChargeProgress(int chargeTicks) {
+        return Mth.clamp((float) chargeTicks / MAX_CHARGE_TICKS, 0.0f, 1.0f);
     }
 
     @Override
@@ -169,6 +172,7 @@ public class PlasmaGeneration extends Skill {
     }
 
     public static final class Server {
+        private static final int MAX_HOLD_TICKS = 600;
         private static final Map<UUID, ChargeState> CHARGE_STATES = new HashMap<>();
 
         private Server() {
@@ -176,34 +180,40 @@ public class PlasmaGeneration extends Skill {
 
         @SubscribePacket
         public static void handleStart(StartPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
-            if (!Skills.PLASMA_GENERATION.get().isEnabled(player)) return;
+            startCharge(packet.getPacketListener().getPlayer());
+        }
+
+        public static boolean startCharge(ServerPlayer player) {
+            var skill = Skills.PLASMA_GENERATION.get();
+            if (!player.isAlive() || player.hasDisconnected() || !skill.isEnabled(player)
+                    || TemporalApi.get(player).effectiveScale(player, TemporalChannel.ENTITY) <= 0.0
+                    || !(player.level() instanceof ServerLevel level)) return false;
             clearCharge(player);
-            if (!(player.level() instanceof ServerLevel level)) return;
             var plasma = new Plasma(EntityTypes.PLASMA.get(), level);
             var focus = chargeFocus(player, level);
             plasma.setPos(focus.x, focus.y, focus.z);
             plasma.setOwnerEntityId(player.getId());
             plasma.setGatherProgress(0.01f);
-            if (!level.addFreshEntity(plasma)) return;
-            CHARGE_STATES.put(player.getUUID(), new ChargeState(
-                    level.dimension(), plasma.getId(), level.getGameTime()
-            ));
-            Skills.PLASMA_GENERATION.get().reportTrigger(player);
-            player.level().playSound(null, player.blockPosition(), SoundEvents.PLASMA_GENERATION.get(),
+            if (!level.addFreshEntity(plasma)) return false;
+            CHARGE_STATES.put(player.getUUID(), new ChargeState(level.dimension(), plasma.getId()));
+            skill.reportTrigger(player);
+            level.playSound(null, player.blockPosition(), SoundEvents.PLASMA_GENERATION.get(),
                     SoundSource.PLAYERS, 1.0f, 1.0f);
+            return true;
         }
 
         @SubscribePacket
         public static void handleRelease(ReleasePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
-            var state = CHARGE_STATES.remove(player.getUUID());
-            if (state == null || !state.dimension().equals(player.level().dimension())) return;
-            if (!(player.level() instanceof ServerLevel level)
-                    || !(level.getEntity(state.plasmaEntityId()) instanceof Plasma plasma)) {
-                return;
-            }
-            var chargeTicks = Math.max(0L, level.getGameTime() - state.startTick());
+            releaseCharge(packet.getPacketListener().getPlayer());
+        }
+
+        public static void releaseCharge(ServerPlayer player) {
+            var state = CHARGE_STATES.get(player.getUUID());
+            // Input arrives between simulation ticks, including skipped ticks during time slow.
+            if (state != null) state.releaseRequested = true;
+        }
+
+        private static void finishCharge(ServerPlayer player, Plasma plasma, int chargeTicks) {
             var skill = Skills.PLASMA_GENERATION.get();
             var effectiveChargeTicks = skill.hasProficiencyMilestone(player, 2)
                     ? Math.round(chargeTicks / 0.8)
@@ -213,8 +223,7 @@ public class PlasmaGeneration extends Skill {
                 plasma.discard();
                 return;
             }
-            var progress = getChargeProgress(state.startTick(), level.getGameTime());
-            launch(player, plasma, stage, org.academy.api.common.vfx.PlasmaChargeVisuals.formation(progress));
+            launch(player, plasma, stage, PlasmaChargeVisuals.formation(getChargeProgress(chargeTicks)));
         }
 
         private static void launch(ServerPlayer player, Plasma plasma, int stage, float launchScale) {
@@ -262,37 +271,37 @@ public class PlasmaGeneration extends Skill {
         private static void tick(ServerPlayer player) {
             var state = CHARGE_STATES.get(player.getUUID());
             if (state == null) return;
+            var skill = Skills.PLASMA_GENERATION.get();
             if (!player.isAlive() || player.hasDisconnected()
-                    || !state.dimension().equals(player.level().dimension())
-                    || !Skills.PLASMA_GENERATION.get().isEnabled(player)) {
+                    || !state.dimension.equals(player.level().dimension())
+                    || !skill.isEnabled(player)) {
                 clearCharge(player);
                 return;
             }
             if (!(player.level() instanceof ServerLevel level)
-                    || !(level.getEntity(state.plasmaEntityId()) instanceof Plasma plasma)) {
+                    || !(level.getEntity(state.plasmaEntityId) instanceof Plasma plasma)) {
                 CHARGE_STATES.remove(player.getUUID());
                 return;
             }
-            var ticks = Math.max(0, player.level().getGameTime() - state.startTick());
-            var skill = Skills.PLASMA_GENERATION.get();
+            if (state.releaseRequested) {
+                CHARGE_STATES.remove(player.getUUID());
+                finishCharge(player, plasma, state.chargeTicks);
+                return;
+            }
+            if (++state.chargeTicks > MAX_HOLD_TICKS) {
+                clearCharge(player);
+                return;
+            }
             skill.reportActivity(player, true);
-            var seconds = ticks / 20;
-            if (seconds > 0 && seconds > state.lastConsumedSecond()) {
+            if (state.chargeTicks % 20 == 0) {
                 var paid = skill.executeContinuous(player, (_, _) -> {
                 }, true);
                 if (!paid) {
                     clearCharge(player);
                     return;
                 }
-                state.lastConsumedSecond = seconds;
             }
-            plasma.setGatherProgress(Math.max(
-                    0.01f,
-                    getChargeProgress(state.startTick(), player.level().getGameTime())
-            ));
-            // The charge focus is captured once in handleStart. Keeping the entity at that
-            // position makes the whole charge composition independent from later player motion.
-            plasma.setDeltaMovement(Vec3.ZERO);
+            plasma.setGatherProgress(Math.max(0.01f, getChargeProgress(state.chargeTicks)));
         }
 
         private static Vec3 chargeFocus(ServerPlayer player, ServerLevel level) {
@@ -314,8 +323,8 @@ public class PlasmaGeneration extends Skill {
         private static void clearCharge(ServerPlayer player) {
             var state = CHARGE_STATES.remove(player.getUUID());
             if (state == null) return;
-            var level = player.level().getServer().getLevel(state.dimension());
-            if (level != null && level.getEntity(state.plasmaEntityId()) instanceof Plasma plasma) {
+            var level = player.level().getServer().getLevel(state.dimension);
+            if (level != null && level.getEntity(state.plasmaEntityId) instanceof Plasma plasma) {
                 plasma.discard();
             }
         }
@@ -323,30 +332,12 @@ public class PlasmaGeneration extends Skill {
         private static final class ChargeState {
             private final ResourceKey<Level> dimension;
             private final int plasmaEntityId;
-            private final long startTick;
-            private long lastConsumedSecond;
+            private int chargeTicks;
+            private boolean releaseRequested;
 
-            private ChargeState(ResourceKey<Level> dimension,
-                                int plasmaEntityId, long startTick) {
+            private ChargeState(ResourceKey<Level> dimension, int plasmaEntityId) {
                 this.dimension = dimension;
                 this.plasmaEntityId = plasmaEntityId;
-                this.startTick = startTick;
-            }
-
-            private ResourceKey<Level> dimension() {
-                return dimension;
-            }
-
-            private long startTick() {
-                return startTick;
-            }
-
-            private int plasmaEntityId() {
-                return plasmaEntityId;
-            }
-
-            private long lastConsumedSecond() {
-                return lastConsumedSecond;
             }
         }
 

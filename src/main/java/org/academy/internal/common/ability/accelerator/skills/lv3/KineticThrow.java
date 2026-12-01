@@ -277,7 +277,7 @@ public final class KineticThrow extends Skill {
                 return false;
             }
             CHARGES.put(player.getUUID(), new ChargeState(
-                    level.dimension(), hit.getBlockPos().immutable(), level.getGameTime()));
+                    level.dimension(), hit.getBlockPos().immutable()));
             return true;
         }
 
@@ -291,9 +291,8 @@ public final class KineticThrow extends Skill {
             requireThread(player);
             var charge = CHARGES.remove(player.getUUID());
             if (charge == null || !charge.dimension.equals(player.level().dimension())
-                    || !(player.level() instanceof ServerLevel level)
                     || !Skills.KINETIC_THROW.get().isEnabled(player)) return false;
-            var chargeTicks = Math.max(0L, level.getGameTime() - charge.startTick);
+            var chargeTicks = charge.ticks;
             if (Skills.KINETIC_THROW.get().hasProficiencyMilestone(player, 2)) {
                 chargeTicks = Math.round(chargeTicks / 0.8);
             }
@@ -336,6 +335,7 @@ public final class KineticThrow extends Skill {
                     || !Skills.KINETIC_THROW.get().isEnabled(player)) {
                 CHARGES.remove(player.getUUID());
             } else {
+                charge.ticks++;
                 Skills.KINETIC_THROW.get().reportActivity(player, true);
             }
         }
@@ -370,11 +370,15 @@ public final class KineticThrow extends Skill {
             }
         }
 
-        private record ChargeState(
-                ResourceKey<Level> dimension,
-                BlockPos seed,
-                long startTick
-        ) {
+        private static final class ChargeState {
+            private final ResourceKey<Level> dimension;
+            private final BlockPos seed;
+            private long ticks;
+
+            private ChargeState(ResourceKey<Level> dimension, BlockPos seed) {
+                this.dimension = dimension;
+                this.seed = seed;
+            }
         }
     }
 

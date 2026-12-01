@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
@@ -423,7 +424,7 @@ public final class VectorAccel extends Skill {
 
     public static final class Server {
         public static final double MAX_VELOCITY_SCALAR = 7.0;
-        private static final Map<ServerPlayer, Long> CHARGE_START_TICKS = new WeakHashMap<>();
+        private static final Map<ServerPlayer, Charge> CHARGES = new WeakHashMap<>();
 
         public static float getChargeRatio(double startTick, double releaseTick) {
             return getChargeRatio(startTick, releaseTick, MAX_CHARGE_TICKS);
@@ -459,17 +460,17 @@ public final class VectorAccel extends Skill {
         public static void handleStart(StartPacket packet) {
             var player = packet.getPacketListener().getPlayer();
             if (!Skills.VECTOR_ACCEL.get().isEnabled(player)) return;
-            CHARGE_START_TICKS.put(player, player.level().getGameTime());
+            CHARGES.put(player, new Charge(player.level()));
         }
 
         @SubscribePacket
         public static void handleDash(DashPacket packet) {
             var player = packet.getPacketListener().getPlayer();
-            var startTick = CHARGE_START_TICKS.remove(player);
-            if (startTick == null) return;
+            var charge = CHARGES.remove(player);
+            if (charge == null || charge.level != player.level()) return;
             var skill = Skills.VECTOR_ACCEL.get();
             var maxChargeTicks = skill.hasProficiencyMilestone(player, 2) ? 30L : MAX_CHARGE_TICKS;
-            var chargeRatio = getChargeRatio(startTick, player.level().getGameTime(), maxChargeTicks);
+            var chargeRatio = getChargeRatio(0, charge.ticks, maxChargeTicks);
             skill.executeActive(player, (_, _) -> {
                 var direction = normalizeDashDirection(player.getLookAngle());
                 EntityMotionGuard.runWithMotionSource(
@@ -486,6 +487,25 @@ public final class VectorAccel extends Skill {
                 }
             });
         }
+
+        private static void tickCharge(ServerPlayer player) {
+            var charge = CHARGES.get(player);
+            if (charge == null) return;
+            if (charge.level != player.level() || !player.isAlive() || player.hasDisconnected()) {
+                CHARGES.remove(player);
+            } else if (charge.ticks < MAX_CHARGE_TICKS) {
+                charge.ticks++;
+            }
+        }
+
+        private static final class Charge {
+            private final ServerLevel level;
+            private int ticks;
+
+            private Charge(ServerLevel level) {
+                this.level = level;
+            }
+        }
     }
 
     @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
@@ -496,6 +516,7 @@ public final class VectorAccel extends Skill {
         @SubscribeEvent
         public static void onPlayerTick(PlayerTickEvent.Post event) {
             if (!(event.getEntity() instanceof ServerPlayer player)) return;
+            Server.tickCharge(player);
             var skill = Skills.VECTOR_ACCEL.get();
             var now = player.level().getGameTime();
             var impact = TimedSkillEffectRuntime.get(

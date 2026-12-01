@@ -73,6 +73,6 @@ public interface TemporalService {
 
     boolean isImmune(Entity entity, TemporalPauseSource source);
 
-    /** True when at least one time-stop immunity contribution is active. */
+    /** True when hard-pause immunity applies for any source, including built-in player immunity. */
     boolean isTimeStopImmune(Entity entity);
 }

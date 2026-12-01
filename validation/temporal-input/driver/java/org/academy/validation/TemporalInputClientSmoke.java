@@ -76,7 +76,8 @@ public final class TemporalInputClientSmoke {
                 prepare(client);
                 return;
             }
-            if (!serverReady || !AbilitySystemClient.canToggleSkill(Skills.VECTOR_REFLECTION.get())) return;
+            if (!serverReady || client.gameMode == null || client.gameMode.getPlayerMode() != GameType.SURVIVAL
+                    || !AbilitySystemClient.canToggleSkill(Skills.VECTOR_REFLECTION.get())) return;
             phaseTicks++;
             switch (phase) {
                 case 0 -> {
@@ -403,7 +404,7 @@ public final class TemporalInputClientSmoke {
                 system.addPlayerSkill(player, Skills.VECTOR_REFLECTION.get().getKeyString());
                 system.setPlayerBaseMaxCP(id, 1_000_000);
                 system.setPlayerAvailableCP(id, 1_000_000);
-                player.setGameMode(GameType.CREATIVE);
+                player.setGameMode(GameType.SURVIVAL);
                 serverReady = true;
             } catch (Throwable error) { failure = error; }
         });

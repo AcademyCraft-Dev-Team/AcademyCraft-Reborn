@@ -2,6 +2,7 @@ package org.academy.mixin.client;
 
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.client.animation.AbilityDeveloperSleepClient;
@@ -10,6 +11,7 @@ import org.academy.internal.client.ability.teleport.ChunkLeapGodView;
 import org.academy.internal.client.ability.mentalout.PlayerControlClientState;
 import org.academy.internal.client.ability.mentalout.WideAreaInterferenceClientState;
 import org.academy.internal.client.render.vfx.CameraShakeManager;
+import org.academy.internal.client.time.TemporalClientRuntime;
 import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -21,10 +23,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Camera.class)
 public abstract class MixinCamera implements CameraSmoothingBridge {
-    @Inject(method = "getCameraEntityPartialTicks", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "getCameraEntityPartialTicks", at = @At("RETURN"), cancellable = true)
     private void academy$sampleTemporalCamera(DeltaTracker deltaTracker, CallbackInfoReturnable<Float> cir) {
         var entity = ((Camera) (Object) this).entity();
-        if (entity != null && TemporalEntityPresentation.hold(entity)) cir.setReturnValue(1.0F);
+        if (entity != null && TemporalEntityPresentation.hold(entity)) {
+            cir.setReturnValue(1.0F);
+        } else if (entity instanceof LocalPlayer player) {
+            cir.setReturnValue(TemporalClientRuntime.sampleLocalPlayerPhase(player, cir.getReturnValueF()));
+        }
     }
 
     @Shadow

@@ -7,9 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class PlasmaGenerationTest {
     @Test
     void chargeProgressIsServerBounded() {
-        assertEquals(0.0f, PlasmaGeneration.getChargeProgress(100, 90), 0.0001f);
-        assertEquals(0.5f, PlasmaGeneration.getChargeProgress(100, 220), 0.0001f);
-        assertEquals(1.0f, PlasmaGeneration.getChargeProgress(100, 340), 0.0001f);
+        assertEquals(0.0f, PlasmaGeneration.getChargeProgress(-10), 0.0001f);
+        assertEquals(0.5f, PlasmaGeneration.getChargeProgress(120), 0.0001f);
+        assertEquals(1.0f, PlasmaGeneration.getChargeProgress(240), 0.0001f);
+        assertEquals(1.0f, PlasmaGeneration.getChargeProgress(300), 0.0001f);
     }
 
     @Test

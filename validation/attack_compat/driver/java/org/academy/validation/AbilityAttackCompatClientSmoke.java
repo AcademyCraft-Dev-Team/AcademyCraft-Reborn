@@ -78,7 +78,8 @@ public final class AbilityAttackCompatClientSmoke {
                 prepare(client);
                 return;
             }
-            if (!ready || !AbilitySystemClient.isSkillLearned(Skills.WHITE_WING.get())) return;
+            if (!ready || client.gameMode == null || client.gameMode.getPlayerMode() != GameType.SURVIVAL
+                    || !AbilitySystemClient.isSkillLearned(Skills.WHITE_WING.get())) return;
             if (++ticks < 25) return;
             switch (stage) {
                 case 0 -> {
@@ -205,7 +206,8 @@ public final class AbilityAttackCompatClientSmoke {
                         Skills.WHITE_WING.get()}) {
                     system.addPlayerSkill(player, skill.getKeyString());
                 }
-                player.setGameMode(GameType.CREATIVE);
+                player.setGameMode(GameType.SURVIVAL);
+                player.getAbilities().mayfly = true;
                 player.getAbilities().flying = true;
                 player.onUpdateAbilities();
                 player.connection.teleport(0, 150, 0, 0, 0);

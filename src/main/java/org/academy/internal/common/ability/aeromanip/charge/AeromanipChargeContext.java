@@ -3,6 +3,7 @@ package org.academy.internal.common.ability.aeromanip.charge;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.server.ability.AbilitySystemServer;
@@ -17,11 +18,11 @@ import org.academy.internal.server.ability.AeromanipResourceManager;
 public abstract class AeromanipChargeContext extends ServerContext {
     private final Skill skill;
     private final ServerLevel initialLevel;
-    private final long startGameTime;
     private final AeromanipResourceManager.UsageLease usageLease;
     private final ChargeTickListener chargeTickListener = new ChargeTickListener();
     private AeromanipChargeTier lastTier = AeromanipChargeTier.INSTANT;
     private final long gesture;
+    private long chargeTicks;
     private boolean ended;
     private boolean released;
 
@@ -30,7 +31,6 @@ public abstract class AeromanipChargeContext extends ServerContext {
         this.skill = skill;
         gesture = AeromanipChargeSync.takeGesture(player, skill);
         initialLevel = player.level();
-        startGameTime = initialLevel.getGameTime();
         usageLease = AbilitySystemServer.getSystem(player)
                 .getAeromanipResourceManager()
                 .beginUse(player);
@@ -38,7 +38,7 @@ public abstract class AeromanipChargeContext extends ServerContext {
     }
 
     public final long chargeTicks() {
-        return elapsedTicks(startGameTime, player.level().getGameTime());
+        return chargeTicks;
     }
 
     public final AeromanipChargeTier chargeTier() {
@@ -48,7 +48,7 @@ public abstract class AeromanipChargeContext extends ServerContext {
 
     public final void release() {
         if (ended) return;
-        if (player.hasDisconnected() || !player.isAlive() || player.level() != initialLevel || !skill.isEnabled(player)) {
+        if (!canContinue()) {
             cancel();
             return;
         }
@@ -70,12 +70,14 @@ public abstract class AeromanipChargeContext extends ServerContext {
         unregister();
     }
 
+    private boolean canContinue() {
+        return !player.hasDisconnected() && player.isAlive() && player.level() == initialLevel
+                && skill.isEnabled(player);
+    }
+
     private void onChargeTick() {
-        if (ended || player.hasDisconnected() || !player.isAlive()
-                || player.level() != initialLevel || !skill.isEnabled(player)) {
-            cancel();
-            return;
-        }
+        if (ended) return;
+        chargeTicks++;
         var tier = chargeTier();
         if (tier != lastTier) {
             lastTier = tier;
@@ -122,14 +124,13 @@ public abstract class AeromanipChargeContext extends ServerContext {
 
     private final class ChargeTickListener {
         @SubscribeEvent
-        public void onTick(ServerTickEvent.Pre event) {
-            onChargeTick();
+        public void onServerTick(ServerTickEvent.Pre event) {
+            if (!ended && !canContinue()) cancel();
         }
-    }
 
-    public static long elapsedTicks(long startGameTime, long currentGameTime) {
-        if (currentGameTime <= startGameTime) return 0L;
-        var elapsed = currentGameTime - startGameTime;
-        return elapsed < 0L ? Long.MAX_VALUE : elapsed;
+        @SubscribeEvent
+        public void onPlayerTick(PlayerTickEvent.Post event) {
+            if (event.getEntity() == player) onChargeTick();
+        }
     }
 }

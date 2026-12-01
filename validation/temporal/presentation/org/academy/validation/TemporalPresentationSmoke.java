@@ -27,6 +27,8 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.time.TemporalApi;
 import org.academy.api.server.time.TemporalChannel;
@@ -47,6 +49,8 @@ public final class TemporalPresentationSmoke {
     private static final boolean TENSURA = Boolean.getBoolean("academy.temporalTensuraSmoke");
     private static final double[] PICKUP_RATES = {1.0D, 0.25D, 2.0D};
     private static final List<String> PICKUP_FAILURES = new ArrayList<>();
+    private static final TemporalPlayerPresentationSmoke PLAYER = new TemporalPlayerPresentationSmoke();
+    private static final TemporalPlasmaPresentationSmoke PLASMA = new TemporalPlasmaPresentationSmoke();
     private static volatile ItemEntity serverItem;
     private static volatile Entity projectile;
     private static volatile Vec3 projectileStart;
@@ -104,7 +108,9 @@ public final class TemporalPresentationSmoke {
         client.options.pauseOnLostFocus = false;
         try {
             if (serverFailure != null) throw new IllegalStateException(serverFailure);
-            if (++clientTicks > 600) throw new IllegalStateException("Presentation smoke timed out at phase " + phase);
+            if (++clientTicks > 720) {
+                throw new IllegalStateException("Presentation smoke timed out at phase " + phase + ", plasma stage " + PLASMA.stage());
+            }
             if (clientTicks < 40) return;
             if (phase == 0) {
                 phase++;
@@ -114,6 +120,19 @@ public final class TemporalPresentationSmoke {
             }
             if (phase == 7) {
                 checkPickups(client, server);
+                return;
+            }
+            if (phase == 8) {
+                PLAYER.tick(client, server);
+                return;
+            }
+            if (phase == 9) {
+                if (PLASMA.tick(client, server)) {
+                    phase++;
+                    AcademyCraft.LOGGER.info("TEMPORAL_PRESENTATION_SMOKE_PASSED position={} frames={} scaledFrames={}",
+                            stop, frozenFrames, scaledFrames);
+                    client.stop();
+                }
                 return;
             }
             var item = serverItem;
@@ -195,9 +214,31 @@ public final class TemporalPresentationSmoke {
                 client.stop();
             }
         } catch (RuntimeException failure) {
-            AcademyCraft.LOGGER.error("TEMPORAL_PRESENTATION_SMOKE_FAILED", failure);
-            client.stop();
+            fail(client, failure);
         }
+    }
+
+    @SubscribeEvent
+    public static void renderHand(RenderHandEvent event) {
+        if (phase == 8) PLAYER.renderHand(event);
+    }
+
+    @SubscribeEvent
+    public static void renderFrame(RenderFrameEvent.Post event) {
+        if (phase != 8) return;
+        var client = Minecraft.getInstance();
+        try {
+            if (!PLAYER.renderFrame(client, event.getPartialTick())) return;
+            phase++;
+        } catch (RuntimeException failure) {
+            fail(client, failure);
+        }
+    }
+
+    private static void fail(Minecraft client, RuntimeException failure) {
+        if (phase == 8) client.options.keyUp.setDown(false);
+        AcademyCraft.LOGGER.error("TEMPORAL_PRESENTATION_SMOKE_FAILED", failure);
+        client.stop();
     }
 
     private static void checkPickups(Minecraft client, MinecraftServer server) {
@@ -250,9 +291,7 @@ public final class TemporalPresentationSmoke {
         });
         if (next == PICKUP_RATES.length) {
             if (!PICKUP_FAILURES.isEmpty()) throw new IllegalStateException(String.join(", ", PICKUP_FAILURES));
-            AcademyCraft.LOGGER.info("TEMPORAL_PRESENTATION_SMOKE_PASSED position={} frames={} scaledFrames={}",
-                    stop, frozenFrames, scaledFrames);
-            client.stop();
+            phase++;
         }
     }
 

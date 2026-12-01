@@ -20,6 +20,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.GlobalSettingsUniform;
+import net.minecraft.client.renderer.ItemInHandRenderer;
 import net.minecraft.client.TextureFilteringMethod;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.SubmitNodeStorage;
@@ -42,6 +43,7 @@ import org.academy.internal.client.ability.mentalout.PlayerControlClientState;
 import org.academy.internal.client.render.vfx.SpatialCutFrameProjectionContext;
 import org.academy.internal.client.render.vfx.WingAvatarRegistry;
 import org.academy.internal.client.render.vfx.WorldLineOverlayPass;
+import org.academy.internal.client.time.TemporalClientRuntime;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 import org.joml.Matrix4fc;
@@ -72,6 +74,18 @@ public abstract class MixinGameRenderer {
     @Shadow
     @Final
     private GlobalSettingsUniform globalSettingsUniform;
+
+    @WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;tick()V"))
+    private void academy$tickVanillaCamera(Camera camera, Operation<Void> original) {
+        var player = minecraft.player;
+        if (camera.entity() != player || !TemporalClientRuntime.usesLocalPlayerClock(player)) original.call(camera);
+    }
+
+    @WrapOperation(method = "tick", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;tick()V"))
+    private void academy$tickVanillaHands(ItemInHandRenderer hands, Operation<Void> original) {
+        if (!TemporalClientRuntime.usesLocalPlayerClock(minecraft.player)) original.call(hands);
+    }
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void academy$initializeGlobalSettings(CallbackInfo ci) {

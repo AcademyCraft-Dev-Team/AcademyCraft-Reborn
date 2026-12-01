@@ -15,9 +15,10 @@ class AeromanipChargeTierTest {
     }
 
     @Test
-    void elapsedChargeTimeNeverBecomesNegative() {
-        assertEquals(0L, AeromanipChargeContext.elapsedTicks(100L, 99L));
-        assertEquals(0L, AeromanipChargeContext.elapsedTicks(100L, 100L));
-        assertEquals(24L, AeromanipChargeContext.elapsedTicks(100L, 124L));
+    void laminarCutterKeepsItsShorterThresholds() {
+        assertEquals(AeromanipChargeTier.INSTANT, AeromanipChargeTier.fromTicks(5, true));
+        assertEquals(AeromanipChargeTier.HALF, AeromanipChargeTier.fromTicks(6, true));
+        assertEquals(AeromanipChargeTier.HALF, AeromanipChargeTier.fromTicks(15, true));
+        assertEquals(AeromanipChargeTier.FULL, AeromanipChargeTier.fromTicks(16, true));
     }
 }

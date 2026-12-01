@@ -31,9 +31,10 @@ final class TemporalStochasticTickMath {
 
         Objects.requireNonNull(fractionalSample, "fractionalSample");
         var sample = fractionalSample.getAsDouble();
-        if (!Double.isFinite(sample) || sample < 0.0D || sample >= 1.0D) {
+        // Minecraft's RandomSource can round a sample up to 1.0.
+        if (!Double.isFinite(sample) || sample < 0.0D || sample > 1.0D) {
             throw new IllegalArgumentException(
-                    "Stochastic fractional sample must be in [0, 1)."
+                    "Stochastic fractional sample must be in [0, 1]."
             );
         }
         return wholeInvocations + (sample < fraction ? 1 : 0);

@@ -1,5 +1,6 @@
 package org.academy.internal.server.time.gametest;
 
+import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
@@ -8,15 +9,19 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Rotation;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.entity.SurvivalDefense;
 import org.academy.api.server.entity.SurvivalDefenseProfile;
 import org.academy.api.server.time.*;
+import org.academy.internal.server.time.TemporalEntityTracking;
+import org.academy.internal.server.time.TemporalRuntime;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 
@@ -27,6 +32,7 @@ import java.security.cert.Certificate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 /** Real leases/tick dispatch with a foreign artifact attempting unauthorized close calls. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
@@ -47,6 +53,7 @@ public final class TemporalAuthorityGameTests {
     }
 
     private static void verify(GameTestHelper helper) {
+        verifyPlayerImmunity(helper);
         var target = helper.spawn(EntityTypes.HUSK, 1, 3, 1);
         var control = helper.spawn(EntityTypes.HUSK, 3, 3, 1);
         target.setNoAi(true);
@@ -122,6 +129,58 @@ public final class TemporalAuthorityGameTests {
         } catch (Throwable error) {
             cleanup.run();
             throw new IllegalStateException("Temporal ownership validation failed", error);
+        }
+    }
+
+    private static void verifyPlayerImmunity(GameTestHelper helper) {
+        var player = new FakePlayer(helper.getLevel(), new GameProfile(UUID.randomUUID(), "time-immunity"));
+        var runtime = (TemporalRuntime) TemporalApi.get(player);
+        var playerId = player.getUUID();
+        var scope = TemporalScope.entities(Set.of(playerId));
+        var channels = Set.of(TemporalChannel.ENTITY, TemporalChannel.ACADEMY_SCHEDULER);
+        player.setGameMode(GameType.SURVIVAL);
+        for (var source : TemporalPauseSource.values()) {
+            for (double scale : new double[]{0.0D, 0.5D, 4.0D}) {
+                try (var field = runtime.acquireField(new TemporalField(scope, channels, scale, source))) {
+                    var unprotectedTicks = new int[1];
+                    runtime.dispatchPlayerSimulationTicks(player, () -> unprotectedTicks[0]++);
+                    if (scale == 0.0D) {
+                        helper.assertValueEqual(unprotectedTicks[0], 0, "Frozen player ran a simulation tick");
+                        helper.assertTrue(TemporalEntityTracking.blockMotion(player),
+                                "Hard-pause fixture did not establish a movement lock");
+                    }
+                    var debugId = runtime.addDebugImmunity(List.of(player), Set.of(source));
+                    try {
+                        helper.assertTrue(runtime.isRateImmune(player, source)
+                                        && runtime.effectiveScale(player, TemporalChannel.ENTITY) == 1.0D
+                                        && !TemporalEntityTracking.blockMotion(player),
+                                "Debug immunity did not clear time control at " + source + " scale=" + scale);
+                        helper.assertTrue(runtime.clientStateSnapshot().masks().getOrDefault(playerId, 0)
+                                        == (1 << source.ordinal()),
+                                "Debug immunity did not publish the requested source");
+                    } finally {
+                        runtime.removeDebugImmunity(debugId);
+                    }
+
+                    for (var mode : List.of(GameType.CREATIVE, GameType.SPECTATOR)) {
+                        player.setGameMode(mode);
+                        helper.assertTrue(runtime.isImmune(player, source) && runtime.isRateImmune(player, source)
+                                        && runtime.effectiveScale(player, TemporalChannel.ENTITY) == 1.0D
+                                        && runtime.effectiveScale(player, TemporalChannel.ACADEMY_SCHEDULER) == 1.0D
+                                        && !runtime.isPlayerSimulationPaused(player)
+                                        && !TemporalEntityTracking.blockMotion(player),
+                                mode + " did not ignore " + source + " scale=" + scale);
+                        var ticks = new int[1];
+                        runtime.dispatchPlayerSimulationTicks(player, () -> ticks[0]++);
+                        helper.assertValueEqual(ticks[0], 1, "Automatic immunity must tick at the normal rate");
+                    }
+
+                    player.setGameMode(GameType.SURVIVAL);
+                    helper.assertTrue(!runtime.isTimeStopImmune(player)
+                                    && Math.abs(runtime.effectiveScale(player, TemporalChannel.ENTITY) - scale) < 1e-12,
+                            "Leaving an immune mode did not restore " + source + " scale=" + scale);
+                }
+            }
         }
     }
 

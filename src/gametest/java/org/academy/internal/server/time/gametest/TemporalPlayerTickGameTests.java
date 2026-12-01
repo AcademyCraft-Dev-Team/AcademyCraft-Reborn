@@ -105,7 +105,7 @@ public final class TemporalPlayerTickGameTests {
         ).start();
     }
 
-    private static ServerPlayer createPlayer(GameTestHelper helper, String prefix) {
+    static ServerPlayer createPlayer(GameTestHelper helper, String prefix) {
         var profile = new GameProfile(
                 UUID.randomUUID(),
                 prefix + UUID.randomUUID().toString().substring(0, 8)
@@ -146,7 +146,14 @@ public final class TemporalPlayerTickGameTests {
         return player;
     }
 
-    private static int playTime(ServerPlayer player) {
+    static void removePlayer(ServerPlayer player) {
+        var server = player.level().getServer();
+        server.getConnection().getConnections().remove(player.connection.getConnection());
+        var players = server.getPlayerList();
+        if (players.getPlayer(player.getUUID()) == player) players.remove(player);
+    }
+
+    static int playTime(ServerPlayer player) {
         return player.getStats().getValue(Stats.CUSTOM.get(Stats.PLAY_TIME));
     }
 
@@ -432,20 +439,8 @@ public final class TemporalPlayerTickGameTests {
             closeLease();
             if (reactionA != null) reactionA.close();
             if (reactionB != null) reactionB.close();
-            var server = helper.getLevel().getServer();
-            var players = server.getPlayerList();
-            server.getConnection().getConnections().remove(
-                    controlled.connection.getConnection()
-            );
-            server.getConnection().getConnections().remove(
-                    reference.connection.getConnection()
-            );
-            if (players.getPlayer(controlled.getUUID()) == controlled) {
-                players.remove(controlled);
-            }
-            if (players.getPlayer(reference.getUUID()) == reference) {
-                players.remove(reference);
-            }
+            removePlayer(controlled);
+            removePlayer(reference);
         }
     }
 

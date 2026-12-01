@@ -1,6 +1,7 @@
 package org.academy.internal.client.time;
 
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -17,6 +18,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.server.time.TemporalAccumulator;
 import org.academy.internal.common.network.TemporalEntityState;
 import org.academy.internal.common.network.TemporalVisualFields;
+import org.academy.internal.common.time.TemporalPlayerImmunity;
 import org.jspecify.annotations.Nullable;
 
 import java.util.IdentityHashMap;
@@ -43,9 +45,13 @@ public final class TemporalEntityPresentation {
         if (!level.dimension().identifier().equals(packet.dimension())) return;
         var entity = level.getEntity(packet.entityId());
         if (entity == null || !entity.getUUID().equals(packet.uuid())) return;
+        if (TemporalPlayerImmunity.isAutomatic(entity)) {
+            FROZEN.remove(entity);
+            return;
+        }
         if (packet.anchor() == null) {
             var previous = FROZEN.remove(entity);
-            if (previous != null) align(entity, previous);
+            if (previous != null && !(entity instanceof Player)) align(entity, previous);
             if (packet.scale() == 1.0D || entity instanceof Player) {
                 SCALED.remove(entity);
             } else {
@@ -54,7 +60,7 @@ public final class TemporalEntityPresentation {
         } else {
             SCALED.remove(entity);
             FROZEN.put(entity, packet.anchor());
-            align(entity, packet.anchor());
+            hold(entity);
         }
     }
 
@@ -94,6 +100,7 @@ public final class TemporalEntityPresentation {
 
     public static float samplePhase(Entity entity, float frame) {
         if (hold(entity)) return 1.0F;
+        if (entity instanceof LocalPlayer player) return TemporalClientRuntime.sampleLocalPlayerPhase(player, frame);
         var state = rate(entity);
         if (state == null || state.scale >= 1.0D) return frame;
         return (float) Math.clamp(state.phase + frame * state.scale, 0.0D, 1.0D);
@@ -118,6 +125,12 @@ public final class TemporalEntityPresentation {
         if (FROZEN.isEmpty()) return false;
         var anchor = FROZEN.get(entity);
         if (anchor == null) return false;
+        if (TemporalPlayerImmunity.isAutomatic(entity)) {
+            FROZEN.remove(entity);
+            return false;
+        }
+        if (entity instanceof Player player && TemporalClientRuntime.isImmune(player)
+                && !TemporalClientRuntime.isPlayerSimulationPaused(player)) return false;
         var interpolation = entity.getInterpolation();
         if (!entity.position().equals(anchor.position())
                 || entity.xOld != anchor.position().x || entity.yOld != anchor.position().y

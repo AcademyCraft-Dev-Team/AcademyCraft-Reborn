@@ -223,16 +223,14 @@ public final class ScatterBomb extends Skill {
         private static void start(ServerPlayer player) {
             if (!Skills.SCATTER_BOMB.get().isEnabled(player) || CHARGING.containsKey(player.getUUID())) return;
             var milestone = Skills.SCATTER_BOMB.get().getEffectiveProficiencyMilestone(player);
-            CHARGING.put(player.getUUID(), new ChargeState(player.level(), player.level().getGameTime(), milestone));
+            CHARGING.put(player.getUUID(), new ChargeState(player.level(), milestone));
         }
 
         private static void release(ServerPlayer player) {
             var state = CHARGING.remove(player.getUUID());
             if (state == null) return;
-            var chargeTicks = Math.clamp(
-                    (int) (player.level().getGameTime() - state.startTick), 0, MAX_CHARGE_TICKS);
             var minimumCharge = state.milestone >= 2 ? Math.round(MIN_CHARGE_TICKS * 0.8f) : MIN_CHARGE_TICKS;
-            if (chargeTicks < minimumCharge || state.level != player.level()) {
+            if (state.ticks < minimumCharge || state.level != player.level()) {
                 state.cleanup();
                 return;
             }
@@ -277,25 +275,23 @@ public final class ScatterBomb extends Skill {
                 state.cleanup();
                 return;
             }
-            var elapsed = Math.clamp(
-                    (int) (player.level().getGameTime() - state.startTick), 0, MAX_CHARGE_TICKS);
+            state.ticks = Math.min(state.ticks + 1, MAX_CHARGE_TICKS);
             Skills.SCATTER_BOMB.get().reportActivity(player, false);
             var maximum = state.milestone >= 2 ? 8 : BEAM_COUNT;
             var interval = state.milestone >= 2 ? SPAWN_INTERVAL_TICKS * 0.8 : SPAWN_INTERVAL_TICKS;
-            var desired = Math.min(maximum, 1 + (int) Math.floor(elapsed / interval));
+            var desired = Math.min(maximum, 1 + (int) Math.floor(state.ticks / interval));
             state.ensureBeamCount(player, desired);
             state.follow(player);
         }
 
         private static final class ChargeState {
             private final ServerLevel level;
-            private final long startTick;
             private final int milestone;
             private final List<HighSpeedElectronBeam> beams = new ArrayList<>();
+            private int ticks;
 
-            private ChargeState(ServerLevel level, long startTick, int milestone) {
+            private ChargeState(ServerLevel level, int milestone) {
                 this.level = level;
-                this.startTick = startTick;
                 this.milestone = milestone;
             }
 

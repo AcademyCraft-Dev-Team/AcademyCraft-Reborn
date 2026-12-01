@@ -17,11 +17,16 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.vfx.EffectUpdateQueue;
 import org.academy.api.common.vfx.EffectVisibility;
+import org.academy.api.common.vfx.PlasmaChargeVisuals;
 import org.academy.api.common.vfx.SkillVfxState;
+import org.academy.api.server.time.TemporalApi;
+import org.academy.api.server.time.TemporalChannel;
 import org.academy.internal.common.ability.accelerator.skills.lv5.PlasmaGeneration;
 import org.academy.internal.common.network.SkillVfxPacket;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.academy.internal.common.world.entity.skill.Plasma;
+import org.academy.internal.server.time.TemporalEntityTracking;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
 /** Samples once per effect; shares each immutable packet among interested observers. */
@@ -103,16 +108,29 @@ public final class SkillVfxRuntime {
             var entity = pair.getKey();
             var entry = pair.getValue();
             var level = (ServerLevel) entity.level();
-            int phase = entity instanceof HighSpeedElectronBeam beam
-                    ? (beam.hasFired() ? 1 : 0) | (beam.isContinuous() ? 2 : 0) | (beam.isHeldCharge() ? 4 : 0)
-                    : (((Plasma) entity).isLaunched() ? 1 : 0);
+            var plasma = entity instanceof Plasma p ? p : null;
+            int phase;
+            if (entity instanceof HighSpeedElectronBeam beam) {
+                phase = (beam.hasFired() ? 1 : 0) | (beam.isContinuous() ? 2 : 0) | (beam.isHeldCharge() ? 4 : 0);
+            } else {
+                phase = plasma.isLaunched() ? 1 : 0;
+            }
             boolean transition = phase != entry.phase;
-            if (entry.last == null || transition || physicalTick - entry.sampledAt >= 5 || entity.isRemoved()) {
+            var previousPlasma = entry.last instanceof SkillVfxState.Plasma p ? p : null;
+            var caster = plasma == null || plasma.isLaunched() ? null : level.getEntity(plasma.getOwnerEntityId());
+            float plasmaRate = plasma == null ? 1f : plasmaRate(level, plasma, caster);
+            var plasmaTarget = plasma == null ? null : plasmaTarget(plasma);
+            boolean temporalTransition = plasma != null && previousPlasma != null && (
+                    plasmaRate != previousPlasma.tickRate()
+                            || (plasma.isLaunched() && previousPlasma.target().distanceToSqr(plasmaTarget) > 1.0E-12));
+            if (entry.last == null || transition || temporalTransition || physicalTick - entry.sampledAt >= 5 || entity.isRemoved()) {
                 long elapsed = Math.max(1, physicalTick - entry.sampledAt);
                 float rate = entry.last == null ? 1f
                         : Math.clamp((entity.tickCount - entry.entityAge) / (float) elapsed, 0f, 64f);
-                var state = capture(entity, entry, rate, elapsed);
-                boolean changed = entry.last == null || transition || meaningfulChange(entry.last, state);
+                SkillVfxState state = plasma == null
+                        ? captureBeam((HighSpeedElectronBeam) entity, rate)
+                        : capturePlasma(plasma, entry, plasmaTarget, plasmaRate, caster != null, elapsed);
+                boolean changed = entry.last == null || transition || temporalTransition || meaningfulChange(entry.last, state);
                 boolean heartbeat = physicalTick - entry.sentAt >= 20;
                 var packet = new SkillVfxPacket(level.dimension().identifier(), entry.id, ++entry.revision, state);
                 // A short-lived beam may fire and disappear between ordinary samples.
@@ -122,7 +140,7 @@ public final class SkillVfxRuntime {
                     boolean visible = distanceSquared(state, observer.position()) <= range * range;
                     if (visible) {
                         entry.observers.put(observer.getUUID(), observer);
-                        if (!wasWatching || transition) send(observer, packet);
+                        if (!wasWatching || transition || temporalTransition) send(observer, packet);
                         else if (changed || heartbeat) {
                             UPDATES.computeIfAbsent(observer, ignored -> new EffectUpdateQueue<>(256))
                                     .offer(entry.id, packet, physicalTick);
@@ -162,23 +180,50 @@ public final class SkillVfxRuntime {
         }
     }
 
-    private static SkillVfxState capture(Entity entity, Entry entry, float rate, long elapsed) {
-        if (entity instanceof HighSpeedElectronBeam b) {
-            int flags = (b.hasFired() ? 1 : 0) | (b.isContinuous() ? 2 : 0)
-                    | (b.isHeldCharge() ? 4 : 0) | (b.isReflectionActive() ? 8 : 0);
-            return new SkillVfxState.Beam(b.position(), b.getXRot(), b.getYRot(), b.getBeamLength(),
-                    b.getBeamScale(), b.getVisualSideOffset(), Math.max(0, b.currentChargerTicks),
-                    b.getAttackDelayTicks(), Math.max(0, b.currentRayLifeTicks), flags,
-                    b.getReflectionDistance(), b.getReflectionReturnLength(), b.getReflectionReturnDirection(), rate);
+    private static float plasmaRate(ServerLevel level, Plasma plasma, @Nullable Entity caster) {
+        var subject = plasma.isLaunched() ? plasma : caster;
+        if (subject == null) return 1f;
+        if (level.tickRateManager().isEntityFrozen(subject)
+                || (plasma.isLaunched() && !level.isPositionEntityTicking(plasma.blockPosition()))) {
+            return 0f;
         }
-        var p = (Plasma) entity;
-        float chargeRate = entry.last instanceof SkillVfxState.Plasma old
-                ? Math.clamp((p.getGatherProgress() - old.progress()) / elapsed, 0f, 1f)
-                : 1f / PlasmaGeneration.MAX_CHARGE_TICKS;
-        return new SkillVfxState.Plasma(p.position(), entry.chargeOrigin, p.visualTarget(),
-                p.getGatherProgress(), p.visualSpeed(), p.visualLaunchDelay(), p.isLaunched(), rate, chargeRate,
-                p.isLaunched() ? p.getLaunchScale()
-                        : org.academy.api.common.vfx.PlasmaChargeVisuals.formation(p.getGatherProgress()));
+        return (float) TemporalApi.get(subject).effectiveScale(subject, TemporalChannel.ENTITY);
+    }
+
+    private static Vec3 plasmaTarget(Plasma plasma) {
+        var target = plasma.visualTarget();
+        if (!plasma.isLaunched()) return target;
+        var origin = plasma.position();
+        var delta = target.subtract(origin);
+        // Stop extrapolation at the first pause boundary, before the entity reaches it.
+        var clipped = TemporalEntityTracking.clipMotion(plasma, delta);
+        return clipped == delta ? target : origin.add(clipped);
+    }
+
+    private static SkillVfxState.Plasma capturePlasma(
+            Plasma plasma, Entry entry, Vec3 target, float rate, boolean hasCaster, long elapsed
+    ) {
+        var progress = plasma.getGatherProgress();
+        float chargeRate = 0f;
+        if (!plasma.isLaunched() && progress < 1f) {
+            if (hasCaster) {
+                chargeRate = rate / PlasmaGeneration.MAX_CHARGE_TICKS;
+            } else if (entry.last instanceof SkillVfxState.Plasma previous) {
+                chargeRate = Math.clamp((progress - previous.progress()) / elapsed, 0f, 1f);
+            }
+        }
+        return new SkillVfxState.Plasma(plasma.position(), entry.chargeOrigin, target,
+                progress, plasma.visualSpeed(), plasma.visualLaunchDelay(), plasma.isLaunched(), rate, chargeRate,
+                plasma.isLaunched() ? plasma.getLaunchScale() : PlasmaChargeVisuals.formation(progress));
+    }
+
+    private static SkillVfxState.Beam captureBeam(HighSpeedElectronBeam beam, float rate) {
+        int flags = (beam.hasFired() ? 1 : 0) | (beam.isContinuous() ? 2 : 0)
+                | (beam.isHeldCharge() ? 4 : 0) | (beam.isReflectionActive() ? 8 : 0);
+        return new SkillVfxState.Beam(beam.position(), beam.getXRot(), beam.getYRot(), beam.getBeamLength(),
+                beam.getBeamScale(), beam.getVisualSideOffset(), Math.max(0, beam.currentChargerTicks),
+                beam.getAttackDelayTicks(), Math.max(0, beam.currentRayLifeTicks), flags,
+                beam.getReflectionDistance(), beam.getReflectionReturnLength(), beam.getReflectionReturnDirection(), rate);
     }
 
     private static boolean meaningfulChange(SkillVfxState old, SkillVfxState next) {
@@ -191,9 +236,7 @@ public final class SkillVfxRuntime {
                     || Math.abs(a.tickRate() - b.tickRate()) > 0.01f;
         }
         if (old instanceof SkillVfxState.Plasma a && next instanceof SkillVfxState.Plasma b) {
-            return a.launched() != b.launched() || !a.target().equals(b.target()) || a.speed() != b.speed()
-                    || Math.abs(a.tickRate() - b.tickRate()) > 0.01f
-                    || Math.abs(a.chargeRate() - b.chargeRate()) > 0.0001f;
+            return a.speed() != b.speed() || Math.abs(a.chargeRate() - b.chargeRate()) > 0.0001f;
         }
         return true;
     }

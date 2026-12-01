@@ -193,7 +193,8 @@ public final class TemporalEntityTracking {
 
     public static boolean blockMotion(Entity entity) {
         var tracking = get(entity);
-        return tracking != null && tracking.isFrozen(entity);
+        return tracking != null && tracking.isFrozen(entity)
+                && tracking.runtime.effectiveScale(entity, TemporalChannel.ENTITY) == 0.0D;
     }
 
     public static Vec3 clipMotion(Entity entity, Vec3 delta) {
