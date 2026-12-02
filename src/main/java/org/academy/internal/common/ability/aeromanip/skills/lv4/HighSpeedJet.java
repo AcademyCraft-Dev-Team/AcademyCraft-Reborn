@@ -52,6 +52,7 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.ability.aeromanip.HighSpeedJetHighlightClient;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
@@ -275,7 +276,9 @@ public final class HighSpeedJet extends Skill {
             }
 
             private PlacementTarget updateTarget(float partialTick) {
-                target = resolvePlacementTarget(player, partialTick);
+                float phase = TemporalEntityPresentation.samplePhase(player, partialTick);
+                var eye = TemporalEntityPresentation.sampleEyePosition(player, partialTick, phase);
+                target = resolvePlacementTarget(player, partialTick, eye, player.getViewVector(phase));
                 HighSpeedJetHighlightClient.setPreviewEntity(
                         target instanceof EntityPlacement entity ? entity.entity() : null);
                 return target;
@@ -674,8 +677,10 @@ public final class HighSpeedJet extends Skill {
 
     private static PlacementTarget resolvePlacementTarget(Player player, float partialTick) {
         if (player == null) return null;
-        var eye = player.getEyePosition(partialTick);
-        var look = player.getViewVector(partialTick);
+        return resolvePlacementTarget(player, partialTick, player.getEyePosition(partialTick), player.getViewVector(partialTick));
+    }
+
+    private static PlacementTarget resolvePlacementTarget(Player player, float partialTick, Vec3 eye, Vec3 look) {
         if (look.lengthSqr() <= 1.0e-8) return null;
         var end = eye.add(look.normalize().scale(PLACEMENT_RANGE));
         var blockHit = player.level().clip(new ClipContext(
@@ -695,7 +700,7 @@ public final class HighSpeedJet extends Skill {
                 rayEnd = hit.worldPoint();
                 structure = new StructurePlacement(null);
             }
-            var nativeHit = NativeStructureRaycast.pick(player, PLACEMENT_RANGE, partialTick).orElse(null);
+            var nativeHit = NativeStructureRaycast.pick(player, PLACEMENT_RANGE, partialTick, eye, look).orElse(null);
             if (nativeHit != null && nativeHit.distanceSquared() < eye.distanceToSqr(rayEnd)) {
                 rayEnd = nativeHit.worldLocation();
                 structure = new StructurePlacement(nativeHit.structureHit());

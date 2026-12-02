@@ -2,6 +2,7 @@ package org.academy.api.client.render.vfxgraph.runtime;
 
 import com.mojang.blaze3d.textures.GpuTextureView;
 import net.minecraft.world.entity.Entity;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.api.client.render.graph.model.Graph;
 import org.academy.api.client.render.graph.type.Value;
 import org.academy.api.client.render.vfxgraph.GraphEffect;
@@ -106,15 +107,34 @@ public final class ActiveEffect {
 
     public float gameAgeSeconds() { return gameAgeSeconds; }
 
+    /** Advance the presentation age with the attached actor's rendered animation. */
+    public void bindEntityClock(Entity entity) {
+        clockEntity = Objects.requireNonNull(entity);
+        lastEntityAge = Double.NaN;
+    }
+
     /** The presentation clock advances even when the effect is offscreen, and freezes on pause. */
     public void bindGameTime(String parameter) {
         bind(parameter, () -> Value.of(gameAgeSeconds));
     }
 
     boolean updateFrame(float dt, @Nullable GraphCamera camera, float partialTick) {
-        if (Float.isFinite(dt) && dt > 0) gameAgeSeconds += dt;
+        if (clockEntity != null && camera != null) {
+            double age = TemporalEntityPresentation.sampleAge(clockEntity, partialTick);
+            if (!Double.isNaN(lastEntityAge) && dt > 0) {
+                gameAgeSeconds += (float) (Math.max(0, age - lastEntityAge) / 20.0);
+                lastEntityAge = Math.max(lastEntityAge, age);
+            } else {
+                lastEntityAge = age;
+            }
+        } else if (Float.isFinite(dt) && dt > 0) {
+            gameAgeSeconds += dt;
+        }
         if (updateState()) return true;
-        if (followEntity != null && camera != null) position.set(followEntity.getPosition(partialTick).toVector3f());
+        if (followEntity != null && camera != null) {
+            var sampled = TemporalEntityPresentation.samplePosition(followEntity, partialTick);
+            position.set((float) sampled.x, (float) sampled.y, (float) sampled.z);
+        }
         if (anchor != null) {
             anchorTransform.identity();
             if (!anchor.sample(anchorTransform, partialTick)) {
@@ -177,6 +197,8 @@ public final class ActiveEffect {
         return step;
     }
     private @Nullable Entity followEntity;
+    private @Nullable Entity clockEntity;
+    private double lastEntityAge = Double.NaN;
     /** Skip soft-particle scene depth (use far plane). See {@link WorldTransform#ignoreSceneDepth()}. */
     private boolean ignoreSceneDepth;
     private boolean stopped;

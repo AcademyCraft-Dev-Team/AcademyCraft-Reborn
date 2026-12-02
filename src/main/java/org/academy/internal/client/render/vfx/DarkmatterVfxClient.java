@@ -29,6 +29,7 @@ import org.academy.api.client.render.vfxgraph.shape.SurfaceSampler;
 import org.academy.api.common.vfx.RepairVisualParts;
 import org.academy.internal.common.network.DarkmatterVisualPacket;
 import org.academy.internal.common.network.DarkmatterVisualPacket.Kind;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -170,11 +171,14 @@ public final class DarkmatterVfxClient {
         float contactU = .5f, contactV = .5f;
         DarkmatterVisualPacket state;
         long updated;
+        double updatedAge;
+        double startedAge = Double.NaN;
         Vec3 origin;
         boolean firstPerson, posedAvailable;
         Matrix4f[] bones;
         Matrix4f modelRoot;
         float progress;
+        float visualAge;
 
         Visual(DarkmatterVisualPacket packet, LivingEntity subject) {
             this.subject = subject;
@@ -195,6 +199,11 @@ public final class DarkmatterVfxClient {
             effect.bindSurfaceSampler("surface", this::sampleSubject);
             effect.bindFrame(this::frame);
         }
+
+        boolean maintained() {
+            return state.kind == Kind.GENERATION || state.kind == Kind.ELIMINATION || state.kind == Kind.PHASE_TUNING;
+        }
+
         void deactivate() {
             if (effect == null) return;
             retainedAge = ageOffset + effect.gameAgeSeconds(); suspendedTick = level.getGameTime();
@@ -223,13 +232,21 @@ public final class DarkmatterVfxClient {
             state = packet;
             density = packet.alpha + packet.beta > 0 ? packet.alpha / (packet.alpha + packet.beta) : .5f;
             updated = level.getGameTime();
+            if (subject != null && maintained()) {
+                updatedAge = TemporalEntityPresentation.sampleAge(subject, 0);
+                if (!Double.isFinite(startedAge)) startedAge = updatedAge;
+            }
             for (int i = 0; i < partTicks.length; i++) if ((packet.parts & (1 << i)) != 0) partTicks[i] = updated;
             if (packet.kind == Kind.REPAIR) repairTimeline.pulse(RepairVisualTimeline.patchMask(packet.parts,
                     subject == null || subject.getMainArm() == HumanoidArm.RIGHT), updated);
         }
 
         boolean valid() {
-            if (world != level || effect != null && effect.isStopped() || level.getGameTime() - updated > state.kind.leaseTicks) return false;
+            if (world != level || effect != null && effect.isStopped()) return false;
+            // A paused caster cannot refresh a maintained effect's lease.
+            if (level.getGameTime() - updated > state.kind.leaseTicks
+                    && (subject == null || !maintained()
+                    || TemporalEntityPresentation.sampleAge(subject, 0) - updatedAge > state.kind.leaseTicks)) return false;
             if (subject == null) return true;
             if (subject.level() != world) return false;
             var present = world.getEntity(subject.getId());
@@ -242,7 +259,10 @@ public final class DarkmatterVfxClient {
             if (!valid()) return false;
             var mc = Minecraft.getInstance();
             firstPerson = subject == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson();
-            if (subject != null && !subject.isRemoved()) origin = subject.getPosition(partialTick);
+            float subjectPhase = subject == null ? partialTick : TemporalEntityPresentation.samplePhase(subject, partialTick);
+            if (subject != null && !subject.isRemoved()) {
+                origin = TemporalEntityPresentation.samplePosition(subject, partialTick, subjectPhase);
+            }
             position.set((float) origin.x, (float) origin.y, (float) origin.z);
             active.setPosition(position);
             if (state.kind == Kind.CUT || state.kind == Kind.WING_STRIKE)
@@ -267,9 +287,10 @@ public final class DarkmatterVfxClient {
             }
             float elapsed = (level.getGameTime() - updated + partialTick) / 20f;
             frameTick = level.getGameTime() + partialTick;
-            float age = ageOffset + active.gameAgeSeconds();
-            boolean maintained = state.kind == Kind.GENERATION || state.kind == Kind.ELIMINATION || state.kind == Kind.PHASE_TUNING;
-            progress = maintained ? age % .7f / .7f
+            visualAge = subject != null && maintained()
+                    ? (float) (Math.max(0, TemporalEntityPresentation.sampleAge(subject, partialTick) - startedAge) / 20.0)
+                    : ageOffset + active.gameAgeSeconds();
+            progress = maintained() ? visualAge % .7f / .7f
                     : Math.clamp(elapsed / (state.kind == Kind.CONTACT || state.kind == Kind.CREATURE_CONTACT ? .18f
                     : state.kind == Kind.REPAIR ? .38f : state.kind == Kind.CUT || state.kind == Kind.WING_STRIKE ? .32f : .65f), 0, 1);
             if (state.kind == Kind.REPAIR) {
@@ -279,7 +300,7 @@ public final class DarkmatterVfxClient {
                     if (repairTimeline.active(i, frameTick)) progress = Math.min(progress, repairProgress[i]);
                 }
             }
-            prepareSurfaces(camera, partialTick);
+            prepareSurfaces(camera, subjectPhase);
             environment.update(level, origin.x, origin.y + state.height * .6, origin.z, subject == null ? (int) state.seed : subject.getId());
             var graph = active.effect();
             if (params.begin(graph) || constantsDirty) {
@@ -298,7 +319,7 @@ public final class DarkmatterVfxClient {
                 params.putFloat("surface_patches", state.kind == Kind.REPAIR || subject == null ? 6 : 1);
                 constantsDirty = false;
             }
-            params.putFloat("time", age); params.putFloat("progress", progress);
+            params.putFloat("time", visualAge); params.putFloat("progress", progress);
             if (state.kind == Kind.REPAIR) for (int i = 0; i < repairProgress.length; i++)
                 params.putFloat(REPAIR_PROGRESS_KEYS[i], repairProgress[i]);
             if (state.kind == Kind.REPAIR || state.kind == Kind.DISASSEMBLE) {
@@ -384,7 +405,8 @@ public final class DarkmatterVfxClient {
                 formationTransform.set(viewInverse).setTranslation(camera.position().x - position.x, camera.position().y - position.y, camera.position().z - position.z);
                 formationTransform.translate(rightMain ? .30f : -.30f, -.25f, -.67f);
             } else {
-                formationTransform.identity().rotateY(subject == null ? 0 : (float) Math.toRadians(-subject.getYRot()));
+                float yaw = subject == null ? 0 : Mth.rotLerp(partialTick, subject.yRotO, subject.getYRot());
+                formationTransform.identity().rotateY(-yaw * Mth.DEG_TO_RAD);
                 formationTransform.translate(rightMain ? -.30f : .30f, state.height * .62f, .42f);
             }
             float handProjectionScale = firstPerson && state.kind == Kind.REPAIR
@@ -534,7 +556,7 @@ public final class DarkmatterVfxClient {
             } else if (state.kind == Kind.SHAPING) {
                 p.mul(.15f + .85f * progress);
                 p.fma((1 - progress) * .17f, n);
-            } else p.fma((1 - density) * .05f * (float) Math.sin((ageOffset + effect.gameAgeSeconds()) * 5 + index), n);
+            } else p.fma((1 - density) * .05f * (float) Math.sin(visualAge * 5 + index), n);
             formationTransform.transformPosition(p);
             formationTransform.transformDirection(n).normalize();
             return true;

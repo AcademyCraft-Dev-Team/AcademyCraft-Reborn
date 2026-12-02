@@ -1,5 +1,6 @@
 package org.academy.internal.client.render.vfx;
 
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -323,7 +324,7 @@ public final class WingVfx implements Vfx {
                 var active = isActive(player, kind);
                 var transition = transitionProjection(player.getId(), currentTick);
                 if (!active && !isTransitionWing(kind, transition)) continue;
-                var effectTime = player.tickCount + partialTick;
+                var effectTime = (float) TemporalEntityPresentation.sampleAge(player, partialTick);
                 if (isTransitionWing(kind, transition)) {
                     var pose = kind == WingKind.BLACK ? transition.blackWing() : transition.whiteWing();
                     buildTransitionWings(builder, root.getValue(), kind, effectTime, pose);
@@ -350,7 +351,7 @@ public final class WingVfx implements Vfx {
                         builder,
                         root.getValue(),
                         WingKind.WHITE,
-                        player.tickCount + partialTick,
+                        (float) TemporalEntityPresentation.sampleAge(player, partialTick),
                         transition.ascension()
                 );
             }
@@ -414,8 +415,9 @@ public final class WingVfx implements Vfx {
             if (pose != null && !pose.visible()) continue;
             retained.add(player.getId());
             var visual = BLACK_VISUALS.computeIfAbsent(player.getId(), _ -> new BlackVisual());
-            var position = player.getPosition(ctx.partialTick());
-            float yaw = Mth.rotLerp(ctx.partialTick(), player.yBodyRotO, player.yBodyRot);
+            float phase = TemporalEntityPresentation.samplePhase(player, ctx.partialTick());
+            var position = TemporalEntityPresentation.samplePosition(player, ctx.partialTick(), phase);
+            float yaw = Mth.rotLerp(phase, player.yBodyRotO, player.yBodyRot);
             var captured = capturedRoots.get(player.getId());
             if (captured != null) {
                 visual.relativeRoot.translation((float) (camera.x - position.x), (float) (camera.y - position.y),
@@ -486,7 +488,7 @@ public final class WingVfx implements Vfx {
                 graph.setLiveParam("body_clip_min", Value.of(minimum));
                 graph.setLiveParam("body_clip_max", Value.of(maximum));
             }
-            graph.setLiveParam("vortex_time", Value.of((float) now));
+            graph.setLiveParam("vortex_time", Value.of((float) (TemporalEntityPresentation.sampleAge(player, ctx.partialTick()) / 20.0)));
             graph.setLiveParam("vortex_filaments", Value.of((float) detail.filaments()));
             graph.setLiveParam("vortex_segments", Value.of((float) detail.segments()));
             graph.setLiveParam("vortex_rings", Value.of((float) detail.rings()));

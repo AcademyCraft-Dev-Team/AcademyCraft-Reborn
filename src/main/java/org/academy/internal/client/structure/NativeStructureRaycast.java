@@ -29,10 +29,13 @@ public final class NativeStructureRaycast {
 
     /** Returns a projection only when it is closer than both the ordinary world and entity hit. */
     public static Optional<Hit> pick(Entity camera, double reach, float partialTick) {
+        return pick(camera, reach, partialTick, camera.getEyePosition(partialTick), camera.getViewVector(partialTick));
+    }
+
+    public static Optional<Hit> pick(Entity camera, double reach, float partialTick, Vec3 start, Vec3 direction) {
         if (!(camera.level() instanceof ClientLevel level) || !Double.isFinite(reach)
                 || reach <= 0 || reach > MAX_REACH) return Optional.empty();
-        var start = camera.getEyePosition(partialTick);
-        var end = start.add(camera.getViewVector(partialTick).scale(reach));
+        var end = start.add(direction.scale(reach));
         var nearest = reach * reach;
         var worldHit = level.clip(new ClipContext(start, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, camera));
         if (worldHit.getType() != HitResult.Type.MISS) nearest = start.distanceToSqr(worldHit.getLocation());

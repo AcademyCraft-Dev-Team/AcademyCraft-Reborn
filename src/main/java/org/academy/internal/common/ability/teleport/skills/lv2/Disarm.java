@@ -24,6 +24,7 @@ import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.client.renderer.TargetSelectionRenderer;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.Skill;
@@ -137,8 +138,10 @@ public class Disarm extends Skill {
                             TargetSelectionRenderer.Palette.TELEPORT, TargetSelectionRenderer.State.LOCKED);
                 } else {
                     targetEntityId = -1;
-                    var point = player.getEyePosition(event.getPartialTick())
-                            .add(player.getViewVector(event.getPartialTick()).scale(range));
+                    var frame = event.getPartialTick();
+                    var phase = TemporalEntityPresentation.samplePhase(player, frame);
+                    var point = TemporalEntityPresentation.sampleEyePosition(player, frame, phase)
+                            .add(player.getViewVector(phase).scale(range));
                     TargetSelectionRenderer.renderDestination(event, this, point, TargetSelectionRenderer.Palette.TELEPORT);
                 }
             }

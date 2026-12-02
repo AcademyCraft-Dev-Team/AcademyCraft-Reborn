@@ -27,6 +27,7 @@ import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.input.MouseScrollEvent;
 import org.academy.api.client.render.LevelRenderEvent;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.api.client.renderer.TargetSelectionRenderer;
 import org.academy.api.client.resources.R;
 import org.academy.api.client.util.ClientUtil;
@@ -155,16 +156,17 @@ public final class DefensiveTeleport extends Skill {
                     cleanup();
                     return;
                 }
-                var partialTick = event.getPartialTick();
+                var frame = event.getPartialTick();
+                var phase = TemporalEntityPresentation.samplePhase(player, frame);
                 var camera = minecraft.gameRenderer.mainCamera();
                 var selectionOffset = selectionOffset(
-                        player.getViewVector(partialTick),
+                        player.getViewVector(phase),
                         new Vec3(camera.forwardVector()),
                         camera.yRot(),
                         minecraft.options.getCameraType().isFirstPerson(),
                         distance
                 );
-                center = player.getEyePosition(partialTick)
+                center = TemporalEntityPresentation.sampleEyePosition(player, frame, phase)
                         .add(selectionOffset);
                 var size = AbilitySystemClient.getSkillProficiencyMilestone(Skills.DEFENSIVE_TELEPORT.get()) >= 2
                         ? 7.0 : SELECTION_SIZE;

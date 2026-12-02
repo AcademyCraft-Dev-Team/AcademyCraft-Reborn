@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.render.LevelRenderEvent;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.api.client.render.Render;
 import org.joml.Quaternionf;
 
@@ -76,7 +77,7 @@ public final class TeleportCursorRenderer {
         if (player == null) return;
 
         var camera = minecraft.gameRenderer.mainCamera().position();
-        var playerPosition = player.getPosition(event.getPartialTick());
+        var playerPosition = TemporalEntityPresentation.samplePosition(player, event.getPartialTick());
         var toPlayerX = playerPosition.x - feetPosition.x;
         var toPlayerZ = playerPosition.z - feetPosition.z;
         var facingRotation = playerFacingRotation(toPlayerX, toPlayerZ);

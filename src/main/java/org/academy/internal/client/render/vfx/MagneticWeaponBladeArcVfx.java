@@ -12,6 +12,7 @@ import org.academy.api.client.render.graph.type.Value;
 import org.academy.api.client.render.vfxgraph.render.GraphCamera;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.internal.common.world.entity.skill.MagneticWeaponBlade;
 import org.academy.internal.common.world.entity.skill.MagneticWeaponBladeMotion;
 
@@ -66,7 +67,7 @@ public final class MagneticWeaponBladeArcVfx {
         var cameraPosition = new Vec3(camera.position().x(), camera.position().y(), camera.position().z());
         var bladePosition = blade.isRemoved() || !blade.isAlive()
                 ? history.isEmpty() ? blade.position() : history.getFirst()
-                : blade.getPosition(partialTick);
+                : TemporalEntityPresentation.samplePosition(blade, partialTick);
         origin = bladePosition;
         effect.setPosition(origin.toVector3f());
         effect.setCullingSphere(origin.toVector3f(), 10);

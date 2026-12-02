@@ -40,6 +40,7 @@ import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.render.vfx.TeleportCursorRenderer;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.proficiency.ProficiencySkillSettings;
 import org.academy.internal.common.ability.SkillNames;
@@ -184,12 +185,14 @@ public final class Flashing extends Skill {
             if (player == null || minecraft.gui.screen() != null
                     || !AbilitySystemClient.canUseSkillSilently(Skills.FLASHING.get())) return;
 
-            var partialTick = event.getPartialTick();
-            var look = player.getViewVector(partialTick);
-            var eyePosition = player.getEyePosition(partialTick);
+            var frame = event.getPartialTick();
+            var phase = TemporalEntityPresentation.samplePhase(player, frame);
+            var look = player.getViewVector(phase);
+            var yaw = Mth.rotLerp(phase, player.yRotO, player.getYRot());
+            var eyePosition = TemporalEntityPresentation.sampleEyePosition(player, frame, phase);
             for (var direction : Direction.values()) {
                 if (!isDirectionKeyDown(direction)) continue;
-                var dashDirection = Server.directionFromLook(look, player.getYRot(), direction);
+                var dashDirection = Server.directionFromLook(look, yaw, direction);
                 if (dashDirection.lengthSqr() < 1.0e-6) continue;
                 var destination = findDashDestination(player, eyePosition, dashDirection);
                 if (destination != null) TeleportCursorRenderer.render(event, destination, true);

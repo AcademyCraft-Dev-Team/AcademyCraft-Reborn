@@ -19,6 +19,7 @@ import org.academy.api.common.arc.path.CirclePath;
 import org.academy.api.common.arc.path.PolylinePath;
 import org.academy.api.common.arc.property.AttributeCurve;
 import org.academy.api.common.vfx.EffectScalarTransition;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWingStatePacket;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -57,6 +58,8 @@ public final class WhiteWingVfxClient {
         final List<Stroke> trail = new ArrayList<>();
         float deploy, guard, dash, speed, flightBlend, impact, impactAt = -100, slashAt = -100, dashAt = -100;
         float transitionAt = -100;
+        float poseTime;
+        float framePhase;
         Vec3 impactPoint = Vec3.ZERO;
         Vec3 actionOrigin = Vec3.ZERO;
         Vec3 actorPosition = Vec3.ZERO;
@@ -141,10 +144,13 @@ public final class WhiteWingVfxClient {
             if (!(entity instanceof LivingEntity actor) || !actor.getUUID().equals(visual.state.uuid()) || !actor.isAlive()) {
                 visual.stop(); VISUALS.remove(entry.getKey()); continue;
             }
-            visual.deploy = visual.deployEnvelope.update(visual.state.active() ? 1 : 0, time, .65f);
-            visual.guard = visual.guardEnvelope.update(visual.state.guardedIds().isEmpty() ? 0 : 1, time, .25f);
+            visual.poseTime = (float) (TemporalEntityPresentation.sampleAge(actor, context.partialTick()) / 20.0);
+            visual.framePhase = context.partialTick();
+            visual.deploy = visual.deployEnvelope.update(visual.state.active() ? 1 : 0, visual.poseTime, .65f);
+            visual.guard = visual.guardEnvelope.update(visual.state.guardedIds().isEmpty() ? 0 : 1, visual.poseTime, .25f);
             visual.speed = (float) Math.min(1, actor.getDeltaMovement().length() / 1.8);
-            visual.dash = visual.dashEnvelope.update(visual.state.active() && visual.state.action() == 1 ? 1 : visual.speed, time, .16f);
+            visual.dash = visual.dashEnvelope.update(visual.state.active() && visual.state.action() == 1 ? 1 : visual.speed,
+                    visual.poseTime, .16f);
             visual.strokes.removeIf(stroke -> time - stroke.at > .22f);
             visual.trail.removeIf(stroke -> time - stroke.at > .55f);
             if (!visual.state.active() && visual.state.guardedIds().isEmpty()
@@ -159,7 +165,8 @@ public final class WhiteWingVfxClient {
             int pointCost = visual.points * (visual.primaries + visual.secondaries + visual.coverts * 2) * 2 + 700;
             boolean visible = distance <= 128 && pointsRemaining >= pointCost;
             if (visible) pointsRemaining -= pointCost;
-            var position = actor.getPosition(context.partialTick());
+            float phase = TemporalEntityPresentation.samplePhase(actor, context.partialTick());
+            var position = TemporalEntityPresentation.samplePosition(actor, context.partialTick(), phase);
             visual.actorPosition = position;
             var captured = capturedRoots.get(actor.getId());
             var body = HumanoidSurfacePose.get(actor.getId());
@@ -169,7 +176,7 @@ public final class WhiteWingVfxClient {
             if (captured != null) {
                 visual.root.translation(camera).mul(captured).translate(0, .30f, .12f).rotateZ(Mth.PI);
             } else {
-                float yaw = Mth.rotLerp(context.partialTick(), actor.yBodyRotO, actor.yBodyRot);
+                float yaw = Mth.rotLerp(phase, actor.yBodyRotO, actor.yBodyRot);
                 visual.root.translation((float) position.x, (float) position.y + 1.125f, (float) position.z)
                         .rotateY(Mth.PI - yaw * Mth.DEG_TO_RAD).translate(0, 0, .16f);
             }
@@ -189,7 +196,7 @@ public final class WhiteWingVfxClient {
                 }
                 if (effect == null || effect.isStopped()) effect = visual.effects[i] = create(visual, i);
                 effect.setFrameVisible(visible);
-                effect.setCullingSphere(actor.position().add(0, 1, 0).toVector3f(),
+                effect.setCullingSphere(position.add(0, 1, 0).toVector3f(),
                         i == 1 ? 35 : i == 2 ? 28 : i == 3 ? 128 : 14);
                 var graph = effect.effect();
                 graph.setLiveParam("lod_points", Value.of(visual.points));
@@ -235,7 +242,7 @@ public final class WhiteWingVfxClient {
     private static List<ArcPath> wings(Visual visual, boolean transition) {
         float transitionProgress = Math.clamp((time - visual.transitionAt) / .8f, 0, 1);
         float strike = Math.max(0, 1 - (time - visual.slashAt) / .25f);
-        float flap = ((float) Math.sin(time * 2.2f) * .045f - strike * .16f) * (1 - visual.guard * .8f);
+        float flap = ((float) Math.sin(visual.poseTime * 2.2f) * .045f - strike * .16f) * (1 - visual.guard * .8f);
         var pose = new FeatheredWingGeometry.Pose(visual.deploy * (transition ? transitionProgress : 1),
                 flap, visual.guard, visual.dash, visual.flightBlend);
         return FeatheredWingGeometry.paths(pose, visual.primaries, visual.secondaries, visual.coverts, visual.points);
@@ -275,7 +282,8 @@ public final class WhiteWingVfxClient {
         var paths = new ArrayList<ArcPath>();
         for (var entityId : visual.state.guardedIds()) {
             if (!(level.getEntity(entityId) instanceof LivingEntity target) || !target.isAlive()) continue;
-            var destination = visual.inverse.transformPosition(target.getBoundingBox().getCenter().toVector3f());
+            var position = TemporalEntityPresentation.samplePosition(target, visual.framePhase);
+            var destination = visual.inverse.transformPosition(position.add(0, target.getBbHeight() * .5, 0).toVector3f());
             paths.addAll(transform(feathers, new Matrix4f().translation(destination).scale(.55f), .55f));
             if (paths.size() >= 256) break;
         }

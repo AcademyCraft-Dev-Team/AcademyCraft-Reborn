@@ -29,6 +29,7 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.render.vfx.TeleportCursorRenderer;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
@@ -215,8 +216,10 @@ public final class SelfTeleport extends Skill {
                     return;
                 }
 
-                var eyePos = player.getEyePosition(event.getPartialTick());
-                var lookVec = player.getViewVector(event.getPartialTick());
+                var frame = event.getPartialTick();
+                var phase = TemporalEntityPresentation.samplePhase(player, frame);
+                var eyePos = TemporalEntityPresentation.sampleEyePosition(player, frame, phase);
+                var lookVec = player.getViewVector(phase);
 
                 var resolvedTarget = TeleportTargeting.findSelfTeleportCenter(
                         player, eyePos, lookVec, distance);

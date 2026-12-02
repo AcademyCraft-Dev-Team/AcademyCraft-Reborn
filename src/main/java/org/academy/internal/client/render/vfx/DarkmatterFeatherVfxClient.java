@@ -12,6 +12,7 @@ import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
 import org.academy.api.client.render.vfxgraph.runtime.EffectParameterCache;
 import org.academy.api.client.render.vfxgraph.runtime.StableEffectAdmission;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.internal.common.world.entity.projectile.DarkmatterFeatherProjectile;
 import org.academy.internal.common.world.entity.projectile.DarkmatterCreatureProjectile;
 import org.joml.Quaternionf;
@@ -48,6 +49,7 @@ public final class DarkmatterFeatherVfxClient {
             effect = VfxGraphManager.INSTANCE.spawn(AcademyCraft.academy(feather instanceof DarkmatterFeatherProjectile
                     ? "vfxgraph/darkmatter_feather" : "vfxgraph/darkmatter_creation_trail"), feather.position().toVector3f());
             effect.setRenderDistance(96);
+            effect.bindEntityClock(feather);
             effect.bindSurfaceSampler("surface", (index, u, v, point, normal) -> {
                 point.set((u - .5f) * .045f, -.15f - v * .30f, (index % 2 == 0 ? -1 : 1) * .018f);
                 normal.set(0, -1, 0);
@@ -55,7 +57,7 @@ public final class DarkmatterFeatherVfxClient {
             });
             effect.bindFrame((active, camera, partialTick) -> {
                 if (feather.isRemoved() || feather.level() != Minecraft.getInstance().level) return false;
-                var interpolated = feather.getPosition(partialTick);
+                var interpolated = TemporalEntityPresentation.samplePosition(feather, partialTick);
                 position.set((float) interpolated.x, (float) interpolated.y, (float) interpolated.z);
                 var movement = feather.getDeltaMovement();
                 velocity.set((float) movement.x, (float) movement.y, (float) movement.z);

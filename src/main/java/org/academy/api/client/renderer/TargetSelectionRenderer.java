@@ -5,6 +5,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.internal.client.render.vfx.TargetSelectionOverlay;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 
 /** Reusable monochrome targeting markers for player skills, entity controllers and addon previews. */
 public final class TargetSelectionRenderer {
@@ -31,7 +32,7 @@ public final class TargetSelectionRenderer {
                                     Palette palette, State state) {
         if (target == null || target.isRemoved()) return;
         var bounds = TargetSelectionModel.interpolatedBounds(target.getBoundingBox(),
-                target.position(), target.getPosition(event.getPartialTick()));
+                target.position(), TemporalEntityPresentation.samplePosition(target, event.getPartialTick()));
         var grounded = target.onGround() || target.level().getBlockCollisions(target,
                 TargetSelectionModel.supportProbe(target.getBoundingBox())).iterator().hasNext();
         TargetSelectionOverlay.request(event, selectionKey, target.getUUID(), bounds, palette, state, false, grounded);

@@ -12,6 +12,7 @@ import org.academy.api.client.render.graph.type.Value;
 import org.academy.api.client.render.vfxgraph.render.GraphCamera;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.internal.common.ability.electromaster.skills.lv4.Railgun;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.joml.Matrix4f;
@@ -98,9 +99,10 @@ public final class RailgunChargeVfxClient {
         effect.setFrameVisible(true);
         effect.setTransform(transform);
         effect.setCullingSphere(effect.position(), 1);
-        effect.effect().setLiveParam("time", Value.of((player.tickCount + partialTick) / 20f));
+        float phase = TemporalEntityPresentation.samplePhase(player, partialTick);
+        effect.effect().setLiveParam("time", Value.of((player.tickCount + phase) / 20f));
         effect.effect().setLiveParam("strength", Value.of(hint ? 0.55f
-                : Math.clamp((data.ticks() + partialTick) / Math.max(1, Railgun.CHARGE_TIME), 0.15f, 1)));
+                : Math.clamp((data.ticks() + phase) / Math.max(1, Railgun.CHARGE_TIME), 0.15f, 1)));
         return true;
     }
 

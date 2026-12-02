@@ -30,6 +30,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.server.time.TemporalApi;
 import org.academy.api.server.time.TemporalChannel;
 import org.academy.api.server.time.TemporalField;
@@ -51,6 +52,7 @@ public final class TemporalPresentationSmoke {
     private static final List<String> PICKUP_FAILURES = new ArrayList<>();
     private static final TemporalPlayerPresentationSmoke PLAYER = new TemporalPlayerPresentationSmoke();
     private static final TemporalPlasmaPresentationSmoke PLASMA = new TemporalPlasmaPresentationSmoke();
+    private static final TemporalProjectileVfxSmoke PROJECTILE_VFX = new TemporalProjectileVfxSmoke();
     private static volatile ItemEntity serverItem;
     private static volatile Entity projectile;
     private static volatile Vec3 projectileStart;
@@ -129,10 +131,11 @@ public final class TemporalPresentationSmoke {
             if (phase == 9) {
                 if (PLASMA.tick(client, server)) {
                     phase++;
-                    AcademyCraft.LOGGER.info("TEMPORAL_PRESENTATION_SMOKE_PASSED position={} frames={} scaledFrames={}",
-                            stop, frozenFrames, scaledFrames);
-                    client.stop();
                 }
+                return;
+            }
+            if (phase == 10) {
+                PROJECTILE_VFX.tick(client, server);
                 return;
             }
             var item = serverItem;
@@ -224,19 +227,43 @@ public final class TemporalPresentationSmoke {
     }
 
     @SubscribeEvent
-    public static void renderFrame(RenderFrameEvent.Post event) {
+    public static void renderAuditedPreview(LevelRenderEvent event) {
         if (phase != 8) return;
         var client = Minecraft.getInstance();
         try {
-            if (!PLAYER.renderFrame(client, event.getPartialTick())) return;
-            phase++;
+            PLAYER.renderAuditedPreview(client, event);
+        } catch (RuntimeException failure) {
+            fail(client, failure);
+        }
+    }
+
+    @SubscribeEvent
+    public static void beforeFrame(RenderFrameEvent.Pre event) {
+        if (phase == 8) PLAYER.prepareAttachedEffects(Minecraft.getInstance());
+    }
+
+    @SubscribeEvent
+    public static void renderFrame(RenderFrameEvent.Post event) {
+        var client = Minecraft.getInstance();
+        try {
+            if (phase == 8 && PLAYER.renderFrame(client, event.getPartialTick())) phase++;
+            if (phase == 10 && PROJECTILE_VFX.render(client, event.getPartialTick().getGameTimeDeltaPartialTick(false))) {
+                phase++;
+                AcademyCraft.LOGGER.info("TEMPORAL_PRESENTATION_SMOKE_PASSED position={} frames={} scaledFrames={}",
+                        stop, frozenFrames, scaledFrames);
+                client.stop();
+            }
         } catch (RuntimeException failure) {
             fail(client, failure);
         }
     }
 
     private static void fail(Minecraft client, RuntimeException failure) {
-        if (phase == 8) client.options.keyUp.setDown(false);
+        if (phase == 8) {
+            client.options.keyUp.setDown(false);
+            client.options.keyDown.setDown(false);
+        }
+        phase = -1;
         AcademyCraft.LOGGER.error("TEMPORAL_PRESENTATION_SMOKE_FAILED", failure);
         client.stop();
     }

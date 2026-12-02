@@ -54,6 +54,7 @@ public final class IronSandVfxClient {
     private static ActiveEffect attached(String name, Entity entity, boolean cloud) {
         var effect = spawn(name, entity.position());
         effect.follow(entity);
+        effect.bindEntityClock(entity);
         effect.bindFrame((active, camera, partialTick) -> {
             if (entity.level() != Minecraft.getInstance().level || !entity.isAlive()) return false;
             float radius = cloud ? entity.getData(AttachmentTypes.IRON_SAND_DATA.get()).cloudRadius()

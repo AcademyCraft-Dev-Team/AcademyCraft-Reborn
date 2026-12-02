@@ -28,6 +28,7 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.render.vfx.TeleportCursorRenderer;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
@@ -161,8 +162,10 @@ public final class PiercingTeleportation extends Skill {
                     cleanup();
                     return;
                 }
-                var eyePosition = player.getEyePosition(event.getPartialTick());
-                var viewDirection = player.getViewVector(event.getPartialTick());
+                var frame = event.getPartialTick();
+                var phase = TemporalEntityPresentation.samplePhase(player, frame);
+                var eyePosition = TemporalEntityPresentation.sampleEyePosition(player, frame, phase);
+                var viewDirection = player.getViewVector(phase);
                 var candidate = TeleportTargeting.findPiercingTeleportCandidate(
                         player, eyePosition, viewDirection, distance, useDefaultTarget);
                 var center = candidate == null

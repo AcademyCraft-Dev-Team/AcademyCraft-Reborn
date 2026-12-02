@@ -18,6 +18,7 @@ import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.client.renderer.TargetSelectionRenderer;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.SkillDamageSource;
@@ -100,8 +101,10 @@ public class Shackle extends Skill {
                 TargetSelectionRenderer.renderEntity(event, Client.class, target,
                         TargetSelectionRenderer.Palette.TELEPORT, TargetSelectionRenderer.State.LOCKED);
             } else {
-                var point = player.getEyePosition(event.getPartialTick())
-                        .add(player.getViewVector(event.getPartialTick()).scale(MAX_RANGE));
+                var frame = event.getPartialTick();
+                var phase = TemporalEntityPresentation.samplePhase(player, frame);
+                var point = TemporalEntityPresentation.sampleEyePosition(player, frame, phase)
+                        .add(player.getViewVector(phase).scale(MAX_RANGE));
                 TargetSelectionRenderer.renderDestination(event, Client.class, point, TargetSelectionRenderer.Palette.TELEPORT);
             }
         }

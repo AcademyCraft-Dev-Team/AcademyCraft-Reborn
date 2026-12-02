@@ -2,6 +2,7 @@ package org.academy.internal.client.render.vfx;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -14,6 +15,7 @@ import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.api.common.arc.ArcPath;
 import org.academy.api.common.arc.modifier.JaggedModifier;
 import org.academy.api.common.arc.path.LinePath;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.internal.common.network.MagneticSupportPacket;
 
 import java.util.ArrayList;
@@ -86,14 +88,16 @@ public final class MagneticLevitationVfxClient {
             effect = VfxGraphManager.INSTANCE.spawn(AcademyCraft.academy("vfxgraph/magnetic_levitation_support"),
                     subject.position().toVector3f());
             effect.setRenderDistance(96);
+            effect.bindEntityClock(subject);
             effect.bindGameTime("time");
             effect.bindArcs("paths", _ -> paths);
             effect.bindFrame((active, camera, partialTick) -> {
                 if (!valid()) return false;
-                var origin = subject.getPosition(partialTick);
+                float phase = TemporalEntityPresentation.samplePhase(subject, partialTick);
+                var origin = TemporalEntityPresentation.samplePosition(subject, partialTick, phase);
                 var end = point.subtract(origin);
                 if (end.lengthSqr() > 64 * 64) return false;
-                double yaw = Math.toRadians(subject.getYRot());
+                double yaw = Math.toRadians(Mth.rotLerp(phase, subject.yRotO, subject.getYRot()));
                 var right = new Vec3(Math.cos(yaw), 0, Math.sin(yaw)).scale(subject.getBbWidth() * 0.24);
                 paths.clear();
                 for (int side : new int[]{-1, 1}) {

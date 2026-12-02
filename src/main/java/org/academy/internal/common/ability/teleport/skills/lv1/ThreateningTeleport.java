@@ -29,6 +29,7 @@ import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.client.renderer.TargetSelectionRenderer;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.api.client.resources.R;
 import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
@@ -167,10 +168,12 @@ public final class ThreateningTeleport extends Skill {
                     TargetSelectionRenderer.renderEntity(event, this, target,
                             TargetSelectionRenderer.Palette.TELEPORT, TargetSelectionRenderer.State.LOCKED);
                 } else {
+                    var frame = event.getPartialTick();
+                    var phase = TemporalEntityPresentation.samplePhase(player, frame);
                     var point = ThreateningTeleport.untargetedDestination(
                             player,
-                            player.getEyePosition(event.getPartialTick()),
-                            player.getViewVector(event.getPartialTick())
+                            TemporalEntityPresentation.sampleEyePosition(player, frame, phase),
+                            player.getViewVector(phase)
                     );
                     if (point == null) return;
                     TargetSelectionRenderer.renderDestination(event, this, point, TargetSelectionRenderer.Palette.TELEPORT);

@@ -101,9 +101,39 @@ public final class TemporalEntityPresentation {
     public static float samplePhase(Entity entity, float frame) {
         if (hold(entity)) return 1.0F;
         if (entity instanceof LocalPlayer player) return TemporalClientRuntime.sampleLocalPlayerPhase(player, frame);
+        if (entity instanceof Player player) return TemporalClientRuntime.sampleRemotePlayerPhase(player, frame);
         var state = rate(entity);
         if (state == null || state.scale >= 1.0D) return frame;
         return (float) Math.clamp(state.phase + frame * state.scale, 0.0D, 1.0D);
+    }
+
+    /** Position sampled with the same keyframes as the entity renderer. */
+    public static Vec3 samplePosition(Entity entity, float frame) {
+        return samplePosition(entity, frame, samplePhase(entity, frame));
+    }
+
+    public static Vec3 samplePosition(Entity entity, float frame, float phase) {
+        var state = rate(entity);
+        if (state != null && state.renderStart != null) {
+            return state.renderStart.lerp(entity.position(), frame);
+        }
+        return new Vec3(
+                Mth.lerp(phase, entity.xOld, entity.getX()),
+                Mth.lerp(phase, entity.yOld, entity.getY()),
+                Mth.lerp(phase, entity.zOld, entity.getZ())
+        );
+    }
+
+    public static Vec3 sampleEyePosition(Entity entity, float frame, float phase) {
+        return samplePosition(entity, frame, phase).add(0, entity.getEyeHeight(), 0);
+    }
+
+    public static double sampleAge(Entity entity, float frame) {
+        var state = rate(entity);
+        if (state != null && state.renderStart != null) {
+            return Mth.lerp((double) frame, state.ageStart, entity.tickCount);
+        }
+        return (double) entity.tickCount + samplePhase(entity, frame);
     }
 
     public static void sampleAcceleratedMotion(Entity entity, EntityRenderState renderState, float frame) {

@@ -256,6 +256,21 @@ public final class TemporalClientRuntime {
         if (clockPlayer == player && localFrameTick == player.tickCount && localFramePhase >= 0.0F) {
             return localFramePhase;
         }
+        return sampleCompensatedPhase(player, vanillaPhase);
+    }
+
+    static float sampleRemotePlayerPhase(Player player, float vanillaPhase) {
+        var scale = effectiveScale(player);
+        if (scale == 0.0D) return 1.0F;
+        if (scale < 1.0D && !player.isPassenger()) {
+            var state = SCALED_TICK_STATES.get(player.getUUID());
+            double credit = state != null && state.scale == scale ? state.accumulator.credit() : 0.0D;
+            return (float) Math.clamp(credit + vanillaPhase * scale, 0.0D, 1.0D);
+        }
+        return sampleCompensatedPhase(player, vanillaPhase);
+    }
+
+    private static float sampleCompensatedPhase(Player player, float vanillaPhase) {
         if (!isImmune(player) || effectiveScale(player) != 1.0D) return vanillaPhase;
         var state = TICK_STATES.get(player.getUUID());
         if (state != null && state.lastCompensationNanos != Long.MIN_VALUE

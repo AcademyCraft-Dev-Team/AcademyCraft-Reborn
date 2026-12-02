@@ -39,6 +39,7 @@ import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.client.render.MatrixStack;
 import org.academy.api.client.resources.R;
 import org.academy.api.client.util.ClientUtil;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
@@ -168,8 +169,8 @@ public final class VectorAccel extends Skill {
 
             public Context(LocalPlayer player) {
                 this.player = player;
-                chargeStartTick = player.tickCount
-                        + Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+                chargeStartTick = TemporalEntityPresentation.sampleAge(player,
+                        Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false));
             }
 
             private static float modifiedFriction(float friction, float modifier) {
@@ -202,12 +203,11 @@ public final class VectorAccel extends Skill {
                 return Server.getSpeed(chargeRatio);
             }
 
-            private void simulatePath(float partialTick) {
+            private void simulatePath(Vec3 startPos) {
                 trajectoryPath.clear();
                 lastHitResult = null;
 
                 var level = player.level();
-                var startPos = player.getPosition(partialTick);
                 var currentPos = startPos;
                 var currentVel = calculateInitSpeed();
                 var startBox = player.getBoundingBox().move(startPos.subtract(player.position()));
@@ -395,15 +395,16 @@ public final class VectorAccel extends Skill {
                 }
 
                 var partialTick = event.getPartialTick();
-                chargeRatio = Server.getChargeRatio(chargeStartTick, player.tickCount + partialTick);
+                var phase = TemporalEntityPresentation.samplePhase(player, partialTick);
+                chargeRatio = Server.getChargeRatio(chargeStartTick, player.tickCount + phase);
 
-                lastCalculatedDirection = calculateDashDirection(partialTick);
-                simulatePath(partialTick);
+                lastCalculatedDirection = calculateDashDirection(phase);
+                simulatePath(TemporalEntityPresentation.samplePosition(player, partialTick, phase));
 
                 var matrixStack = event.getMatrixStack();
                 var camera = Minecraft.getInstance().gameRenderer.mainCamera();
                 var camPos = camera.position();
-                var renderOffset = calculateLeftHandOffset(partialTick);
+                var renderOffset = calculateLeftHandOffset(phase);
 
                 matrixStack.pushPose();
                 matrixStack.translate((float) -camPos.x, (float) -camPos.y, (float) -camPos.z);

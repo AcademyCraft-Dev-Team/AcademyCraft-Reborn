@@ -17,6 +17,7 @@ import org.academy.api.client.render.vfxgraph.shape.FeatherArrayGeometry;
 import org.academy.api.client.render.vfxgraph.shape.BlockSurfaceOcclusionSampler;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceDetailSelector;
 import org.academy.api.common.vfx.EffectScalarTransition;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -78,15 +79,17 @@ public final class DarkmatterSixWingsVfxClient {
             effect = VfxGraphManager.INSTANCE.spawn(AcademyCraft.academy("vfxgraph/darkmatter_six_wings"),
                     actor.position().toVector3f());
             effect.setRenderDistance(128);
+            effect.bindEntityClock(actor);
             effect.bindOcclusionSampler("occlusion", occlusion);
             effect.bindAnchor((transform, partialTick) -> {
                 if (actor.level() != Minecraft.getInstance().level || actor.isRemoved() || !actor.isAlive()) return false;
-                var point = actor.getPosition(partialTick);
+                float phase = TemporalEntityPresentation.samplePhase(actor, partialTick);
+                var point = TemporalEntityPresentation.samplePosition(actor, partialTick, phase);
                 position.set((float) point.x, (float) point.y, (float) point.z);
                 // Match the body's render pose; raw tick angles make the wings step at 20 Hz.
-                float yaw = Mth.rotLerp(partialTick, actor.yBodyRotO, actor.yBodyRot);
+                float yaw = Mth.rotLerp(phase, actor.yBodyRotO, actor.yBodyRot);
                 rotation.rotationY(-yaw * Mth.DEG_TO_RAD);
-                if (actor.isFallFlying()) rotation.rotateX(-actor.getXRot(partialTick) * Mth.DEG_TO_RAD);
+                if (actor.isFallFlying()) rotation.rotateX(-actor.getXRot(phase) * Mth.DEG_TO_RAD);
                 transform.translation(position).rotate(rotation);
                 return true;
             });

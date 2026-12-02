@@ -27,6 +27,7 @@ import org.academy.api.client.ability.ClientContext;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.render.LevelRenderEvent;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.api.client.renderer.TargetSelectionRenderer;
 import org.academy.api.client.resources.R;
 import org.academy.api.client.util.ClientUtil;
@@ -245,11 +246,12 @@ public class BloodflowReverse extends Skill {
         }
 
         private static LivingEntity findTarget(LocalPlayer player, float partialTick) {
-            var eyePosition = player.getEyePosition(partialTick);
+            var phase = TemporalEntityPresentation.samplePhase(player, partialTick);
+            var eyePosition = TemporalEntityPresentation.sampleEyePosition(player, partialTick, phase);
             return BloodflowReverse.findTarget(
                     player,
                     eyePosition,
-                    player.getViewVector(partialTick),
+                    player.getViewVector(phase),
                     0.0
             );
         }
