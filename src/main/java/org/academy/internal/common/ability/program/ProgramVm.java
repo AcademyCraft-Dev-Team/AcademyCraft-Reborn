@@ -26,6 +26,7 @@ import java.util.regex.Pattern;
  * Resumable, fuel-metered interpreter. Exhausting a time slice never blocks the server tick.
  */
 public final class ProgramVm {
+    private static final ProgramInputView NO_INPUTS = new ProgramInputView(Map.of());
     private static final long FAILURE_LOG_INTERVAL_TICKS = 1_200L;
     private static final int MAX_FAILURE_LOG_KEYS = 256;
     private static final int MAX_FAILURE_REASON_LENGTH = 160;
@@ -173,7 +174,7 @@ public final class ProgramVm {
                     var evaluated = new HashSet<Integer>();
                     var inputs = retryInputs != null ? retryInputs
                             : node.typeId().equals(ProgramPackageNodes.CALL) && packageCalls.containsKey(node.id())
-                            ? new ProgramInputView(Map.of()) : resolveInputs(
+                            ? NO_INPUTS : resolveInputs(
                             node,
                             context,
                             executors,
@@ -458,6 +459,11 @@ public final class ProgramVm {
                 HashSet<Integer> evaluated,
                 Fuel fuel
         ) {
+            // Foreach retains its selection until done, break or jump, including across ticks.
+            if (node.role() == ProgramNodeRole.CONTROL && !executorState.isEmpty()
+                    && executorState.containsKey(ProgramVmContext.structuredLoopStateKey(node.id()))) {
+                return NO_INPUTS;
+            }
             var values = new HashMap<String, List<ProgramValue<?>>>();
             for (var input : node.schema().inputs()) {
                 if (input.type().equals(ProgramValueTypes.FLOW)) continue;

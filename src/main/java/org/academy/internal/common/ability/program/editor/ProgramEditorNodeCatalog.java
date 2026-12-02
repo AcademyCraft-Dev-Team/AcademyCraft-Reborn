@@ -619,7 +619,11 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
                 var variant = ProgramFactorCatalog.variant(entry.id());
                 boolean visible = entry.type().scope().allowsCategory(category);
                 if (variant != null) {
-                    add(variant, new ProgramFactorCatalog.Adapter<>(entry.id(), entry.type()), entry.defaultConfiguration(),
+                    var defaults = entry.defaultConfiguration();
+                    if (entry.id().equals(CommonProgramNodeIds.CHAT_READ)) {
+                        defaults.getAsJsonObject().addProperty("coordinates_only", false);
+                    }
+                    add(variant, new ProgramFactorCatalog.Adapter<>(entry.id(), entry.type()), defaults,
                             entry.group(), entry.translationKey(), entry.portTranslationPrefix(), visible, entry.metadata());
                 } else if (entry.visible() && visible && entry.presentationStatus() == PresentationStatus.AVAILABLE
                         && ProgramFactorCatalog.usesLegacyActionPorts(entry.id(), entry.type(), entry.defaultSchema())) {

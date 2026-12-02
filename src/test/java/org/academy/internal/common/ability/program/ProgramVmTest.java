@@ -37,6 +37,42 @@ class ProgramVmTest {
     private static final Identifier STOP = AcademyCraft.academy("test/stop");
 
     @Test
+    void foreachReadsItsFullSelectionOnceAcrossTimeSlices() {
+        var source = AcademyCraft.academy("test/selection");
+        var foreach = AcademyCraft.academy("program/core/collection/factor_foreach");
+        var types = nodeTypes();
+        ProgramFactorNodes.registerTypes(types);
+        types.put(source, type(ProgramNodeRole.QUERY, new ProgramNodeSchema(List.of(),
+                List.of(ProgramPortDefinition.output("value", ProgramValueTypes.FACTOR_COLLECTION)))));
+        var config = new JsonObject();
+        config.addProperty("kind", "any");
+        var graph = new ProgramGraph(List.of(node(1, ENTRY), node(2, source),
+                new ProgramGraph.Node(3, foreach, 1, config), node(4, INCREMENT)), List.of(
+                edge(1, "flow", 3, "flow"), edge(2, "value", 3, "collection"), edge(3, "body", 4, "flow")));
+        var compiled = ProgramCompiler.compile(graph, new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT),
+                types::get);
+        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var selection = new ProgramFactor.Collection(java.util.stream.IntStream.range(0, ProgramFactor.Collection.MAX_MEMBERS)
+                .<ProgramFactor>mapToObj(ProgramFactor.Numeric::new).toList());
+        var reads = new AtomicInteger();
+        var executors = executors();
+        ProgramFactorNodes.registerExecutors(executors);
+        executors.put(source, (_, _, _) -> {
+            reads.incrementAndGet();
+            return ProgramNodeStep.data(Map.of("value", new ProgramValue<>(ProgramValueTypes.FACTOR_COLLECTION, selection)));
+        });
+        var session = new ProgramVm.Session(compiled.program());
+        var result = session.run(0, 128, executors::get, null);
+        assertEquals(ProgramVmResult.Status.FUEL_EXHAUSTED, result.status());
+        for (int tick = 1; tick < 40 && result.status() == ProgramVmResult.Status.FUEL_EXHAUSTED; tick++) {
+            result = session.run(tick, 128, executors::get, null);
+        }
+        assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
+        assertEquals(1_024, session.variables().get("counter").value());
+        assertEquals(1, reads.get());
+    }
+
+    @Test
     void recordsExecutedBranchPathForInvocation() {
         var graph = new ProgramGraph(
                 List.of(node(1, ENTRY), node(2, LOOP), node(3, INCREMENT), node(4, STOP)),

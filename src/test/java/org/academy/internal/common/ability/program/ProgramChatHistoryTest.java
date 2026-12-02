@@ -25,6 +25,30 @@ class ProgramChatHistoryTest {
     }
 
     @Test
+    void coordinatesUseOnlyValidTriplesSentByThisPlayer() {
+        var player = UUID.randomUUID();
+        var other = UUID.randomUUID();
+        try {
+            ProgramChatHistory.recordSentCoordinates(player, "1, 2, 3");
+            ProgramChatHistory.recordSentCoordinates(player, "[-1.5, 64, 7]");
+            ProgramChatHistory.recordSentCoordinates(player, "meet me here");
+            ProgramChatHistory.recordSentCoordinates(player, "~ ~ ~");
+            ProgramChatHistory.recordSentCoordinates(player, "1 2 3 4");
+            ProgramChatHistory.recordSentCoordinates(other, "4 5 6");
+            ProgramChatHistory.record(player, "4 5 6");
+            assertEquals("[-1.5, 64, 7]", ProgramChatHistory.read(player, 0, true));
+            assertEquals("1, 2, 3", ProgramChatHistory.read(player, 1, true));
+            assertNull(ProgramChatHistory.read(player, 2, true));
+            assertEquals("4 5 6", ProgramChatHistory.read(player, 0));
+            ProgramChatHistory.clear(player);
+            assertNull(ProgramChatHistory.read(player, 0, true));
+        } finally {
+            ProgramChatHistory.clear(player);
+            ProgramChatHistory.clear(other);
+        }
+    }
+
+    @Test
     void discardsOldMessagesAndTruncatesLongText() {
         var player = UUID.randomUUID();
         try {

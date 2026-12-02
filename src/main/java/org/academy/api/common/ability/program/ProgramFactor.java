@@ -55,7 +55,8 @@ public sealed interface ProgramFactor {
     }
 
     record Collection(List<ProgramFactor> values) implements ProgramFactor {
-        public static final int MAX_MEMBERS = 256;
+        /** Maximum number of targets returned by one precision selection node. */
+        public static final int MAX_MEMBERS = 1_024;
         public static final int MAX_DEPTH = 8;
         private static final int MAX_VALUES = 4_096;
 

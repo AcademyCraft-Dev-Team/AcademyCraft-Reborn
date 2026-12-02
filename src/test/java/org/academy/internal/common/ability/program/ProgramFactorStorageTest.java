@@ -52,6 +52,18 @@ class ProgramFactorStorageTest {
     }
 
     @Test
+    void aFullSelectionCanBeIndexedAndCombinedButCannotExceed1024Targets() {
+        var positions = java.util.stream.IntStream.range(0, 1024)
+                .<ProgramFactor>mapToObj(i -> new ProgramFactor.Vector(new ProgramVector(i % 32, 0, i / 32)))
+                .toList();
+        var selection = new ProgramFactor.Collection(positions);
+        assertEquals(positions.getLast(), selection.at(new ProgramFactor.Numeric(1024)));
+        assertEquals(ProgramFactor.Empty.INSTANCE, selection.at(new ProgramFactor.Numeric(1025)));
+        assertEquals(selection, selection.union(new ProgramFactor.Collection(List.of(positions.getFirst()))));
+        assertThrows(IllegalArgumentException.class, () -> selection.union(new ProgramFactor.Collection(List.of(ENTITY))));
+    }
+
+    @Test
     void malformedAndExcessiveValuesAreRejected() {
         assertThrows(IllegalArgumentException.class, () -> new ProgramFactor.Numeric(Double.NaN));
         assertThrows(IllegalArgumentException.class, () -> ProgramFactorStorage.decode("2:[\"empty\"]"));

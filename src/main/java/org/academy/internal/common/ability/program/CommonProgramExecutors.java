@@ -425,7 +425,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                     requireChatRange("distance", distance, 0, ProgramChatHistory.MAX_MESSAGES - 1);
                     requireChatRange("start", start, 0, ProgramChatHistory.MAX_CODE_POINTS);
                     requireChatRange("length", length, 1, ProgramChatHistory.MAX_CODE_POINTS);
-                    var message = ProgramChatHistory.read(player.getUUID(), distance);
+                    var message = ProgramChatHistory.read(player.getUUID(), distance, configuration.coordinatesOnly());
                     return chatData(message == null ? "" : ProgramChatHistory.slice(message, start, length),
                             message != null);
                 });

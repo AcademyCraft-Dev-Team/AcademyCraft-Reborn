@@ -487,6 +487,9 @@ public final class ProgramFactorSpatialNodes {
                 }
                 default -> {
                     if (text.isEmpty()) yield ProgramFactor.Empty.INSTANCE;
+                    var coordinates = ProgramTextOperations.parseCoordinates(text, false, 0)
+                            .flatMap(parsed -> parsed.resolve(null, true));
+                    if (coordinates.isPresent()) yield new ProgramFactor.Vector(coordinates.get());
                     var components = text.split("[,\\s]+", -1);
                     if (components.length != 3) yield ProgramFactor.Empty.INSTANCE;
                     yield new ProgramFactor.Vector(new ProgramVector(Double.parseDouble(components[0]),

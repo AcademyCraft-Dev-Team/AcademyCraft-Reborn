@@ -2069,7 +2069,11 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
         }
     }
 
-    public record ChatReadConfiguration(int distance, int start, int length) {
+    public record ChatReadConfiguration(int distance, int start, int length, boolean coordinatesOnly) {
+        public ChatReadConfiguration(int distance, int start, int length) {
+            this(distance, start, length, false);
+        }
+
         public static final Codec<ChatReadConfiguration> CODEC = RecordCodecBuilder.create(instance ->
                 instance.group(
                         Codec.intRange(0, ProgramChatHistory.MAX_MESSAGES - 1)
@@ -2077,7 +2081,8 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
                         Codec.intRange(0, ProgramChatHistory.MAX_CODE_POINTS)
                                 .fieldOf("start").forGetter(ChatReadConfiguration::start),
                         Codec.intRange(1, ProgramChatHistory.MAX_CODE_POINTS)
-                                .fieldOf("length").forGetter(ChatReadConfiguration::length)
+                                .fieldOf("length").forGetter(ChatReadConfiguration::length),
+                        Codec.BOOL.optionalFieldOf("coordinates_only", false).forGetter(ChatReadConfiguration::coordinatesOnly)
                 ).apply(instance, ChatReadConfiguration::new));
     }
 

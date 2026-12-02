@@ -76,6 +76,7 @@ public final class AbilityProgramTriggerRuntime {
             event.setCanceled(true);
             player.sendSystemMessage(event.getMessage());
         }
+        ProgramChatHistory.recordSentCoordinates(player.getUUID(), message);
         recipients.forEach(recipient -> ProgramChatHistory.record(recipient, message));
         for (var recipient : recipients) {
             var id = recipient.getUUID();
