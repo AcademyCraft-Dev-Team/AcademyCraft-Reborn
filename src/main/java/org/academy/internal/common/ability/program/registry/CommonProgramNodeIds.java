@@ -133,6 +133,7 @@ public final class CommonProgramNodeIds {
     public static final Identifier RAYCAST_BLOCK = id("query/raycast_block");
     public static final Identifier RAYCAST_ENTITY = id("query/raycast_entity");
     public static final Identifier BLOCK_NORMAL = id("query/block_normal");
+    public static final Identifier THROW_HELD_BLOCK = id("action/throw_held_block");
 
     public static final Identifier FILTER_ENTITY_ALIVE = id("filter/entity/alive");
     public static final Identifier FILTER_ENTITY_DISTANCE = id("filter/entity/distance");

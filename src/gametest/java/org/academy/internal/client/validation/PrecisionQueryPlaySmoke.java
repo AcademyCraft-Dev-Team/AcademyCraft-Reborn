@@ -80,6 +80,7 @@ public final class PrecisionQueryPlaySmoke {
     private static boolean finished;
     private static CompletableFuture<?> pending;
     private static Runnable verifyDisplacement;
+    private static java.util.function.BooleanSupplier delivery;
     private static java.util.function.BooleanSupplier verifyStructurePush;
     private static java.util.function.BooleanSupplier verifyMagnetism;
     private static ProgramGraph graphBeforeVectorControls;
@@ -106,6 +107,23 @@ public final class PrecisionQueryPlaySmoke {
             isolated(client); check(++ticks < 2200, "query/play smoke deadline at phase " + phase);
             phaseTicks++;
             if (screenshotFailure != null) throw new IllegalStateException(screenshotFailure);
+            if (Boolean.getBoolean("academy.vectorDeliverySmoke")) {
+                if (phase == 0) {
+                    language = client.getLanguageManager().getSelected();
+                    client.options.pauseOnLostFocus = false;
+                    client.gui.setScreen(null);
+                    pending = server(player -> delivery = org.academy.internal.common.ability.program.VectorDeliveryPlaySmoke.start(player));
+                    next();
+                } else if (pending.isDone()) {
+                    if (Boolean.TRUE.equals(pending.join())) {
+                        CHECKS.add("A length-seven direction input delivered one physical block sixteen blocks across real server ticks.");
+                        finish(client, null);
+                    } else {
+                        pending = server(player -> delivery.getAsBoolean());
+                    }
+                }
+                return;
+            }
             if (DIAGNOSTICS) {
                 verifyDiagnostics(client);
                 return;
@@ -1508,7 +1526,8 @@ public final class PrecisionQueryPlaySmoke {
             var report = new LinkedHashMap<String, Object>();
             report.put("passed", failure == null); report.put("language", language); report.put("phase", phase); report.put("client_ticks", ticks);
             report.put("checks", CHECKS); report.put("screenshots", SCREENSHOTS); report.put("observations", OBSERVATIONS);
-            report.put("scope", DIAGNOSTICS ? List.of("One isolated zh_cn integrated client/server using real request and execute packets",
+            report.put("scope", Boolean.getBoolean("academy.vectorDeliverySmoke") ? List.of("Integrated-server vector delivery node and physical block flight")
+                    : DIAGNOSTICS ? List.of("One isolated zh_cn integrated client/server using real request and execute packets",
                     "Two HUD surfaces and saved-slot editor restoration; no external server or source save modified")
                     : List.of("One real integrated client/server, saved revision and actual Misaka request/execute/observe/status handlers",
                     "Real template picker, editable sample graph, static preview and run monitor; no gameplay action executes in preview",

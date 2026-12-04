@@ -29,7 +29,11 @@ public final class WorldBlockTargets {
      */
     public enum Source { NONE, TERRAIN, STRUCTURE }
 
-    public record Target(Vec3 position, boolean hit, Source source, @Nullable BlockPos terrainBlock) {
+    public record Target(Vec3 position, boolean hit, Source source, @Nullable BlockPos terrainBlock, @Nullable Vec3 normal) {
+        public Target(Vec3 position, boolean hit, Source source, @Nullable BlockPos terrainBlock) {
+            this(position, hit, source, terrainBlock, null);
+        }
+
         public Target(Vec3 position, boolean hit, Source source) {
             this(position, hit, source, null);
         }
@@ -87,9 +91,15 @@ public final class WorldBlockTargets {
                     hostHit.getType() == HitResult.Type.MISS ? null : hostHit.getLocation(),
                     structure.isEmpty() ? null : structure.get().worldPoint());
             if (result.source() == Source.TERRAIN) {
-                return new Target(result.position(), true, Source.TERRAIN, hostHit.getBlockPos());
+                var pos = hostHit.getBlockPos();
+                var normal = host.hasChunkAt(pos) ? hostHit.getDirection().getUnitVec3() : null;
+                return new Target(result.position(), true, Source.TERRAIN, pos, normal);
             }
-            if (result.hit()) return result;
+            if (result.source() == Source.STRUCTURE) {
+                var hit = structure.orElseThrow();
+                var normal = hit.pose().localToWorldDirection(hit.localFace().getUnitVec3()).normalize();
+                return new Target(result.position(), true, Source.STRUCTURE, null, normal);
+            }
         }
         return new Target(to, false, Source.NONE);
     }

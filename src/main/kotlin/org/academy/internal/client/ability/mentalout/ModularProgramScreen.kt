@@ -894,7 +894,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
             val value = configurationValue(node, field)
             smallText(
                 graphics,
-                configurationFieldLabel(field).string + ": "
+                configurationFieldLabel(node.entry.id(), field).string + ": "
                         + configurationDisplayValue(node, field, value).string,
                 x + 4, configurationY, NODE_SECONDARY_TEXT, NODE_W - 8
             )
@@ -1137,7 +1137,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
             }
             for (parameter in item.configuration()) {
                 if (item.inputs().any { it.port() == parameter.name() && it.source() == ProgramTaskPreview.Source.DEFAULT }) continue
-                add("${configurationFieldLabel(parameter.name()).string}: ${configuredValue(parameter.name(), parameter.value())}", item.nodeId())
+                add("${configurationFieldLabel(item.nodeType(), parameter.name()).string}: ${configuredValue(parameter.name(), parameter.value())}", item.nodeId())
             }
         }
         if (preview.omittedNodes() > 0) add(Component.translatable("screen.academy.program.preview.omitted", preview.omittedNodes()).string)
@@ -1217,7 +1217,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         var rowY = y
         for (index in fields.indices) {
             val field = fields[index]
-            smallText(graphics, configurationFieldLabel(field).string, x, rowY, TEXT, width)
+            smallText(graphics, configurationFieldLabel(node.entry.id(), field).string, x, rowY, TEXT, width)
             val currentValue = configurationValue(node, field)
             val options = ProgramConfigurationOptions.options(node.entry, field, currentValue)
             if (ProgramConfigurationOptions.isToggle(field, currentValue)) {
@@ -1786,7 +1786,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
             val labelWidth = TextWidget.getTextWidth(label, ProgramUiGraphics.BODY_FONT_SIZE)
             if (!configurationOptionNeedsTooltip(labelWidth, controlWidth - 6)) return emptyList()
             return listOf(
-                TooltipLine(configurationFieldLabel(field).string, DIM),
+                TooltipLine(configurationFieldLabel(selected.entry.id(), field).string, DIM),
                 TooltipLine(label, TEXT)
             )
         }
@@ -1807,7 +1807,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
                 val label = if (options.isEmpty()) value.asString
                     else ProgramConfigurationOptions.selected(options, value).label().string
                 lines.add(TooltipLine(Component.translatable("screen.academy.program.palette.default_value",
-                    configurationFieldLabel(field), label).string, DIM))
+                    configurationFieldLabel(entry.id(), field), label).string, DIM))
             }
         }
         return lines.toList()
@@ -1823,7 +1823,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
                 if (options.isEmpty()) continue
                 val option = ProgramConfigurationOptions.selected(options, currentValue)
                 lines.add(
-                    TooltipLine(configurationFieldLabel(field).string + ": " + option.label().string, DIM)
+                    TooltipLine(configurationFieldLabel(node.entry.id(), field).string + ": " + option.label().string, DIM)
                 )
             }
         }
@@ -4369,8 +4369,10 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
             else -> PrecisionGraph.Diagnostic.MALFORMED
         }
 
-        private fun configurationFieldLabel(field: String): Component =
-            Component.translatable("screen.academy.program.configuration.field.$field")
+        private fun configurationFieldLabel(id: Identifier, field: String): Component =
+            if (id == CommonProgramNodeIds.THROW_HELD_BLOCK && field == "impact_damage")
+                Component.translatable("screen.academy.program.configuration.field.toggle_damage")
+            else Component.translatable("screen.academy.program.configuration.field.$field")
 
         private fun portLabel(entry: ProgramEditorNodeCatalog.Entry, port: String): Component =
             portLabel(entry, port, null, entry.defaultConfiguration())
@@ -4486,6 +4488,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         }
 
         private fun configurationFields(node: NodeView): List<String> {
+            if (node.entry.id() == CommonProgramNodeIds.THROW_HELD_BLOCK) return listOf("mode", "impact_damage", "destroy_blocks")
             if (ProgramNodePalette.hasProvider(node.entry.id())) return emptyList()
             if (!node.source.configuration().isJsonObject) return emptyList()
             if (node.entry.id() == CommonProgramNodeIds.FACTOR_BOX_TARGETS) {

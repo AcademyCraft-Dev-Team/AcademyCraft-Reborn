@@ -248,15 +248,9 @@ final class PrecisionProgramTargetResolver implements ForwardingProgramTargetRes
             double distance
     ) {
         if (direction.lengthSqr() <= 1.0E-12) return Optional.empty();
-        var hit = player.level().clip(new ClipContext(
-                start,
-                start.add(direction.normalize().scale(distance)),
-                ClipContext.Block.COLLIDER,
-                ClipContext.Fluid.NONE,
-                source
-        ));
-        if (hit.getType() != HitResult.Type.BLOCK) return Optional.empty();
-        var face = hit.getDirection();
-        return Optional.of(new ProgramDirection(face.getStepX(), face.getStepY(), face.getStepZ()));
+        var end = start.add(direction.normalize().scale(distance));
+        return Optional.ofNullable(org.academy.api.server.ability.WorldBlockTargets.clip(
+                        source, start, end, ClipContext.Block.COLLIDER).normal())
+                .map(normal -> new ProgramDirection(normal.x, normal.y, normal.z));
     }
 }

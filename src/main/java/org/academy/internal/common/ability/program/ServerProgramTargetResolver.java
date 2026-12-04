@@ -364,22 +364,24 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
         return value.normalize();
     }
 
+    /** End of a normalized ray limited by both its explicit length and the caster's range sphere. */
+    static Vec3 rayEnd(Vec3 caster, Vec3 start, Vec3 unitDirection, double length, double range) {
+        var offset = start.subtract(caster);
+        var projection = offset.dot(unitDirection);
+        var discriminant = projection * projection + range * range - offset.lengthSqr();
+        var exit = discriminant < 0 ? 0 : Math.max(0, -projection + Math.sqrt(discriminant));
+        return start.add(unitDirection.scale(Math.min(length, exit)));
+    }
+
     private Optional<ProgramDirection> clipNormal(
             Entity source,
             Vec3 start,
             Vec3 direction,
             double distance
     ) {
-        var hit = level().clip(new ClipContext(
-                start,
-                start.add(direction.normalize().scale(distance)),
-                ClipContext.Block.COLLIDER,
-                ClipContext.Fluid.NONE,
-                source
-        ));
-        if (hit.getType() != HitResult.Type.BLOCK) return Optional.empty();
-        var face = hit.getDirection();
-        return Optional.of(new ProgramDirection(face.getStepX(), face.getStepY(), face.getStepZ()));
+        var end = rayEnd(player.position(), start, direction.normalize(), distance, maximumRange);
+        return Optional.ofNullable(WorldBlockTargets.clip(source, start, end, ClipContext.Block.COLLIDER).normal())
+                .map(normal -> new ProgramDirection(normal.x, normal.y, normal.z));
     }
 
     private static boolean finite(Vec3 value) {

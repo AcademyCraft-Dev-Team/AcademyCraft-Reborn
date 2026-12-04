@@ -43,6 +43,7 @@ import org.academy.api.common.ability.program.ProgramVector;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.api.common.data.AbilityData;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.accelerator.VectorBlockThrow;
 import org.academy.api.server.ability.SkillTuning;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
@@ -76,7 +77,7 @@ public final class SkillRepairGameTests {
     @SubscribeEvent
     private static void registerTests(RegisterGameTestsEvent event) {
         for (var scenario : List.of("mining_held", "mining_program", "mining_silk", "teleport_air", "container_full",
-                "container_collect", "block_normals", "precision_factor_actions", "precision_remote_teleport")) {
+                "container_collect", "block_normals", "precision_factor_actions", "precision_remote_teleport", "vector_delivery")) {
             var environment = event.registerEnvironment(AcademyCraft.academy("skill_repair/" + scenario),
                     new TestEnvironmentDefinition.AllOf(List.of()));
             event.registerTest(AcademyCraft.academy("skill_repair_" + scenario), new Instance(new TestData<>(
@@ -118,6 +119,8 @@ public final class SkillRepairGameTests {
                 verifyFactorActions(helper, player);
             } else if (scenario.equals("block_normals")) {
                 verifyNormals(helper, player);
+            } else if (scenario.equals("vector_delivery")) {
+                verifyVectorDelivery(helper, player);
             } else if (scenario.equals("teleport_air")) {
                 var eye = player.getEyePosition();
                 var direction = new Vec3(1, 0, 0);
@@ -384,6 +387,63 @@ public final class SkillRepairGameTests {
                 new AABB(pos).inflate(2)).isEmpty(), "Container contents must never leak onto the ground");
     }
 
+    private static void verifyVectorDelivery(GameTestHelper helper, ServerPlayer player) {
+        var level = player.level();
+        var skill = Skills.KINETIC_ENERGY_APPLIED.get();
+        org.academy.internal.common.world.damagesource.DestroyBlocksSetting.setDestroyBlocksEnabled(player, true);
+        org.academy.internal.common.world.damagesource.DestroyBlocksSetting.setSkillDestroyBlocksEnabled(player, skill, true);
+        // GameTest may choose coordinates well outside the native solver's precision range.
+        var source = new BlockPos(128, 128, 128);
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.getChunk(8 + x, 8 + z);
+        var eye = Vec3.atCenterOf(source);
+        player.snapTo(eye.x, eye.y - player.getEyeHeight(), eye.z, -90, 0);
+        var wall = source.east(3);
+        var target = source.east(7);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.GOLD_BLOCK, 4));
+        level.setBlockAndUpdate(wall, Blocks.OBSIDIAN.defaultBlockState());
+        level.setBlockAndUpdate(wall.east(), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(target, Blocks.STONE.defaultBlockState());
+        var occupant = helper.spawn(EntityTypes.PIG, helper.relativePos(target));
+        var position = Vec3.atCenterOf(target);
+        occupant.snapTo(position.x, position.y - .5, position.z, 0, 0);
+        var hp = occupant.getHealth();
+        deliver(helper, player, position, false, false, false);
+        helper.assertTrue(level.getBlockState(target).is(Blocks.GOLD_BLOCK) && occupant.getHealth() == hp,
+                "Coordinate delivery must replace the occupied block without attack damage when disabled");
+        helper.assertTrue(level.getBlockState(wall).is(Blocks.OBSIDIAN), "Coordinate delivery modified its path");
+        level.setBlockAndUpdate(target, Blocks.AIR.defaultBlockState());
+        deliver(helper, player, position, true, false, false);
+        helper.assertTrue(level.getBlockState(wall.west()).is(Blocks.GOLD_BLOCK) && level.getBlockState(wall).is(Blocks.OBSIDIAN),
+                "Directional delivery must land immediately before the obstruction");
+        level.setBlockAndUpdate(wall.west(), Blocks.AIR.defaultBlockState());
+        deliver(helper, player, position, true, true, true);
+        helper.assertTrue(level.getBlockState(wall).isAir() && level.getBlockState(wall.east()).isAir()
+                && level.getBlockState(target).is(Blocks.GOLD_BLOCK), "Physical sweep failed to penetrate both blocks");
+        helper.assertTrue(occupant.getHealth() < hp, "Enabled VEC damage missed the landing entity");
+        helper.assertTrue(player.getMainHandItem().getCount() == 1, "Three deliveries must consume exactly three blocks");
+        try (var ignored = VectorBlockThrow.launch(player, position, true, false, false)) {
+            helper.assertTrue(player.getMainHandItem().isEmpty(), "Flight must reserve one block");
+        }
+        helper.assertTrue(player.getInventory().countItem(Items.GOLD_BLOCK) == 1, "Cancellation must refund exactly once");
+    }
+
+    private static void deliver(GameTestHelper helper, ServerPlayer player, Vec3 aim, boolean directional,
+                                boolean damage, boolean destroy) {
+        try (var flight = VectorBlockThrow.launch(player, aim, directional, damage, destroy)) {
+            var state = flight.tick();
+            helper.assertTrue(state == VectorBlockThrow.State.FLYING,
+                    "A distant delivery must remain airborne");
+            var eye = player.getEyePosition();
+            helper.assertTrue(org.academy.api.common.structure.StructureQueries.raycast(player.level(), eye, eye.add(3, 0, 0),
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER).isPresent(), "Missing physical block in flight");
+            for (int i = 1; i < 24 && state == VectorBlockThrow.State.FLYING; i++) {
+                state = flight.tick();
+            }
+            helper.assertTrue(state == VectorBlockThrow.State.PLACED,
+                    "Vector delivery failed: directional=" + directional + " destroy=" + destroy);
+        }
+    }
+
     private static void verifyNormals(GameTestHelper helper, ServerPlayer player) {
         var pos = helper.absolutePos(new BlockPos(5, 5, 5));
         var level = helper.getLevel();
@@ -404,6 +464,11 @@ public final class SkillRepairGameTests {
                         new ProgramDirection(-face.getStepX(), -face.getStepY(), -face.getStepZ()), 4);
                 helper.assertTrue(normal.equals(Optional.of(new ProgramDirection(
                         face.getStepX(), face.getStepY(), face.getStepZ()))), runtime.getClass().getSimpleName() + " normal " + face);
+                var farther = runtime.raycastBlockNormal(new ProgramWorldPosition(level.dimension().identifier(),
+                                center.x, center.y, center.z), new ProgramDirection(-face.getStepX() * 7,
+                                -face.getStepY() * 7, -face.getStepZ() * 7), 12);
+                helper.assertTrue(normal.equals(farther) && ProgramVector.of(farther.orElseThrow()).length() == 1,
+                        "Normal length must be independent of ray range");
             }
             player.snapTo(pos.getX() - 2.0, pos.getY() + 0.5 - player.getEyeHeight(), pos.getZ() + 0.5, -90, 0);
             player.setYHeadRot(-90);

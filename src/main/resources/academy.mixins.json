@@ -70,6 +70,7 @@
     "common.MixinAbstractCubeMob",
     "common.MixinBlaze",
     "common.MixinBlockItemNativeStructurePlacement",
+    "common.MixinBlockItemVectorDelivery",
     "common.MixinBlockNativeStructureDrops",
     "common.MixinBrain",
     "common.MixinCombatTracker",

@@ -1,8 +1,10 @@
 package org.academy.internal.common.ability.program.registry;
 
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
+import org.academy.internal.client.ability.program.ProgramConfigurationOptions;
 import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.junit.jupiter.api.Test;
 
@@ -78,6 +80,25 @@ class ProgramFactorNodeContractTest {
                 }
             }
         }
+    }
+
+    @Test
+    void vectorThrowKeepsLegacyPositionWiresAndOffersDirectionalDistance() {
+        var catalog = AbilityProgramDefinitions.require(AcademyCraft.academy("accelerator")).editorCatalog();
+        var id = CommonProgramNodeIds.THROW_HELD_BLOCK;
+        var json = new JsonObject();
+        json.addProperty("impact_damage", true);
+        var position = catalog.schema(id, json);
+        assertEquals(ProgramValueTypes.VECTOR, position.input("position").orElseThrow().type());
+        assertTrue(position.input("distance").isEmpty());
+        assertEquals(2, ProgramConfigurationOptions.options(catalog.entry(id), "mode",
+                catalog.entry(id).defaultConfiguration().getAsJsonObject().get("mode")).size());
+        json.addProperty("mode", "direction_distance");
+        var ray = catalog.schema(id, json);
+        assertTrue(ray.input("position").isEmpty());
+        assertEquals(ProgramValueTypes.VECTOR, ray.input("direction").orElseThrow().type());
+        assertTrue(ray.input("distance").orElseThrow().required());
+        assertEquals(ProgramValueTypes.FLOAT, ray.input("distance").orElseThrow().type());
     }
 
     @Test

@@ -9,7 +9,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
+import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.accelerator.VectorBlockThrow;
+import org.academy.internal.common.ability.Skills;
 import org.academy.api.common.ability.darkmatter.DarkmatterBlockBehavior;
 import org.academy.api.common.ability.darkmatter.DarkmatterBlockProfile;
 import org.academy.api.common.ability.darkmatter.DarkmatterLiquid;
@@ -93,6 +98,12 @@ public final class ProgramFactorAbilityNodes {
                                 ? runtime.pushStructure((ProgramStructureReference) BridgeKind.STRUCTURE.unpack(context, target), direction, speed)
                                 : runtime.pushVelocity(BridgeKind.ENTITY.unpack(context, target), direction, speed));
                     }),
+            action("throw_held_block", "accelerator", "kinetic_energy_applied",
+                    ThrowConfiguration.CODEC, new ThrowConfiguration("position", false, false),
+                    config -> config.directional()
+                            ? List.of(requiredInput("direction", VECTOR), requiredInput("distance", FLOAT))
+                            : List.of(requiredInput("position", VECTOR)),
+                    ProgramFactorAbilityNodes::throwHeldBlock),
             action("factor_magnetic_push", "electromaster", "magnet_manipulation", FORCE_MAGNETIZE, false,
                     ignored -> signedPushPorts(), (context, forced, inputs) -> {
                         var target = BridgeKind.ENTITY.unpack(context, factor(inputs, "entity"));
@@ -286,6 +297,10 @@ public final class ProgramFactorAbilityNodes {
                     config.addProperty("force_magnetize", false);
                 } else if (id.getPath().equals("program/core/action/mental_attack")) {
                     config.addProperty("power", ProgramPowerScale.DEFAULT);
+                } else if (id.getPath().equals("program/core/action/throw_held_block")) {
+                    config.addProperty("mode", "position");
+                    config.addProperty("impact_damage", false);
+                    config.addProperty("destroy_blocks", false);
                 } else if (id.getPath().equals("program/core/action/darkmatter_construct")) {
                     config.addProperty("mode", Construction.DEFAULT.mode());
                     config.addProperty("liquid", Construction.DEFAULT.liquid().getSerializedName());
@@ -296,6 +311,73 @@ public final class ProgramFactorAbilityNodes {
             }
         }
         return new JsonObject();
+    }
+
+    public record ThrowConfiguration(String mode, boolean damage, boolean destroyBlocks) {
+        private static final Codec<ThrowConfiguration> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.STRING.validate(value -> value.equals("position") || value.equals("direction_distance")
+                                ? DataResult.success(value) : DataResult.error(() -> "Unknown vector throw mode"))
+                        .optionalFieldOf("mode", "position").forGetter(ThrowConfiguration::mode),
+                Codec.BOOL.optionalFieldOf("impact_damage", false).forGetter(ThrowConfiguration::damage),
+                Codec.BOOL.optionalFieldOf("destroy_blocks", false).forGetter(ThrowConfiguration::destroyBlocks)
+        ).apply(instance, ThrowConfiguration::new));
+
+        boolean directional() {
+            return mode.equals("direction_distance");
+        }
+    }
+
+    private static ProgramNodeStep throwHeldBlock(ProgramVmContext context, ThrowConfiguration config,
+                                                   ProgramInputView inputs) {
+        var key = "vector_block_throw:" + context.nodeId();
+        var targetPort = config.directional() ? "direction" : "position";
+        var active = (VectorBlockThrow) context.executorState(key).orElse(null);
+        if (active != null) {
+            var state = active.tick();
+            if (state == VectorBlockThrow.State.FLYING) return ProgramNodeStep.retry(1);
+            context.removeExecutorState(key);
+            if (state == VectorBlockThrow.State.PLACED) return ProgramNodeStep.next("flow");
+            throw new ProgramActionFailure(ProgramVmDiagnostic.DESTINATION_BLOCKED, targetPort, "vector_throw_interrupted");
+        }
+        var player = caster(context);
+        var origin = VectorBlockThrow.origin(player);
+        Vec3 aim;
+        if (config.directional()) {
+            var distance = ((Number) inputs.requireCompatible("distance", FLOAT).value()).doubleValue();
+            if (!(distance > 0 && distance <= VectorBlockThrow.RANGE)) {
+                throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_OUT_OF_RANGE, "distance");
+            }
+            var vector = (ProgramVector) inputs.requireCompatible("direction", VECTOR).value();
+            if (vector.lengthSquared() < 1.0E-12) {
+                throw new ProgramActionFailure(ProgramVmDiagnostic.RAY_DIRECTION_ZERO, "direction");
+            }
+            var unit = vector.direction();
+            aim = origin.add(unit.x() * distance, unit.y() * distance, unit.z() * distance);
+        } else {
+            var position = (ProgramVector) inputs.requireCompatible("position", VECTOR).value();
+            aim = new Vec3(position.x(), position.y(), position.z());
+            if (origin.distanceToSqr(aim) > VectorBlockThrow.RANGE * VectorBlockThrow.RANGE) {
+                throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_OUT_OF_RANGE, targetPort);
+            }
+        }
+        frame(context).stage(context, () -> {
+            if (!(player.getMainHandItem().getItem() instanceof BlockItem)) {
+                throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_TYPE_UNSUPPORTED, targetPort, "held_block_required");
+            }
+            if (!VectorBlockThrow.canTarget(player, BlockPos.containing(aim), config.directional())) {
+                throw new ProgramActionFailure(ProgramVmDiagnostic.DESTINATION_BLOCKED, targetPort);
+            }
+            var skill = Skills.KINETIC_ENERGY_APPLIED.get();
+            var cost = 3 + (config.damage() ? 2 : 0) + (config.destroyBlocks() ? 2 : 0);
+            var flight = VectorBlockThrow.launch(player, aim, config.directional(), config.damage(), config.destroyBlocks());
+            if (!AbilitySystemServer.getSystem(player).tryTimedOccupation(player, cost, skill)) {
+                flight.close();
+                throw new ProgramActionFailure(ProgramVmDiagnostic.INSUFFICIENT_CP, null);
+            }
+            context.setExecutorState(key, flight);
+            return flight::close;
+        });
+        return ProgramNodeStep.retry(1);
     }
 
     public record Construction(String mode, DarkmatterLiquid liquid, float hardness, float explosionResistance) {

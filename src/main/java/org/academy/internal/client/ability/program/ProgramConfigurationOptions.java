@@ -115,6 +115,9 @@ public final class ProgramConfigurationOptions {
                         .toList())
                 .orElse(List.of());
         if (!extensionOptions.isEmpty()) return extensionOptions;
+        if (entry.id().equals(CommonProgramNodeIds.THROW_HELD_BLOCK) && field.equals("mode")) {
+            return stringOptions("screen.academy.program.configuration.vector_throw.", "position", "direction_distance");
+        }
         if (entry.id().getPath().equals("program/core/action/darkmatter_construct")) {
             if (field.equals("mode")) return stringOptions("screen.academy.darkmatter_shaping.form.", "solid", "liquid");
             if (field.equals("liquid")) return stringOptions("screen.academy.darkmatter_shaping.form.", "water", "lava");
@@ -476,7 +479,7 @@ public final class ProgramConfigurationOptions {
 
     public static boolean isToggle(String field, JsonElement currentValue) {
         return (field.equals("enabled") || field.equals("impact_damage") || field.equals("force_magnetize")
-                || field.equals("include_air"))
+                || field.equals("include_air") || field.equals("group_mode") || field.equals("destroy_blocks"))
                 && currentValue != null
                 && currentValue.isJsonPrimitive()
                 && currentValue.getAsJsonPrimitive().isBoolean();

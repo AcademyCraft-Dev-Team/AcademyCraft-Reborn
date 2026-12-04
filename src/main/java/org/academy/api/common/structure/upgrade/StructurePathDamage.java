@@ -1,5 +1,8 @@
 package org.academy.api.common.structure.upgrade;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.AABB;
 import org.academy.api.common.structure.StructurePose;
@@ -18,6 +21,12 @@ import java.util.UUID;
 /** Immediate, bounded path damage. Geometry and returned distance are always in host space. */
 public final class StructurePathDamage {
     private StructurePathDamage() {}
+
+    /** Called in hit order for one ray. A false result shields this cell and everything behind it. */
+    @FunctionalInterface
+    public interface Transmission {
+        boolean passes(BlockState state, BlockGetter view, BlockPos position, double traveled);
+    }
 
     /**
      * Keeps the existing beam convention: a segment against radius-inflated selection boxes.

@@ -91,7 +91,12 @@ public final class LiveStructureDamage implements StructureDamage {
     }
 
     @Override public StructurePathDamage.Result path(Authority authority, StructurePathDamage.Request path) {
-        return path(authority, path, null);
+        return path(authority, path, null, null);
+    }
+
+    @Override public StructurePathDamage.Result path(Authority authority, StructurePathDamage.Request path,
+                                                    StructurePathDamage.Transmission transmission) {
+        return path(authority, path, null, Objects.requireNonNull(transmission));
     }
 
     @Override public StructureCutDamage.Result cut(Authority authority, StructureCutDamage.Request cut) {
@@ -99,12 +104,13 @@ public final class LiveStructureDamage implements StructureDamage {
         float radius = (float) Math.hypot(cut.halfWidth(), cut.halfThickness());
         if (radius < Math.hypot(cut.halfWidth(), cut.halfThickness())) radius = Math.nextUp(radius);
         var result = path(authority, new StructurePathDamage.Request(cut.start(), cut.end(), radius,
-                Integer.MAX_VALUE, cut.drops(), true, false, cut.simulate(), false, false, null), cut);
+                Integer.MAX_VALUE, cut.drops(), true, false, cut.simulate(), false, false, null), cut, null);
         return new StructureCutDamage.Result(result.status(), result.detail(), result.receipt());
     }
 
     private StructurePathDamage.Result path(Authority authority, StructurePathDamage.Request path,
-                                           StructureCutDamage.@Nullable Request cut) {
+                                           StructureCutDamage.@Nullable Request cut,
+                                           StructurePathDamage.@Nullable Transmission transmission) {
         var context = context(authority);
         if (context == null) return pathFailure(StructureOperation.Status.DENIED, "damage_authority_unavailable");
         requireThread(context.host());
@@ -188,8 +194,23 @@ public final class LiveStructureDamage implements StructureDamage {
                     detail = "damage_path_coverage_unavailable"; status = StructureOperation.Status.BLOCKED;
                 }
             }
-            if (!path.simulate()) {
+            if (!path.simulate() || transmission != null) {
                 selected.sort(Comparator.comparingDouble(PathTarget::entry));
+            }
+            if (transmission != null) {
+                var length = path.start().distanceTo(path.end());
+                for (var hit : selected) {
+                    if (hit.entry() >= limit) break;
+                    var target = hit.target();
+                    var view = new DamageShapeView(target.level(op), target.domain);
+                    if (!transmission.passes(target.payload.state(), view, target.position(), hit.entry() * length)) {
+                        limit = hit.entry();
+                        obstruction = target.cell();
+                        break;
+                    }
+                }
+            }
+            if (!path.simulate()) {
                 var revisions = new IdentityHashMap<DamageDomain, Long>();
                 for (var selection : selected) {
                     var target = selection.target;

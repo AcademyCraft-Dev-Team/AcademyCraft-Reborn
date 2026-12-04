@@ -43,6 +43,13 @@ public interface StructureDamage {
                 "damage_path_unavailable", 0, new Receipt(0, 0, 0));
     }
 
+    /** A ray with an additional material obstruction; all ordinary break permissions still apply. */
+    default StructurePathDamage.Result path(Authority authority, StructurePathDamage.Request request,
+                                            StructurePathDamage.Transmission transmission) {
+        return new StructurePathDamage.Result(StructureOperation.Status.UNSUPPORTED,
+                "damage_path_transmission_unavailable", 0, new Receipt(0, 0, 0));
+    }
+
     /** Immediate material-filtered blade. Uses the same protected writes and output scopes as paths. */
     default StructureCutDamage.Result cut(Authority authority, StructureCutDamage.Request request) {
         return new StructureCutDamage.Result(StructureOperation.Status.UNSUPPORTED,
