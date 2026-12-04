@@ -39,6 +39,7 @@ public final class AeromanipDisplacementTracker {
     static final int SETTLEMENT_INTERVAL_TICKS = 10;
     static final double DISTANCE_PER_DAMAGE_STEP = 0.2;
     static final float DAMAGE_PER_DISTANCE_STEP = 2.0f;
+    private static final double DAMAGE_PER_BLOCKED_BLOCK = 2.0;
     static final float INITIAL_DAMAGE = 2.0f;
     static final float MAX_SETTLEMENT_DAMAGE = 20.0f;
     static final int INITIAL_HIT_INTERVAL_TICKS = 20;
@@ -100,12 +101,23 @@ public final class AeromanipDisplacementTracker {
         return (float) Math.min(Float.MAX_VALUE, steps * DAMAGE_PER_DISTANCE_STEP);
     }
 
-    static float settlementDamage(double distance, double collisionSpeed) {
+    static float settlementDamage(double distance, double collisionSpeed, double blockedDistance) {
         var distanceDamage = damageForDistance(distance);
         var collisionDamage = Double.isFinite(collisionSpeed)
                 ? Math.max(0.0, collisionSpeed)
                 : 0.0;
-        return (float) Math.min(MAX_SETTLEMENT_DAMAGE, distanceDamage + collisionDamage);
+        var blockedDamage = Double.isFinite(blockedDistance)
+                ? Math.max(0.0, blockedDistance) * DAMAGE_PER_BLOCKED_BLOCK
+                : 0.0;
+        return (float) Math.min(MAX_SETTLEMENT_DAMAGE, distanceDamage + collisionDamage + blockedDamage);
+    }
+
+    static double blockedDisplacement(Vec3 requestedVelocity, Vec3 actualMovement, Vec3 airflowDelta) {
+        if (!finite(requestedVelocity) || !finite(actualMovement) || !finite(airflowDelta)
+                || airflowDelta.lengthSqr() <= MOTION_EPSILON_SQUARED) return 0.0;
+        var direction = airflowDelta.normalize();
+        if (actualMovement.dot(direction) > Math.sqrt(MOTION_EPSILON_SQUARED)) return 0.0;
+        return Math.max(0.0, requestedVelocity.dot(direction));
     }
 
     static int armorWearForDistance(double distance, int milestone) {
@@ -157,19 +169,25 @@ public final class AeromanipDisplacementTracker {
         var movement = current.subtract(ticket.lastPosition);
         ticket.lastPosition = current;
         if (finite(movement)) ticket.accumulatedDistance += movement.length();
-        ticket.collisionSpeed = Math.max(ticket.collisionSpeed, collisionSpeed(
-                ticket.requestedVelocity,
-                movement,
-                ticket.airflowDelta,
-                target.horizontalCollision,
-                target.verticalCollision
-        ));
+        // The requested velocity is the expected movement over one tick before collision or motion guards.
+        var blockedDistance = blockedDisplacement(ticket.requestedVelocity, movement, ticket.airflowDelta);
+        if (blockedDistance > 0.0) {
+            ticket.blockedDistance += blockedDistance;
+        } else {
+            ticket.collisionSpeed = Math.max(ticket.collisionSpeed, collisionSpeed(
+                    ticket.requestedVelocity,
+                    movement,
+                    ticket.airflowDelta,
+                    target.horizontalCollision,
+                    target.verticalCollision
+            ));
+        }
         ticket.clearAppliedMotion();
         if (now < ticket.nextSettlementAt) return;
 
         var accumulatedDistance = ticket.accumulatedDistance;
-        var baseDamage = settlementDamage(accumulatedDistance, ticket.collisionSpeed);
-        if (applyHit(owner, target, baseDamage, ticket.collisionSpeed > 0.0,
+        var baseDamage = settlementDamage(accumulatedDistance, ticket.collisionSpeed, ticket.blockedDistance);
+        if (applyHit(owner, target, baseDamage, ticket.collisionSpeed > 0.0 || ticket.blockedDistance > 0.0,
                 ticket.cut == null || baseDamage <= 0.0f ? null : ticket.cut.at(current))) {
             damageArmor(target, armorWearForDistance(
                     accumulatedDistance - distanceRemainder(accumulatedDistance),
@@ -177,6 +195,7 @@ public final class AeromanipDisplacementTracker {
         }
         ticket.accumulatedDistance = distanceRemainder(accumulatedDistance);
         ticket.collisionSpeed = 0.0;
+        ticket.blockedDistance = 0.0;
         ticket.nextSettlementAt = now + SETTLEMENT_INTERVAL_TICKS;
     }
 
@@ -245,6 +264,7 @@ public final class AeromanipDisplacementTracker {
         private long nextSettlementAt;
         private double accumulatedDistance;
         private double collisionSpeed;
+        private double blockedDistance;
         private Vec3 requestedVelocity = Vec3.ZERO;
         private Vec3 airflowDelta = Vec3.ZERO;
         private @Nullable DisplacementCut cut;
@@ -267,10 +287,6 @@ public final class AeromanipDisplacementTracker {
             requestedVelocity = appliedVelocity;
             var delta = appliedVelocity.subtract(previousVelocity);
             if (delta.lengthSqr() > MOTION_EPSILON_SQUARED) airflowDelta = airflowDelta.add(delta);
-            else if (airflowDelta.lengthSqr() <= MOTION_EPSILON_SQUARED
-                    && appliedVelocity.lengthSqr() > MOTION_EPSILON_SQUARED) {
-                airflowDelta = appliedVelocity;
-            }
         }
 
         private void clearAppliedMotion() {

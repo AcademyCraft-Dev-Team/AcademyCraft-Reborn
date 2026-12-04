@@ -38,6 +38,7 @@ import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeTier;
 import org.academy.internal.common.ability.aeromanip.skills.lv1.AirflowJet;
 import org.academy.internal.common.ability.aeromanip.skills.lv3.LaminarCutter;
 import org.academy.internal.common.ability.darkmatter.skills.lv3.DarkmatterRadiation;
+import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.Set;
@@ -58,6 +59,7 @@ public final class CombatBalanceClientSmoke {
     private static UUID exposureTarget;
     private static UUID immediateCutTarget;
     private static UUID delayedCutTarget;
+    private static UUID blockedCutTarget;
     private static int jetStartedAt;
     private static int jetReleasedAt;
     private static int cutAt;
@@ -243,9 +245,12 @@ public final class CombatBalanceClientSmoke {
                     player.setDeltaMovement(Vec3.ZERO);
                     var ability = AbilitySystemServer.getSystem(player);
                     var multiplier = ability.getPlayerDamageMultiplier(owner);
-                    var cutDamage = 6.0f * ability.getPlayerAbilityPowerMultiplier(owner) * multiplier;
+                    var cutDamage = 6.0f * ability.getPlayerAbilityPowerMultiplier(owner) * multiplier + 1.0f;
                     immediateCutTarget = spawnCutTarget(player, 7.4, cutDamage + multiplier);
                     delayedCutTarget = spawnCutTarget(player, 9.6, cutDamage + 3 * multiplier);
+                    blockedCutTarget = spawnCutTarget(player, 8.5, cutDamage + 2.5f * multiplier);
+                    var blocked = (LivingEntity) player.level().getEntity(blockedCutTarget);
+                    EntityMotionGuard.imprison(blocked, "combat_balance_smoke", 40);
                 }, server);
                 stage = 12;
             }
@@ -257,11 +262,12 @@ public final class CombatBalanceClientSmoke {
                     var player = server.getPlayerList().getPlayer(owner);
                     var immediate = (LivingEntity) player.level().getEntity(immediateCutTarget);
                     var delayed = (LivingEntity) player.level().getEntity(delayedCutTarget);
+                    var blocked = (LivingEntity) player.level().getEntity(blockedCutTarget);
                     var origin = player.getEyePosition().add(0, -0.8, 0);
                     require(LaminarCutter.Server.tryProgramCast(player, origin, new Vec3(0, 0, 1),
                             12, 1, -1, AeromanipChargeTier.INSTANT), "Laminar Cutter must cast");
-                    require(killedByCavitation(immediate) && delayed.isAlive(),
-                            "The first target must die to initial cavitation and the second survive it");
+                    require(killedByCavitation(immediate) && delayed.isAlive() && blocked.isAlive(),
+                            "Only the first target must die to initial cavitation");
                 }, server);
                 cutAt = ticks;
                 stage = 13;
@@ -269,16 +275,20 @@ public final class CombatBalanceClientSmoke {
             case 13 -> {
                 var immediateRendered = EntityCutClient.hasRenderedReplacement(immediateCutTarget);
                 var delayedRendered = EntityCutClient.hasRenderedReplacement(delayedCutTarget);
-                if (!immediateRendered || !delayedRendered) {
+                var blockedRendered = EntityCutClient.hasRenderedReplacement(blockedCutTarget);
+                if (!immediateRendered || !delayedRendered || !blockedRendered) {
                     if (ticks - cutAt < 40) return;
                     var diagnostics = EntityCutClient.diagnostics();
                     throw new IllegalStateException("Cavitation cuts did not render: immediate=" + immediateRendered
-                            + ", delayed=" + delayedRendered + ", " + diagnostics);
+                            + ", delayed=" + delayedRendered + ", blocked=" + blockedRendered + ", " + diagnostics);
                 }
                 prepared = CompletableFuture.runAsync(() -> {
                     var player = server.getPlayerList().getPlayer(owner);
                     var delayed = (LivingEntity) player.level().getEntity(delayedCutTarget);
                     require(killedByCavitation(delayed), "The displaced target must die to delayed cavitation");
+                    var blocked = (LivingEntity) player.level().getEntity(blockedCutTarget);
+                    require(killedByCavitation(blocked) && blocked.position().equals(new Vec3(8.5, 200, 13)),
+                            "The immobilized target must die to delayed cavitation without moving");
                     player.setNoGravity(false);
                     AbilitySystemServer.getSystem(player).setPlayerCurrMP(owner, 128);
                 }, server);

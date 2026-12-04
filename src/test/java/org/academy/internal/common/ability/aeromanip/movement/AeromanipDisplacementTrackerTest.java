@@ -27,9 +27,9 @@ class AeromanipDisplacementTrackerTest {
     @Test
     void settlementAddsTheStrongestCollisionSpeed() {
         assertEquals(20.0f,
-                AeromanipDisplacementTracker.settlementDamage(2.0, 1.25), 1.0e-6f);
+                AeromanipDisplacementTracker.settlementDamage(2.0, 1.25, 0.0), 1.0e-6f);
         assertEquals(20.0f,
-                AeromanipDisplacementTracker.settlementDamage(2.0, Double.NaN), 1.0e-6f);
+                AeromanipDisplacementTracker.settlementDamage(2.0, Double.NaN, 0.0), 1.0e-6f);
     }
 
     @Test
@@ -43,8 +43,30 @@ class AeromanipDisplacementTrackerTest {
 
     @Test
     void longPullsAndCollisionsCannotExceedOneBatchLimit() {
-        assertEquals(20.0f, AeromanipDisplacementTracker.settlementDamage(200.0, 100.0));
-        assertEquals(3.25f, AeromanipDisplacementTracker.settlementDamage(0.2, 1.25));
+        assertEquals(20.0f, AeromanipDisplacementTracker.settlementDamage(200.0, 100.0, 0.0));
+        assertEquals(3.25f, AeromanipDisplacementTracker.settlementDamage(0.2, 1.25, 0.0));
+    }
+
+    @Test
+    void completelyBlockedAirflowUsesTwiceItsExpectedDistanceWithoutMovementSteps() {
+        var requested = new Vec3(0.55, 0.0, 0.0);
+        var blocked = AeromanipDisplacementTracker.blockedDisplacement(requested, Vec3.ZERO, requested);
+        assertEquals(0.55, blocked, 1.0e-9);
+        assertEquals(1.1f, AeromanipDisplacementTracker.settlementDamage(0.0, 0.0, blocked), 1.0e-6f);
+        assertEquals(20.0f, AeromanipDisplacementTracker.settlementDamage(0.0, 0.0, 12.0));
+    }
+
+    @Test
+    void blockedDisplacementRequiresAForwardPushAndNoEffectiveTravelAlongIt() {
+        var requested = new Vec3(0.55, -0.08, 0.0);
+        var airflow = new Vec3(0.3, 0.0, 0.0);
+        assertEquals(0.55, AeromanipDisplacementTracker.blockedDisplacement(
+                requested, new Vec3(0.0, -0.08, 0.0), airflow), 1.0e-9);
+        assertEquals(0.0, AeromanipDisplacementTracker.blockedDisplacement(
+                requested, new Vec3(0.1, 0.0, 0.0), airflow));
+        assertEquals(0.0, AeromanipDisplacementTracker.blockedDisplacement(requested, Vec3.ZERO, Vec3.ZERO));
+        assertEquals(0.0, AeromanipDisplacementTracker.blockedDisplacement(
+                new Vec3(-0.1, 0.0, 0.0), Vec3.ZERO, airflow));
     }
 
     @Test

@@ -37,6 +37,7 @@ import org.academy.api.server.ability.SkillTuning;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeSync;
 import org.academy.api.common.damage.AbilityHitEffects;
+import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.effect.CutPlane;
 import org.academy.api.common.gson.TypeHandler;
@@ -276,8 +277,16 @@ public final class LaminarCutter extends Skill {
         static float baseDamage(AeromanipChargeTier tier) {
             return switch (tier) {
                 case INSTANT -> 6.0f;
-                case HALF -> 9.0f;
-                case FULL -> 12.0f;
+                case HALF -> 10.0f;
+                case FULL -> 20.0f;
+            };
+        }
+
+        static float maximumHealthDamage(AeromanipChargeTier tier, float maximumHealth) {
+            return maximumHealth * switch (tier) {
+                case INSTANT -> 0.01f;
+                case HALF -> 0.02f;
+                case FULL -> 0.04f;
             };
         }
 
@@ -481,7 +490,7 @@ public final class LaminarCutter extends Skill {
                     SoundEvents.AIRFLOW_IMPACT.get(),
                     SoundSource.PLAYERS, 0.65f, 1.15f);
             // The damage pipeline applies the skill's configured damage multiplier centrally.
-            var damage = baseDamage(tier)
+            var flatDamage = baseDamage(tier)
                     * context.system().getPlayerAbilityPowerMultiplier(player.getUUID())
                     * context.system().getPlayerDamageMultiplier(player.getUUID())
                     * damageScale;
@@ -502,10 +511,12 @@ public final class LaminarCutter extends Skill {
                                     origin,
                                     living.getBoundingBox().getCenter())
             )) {
-                var hurt = EntityCutEffects.apply(target, cutPlane,
-                        () -> tier == AeromanipChargeTier.FULL
-                        ? SkillDamageUtil.applyDirect(level, target, source, damage)
-                        : target.hurtServer(level, source, damage));
+                var maximumHealthPart = maximumHealthDamage(tier, target.getMaxHealth()) * damageScale;
+                var damage = flatDamage + maximumHealthPart;
+                var hurt = EntityCutEffects.apply(target, cutPlane, () -> tier == AeromanipChargeTier.FULL
+                        ? DamageComposition.withMaximumHealthPart(target, source, maximumHealthPart,
+                                () -> SkillDamageUtil.applyDirect(level, target, source, damage))
+                        : DamageComposition.hurt(target, level, source, damage, maximumHealthPart));
                 if (hurt) {
                     if (tier != AeromanipChargeTier.FULL) {
                         Skills.LAMINAR_CUTTER.get().onHurt(player, target, damage);
