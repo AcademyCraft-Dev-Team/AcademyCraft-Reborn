@@ -1086,6 +1086,7 @@ public final class TemporalRuntime implements TemporalService {
             return;
         }
         runFallbacks(null, serverTickSnapshots, ForcedTickReason.SERVER_HEARTBEAT, true);
+        entityTracking.flushSlowLooks();
     }
 
     public void beginLevelTick(ServerLevel level) {

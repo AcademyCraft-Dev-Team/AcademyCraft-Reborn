@@ -1,0 +1,10 @@
+allprojects {
+    afterEvaluate {
+        sourceSets.gametest.java.srcDir(file('validation/control_terminal/java'))
+        neoForge.runs.named('clientDev') {
+            gameDirectory.set(file('run/control-terminal-smoke'))
+            systemProperty 'academy.controlTerminal.headOnly',
+                    providers.gradleProperty('academyControlTerminalHeadOnly').getOrElse('false')
+        }
+    }
+}

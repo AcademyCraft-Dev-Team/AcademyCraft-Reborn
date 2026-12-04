@@ -19,6 +19,7 @@ import org.academy.api.server.time.TemporalScope;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.network.TemporalEntityState;
 import org.academy.internal.common.network.TemporalEntityState.Anchor;
+import org.academy.internal.common.network.TemporalEntityState.Look;
 import org.academy.internal.common.network.TemporalVisualFields;
 import org.jspecify.annotations.Nullable;
 
@@ -27,12 +28,14 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class TemporalEntityTracking {
     private final TemporalRuntime runtime;
     private final Map<Entity, TemporalEntityState.Anchor> frozen = new IdentityHashMap<>();
     private final Map<Entity, Double> scaled = new IdentityHashMap<>();
+    private final Map<Entity, Look> slowLooks = new IdentityHashMap<>();
     private Map<ResourceKey<Level>, List<TemporalField>> boundaries = Map.of();
     private List<TemporalField> visualFields = List.of();
     private boolean visualFieldsDirty;
@@ -111,23 +114,44 @@ public final class TemporalEntityTracking {
             if (scale == 1.0D && frozen.isEmpty() && scaled.isEmpty()) return;
             var previousAnchor = frozen.remove(entity);
             if (scale == 1.0D) {
-                if (scaled.remove(entity) != null || previousAnchor != null) publish(entity, scale, null);
+                slowLooks.remove(entity);
+                if (scaled.remove(entity) != null || previousAnchor != null) publish(entity, scale, null, null);
             } else {
                 var previousRate = scaled.get(entity);
                 if (previousRate == null || previousRate != scale) {
                     scaled.put(entity, scale);
-                    publish(entity, scale, null);
+                    var look = updateSlowLook(entity, scale);
+                    publish(entity, scale, null, look);
                 }
             }
             return;
         }
         scaled.remove(entity);
+        slowLooks.remove(entity);
         var previous = frozen.get(entity);
         if (previous != null && previous.position().equals(entity.position())
                 && previous.yaw() == entity.getYRot() && previous.pitch() == entity.getXRot()) return;
         var anchor = capture(entity);
         frozen.put(entity, anchor);
-        publish(entity, scale, anchor);
+        publish(entity, scale, anchor, null);
+    }
+
+    private @Nullable Look updateSlowLook(Entity entity, double scale) {
+        var look = TemporalEntityState.slowLook(entity, scale);
+        if (look == null) slowLooks.remove(entity);
+        else slowLooks.put(entity, look);
+        return look;
+    }
+
+    void flushSlowLooks() {
+        for (var entry : scaled.entrySet()) {
+            var entity = entry.getKey();
+            double scale = entry.getValue();
+            if (scale >= 1.0D || entity.isRemoved()) continue;
+            var previous = slowLooks.get(entity);
+            var look = updateSlowLook(entity, scale);
+            if (!Objects.equals(previous, look)) publish(entity, scale, null, look);
+        }
     }
 
     void refreshFrozen() {
@@ -136,6 +160,7 @@ public final class TemporalEntityTracking {
             for (var entity : List.copyOf(scaled.keySet())) {
                 if (entity.isRemoved()) {
                     scaled.remove(entity);
+                    slowLooks.remove(entity);
                 } else {
                     update(entity, runtime.effectiveScale(entity, TemporalChannel.ENTITY));
                 }
@@ -154,11 +179,11 @@ public final class TemporalEntityTracking {
                 if (scale != 0.0D) {
                     iterator.remove();
                     update(entity, scale);
-                    if (scale == 1.0D) publish(entity, scale, null);
+                    if (scale == 1.0D) publish(entity, scale, null, null);
                 } else if (!entry.getValue().position().equals(entity.position())) {
                     var anchor = capture(entity);
                     entry.setValue(anchor);
-                    publish(entity, scale, anchor);
+                    publish(entity, scale, anchor, null);
                 }
             }
         }
@@ -167,6 +192,7 @@ public final class TemporalEntityTracking {
     void clear() {
         frozen.clear();
         scaled.clear();
+        slowLooks.clear();
         boundaries = Map.of();
     }
 
@@ -175,8 +201,8 @@ public final class TemporalEntityTracking {
                 entity instanceof LivingEntity living ? living.yBodyRot : entity.getYRot(), entity.getYHeadRot());
     }
 
-    private static void publish(Entity entity, double scale, @Nullable Anchor anchor) {
-        var packet = TemporalEntityState.of(entity, scale, anchor);
+    private static void publish(Entity entity, double scale, @Nullable Anchor anchor, @Nullable Look look) {
+        var packet = TemporalEntityState.of(entity, scale, anchor, look);
         PacketDistributor.sendToPlayersTrackingEntity(entity, packet);
         if (entity instanceof ServerPlayer player && player.connection.hasChannel(TemporalEntityState.TYPE)) {
             PacketDistributor.sendToPlayer(player, packet);
@@ -240,7 +266,8 @@ public final class TemporalEntityTracking {
         tracking.update(entity, scale);
         if (scale == 1.0D) return;
         var anchor = tracking.frozen.get(entity);
-        PacketDistributor.sendToPlayer(viewer, TemporalEntityState.of(entity, scale, anchor));
+        PacketDistributor.sendToPlayer(viewer, TemporalEntityState.of(entity, scale, anchor,
+                TemporalEntityState.slowLook(entity, scale)));
     }
 
     @SubscribeEvent
@@ -266,6 +293,7 @@ public final class TemporalEntityTracking {
         if (tracking != null) {
             tracking.frozen.remove(event.getEntity());
             tracking.scaled.remove(event.getEntity());
+            tracking.slowLooks.remove(event.getEntity());
         }
     }
 }

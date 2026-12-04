@@ -3,6 +3,7 @@ package org.academy.internal.client.time;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -17,6 +18,7 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.time.TemporalAccumulator;
 import org.academy.internal.common.network.TemporalEntityState;
+import org.academy.internal.common.network.TemporalEntityState.Look;
 import org.academy.internal.common.network.TemporalVisualFields;
 import org.academy.internal.common.time.TemporalPlayerImmunity;
 import org.jspecify.annotations.Nullable;
@@ -47,15 +49,18 @@ public final class TemporalEntityPresentation {
         if (entity == null || !entity.getUUID().equals(packet.uuid())) return;
         if (TemporalPlayerImmunity.isAutomatic(entity)) {
             FROZEN.remove(entity);
+            SCALED.remove(entity);
             return;
         }
         if (packet.anchor() == null) {
             var previous = FROZEN.remove(entity);
             if (previous != null && !(entity instanceof Player)) align(entity, previous);
-            if (packet.scale() == 1.0D || entity instanceof Player) {
+            if (entity instanceof Player) {
                 SCALED.remove(entity);
-            } else {
-                SCALED.computeIfAbsent(entity, ignored -> new RateState()).scale = packet.scale();
+            } else if (packet.scale() != 1.0D || SCALED.containsKey(entity)) {
+                var state = SCALED.computeIfAbsent(entity, ignored -> new RateState());
+                state.nextScale = packet.scale();
+                state.nextLook = packet.look();
             }
         } else {
             SCALED.remove(entity);
@@ -85,6 +90,15 @@ public final class TemporalEntityPresentation {
         if (hold(entity)) return true;
         var state = rate(entity);
         if (state == null || state.dispatching) return false;
+        state.scale = state.nextScale;
+        if (entity instanceof LivingEntity living) {
+            state.look = SlowLook.advance(state.look, living, state.nextLook, state.scale);
+        }
+        if (state.scale == 1.0D) {
+            state.renderStart = null;
+            if (state.look == null) SCALED.remove(entity);
+            return false;
+        }
         int ticks = state.accumulator.advance(state.scale, 8);
         state.phase = state.accumulator.credit();
         state.renderStart = ticks > 1 ? entity.position() : null;
@@ -138,7 +152,11 @@ public final class TemporalEntityPresentation {
 
     public static void sampleAcceleratedMotion(Entity entity, EntityRenderState renderState, float frame) {
         var state = rate(entity);
-        if (state == null || state.renderStart == null) return;
+        if (state == null) return;
+        if (state.look != null && !entity.isPassenger() && renderState instanceof LivingEntityRenderState livingState) {
+            state.look.apply(livingState, frame);
+        }
+        if (state.renderStart == null) return;
         var position = entity.position();
         renderState.x = Mth.lerp(frame, state.renderStart.x, position.x);
         renderState.y = Mth.lerp(frame, state.renderStart.y, position.y);
@@ -166,6 +184,9 @@ public final class TemporalEntityPresentation {
                 || entity.xOld != anchor.position().x || entity.yOld != anchor.position().y
                 || entity.zOld != anchor.position().z || entity.getYRot() != anchor.yaw()
                 || entity.getXRot() != anchor.pitch()
+                || entity instanceof LivingEntity living
+                    && (living.yBodyRot != anchor.bodyYaw() || living.yBodyRotO != anchor.bodyYaw()
+                        || living.yHeadRot != anchor.headYaw() || living.yHeadRotO != anchor.headYaw())
                 || interpolation != null && interpolation.hasActiveInterpolation()) {
             align(entity, anchor);
         }
@@ -186,10 +207,70 @@ public final class TemporalEntityPresentation {
 
     private static final class RateState {
         private final TemporalAccumulator accumulator = new TemporalAccumulator();
-        private double scale;
+        private double scale = 1.0D;
+        private double nextScale;
         private double phase;
         private boolean dispatching;
         private @Nullable Vec3 renderStart;
         private int ageStart;
+        private @Nullable Look nextLook;
+        private @Nullable SlowLook look;
+    }
+
+    private static final class SlowLook {
+        private Look from;
+        private @Nullable Look target;
+        private float progress;
+        private float rate;
+
+        private SlowLook(Look from, Look target) {
+            this.from = from;
+            this.target = target;
+        }
+
+        static @Nullable SlowLook advance(@Nullable SlowLook current, LivingEntity entity,
+                                          @Nullable Look sample, double scale) {
+            if (entity.isPassenger()) return null;
+            if (current == null) {
+                if (sample == null) return null;
+                current = new SlowLook(Look.capture(entity), sample);
+            } else {
+                current.progress = Math.min(1.0F, current.progress + current.rate);
+                if (current.target != null && !current.target.equals(sample)) {
+                    // Retarget from the previous frame's endpoint so packet timing cannot rewind the pose.
+                    current.from = blend(current.from, current.target, current.progress);
+                    current.target = sample;
+                    current.progress = 0.0F;
+                } else if (current.target == null) {
+                    if (sample != null) {
+                        current.from = blend(current.from, Look.capture(entity), current.progress);
+                        current.target = sample;
+                        current.progress = 0.0F;
+                    } else if (current.progress == 1.0F) {
+                        return null;
+                    }
+                }
+            }
+            current.rate = sample == null ? 1.0F / 3.0F : (float) scale;
+            return current;
+        }
+
+        void apply(LivingEntityRenderState state, float frame) {
+            float sign = state.isUpsideDown ? -1.0F : 1.0F;
+            var to = target;
+            float body = to == null ? state.bodyRot : to.bodyYaw();
+            float head = to == null ? state.bodyRot + sign * state.yRot : to.headYaw();
+            float pitch = to == null ? sign * state.xRot : to.pitch();
+            float phase = Math.min(1.0F, progress + frame * rate);
+            state.bodyRot = Mth.rotLerp(phase, from.bodyYaw(), body);
+            state.yRot = sign * Mth.wrapDegrees(Mth.rotLerp(phase, from.headYaw(), head) - state.bodyRot);
+            state.xRot = sign * Mth.lerp(phase, from.pitch(), pitch);
+        }
+
+        private static Look blend(Look from, Look to, float phase) {
+            return new Look(Mth.rotLerp(phase, from.bodyYaw(), to.bodyYaw()),
+                    Mth.rotLerp(phase, from.headYaw(), to.headYaw()),
+                    Mth.lerp(phase, from.pitch(), to.pitch()));
+        }
     }
 }
