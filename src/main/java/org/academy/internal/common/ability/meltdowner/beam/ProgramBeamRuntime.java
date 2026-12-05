@@ -1,0 +1,138 @@
+package org.academy.internal.common.ability.meltdowner.beam;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import org.academy.AcademyCraft;
+import org.academy.api.common.vfx.SkillVfxState;
+import org.academy.internal.common.ability.level0.skills.OutputControl;
+import org.academy.internal.common.ability.shared.linear.LinearSegment;
+import org.academy.internal.common.ability.shared.linear.ResolvedLinearAttack;
+import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
+import org.academy.internal.server.vfx.SkillVfxRuntime;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.Set;
+
+/** Bounded pending program shots, anchored to the coordinates supplied by the node. */
+@EventBusSubscriber(modid = AcademyCraft.MOD_ID)
+public final class ProgramBeamRuntime {
+    private static final int MAX_PENDING = 4096;
+    private static final int MAX_PENDING_PER_CASTER = 256;
+    private static final Set<Shot> PENDING = new LinkedHashSet<>();
+
+    private ProgramBeamRuntime() {}
+
+    public static boolean canSchedule(ServerPlayer owner) {
+        return PENDING.size() < MAX_PENDING
+                && PENDING.stream().filter(shot -> shot.owner == owner).count() < MAX_PENDING_PER_CASTER;
+    }
+
+    public static Runnable schedule(ServerLevel level, ServerPlayer owner, LinearSegment path,
+                                    MeltdownerBeamActions.Pulse pulse, float scale, int delayTicks) {
+        if (!canSchedule(owner)) throw new IllegalStateException("Too many pending program beams");
+        var shot = new Shot(level, owner, path, pulse, scale, delayTicks);
+        PENDING.add(shot);
+        if (delayTicks > 0) shot.visual.update(shot.snapshot(0, null));
+        return () -> {
+            if (PENDING.remove(shot)) shot.visual.finish(path.start());
+        };
+    }
+
+    @SubscribeEvent
+    public static void tick(ServerTickEvent.Post event) {
+        var ready = new ArrayList<Shot>();
+        var iterator = PENDING.iterator();
+        while (iterator.hasNext()) {
+            var shot = iterator.next();
+            if (shot.level.getServer() != event.getServer()) continue;
+            if (!shot.available()) {
+                iterator.remove();
+                shot.visual.finish(shot.path.start());
+                continue;
+            }
+            long now = shot.level.getGameTime();
+            if (now >= shot.fireAt) {
+                iterator.remove();
+                ready.add(shot);
+            } else if (now >= shot.nextSample) {
+                shot.nextSample = now + 20;
+                shot.visual.update(shot.snapshot((int) (now - shot.startTick), null));
+            }
+        }
+        for (var shot : ready) {
+            try {
+                if (shot.available()) shot.fire();
+            } catch (RuntimeException failure) {
+                AcademyCraft.LOGGER.warn("Program beam failed during settlement", failure);
+            } finally {
+                shot.visual.finish(shot.path.start());
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void clear(ServerStoppedEvent event) {
+        PENDING.removeIf(shot -> shot.level.getServer() == event.getServer());
+    }
+
+    private static final class Shot {
+        final ServerLevel level;
+        final ServerPlayer owner;
+        final LinearSegment path;
+        final MeltdownerBeamActions.Pulse pulse;
+        final float scale;
+        final int delay;
+        final long startTick;
+        final long fireAt;
+        final boolean bypassOutput = OutputControl.isOutputAdjustmentBypassed();
+        final SkillVfxRuntime.BeamPresentation visual;
+        long nextSample;
+
+        Shot(ServerLevel level, ServerPlayer owner, LinearSegment path, MeltdownerBeamActions.Pulse pulse,
+             float scale, int delay) {
+            this.level = level;
+            this.owner = owner;
+            this.path = path;
+            this.pulse = pulse;
+            this.scale = scale;
+            this.delay = delay;
+            startTick = level.getGameTime();
+            fireAt = startTick + Math.max(1, delay);
+            nextSample = startTick + 20;
+            visual = new SkillVfxRuntime.BeamPresentation(level);
+        }
+
+        boolean available() {
+            return owner.level() == level && owner.isAlive() && !owner.hasDisconnected()
+                    && pulse.skill().isEnabled(owner) && level.hasChunkAt(BlockPos.containing(path.start()));
+        }
+
+        void fire() {
+            var attack = bypassOutput
+                    ? OutputControl.callWithoutOutputAdjustment(() -> MeltdownerBeamActions.firePulse(level, owner, path, pulse))
+                    : MeltdownerBeamActions.firePulse(level, owner, path, pulse);
+            visual.update(snapshot(delay, attack));
+        }
+
+        SkillVfxState.Beam snapshot(int charge, ResolvedLinearAttack attack) {
+            var direction = path.direction();
+            float pitch = (float) Math.toDegrees(-Math.atan2(direction.y, direction.horizontalDistance()));
+            float yaw = (float) Math.toDegrees(Math.atan2(-direction.x, direction.z));
+            var redirected = attack == null ? null : attack.returnSegment().orElse(null);
+            return new SkillVfxState.Beam(path.start(), pitch, yaw,
+                    (float) (attack == null ? path.length() : attack.original().length()), scale, 0,
+                    charge, delay, HighSpeedElectronBeam.MAX_RAY_LIFE_TICKS,
+                    attack == null ? 0 : redirected == null ? 1 : 9,
+                    redirected == null ? 0 : (float) attack.outbound().length(),
+                    redirected == null ? 0 : (float) attack.returnVisualLength(),
+                    redirected == null ? Vec3.ZERO : redirected.direction(), 1);
+        }
+    }
+}

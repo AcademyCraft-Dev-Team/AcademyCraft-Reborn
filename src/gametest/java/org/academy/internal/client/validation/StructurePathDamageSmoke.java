@@ -27,6 +27,8 @@ import org.academy.api.common.util.LevelUtil;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.SkillNames;
+import org.academy.internal.common.ability.meltdowner.skills.lv1.SingleHighSpeedElectronBeam;
 import org.academy.internal.common.ability.meltdowner.skills.lv2.MiningBeam;
 import org.academy.internal.common.ability.proficiency.ProficiencySkillSettings;
 import org.academy.internal.common.ability.shared.linear.LinearSegment;
@@ -149,12 +151,20 @@ public final class StructurePathDamageSmoke {
                     var direction=end.subtract(start).normalize();
                     var action=runtime.fireMiningBeam(new org.academy.api.common.ability.program.ProgramWorldPosition(player.level().dimension().identifier(),start.x,start.y,start.z),
                             new org.academy.api.common.ability.program.ProgramDirection(direction.x,direction.y,direction.z),null,null,1);
-                    action.validate();action.apply();
+                    var settings = player.level().getServer().getAcademyCraftServer().getAbilityConfig()
+                            .ensureSkill("meltdowner", SkillNames.SINGLE_HIGH_SPEED_ELECTRON_BEAM);
+                    var key = SingleHighSpeedElectronBeam.CONFIG_ATTACK_DELAY_TICKS;
+                    var previous = settings.floatMap.put(key, 0f);
+                    try {
+                        action.validate();
+                        action.apply();
+                    } finally {
+                        if (previous == null) settings.floatMap.remove(key);
+                        else settings.floatMap.put(key, previous);
+                    }
                     var beams=player.level().getEntitiesOfClass(org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam.class,new AABB(center,center).inflate(8));
-                    check(!beams.isEmpty(),"precision mining beam missing");
-                    for(var beam:beams) {beam.setAttackDelayTicks(0);beam.tick();check(beam.getBeamLength()<5,"precision beam ignored blocking distance");beam.discard();}
-                    check(player.level().getBlockState(seed.east(2)).is(Blocks.DIAMOND_ORE),"precision beam mined behind blocker");
-                    verify();finish();return;
+                    check(beams.isEmpty(),"precision mining created a world entity");
+                    phase=4;ticks=0;return;
                 }
                 if(name().equals("plasma")) {
                     var plasma=new Plasma(org.academy.internal.common.world.entity.EntityTypes.PLASMA.get(),player.level());
@@ -214,6 +224,10 @@ public final class StructurePathDamageSmoke {
                 }
                 verify();finish();
             } else if(phase==3&&ticks>=7) {verify();finish();}
+            else if(phase==4&&ticks>=2) {
+                check(player.level().getBlockState(seed.east(2)).is(Blocks.DIAMOND_ORE),"precision beam mined behind blocker");
+                verify();finish();
+            }
         } catch(Throwable failure) {
             failed=true;AcademyCraft.LOGGER.error("STRUCTURE_PATH_SMOKE_FAILED {}",name(),failure);write(failure.toString());
         }
@@ -271,7 +285,7 @@ public final class StructurePathDamageSmoke {
         }
     }
     @SubscribeEvent public static void breaking(BreakBlockEvent event) {
-        if(!ENABLED||phase<2||phase>3||domain==null||StructureContexts.current().isEmpty()) return;
+        if(!ENABLED||phase<2||phase>4||domain==null||StructureContexts.current().isEmpty()) return;
         breaks++;
         check(event.getLevel()==player.level()&&Vec3.atCenterOf(event.getPos()).distanceTo(center)<8,"protection received private storage address");
         if(name().equals("cancel")) event.setCanceled(true);

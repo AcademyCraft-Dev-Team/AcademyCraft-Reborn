@@ -3,6 +3,8 @@ package org.academy.internal.server.vfx;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -77,15 +79,47 @@ public final class SkillVfxRuntime {
     public static void emitBeamFlash(ServerLevel level, Vec3 origin, Vec3 target) {
         var beam = beamFlash(origin, target);
         if (beam == null) return;
-        long id = ++nextId;
-        var dimension = level.dimension().identifier();
-        var start = new SkillVfxPacket(dimension, id, 1, beam);
-        var end = new SkillVfxPacket(dimension, id, 2, new SkillVfxState.End(target, false));
-        for (var observer : level.players()) {
-            if (distanceSquared(beam, observer.position()) <= 96 * 96) {
-                send(observer, start);
-                send(observer, end);
+        var visual = new BeamPresentation(level);
+        visual.update(beam);
+        visual.finish(target);
+    }
+
+    /** Sends standard beam snapshots without registering a world entity. */
+    public static final class BeamPresentation {
+        private final ServerLevel level;
+        private final long id = ++nextId;
+        private final Set<ServerPlayer> observers = new HashSet<>();
+        private long revision;
+
+        public BeamPresentation(ServerLevel level) {
+            this.level = level;
+        }
+
+        public void update(SkillVfxState.Beam beam) {
+            var dimension = level.dimension().identifier();
+            var snapshot = new SkillVfxPacket(dimension, id, ++revision, beam);
+            var hidden = new SkillVfxPacket(dimension, id, revision, new SkillVfxState.End(beam.position(), true));
+            observers.removeIf(observer -> {
+                if (observer.hasDisconnected() || observer.level() != level) return true;
+                if (distanceSquared(beam, observer.position()) <= 96 * 96) return false;
+                send(observer, hidden);
+                return true;
+            });
+            for (var observer : level.players()) {
+                if (distanceSquared(beam, observer.position()) <= 96 * 96) {
+                    observers.add(observer);
+                    send(observer, snapshot);
+                }
             }
+        }
+
+        public void finish(Vec3 position) {
+            var end = new SkillVfxPacket(level.dimension().identifier(), id, ++revision,
+                    new SkillVfxState.End(position, false));
+            for (var observer : observers) {
+                if (!observer.hasDisconnected() && observer.level() == level) send(observer, end);
+            }
+            observers.clear();
         }
     }
 

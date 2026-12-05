@@ -22,6 +22,8 @@ import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.Skills;
 import org.academy.api.server.ability.spatial.EntitySpatialTransfers;
 import org.academy.api.server.ability.spatial.SpatialTransferOperations;
+import org.academy.internal.common.ability.meltdowner.beam.MeltdownerBeamActions;
+import org.academy.internal.common.ability.meltdowner.beam.ProgramBeamRuntime;
 import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferServer;
 import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferData;
 import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferData.Point;
@@ -33,11 +35,10 @@ import org.academy.internal.common.ability.program.ProgramVmDiagnostic;
 import org.academy.internal.common.ability.program.registry.AbilityProgramSpatialRanges;
 import org.academy.internal.common.ability.program.ProgramPowerScale;
 import org.academy.internal.common.ability.program.ServerProgramTargetResolver;
+import org.academy.internal.common.ability.shared.linear.LinearSegment;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
-import org.academy.internal.common.world.entity.EntityTypes;
-import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -186,9 +187,9 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
                 var skill = Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get();
                 requireCasterReady(skill);
                 plan = requireBeamPlan(origin, direction, target, electronBeamLength(power));
-                charge(skill, electronBeamCost(power));
-                var beam = spawnBeam(
+                var cancel = scheduleBeam(
                         skill,
+                        electronBeamCost(power),
                         plan.origin(),
                         plan.direction(),
                         plan.length(),
@@ -199,9 +200,10 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
                         destroyProjectiles,
                         Skills.RADIATION_INTENSIFY.get().isEnabled(player),
                         electronBeamScale(power),
-                        configuredBeamAttackDelayTicks()
+                        configuredBeamAttackDelayTicks(),
+                        null
                 );
-                return () -> discard(beam);
+                return cancel::run;
             }
         };
     }
@@ -228,9 +230,9 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
                 var skill = Skills.MINING_BEAM.get();
                 requireCasterReady(skill);
                 plan = requireMiningPlan(origin, direction, target, legacyBlock, miningBeamRange(power));
-                charge(skill, miningBeamCost(power));
-                var beam = spawnBeam(
+                var cancel = scheduleBeam(
                         skill,
+                        miningBeamCost(power),
                         plan.origin(),
                         plan.direction(),
                         plan.length(),
@@ -240,9 +242,10 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
                         false,
                         false,
                         miningBeamScale(power),
-                        configuredBeamAttackDelayTicks()
+                        configuredBeamAttackDelayTicks(),
+                        null
                 );
-                return () -> discard(beam);
+                return cancel::run;
             }
         };
     }
@@ -272,11 +275,11 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
             public ProgramActionTransaction.Undo apply() {
                 validate();
                 var skill = Skills.JET_STRIKE.get();
-                charge(skill, ProgramPowerScale.cost(20.0f, power));
                 var previousMotion = target.getDeltaMovement();
                 var origin = target.getBoundingBox().getCenter();
-                var beam = spawnBeam(
+                var cancel = scheduleBeam(
                         skill,
+                        ProgramPowerScale.cost(20.0f, power),
                         origin,
                         launchDirection,
                         electronBeamLength(power),
@@ -286,12 +289,12 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
                         false,
                         false,
                         electronBeamScale(power),
-                        0
+                        0,
+                        target
                 );
-                beam.setIgnoredTarget(target);
                 setVelocity(player, target, previousMotion.add(launchDirection.scale(-1.1)));
                 return () -> {
-                    discard(beam);
+                    cancel.run();
                     if (targets.sameUsableLevel(target)) {
                         setVelocity(player, target, previousMotion);
                     }
@@ -413,8 +416,9 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         return new BeamPlan(origin, normalize(direction), length);
     }
 
-    private HighSpeedElectronBeam spawnBeam(
+    private Runnable scheduleBeam(
             Skill skill,
+            float cost,
             Vec3 origin,
             Vec3 direction,
             double length,
@@ -424,34 +428,27 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
             boolean destroysProjectiles,
             boolean radiationEnabled,
             float scale,
-            int attackDelayTicks
+            int attackDelayTicks,
+            @Nullable Entity ignoredTarget
     ) {
         var level = targets.level();
         var system = AbilitySystemServer.getSystem(player);
-        var beam = new HighSpeedElectronBeam(
-                EntityTypes.HIGH_SPEED_ELECTRON_BEAM.get(), level);
-        beam.configure(
-                player,
+        if (!ProgramBeamRuntime.canSchedule(player)) {
+            throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_BUSY, null);
+        }
+        charge(skill, cost);
+        var pulse = new MeltdownerBeamActions.Pulse(
                 skill,
                 baseDamage,
                 maximumHealthRatio,
                 system.getPlayerAbilityPowerMultiplier(player.getUUID()),
                 system.getPlayerDamageMultiplier(player.getUUID()),
-                radiationEnabled,
-                destroysBlocks,
-                skill.getEffectiveProficiencyMilestone(player)
+                true, radiationEnabled, destroysBlocks, destroysProjectiles,
+                skill.getEffectiveProficiencyMilestone(player),
+                ignoredTarget == null ? null : ignoredTarget.getUUID()
         );
-        beam.setAttackDelayTicks(attackDelayTicks);
-        beam.setDestroysProjectiles(destroysProjectiles);
-        beam.setBeamLength((float) length);
-        beam.setBeamScale(scale);
-        beam.setPos(origin);
-        beam.setYRot((float) Math.toDegrees(Math.atan2(-direction.x, direction.z)));
-        beam.setXRot((float) Math.toDegrees(-Math.asin(
-                Math.clamp(direction.y, -1.0, 1.0))));
-        if (!level.addFreshEntity(beam)) {
-            throw new IllegalStateException("Unable to spawn Meltdowner program beam");
-        }
+        var cancel = ProgramBeamRuntime.schedule(level, player, new LinearSegment(origin, origin.add(direction.scale(length))),
+                pulse, scale, attackDelayTicks);
         level.playSound(
                 null,
                 player,
@@ -460,7 +457,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
                 1.0f,
                 1.0f
         );
-        return beam;
+        return cancel;
     }
 
     @Override
@@ -539,10 +536,6 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         if (entity instanceof ServerPlayer targetPlayer) {
             targetPlayer.connection.send(new ClientboundSetEntityMotionPacket(targetPlayer));
         }
-    }
-
-    private static void discard(HighSpeedElectronBeam beam) {
-        if (beam != null && !beam.isRemoved()) beam.discard();
     }
 
     private static double electronBeamLength(float power) {

@@ -8,18 +8,109 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.util.LevelUtil;
+import org.academy.api.common.util.ViewTargetScanner;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.shared.linear.*;
 import org.academy.internal.common.ability.meltdowner.skills.lv1.RadiationIntensify;
+import org.academy.internal.common.ability.meltdowner.skills.lv2.MiningBeam;
+import org.academy.internal.common.world.entity.EntityTypes;
+import org.jspecify.annotations.Nullable;
 
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 
 public final class MeltdownerBeamActions {
+    private static final int BLOCK_MINING_TIER = 3;
+
     private MeltdownerBeamActions() {
+    }
+
+    public record Pulse(Skill skill, float baseDamage, float maxHealthRatio, float abilityPower,
+                        float damageMultiplier, boolean powerScaledBase, boolean radiationEnabled,
+                        boolean destroysBlocks, boolean destroysProjectiles, int proficiencyMilestone,
+                        @Nullable UUID ignoredTarget) {}
+
+    /** Settles one fixed beam path, including mining and any reflected or refracted return. */
+    public static ResolvedLinearAttack firePulse(ServerLevel level, ServerPlayer owner, LinearSegment path, Pulse pulse) {
+        if (pulse.skill() == Skills.MINING_BEAM.get()) {
+            var length = MiningBeam.executeMiningSegment(level, path, 0.25f, true, owner, owner);
+            path = path.limitedTo(length);
+        }
+        var hitIndex = new AtomicInteger();
+        var skill = pulse.skill();
+        var payload = LinearAttackPayload.builder(owner, skill, SkillDamageSource.of(owner, skill), 0.125f)
+                .maximumHealthDamage(target -> hitIndex.get() == 0 && target instanceof LivingEntity living
+                        ? living.getMaxHealth() * pulse.maxHealthRatio() : 0.0f)
+                .targetFilter(target -> target.getType() != EntityTypes.HIGH_SPEED_ELECTRON_BEAM.get()
+                        && (skill != Skills.MINING_BEAM.get() || MiningBeam.canDamageEntity(target)))
+                .outboundTargetFilter(target -> !target.getUUID().equals(pulse.ignoredTarget())
+                        && MeltdownerTargeting.canAffectNegatively(owner, target))
+                .damage(target -> {
+                    var living = target instanceof LivingEntity entity ? entity : null;
+                    var index = hitIndex.get();
+                    if (index > (pulse.proficiencyMilestone() >= 3 ? 1 : 0)) return 0.0f;
+                    var marked = pulse.radiationEnabled() && living != null
+                            && RadiationIntensify.isMarked(living, level.getGameTime());
+                    var markMultiplier = Skills.RADIATION_INTENSIFY.get().hasProficiencyMilestone(owner, 2) ? 1.6f : 1.5f;
+                    var damage = index == 0 ? pulse.baseDamage() : pulse.baseDamage() * 0.6f;
+                    var maxHealthRatio = index == 0 ? pulse.maxHealthRatio() : 0.0f;
+                    var maxHealth = living == null ? 0.0f : living.getMaxHealth();
+                    return pulse.powerScaledBase()
+                            ? MeltdownerBeamDamage.calculatePowerScaledBase(damage, maxHealthRatio, maxHealth,
+                                    pulse.abilityPower(), pulse.damageMultiplier(), marked, markMultiplier)
+                            : MeltdownerBeamDamage.calculate(damage, maxHealthRatio, maxHealth,
+                                    pulse.damageMultiplier(), marked, markMultiplier);
+                })
+                .onHit((target, ignored, hurt) -> {
+                    hitIndex.incrementAndGet();
+                    if (hurt && pulse.radiationEnabled() && target instanceof LivingEntity living) {
+                        RadiationIntensify.mark(owner, living, level.getGameTime());
+                    }
+                })
+                .build();
+        var attack = LinearReflectionResolver.resolve(level, path, payload);
+        if (pulse.destroysBlocks()) {
+            attack = attack.limitOutboundLength(destroyPulseBlocks(level, owner, owner, attack.outbound(), skill));
+        }
+        if (pulse.destroysProjectiles()) destroyProjectiles(level, owner, attack.outbound());
+        var outbound = LinearAttackExecutor.executeOutbound(level, attack, payload);
+        if (attack.isRedirected()) {
+            var reflector = attack.reflectionCandidate().orElseThrow().reflector();
+            if (pulse.destroysBlocks()) {
+                attack = attack.limitReturnLength(destroyPulseBlocks(level, reflector, owner,
+                        attack.returnSegment().orElseThrow(), skill));
+            }
+            if (pulse.destroysProjectiles()) destroyProjectiles(level, reflector, attack.returnSegment().orElseThrow());
+        }
+        LinearAttackExecutor.executeReturn(level, attack, payload, outbound);
+        return attack;
+    }
+
+    private static double destroyPulseBlocks(ServerLevel level, ServerPlayer breaker, ServerPlayer owner,
+                                             LinearSegment segment, Skill skill) {
+        if (skill == Skills.MINING_BEAM.get()) {
+            return MiningBeam.executeMiningSegment(level, segment, 0.25f, false, breaker, owner);
+        }
+        return LevelUtil.destroyBlocksAlongPath(level, segment.start(), segment.end(), 0.25f,
+                BLOCK_MINING_TIER, false, true, true, false, breaker).getRight();
+    }
+
+    private static void destroyProjectiles(ServerLevel level, ServerPlayer owner, LinearSegment segment) {
+        if (!segment.hasFiniteCoordinates()) return;
+        var pointSegment = !(segment.lengthSqr() > 1.0e-12);
+        for (var projectile : ViewTargetScanner.scanOrdered(level, owner, Projectile.class, segment.start(),
+                pointSegment ? new Vec3(0.0, 1.0, 0.0) : segment.direction(), segment.length(),
+                ViewTargetScanner.inflatedAabbSegment(0.125),
+                candidate -> candidate.isAlive() && candidate.getOwner() != owner && (candidate.getOwner() == null
+                        || MeltdownerTargeting.canAffectNegatively(owner, candidate.getOwner())))) {
+            projectile.discard();
+        }
     }
 
     public static void damageAlong(

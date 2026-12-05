@@ -26,6 +26,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.storage.ServerLevelData;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -34,6 +35,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
@@ -53,6 +55,7 @@ import org.academy.internal.common.ability.aeromanip.program.ServerAeromanipProg
 import org.academy.internal.common.ability.darkmatter.program.ServerDarkmatterProgramRuntime;
 import org.academy.internal.common.ability.electromaster.program.ServerElectromasterProgramRuntime;
 import org.academy.internal.common.ability.meltdowner.program.ServerMeltdownerProgramRuntime;
+import org.academy.internal.common.ability.meltdowner.beam.ProgramBeamRuntime;
 import org.academy.internal.common.ability.meltdowner.skills.lv2.MiningBeam;
 import org.academy.internal.common.ability.teleport.targeting.TeleportTargeting;
 import org.academy.internal.common.ability.teleport.program.ServerTeleportProgramRuntime;
@@ -76,7 +79,7 @@ public final class SkillRepairGameTests {
 
     @SubscribeEvent
     private static void registerTests(RegisterGameTestsEvent event) {
-        for (var scenario : List.of("mining_held", "mining_program", "mining_silk", "teleport_air", "container_full",
+        for (var scenario : List.of("mining_held", "mining_program", "mining_silk", "electron_program_flow", "teleport_air", "container_full",
                 "container_collect", "block_normals", "precision_factor_actions", "precision_remote_teleport", "vector_delivery")) {
             var environment = event.registerEnvironment(AcademyCraft.academy("skill_repair/" + scenario),
                     new TestEnvironmentDefinition.AllOf(List.of()));
@@ -121,6 +124,8 @@ public final class SkillRepairGameTests {
                 verifyNormals(helper, player);
             } else if (scenario.equals("vector_delivery")) {
                 verifyVectorDelivery(helper, player);
+            } else if (scenario.equals("electron_program_flow")) {
+                verifyElectronInFlow(helper, player, origin);
             } else if (scenario.equals("teleport_air")) {
                 var eye = player.getEyePosition();
                 var direction = new Vec3(1, 0, 0);
@@ -144,12 +149,10 @@ public final class SkillRepairGameTests {
                             new ProgramDirection(1, 0, 0), null, null, 1.0f);
                     action.validate();
                     action.apply();
-                    for (var beam : level.getEntitiesOfClass(HighSpeedElectronBeam.class,
-                            player.getBoundingBox().inflate(16))) {
-                        beam.setAttackDelayTicks(0);
-                        beam.tick();
-                        beam.discard();
-                    }
+                    helper.assertTrue(level.getEntitiesOfClass(HighSpeedElectronBeam.class,
+                            player.getBoundingBox().inflate(16)).isEmpty(), "Mining node spawned a world entity");
+                    helper.assertTrue(level.getBlockState(pos).is(Blocks.OBSIDIAN), "Mining ignored its charging delay");
+                    advanceProgramBeams(helper, 1200);
                 } else if (scenario.equals("mining_silk")) {
                     if (!mining.isEnabled(player)) mining.toggle(player);
                     var data = system.getPlayerData(player.getUUID());
@@ -190,6 +193,46 @@ public final class SkillRepairGameTests {
             level.getServer().getPlayerList().remove(player);
         }
         helper.succeed();
+    }
+
+    private static void verifyElectronInFlow(GameTestHelper helper, ServerPlayer player, Vec3 origin) throws Exception {
+        var level = helper.getLevel();
+        var cell = BlockPos.containing(origin);
+        level.setBlockAndUpdate(cell.below(), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(cell.north(), Blocks.WATER.defaultBlockState());
+        level.setBlockAndUpdate(cell, Blocks.WATER.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL, 3));
+        helper.assertTrue(level.getFluidState(cell).getFlow(level, cell).lengthSqr() > 0,
+                "Fixture needs flowing water at the configured beam origin");
+        var target = helper.spawn(EntityTypes.HUSK, 6, 3, 5);
+        target.setNoAi(true);
+        target.setNoGravity(true);
+        var start = new ProgramWorldPosition(level.dimension().identifier(), origin.x, origin.y, origin.z);
+        var runtime = new ServerMeltdownerProgramRuntime(player);
+        var action = runtime.fireElectronBeam(start, new ProgramDirection(1, 0, 0), null, 1, false, false);
+        var health = target.getHealth();
+        var cancel = action.apply();
+        helper.assertTrue(level.getEntitiesOfClass(HighSpeedElectronBeam.class,
+                new AABB(origin, origin).inflate(8)).isEmpty(), "Electron node spawned an entity in flowing water");
+        helper.assertTrue(target.getHealth() == health, "Electron beam did damage before charging");
+        cancel.close();
+        advanceProgramBeams(helper, 1200);
+        helper.assertTrue(target.getHealth() == health, "Rolled-back beam still fired");
+        action.apply();
+        advanceProgramBeams(helper, 1200);
+        helper.assertTrue(target.getHealth() < health, "Beam fired from the wrong position in flowing water");
+    }
+
+    private static void advanceProgramBeams(GameTestHelper helper, int ticks) {
+        var level = helper.getLevel();
+        var clock = (ServerLevelData) level.getLevelData();
+        var before = clock.getGameTime();
+        try {
+            clock.setGameTime(before + ticks);
+            ProgramBeamRuntime.tick(new ServerTickEvent.Post(() -> true, level.getServer()));
+        } finally {
+            clock.setGameTime(before);
+        }
     }
 
     private static void verifyFactorActions(GameTestHelper helper, ServerPlayer player) throws Exception {
