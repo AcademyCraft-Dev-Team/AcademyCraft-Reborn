@@ -1,12 +1,12 @@
 package org.academy.internal.common.ability.accelerator.reflection;
 
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
-import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionFilter;
-import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
+import org.academy.api.server.ability.VectorDefenseProtection;
 
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
@@ -46,14 +46,15 @@ public final class ExternalAttachmentFields {
         void academy$setExternalBinding(Object binding);
     }
 
-    private record Binding(WeakReference<ServerPlayer> owner, AttachmentType<?> type,
+    private record Binding(WeakReference<LivingEntity> owner, AttachmentType<?> type,
                            Map<String, String> keys) {
     }
 
-    public static void observe(ServerPlayer player, AttachmentType<?> type, Object value) {
-        if (!(value instanceof Storage storage) || !player.level().getServer().isSameThread()) return;
+    public static void observe(LivingEntity owner, AttachmentType<?> type, Object value) {
+        if (!(value instanceof Storage storage) || !(owner.level() instanceof ServerLevel level)
+                || !level.getServer().isSameThread()) return;
         if (storage.academy$getExternalBinding() instanceof Binding binding
-                && binding.owner.get() == player && binding.type == type) return;
+                && binding.owner.get() == owner && binding.type == type) return;
         var id = NeoForgeRegistries.ATTACHMENT_TYPES.getKey(type);
         if (id == null || !externalNamespace(id.getNamespace())) return;
         var keys = new HashMap<String, String>();
@@ -61,7 +62,7 @@ public final class ExternalAttachmentFields {
             keys.put(field, fieldId(id, field));
         }
         if (!keys.isEmpty()) storage.academy$setExternalBinding(new Binding(
-                new WeakReference<>(player), type, Map.copyOf(keys)));
+                new WeakReference<>(owner), type, Map.copyOf(keys)));
     }
 
     private static boolean externalNamespace(String namespace) {
@@ -97,18 +98,13 @@ public final class ExternalAttachmentFields {
         return keys.stream().limit(256).toList();
     }
 
-    public static boolean active(ServerPlayer player) {
-        return Skills.REFLECTION_FILTER.get().isEnabled(player) && VectorReflection.Server.isActive(player);
-    }
-
     private static boolean blocks(Object value, String field) {
         if (!(value instanceof Storage storage) || !(storage.academy$getExternalBinding() instanceof Binding binding)) {
             return false;
         }
         var owner = binding.owner.get();
         var id = binding.keys.get(field);
-        return owner != null && id != null && owner.level().getServer().isSameThread()
-                && active(owner) && ReflectionFilter.Server.getOrCreateData(owner).isExternalFieldBlocked(id)
+        return owner != null && id != null && VectorDefenseProtection.blocksExternalField(owner, id)
                 && owner.getExistingDataOrNull(binding.type) == storage;
     }
 

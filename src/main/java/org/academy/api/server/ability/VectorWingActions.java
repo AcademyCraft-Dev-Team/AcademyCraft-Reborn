@@ -184,9 +184,11 @@ public final class VectorWingActions {
         if (!result.applied() || (result.healthLost() <= 0 && result.absorptionLost() <= 0)) return;
         // Direct health settlement already sends DamageEvent, but skips hurtServer's directional animation.
         // Restore only the confirmed hit's animation; do not issue another damage event or hurt call.
-        target.hurtDuration = 10;
-        target.hurtTime = target.hurtDuration;
-        target.indicateDamage(target.getX() - actor.subject().getX(), target.getZ() - actor.subject().getZ());
+        if (!VectorGuardActions.suppressesHurtFeedback(target)) {
+            target.hurtDuration = 10;
+            target.hurtTime = target.hurtDuration;
+            target.indicateDamage(target.getX() - actor.subject().getX(), target.getZ() - actor.subject().getZ());
+        }
         if (knockbackDirection != null && EntityMotionGuard.canApplyMotionFrom(actor.subject(), target)) {
             EntityMotionGuard.runWithMotionSource(actor.subject(), () -> {
                 target.setDeltaMovement(target.getDeltaMovement().add(knockbackDirection.normalize().scale(0.8)));

@@ -233,11 +233,13 @@ public final class SkillDamageUtil {
         if (!(target.level() instanceof ServerLevel level)
                 || !org.academy.api.server.damage.HealthDamageObservations.claimDamageFeedback(target, source)) return;
         target.invulnerableTime = 0;
-        target.hurtDuration = 10;
-        target.hurtTime = target.hurtDuration;
         target.hurtMarked = true;
-        target.walkAnimation.setSpeed(1.5f);
-        notifyCompletedDamage(target, () -> level.broadcastDamageEvent(target, source));
+        if (!org.academy.api.server.ability.VectorGuardActions.suppressesHurtFeedback(target)) {
+            target.hurtDuration = 10;
+            target.hurtTime = target.hurtDuration;
+            target.walkAnimation.setSpeed(1.5f);
+            notifyCompletedDamage(target, () -> level.broadcastDamageEvent(target, source));
+        }
         notifyCompletedDamage(target, () -> {
             var invoker = (LivingEntityDamageInvoker) target;
             if (lethal) {

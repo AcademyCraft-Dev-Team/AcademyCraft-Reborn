@@ -1,9 +1,12 @@
 package org.academy.internal.server.ability.gametest;
 
 import com.mojang.serialization.MapCodec;
+import com.google.gson.Gson;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
@@ -11,6 +14,9 @@ import net.minecraft.gametest.framework.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -21,7 +27,11 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.PlayLevelSoundEvent;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.AbilityActorProfile;
@@ -30,25 +40,33 @@ import org.academy.api.common.ability.vector.WingBladeGeometry;
 import org.academy.api.common.ability.vector.EffectOperation;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.ability.*;
+import org.academy.api.server.ability.accelerator.ExternalStatusFilter;
+import org.academy.api.server.damage.DefenseFeedbackSuppression;
 import org.academy.api.server.damage.HealthLossGuards;
 import org.academy.api.server.ability.vector.VectorOperationService;
 import org.academy.api.server.team.TeamRelations;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.accelerator.reflection.ExternalAttachmentFields;
+import org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionFilter;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWingActionsRuntime;
 import org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileRedirects;
+import org.academy.internal.common.ability.program.CapturedProgramPlayer;
 import org.academy.mixin.common.LivingHealthDataAccessor;
 
 /** Real-world damage, terrain collision and maintained non-player dispatch. Agent support is optional. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class WhiteWingGameTests {
     private static final Identifier TYPE = AcademyCraft.academy("white_wing_function");
+    private static final Identifier FILTER_FIELDS_ID = Identifier.fromNamespaceAndPath("wing_guard_test", "filter_fields");
+    private static final AttachmentType<FilterFields> FILTER_FIELDS = AttachmentType.builder(FilterFields::new).build();
     private WhiteWingGameTests() {}
 
-    @SubscribeEvent public static void registerType(RegisterEvent event) {
+    @SubscribeEvent public static void registerTypes(RegisterEvent event) {
         event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> WingTest.CODEC);
+        event.register(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, FILTER_FIELDS_ID, () -> FILTER_FIELDS);
     }
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
@@ -68,6 +86,7 @@ public final class WhiteWingGameTests {
         actor.setXRot(0);
         entities.add(actor);
         verifyGuard(helper, actor);
+        verifyCasterFilter(helper, actor);
         verifyGuardTargets(helper, actor);
         verifyProjectiles(helper, actor);
         verifyExecutor(helper, actor);
@@ -123,6 +142,8 @@ public final class WhiteWingGameTests {
         helper.runAfterDelay(199, () -> helper.assertTrue(guard.tick() && HealthLossGuards.hasProtection(actor),
                 "Guard expired before ten seconds"));
         helper.runAfterDelay(200, () -> {
+            helper.assertTrue(!DefenseFeedbackSuppression.isHurtFeedbackSuppressed(actor),
+                    "Guard still suppressed feedback at expiration before refreshing");
             helper.assertTrue(!guard.tick() && !HealthLossGuards.hasProtection(actor),
                     "Guard remained active after ten seconds");
             actor.discard();
@@ -141,6 +162,8 @@ public final class WhiteWingGameTests {
         subject.hurtServer(helper.getLevel(), actor.damageSources().mobAttack(actor), 10);
         helper.assertTrue(subject.getHealth() == 200 && full.current() == 100,
                 "Full guard did not settle ordinary incoming damage against its CP");
+        helper.assertTrue(subject.hurtTime == 0 && subject.hurtDuration == 0,
+                "Guarded ordinary hit left a hurt animation");
         new CTAEntityActuallyHurt(subject).actuallyHurt(source, 10, true);
         helper.assertTrue(subject.getHealth() == 200 && full.current() == 80,
                 "Full guard did not settle real true damage against its CP");
@@ -155,6 +178,8 @@ public final class WhiteWingGameTests {
         new CTAEntityActuallyHurt(subject).actuallyHurt(source, 5, true);
         helper.assertTrue(Math.abs(subject.getHealth() - 197) < .001 && partial.current() == 0,
                 "Partial guard did not leave exactly the unpaid damage");
+        helper.assertTrue(subject.hurtTime == 0 && subject.hurtDuration == 0,
+                "Partial guard left a true-damage hurt animation");
         guard.stop();
 
         var rejected = new AbilityCpAccount(60);
@@ -179,6 +204,83 @@ public final class WhiteWingGameTests {
         subject.setHealth(194);
         helper.assertTrue(subject.getHealth() == 194, "Guard cleanup still intercepted a later submission");
         subject.discard();
+    }
+
+    private static void verifyCasterFilter(GameTestHelper helper, LivingEntity actor) {
+        var subject = cow(helper, new ArrayList<>(), actor.position().add(4, 0, 0));
+        var withoutFields = cow(helper, new ArrayList<>(), actor.position().add(6, 0, 0));
+        var status = ExternalStatusFilter.register(new ExternalStatusFilter.Status(
+                AcademyCraft.academy("white_wing_test_status"), MobEffectCategory.HARMFUL, "test.white_wing.status"));
+        var fields = new FilterFields();
+        subject.setData(FILTER_FIELDS, fields);
+        subject.addEffect(new MobEffectInstance(MobEffects.POISON, 100));
+        try (var captured = CapturedProgramPlayer.create(helper.getLevel(), UUID.randomUUID(), "WingGuardTest", actor.position())) {
+            var caster = captured.player();
+            var system = AbilitySystemServer.getSystem(caster);
+            var id = caster.getUUID();
+            var skill = Skills.REFLECTION_FILTER.get();
+            system.setPlayerAbilityCategory(id, AbilityCategories.ACCELERATOR.get());
+            system.setPlayerLevel(id, 5);
+            var data = new Gson().fromJson("""
+                    {"mode":"POSITIVE_FILTER","whitelist":["minecraft:slowness"],
+                     "blacklist":["wing_guard_test:attachment/filter_fields/dose"]}
+                    """, ReflectionFilter.Data.class);
+            data.setEnabled(true);
+            system.getPlayerData(id).getMutableSkillDataMap().put(skill.getKeyString(), data);
+            helper.assertTrue(skill.isEnabled(caster), "Caster test filter was unavailable");
+
+            var guard = VectorGuardActions.protectTargets(context(caster, new AbilityCpAccount(0)),
+                    List.of(subject, withoutFields), () -> true, (context, projectile, request) -> true, impact -> {});
+            var hurtSounds = new int[1];
+            Consumer<PlayLevelSoundEvent.AtEntity> soundListener = event -> {
+                if (event.getEntity() == subject) hurtSounds[0]++;
+            };
+            NeoForge.EVENT_BUS.addListener(soundListener);
+            try {
+                helper.assertTrue(guard.tick(), "Player guard failed to start");
+                helper.assertTrue(subject.getActiveEffects().isEmpty(), "Guard did not purge an existing blocked effect");
+                helper.assertTrue(!subject.addEffect(new MobEffectInstance(MobEffects.POISON, 100))
+                                && subject.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 100))
+                                && subject.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100)),
+                        "Guard did not apply the caster's mode and whitelist");
+                withoutFields.forceAddEffect(new MobEffectInstance(MobEffects.POISON, 100), null);
+                helper.assertTrue(!withoutFields.hasEffect(MobEffects.POISON)
+                                && ExternalStatusFilter.blocks(withoutFields, status)
+                                && !withoutFields.hasData(FILTER_FIELDS),
+                        "Guard did not filter a fieldless mob without creating an attachment");
+                fields.write(5);
+                helper.assertTrue(fields.dose == 0, "Guard did not block a field present on the protected mob");
+                subject.hurtServer(helper.getLevel(), actor.damageSources().mobAttack(actor), 4);
+                helper.assertTrue(subject.getHealth() == 196 && hurtSounds[0] == 0
+                                && subject.hurtTime == 0 && subject.hurtDuration == 0,
+                        "Unpaid ordinary damage did not settle silently during guard");
+            } finally {
+                guard.stop();
+                NeoForge.EVENT_BUS.unregister(soundListener);
+            }
+            fields.write(5);
+            helper.assertTrue(fields.dose == 5 && !ExternalStatusFilter.blocks(withoutFields, status)
+                            && withoutFields.addEffect(new MobEffectInstance(MobEffects.POISON, 100)),
+                    "Guard cleanup retained a field or status filter");
+            subject.invulnerableTime = 0;
+            subject.hurtServer(helper.getLevel(), actor.damageSources().mobAttack(actor), 4);
+            helper.assertTrue(subject.hurtTime > 0, "Guard cleanup retained hurt animation suppression");
+        } finally {
+            subject.discard();
+            withoutFields.discard();
+        }
+    }
+
+    private static final class FilterFields implements ExternalAttachmentFields.Storage {
+        private Object binding;
+        private int dose;
+
+        void write(int requested) {
+            dose = ExternalAttachmentFields.guard(this, "dose", dose, requested);
+        }
+
+        @Override public Object academy$getExternalBinding() { return binding; }
+        @Override public void academy$setExternalBinding(Object binding) { this.binding = binding; }
     }
 
     private static void verifyExecutor(GameTestHelper helper, LivingEntity actor) {

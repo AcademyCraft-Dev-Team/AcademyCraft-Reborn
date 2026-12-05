@@ -15,6 +15,7 @@ import org.academy.internal.common.ability.accelerator.reflection.VectorDefenseP
 import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorDefenseCpBudget;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileRedirects;
+import org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionFilter;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.jspecify.annotations.Nullable;
@@ -45,6 +46,27 @@ public final class VectorGuardActions {
     public record GuardImpact(LivingEntity target, Vec3 position, HealthLossGuards.Resolution resolution) {}
 
     private VectorGuardActions() {}
+
+    /** True while an active guard covers this subject on its owning server thread. */
+    public static boolean suppressesHurtFeedback(LivingEntity target) {
+        return anyCoveringGuard(target, guard -> true);
+    }
+
+    static boolean blocksWithCasterFilter(LivingEntity target, Predicate<ReflectionFilter.Data> blocks) {
+        return anyCoveringGuard(target, guard -> guard.actor.subject() instanceof ServerPlayer caster
+                && Skills.REFLECTION_FILTER.get().isEnabled(caster)
+                && blocks.test(ReflectionFilter.Server.getOrCreateData(caster)));
+    }
+
+    private static boolean anyCoveringGuard(LivingEntity target, Predicate<Guard> matches) {
+        if (!(target.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) return false;
+        var guards = PROTECTED.get(target);
+        if (guards == null) return false;
+        for (var guard : guards) {
+            if (guard.boundaryValid() && guard.validTargetBoundary(target) && matches.test(guard)) return true;
+        }
+        return false;
+    }
 
     public interface Protection extends AbilityExecutionHandle {
         List<LivingEntity> subjects();
@@ -273,6 +295,11 @@ public final class VectorGuardActions {
             if (stopped) return false;
             for (var target : List.copyOf(subjects)) {
                 VectorHealthLedger.repair(target);
+                for (var effect : List.copyOf(target.getActiveEffects())) {
+                    if (VectorDefenseProtection.guardBlocksEffect(target, effect)) {
+                        target.removeEffect(effect.getEffect());
+                    }
+                }
                 for (var projectile : level.getEntitiesOfClass(Projectile.class,
                         target.getBoundingBox().inflate(INTERCEPTION_RADIUS))) {
                     VectorGuardActions.intercept(projectile);

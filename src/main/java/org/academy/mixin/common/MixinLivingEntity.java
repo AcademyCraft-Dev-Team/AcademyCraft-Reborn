@@ -30,7 +30,6 @@ import org.academy.api.server.entity.VitalSuppressionService;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
-import org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionFilter;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.ability.accelerator.skills.lv5.*;
 import org.academy.internal.common.ability.aeromanip.skills.lv3.AtmosphereShield;
@@ -394,9 +393,7 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
             Entity source,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        if ((Object) this instanceof ServerPlayer player
-                && VectorDefenseProtection.usesFilterBackedProtection(player)
-                && effect != null && ReflectionFilter.shouldReflectEffect(player, effect)) {
+        if (effect != null && VectorDefenseProtection.blocksEffect((LivingEntity) (Object) this, effect)) {
             cir.setReturnValue(false);
         }
     }
@@ -411,9 +408,7 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
             Entity source,
             CallbackInfo ci
     ) {
-        if ((Object) this instanceof ServerPlayer player
-                && VectorDefenseProtection.usesFilterBackedProtection(player)
-                && effect != null && ReflectionFilter.shouldReflectEffect(player, effect)) {
+        if (effect != null && VectorDefenseProtection.blocksEffect((LivingEntity) (Object) this, effect)) {
             ci.cancel();
         }
     }
@@ -423,9 +418,8 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
             Holder<MobEffect> effect,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        if (!cir.getReturnValue() || !((Object) this instanceof ServerPlayer player)
-                || !VectorDefenseProtection.usesFilterBackedProtection(player)) return;
-        if (ReflectionFilter.shouldReflectEffect(player, new MobEffectInstance(effect))) {
+        if (cir.getReturnValue()
+                && VectorDefenseProtection.blocksEffect((LivingEntity) (Object) this, new MobEffectInstance(effect))) {
             cir.setReturnValue(false);
         }
     }
@@ -436,9 +430,7 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
             CallbackInfoReturnable<MobEffectInstance> cir
     ) {
         var instance = cir.getReturnValue();
-        if (instance != null && (Object) this instanceof ServerPlayer player
-                && VectorDefenseProtection.usesFilterBackedProtection(player)
-                && ReflectionFilter.shouldReflectEffect(player, instance)) {
+        if (instance != null && VectorDefenseProtection.blocksEffect((LivingEntity) (Object) this, instance)) {
             cir.setReturnValue(null);
         }
     }
@@ -488,29 +480,33 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
 
     @Inject(method = "animateHurt", at = @At("HEAD"), cancellable = true)
     private void academy$protectVectorHurtAnimation(float direction, CallbackInfo ci) {
-        if ((Object) this instanceof ServerPlayer player
-                && (VectorReflection.Server.usesFullInstanceProtection(player)
-                || DefenseFeedbackSuppression.isSuppressed(player))) {
-            player.hurtTime = 0;
-            player.hurtDuration = 0;
-            player.hurtMarked = false;
+        var entity = (LivingEntity) (Object) this;
+        if (entity instanceof ServerPlayer player
+                && (VectorReflection.Server.usesFullInstanceProtection(player) || DefenseFeedbackSuppression.isSuppressed(player))) {
+            entity.hurtTime = 0;
+            entity.hurtDuration = 0;
+            entity.hurtMarked = false;
+            ci.cancel();
+        } else if (DefenseFeedbackSuppression.isHurtFeedbackSuppressed(entity)) {
             ci.cancel();
         }
     }
 
     @Inject(method = "handleDamageEvent", at = @At("HEAD"), cancellable = true)
     private void academy$protectVectorDamageEvent(DamageSource source, CallbackInfo ci) {
-        if ((Object) this instanceof ServerPlayer player
-                && (VectorReflection.Server.usesFullInstanceProtection(player)
-                || DefenseFeedbackSuppression.isSuppressed(player))) {
+        var entity = (LivingEntity) (Object) this;
+        if (entity instanceof ServerPlayer player
+                && (VectorReflection.Server.usesFullInstanceProtection(player) || DefenseFeedbackSuppression.isSuppressed(player))) {
             VectorReflection.Server.maintainProtection(player);
+            ci.cancel();
+        } else if (DefenseFeedbackSuppression.isHurtFeedbackSuppressed(entity)) {
             ci.cancel();
         }
     }
 
-    @Inject(method = "playHurtSound", at = @At("HEAD"), cancellable = true)
+    @Inject(method = {"playHurtSound", "playSecondaryHurtSound"}, at = @At("HEAD"), cancellable = true)
     private void academy$suppressDefenseHurtSound(DamageSource source, CallbackInfo ci) {
-        if (DefenseFeedbackSuppression.isSuppressed((LivingEntity) (Object) this)) {
+        if (DefenseFeedbackSuppression.isHurtFeedbackSuppressed((LivingEntity) (Object) this)) {
             ci.cancel();
         }
     }
@@ -526,10 +522,10 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
             CallbackInfoReturnable<Boolean> cir
     ) {
         var entity = (LivingEntity) (Object) this;
-        if (DefenseFeedbackSuppression.isSuppressed(entity)) {
+        if (DefenseFeedbackSuppression.isHurtFeedbackSuppressed(entity)) {
             entity.hurtTime = 0;
             entity.hurtDuration = 0;
-            entity.hurtMarked = false;
+            if (DefenseFeedbackSuppression.isSuppressed(entity)) entity.hurtMarked = false;
         }
     }
 
@@ -590,9 +586,7 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
             MobEffectInstance effect,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        if ((Object) this instanceof ServerPlayer player
-                && VectorDefenseProtection.usesFilterBackedProtection(player)
-                && effect != null && ReflectionFilter.shouldReflectEffect(player, effect)) {
+        if (effect != null && VectorDefenseProtection.blocksEffect((LivingEntity) (Object) this, effect)) {
             cir.setReturnValue(false);
         }
     }

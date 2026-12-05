@@ -85,7 +85,7 @@ public abstract class MixinServerPlayer extends Player implements ImagineBreaker
 
     @Inject(method = "indicateDamage(DD)V", at = @At("HEAD"), cancellable = true)
     private void academy$suppressDefenseHurtShake(double xd, double zd, CallbackInfo ci) {
-        if (DefenseFeedbackSuppression.isSuppressed((ServerPlayer) (Object) this)) ci.cancel();
+        if (DefenseFeedbackSuppression.isHurtFeedbackSuppressed((ServerPlayer) (Object) this)) ci.cancel();
     }
 
     @SuppressWarnings("UnnecessarySuperQualifier")

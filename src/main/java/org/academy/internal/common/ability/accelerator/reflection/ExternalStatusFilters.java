@@ -1,12 +1,9 @@
 package org.academy.internal.common.ability.accelerator.reflection;
 
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import org.academy.api.server.ability.VectorDefenseProtection;
 import org.academy.api.server.ability.accelerator.ExternalStatusFilter.Status;
-import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionFilter;
-import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 
 import java.util.List;
 import java.util.Objects;
@@ -36,11 +33,6 @@ public final class ExternalStatusFilters {
     }
 
     public static boolean blocks(LivingEntity target, Status status) {
-        return target instanceof ServerPlayer player
-                && player.level().getServer().isSameThread()
-                && STATUSES.get(status.id()) == status
-                && Skills.REFLECTION_FILTER.get().isEnabled(player)
-                && VectorReflection.Server.isActive(player)
-                && ReflectionFilter.shouldBlockExternalStatus(player, status);
+        return STATUSES.get(status.id()) == status && VectorDefenseProtection.blocksExternalStatus(target, status);
     }
 }

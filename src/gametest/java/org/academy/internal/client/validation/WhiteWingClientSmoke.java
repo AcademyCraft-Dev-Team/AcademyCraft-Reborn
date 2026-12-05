@@ -63,6 +63,7 @@ public final class WhiteWingClientSmoke {
     private static volatile int impactTargetId = -1;
     private static long actionReadyTick = -1;
     private static long guardImpactTick = -1;
+    private static volatile boolean guardImpactDelivered;
 
     private WhiteWingClientSmoke() {}
 
@@ -98,6 +99,11 @@ public final class WhiteWingClientSmoke {
                 stage++;
                 desiredStage = stage;
                 submittedTriangles = VfxGraphManager.INSTANCE.instancingStatistics().materialTriangles();
+            }
+            if (stage == 1 && guardImpactDelivered
+                    && client.level.getEntity(actorId) instanceof Husk guarded) {
+                require(guarded.hurtTime == 0 && guarded.hurtDuration == 0,
+                        "Guarded actor played its client hurt animation");
             }
             if (stage == SCENES.length && cleaned && !WhiteWingVfxClient.hasState(actorId)) {
                 var subject = client.level.getEntity(actorId);
@@ -187,7 +193,15 @@ public final class WhiteWingClientSmoke {
             long now = actor.level().getGameTime();
             if (guardImpactTick >= 0 && now >= guardImpactTick && serverStage == 1 && desiredStage == 1) {
                 require(HealthLossGuards.hasProtection(actor), "Guard impact arrived before its protection was active");
-                actor.setHealth(actor.getHealth() - 3);
+                var health = actor.getHealth();
+                actor.setInvulnerable(false);
+                try {
+                    actor.hurtServer(observer.level(), actor.damageSources().generic(), 3);
+                } finally {
+                    actor.setInvulnerable(true);
+                }
+                require(actor.getHealth() == health, "Guard failed to absorb the client smoke hit");
+                guardImpactDelivered = true;
                 guardImpactTick = -1;
             }
             if (desiredStage <= serverStage) return;
@@ -265,6 +279,7 @@ public final class WhiteWingClientSmoke {
             }
             // The first sector is outside a forward first-person FOV; capture the central blade.
             if (ticks - phaseTick < (stage == 0 ? 20 : stage == 1 ? 6 : stage == 3 ? 7 : ACTIONS[stage] == 1 ? 3 : 0)) return;
+            if (stage == 1 && !guardImpactDelivered) return;
             if (stage == 3 || stage == 4) {
                 var target = client.level.getEntity(impactTargetId);
                 if (!(target instanceof net.minecraft.world.entity.LivingEntity living) || living.hurtTime <= 0

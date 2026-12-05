@@ -42,7 +42,8 @@ public final class ExternalStatusFilter {
     /**
      * Queries the target's policy on the owning server thread. A blocked status should skip new
      * harmful writes and side effects. Reads for saves, existing values, and treatment should
-     * continue normally. Unknown statuses and non-player or client-side targets pass through.
+     * continue normally. Guarded targets use the caster's enabled filter. Unknown statuses and
+     * client-side targets pass through.
      */
     public static boolean blocks(LivingEntity target, Status status) {
         return ExternalStatusFilters.blocks(target, status);

@@ -100,7 +100,10 @@ public final class ReflectionFilter extends Skill {
     }
 
     public static boolean shouldBlockExternalStatus(ServerPlayer player, Status status) {
-        var data = Server.getOrCreateData(player);
+        return shouldBlockExternalStatus(Server.getOrCreateData(player), status);
+    }
+
+    public static boolean shouldBlockExternalStatus(Data data, Status status) {
         return !shouldAcceptNormalizedEffect(data, status.id().toString(), status.category());
     }
 
