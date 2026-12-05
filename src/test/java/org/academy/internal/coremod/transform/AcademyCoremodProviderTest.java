@@ -21,7 +21,9 @@ class AcademyCoremodProviderTest {
         var processors = new ArrayList<ClassProcessor>();
         provider.createProcessors(new ClassProcessorProvider.Context(), processors::add);
 
-        assertEquals(9, processors.size());
+        assertEquals(10, processors.size());
+        assertTrue(processors.stream().anyMatch(processor ->
+                processor.name().path().equals("external_attachment_fields")));
         for (var processor : processors) {
             assertEquals("academy", processor.name().namespace());
             if (processor.name().equals(VectorMixinIntegrity.CAPTURE)) {

@@ -26,10 +26,13 @@ import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.accelerator.ExternalStatusFilter.Status;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.accelerator.reflection.ExternalAttachmentFields;
+import org.academy.internal.common.ability.accelerator.reflection.ExternalStatusFilters;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.skilldata.SkillData;
@@ -81,6 +84,10 @@ public final class ReflectionFilter extends Skill {
         };
     }
 
+    static boolean shouldAcceptUnknownField(Data data, String fieldId) {
+        return !data.blacklist.contains(fieldId);
+    }
+
     public static boolean shouldAcceptEffect(ServerPlayer player, MobEffectInstance effect) {
         if (EntityMotionGuard.currentMotionSourceEntity() == player) return true;
         var filter = Skills.REFLECTION_FILTER.get();
@@ -90,6 +97,11 @@ public final class ReflectionFilter extends Skill {
 
     public static boolean shouldReflectEffect(ServerPlayer player, MobEffectInstance effect) {
         return !shouldAcceptEffect(player, effect);
+    }
+
+    public static boolean shouldBlockExternalStatus(ServerPlayer player, Status status) {
+        var data = Server.getOrCreateData(player);
+        return !shouldAcceptNormalizedEffect(data, status.id().toString(), status.category());
     }
 
     public static boolean isForcedMovementProtectionEnabled(ServerPlayer player) {
@@ -117,8 +129,8 @@ public final class ReflectionFilter extends Skill {
 
     static Data normalizeData(Data data) {
         data.mode = Mode.byName(data.mode).name();
-        data.whitelist = normalizeEffectIds(data.whitelist);
-        data.blacklist = normalizeEffectIds(data.blacklist);
+        data.whitelist = normalizeEffectIds(data.whitelist, false);
+        data.blacklist = normalizeEffectIds(data.blacklist, true);
         data.whitelist.removeAll(data.blacklist);
         return data;
     }
@@ -136,10 +148,10 @@ public final class ReflectionFilter extends Skill {
         if (skill.isEnabled(player)) skill.reportActivity(player, reflected);
     }
 
-    private static List<String> normalizeEffectIds(List<String> input) {
+    private static List<String> normalizeEffectIds(List<String> input, boolean allowUnknownFields) {
         var result = new LinkedHashSet<String>();
         for (var raw : input) {
-            var id = normalizeEffectId(raw);
+            var id = normalizeEffectId(raw, allowUnknownFields);
             if (id == null) continue;
             result.add(id);
             if (result.size() >= MAX_EFFECT_LIST_SIZE) break;
@@ -148,10 +160,13 @@ public final class ReflectionFilter extends Skill {
     }
 
     @Nullable
-    private static String normalizeEffectId(String raw) {
+    private static String normalizeEffectId(String raw, boolean allowUnknownFields) {
         if (raw.isBlank()) return null;
         var id = Identifier.tryParse(raw.strip());
-        if (id == null || !BuiltInRegistries.MOB_EFFECT.keySet().contains(id)) return null;
+        if (id == null || !(allowUnknownFields && ExternalAttachmentFields.isFieldId(id)
+                || ExternalStatusFilters.contains(id) || BuiltInRegistries.MOB_EFFECT.keySet().contains(id))) {
+            return null;
+        }
         return id.toString();
     }
 
@@ -276,6 +291,10 @@ public final class ReflectionFilter extends Skill {
             return List.copyOf(blacklist);
         }
 
+        public boolean isExternalFieldBlocked(String fieldId) {
+            return !shouldAcceptUnknownField(this, fieldId);
+        }
+
         public boolean isForcedMovementProtectionEnabled() {
             return forcedMovementProtection;
         }
@@ -329,8 +348,15 @@ public final class ReflectionFilter extends Skill {
             var data = getOrCreateData(player);
             var previous = data.copy();
             data.mode = Mode.byName(packet.mode).name();
-            data.whitelist = normalizeEffectIds(packet.whitelist);
-            data.blacklist = normalizeEffectIds(packet.blacklist);
+            data.whitelist = normalizeEffectIds(packet.whitelist, false);
+            var catalog = ExternalAttachmentFields.catalog(player);
+            var existingRules = data.blacklist;
+            data.blacklist = normalizeEffectIds(packet.blacklist, true);
+            data.blacklist.removeIf(key -> {
+                var id = Identifier.parse(key);
+                return ExternalAttachmentFields.isFieldId(id)
+                        && !catalog.contains(key) && !existingRules.contains(key);
+            });
             data.forcedMovementProtection = packet.forcedMovementProtection;
             data.whitelist.removeAll(data.blacklist);
             var playerData = AbilitySystemServer.getSystem(player).getPlayerData(player.getUUID());
@@ -368,7 +394,8 @@ public final class ReflectionFilter extends Skill {
                     normalized.mode,
                     normalized.whitelist,
                     normalized.blacklist,
-                    normalized.forcedMovementProtection
+                    normalized.forcedMovementProtection,
+                    ExternalAttachmentFields.catalog(player)
             ));
         }
     }
@@ -387,6 +414,7 @@ public final class ReflectionFilter extends Skill {
         public static final String KEY_NAME_OPEN = SkillNames.REFLECTION_FILTER + "_open";
         public static Config CONFIG = new Config();
         private static Data localData = new Data();
+        private static List<String> externalFields = List.of();
         @Nullable
         private static ReflectionFilterScreen lastScreen;
 
@@ -406,7 +434,7 @@ public final class ReflectionFilter extends Skill {
                     || !AbilitySystemClient.canUseSkill(Skills.REFLECTION_FILTER.get())) {
                 return;
             }
-            var screen = new ReflectionFilterScreen(localData.copy());
+            var screen = new ReflectionFilterScreen(localData.copy(), externalFields);
             lastScreen = screen;
             minecraft.gui.setScreen(screen);
             MisakaNetworkClient.send(RequestPacket.INSTANCE);
@@ -420,9 +448,10 @@ public final class ReflectionFilter extends Skill {
             data.blacklist = new ArrayList<>(packet.blacklist);
             data.forcedMovementProtection = packet.forcedMovementProtection;
             localData = normalizeData(data).copy();
+            externalFields = packet.externalFields;
             var screen = lastScreen;
             if (screen != null && Minecraft.getInstance().gui.screen() == screen) {
-                screen.setData(localData.copy());
+                screen.setData(localData.copy(), externalFields);
             }
         }
 
@@ -503,17 +532,18 @@ public final class ReflectionFilter extends Skill {
     @PacketTarget(ThreadType.CLIENT)
     public static final class SyncPacket extends Packet<ClientPacketListener, SyncPacket> {
         public static final StreamCodec<ByteBuf, SyncPacket> CODEC = StreamCodec.of(
-                (buf, packet) -> writeFilterPayload(
-                        buf, packet.mode, packet.whitelist, packet.blacklist,
-                        packet.forcedMovementProtection
-                ),
+                (buf, packet) -> {
+                    writeFilterPayload(buf, packet.mode, packet.whitelist, packet.blacklist, packet.forcedMovementProtection);
+                    writeStringList(buf, packet.externalFields);
+                },
                 buf -> {
                     var payload = readFilterPayload(buf);
                     return new SyncPacket(
                             payload.mode,
                             payload.whitelist,
                             payload.blacklist,
-                            payload.forcedMovementProtection
+                            payload.forcedMovementProtection,
+                            readStringList(buf)
                     );
                 }
         );
@@ -521,17 +551,20 @@ public final class ReflectionFilter extends Skill {
         private final List<String> whitelist;
         private final List<String> blacklist;
         private final boolean forcedMovementProtection;
+        private final List<String> externalFields;
 
         public SyncPacket(
                 String mode,
                 List<String> whitelist,
                 List<String> blacklist,
-                boolean forcedMovementProtection
+                boolean forcedMovementProtection,
+                List<String> externalFields
         ) {
             this.mode = mode;
             this.whitelist = List.copyOf(whitelist);
             this.blacklist = List.copyOf(blacklist);
             this.forcedMovementProtection = forcedMovementProtection;
+            this.externalFields = List.copyOf(externalFields);
         }
 
         @Override

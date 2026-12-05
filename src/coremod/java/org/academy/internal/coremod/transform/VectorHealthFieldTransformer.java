@@ -81,7 +81,7 @@ final class VectorHealthFieldTransformer {
         return previous;
     }
 
-    private static int localCapacity(MethodNode method) {
+    static int localCapacity(MethodNode method) {
         int capacity = (method.access & Opcodes.ACC_STATIC) == 0 ? 1 : 0;
         for (var argument : Type.getArgumentTypes(method.desc)) capacity += argument.getSize();
         capacity = Math.max(capacity, method.maxLocals);

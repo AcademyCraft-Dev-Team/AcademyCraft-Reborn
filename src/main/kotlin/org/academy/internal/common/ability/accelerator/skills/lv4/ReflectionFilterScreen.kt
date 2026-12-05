@@ -4,11 +4,14 @@ import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.core.registries.BuiltInRegistries
+import net.minecraft.locale.Language
 import net.minecraft.network.chat.Component
+import net.minecraft.resources.Identifier
 import net.minecraft.world.effect.MobEffectCategory
 import org.academy.api.client.gui.imgui.ImGuiUtilApi
 import org.academy.api.client.gui.screen.UiScreen
 import org.academy.api.client.gui.util.border
+import org.academy.api.server.ability.accelerator.ExternalStatusFilter
 import org.academy.internal.client.gui.AcademyGuiFont
 import org.academy.internal.client.gui.OperationGuideOverlay
 import org.academy.internal.client.gui.layout.ReflectionFilterLayout
@@ -20,14 +23,20 @@ import org.academy.internal.client.gui.layout.buildReflectionFilterLayout
 import org.misaka.MisakaNetworkClient
 import java.util.Locale
 
-class ReflectionFilterScreen(data: ReflectionFilter.Data) : UiScreen(label("title"), AcademyGuiFont.get()) {
+class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Data, externalFields: List<String> = emptyList()) :
+    UiScreen(label("title"), AcademyGuiFont.get()) {
     private var data = ReflectionFilter.normalizeData(data.copy())
-    private val allEffects = BuiltInRegistries.MOB_EFFECT.mapNotNull { effect ->
+    private val registeredEffects = (BuiltInRegistries.MOB_EFFECT.mapNotNull { effect ->
         val id = BuiltInRegistries.MOB_EFFECT.getKey(effect) ?: return@mapNotNull null
-        EffectEntry(id.toString(), Component.translatable(effect.descriptionId).string, effect.category)
-    }.sortedWith(compareBy({ it.name.lowercase(Locale.ROOT) }, { it.id }))
-    private val effectsById = allEffects.associateBy(EffectEntry::id)
-    private var filteredEffects = allEffects
+        EffectEntry(id.toString(), Component.translatable(effect.descriptionId).string, effect.category, Library.POTION)
+    } + ExternalStatusFilter.statuses().filter { !BuiltInRegistries.MOB_EFFECT.keySet().contains(it.id()) }.map {
+        EffectEntry(it.id().toString(), Component.translatableWithFallback(it.translationKey(), it.id().toString()).string,
+            it.category(), Library.FIELD)
+    }).distinctBy { it.id }
+    private var allEffects = effectLibrary(externalFields)
+    private var effectsById = allEffects.associateBy(EffectEntry::id)
+    private var shownLibrary = Library.POTION
+    private var filteredEffects = allEffects.filter { it.library == shownLibrary }
     private val libraryState = ListState()
     private val ruleStates = RuleList.entries.associateWith { ListState() }
     private var shownList = RuleList.ACCEPT
@@ -35,6 +44,22 @@ class ReflectionFilterScreen(data: ReflectionFilter.Data) : UiScreen(label("titl
     private lateinit var layout: ReflectionFilterLayout
     private lateinit var searchBox: EditBox
     private var searchValue = ""
+
+    private fun effectLibrary(externalFields: List<String>) =
+        (registeredEffects + externalFields.map { EffectEntry(it, fieldDisplayName(it), null, Library.FIELD) })
+            .distinctBy { it.id }.sortedWith(compareBy({ it.name.lowercase(Locale.ROOT) }, { it.id }))
+
+    private fun fieldDisplayName(key: String): String {
+        val id = Identifier.parse(key)
+        val field = id.path.substringAfterLast('/')
+        val attachment = id.path.removePrefix("attachment/").substringBeforeLast('/').replace('/', '.')
+        val language = Language.getInstance()
+        val translation = listOf(
+            "field.${id.namespace}.$attachment.$field",
+            "effect.${id.namespace}.$field"
+        ).firstOrNull(language::has)
+        return translation?.let(language::getOrDefault) ?: key
+    }
 
     override fun onInit() {
         searchBox = addWidget(EditBox(font, 0, 0, 1, 10, label("search")).apply {
@@ -70,8 +95,9 @@ class ReflectionFilterScreen(data: ReflectionFilter.Data) : UiScreen(label("titl
     private fun updateSearch(value: String) {
         searchValue = value
         val query = value.trim().lowercase(Locale.ROOT)
-        filteredEffects = if (query.isEmpty()) allEffects else allEffects.filter {
-            it.name.lowercase(Locale.ROOT).contains(query) || it.id.lowercase(Locale.ROOT).contains(query)
+        filteredEffects = allEffects.filter {
+            it.library == shownLibrary && (query.isEmpty() ||
+                it.name.lowercase(Locale.ROOT).contains(query) || it.id.lowercase(Locale.ROOT).contains(query))
         }
         libraryState.scroll = 0
         if (filteredEffects.none { it.id == libraryState.selected }) libraryState.selected = null
@@ -99,7 +125,14 @@ class ReflectionFilterScreen(data: ReflectionFilter.Data) : UiScreen(label("titl
         renderDefaultRule(graphics, body, mouseX, mouseY)
         fill(graphics, body.bodyRule, RULE)
         fill(graphics, body.splitRule, RULE)
-        drawLabel(graphics, body.libraryTitle, label("effects"), TEXT)
+        for (category in Library.entries) {
+            val tab = body.libraryTabs[category.ordinal]
+            val name = label(category.key)
+            drawButton(graphics, tab, name, mouseX, mouseY, selected = shownLibrary == category, horizontalPadding = 2)
+            if (tab.contains(mouseX.toDouble(), mouseY.toDouble()) && font.width(name) > tab.width - 4) {
+                graphics.setTooltipForNextFrame(font, name, mouseX, mouseY)
+            }
+        }
         val frame = body.search
         fill(graphics, frame, if (searchBox.isFocused) HOVER else ROW)
         if (searchBox.isFocused) fill(graphics, frame.copy(y = frame.bottom - 1, height = 1), TEXT)
@@ -111,6 +144,7 @@ class ReflectionFilterScreen(data: ReflectionFilter.Data) : UiScreen(label("titl
             val id = libraryState.selected
             val full = target.size >= ReflectionFilter.MAX_EFFECT_LIST_SIZE
             val enabled = id != null && id !in target && !full
+                && (list != RuleList.ACCEPT || effectsById[id]?.category != null)
             val fullLabel = label(list.addKey)
             val addLabel = if (font.width(fullLabel) <= add.width - 6) fullLabel else label(list.shortAddKey)
             drawButton(graphics, add, addLabel, mouseX, mouseY, enabled = enabled, leftAligned = true)
@@ -175,7 +209,8 @@ class ReflectionFilterScreen(data: ReflectionFilter.Data) : UiScreen(label("titl
             fill(graphics, row, if (hover) HOVER else ROW)
             if (selected) fill(graphics, row.copy(width = 1), TEXT)
             val display = row.insetX(4)
-            val category = effect?.category?.takeIf { state === libraryState }?.let { label(it.categoryKey()) }
+            val category = effect?.takeIf { state === libraryState }
+                ?.let { label(it.category?.categoryKey() ?: "category.unknown") }
             val suffix = category?.let { " · ${it.string}" }.orEmpty()
             val shownName = clipped(name, display.width - font.width(suffix))
             val y = row.y + (row.height - font.lineHeight) / 2
@@ -226,6 +261,16 @@ class ReflectionFilterScreen(data: ReflectionFilter.Data) : UiScreen(label("titl
             if (row != null) filteredEffects.getOrNull(libraryState.scroll + row)?.let { libraryState.selected = it.id }
             return true
         }
+        for (category in Library.entries) {
+            if (body.libraryTabs[category.ordinal].contains(x, y)) {
+                if (shownLibrary != category) {
+                    shownLibrary = category
+                    libraryState.selected = null
+                    updateSearch(searchValue)
+                }
+                return true
+            }
+        }
         for (list in RuleList.entries) {
             if (body.addButtons[list.ordinal].contains(x, y)) {
                 assignSelectedEffect(body, list)
@@ -257,6 +302,7 @@ class ReflectionFilterScreen(data: ReflectionFilter.Data) : UiScreen(label("titl
 
     private fun assignSelectedEffect(body: Body, list: RuleList) {
         val id = libraryState.selected ?: return
+        if (list == RuleList.ACCEPT && effectsById[id]?.category == null) return
         val target = ids(list)
         if (!assignReflectionFilterEffect(target, ids(list.other()), id)) return
         shownList = list
@@ -301,8 +347,14 @@ class ReflectionFilterScreen(data: ReflectionFilter.Data) : UiScreen(label("titl
         )
     }
 
-    fun setData(updated: ReflectionFilter.Data) {
+    fun setData(updated: ReflectionFilter.Data, externalFields: List<String>) {
         data = ReflectionFilter.normalizeData(updated.copy())
+        val updatedLibrary = effectLibrary(externalFields)
+        if (allEffects != updatedLibrary) {
+            allEffects = updatedLibrary
+            effectsById = allEffects.associateBy(EffectEntry::id)
+            updateSearch(searchValue)
+        }
         reconcileRuleSelections()
     }
 
@@ -388,7 +440,12 @@ class ReflectionFilterScreen(data: ReflectionFilter.Data) : UiScreen(label("titl
 
     private class ListState(var scroll: Int = 0, var selected: String? = null)
 
-    private data class EffectEntry(val id: String, val name: String, val category: MobEffectCategory)
+    private data class EffectEntry(val id: String, val name: String, val category: MobEffectCategory?, val library: Library)
+
+    private enum class Library(val key: String) {
+        POTION("library.potion"),
+        FIELD("library.field")
+    }
 
     private enum class RuleList(val headingKey: String, val policyKey: String, val addKey: String, val shortAddKey: String) {
         ACCEPT("whitelist", "allow_policy", "add_white", "add_accept"),

@@ -27,6 +27,31 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
         collector.add(new MisakaEntityProcessor());
         collector.add(new AuxiliaryHealthProcessor());
         collector.add(new DeathCallbackProcessor());
+        collector.add(new ExternalAttachmentProcessor());
+    }
+
+    private static final class ExternalAttachmentProcessor implements net.neoforged.neoforgespi.transformation.ClassProcessor {
+        private ExternalAttachmentFieldIndex index;
+        private Set<String> targets = Set.of();
+
+        @Override public void link(LinkContext context) {
+            index = ExternalAttachmentFieldIndex.load();
+            targets = index.targets();
+        }
+        @Override public ProcessorName name() { return new ProcessorName("academy", "external_attachment_fields"); }
+        @Override public Set<ProcessorName> runsAfter() {
+            return Set.of(ClassProcessorIds.MIXIN, ClassProcessorIds.COMPUTING_FRAMES, VectorMixinIntegrity.RESTORE,
+                    new ProcessorName("academy", "auxiliary_health_fields"));
+        }
+        @Override public boolean handlesClass(SelectionContext context) {
+            return !context.empty() && targets.contains(context.type().getInternalName());
+        }
+        @Override public ComputeFlags processClass(TransformationContext context) {
+            int changed = ExternalAttachmentFieldTransformer.apply(context.node(), index);
+            if (changed == 0) return ComputeFlags.NO_REWRITE;
+            context.audit("external-attachment-fields", Integer.toString(changed));
+            return ComputeFlags.COMPUTE_FRAMES;
+        }
     }
 
     private static final class DeathCallbackProcessor implements net.neoforged.neoforgespi.transformation.ClassProcessor {

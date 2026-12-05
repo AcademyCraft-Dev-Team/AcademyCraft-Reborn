@@ -67,6 +67,16 @@ class ReflectionFilterTest {
     }
 
     @Test
+    void unclassifiedFieldsPassEveryModeUntilExplicitlyBlacklisted() {
+        var field = "fixture:attachment/exposure/dose";
+        for (var mode : ReflectionFilter.Mode.values()) {
+            assertTrue(ReflectionFilter.shouldAcceptUnknownField(data(mode.name(), "[]", "[]"), field));
+            assertFalse(ReflectionFilter.shouldAcceptUnknownField(
+                    data(mode.name(), "[]", "[\"" + field + "\"]"), field));
+        }
+    }
+
+    @Test
     void fullDestinationLeavesBothExceptionListsUntouched() {
         var full = IntStream.range(0, ReflectionFilter.MAX_EFFECT_LIST_SIZE)
                 .mapToObj(i -> "test:effect_" + i).toList();

@@ -83,6 +83,7 @@
     "common.MixinDragonStrafePlayerPhase",
     "common.MixinEnderDragon",
     "common.MixinEntity",
+    "common.MixinExternalAttachmentHolder",
     "common.MixinEntityTemporalOrientation",
     "common.MixinEntityGetter",
     "common.MixinCollisionGetter",
