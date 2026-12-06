@@ -190,6 +190,11 @@ public final class DarkmatterShaping extends Skill {
 
         public static boolean constructBlock(ServerPlayer player, net.minecraft.core.BlockPos position,
                                              DarkmatterBlockProfile profile, float costMultiplier) {
+            return constructBlock(player, position, profile, costMultiplier, net.minecraft.core.Direction.UP);
+        }
+
+        public static boolean constructBlock(ServerPlayer player, net.minecraft.core.BlockPos position,
+                                             DarkmatterBlockProfile profile, float costMultiplier, net.minecraft.core.Direction face) {
             var skill = Skills.DARKMATTER_SHAPING.get();
             if (!skill.isEnabled(player) || !Float.isFinite(costMultiplier) || costMultiplier <= 0) return false;
             var system = AbilitySystemServer.getSystem(player);
@@ -197,8 +202,10 @@ public final class DarkmatterShaping extends Skill {
             if (!shape.isUnlockedAt(system.getPlayerLevel(player.getUUID()))) return false;
             var cost = shapingCost(shape.baseMatterCost(), skill.getEffectiveProficiencyMilestone(player))
                     * costMultiplier / shape.outputCount();
-            var placed = org.academy.api.server.ability.darkmatter.DarkmatterBlocks.place(player, position, profile,
-                    () -> system.getDarkmatterResourceManager().consume(player, cost, skill, skill.getIterationTicks(player)));
+            java.util.function.BooleanSupplier settle = () -> system.getDarkmatterResourceManager().consume(player, cost, skill, skill.getIterationTicks(player));
+            var placed = profile.behavior().realShaping()
+                    ? org.academy.api.server.ability.darkmatter.RealShaping.placeAt(player, position, face, profile, settle)
+                    : DarkmatterBlocks.place(player, position, profile, settle);
             if (placed) {
                 skill.reportTrigger(player);
                 skill.reportActivity(player, true);
@@ -253,7 +260,8 @@ public final class DarkmatterShaping extends Skill {
             var skill = Skills.DARKMATTER_SHAPING.get();
             if (!skill.isEnabled(player)) return Result.UNAVAILABLE;
             if (shape == DarkmatterShape.BLOCK
-                    && !org.academy.api.server.ability.darkmatter.DarkmatterBlocks.validProfile(blockProfile)) {
+                    && (!DarkmatterBlocks.validProfile(blockProfile) || blockProfile.behavior().realShaping()
+                    && !org.academy.api.server.ability.darkmatter.RealShaping.allowed(player, blockProfile))) {
                 return Result.INVALID_PROFILE;
             }
             var system = AbilitySystemServer.getSystem(player);

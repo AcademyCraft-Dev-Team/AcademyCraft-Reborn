@@ -30,7 +30,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 final class DarkmatterBlockRenderer implements BlockEntityRenderer<DarkmatterBlockEntity, DarkmatterBlockRenderer.State> {
-    private static final RenderType SHIMMER = RenderType.create("academy_darkmatter_shimmer",
+    static final RenderType SHIMMER = RenderType.create("academy_darkmatter_shimmer",
             RenderSetup.builder(RenderPipelines.GLINT).withTexture("Sampler0", ItemFeatureRenderer.ENCHANTED_GLINT_ITEM)
                     .setTextureTransform(new TextureTransform("academy_darkmatter_shimmer", () -> {
                         float phase = (System.nanoTime() / 1_000_000L % 32_000L) / 32_000.0f;

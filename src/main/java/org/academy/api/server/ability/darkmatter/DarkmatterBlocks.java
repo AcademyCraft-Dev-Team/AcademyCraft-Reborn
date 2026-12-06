@@ -35,6 +35,14 @@ public final class DarkmatterBlocks {
     }
 
     public static boolean validProfile(DarkmatterBlockProfile profile) {
+        if (profile.behavior().realShaping()) {
+            var behavior = profile.behavior();
+            if (behavior.template().isEmpty() || profile.gravity() || behavior.triggers() != 0
+                    || behavior.packageName().isPresent() || behavior.effect() != DarkmatterBlockBehavior.Effect.NONE
+                    || !behavior.passage().equals(DarkmatterBlockBehavior.AccessRule.NONE)
+                    || !behavior.visibility().equals(DarkmatterBlockBehavior.AccessRule.ALL)
+                    || behavior.funding() != DarkmatterBlockBehavior.Funding.CASTER) return false;
+        }
         return profile.behavior().template().map(id -> DarkmatterConfigurableBlock.resolveTemplate(id).isPresent()).orElse(true);
     }
 
@@ -103,6 +111,7 @@ public final class DarkmatterBlocks {
 
     public static boolean place(ServerPlayer owner, BlockPos pos, DarkmatterBlockProfile profile,
                                 java.util.function.BooleanSupplier settle) {
+        if (profile.behavior().realShaping()) return RealShaping.placeAt(owner, pos, net.minecraft.core.Direction.UP, profile, settle);
         if (!canPlace(owner, pos, profile)) return false;
         var level = owner.level();
         var state = Blocks.DARKMATTER_BLOCK.get().stateForProfile(profile, level, pos);

@@ -18,7 +18,7 @@ import snownee.jade.api.config.IPluginConfig;
 public final class DarkmatterJadePlugin implements IWailaPlugin {
     @Override
     public void registerClient(IWailaClientRegistration registration) {
-        registration.registerBlockComponent(Name.INSTANCE, DarkmatterConfigurableBlock.class);
+        registration.registerBlockComponent(Name.INSTANCE, net.minecraft.world.level.block.Block.class);
     }
 
     private enum Name implements IBlockComponentProvider {
@@ -31,8 +31,10 @@ public final class DarkmatterJadePlugin implements IWailaPlugin {
 
         @Override
         public void appendTooltip(ITooltip tooltip, BlockAccessor accessor, IPluginConfig config) {
-            if (!(accessor.getBlockEntity() instanceof DarkmatterBlockEntity block)) return;
-            var behavior = block.profile().behavior();
+            var origin = org.academy.internal.common.world.level.block.entity.RealShapingOrigins.get(accessor.getLevel(), accessor.getPosition());
+            var profile = origin != null ? origin.profile() : accessor.getBlockEntity() instanceof DarkmatterBlockEntity block ? block.profile() : null;
+            if (profile == null) return;
+            var behavior = profile.behavior();
             if (!behavior.jadeDisguise() || !behavior.visibility().permits(accessor.getPlayer().getUUID())) return;
             behavior.template().flatMap(DarkmatterConfigurableBlock::resolveTemplate).ifPresent(template ->
                     tooltip.replace(JadeIds.CORE_OBJECT_NAME,

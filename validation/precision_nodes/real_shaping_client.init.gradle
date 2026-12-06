@@ -1,0 +1,29 @@
+allprojects {
+    afterEvaluate {
+        def directory = rootProject.file(providers.gradleProperty('academyRealShapingDirectory').get()).canonicalFile
+        if (directory.parentFile != rootProject.file('run').canonicalFile ||
+                !directory.name.startsWith('native-real-shaping-') ||
+                !new File(directory, 'saves/test/level.dat').isFile()) {
+            throw new GradleException('Select a disposable native-real-shaping-* directory containing a copied saves/test world')
+        }
+        def runId = UUID.randomUUID().toString()
+        neoForge.runs.named('clientDev') {
+            gameDirectory.set(directory)
+            systemProperty 'academy.realShapingRun', runId
+            programArguments.addAll('--width', '960', '--height', '540', '--quickPlaySingleplayer', 'test')
+        }
+        tasks.named('runClientDev') {
+            doFirst {
+                def file = new File(directory, 'config/academy-server.json')
+                def config = file.isFile() ? new groovy.json.JsonSlurper().parse(file) : [ability: [:]]
+                config.ability.darkmatter = [realShaping: [allowVanillaSurvivalBlocks: true, modBlockAllowlist: ['academy:omni_crafting_table']]]
+                file.parentFile.mkdirs()
+                file.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(config))
+            }
+            doLast {
+                def result = new groovy.json.JsonSlurper().parse(new File(directory, 'real-shaping.json'))
+                if (result.run_id != runId || !result.passed) throw new GradleException("Real shaping regression failed in ${directory}")
+            }
+        }
+    }
+}

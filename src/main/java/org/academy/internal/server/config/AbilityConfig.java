@@ -45,6 +45,16 @@ public class AbilityConfig {
     public final Map<String, Map<String, SkillSettings>> skills = new TreeMap<>();
     @SerializedName("aeromanip")
     public final AeromanipSettings aeromanip = new AeromanipSettings();
+    public final DarkmatterSettings darkmatter = new DarkmatterSettings();
+
+    public static final class DarkmatterSettings {
+        public final RealShapingSettings realShaping = new RealShapingSettings();
+    }
+
+    public static final class RealShapingSettings {
+        public boolean allowVanillaSurvivalBlocks = true;
+        public final Set<String> modBlockAllowlist = new TreeSet<>();
+    }
     @SerializedName("electromaster")
     public final ElectromasterSettings electromaster = new ElectromasterSettings();
     @SerializedName("mentalout")
@@ -517,6 +527,7 @@ public class AbilityConfig {
             // hiding them when default would make them undiscoverable.
             root.addProperty("damageMultiplier", config.damageMultiplier);
             root.add("aeromanip", gson.toJsonTree(config.aeromanip));
+            root.add("darkmatter", gson.toJsonTree(config.darkmatter));
             root.add("electromaster", gson.toJsonTree(config.electromaster));
             root.add("mentalout", gson.toJsonTree(config.mentalout));
             root.add("proficiency", gson.toJsonTree(config.proficiency));

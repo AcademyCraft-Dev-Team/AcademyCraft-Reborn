@@ -99,12 +99,18 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
     @Override
     public ProgramActionTransaction.ProgramAction constructBlock(ProgramBlockPosition position,
             org.academy.api.common.ability.darkmatter.DarkmatterBlockProfile profile) {
+        return constructBlock(position, profile, net.minecraft.core.Direction.UP);
+    }
+
+    @Override
+    public ProgramActionTransaction.ProgramAction constructBlock(ProgramBlockPosition position,
+            org.academy.api.common.ability.darkmatter.DarkmatterBlockProfile profile, net.minecraft.core.Direction face) {
         return () -> {
             requireCasterReady(Skills.DARKMATTER_SHAPING.get());
             var target = requireLocalBlock(position);
             if (!target.closerToCenterThan(player.position(), MAX_ACTION_RANGE)
                     || !org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterShaping.Server
-                    .constructBlock(player, target, profile, costMultiplier)) {
+                    .constructBlock(player, target, profile, costMultiplier, face)) {
                 throw new IllegalArgumentException("Darkmatter construction was rejected");
             }
             return ProgramActionTransaction.Undo.NONE;

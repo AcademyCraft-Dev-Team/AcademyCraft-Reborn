@@ -28,6 +28,21 @@ public final class DarkmatterBlockItem extends BlockItem implements DarkmatterSh
     }
 
     @Override
+    public net.minecraft.world.InteractionResult useOn(net.minecraft.world.item.context.UseOnContext context) {
+        var stack = context.getItemInHand();
+        var profile = profile(stack);
+        if (!profile.behavior().realShaping()) return super.useOn(context);
+        if (context.getLevel().isClientSide()) return net.minecraft.world.InteractionResult.SUCCESS;
+        var hit = new net.minecraft.world.phys.BlockHitResult(context.getClickLocation(), context.getClickedFace(),
+                context.getClickedPos(), context.isInside());
+        if (!(context.getPlayer() instanceof net.minecraft.server.level.ServerPlayer player)
+                || !org.academy.api.server.ability.darkmatter.RealShaping.place(player, context.getHand(), hit, profile, () -> true))
+            return net.minecraft.world.InteractionResult.FAIL;
+        stack.consume(1, player);
+        return net.minecraft.world.InteractionResult.SUCCESS;
+    }
+
+    @Override
     public DarkmatterShape darkmatterShape() {
         return DarkmatterShape.BLOCK;
     }

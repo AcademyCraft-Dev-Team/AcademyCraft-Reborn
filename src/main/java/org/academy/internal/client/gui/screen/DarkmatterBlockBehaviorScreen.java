@@ -50,6 +50,7 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
     private boolean gravity;
     private boolean glint;
     private boolean jadeDisguise;
+    private boolean realShaping;
 
     DarkmatterBlockBehaviorScreen(DarkmatterShapingScreen parent, DarkmatterBlockBehavior current,
                                   boolean gravity, BiConsumer<DarkmatterBlockBehavior, Boolean> apply) {
@@ -60,6 +61,7 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
         this.gravity = gravity;
         glint = current.glint();
         jadeDisguise = current.jadeDisguise();
+        realShaping = current.realShaping();
         triggers = current.triggers();
         effect = current.effect();
         funding = current.funding();
@@ -95,7 +97,12 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
         scroll.setContent(panel);
         label(panel, "title", 12, 9, 250);
         separator(panel, 24);
-        label(panel, "gravity", 12, 34, 180);
+        label(panel, "real_shaping", 12, 34, 96);
+        toggle(panel, "real_shaping", 110, 33, realShaping, checked -> {
+            realShaping = checked;
+            updateBehaviorControls(panel);
+        }).setTooltipText(Component.translatable(KEY + "real_shaping_hint").getString());
+        label(panel, "gravity", 147, 34, 94);
         var gravityToggle = toggle(panel, "gravity", 243, 33, gravity, checked -> gravity = checked);
         gravityToggle.setTooltipText(Component.translatable(KEY + "gravity_hint").getString());
         label(panel, "template", 12, 54, 104);
@@ -165,6 +172,15 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
         button.setLayoutParams(at(192, formHeight + 11, 80, 18));
         button.setOnClickListener(_ -> save());
         frame.addChild("done", button);
+        updateBehaviorControls(panel);
+    }
+
+    private void updateBehaviorControls(FrameLayoutWidget panel) {
+        panel.getChildren().forEach((key, widget) -> {
+            if ((key.endsWith("_input") || key.endsWith("_button") || key.endsWith("_toggle"))
+                    && !key.equals("real_shaping_toggle") && !key.equals("template_input")
+                    && !key.equals("glint_toggle") && !key.equals("jade_disguise_toggle")) widget.setEnabled(!realShaping);
+        });
     }
 
     @Override
@@ -182,6 +198,17 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
                 return;
             }
             var name = packageName.getText().strip();
+            if (realShaping) {
+                if (templateId == null) {
+                    status.setText(Component.translatable(KEY + "invalid_template").getString());
+                    return;
+                }
+                apply.accept(new DarkmatterBlockBehavior(Optional.of(templateId), 1, Optional.empty(), 0, 20,
+                        DarkmatterBlockBehavior.Effect.NONE, DarkmatterBlockBehavior.AccessRule.NONE,
+                        DarkmatterBlockBehavior.AccessRule.ALL, DarkmatterBlockBehavior.Funding.CASTER, glint, jadeDisguise, true), false);
+                onClose();
+                return;
+            }
             apply.accept(new DarkmatterBlockBehavior(Optional.ofNullable(templateId),
                     Integer.parseInt(range.getText().strip()), name.isEmpty() ? Optional.empty() : Optional.of(name),
                     triggers, Integer.parseInt(delay.getText().strip()), effect,

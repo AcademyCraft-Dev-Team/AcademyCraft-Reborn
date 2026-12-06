@@ -23,6 +23,11 @@ public interface DarkmatterProgramRuntime extends ProgramTargetResolver {
         throw new UnsupportedOperationException("Darkmatter liquid construction is unavailable");
     }
 
+    default ProgramActionTransaction.ProgramAction constructBlock(ProgramBlockPosition position,
+            org.academy.api.common.ability.darkmatter.DarkmatterBlockProfile profile, net.minecraft.core.Direction face) {
+        throw new UnsupportedOperationException("Directional darkmatter construction is unavailable");
+    }
+
     Object caster();
 
     Optional<Object> lookTarget();

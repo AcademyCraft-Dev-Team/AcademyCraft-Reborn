@@ -157,7 +157,8 @@ public final class ProgramFactorAbilityNodes {
                             optionalInput("passage", FACTOR_COLLECTION), optionalInput("passage_deny_list", BOOLEAN),
                             optionalInput("visibility", FACTOR_COLLECTION), optionalInput("visibility_deny_list", BOOLEAN),
                             optionalInput("funding", TEXT), optionalInput("glint", BOOLEAN),
-                            optionalInput("jade_disguise", BOOLEAN)),
+                            optionalInput("jade_disguise", BOOLEAN), optionalInput("real_shaping", BOOLEAN),
+                            optionalInput("placement_face", TEXT)),
                     (context, config, inputs) -> {
                         var position = (ProgramBlockPosition) BridgeKind.BLOCK.unpack(context, factor(inputs, "position"));
                         var runtime = frame(context).environment(org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramRuntime.class)
@@ -178,7 +179,8 @@ public final class ProgramFactorAbilityNodes {
                                 text(inputs, "funding").map(DarkmatterBlockBehavior.Funding::parse)
                                         .orElse(DarkmatterBlockBehavior.Funding.CASTER),
                                 inputs.first("glint").map(value -> Boolean.TRUE.equals(value.value())).orElse(template.isPresent()),
-                                inputs.first("jade_disguise").map(value -> Boolean.TRUE.equals(value.value())).orElse(true));
+                                inputs.first("jade_disguise").map(value -> Boolean.TRUE.equals(value.value())).orElse(true),
+                                inputs.first("real_shaping").map(value -> Boolean.TRUE.equals(value.value())).orElse(false));
                         var profile = new DarkmatterBlockProfile(number(inputs, "hardness", config.hardness()),
                                 number(inputs, "explosion_resistance", config.explosionResistance()),
                                 inputs.first("gravity").map(value -> Boolean.TRUE.equals(value.value())).orElse(false), behavior);
@@ -186,7 +188,12 @@ public final class ProgramFactorAbilityNodes {
                             throw new ProgramActionFailure(ProgramVmDiagnostic.DARKMATTER_TEMPLATE_INVALID,
                                     behavior.template().map(Identifier::toString).orElse(""));
                         }
-                        return stage(context, runtime.constructBlock(position, profile));
+                        var face = text(inputs, "placement_face");
+                        if (face.isEmpty()) return stage(context, runtime.constructBlock(position, profile));
+                        var direction = net.minecraft.core.Direction.byName(face.get());
+                        if (direction == null || !behavior.realShaping()) throw new ProgramActionFailure(
+                                ProgramVmDiagnostic.CONFIGURATION_INPUT_RANGE, "placement_face");
+                        return stage(context, runtime.constructBlock(position, profile, direction));
                     }),
             action("darkmatter_tune", "darkmatter", "darkmatter_shaping", UNIT, false,
                     ignored -> List.of(optionalInput("target", FACTOR), requiredInput("frequency", FLOAT),

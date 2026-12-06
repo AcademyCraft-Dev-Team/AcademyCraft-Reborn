@@ -78,6 +78,8 @@
     "common.MixinCreaking",
     "common.MixinCreeper",
     "common.MixinDarkmatterBlockState",
+    "common.MixinRealShapingChunk",
+    "common.MixinRealShapingFallingBlock",
     "common.MixinC2SPacketNativeStructureOrder",
     "common.MixinCubeMobMoveControl",
     "common.MixinDragonHoverPhase",

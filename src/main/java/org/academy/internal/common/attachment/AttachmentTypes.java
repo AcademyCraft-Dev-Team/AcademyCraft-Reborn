@@ -25,6 +25,10 @@ import static org.academy.AcademyCraft.MOD_ID;
 
 public final class AttachmentTypes {
     public static final DeferredRegister<AttachmentType<?>> REGISTER = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, MOD_ID);
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Map<Long, org.academy.internal.common.world.level.block.entity.RealShapingOrigins.Origin>>> REAL_SHAPES =
+            REGISTER.register("real_shapes", () -> AttachmentType.<Map<Long, org.academy.internal.common.world.level.block.entity.RealShapingOrigins.Origin>>builder(Map::of)
+                    .serialize(org.academy.internal.common.world.level.block.entity.RealShapingOrigins.CODEC.fieldOf("origins"))
+                    .sync(ByteBufCodecs.fromCodec(org.academy.internal.common.world.level.block.entity.RealShapingOrigins.CODEC)).build());
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Optional<ImaginaryDistrictFragmentChunk>>> IMAGINARY_DISTRICT_FRAGMENT =
             REGISTER.register("imaginary_district_fragment", () -> AttachmentType.<Optional<ImaginaryDistrictFragmentChunk>>builder(Optional::empty)
                     .serialize(ImaginaryDistrictFragmentChunk.CODEC.optionalFieldOf("fragment")).build());

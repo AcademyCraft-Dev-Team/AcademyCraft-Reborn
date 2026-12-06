@@ -15,7 +15,8 @@ import java.util.UUID;
 /** Settings that travel with a shaped block item and are identical for program placement. */
 public record DarkmatterBlockBehavior(Optional<Identifier> template, int range, Optional<String> packageName,
                                       int triggers, int delayTicks, Effect effect, AccessRule passage,
-                                      AccessRule visibility, Funding funding, boolean glint, boolean jadeDisguise) {
+                                      AccessRule visibility, Funding funding, boolean glint, boolean jadeDisguise,
+                                      boolean realShaping) {
     public static final int MAX_RANGE = 16;
     public static final int MAX_DELAY = 1_200;
     public static final DarkmatterBlockBehavior NONE =
@@ -36,10 +37,17 @@ public record DarkmatterBlockBehavior(Optional<Identifier> template, int range, 
             Codec.STRING.comapFlatMap(Funding::decode, Funding::id).optionalFieldOf("funding", Funding.CASTER)
                     .forGetter(DarkmatterBlockBehavior::funding),
             Codec.BOOL.optionalFieldOf("glint").forGetter(value -> Optional.of(value.glint())),
-            Codec.BOOL.optionalFieldOf("jade_disguise", true).forGetter(DarkmatterBlockBehavior::jadeDisguise)
-    ).apply(instance, (template, range, name, triggers, delay, effect, passage, visibility, funding, glint, jade) ->
+            Codec.BOOL.optionalFieldOf("jade_disguise", true).forGetter(DarkmatterBlockBehavior::jadeDisguise),
+            Codec.BOOL.optionalFieldOf("real_shaping", false).forGetter(DarkmatterBlockBehavior::realShaping)
+    ).apply(instance, (template, range, name, triggers, delay, effect, passage, visibility, funding, glint, jade, real) ->
             new DarkmatterBlockBehavior(template, range, name, triggers, delay, effect, passage, visibility, funding,
-                    glint.orElse(template.isPresent()), jade)));
+                    glint.orElse(template.isPresent()), jade, real)));
+
+    public DarkmatterBlockBehavior(Optional<Identifier> template, int range, Optional<String> packageName,
+                                   int triggers, int delayTicks, Effect effect, AccessRule passage, AccessRule visibility,
+                                   Funding funding, boolean glint, boolean jadeDisguise) {
+        this(template, range, packageName, triggers, delayTicks, effect, passage, visibility, funding, glint, jadeDisguise, false);
+    }
 
     public DarkmatterBlockBehavior(Optional<Identifier> template, int range, Optional<String> packageName,
                                    int triggers, int delayTicks, Effect effect, AccessRule passage,
