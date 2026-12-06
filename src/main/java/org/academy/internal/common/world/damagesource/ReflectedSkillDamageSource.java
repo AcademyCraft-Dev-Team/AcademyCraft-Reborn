@@ -3,6 +3,7 @@ package org.academy.internal.common.world.damagesource;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.ability.AbilitySystemServer;
@@ -20,7 +21,7 @@ public final class ReflectedSkillDamageSource extends SkillDamageSource
 
     private ReflectedSkillDamageSource(
             DamageSource original,
-            ServerPlayer reflector,
+            LivingEntity reflector,
             Skill skill,
             int reflectionDepth,
             @Nullable UUID originalAttackerId
@@ -33,7 +34,7 @@ public final class ReflectedSkillDamageSource extends SkillDamageSource
 
     public static ReflectedSkillDamageSource from(
             DamageSource original,
-            ServerPlayer reflector,
+            LivingEntity reflector,
             Skill skill,
             @Nullable Entity originalAttacker
     ) {
@@ -42,7 +43,7 @@ public final class ReflectedSkillDamageSource extends SkillDamageSource
 
     public static ReflectedSkillDamageSource from(
             DamageSource original,
-            ServerPlayer reflector,
+            LivingEntity reflector,
             Skill skill,
             @Nullable Entity originalAttacker,
             int reflectionDepth
@@ -86,12 +87,12 @@ public final class ReflectedSkillDamageSource extends SkillDamageSource
         return VectorRedirectKind.REFLECTION;
     }
 
-    public ServerPlayer reflector() {
-        return (ServerPlayer) getEntity();
+    public LivingEntity reflector() {
+        return (LivingEntity) getEntity();
     }
 
     public boolean shouldTriggerSkillCallbacks() {
-        var reflector = reflector();
+        if (!(reflector() instanceof ServerPlayer reflector)) return false;
         return AbilitySystemServer.getSystem(reflector)
                 .getPlayerData(reflector.getUUID())
                 .isSkillLearned(getSkill().getKeyString());

@@ -37,12 +37,17 @@ import java.util.Optional;
 public final class EntityDeathRuntime {
     private static final ThreadLocal<Attempt> ACTIVE = new ThreadLocal<>();
     private static final WeakIdentitySet<LivingEntity> COMPLETED = new WeakIdentitySet<>();
+    private static final WeakIdentitySet<LivingEntity> VANILLA_DEATH_OBSERVED = new WeakIdentitySet<>();
 
     private EntityDeathRuntime() {}
 
     /** An accepted lethal receipt stays authoritative through callbacks and the dying animation. */
     public static boolean isLethal(LivingEntity target) {
         return attempt(target) != null || COMPLETED.contains(target);
+    }
+
+    static boolean hasCompletedDeath(LivingEntity target) {
+        return COMPLETED.contains(target) || VANILLA_DEATH_OBSERVED.contains(target);
     }
 
     public static boolean complete(ServerLevel level, LivingEntity target, DamageSource source) {
@@ -124,6 +129,7 @@ public final class EntityDeathRuntime {
                 .after(EntityDeathRuntime.class, "onVanillaDeathCompleted").isAcademy()) return;
         var attempt = attempt(target);
         if (attempt != null && !attempt.accepted && !attempt.simulating) return;
+        if (((LivingEntityDamageInvoker) target).academy$isDead()) VANILLA_DEATH_OBSERVED.add(target);
         boolean projected = HealthDamageObservations.hasLethalDamageReceipt(target);
         if (attempt != null || projected) COMPLETED.add(target);
         HealthDamageObservations.recordDeathCompleted(target);

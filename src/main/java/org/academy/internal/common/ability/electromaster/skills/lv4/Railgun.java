@@ -535,7 +535,7 @@ public final class Railgun extends Skill {
                 );
                 if (resolved.isReflected() && DestroyBlocksSetting.canDestroyBlocks(player, skill)) {
                     resolved = resolved.limitReturnLength(destroyBlocksAlongSegment(
-                            resolved.returnSegment().orElseThrow(), resolved.reflectionCandidate().orElseThrow().reflector(), destructionRadius));
+                            resolved.returnSegment().orElseThrow(), resolved.reflectionCandidate().orElseThrow().terrainActor(player), destructionRadius));
                 }
                 railgunRay.setBeamPath((float) resolved.original().length(), profile.beamWidthMultiplier(),
                         resolved.isReflected(), (float) resolved.outbound().length(), (float) resolved.returnVisualLength(),

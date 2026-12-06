@@ -96,7 +96,7 @@ public final class VectorHealthLedger {
     public static float protectedHealth(LivingEntity entity) {
         var entry = find(entity);
         float health = entry != null && entry.reflection ? ProtectedHealthCache.health(entry.packed) : Float.NaN;
-        if (Float.isNaN(health) && entity instanceof Player && entity.level().isClientSide()) {
+        if (Float.isNaN(health) && entity.level().isClientSide()) {
             var synchronizedHealth = entity.getExistingDataOrNull(AttachmentTypes.VECTOR_PROTECTED_HEALTH);
             if (synchronizedHealth != null && synchronizedHealth >= 0) health = synchronizedHealth;
         }
@@ -226,11 +226,12 @@ public final class VectorHealthLedger {
     }
 
     private static void syncHealth(LivingEntity entity, float health) {
-        if (!(entity instanceof ServerPlayer player) || player.connection == null || player.hasDisconnected()) return;
+        if (entity.level().isClientSide() || entity instanceof ServerPlayer player
+                && (player.connection == null || player.hasDisconnected())) return;
         var type = AttachmentTypes.VECTOR_PROTECTED_HEALTH.get();
-        var current = player.getExistingDataOrNull(type);
+        var current = entity.getExistingDataOrNull(type);
         if (current != null ? Float.compare(current, health) == 0 : health < 0) return;
-        player.setData(type, health);
+        entity.setData(type, health);
     }
 
     private static Entry ensure(LivingEntity entity, float observedHealth) {

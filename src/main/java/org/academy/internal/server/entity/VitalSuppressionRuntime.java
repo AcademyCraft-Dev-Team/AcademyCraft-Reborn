@@ -58,7 +58,7 @@ public final class VitalSuppressionRuntime {
         if (!Float.isFinite(committedHealth) || committedHealth < 0) {
             throw new IllegalArgumentException("Invalid committed health");
         }
-        if (subject instanceof ServerPlayer player && VectorReflection.Server.usesFullInstanceProtection(player)) {
+        if (org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.protectedInstance(subject)) {
             return INACTIVE;
         }
         float current = TrueHealthOffsetRuntime.effectiveHealth(subject);

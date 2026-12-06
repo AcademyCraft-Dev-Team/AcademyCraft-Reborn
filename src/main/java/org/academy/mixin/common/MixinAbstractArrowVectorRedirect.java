@@ -56,7 +56,7 @@ public abstract class MixinAbstractArrowVectorRedirect {
             return;
         }
         if (!arrow.level().isClientSide()
-                && hitResult.getEntity() instanceof ServerPlayer player
+                && hitResult.getEntity() instanceof LivingEntity player
                 && VectorProjectileInterceptionService.intercept(player, arrow)) {
             ci.cancel();
         }

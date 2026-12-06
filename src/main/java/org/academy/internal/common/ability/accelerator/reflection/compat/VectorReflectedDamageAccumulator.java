@@ -37,7 +37,7 @@ public final class VectorReflectedDamageAccumulator {
     }
 
     public static synchronized boolean submit(
-            ServerPlayer redirector,
+            LivingEntity redirector,
             LivingEntity target,
             DamageSource originalSource,
             @Nullable Entity originalAttacker,
@@ -96,7 +96,7 @@ public final class VectorReflectedDamageAccumulator {
         }
     }
 
-    public static synchronized void clear(ServerPlayer player) {
+    public static synchronized void clear(LivingEntity player) {
         if (player == null) return;
         var uuid = player.getUUID();
         PENDING.keySet().removeIf(key -> key.redirectorId.equals(uuid) || key.targetId.equals(uuid));
@@ -113,7 +113,7 @@ public final class VectorReflectedDamageAccumulator {
 
     private static void defer(
             Key key,
-            ServerPlayer redirector,
+            LivingEntity redirector,
             LivingEntity target,
             DamageSource originalSource,
             @Nullable Entity originalAttacker,
@@ -155,7 +155,7 @@ public final class VectorReflectedDamageAccumulator {
     }
 
     private static boolean applyNow(
-            ServerPlayer redirector,
+            LivingEntity redirector,
             LivingEntity target,
             DamageSource originalSource,
             @Nullable Entity originalAttacker,
@@ -176,7 +176,7 @@ public final class VectorReflectedDamageAccumulator {
         );
     }
 
-    private static boolean canDamage(ServerPlayer redirector, LivingEntity target, float amount) {
+    private static boolean canDamage(LivingEntity redirector, LivingEntity target, float amount) {
         return redirector != null
                 && target != null
                 && target != redirector
@@ -185,14 +185,14 @@ public final class VectorReflectedDamageAccumulator {
                 && amount > 0.0f
                 && Float.isFinite(amount)
                 && !TeamRelations.areAllied(redirector, target)
-                && !CtaFriendlyFireWhitelist.shouldProtect(redirector, target);
+                && (!(redirector instanceof ServerPlayer player) || !CtaFriendlyFireWhitelist.shouldProtect(player, target));
     }
 
     private record Key(UUID redirectorId, UUID targetId, String damageTypeId, VectorRedirectKind kind) {
     }
 
     private static final class Pending {
-        private final WeakReference<ServerPlayer> redirector;
+        private final WeakReference<LivingEntity> redirector;
         private final WeakReference<LivingEntity> target;
         private final DamageSource originalSource;
         @Nullable
@@ -202,7 +202,7 @@ public final class VectorReflectedDamageAccumulator {
         private float accumulated;
 
         private Pending(
-                ServerPlayer redirector,
+                LivingEntity redirector,
                 LivingEntity target,
                 DamageSource originalSource,
                 @Nullable Entity originalAttacker,

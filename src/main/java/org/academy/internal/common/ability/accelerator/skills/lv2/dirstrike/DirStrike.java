@@ -219,11 +219,20 @@ public class DirStrike extends Skill {
         private static void executeStrike(ServerPlayer player, boolean airborne) {
             var skill = Skills.DIR_STRIKE.get();
             skill.executeActive(player, (ctx, actualCost) -> {
-                var level = player.level();
+                strike(player, player.level(), airborne, skill.getEffectiveProficiencyMilestone(player),
+                        skill.scaledRange(player, 1), getDamage(ctx.system().getPlayerAbilityPowerMultiplier(player.getUUID()),
+                        ctx.system().getPlayerDamageMultiplier(player.getUUID())), target -> !TeamRelations.areAllied(player, target)
+                                && !PvpSetting.shouldPrevent(player, target));
+            });
+        }
+
+        public static void strike(LivingEntity player, net.minecraft.server.level.ServerLevel level, boolean airborne,
+                                  int milestone, float rangeScale, float damage, java.util.function.Predicate<LivingEntity> permitted) {
+                var skill = Skills.DIR_STRIKE.get();
                 var playerPos = player.blockPosition();
-                var baseRadius = skill.hasProficiencyMilestone(player, 2) ? 14 : ATTACK_RADIUS;
+                var baseRadius = milestone >= 2 ? 14 : ATTACK_RADIUS;
                 var radius = airborne ? baseRadius + AIRBORNE_RADIUS_BONUS : baseRadius;
-                var targetRadius = skill.scaledRange(player, radius);
+                var targetRadius = rangeScale * radius;
                 var look = horizontalLook(player);
                 level.playSound(null, playerPos, SoundEvents.DIR_STRIKE.get(),
                         SoundSource.PLAYERS, 1.0f, 1.0f);
@@ -237,10 +246,6 @@ public class DirStrike extends Skill {
                         center.x - targetRadius, minY, center.z - targetRadius,
                         center.x + targetRadius, maxY, center.z + targetRadius
                 );
-                var damage = getDamage(
-                        ctx.system().getPlayerAbilityPowerMultiplier(player.getUUID()),
-                        ctx.system().getPlayerDamageMultiplier(player.getUUID())
-                );
                 var source = SkillDamageSource.of(
                         player,
                         skill,
@@ -250,8 +255,7 @@ public class DirStrike extends Skill {
                         target -> target != player
                                 && target.isAlive()
                                 && !target.isSpectator()
-                                && !TeamRelations.areAllied(player, target)
-                                && !PvpSetting.shouldPrevent(player, target)
+                                && permitted.test(target)
                                 && target.getY() >= minY
                                 && target.getY() <= maxY
                                 && isInsideStrikeArea(
@@ -264,19 +268,18 @@ public class DirStrike extends Skill {
                 for (var target : targets) {
                     SkillDamageUtil.applyVerifiedTrueHealth(target, source, damage);
                     var velocity = target.getDeltaMovement();
-                    var centerTarget = skill.hasProficiencyMilestone(player, 3)
+                    var centerTarget = milestone >= 3
                             && target.distanceToSqr(center) <= 16.0;
                     target.setDeltaMovement(velocity.x, centerTarget ? -0.35 : 0.5, velocity.z);
                     target.hurtMarked = true;
                     if (centerTarget) {
                         TimedSkillEffectRuntime.schedule(player, 6, () -> {
-                            if (!target.isAlive() || target.level() != level) return;
+                            if (!target.isAlive() || target.level() != level || !permitted.test(target)) return;
                             SkillDamageUtil.applyVerifiedTrueHealth(
                                     target, source, damage * 0.4f);
                         });
                     }
                 }
-            });
         }
 
         private static boolean isInsideStrikeArea(double xOffset, double zOffset, double radius,
@@ -288,7 +291,7 @@ public class DirStrike extends Skill {
             return (xOffset * look.x + zOffset * look.z) * inverseDistance >= GROUND_SECTOR_COS;
         }
 
-        private static Vec3 horizontalLook(ServerPlayer player) {
+        private static Vec3 horizontalLook(LivingEntity player) {
             var look = player.getLookAngle();
             var horizontal = new Vec3(look.x, 0.0, look.z);
             return horizontal.lengthSqr() <= 1.0e-8

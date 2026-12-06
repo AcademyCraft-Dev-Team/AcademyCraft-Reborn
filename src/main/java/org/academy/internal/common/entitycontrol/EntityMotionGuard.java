@@ -112,7 +112,7 @@ public final class EntityMotionGuard {
                 false
         );
         if (!shouldProtect) return true;
-        settleForcedMovementProtection((ServerPlayer) target);
+        settleForcedMovementProtection(target);
         return false;
     }
 
@@ -151,7 +151,7 @@ public final class EntityMotionGuard {
                 source == target
         );
         if (!shouldProtect) return true;
-        settleForcedMovementProtection((ServerPlayer) target);
+        settleForcedMovementProtection(target);
         return false;
     }
 
@@ -350,7 +350,7 @@ public final class EntityMotionGuard {
                 && !isCooperativeMotion(source, entity) && PvpSetting.shouldPrevent(player, living)) return true;
         var protectedPlayer = hasForcedMovementProtection(entity);
         if (!protectedPlayer) return false;
-        var fallbackSelfSource = source == null && isPlayerSelfSourced((ServerPlayer) entity);
+        var fallbackSelfSource = source == null && isPlayerSelfSourced((LivingEntity) entity);
         var shouldProtect = EntityMotionPolicy.shouldBlock(
                 false,
                 false,
@@ -360,11 +360,12 @@ public final class EntityMotionGuard {
                 fallbackSelfSource
         );
         if (!shouldProtect) return false;
-        settleForcedMovementProtection((ServerPlayer) entity);
+        settleForcedMovementProtection(entity);
         return true;
     }
 
     private static boolean hasForcedMovementProtection(Entity entity) {
+        if (entity instanceof LivingEntity living && org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.active(living)) return true;
         return entity instanceof ServerPlayer player
                 && VectorDefenseProtection.usesFilterBackedProtection(player)
                 && ReflectionFilter.isForcedMovementProtectionEnabled(player);
@@ -380,7 +381,11 @@ public final class EntityMotionGuard {
         return false;
     }
 
-    private static void settleForcedMovementProtection(ServerPlayer player) {
+    private static void settleForcedMovementProtection(Entity entity) {
+        if (!(entity instanceof ServerPlayer player)) {
+            if (entity instanceof LivingEntity living) org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.settleMovement(living);
+            return;
+        }
         // The external action was classified while protection was active, so this attempt must
         // remain blocked even if its CP settlement is rejected. Disable failed protection to
         // prevent later attempts from being stopped for free.
@@ -394,6 +399,7 @@ public final class EntityMotionGuard {
     }
 
     private static boolean ignoresImprisonment(LivingEntity entity) {
+        if (org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.active(entity)) return true;
         return entity instanceof ServerPlayer player
                 && (VectorReflection.Server.isActive(player)
                 || VectorDeviation.Server.isActive(player));
@@ -404,7 +410,7 @@ public final class EntityMotionGuard {
         return sources == null ? null : sources.peek();
     }
 
-    private static boolean isPlayerSelfSourced(ServerPlayer player) {
+    private static boolean isPlayerSelfSourced(LivingEntity player) {
         return STACK_WALKER.walk(frames -> frames
                 .filter(frame -> !isGuardInfrastructure(frame))
                 .map(frame -> classifyPlayerFrame(player.getClass(), frame))

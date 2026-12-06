@@ -6,7 +6,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Objects;
 
 public record LinearReflectionCandidate(
-        ServerPlayer reflector,
+        net.minecraft.world.entity.LivingEntity reflector,
         Vec3 mirrorPoint,
         double progress,
         double expandedEntryProgress,
@@ -19,6 +19,11 @@ public record LinearReflectionCandidate(
         Objects.requireNonNull(mirrorPoint, "mirrorPoint");
         Objects.requireNonNull(incomingDirection, "incomingDirection");
         Objects.requireNonNull(mode, "mode");
+    }
+
+    /** Terrain changes retain a real player's permissions when a mob returns the beam. */
+    public ServerPlayer terrainActor(ServerPlayer shooter) {
+        return reflector instanceof ServerPlayer player ? player : shooter;
     }
 
     public enum Mode {

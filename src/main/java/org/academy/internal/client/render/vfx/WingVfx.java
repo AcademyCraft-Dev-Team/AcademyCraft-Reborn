@@ -12,6 +12,7 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.util.Mth;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.client.render.vfx.BoundedAnimationTimeline;
 import org.academy.api.client.render.vfx.Vfx;
 import org.academy.api.client.render.vfx.VfxFrameContext;
@@ -252,7 +253,7 @@ public final class WingVfx implements Vfx {
         BLACK_ATTACKS.entrySet().removeIf(entry -> {
             var playback = entry.getValue();
             playback.timeline.advance(now);
-            if (!(minecraft.level.getEntity(entry.getKey()) instanceof Player player))
+            if (!(minecraft.level.getEntity(entry.getKey()) instanceof LivingEntity player))
                 return playback.entitySeen || now - playback.receivedAt > 0.5;
             playback.entitySeen = true;
             if (!player.isAlive()) return true;
@@ -302,7 +303,7 @@ public final class WingVfx implements Vfx {
 
         for (var root : roots.entrySet()) {
             var entity = level.getEntity(root.getKey());
-            if (!(entity instanceof Player player)) continue;
+            if (!(entity instanceof LivingEntity player)) continue;
             var transition = transitionProjection(player.getId(), currentTick);
             for (var kind : WingKind.values()) {
                 if (kind == WingKind.BLACK || kind == WingKind.WHITE) continue;
@@ -320,7 +321,7 @@ public final class WingVfx implements Vfx {
             var builder = Std140Builder.intoBuffer(buffer);
             for (var root : roots.entrySet()) {
                 var entity = level.getEntity(root.getKey());
-                if (!(entity instanceof Player player)) continue;
+                if (!(entity instanceof LivingEntity player)) continue;
                 var active = isActive(player, kind);
                 var transition = transitionProjection(player.getId(), currentTick);
                 if (!active && !isTransitionWing(kind, transition)) continue;
@@ -344,7 +345,7 @@ public final class WingVfx implements Vfx {
             var builder = Std140Builder.intoBuffer(buffer);
             for (var root : roots.entrySet()) {
                 var entity = level.getEntity(root.getKey());
-                if (!(entity instanceof Player player)) continue;
+                if (!(entity instanceof LivingEntity player)) continue;
                 var transition = transitionProjection(player.getId(), currentTick);
                 if (transition == null || !transition.ascension().visible()) continue;
                 buildTransitionWings(
@@ -367,10 +368,12 @@ public final class WingVfx implements Vfx {
         return true;
     }
 
-    private static boolean isActive(Player player, WingKind kind) {
+    private static boolean isActive(LivingEntity player, WingKind kind) {
         return switch (kind) {
             case STORM -> player.getData(AttachmentTypes.ACTIVATED_STORM_WING);
-            case BLACK -> player.getData(AttachmentTypes.ACTIVATED_BLACK_WING);
+            case BLACK -> player.getData(AttachmentTypes.ACTIVATED_BLACK_WING)
+                    || !(player instanceof Player) && BLACK_ATTACKS.containsKey(player.getId())
+                    && BLACK_ATTACKS.get(player.getId()).timeline.hasEvents();
             case WHITE -> player.getData(AttachmentTypes.ACTIVATED_WHITE_WING);
             case PLATINUM -> player.getData(AttachmentTypes.ACTIVATED_PLATINUM_WING);
         };
@@ -397,7 +400,10 @@ public final class WingVfx implements Vfx {
         var camera = ctx.camera().pos();
         var frustum = new FrustumIntersection(new Matrix4f(ctx.camera().projectionMatrix())
                 .mul(ctx.camera().viewRotationMatrix()));
-        var players = new ArrayList<Player>(level.players());
+        var players = new ArrayList<LivingEntity>(level.players());
+        for (int id : capturedRoots.keySet()) {
+            if (level.getEntity(id) instanceof LivingEntity actor && !(actor instanceof Player)) players.add(actor);
+        }
         // Reserve the local hero before admitting nearby/attacking observers to the shared budget.
         players.sort(Comparator.comparingDouble(player -> player == minecraft.player ? -1e12
                 : player.distanceToSqr(camera.x, camera.y, camera.z)

@@ -6,12 +6,14 @@ import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.world.entity.HumanoidArm;
 import org.academy.api.client.render.vfxgraph.shape.HumanoidSurfacePose;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 
 import java.util.HashMap;
 import java.util.Map;
 
 public final class WingAvatarRegistry {
     private static final Map<Integer, Matrix4f> ROOTS = new HashMap<>();
+    private static final Map<Integer, Matrix4f> ACTOR_TORSOS = new HashMap<>();
     private static final Map<Integer, Matrix4f[]> HANDS = new HashMap<>();
 
     private WingAvatarRegistry() {
@@ -19,6 +21,7 @@ public final class WingAvatarRegistry {
 
     public static void beginFrame() {
         ROOTS.clear();
+        ACTOR_TORSOS.clear();
         HANDS.clear();
         org.academy.api.client.render.vfxgraph.shape.HumanoidSurfacePose.beginFrame();
     }
@@ -31,9 +34,13 @@ public final class WingAvatarRegistry {
         return Map.copyOf(ROOTS);
     }
 
+    public static void captureTorso(int entityId, Matrix4fc torso) {
+        ACTOR_TORSOS.put(entityId, new Matrix4f(torso));
+    }
+
     /** Attach wings to the animated torso, including the Gecko feet-pivot root. */
     public static Map<Integer, Matrix4f> bodyEntries() {
-        var result = new HashMap<Integer, Matrix4f>();
+        var result = new HashMap<>(ACTOR_TORSOS);
         ROOTS.forEach((entityId, rendererRoot) -> {
             var body = HumanoidSurfacePose.get(entityId);
             var transform = new Matrix4f(rendererRoot);

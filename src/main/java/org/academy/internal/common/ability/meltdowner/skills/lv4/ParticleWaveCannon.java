@@ -277,7 +277,7 @@ public final class ParticleWaveCannon extends Skill {
                         true,
                         true,
                         false,
-                        attack.reflectionCandidate().orElseThrow().reflector()
+                        attack.reflectionCandidate().orElseThrow().terrainActor(player)
                 ));
             }
             updateVisual(attack);

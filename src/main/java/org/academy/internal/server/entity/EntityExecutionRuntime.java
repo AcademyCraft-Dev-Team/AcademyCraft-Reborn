@@ -54,6 +54,11 @@ public final class EntityExecutionRuntime {
 
     public static @Nullable EntityExecutionHandle authorize(LivingEntity actor, LivingEntity target,
             DamageSource source, Identifier reason, int delayTicks, BooleanSupplier authorizationStillValid) {
+        return prepare(actor, target, source, reason, delayTicks, authorizationStillValid, false);
+    }
+
+    public static @Nullable EntityExecutionHandle prepare(LivingEntity actor, LivingEntity target,
+            DamageSource source, Identifier reason, int delayTicks, BooleanSupplier authorizationStillValid, boolean stalledDeath) {
         Objects.requireNonNull(actor, "actor");
         Objects.requireNonNull(target, "target");
         Objects.requireNonNull(source, "source");
@@ -67,7 +72,8 @@ public final class EntityExecutionRuntime {
         var context = new EntityExecutionContext(UUID.randomUUID(), actor, target, source, reason,
                 GENERATIONS.incrementAndGet());
         var session = new Session(context, level, level.getServer().getTickCount() + delayTicks,
-                authorizationStillValid);
+                authorizationStillValid, stalledDeath);
+        if (stalledDeath) session.skipDeathProcedure = EntityDeathRuntime.hasCompletedDeath(target);
         if (!session.authorized()) return null;
         PREPARING.put(target, session);
         SESSIONS.put(context.executionId(), session);
@@ -247,6 +253,7 @@ public final class EntityExecutionRuntime {
         private final long commitTick;
         private final BooleanSupplier authorizationStillValid;
         private final boolean lethalCompletion;
+        private boolean skipDeathProcedure;
         private final List<EntityExecutionProvider> providers = new ArrayList<>();
         private final Map<String, String> controllers = new HashMap<>();
         private final Set<String> reports = new LinkedHashSet<>();
@@ -325,7 +332,8 @@ public final class EntityExecutionRuntime {
             var previous = DEATH_SCOPE.get();
             DEATH_SCOPE.set(this);
             try {
-                if (lethalCompletion && (deathProcedureEntered || ((LivingEntityDamageInvoker) target).academy$isDead())) {
+                if (skipDeathProcedure || lethalCompletion
+                        && (deathProcedureEntered || ((LivingEntityDamageInvoker) target).academy$isDead())) {
                     // The original damage already completed vanilla death. Only finish cleanup.
                     deathProcedureEntered = true;
                     deathEventObserved = true;
@@ -340,7 +348,7 @@ public final class EntityExecutionRuntime {
                 }
                 ((LivingEntityDamageInvoker) target).academy$setDead(true);
                 target.setPose(Pose.DYING);
-                deathSettled = deathSettled || lethalCompletion && deathProcedureEntered;
+                deathSettled = deathSettled || (skipDeathProcedure || lethalCompletion) && deathProcedureEntered;
             } catch (RuntimeException exception) {
                 reports.add("Death settlement failed: " + exception.getClass().getSimpleName());
             } finally {

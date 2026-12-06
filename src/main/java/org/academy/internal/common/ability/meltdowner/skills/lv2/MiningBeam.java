@@ -303,7 +303,7 @@ public final class MiningBeam extends Skill {
                 var returnSegment = attack.returnSegment().orElseThrow();
                 var returnLength = executeMiningSegment(
                         initialLevel, returnSegment, breakRadius, !(breakTick && destroyBlocks),
-                        attack.reflectionCandidate().orElseThrow().reflector(), player);
+                        attack.reflectionCandidate().orElseThrow().terrainActor(player), player);
                 attack = attack.limitReturnLength(returnLength);
             }
             updateVisual(attack);

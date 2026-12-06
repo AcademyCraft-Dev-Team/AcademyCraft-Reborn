@@ -1,6 +1,7 @@
 package org.academy.internal.common.ability.effect;
 
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
@@ -28,6 +29,12 @@ public final class TimedSkillEffectRuntime {
 
     public static synchronized boolean put(
             ServerPlayer source,
+            UUID target, Skill skill, String effect, int durationTicks, float value) {
+        return put((LivingEntity) source, target, skill, effect, durationTicks, value);
+    }
+
+    public static synchronized boolean put(
+            LivingEntity source,
             UUID target,
             Skill skill,
             String effect,
@@ -117,11 +124,12 @@ public final class TimedSkillEffectRuntime {
 
     public static synchronized void clearSource(UUID source) {
         EFFECTS.keySet().removeIf(key -> key.source().equals(source));
-        SCHEDULED.removeIf(action -> action.source().equals(source));
+        SCHEDULED.removeIf(action -> action.source().getUUID().equals(source));
     }
 
     public static synchronized void clearEntity(UUID entity) {
         EFFECTS.keySet().removeIf(key -> key.source().equals(entity) || key.target().equals(entity));
+        SCHEDULED.removeIf(action -> action.source().getUUID().equals(entity));
     }
 
     public static synchronized void clearAll() {
@@ -134,13 +142,16 @@ public final class TimedSkillEffectRuntime {
     }
 
     public static synchronized boolean schedule(ServerPlayer source, int delayTicks, Runnable action) {
+        return schedule((LivingEntity) source, delayTicks, action);
+    }
+
+    public static synchronized boolean schedule(LivingEntity source, int delayTicks, Runnable action) {
         if (source == null || delayTicks < 0 || action == null || SCHEDULED.size() >= MAX_EFFECTS) return false;
-        var sourceId = source.getUUID();
-        var sourceCount = SCHEDULED.stream().filter(entry -> entry.source().equals(sourceId)).count();
+        var sourceCount = SCHEDULED.stream().filter(entry -> entry.source() == source).count();
         if (sourceCount >= MAX_EFFECTS_PER_SOURCE) return false;
         SCHEDULED.addLast(new ScheduledAction(
-                sourceId,
-                source.level().getGameTime() + delayTicks,
+                source,
+                (long) source.tickCount + delayTicks,
                 action
         ));
         return true;
@@ -164,7 +175,12 @@ public final class TimedSkillEffectRuntime {
             purgeExpired(now);
             for (var iterator = SCHEDULED.iterator(); iterator.hasNext(); ) {
                 var scheduled = iterator.next();
-                if (scheduled.executeAt() > now) continue;
+                var owner = scheduled.source();
+                if (owner.isRemoved() || !owner.isAlive() || owner instanceof ServerPlayer player && player.hasDisconnected()) {
+                    iterator.remove();
+                    continue;
+                }
+                if (owner.tickCount < scheduled.executeAt()) continue;
                 ready.addLast(scheduled.action());
                 iterator.remove();
             }
@@ -204,6 +220,6 @@ public final class TimedSkillEffectRuntime {
     public record Entry(long expiresAt, float value) {
     }
 
-    private record ScheduledAction(UUID source, long executeAt, Runnable action) {
+    private record ScheduledAction(LivingEntity source, long executeAt, Runnable action) {
     }
 }

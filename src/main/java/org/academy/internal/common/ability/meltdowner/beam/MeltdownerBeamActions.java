@@ -83,7 +83,7 @@ public final class MeltdownerBeamActions {
         if (attack.isRedirected()) {
             var reflector = attack.reflectionCandidate().orElseThrow().reflector();
             if (pulse.destroysBlocks()) {
-                attack = attack.limitReturnLength(destroyPulseBlocks(level, reflector, owner,
+                attack = attack.limitReturnLength(destroyPulseBlocks(level, attack.reflectionCandidate().orElseThrow().terrainActor(owner), owner,
                         attack.returnSegment().orElseThrow(), skill));
             }
             if (pulse.destroysProjectiles()) destroyProjectiles(level, reflector, attack.returnSegment().orElseThrow());
@@ -101,14 +101,15 @@ public final class MeltdownerBeamActions {
                 BLOCK_MINING_TIER, false, true, true, false, breaker).getRight();
     }
 
-    private static void destroyProjectiles(ServerLevel level, ServerPlayer owner, LinearSegment segment) {
+    private static void destroyProjectiles(ServerLevel level, LivingEntity owner, LinearSegment segment) {
         if (!segment.hasFiniteCoordinates()) return;
         var pointSegment = !(segment.lengthSqr() > 1.0e-12);
         for (var projectile : ViewTargetScanner.scanOrdered(level, owner, Projectile.class, segment.start(),
                 pointSegment ? new Vec3(0.0, 1.0, 0.0) : segment.direction(), segment.length(),
                 ViewTargetScanner.inflatedAabbSegment(0.125),
                 candidate -> candidate.isAlive() && candidate.getOwner() != owner && (candidate.getOwner() == null
-                        || MeltdownerTargeting.canAffectNegatively(owner, candidate.getOwner())))) {
+                        || (owner instanceof ServerPlayer player ? MeltdownerTargeting.canAffectNegatively(player, candidate.getOwner())
+                        : !owner.isAlliedTo(candidate.getOwner()))))) {
             projectile.discard();
         }
     }

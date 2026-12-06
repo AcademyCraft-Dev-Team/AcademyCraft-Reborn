@@ -63,11 +63,14 @@ public final class EntityAbilityService {
         return ((MinecraftServerContext) ((ServerLevel) actor.level()).getServer()).getAcademyCraftServer().getAbilityConfig();
     }
     public static boolean canAct(LivingEntity actor) { return !actor.isRemoved() && provider(actor).canAct(actor); }
-    public static boolean mayTarget(LivingEntity actor, LivingEntity target) {
+    /** Shared exclusions for a contact whose hostility is already confirmed by its live controller. */
+    public static boolean mayEngage(LivingEntity actor, LivingEntity target) {
         return actor != target && target.isAlive() && !target.isSpectator() && actor.level() == target.level()
                 && !(target instanceof Player player && player.isCreative())
-                && !TeamRelations.areAllied(actor, target) && !TeamRelations.areAllied(target, actor)
-                && provider(actor).mayTarget(actor, target);
+                && !TeamRelations.areAllied(actor, target) && !TeamRelations.areAllied(target, actor);
+    }
+    public static boolean mayTarget(LivingEntity actor, LivingEntity target) {
+        return mayEngage(actor, target) && provider(actor).mayTarget(actor, target);
     }
     public static boolean maySupport(LivingEntity actor, LivingEntity target) {
         return actor.isAlive() && !actor.isRemoved() && target.isAlive() && !target.isRemoved()

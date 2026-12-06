@@ -14,6 +14,9 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import org.academy.api.common.ability.*;
 import org.academy.api.server.ability.*;
 import org.academy.api.server.ability.electromaster.ElectromasterActions;
+import org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection;
+import org.academy.internal.common.ability.accelerator.skills.lv2.KineticEnergyApplied;
+import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.misaka.*;
@@ -67,6 +70,44 @@ public final class EntityAbilityRuntime {
         register(Skills.THUNDER_LANCE.get(), 2, 120, 32, 1);
         register(Skills.LIGHTNING_NOVA.get(), 2, 300, 16, 2);
         register(Skills.ELECTRICAL_CONTACT.get(), 1, 0, 2, 3);
+        maintained(Skills.VECTOR_REFLECTION.get(), 4, ActorVectorReflection::new);
+        maintained(Skills.KINETIC_ENERGY_APPLIED.get(), 2, actor -> {
+            KineticEnergyApplied.Server.syncAttributes(actor.subject(), true);
+            return new AbilityExecutionHandle() {
+                public boolean tick() { return true; }
+                public void stop() { KineticEnergyApplied.Server.syncAttributes(actor.subject(), false); }
+            };
+        });
+        for (var wing : List.of(Skills.STORM_WING.get(), Skills.BLACK_WING.get())) {
+            boolean storm = wing == Skills.STORM_WING.get();
+            var active = storm ? AttachmentTypes.ACTIVATED_STORM_WING.get() : AttachmentTypes.ACTIVATED_BLACK_WING.get();
+            maintained(wing, storm ? 4 : 5, actor -> {
+                var flight = WingFlightService.start(actor, wing.getKey(), 1, 1);
+                actor.subject().setData(active, true);
+                return new AbilityExecutionHandle() {
+                    public boolean tick() { return flight.tick(); }
+                    public void stop() {
+                        actor.subject().setData(active, false);
+                        flight.stop();
+                    }
+                };
+            });
+        }
+    }
+
+    private static void maintained(Skill skill, int level,
+                                    java.util.function.Function<AbilityActorContext, AbilityExecutionHandle> start) {
+        EntityAbilityService.register(new AbilitySkillExecutor() {
+            public Skill skill() { return skill; }
+            public int minimumLevel() { return level; }
+            public int cooldownTicks() { return 0; }
+            public double range() { return 0; }
+            public boolean permanent() { return true; }
+            public boolean requiresTarget() { return false; }
+            public AbilityExecutionHandle start(AbilityActorContext actor, AbilityCastRequest request, Predicate<LivingEntity> permitted) {
+                return start.apply(actor);
+            }
+        });
     }
 
     private static void register(Skill skill, int level, int cooldown, double range, int kind) {

@@ -12,6 +12,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -44,6 +45,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.reflection.VectorDefenseProficiency;
 import org.academy.internal.common.ability.accelerator.reflection.VectorReflectionRuntime;
 import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
+import org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection;
 import org.academy.internal.common.ability.accelerator.reflection.compat.*;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
@@ -287,7 +289,7 @@ public class VectorReflection extends Skill {
             clearProtection(player);
         }
 
-        private static boolean canReflectSource(ServerPlayer player, DamageSource damageSource) {
+        public static boolean canReflectSource(LivingEntity player, DamageSource damageSource) {
             if (player == null || damageSource == null) return false;
             if (ReflectedSkillDamageSource.isReflected(damageSource)) return false;
             if (damageSource instanceof SkillDamageSource skillSource
@@ -506,7 +508,7 @@ public class VectorReflection extends Skill {
             return toPlayer.lengthSqr() <= 1.0E-8 || velocity.dot(toPlayer) > 0.0;
         }
 
-        private static boolean canRedirectProjectileGeometry(ServerPlayer player, Projectile projectile) {
+        public static boolean canRedirectProjectileGeometry(LivingEntity player, Projectile projectile) {
             if (player == null || projectile == null || projectile.isRemoved()) return false;
             if (VectorProjectileRedirects.isRedirected(projectile)) return false;
             var owner = projectile.getOwner();
@@ -530,16 +532,8 @@ public class VectorReflection extends Skill {
             var speed = velocity.length();
             if (!Double.isFinite(speed)) return false;
             speed = Math.max(speed, projectileReflectionCost(0.0));
-            var reflected = velocity.normalize().scale(-speed * 1.2);
-            if (!isFiniteVector(reflected) || reflected.lengthSqr() < 1.0E-8) return false;
-            var previousOwner = projectile.getOwner();
-
             var redirect = (Runnable) () -> {
-                VectorProjectileRedirects.mark(projectile, player, VectorRedirectKind.REFLECTION);
-                projectile.setOwner(player);
-                var pushDistance = Math.max(player.getBbWidth(), 0.75) + 0.5;
-                projectile.setPos(player.getBoundingBox().getCenter().add(reflected.normalize().scale(pushDistance)));
-                VectorProjectileStateAdapter.applyRedirect(projectile, reflected, previousOwner);
+                turnProjectile(player, projectile);
                 if (spawnEffect) {
                     spawnGlowCircle(player, projectile.getBoundingBox().getCenter()
                             .subtract(player.getBoundingBox().getCenter()));
@@ -565,6 +559,18 @@ public class VectorReflection extends Skill {
             );
             if (executed) deactivateAfterVectorChargeIfNeeded(player);
             return executed;
+        }
+
+        /** Applies the player skill's projectile transfer after its charge has been authorized. */
+        public static void turnProjectile(LivingEntity defender, Projectile projectile) {
+            var velocity = projectile.getDeltaMovement();
+            var reflected = reflectedVelocity(velocity.normalize().scale(Math.max(velocity.length(), projectileReflectionCost(0))));
+            var owner = projectile.getOwner();
+            VectorProjectileRedirects.mark(projectile, defender, VectorRedirectKind.REFLECTION);
+            projectile.setOwner(defender);
+            projectile.setPos(defender.getBoundingBox().getCenter().add(reflected.normalize()
+                    .scale(Math.max(defender.getBbWidth(), .75) + .5)));
+            VectorProjectileStateAdapter.applyRedirect(projectile, reflected, owner);
         }
 
         public static boolean tryProtectForcedMovement(ServerPlayer player) {
@@ -632,6 +638,16 @@ public class VectorReflection extends Skill {
             }
         }
 
+        public static void imaginebreaker(LivingEntity entity, float amount) {
+            if (entity instanceof ServerPlayer player) { imaginebreaker(player, amount); return; }
+            if (!ActorVectorReflection.active(entity) || !Float.isFinite(amount) || amount <= 0) return;
+            float remaining = Math.max(0, entity.getHealth() - amount);
+            if (remaining <= 0) {
+                org.academy.api.server.ability.EntityAbilityService.stop(entity, Skills.VECTOR_REFLECTION.get().getKey());
+                entity.kill((ServerLevel) entity.level());
+            } else VectorHealthLedger.writeAuthorized(entity, remaining, () -> setOriginalHealth(entity, remaining));
+        }
+
         public static boolean shouldForceAlive(ServerPlayer player) {
             return usesFullInstanceProtection(player);
         }
@@ -682,7 +698,7 @@ public class VectorReflection extends Skill {
             VectorCompatibilityEffectLimiter.clear(player);
         }
 
-        private static boolean setOriginalHealth(ServerPlayer player, float health) {
+        private static boolean setOriginalHealth(LivingEntity player, float health) {
             var accepted = new boolean[1];
             PlayerAttributeRuntime.runWithoutResistance(
                     () -> accepted[0] = EntityControlApi.forceSetTrueHealth(player, health));
@@ -710,7 +726,7 @@ public class VectorReflection extends Skill {
             return !Float.isFinite(availableCp) || !(availableCp > CP_DEPLETION_EPSILON);
         }
 
-        private static void applyReflection(ServerPlayer player, ServerLevel level,
+        public static void applyReflection(LivingEntity player, ServerLevel level,
                                             DamageSource source, float reflectedDamage) {
             var attribution = VectorAttackAttributionResolver.resolve(player, source);
             var directEntity = attribution.directEntity();
@@ -727,16 +743,17 @@ public class VectorReflection extends Skill {
                     ? sourcePos
                     : playerCenter.add(direction.scale(offset));
 
-            VectorEnvironmentalFeedbackController.emitReflection(
-                    player,
-                    source,
-                    direction,
-                    pos
-            );
+            if (player instanceof ServerPlayer serverPlayer) {
+                VectorEnvironmentalFeedbackController.emitReflection(serverPlayer, source, direction, pos);
+            } else {
+                SkillVfxService.distortionRing(level, pos, direction, player.getId());
+                tryPlayReflectionSound(player);
+            }
 
             if (directEntity instanceof Projectile projectile
                     && !VectorProjectileRedirects.isRedirected(projectile)) {
-                reflectProjectile(player, projectile, false, false);
+                if (player instanceof ServerPlayer serverPlayer) reflectProjectile(serverPlayer, projectile, false, false);
+                else if (canRedirectProjectileGeometry(player, projectile)) turnProjectile(player, projectile);
             }
 
             if (attacker != null) {
@@ -772,7 +789,7 @@ public class VectorReflection extends Skill {
         /**
          * Plays the shared reflection cue once per feedback cooldown window.
          */
-        public static boolean tryPlayReflectionSound(ServerPlayer player) {
+        public static boolean tryPlayReflectionSound(LivingEntity player) {
             var tick = player.level().getGameTime();
             var last = LAST_SOUND_TICK.get(player.getUUID());
             if (last != null && tick - last < REFLECTION_SOUND_COOLDOWN_TICKS) return false;
@@ -825,24 +842,22 @@ public class VectorReflection extends Skill {
 
         @SubscribeEvent
         public static void onKnockBack(LivingKnockBackEvent event) {
-            if (event.getEntity() instanceof ServerPlayer player
-                    && Server.usesFullInstanceProtection(player)) {
+            if (ActorVectorReflection.protectedInstance(event.getEntity())) {
                 event.setCanceled(true);
             }
         }
 
         @SubscribeEvent
         public static void onExplosionKnockback(ExplosionKnockbackEvent event) {
-            if (event.getAffectedEntity() instanceof ServerPlayer player
-                    && Server.usesFullInstanceProtection(player)) {
+            if (event.getAffectedEntity() instanceof LivingEntity defender && ActorVectorReflection.protectedInstance(defender)) {
                 event.setKnockbackVelocity(Vec3.ZERO);
             }
         }
 
         @SubscribeEvent
         public static void onDrown(LivingDrownEvent event) {
-            if (!(event.getEntity() instanceof ServerPlayer player)
-                    || !Server.usesFullInstanceProtection(player)) return;
+            var player = event.getEntity();
+            if (!ActorVectorReflection.protectedInstance(player)) return;
             player.setAirSupply(player.getMaxAirSupply());
             event.setCanceled(true);
         }
@@ -864,6 +879,10 @@ public class VectorReflection extends Skill {
 
         @SubscribeEvent
         public static void onEffectApplicable(MobEffectEvent.Applicable event) {
+            if (ActorVectorReflection.blocksEffect(event.getEntity(), event.getEffectInstance())) {
+                event.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
+                return;
+            }
             if (!(event.getEntity() instanceof ServerPlayer player)) return;
             if (!Skills.VECTOR_REFLECTION.get().isEnabled(player)) return;
             var reflected = ReflectionFilter.shouldReflectEffect(player, event.getEffectInstance());

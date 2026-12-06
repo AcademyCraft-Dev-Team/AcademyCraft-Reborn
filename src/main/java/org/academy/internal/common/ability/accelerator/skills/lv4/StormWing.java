@@ -239,22 +239,25 @@ public final class StormWing extends Skill {
             WingFlightRuntime.tick(player, skill);
             var now = player.level().getGameTime();
             var boosting = player.getData(AttachmentTypes.WING_FLIGHT_POSE.get()) == WingFlightPose.Pose.FAST;
-            tickTurbulence(player, now, boosting);
+            tickTurbulence(player, now, boosting, skill.hasProficiencyMilestone(player, 3), skill.scaledRange(player, 1.5f));
         }
 
-        private static void tickTurbulence(ServerPlayer player, long now, boolean boosting) {
+        public static void clearTurbulence(LivingEntity actor) {
+            TRAILS.remove(actor.getUUID());
+        }
+
+        public static void tickTurbulence(LivingEntity player, long now, boolean boosting, boolean unlocked, float turbulenceRadius) {
             var skill = Skills.STORM_WING.get();
             var trails = TRAILS.computeIfAbsent(player.getUUID(), _ -> new ArrayDeque<>());
             trails.removeIf(point -> point.expiresAt() <= now);
-            if (boosting && skill.hasProficiencyMilestone(player, 3) && player.tickCount % 2 == 0) {
+            if (boosting && unlocked && player.tickCount % 2 == 0) {
                 trails.addLast(new TrailPoint(player.position(), player.getLookAngle(), now + 40));
                 while (trails.size() > 20) trails.removeFirst();
             }
-            if (!skill.hasProficiencyMilestone(player, 3)) {
-                trails.clear();
+            if (!unlocked) {
+                clearTurbulence(player);
                 return;
             }
-            var turbulenceRadius = skill.scaledRange(player, 1.5f);
             for (var point : trails) {
                 var area = new AABB(point.position(), point.position()).inflate(turbulenceRadius);
                 for (var ally : player.level().getEntitiesOfClass(

@@ -79,7 +79,7 @@ public final class LinearAttackPayload {
         return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
     }
 
-    boolean canTarget(Entity target, boolean reflected, @Nullable ServerPlayer reflector) {
+    boolean canTarget(Entity target, boolean reflected, @Nullable LivingEntity reflector) {
         if (target == null || !target.isAlive() || !targetFilter.test(target)) return false;
         var effectiveAttacker = reflected ? reflector : attacker;
         if (effectiveAttacker instanceof ServerPlayer player && target instanceof LivingEntity living

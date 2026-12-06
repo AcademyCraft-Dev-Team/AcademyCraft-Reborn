@@ -241,7 +241,7 @@ public final class HealthDamageObservations {
     }
 
     private static boolean vectorProtected(LivingEntity subject) {
-        return subject instanceof ServerPlayer player && VectorReflection.Server.usesFullInstanceProtection(player);
+        return org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.protectedInstance(subject);
     }
 
     /**
@@ -284,8 +284,7 @@ public final class HealthDamageObservations {
         if (observation == null) return Float.NaN;
         var intent = observation.intent;
         float damage = admittedDamage(subject, source, intent.damage);
-        if (!intent.published && Float.isFinite(damage) && damage > 0
-                && Float.isFinite(intent.beforeHealth) && intent.beforeHealth > 0) {
+        if (!intent.published && Float.isFinite(damage) && damage > 0 && intent.beforeHealth > 0) {
             intent.published = true;
             intent.damage = damage;
             var event = new LivingDamageIntentEvent(subject, source, intent.beforeHealth,
@@ -340,6 +339,8 @@ public final class HealthDamageObservations {
         float protectedHealth = org.academy.api.server.entity.VitalSuppressionService.protectedHealth(subject);
         if (!Float.isNaN(protectedHealth)) return protectedHealth;
         float effective = TrueHealthOffsetRuntime.effectiveHealth(subject);
+        // A genuinely unbounded reader cannot be represented by a finite vanilla display mirror.
+        if (effective == Float.POSITIVE_INFINITY) return effective;
         if (!"vanilla".equals(EntityControlApi.describeTrueHealthLocator(subject))) return effective;
         float stored = subject.getEntityData().get(LivingHealthDataAccessor.academy$healthAccessor());
         return Float.isFinite(stored) && stored >= 0 ? Math.min(effective, stored) : effective;

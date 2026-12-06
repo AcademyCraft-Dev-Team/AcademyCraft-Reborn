@@ -2,6 +2,8 @@ package org.academy.internal.common.ability.shared.linear;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -43,7 +45,9 @@ public final class LinearReflectionResolver {
             LinearSegment segment,
             LinearAttackPayload payload
     ) {
-        return findCandidateWithMode(level, segment, payload, player -> {
+        return findCandidateWithMode(level, segment, payload, entity -> {
+            if (!(entity instanceof ServerPlayer player)) return ActorVectorReflection.active(entity)
+                    ? LinearReflectionCandidate.Mode.REFLECTION : null;
             if (VectorReflection.Server.isActive(player)) {
                 return LinearReflectionCandidate.Mode.REFLECTION;
             }
@@ -68,7 +72,7 @@ public final class LinearReflectionResolver {
             Predicate<ServerPlayer> reflectionEligibility
     ) {
         return findCandidateWithMode(level, segment, payload, player ->
-                reflectionEligibility != null && reflectionEligibility.test(player)
+                player instanceof ServerPlayer defender && reflectionEligibility != null && reflectionEligibility.test(defender)
                         ? LinearReflectionCandidate.Mode.REFLECTION
                         : null
         );
@@ -78,7 +82,7 @@ public final class LinearReflectionResolver {
             ServerLevel level,
             LinearSegment segment,
             LinearAttackPayload payload,
-            Function<ServerPlayer, LinearReflectionCandidate.Mode> modeResolver
+            Function<LivingEntity, LinearReflectionCandidate.Mode> modeResolver
     ) {
         if (level == null || segment == null || payload == null || !segment.isFinite()) {
             return Optional.empty();
@@ -91,7 +95,7 @@ public final class LinearReflectionResolver {
         var radius = payload.radius();
         return ViewTargetScanner.scan(
                         level,
-                        ServerPlayer.class,
+                        LivingEntity.class,
                         segment.start(),
                         segment.direction(),
                         segment.length(),
@@ -113,19 +117,19 @@ public final class LinearReflectionResolver {
     public static boolean tryActivate(LinearReflectionCandidate candidate) {
         if (candidate == null) return false;
         return switch (candidate.mode()) {
-            case REFLECTION -> VectorReflection.Server.tryReflectLinearAttack(
-                    candidate.reflector(),
+            case REFLECTION -> candidate.reflector() instanceof ServerPlayer player ? VectorReflection.Server.tryReflectLinearAttack(
+                    player,
+                    candidate.expectedDamage(),
+                    candidate.mirrorPoint(),
+                    candidate.incomingDirection()
+            ) : ActorVectorReflection.linear(candidate.reflector(), candidate.expectedDamage());
+            case REFRACTION -> candidate.reflector() instanceof ServerPlayer player && VectorDeviation.Server.tryRefractLinearAttack(
+                    player,
                     candidate.expectedDamage(),
                     candidate.mirrorPoint(),
                     candidate.incomingDirection()
             );
-            case REFRACTION -> VectorDeviation.Server.tryRefractLinearAttack(
-                    candidate.reflector(),
-                    candidate.expectedDamage(),
-                    candidate.mirrorPoint(),
-                    candidate.incomingDirection()
-            );
-            case ELECTROMAGNETIC_SHIELD_REFRACTION -> ElectromagneticShield.Server.isActive(candidate.reflector());
+            case ELECTROMAGNETIC_SHIELD_REFRACTION -> candidate.reflector() instanceof ServerPlayer player && ElectromagneticShield.Server.isActive(player);
             case LIGHT_SHIELD_REFRACTION -> candidate.reflector().getData(AttachmentTypes.LIGHT_SHIELD_ACTIVE.get());
         };
     }
@@ -193,14 +197,14 @@ public final class LinearReflectionResolver {
         return Optional.of(new LinearSegment(start, end));
     }
 
-    private static Vec3 randomShieldDirection(ServerPlayer player) {
+    private static Vec3 randomShieldDirection(LivingEntity player) {
         var random = player.getRandom();
         var yaw = random.nextDouble() * Mth.TWO_PI;
         var y = random.nextDouble() * 0.7 - 0.2;
         return new Vec3(Mth.cos(yaw), y, Mth.sin(yaw)).normalize();
     }
 
-    private static Vec3 randomSideDirection(ServerPlayer player) {
+    private static Vec3 randomSideDirection(LivingEntity player) {
         var look = player.getLookAngle().normalize();
         var right = look.cross(new Vec3(0, 1, 0));
         if (right.lengthSqr() <= 1.0e-8) right = new Vec3(1, 0, 0);
@@ -213,7 +217,7 @@ public final class LinearReflectionResolver {
             LinearSegment segment,
             float radius,
             LinearAttackPayload payload,
-            ServerPlayer player,
+            LivingEntity player,
             LinearReflectionCandidate.Mode mode
     ) {
         if (mode == null) return Optional.empty();

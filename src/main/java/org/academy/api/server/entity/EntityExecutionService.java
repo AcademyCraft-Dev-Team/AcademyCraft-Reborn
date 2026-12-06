@@ -23,6 +23,12 @@ public final class EntityExecutionService {
         return EntityExecutionRuntime.authorize(actor, target, source, reason, delayTicks, authorizationStillValid);
     }
 
+    /** Finish a loaded zero-health mob whose ordinary death procedure has stalled. */
+    public static @Nullable EntityExecutionHandle finishStalledDeath(LivingEntity actor, net.minecraft.world.entity.Mob target,
+            DamageSource source, Identifier reason, BooleanSupplier stillStalled) {
+        return EntityExecutionRuntime.prepare(actor, target, source, reason, 1, stillStalled, true);
+    }
+
     public static AutoCloseable registerProvider(EntityExecutionProvider provider) {
         return EntityExecutionRuntime.registerProvider(provider);
     }

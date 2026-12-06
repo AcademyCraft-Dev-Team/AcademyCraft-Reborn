@@ -1,6 +1,7 @@
 package org.academy.internal.common.ability.accelerator.reflection.compat;
 
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.server.ability.AbilitySystemServer;
 
 import java.util.ArrayDeque;
@@ -25,13 +26,19 @@ public final class VectorDefenseCpBudget {
         if (player == null || channel == null) return Float.NaN;
         var system = AbilitySystemServer.getSystem(player);
         var playerId = player.getUUID();
-        var gameTime = player.level().getGameTime();
-        var window = WINDOWS.computeIfAbsent(new BudgetKey(playerId, channel), _ -> new Window());
+        return limitBaseCost(player, channel, requestedBaseCost, system.getPlayerCalculationIntensity(playerId),
+                system.getPlayerMaxCP(playerId));
+    }
+
+    public static float limitBaseCost(LivingEntity actor, Channel channel, float requestedBaseCost,
+                                      float intensity, float maximumCp) {
+        var gameTime = actor.level().getGameTime();
+        var window = WINDOWS.computeIfAbsent(new BudgetKey(actor.getUUID(), channel), _ -> new Window());
         var spentActualCp = window.spentSince(gameTime, gameTime - WINDOW_TICKS + 1L);
         return limitBaseCost(
                 requestedBaseCost,
-                system.getPlayerCalculationIntensity(playerId),
-                system.getPlayerMaxCP(playerId),
+                intensity,
+                maximumCp,
                 spentActualCp
         );
     }
@@ -56,14 +63,14 @@ public final class VectorDefenseCpBudget {
         return Float.isFinite(allowedBaseCost) ? allowedBaseCost : Float.NaN;
     }
 
-    public static void record(ServerPlayer player, Channel channel, float actualCpCost) {
+    public static void record(LivingEntity player, Channel channel, float actualCpCost) {
         if (player == null || channel == null
                 || !(actualCpCost > 0.0f) || !Float.isFinite(actualCpCost)) return;
         WINDOWS.computeIfAbsent(new BudgetKey(player.getUUID(), channel), _ -> new Window())
                 .record(player.level().getGameTime(), actualCpCost);
     }
 
-    public static void clear(ServerPlayer player) {
+    public static void clear(LivingEntity player) {
         if (player != null) {
             WINDOWS.keySet().removeIf(key -> key.playerId().equals(player.getUUID()));
         }

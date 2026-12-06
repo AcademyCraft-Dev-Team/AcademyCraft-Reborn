@@ -295,48 +295,42 @@ public class BloodflowReverse extends Skill {
                             100.0f,
                             context.system().getPlayerMaxCP(player.getUUID()) * 0.2f
                     ),
-                    (ctx, actualCost) -> {
-                        var serverLevel = player.level();
-                        if (!(serverLevel instanceof ServerLevel)) return;
-                        if (!target.isAlive() || target.isRemoved() || target.level() != serverLevel) return;
-
-                        var currentStacks = getBloodflowStacks(target);
-                        var newStacks = currentStacks + 1;
-                        var amplifier = Math.min(newStacks - 1, 4);
-                        var skill = Skills.BLOODFLOW_REVERSE.get();
-                        var duration = skill.hasProficiencyMilestone(player, 2) ? 250 : 200;
-
-                        var damage = calculateDamage(target.getMaxHealth());
-                        var source = SkillDamageSource.of(player, skill, DamageTypes.VEC);
-                        var damaged = DamageComposition.withMaximumHealthPart(
-                                target, source, target.getMaxHealth() * DAMAGE.maxHealthRatio(),
-                                () -> SkillDamageUtil.applyVerifiedTrueHealth(target, source, damage));
-                        if (!damaged) return;
-
-                        target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, duration, amplifier));
-                        target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, duration, amplifier));
-                        target.addEffect(new MobEffectInstance(MobEffects.MINING_FATIGUE, duration, amplifier));
-
-                        serverLevel.sendParticles(ParticleTypes.BLOOD_SPLASH.get(),
-                                target.getX(), target.getY(0.6), target.getZ(),
-                                12, 0.4, 0.55, 0.4, 0.12);
-                        spawnSurfaceBloodSprays(serverLevel, player, target);
-                        serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
-                                SoundEvents.BLOODFLOW_REVERSE.get(), SoundSource.AMBIENT, 1.0f, 1.0f);
-
-                        setBloodflowStacks(target, newStacks);
-                        if (skill.hasProficiencyMilestone(player, 3)) {
-                            var reduction = target instanceof Player
-                                    || AeromanipTargeting.isBoss(target)
-                                    ? 0.25f
-                                    : 0.5f;
-                            TimedSkillEffectRuntime.put(
-                                    player, target.getUUID(), skill, "healing_reduction", 200, reduction);
-                        }
-                    });
+                    (ctx, actualCost) -> applyHit(player, target, Skills.BLOODFLOW_REVERSE.get().getEffectiveProficiencyMilestone(player)));
         }
 
-        private static void spawnSurfaceBloodSprays(ServerLevel level, ServerPlayer player, LivingEntity target) {
+        public static void applyHit(LivingEntity actor, LivingEntity target, int milestone) {
+            if (!(actor.level() instanceof ServerLevel level) || !target.isAlive()
+                    || target.isRemoved() || target.level() != level) return;
+            var newStacks = getBloodflowStacks(target) + 1;
+            var amplifier = Math.min(newStacks - 1, 4);
+            var skill = Skills.BLOODFLOW_REVERSE.get();
+            var duration = milestone >= 2 ? 250 : 200;
+            float maximum = target.getMaxHealth();
+            // Unbounded vitality has no finite percentage component; keep the skill's flat damage.
+            float boundedMaximum = Float.isFinite(maximum) ? Math.max(0, maximum) : 0;
+            var damage = calculateDamage(boundedMaximum);
+            var source = SkillDamageSource.of(actor, skill, DamageTypes.VEC);
+            var damaged = DamageComposition.withMaximumHealthPart(
+                    target, source, boundedMaximum * DAMAGE.maxHealthRatio(),
+                    () -> SkillDamageUtil.applyVerifiedTrueHealth(target, source, damage));
+            if (!damaged) return;
+
+            target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, duration, amplifier));
+            target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, duration, amplifier));
+            target.addEffect(new MobEffectInstance(MobEffects.MINING_FATIGUE, duration, amplifier));
+            level.sendParticles(ParticleTypes.BLOOD_SPLASH.get(), target.getX(), target.getY(0.6), target.getZ(),
+                    12, 0.4, 0.55, 0.4, 0.12);
+            spawnSurfaceBloodSprays(level, actor, target);
+            level.playSound(null, actor.getX(), actor.getY(), actor.getZ(),
+                    SoundEvents.BLOODFLOW_REVERSE.get(), SoundSource.AMBIENT, 1.0f, 1.0f);
+            setBloodflowStacks(target, newStacks);
+            if (milestone >= 3) {
+                var reduction = target instanceof Player || AeromanipTargeting.isBoss(target) ? .25f : .5f;
+                TimedSkillEffectRuntime.put(actor, target.getUUID(), skill, "healing_reduction", 200, reduction);
+            }
+        }
+
+        private static void spawnSurfaceBloodSprays(ServerLevel level, LivingEntity player, LivingEntity target) {
             var origin = new Vec3(target.getX(), target.getY(0.6), target.getZ());
             for (var pitch : BLOOD_SPRAY_PITCHES) {
                 var yaw = player.getYRot() + level.getRandom().nextFloat() * 40.0f - 20.0f;

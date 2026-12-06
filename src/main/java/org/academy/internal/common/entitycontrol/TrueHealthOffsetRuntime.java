@@ -80,6 +80,7 @@ public final class TrueHealthOffsetRuntime {
             return Float.isFinite(expected) && expected >= 0.0f;
         }
         if (SurvivalDefense.applyHealthReadGuard(entity, expected) > expected + 0.0001f) return false;
+        if (org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.active(entity)) return false;
         if (entity instanceof ServerPlayer player) {
             if (VectorReflection.Server.usesFullInstanceProtection(player)
                     || Flashing.Server.blocksNegativeHealthWrite(player, expected)) return false;

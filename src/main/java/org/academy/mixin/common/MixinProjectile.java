@@ -7,8 +7,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.server.ability.VectorGuardActions;
-import net.minecraft.world.entity.LivingEntity;
-import org.academy.api.server.ability.VectorGuardActions;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorAttackAttributionResolver;
@@ -33,7 +31,6 @@ public abstract class MixinProjectile {
         if (projectile.level().isClientSide()) return;
         VectorAttackAttributionResolver.captureProjectileOwner(projectile);
         if (VectorGuardActions.intercept(projectile)) return;
-        if (VectorGuardActions.intercept(projectile)) return;
         if (VectorProjectileRedirects.isRedirected(projectile)) {
             VectorProjectileTargeting.maintainRedirectTarget(projectile);
             return;
@@ -43,15 +40,13 @@ public abstract class MixinProjectile {
                 .minmax(projectile.getBoundingBox().move(velocity))
                 .inflate(1.5);
         var owner = projectile.getOwner();
-        var closest = projectile.level().getEntitiesOfClass(Player.class, path, candidate ->
-                        candidate instanceof ServerPlayer player
-                                && candidate != owner
-                                && VectorProjectileInterceptionService.canIntercept(player, projectile))
+        var closest = projectile.level().getEntitiesOfClass(LivingEntity.class, path, candidate ->
+                        candidate != owner && VectorProjectileInterceptionService.canIntercept(candidate, projectile))
                 .stream()
                 .min(Comparator.comparingDouble(projectile::distanceToSqr))
                 .orElse(null);
-        if (closest instanceof ServerPlayer player) {
-            VectorProjectileInterceptionService.intercept(player, projectile);
+        if (closest != null) {
+            VectorProjectileInterceptionService.intercept(closest, projectile);
         }
     }
 
@@ -63,17 +58,13 @@ public abstract class MixinProjectile {
             ci.cancel();
             return;
         }
-        if (entityHit.getEntity() instanceof LivingEntity target && VectorGuardActions.intercept(projectile, target)) {
-            ci.cancel();
-            return;
-        }
         if (VectorProjectileTargeting.blocksVectorDefenderHit(
                 projectile, entityHit.getEntity())) {
             VectorProjectileTargeting.maintainRedirectTarget(projectile);
             ci.cancel();
             return;
         }
-        if (entityHit.getEntity() instanceof ServerPlayer player
+        if (entityHit.getEntity() instanceof LivingEntity player
                 && VectorProjectileInterceptionService.intercept(player, projectile)) {
             ci.cancel();
         }

@@ -32,8 +32,10 @@ public final class VitalSuppressionService {
                 >= event.damage())) return null;
         float absorbed = event.bypassAbsorption() ? 0 : Math.min(event.beforeAbsorption(), event.damage());
         float loss = Math.max(0, event.damage() - absorbed);
-        if (!(loss > 0) || !Float.isFinite(loss) || !Float.isFinite(event.beforeHealth())) return null;
-        var lease = acquireExpected(event.getEntity(), source, durationTicks, Math.max(0, event.beforeHealth() - loss));
+        float before = event.beforeHealth();
+        if (before == Float.POSITIVE_INFINITY) before = event.getEntity().getMaxHealth();
+        if (!(loss > 0) || !Float.isFinite(loss) || !Float.isFinite(before) || !(before > 0)) return null;
+        var lease = acquireExpected(event.getEntity(), source, durationTicks, Math.max(0, before - loss));
         if (lease.isActive()) {
             event.markProjectionApplied();
             HealthDamageObservations.deferLethalCompletion(event, actor,

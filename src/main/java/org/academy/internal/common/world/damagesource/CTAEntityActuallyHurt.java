@@ -78,6 +78,9 @@ public final class CTAEntityActuallyHurt {
             TrueDamageCompatibility.notifyCustomHurt(entity, level, source, adjustedAmount);
         }
         try (var ignored = org.academy.api.server.damage.HealthDamageObservations.begin(entity, source, adjustedAmount)) {
+            if (notifyCustomHurt && org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.active(entity)) {
+                adjustedAmount = org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.intercept(entity, source, adjustedAmount);
+            }
             if (notifyCustomHurt && entity instanceof net.minecraft.server.level.ServerPlayer player
                     && org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection.Server
                     .usesFullInstanceProtection(player)) {

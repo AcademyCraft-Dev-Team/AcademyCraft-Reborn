@@ -30,7 +30,7 @@ import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.misaka.MisakaNetworkServer;
 
-final class WingFlightSupport {
+public final class WingFlightSupport {
     static final double ATTACK_RANGE = 32.0;
     static final double FAN_COS_THRESHOLD = 0.35;
     static final float MAX_HEALTH_DAMAGE_RATIO = 0.01f;
@@ -111,12 +111,19 @@ final class WingFlightSupport {
     }
 
     static int fanAttack(ServerPlayer player, Skill skill) {
-        var level = player.level();
+        var multiplier = AbilitySystemServer.getSystem(player).getPlayerDamageMultiplier(player.getUUID());
+        return fanAttack(player, skill, skill.getEffectiveProficiencyMilestone(player), multiplier, skill.scaledRange(player, 1),
+                e -> !CtaFriendlyFireWhitelist.shouldProtect(player, e));
+    }
+
+    public static int fanAttack(LivingEntity player, Skill skill, int milestone, float multiplier, double rangeScale,
+                                java.util.function.Predicate<LivingEntity> permitted) {
+        var level = (net.minecraft.server.level.ServerLevel) player.level();
         var origin = player.getEyePosition();
         var forward = player.getLookAngle().normalize();
         var advancedBlackSweep = skill == Skills.BLACK_WING.get()
-                && skill.hasProficiencyMilestone(player, 2);
-        var range = skill.scaledRange(player, advancedBlackSweep
+                && milestone >= 2;
+        var range = rangeScale * (advancedBlackSweep
                 ? 36.0
                 : ATTACK_RANGE);
         var cosThreshold = advancedBlackSweep
@@ -127,7 +134,6 @@ final class WingFlightSupport {
         var attackDamage = blackWing
                 ? (float) player.getAttributeValue(Attributes.ATTACK_DAMAGE)
                 : (float) player.getAttributeBaseValue(Attributes.ATTACK_DAMAGE);
-        var multiplier = AbilitySystemServer.getSystem(player).getPlayerDamageMultiplier(player.getUUID());
         var source = SkillDamageSource.of(
                 player,
                 skill,
@@ -147,7 +153,7 @@ final class WingFlightSupport {
                     attackShape,
                     entity -> entity != player
                             && entity.isAlive()
-                            && !CtaFriendlyFireWhitelist.shouldProtect(player, entity)
+                            && permitted.test(entity)
                             && entity.getBoundingBox().getCenter().distanceToSqr(origin) > 1.0E-6
             )) {
                 var targetCenter = target.position().add(0, target.getBbHeight() * 0.5, 0);
@@ -168,7 +174,7 @@ final class WingFlightSupport {
                 DamageComposition.withMaximumHealthPart(
                         target, source, maxHealthPart,
                         () -> new CTAEntityActuallyHurt(target).actuallyHurt(source, damage, true));
-                if (skill == Skills.BLACK_WING.get() && skill.hasProficiencyMilestone(player, 3)) {
+                if (skill == Skills.BLACK_WING.get() && milestone >= 3) {
                     var now = level.getGameTime();
                     var marked = TimedSkillEffectRuntime.consume(
                             player.getUUID(), target.getUUID(), skill, "vector_mark", now);
@@ -192,9 +198,9 @@ final class WingFlightSupport {
                 hitCount[0]++;
             }
         });
-        if (skill == Skills.WHITE_WING.get() && skill.hasProficiencyMilestone(player, 3)
+        if (player instanceof ServerPlayer owner && skill == Skills.WHITE_WING.get() && milestone >= 3
                 && hitCount[0] > 0) {
-            var system = AbilitySystemServer.getSystem(player);
+            var system = AbilitySystemServer.getSystem(owner);
             var uuid = player.getUUID();
             var refund = Math.min(15.0f, hitCount[0] * 3.0f);
             system.setPlayerAvailableCP(

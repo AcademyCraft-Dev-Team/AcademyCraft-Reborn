@@ -1,0 +1,21 @@
+allprojects { afterEvaluate { p ->
+    if (p != p.rootProject) return
+    def addon = p.file(p.property('inverseBossJar'))
+    if (!addon.isFile()) throw new GradleException("Missing add-on jar: $addon")
+    p.dependencies.add('runtimeOnly', p.files(addon))
+    p.sourceSets.gametest.compileClasspath += p.files(addon)
+    p.sourceSets.gametest.java.srcDir(p.file('validation/accelerator_boss/java'))
+    p.neoForge.runs.named('clientDev') {
+        if (p.hasProperty('inverseAgent')) jvmArguments.add("-javaagent:${p.property('inverseAgent')}")
+        if (p.hasProperty('bossCheck')) jvmArguments.add("-Dacademy.bossCheck=${p.property('bossCheck')}")
+        gameDirectory.set(p.file('run/accelerator-boss-smoke'))
+        programArguments.addAll('--width', '1280', '--height', '720', '--quickPlaySingleplayer', 'test')
+    }
+    p.tasks.named('runClientDev') {
+        def receipt = p.file('run/accelerator-boss-smoke/logs/latest.log')
+        doLast {
+            if (!receipt.isFile() || !receipt.getText('UTF-8').contains('ACCELERATOR_SMOKE_PASS'))
+                throw new GradleException("The isolated encounter did not pass. See $receipt")
+        }
+    }
+} }

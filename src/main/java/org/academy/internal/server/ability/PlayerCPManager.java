@@ -1315,7 +1315,11 @@ public class PlayerCPManager implements AbilitySubsystem {
     }
 
     public float getCalculationIntensity(UUID uuid) {
-        return 1.0f / (1.0f + getCalculationEfficiency(uuid) * 2.0f);
+        return calculationIntensity(getMaxCP(uuid));
+    }
+
+    public static float calculationIntensity(float capacity) {
+        return 1.0f / (1.0f + calculationEfficiency(capacity) * 2.0f);
     }
 
     public float getAbilityPowerMultiplier(UUID uuid) {

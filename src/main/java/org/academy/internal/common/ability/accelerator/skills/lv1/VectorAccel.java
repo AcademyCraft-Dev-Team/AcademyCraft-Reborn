@@ -483,10 +483,13 @@ public final class VectorAccel extends Skill {
                         SoundSource.PLAYERS, 1.0f, 1.0f);
                 player.connection.send(new ClientboundSetEntityMotionPacket(player));
                 if (skill.hasProficiencyMilestone(player, 3)) {
-                    TimedSkillEffectRuntime.put(player, player.getUUID(), skill,
-                            "dash_impact", 40, 6.0f);
+                    armDashImpact(player);
                 }
             });
+        }
+
+        public static void armDashImpact(LivingEntity subject) {
+            TimedSkillEffectRuntime.put(subject, subject.getUUID(), Skills.VECTOR_ACCEL.get(), "dash_impact", 40, 6.0f);
         }
 
         private static void tickCharge(ServerPlayer player) {
@@ -518,6 +521,12 @@ public final class VectorAccel extends Skill {
         public static void onPlayerTick(PlayerTickEvent.Post event) {
             if (!(event.getEntity() instanceof ServerPlayer player)) return;
             Server.tickCharge(player);
+            var system = AbilitySystemServer.getSystem(player);
+            tickDashImpact(player, entity -> !TeamRelations.areAllied(player, entity) && !PvpSetting.shouldPrevent(player, entity),
+                    system.getPlayerAbilityPowerMultiplier(player.getUUID()) * system.getPlayerDamageMultiplier(player.getUUID()));
+        }
+
+        public static void tickDashImpact(LivingEntity player, java.util.function.Predicate<LivingEntity> permitted, float multiplier) {
             var skill = Skills.VECTOR_ACCEL.get();
             var now = player.level().getGameTime();
             var impact = TimedSkillEffectRuntime.get(
@@ -527,16 +536,12 @@ public final class VectorAccel extends Skill {
                     LivingEntity.class,
                     player.getBoundingBox().inflate(0.45),
                     entity -> entity != player && entity.isAlive()
-                            && !TeamRelations.areAllied(player, entity)
-                            && !PvpSetting.shouldPrevent(player, entity)
+                            && permitted.test(entity)
             ).stream().findFirst().orElse(null);
             if (target == null) return;
             TimedSkillEffectRuntime.consume(
                     player.getUUID(), player.getUUID(), skill, "dash_impact", now);
-            var system = AbilitySystemServer.getSystem(player);
-            var damage = impact.value()
-                    * system.getPlayerAbilityPowerMultiplier(player.getUUID())
-                    * system.getPlayerDamageMultiplier(player.getUUID());
+            var damage = impact.value() * multiplier;
             SkillDamageUtil.applyVerifiedTrueHealth(
                     target,
                     SkillDamageSource.of(player, skill, DamageTypes.VEC),
@@ -546,7 +551,7 @@ public final class VectorAccel extends Skill {
             target.setDeltaMovement(target.getDeltaMovement().add(direction.scale(1.2)));
             target.hurtMarked = true;
             player.setDeltaMovement(player.getDeltaMovement().scale(0.5));
-            player.connection.send(new ClientboundSetEntityMotionPacket(player));
+            if (player instanceof ServerPlayer serverPlayer) serverPlayer.connection.send(new ClientboundSetEntityMotionPacket(serverPlayer));
         }
     }
 

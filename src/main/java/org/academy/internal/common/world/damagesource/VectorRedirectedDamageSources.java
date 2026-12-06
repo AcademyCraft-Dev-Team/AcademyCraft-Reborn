@@ -13,7 +13,7 @@ public final class VectorRedirectedDamageSources {
 
     public static DamageSource from(
             DamageSource original,
-            ServerPlayer redirector,
+            net.minecraft.world.entity.LivingEntity redirector,
             @Nullable Entity originalAttacker,
             VectorRedirectKind kind
     ) {
@@ -25,6 +25,6 @@ public final class VectorRedirectedDamageSources {
                     originalAttacker
             );
         }
-        return VectorRedirectedDamageSource.from(original, redirector, originalAttacker, kind);
+        return VectorRedirectedDamageSource.fromActor(original, redirector, originalAttacker, kind);
     }
 }

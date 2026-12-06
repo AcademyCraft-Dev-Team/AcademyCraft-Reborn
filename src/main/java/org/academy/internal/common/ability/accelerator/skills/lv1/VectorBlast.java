@@ -177,13 +177,23 @@ public final class VectorBlast extends Skill {
 
         private static void fire(ServerPlayer player, ServerLevel level) {
             var skill = Skills.VECTOR_BLAST.get();
+            var system = AbilitySystemServer.getSystem(player);
+            fire(player, level, skill.getEffectiveProficiencyMilestone(player),
+                    skill.scaledRange(player, 1), system.getPlayerAbilityPowerMultiplier(player.getUUID())
+                            * system.getPlayerDamageMultiplier(player.getUUID()),
+                    e -> HostileTargets.isDetectable(player, e), e -> true);
+        }
+
+        public static void fire(LivingEntity player, ServerLevel level, int milestone, double rangeScale,
+                                float power, java.util.function.Predicate<LivingEntity> hostile,
+                                java.util.function.Predicate<LivingEntity> movable) {
+            var skill = Skills.VECTOR_BLAST.get();
             var origin = player.getEyePosition();
             var direction = player.getLookAngle();
             if (direction.lengthSqr() <= 1.0e-6) return;
             direction = direction.normalize();
-            var range = skill.scaledRange(player,
-                    skill.hasProficiencyMilestone(player, 2) ? 72.0 : RANGE);
-            var beamRadius = skill.hasProficiencyMilestone(player, 2) ? BEAM_RADIUS * 1.2 : BEAM_RADIUS;
+            var range = rangeScale * (milestone >= 2 ? 72.0 : RANGE);
+            var beamRadius = milestone >= 2 ? BEAM_RADIUS * 1.2 : BEAM_RADIUS;
             var end = origin.add(direction.scale(range));
 
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -194,10 +204,7 @@ public final class VectorBlast extends Skill {
                     Map.of("length", (float) range, "width", (float) beamRadius,
                             "seed", (float) player.getRandom().nextInt(65536)));
 
-            var system = AbilitySystemServer.getSystem(player);
-            var damage = BASE_DAMAGE
-                    * system.getPlayerAbilityPowerMultiplier(player.getUUID())
-                    * system.getPlayerDamageMultiplier(player.getUUID());
+            var damage = BASE_DAMAGE * power;
             var source = SkillDamageSource.of(
                     player,
                     skill,
@@ -212,9 +219,10 @@ public final class VectorBlast extends Skill {
                     ViewTargetScanner.openCenteredCylinder(beamRadius),
                     entity -> entity != player && entity.isAlive()
             )) {
-                if (HostileTargets.isDetectable(player, target)) {
+                if (hostile.test(target)) {
                     SkillDamageUtil.applyVerifiedTrueHealth(target, source, damage);
                 }
+                if (!movable.test(target)) continue;
                 var impulse = blastImpulse(direction, target.getBoundingBox().getCenter().distanceTo(origin), range);
                 EntityMotionGuard.runWithMotionSource(player, () -> target.setDeltaMovement(
                         target.getDeltaMovement().scale(0.25).add(impulse)));
@@ -224,12 +232,12 @@ public final class VectorBlast extends Skill {
                 }
             }
 
-            if (skill.hasProficiencyMilestone(player, 3)) {
-                var blastArea = new AABB(end, end).inflate(skill.scaledRange(player, 3.0));
+            if (milestone >= 3) {
+                var blastArea = new AABB(end, end).inflate(rangeScale * 3.0);
                 for (var target : level.getEntitiesOfClass(
                         LivingEntity.class,
                         blastArea,
-                        entity -> HostileTargets.isDetectable(player, entity))) {
+                        hostile)) {
                     SkillDamageUtil.applyVerifiedTrueHealth(target, source, damage * 0.4f);
                 }
             }

@@ -84,7 +84,7 @@ public final class LinearAttackExecutor {
             LinearSegment segment,
             LinearAttackPayload payload,
             boolean reflected,
-            ServerPlayer reflector,
+            LivingEntity reflector,
             Entity excludedEntity,
             Set<Entity> excludedFoldHits
     ) {
@@ -96,7 +96,7 @@ public final class LinearAttackExecutor {
                         && payload.canTarget(entity, reflected, reflector)
                         && (!reflected
                         || !(entity instanceof LivingEntity living)
-                        || !CtaFriendlyFireWhitelist.shouldProtect(reflector, living));
+                        || !(reflector instanceof ServerPlayer player) || !CtaFriendlyFireWhitelist.shouldProtect(player, living));
         var candidates = ViewTargetScanner.scanOrdered(
                 level,
                 excludedEntity,

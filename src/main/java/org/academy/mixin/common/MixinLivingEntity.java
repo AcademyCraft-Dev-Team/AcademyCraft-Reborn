@@ -71,8 +71,15 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
     @WrapMethod(method = "hurtServer")
     private boolean academy$observeDamage(ServerLevel level, DamageSource source, float amount,
                                            Operation<Boolean> original) {
+        var entity = (LivingEntity) (Object) this;
+        if (!TrueDamageCompatibility.isHurtNotification(entity)
+                && org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.active(entity)) {
+            amount = org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.intercept(entity, source, amount);
+            if (!(amount > 0)) return false;
+        }
+        float remaining = amount;
         return org.academy.api.server.damage.HealthDamageObservations.observe(
-                (LivingEntity) (Object) this, source, amount, () -> original.call(level, source, amount));
+                entity, source, remaining, () -> original.call(level, source, remaining));
     }
 
     @Inject(
@@ -208,9 +215,15 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
     @WrapMethod(method = "actuallyHurt")
     private void academy$blockElectricalHurt(ServerLevel level, DamageSource source, float amount,
                                              Operation<Void> original) {
+        var entity = (LivingEntity) (Object) this;
+        if (org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.active(entity)) {
+            amount = org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.intercept(entity, source, amount);
+            if (!(amount > 0)) return;
+        }
+        float remaining = amount;
         if (!CategoryDamageRuntime.blocksOutgoingDamage(source)) {
             org.academy.api.server.damage.HealthDamageObservations.observe(
-                    (LivingEntity) (Object) this, source, amount, () -> original.call(level, source, amount));
+                    entity, source, remaining, () -> original.call(level, source, remaining));
         }
     }
 

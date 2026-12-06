@@ -27,6 +27,7 @@ import org.academy.internal.server.time.TemporalEntityTracking;
 import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
+import java.util.function.Predicate;
 
 public class Plasma extends RenderOnlyEntity {
     private static final EntityDataAccessor<Float> GATHER_PROGRESS = SynchedEntityData.defineId(
@@ -42,6 +43,7 @@ public class Plasma extends RenderOnlyEntity {
     private static final int LAUNCH_DELAY_TICKS = 4;
 
     private @Nullable UUID ownerUUID;
+    private @Nullable Predicate<LivingEntity> actorTargets;
     private @Nullable Vec3 targetPosition;
     private double travelSpeed;
     private float damage;
@@ -151,16 +153,25 @@ public class Plasma extends RenderOnlyEntity {
         entityData.set(LAUNCHED, true);
     }
 
+    private float impactVolume = 1f;
+
+    public void launchForActor(LivingEntity owner, Vec3 target, double speed, float damage,
+                               float radius, int milestone, Predicate<LivingEntity> permitted, float volume) {
+        actorTargets = java.util.Objects.requireNonNull(permitted);
+        impactVolume = Math.clamp(volume, 0f, 1f);
+        launch(owner.getUUID(), target, speed, damage, radius, 0, false, milestone);
+    }
+
     private void impact() {
         if (!(level() instanceof ServerLevel level)) return;
         var impact = position();
         SkillVfxService.plasmaImpact(level, impact, damageRadius);
-        var owner = ownerUUID == null
-                ? null
-                : level.getServer().getPlayerList().getPlayer(ownerUUID);
+        var sourceEntity = ownerUUID == null ? null : actorTargets == null
+                ? level.getServer().getPlayerList().getPlayer(ownerUUID) : level.getEntity(ownerUUID);
+        LivingEntity owner = sourceEntity instanceof LivingEntity living ? living : null;
 
         level.playSound(null, impact.x, impact.y, impact.z,
-                SoundEvents.PLASMA_GENERATION_BOOM.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
+                SoundEvents.PLASMA_GENERATION_BOOM.get(), SoundSource.PLAYERS, impactVolume, 1.0f);
 
         if (owner != null && damage > 0.0f && damageRadius > 0.0f) {
             var source = SkillDamageSource.of(
@@ -174,7 +185,7 @@ public class Plasma extends RenderOnlyEntity {
                     LivingEntity.class,
                     area,
                     target -> target != owner
-                            && target.isAlive()
+                            && target.isAlive() && (actorTargets == null || actorTargets.test(target))
                             && target.distanceToSqr(impact) <= radiusSquared
             )) {
                 SkillDamageUtil.applyVerifiedTrueHealth(target, source, damage);
@@ -186,7 +197,7 @@ public class Plasma extends RenderOnlyEntity {
                         for (var target : level.getEntitiesOfClass(
                                 LivingEntity.class,
                                 area,
-                                entity -> entity != owner && entity.isAlive()
+                                entity -> entity != owner && entity.isAlive() && (actorTargets == null || actorTargets.test(entity))
                                         && entity.distanceToSqr(impact) <= radiusSquared)) {
                             SkillDamageUtil.applyVerifiedTrueHealth(
                                     target, source, damage * 0.08f);
@@ -196,8 +207,8 @@ public class Plasma extends RenderOnlyEntity {
             }
         }
 
-        if (destroyBlocks && owner != null && explosionPower > 0.0f) {
-            destroyExplosionBlocks(level, owner, impact, explosionPower);
+        if (destroyBlocks && owner instanceof ServerPlayer player && explosionPower > 0.0f) {
+            destroyExplosionBlocks(level, player, impact, explosionPower);
         }
     }
 
