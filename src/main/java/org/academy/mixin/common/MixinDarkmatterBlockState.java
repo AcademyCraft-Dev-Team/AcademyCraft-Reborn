@@ -1,0 +1,21 @@
+package org.academy.mixin.common;
+
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import org.academy.internal.common.world.level.block.DarkmatterConfigurableBlock;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+
+@Mixin(BlockBehaviour.BlockStateBase.class)
+abstract class MixinDarkmatterBlockState {
+    @Shadow public abstract Block getBlock();
+
+    @ModifyReturnValue(method = "blocksMotion", at = @At("RETURN"))
+    private boolean academy$darkmatterWeatherCover(boolean original) {
+        return getBlock() instanceof DarkmatterConfigurableBlock
+                ? ((net.minecraft.world.level.block.state.BlockState) (Object) this).getValue(DarkmatterConfigurableBlock.WEATHER_COVER)
+                : original;
+    }
+}

@@ -15,7 +15,7 @@ import java.util.UUID;
 /** Settings that travel with a shaped block item and are identical for program placement. */
 public record DarkmatterBlockBehavior(Optional<Identifier> template, int range, Optional<String> packageName,
                                       int triggers, int delayTicks, Effect effect, AccessRule passage,
-                                      AccessRule visibility, Funding funding) {
+                                      AccessRule visibility, Funding funding, boolean glint, boolean jadeDisguise) {
     public static final int MAX_RANGE = 16;
     public static final int MAX_DELAY = 1_200;
     public static final DarkmatterBlockBehavior NONE =
@@ -34,8 +34,19 @@ public record DarkmatterBlockBehavior(Optional<Identifier> template, int range, 
             AccessRule.CODEC.optionalFieldOf("passage", AccessRule.NONE).forGetter(DarkmatterBlockBehavior::passage),
             AccessRule.CODEC.optionalFieldOf("visibility", AccessRule.ALL).forGetter(DarkmatterBlockBehavior::visibility),
             Codec.STRING.comapFlatMap(Funding::decode, Funding::id).optionalFieldOf("funding", Funding.CASTER)
-                    .forGetter(DarkmatterBlockBehavior::funding)
-    ).apply(instance, DarkmatterBlockBehavior::new));
+                    .forGetter(DarkmatterBlockBehavior::funding),
+            Codec.BOOL.optionalFieldOf("glint").forGetter(value -> Optional.of(value.glint())),
+            Codec.BOOL.optionalFieldOf("jade_disguise", true).forGetter(DarkmatterBlockBehavior::jadeDisguise)
+    ).apply(instance, (template, range, name, triggers, delay, effect, passage, visibility, funding, glint, jade) ->
+            new DarkmatterBlockBehavior(template, range, name, triggers, delay, effect, passage, visibility, funding,
+                    glint.orElse(template.isPresent()), jade)));
+
+    public DarkmatterBlockBehavior(Optional<Identifier> template, int range, Optional<String> packageName,
+                                   int triggers, int delayTicks, Effect effect, AccessRule passage,
+                                   AccessRule visibility, Funding funding) {
+        this(template, range, packageName, triggers, delayTicks, effect, passage, visibility, funding,
+                template.isPresent(), true);
+    }
 
     public DarkmatterBlockBehavior(Optional<Identifier> template, int range, Optional<String> packageName,
                                    int triggers, int delayTicks) {
@@ -73,7 +84,7 @@ public record DarkmatterBlockBehavior(Optional<Identifier> template, int range, 
     }
 
     public boolean customAppearance() {
-        return template.isPresent() || !visibility.equals(AccessRule.ALL);
+        return glint || template.isPresent() || !visibility.equals(AccessRule.ALL);
     }
 
     /** A deny list allows all identities except its members. An allow list allows only its members. */

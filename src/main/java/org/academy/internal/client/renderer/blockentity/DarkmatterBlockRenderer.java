@@ -62,7 +62,7 @@ final class DarkmatterBlockRenderer implements BlockEntityRenderer<DarkmatterBlo
         var appearance = template.orElseGet(() -> block.getBlockState()
                 .setValue(DarkmatterConfigurableBlock.CUSTOM_APPEARANCE, false));
         models.update(state.model, appearance, context);
-        if (template.isPresent()) {
+        if (behavior.glint()) {
             var parts = new ArrayList<BlockStateModelPart>();
             Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(appearance)
                     .collectParts(BlockAndTintGetter.EMPTY, net.minecraft.core.BlockPos.ZERO, appearance,

@@ -31,7 +31,7 @@ import java.util.function.Consumer;
 final class DarkmatterBlockBehaviorScreen extends UiScreen {
     private static final String KEY = "screen.academy.darkmatter_shaping.block_behavior.";
     private static final int WIDTH = 284;
-    private static final int HEIGHT = 326;
+    private static final int HEIGHT = 346;
     private final DarkmatterShapingScreen parent;
     private final DarkmatterBlockBehavior current;
     private final BiConsumer<DarkmatterBlockBehavior, Boolean> apply;
@@ -48,6 +48,8 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
     private boolean passageDeny;
     private boolean visibilityDeny;
     private boolean gravity;
+    private boolean glint;
+    private boolean jadeDisguise;
 
     DarkmatterBlockBehaviorScreen(DarkmatterShapingScreen parent, DarkmatterBlockBehavior current,
                                   boolean gravity, BiConsumer<DarkmatterBlockBehavior, Boolean> apply) {
@@ -56,6 +58,8 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
         this.current = current;
         this.apply = apply;
         this.gravity = gravity;
+        glint = current.glint();
+        jadeDisguise = current.jadeDisguise();
         triggers = current.triggers();
         effect = current.effect();
         funding = current.funding();
@@ -152,6 +156,10 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
         });
         panel.addChild("funding_button", fundingButton);
         panel.addChild("funding_label", fundingLabel);
+        label(panel, "glint", 12, 291, 96);
+        toggle(panel, "glint", 110, 290, glint, checked -> glint = checked);
+        label(panel, "jade_disguise", 147, 291, 94);
+        toggle(panel, "jade_disguise", 243, 290, jadeDisguise, checked -> jadeDisguise = checked);
         separator(frame, formHeight + 5);
         var button = DarkmatterShapingScreen.textButton(Component.translatable("gui.done").getString(), 80, 18);
         button.setLayoutParams(at(192, formHeight + 11, 80, 18));
@@ -177,7 +185,8 @@ final class DarkmatterBlockBehaviorScreen extends UiScreen {
             apply.accept(new DarkmatterBlockBehavior(Optional.ofNullable(templateId),
                     Integer.parseInt(range.getText().strip()), name.isEmpty() ? Optional.empty() : Optional.of(name),
                     triggers, Integer.parseInt(delay.getText().strip()), effect,
-                    parseRule(passage.getText(), passageDeny), parseRule(visibility.getText(), visibilityDeny), funding),
+                    parseRule(passage.getText(), passageDeny), parseRule(visibility.getText(), visibilityDeny), funding,
+                    glint, jadeDisguise),
                     gravity);
             onClose();
         } catch (IllegalArgumentException invalid) {

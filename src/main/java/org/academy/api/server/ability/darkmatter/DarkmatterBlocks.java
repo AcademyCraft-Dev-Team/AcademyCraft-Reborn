@@ -105,7 +105,7 @@ public final class DarkmatterBlocks {
                                 java.util.function.BooleanSupplier settle) {
         if (!canPlace(owner, pos, profile)) return false;
         var level = owner.level();
-        var state = Blocks.DARKMATTER_BLOCK.get().stateForProfile(profile);
+        var state = Blocks.DARKMATTER_BLOCK.get().stateForProfile(profile, level, pos);
         if (!level.setBlock(pos, state, Block.UPDATE_CLIENTS)) return false;
         if (!settle.getAsBoolean()) {
             level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);

@@ -14,6 +14,15 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class DarkmatterBlockBehaviorTest {
     @Test
+    void legacyTemplateKeepsGlintWhilePlainBlocksStayUnlit() {
+        var legacy = JsonParser.parseString("""
+                {"template":"minecraft:tnt"}
+                """);
+        assertTrue(DarkmatterBlockBehavior.CODEC.parse(JsonOps.INSTANCE, legacy).getOrThrow().glint());
+        assertFalse(DarkmatterBlockBehavior.NONE.glint());
+    }
+
+    @Test
     void olderShapedItemsKeepTheirPhysicsAndDefaultBehavior() {
         var legacy = JsonParser.parseString("""
                 {"hardness":12.5,"explosion_resistance":180,"gravity":true}
@@ -29,7 +38,8 @@ class DarkmatterBlockBehaviorTest {
         var behavior = new DarkmatterBlockBehavior(Optional.of(Identifier.parse("minecraft:stone_slab")), 4,
                 Optional.of("placed"), DarkmatterBlockBehavior.Trigger.PLACE.mask(), 20,
                 DarkmatterBlockBehavior.Effect.FRACTAL, new DarkmatterBlockBehavior.AccessRule(false, List.of(listed)),
-                new DarkmatterBlockBehavior.AccessRule(true, List.of(listed)), DarkmatterBlockBehavior.Funding.ENDPOINT);
+                new DarkmatterBlockBehavior.AccessRule(true, List.of(listed)), DarkmatterBlockBehavior.Funding.ENDPOINT,
+                false, false);
         var profile = new DarkmatterBlockProfile(15, 50, false, behavior);
         var packet = Unpooled.buffer();
         try {

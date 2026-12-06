@@ -156,7 +156,8 @@ public final class ProgramFactorAbilityNodes {
                             optionalInput("delay", FLOAT), optionalInput("effect", TEXT),
                             optionalInput("passage", FACTOR_COLLECTION), optionalInput("passage_deny_list", BOOLEAN),
                             optionalInput("visibility", FACTOR_COLLECTION), optionalInput("visibility_deny_list", BOOLEAN),
-                            optionalInput("funding", TEXT)),
+                            optionalInput("funding", TEXT), optionalInput("glint", BOOLEAN),
+                            optionalInput("jade_disguise", BOOLEAN)),
                     (context, config, inputs) -> {
                         var position = (ProgramBlockPosition) BridgeKind.BLOCK.unpack(context, factor(inputs, "position"));
                         var runtime = frame(context).environment(org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramRuntime.class)
@@ -164,8 +165,9 @@ public final class ProgramFactorAbilityNodes {
                         if (config.mode().equals("liquid")) {
                             return stage(context, runtime.constructLiquid(position, config.liquid()));
                         }
+                        var template = text(inputs, "template").map(Identifier::parse);
                         var behavior = new DarkmatterBlockBehavior(
-                                text(inputs, "template").map(Identifier::parse),
+                                template,
                                 integer(inputs, "range", 1, 1, DarkmatterBlockBehavior.MAX_RANGE),
                                 text(inputs, "package_name"),
                                 integer(inputs, "triggers", 0, 0, (1 << DarkmatterBlockBehavior.Trigger.values().length) - 1),
@@ -174,7 +176,9 @@ public final class ProgramFactorAbilityNodes {
                                         .orElse(DarkmatterBlockBehavior.Effect.NONE),
                                 accessRule(inputs, "passage", false), accessRule(inputs, "visibility", true),
                                 text(inputs, "funding").map(DarkmatterBlockBehavior.Funding::parse)
-                                        .orElse(DarkmatterBlockBehavior.Funding.CASTER));
+                                        .orElse(DarkmatterBlockBehavior.Funding.CASTER),
+                                inputs.first("glint").map(value -> Boolean.TRUE.equals(value.value())).orElse(template.isPresent()),
+                                inputs.first("jade_disguise").map(value -> Boolean.TRUE.equals(value.value())).orElse(true));
                         var profile = new DarkmatterBlockProfile(number(inputs, "hardness", config.hardness()),
                                 number(inputs, "explosion_resistance", config.explosionResistance()),
                                 inputs.first("gravity").map(value -> Boolean.TRUE.equals(value.value())).orElse(false), behavior);

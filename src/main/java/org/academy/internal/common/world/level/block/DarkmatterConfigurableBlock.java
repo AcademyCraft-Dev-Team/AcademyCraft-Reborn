@@ -54,12 +54,15 @@ import java.util.Optional;
 public final class DarkmatterConfigurableBlock extends FallingBlock implements EntityBlock {
     public static final BooleanProperty GRAVITY = BooleanProperty.create("gravity");
     public static final BooleanProperty CUSTOM_APPEARANCE = BooleanProperty.create("custom_appearance");
+    public static final BooleanProperty WEATHER_COVER = BooleanProperty.create("weather_cover");
     public static final MapCodec<DarkmatterConfigurableBlock> CODEC =
             simpleCodec(DarkmatterConfigurableBlock::new);
 
     public DarkmatterConfigurableBlock(BlockBehaviour.Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(GRAVITY, false).setValue(CUSTOM_APPEARANCE, false));
+        // Older chunks have neither this property nor a heightmap entry for this block.
+        registerDefaultState(stateDefinition.any().setValue(GRAVITY, false).setValue(CUSTOM_APPEARANCE, false)
+                .setValue(WEATHER_COVER, false));
     }
 
     @Override
@@ -69,18 +72,26 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(GRAVITY, CUSTOM_APPEARANCE);
+        builder.add(GRAVITY, CUSTOM_APPEARANCE, WEATHER_COVER);
     }
 
     @Override
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
         var profile = DarkmatterBlockItem.profile(context.getItemInHand());
-        return DarkmatterBlocks.validProfile(profile) ? stateForProfile(profile) : null;
+        return DarkmatterBlocks.validProfile(profile) ? stateForProfile(profile, context.getLevel(), context.getClickedPos()) : null;
     }
 
     public BlockState stateForProfile(DarkmatterBlockProfile profile) {
+        return stateForProfile(profile, EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+    }
+
+    public BlockState stateForProfile(DarkmatterBlockProfile profile, BlockGetter level, BlockPos pos) {
+        var behavior = profile.behavior();
+        var cover = !behavior.passage().equals(org.academy.api.common.ability.darkmatter.DarkmatterBlockBehavior.AccessRule.ALL)
+                && behavior.template().flatMap(DarkmatterConfigurableBlock::resolveTemplate)
+                .map(template -> !template.getCollisionShape(level, pos).isEmpty()).orElse(true);
         return defaultBlockState().setValue(GRAVITY, profile.gravity())
-                .setValue(CUSTOM_APPEARANCE, profile.behavior().customAppearance());
+                .setValue(CUSTOM_APPEARANCE, behavior.customAppearance()).setValue(WEATHER_COVER, cover);
     }
 
     @Override

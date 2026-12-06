@@ -13,6 +13,7 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.academy.api.common.ability.darkmatter.DarkmatterBlockBehavior;
 import org.academy.api.common.ability.darkmatter.DarkmatterBlockProfile;
+import org.academy.internal.common.world.level.block.DarkmatterConfigurableBlock;
 import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
@@ -43,7 +44,22 @@ public final class DarkmatterBlockEntity extends BlockEntity {
 
     public void setProfile(DarkmatterBlockProfile profile) {
         this.profile = profile == null ? DarkmatterBlockProfile.DEFAULT : profile;
+        syncProfileState();
         setChanged();
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        syncProfileState();
+    }
+
+    private void syncProfileState() {
+        if (level instanceof net.minecraft.server.level.ServerLevel server
+                && getBlockState().getBlock() instanceof DarkmatterConfigurableBlock block) {
+            var state = block.stateForProfile(profile, server, worldPosition);
+            if (state != getBlockState()) server.setBlockAndUpdate(worldPosition, state);
+        }
     }
 
     public @Nullable UUID owner() {
@@ -173,7 +189,8 @@ public final class DarkmatterBlockEntity extends BlockEntity {
                     ? DarkmatterBlockBehavior.AccessRule.ALL : DarkmatterBlockBehavior.AccessRule.NONE;
             var visibleProfile = new DarkmatterBlockProfile(profile.hardness(), profile.explosionResistance(),
                     profile.gravity(), new DarkmatterBlockBehavior(behavior.template(), 1, Optional.empty(), 0, 20,
-                    DarkmatterBlockBehavior.Effect.NONE, passage, visibility));
+                    DarkmatterBlockBehavior.Effect.NONE, passage, visibility, DarkmatterBlockBehavior.Funding.CASTER,
+                    behavior.glint(), behavior.jadeDisguise()));
             DarkmatterBlockProfile.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, visibleProfile)
                     .result().ifPresent(encoded -> tag.put("profile", encoded));
         }
