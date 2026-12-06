@@ -33,6 +33,12 @@ public final class ProgramInvocationContext {
     private final @Nullable Object meleeTarget;
     private final @Nullable String chatMessage;
     private final ProgramRunTrace runTrace = new ProgramRunTrace();
+    private ProgramFactorBoxQuery.@Nullable Pages boxPages;
+
+    ProgramFactorBoxQuery.Pages boxPages() {
+        if (boxPages == null) boxPages = new ProgramFactorBoxQuery.Pages();
+        return boxPages;
+    }
     private boolean errorsSilenced;
     private @Nullable PackageLibrary packages;
     private @Nullable Event blockEvent;

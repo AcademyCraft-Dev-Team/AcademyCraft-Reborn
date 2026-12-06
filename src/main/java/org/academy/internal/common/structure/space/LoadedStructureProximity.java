@@ -17,6 +17,8 @@ import java.util.*;
 /** Reuses the native/Sable loaded collision observations without acquiring control or loading plots. */
 public final class LoadedStructureProximity {
     public static final int MAX_CANDIDATES = 256;
+    // Each backend has its own loaded-body limit (64 native, 4096 scanned by Sable).
+    private static final int BOX_CANDIDATES_PER_BACKEND = 4_096;
     public static final Comparator<StructureProximity> ORDER = Comparator.comparingDouble(StructureProximity::distance)
             .thenComparing(value -> value.reference().backend().toString())
             .thenComparing(value -> value.reference().id().toString());
@@ -70,11 +72,9 @@ public final class LoadedStructureProximity {
         var area = bounds.inflate(1.0E-5);
         var shape = BlockStructureOrientedBox.axisAligned(area);
         var matches = new LinkedHashMap<StructureRef, StructureProximity>();
-        int remaining = MAX_CANDIDATES;
         for (var backend : StructureBackendRouter.orientationBackends(host)) {
-            var candidates = backend.nearby(host, area, remaining);
+            var candidates = backend.nearby(host, area, BOX_CANDIDATES_PER_BACKEND);
             if (!candidates.complete()) throw new IllegalStateException("structure_query_coverage_unavailable");
-            remaining -= candidates.bodies().size();
             for (var body : candidates.bodies()) {
                 var pose = body.motion().pose();
                 if (body.localBoxes().stream().noneMatch(box -> shape.intersects(BlockStructureOrientedBox.transform(box, pose)))) continue;

@@ -137,7 +137,7 @@ public final class ProgramVm {
             var library = invocation.map(ProgramInvocationContext::packages).orElse(null);
             if (library != null) context.bindPackages((call, inputs, pure) ->
                     invokePackage(context.nodeId(), call, inputs, pure, library, gameTime, budget, executors, attachment),
-                    packageFrame);
+                    packageFrame, packagePath);
             var trace = packageFrame == null ? invocation.map(ProgramInvocationContext::runTrace).orElse(null) : null;
             while (true) {
                 // Existing graphs sometimes wire the end of a foreach body back explicitly.

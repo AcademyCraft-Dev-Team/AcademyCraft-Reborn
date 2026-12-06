@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.api.common.ability.program.ProgramFactor;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -41,7 +42,7 @@ public final class ProgramActionTransaction {
 
     /** Creates a transaction whose actions settle as their flow nodes are reached. */
     public static ProgramActionTransaction sequential() {
-        return new ProgramActionTransaction(DEFAULT_MAX_ACTIONS, SettlementMode.SEQUENTIAL);
+        return new ProgramActionTransaction(ProgramFactor.Collection.MAX_MEMBERS, SettlementMode.SEQUENTIAL);
     }
 
     public void stage(int nodeId, ProgramAction action) {

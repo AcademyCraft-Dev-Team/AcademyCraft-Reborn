@@ -3169,7 +3169,7 @@
   "screen.academy.program.node.query.factor_block_exists": "方块存在",
   "screen.academy.program.node.query.factor_block_exists.description": "查询已加载的目标位置是否有方块。",
   "screen.academy.program.node.query.factor_box_targets": "点到点获取目标",
-  "screen.academy.program.node.query.factor_box_targets.description": "收集两个【坐标】向量之间已加载的目标。方块模式可同时收集空气坐标。",
+  "screen.academy.program.node.query.factor_box_targets.description": "收集【起点】和【终点】之间已加载的目标，每次最多 1024 个。再次施放会继续同一选区，取完后从头开始。方块模式可包含空气，每批先列出非空气方块。",
   "screen.academy.program.node.query.factor_chargeable_nearby": "附近可充能方块",
   "screen.academy.program.node.query.factor_chargeable_nearby.description": "收集附近可储能或传播红石信号的方块。",
   "screen.academy.program.node.query.factor_darkmatter_nearby": "附近未元目标",

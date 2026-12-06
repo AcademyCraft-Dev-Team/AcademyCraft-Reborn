@@ -41,6 +41,7 @@ import org.academy.internal.common.ability.program.ProgramPackageNodes;
 import org.academy.internal.common.ability.program.ProgramRunTrace;
 import org.academy.internal.common.ability.program.ProgramVmDiagnostic;
 import org.academy.internal.common.ability.program.PrecisionBoxQuerySmoke;
+import org.academy.internal.common.ability.program.PrecisionIdentityPagesSmoke;
 import org.academy.internal.common.ability.program.PrecisionDisplacementSmoke;
 import org.academy.internal.common.ability.program.PrecisionLookTargetSmoke;
 import org.academy.internal.common.ability.program.PrecisionMagnetismSmoke;
@@ -107,6 +108,35 @@ public final class PrecisionQueryPlaySmoke {
             isolated(client); check(++ticks < 2200, "query/play smoke deadline at phase " + phase);
             phaseTicks++;
             if (screenshotFailure != null) throw new IllegalStateException(screenshotFailure);
+            if (Boolean.getBoolean("academy.precisionBoxPagesSmoke")) {
+                if (phase == 0) {
+                    language = client.getLanguageManager().getSelected();
+                    pending = server(player -> {
+                        AbilitySystemServer.getSystem(player).setPlayerAbilityCategory(player.getUUID(), AbilityCategories.ACCELERATOR.get());
+                        PrecisionBoxQuerySmoke.verify(player);
+                        PrecisionBoxQuerySmoke.verifyPages(player);
+                        return true;
+                    });
+                    next();
+                } else if (pending.isDone()) {
+                    pending.join();
+                    if (phase == 1) CHECKS.add("Dirt exact, air exact and block-exists branches each replaced 2048 cells in two disjoint batches of 1024.");
+                    if (Boolean.getBoolean("academy.precisionIdentityPagesSmoke")) {
+                        if (phase == 1) {
+                            pending = server(PrecisionIdentityPagesSmoke::entities);
+                            next();
+                        } else if (phase == 2) {
+                            CHECKS.add((String) pending.join());
+                            pending = server(PrecisionIdentityPagesSmoke::structures);
+                            next();
+                        } else {
+                            CHECKS.add((String) pending.join());
+                            finish(client, null);
+                        }
+                    } else finish(client, null);
+                }
+                return;
+            }
             if (Boolean.getBoolean("academy.vectorDeliverySmoke")) {
                 if (phase == 0) {
                     language = client.getLanguageManager().getSelected();
@@ -1526,7 +1556,9 @@ public final class PrecisionQueryPlaySmoke {
             var report = new LinkedHashMap<String, Object>();
             report.put("passed", failure == null); report.put("language", language); report.put("phase", phase); report.put("client_ticks", ticks);
             report.put("checks", CHECKS); report.put("screenshots", SCREENSHOTS); report.put("observations", OBSERVATIONS);
-            report.put("scope", Boolean.getBoolean("academy.vectorDeliverySmoke") ? List.of("Integrated-server vector delivery node and physical block flight")
+            report.put("scope", Boolean.getBoolean("academy.precisionIdentityPagesSmoke") ? List.of("Integrated-server block, entity and Sable structure box selection")
+                    : Boolean.getBoolean("academy.precisionBoxPagesSmoke") ? List.of("Integrated-server block selection and filter executors")
+                    : Boolean.getBoolean("academy.vectorDeliverySmoke") ? List.of("Integrated-server vector delivery node and physical block flight")
                     : DIAGNOSTICS ? List.of("One isolated zh_cn integrated client/server using real request and execute packets",
                     "Two HUD surfaces and saved-slot editor restoration; no external server or source save modified")
                     : List.of("One real integrated client/server, saved revision and actual Misaka request/execute/observe/status handlers",

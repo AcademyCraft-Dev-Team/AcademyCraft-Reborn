@@ -7,6 +7,7 @@ import org.academy.api.common.ability.program.ProgramValue;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -20,6 +21,7 @@ public final class ProgramVmContext implements ProgramExecutionContext {
     private @Nullable Identifier nodeType;
     private @Nullable PackageRunner packageRunner;
     private @Nullable PackageFrame packageFrame;
+    private List<String> packagePath = List.of();
 
     ProgramVmContext(
             long gameTime,
@@ -72,10 +74,13 @@ public final class ProgramVmContext implements ProgramExecutionContext {
         variables.remove(name);
     }
 
-    void bindPackages(@Nullable PackageRunner runner, @Nullable PackageFrame frame) {
+    void bindPackages(@Nullable PackageRunner runner, @Nullable PackageFrame frame, List<String> path) {
         packageRunner = runner;
         packageFrame = frame;
+        packagePath = path;
     }
+
+    List<String> packagePath() { return packagePath; }
 
     org.academy.api.common.ability.program.ProgramNodeStep invokePackage(
             ProgramPackageNodes.Call call, org.academy.api.common.ability.program.ProgramInputView inputs, boolean pure) {

@@ -1,8 +1,10 @@
 package org.academy.internal.common.ability.program;
 
+import com.google.common.cache.Cache;
+import com.google.common.cache.CacheBuilder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.program.ProgramFactor;
@@ -10,32 +12,53 @@ import org.academy.api.common.ability.program.ProgramStructureReference;
 import org.academy.api.common.ability.program.ProgramVector;
 import org.academy.internal.common.structure.space.LoadedStructureProximity;
 import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Function;
 
 final class ProgramFactorBoxQuery {
     private static final int RESULT_LIMIT = ProgramFactor.Collection.MAX_MEMBERS;
+    private static final Pager<BlockPos> BLOCKS = new Pager<>(pages -> pages.blocks);
+    private static final Pager<String> IDENTITIES = new Pager<>(pages -> pages.identities);
+
+    private record Selection(UUID program, int slot, List<String> path, int node, Identifier dimension,
+                             AABB bounds, double radius, String kind, boolean includeAir) {}
+
+    static final class Pages {
+        private final Cache<Selection, Optional<BlockPos>> blocks = CacheBuilder.newBuilder().maximumSize(256).build();
+        private final Cache<Selection, Optional<String>> identities = CacheBuilder.newBuilder().maximumSize(256).build();
+    }
 
     private ProgramFactorBoxQuery() {
     }
 
     static List<ProgramFactor> run(ServerPlayer player, String kind, boolean includeAir, ProgramVector first, ProgramVector second) {
+        return run(null, player, kind, includeAir, first, second);
+    }
+
+    static List<ProgramFactor> run(@Nullable ProgramVmContext context, ServerPlayer player, String kind, boolean includeAir,
+                                   ProgramVector first, ProgramVector second) {
         var radius = ProgramFactorSpatialNodes.queryLimit(player);
         var origin = player.position();
         var box = bounds(origin, radius, first, second);
         if (!player.isAlive() || player.isRemoved()) return List.of();
         return switch (kind) {
-            case "entity" -> entities(player, box, radius);
-            case "block" -> {
-                var result = new ArrayList<ProgramFactor>();
-                blocks(player, box, radius, false, result);
-                if (includeAir && result.size() < RESULT_LIMIT) blocks(player, box, radius, true, result);
-                yield result;
+            case "entity", "structure" -> {
+                var targets = kind.equals("entity") ? entities(player, box, radius)
+                        : LoadedStructureProximity.intersecting(player.level(), box, origin, radius).stream()
+                        .map(hit -> new Target(hit.reference().backend() + "/" + hit.reference().id(),
+                                new ProgramFactor.Structure(new ProgramStructureReference(hit.reference(), hit.runtimeId())),
+                                hit.distance())).toList();
+                var ordered = targets.stream().sorted(Comparator.comparing(Target::key)).toList();
+                yield IDENTITIES.read(context, player, kind, box, radius, false,
+                        (start, result) -> select(ordered, start, result));
             }
-            case "structure" -> LoadedStructureProximity.intersecting(player.level(), box, origin, radius).stream()
-                    .limit(RESULT_LIMIT).map(hit -> (ProgramFactor) new ProgramFactor.Structure(
-                            new ProgramStructureReference(hit.reference(), hit.runtimeId()))).toList();
+            case "block" -> blockPage(context, player, box, radius, includeAir);
             default -> throw new IllegalArgumentException("Unknown spatial target kind");
         };
     }
@@ -55,25 +78,92 @@ final class ProgramFactorBoxQuery {
                 && point.z >= box.minZ && point.z <= box.maxZ;
     }
 
-    private static List<ProgramFactor> entities(ServerPlayer player, AABB box, double radius) {
+    private record Target(String key, ProgramFactor value, double distance) {}
+
+    private static @Nullable String select(List<Target> ordered, @Nullable String start, List<ProgramFactor> result) {
+        int first = 0;
+        while (start != null && first < ordered.size() && ordered.get(first).key().compareTo(start) < 0) first++;
+        int end = first + Math.min(RESULT_LIMIT, ordered.size() - first);
+        // Membership follows stable identities even when structures move. Within each page
+        // structures retain nearest-first order, with identity as the tie breaker.
+        ordered.subList(first, end).stream().sorted(Comparator.comparingDouble(Target::distance))
+                .map(Target::value).forEachOrdered(result::add);
+        return end < ordered.size() ? ordered.get(end).key() : null;
+    }
+
+    private static List<Target> entities(ServerPlayer player, AABB box, double radius) {
         var candidates = player.level().getEntities(player, box.inflate(1.0E-7),
                 entity -> entity.isAlive() && !entity.isRemoved() && !entity.isSpectator()
                         && contains(box, entity.position())
                         && ServerProgramTargetResolver.isWithinRadius(player.position(), entity.position(), radius)
                         && !PvpSetting.shouldPrevent(player, entity));
-        return ProgramEntityTargetOrder.sortedLimit(candidates, RESULT_LIMIT, Entity::getUUID).stream()
-                .map(entity -> (ProgramFactor) new ProgramFactor.Entity(entity.getUUID())).toList();
+        return candidates.stream().map(entity -> new Target(entity.getUUID().toString(),
+                new ProgramFactor.Entity(entity.getUUID()), 0)).toList();
     }
 
-    private static void blocks(ServerPlayer player, AABB box, double radius, boolean air, List<ProgramFactor> result) {
-        var level = player.level();
+    private static List<ProgramFactor> blockPage(@Nullable ProgramVmContext context, ServerPlayer player, AABB box,
+                                                double radius, boolean includeAir) {
         var minimum = BlockPos.containing(box.minX, box.minY, box.minZ);
         var maximum = BlockPos.containing(box.maxX, box.maxY, box.maxZ);
+        var cells = new AABB(minimum.getX(), minimum.getY(), minimum.getZ(), maximum.getX(), maximum.getY(), maximum.getZ());
+        return BLOCKS.read(context, player, "block", cells, radius, includeAir,
+                (start, result) -> scan(player, minimum, maximum, radius, includeAir, start, result));
+    }
+
+    private interface Scan<K> {
+        @Nullable K read(@Nullable K start, List<ProgramFactor> result);
+    }
+
+    private static final class Pager<K> {
+        private final Cache<ServerPlayer, Cache<Selection, K>> players = CacheBuilder.newBuilder().weakKeys().build();
+        private final Function<Pages, Cache<Selection, Optional<K>>> startsFor;
+
+        Pager(Function<Pages, Cache<Selection, Optional<K>>> startsFor) {
+            this.startsFor = startsFor;
+        }
+
+        List<ProgramFactor> read(@Nullable ProgramVmContext context, ServerPlayer player, String kind, AABB bounds,
+                                 double radius, boolean includeAir, Scan<K> scan) {
+            var result = new ArrayList<ProgramFactor>();
+            var invocation = context == null ? null : context.attachment(ProgramExecutionFrame.class)
+                    .flatMap(ProgramExecutionFrame::invocation).orElse(null);
+            if (invocation == null) {
+                scan.read(null, result);
+                return result;
+            }
+            var key = new Selection(invocation.programId(), invocation.slot(), context.packagePath(), context.nodeId(),
+                    player.level().dimension().identifier(), bounds, radius, kind, includeAir);
+            var starts = startsFor.apply(invocation.boxPages());
+            var saved = starts.getIfPresent(key);
+            if (saved != null) {
+                scan.read(saved.orElse(null), result);
+                return result;
+            }
+            var next = players.asMap().computeIfAbsent(player, ignored -> CacheBuilder.newBuilder().maximumSize(256).build());
+            var start = next.getIfPresent(key);
+            var following = scan.read(start, result);
+            if (start != null && result.isEmpty()) {
+                start = null;
+                following = scan.read(null, result);
+            }
+            starts.put(key, Optional.ofNullable(start));
+            if (following == null) next.invalidate(key);
+            else next.put(key, following);
+            return result;
+        }
+    }
+
+    private static @Nullable BlockPos scan(ServerPlayer player, BlockPos minimum, BlockPos maximum, double radius,
+                                          boolean includeAir, @Nullable BlockPos start, List<ProgramFactor> result) {
+        var level = player.level();
+        var origin = player.position();
+        var air = new ArrayList<ProgramFactor>();
         var minimumY = Math.max(minimum.getY(), level.getMinY());
         var maximumY = Math.min(maximum.getY(), level.getMaxY() - 1);
-        if (minimumY > maximumY) return;
-        for (int chunkX = minimum.getX() >> 4; chunkX <= maximum.getX() >> 4; chunkX++) {
-            for (int chunkZ = minimum.getZ() >> 4; chunkZ <= maximum.getZ() >> 4; chunkZ++) {
+        int firstChunkX = (start == null ? minimum : start).getX() >> 4;
+        for (int chunkX = firstChunkX; chunkX <= maximum.getX() >> 4; chunkX++) {
+            int firstChunkZ = (start != null && chunkX == firstChunkX ? start : minimum).getZ() >> 4;
+            for (int chunkZ = firstChunkZ; chunkZ <= maximum.getZ() >> 4; chunkZ++) {
                 var chunk = level.getChunkSource().getChunkNow(chunkX, chunkZ);
                 if (chunk == null) continue;
                 var sections = chunk.getSections();
@@ -81,23 +171,32 @@ final class ProgramFactorBoxQuery {
                 int endX = Math.min(maximum.getX(), (chunkX << 4) + 15);
                 int startZ = Math.max(minimum.getZ(), chunkZ << 4);
                 int endZ = Math.min(maximum.getZ(), (chunkZ << 4) + 15);
-                for (int baseY = minimumY & ~15; baseY <= maximumY; baseY += 16) {
+                boolean resume = start != null && chunkX == firstChunkX && chunkZ == firstChunkZ;
+                int firstY = resume ? start.getY() : minimumY;
+                for (int baseY = firstY & ~15; baseY <= maximumY; baseY += 16) {
                     var section = sections[(baseY - level.getMinY()) >> 4];
                     boolean onlyAir = section.hasOnlyAir();
-                    if (onlyAir && !air) continue;
-                    for (int y = Math.max(baseY, minimumY); y <= Math.min(baseY + 15, maximumY); y++) {
-                        for (int z = startZ; z <= endZ; z++) {
-                            for (int x = startX; x <= endX; x++) {
-                                if ((onlyAir || section.getBlockState(x & 15, y & 15, z & 15).isAir()) != air) continue;
+                    if (onlyAir && !includeAir) continue;
+                    for (int y = Math.max(baseY, firstY); y <= Math.min(baseY + 15, maximumY); y++) {
+                        boolean firstRow = resume && y == firstY;
+                        for (int z = firstRow ? start.getZ() : startZ; z <= endZ; z++) {
+                            for (int x = firstRow && z == start.getZ() ? start.getX() : startX; x <= endX; x++) {
+                                boolean empty = onlyAir || section.getBlockState(x & 15, y & 15, z & 15).isAir();
+                                if (empty && !includeAir) continue;
                                 var point = new Vec3(x + .5, y + .5, z + .5);
-                                if (!ServerProgramTargetResolver.isWithinRadius(player.position(), point, radius)) continue;
-                                result.add(new ProgramFactor.Vector(new ProgramVector(point.x, point.y, point.z)));
-                                if (result.size() == RESULT_LIMIT) return;
+                                if (!ServerProgramTargetResolver.isWithinRadius(origin, point, radius)) continue;
+                                if (result.size() + air.size() == RESULT_LIMIT) {
+                                    result.addAll(air);
+                                    return new BlockPos(x, y, z);
+                                }
+                                (empty ? air : result).add(new ProgramFactor.Vector(new ProgramVector(point.x, point.y, point.z)));
                             }
                         }
                     }
                 }
             }
         }
+        result.addAll(air);
+        return null;
     }
 }

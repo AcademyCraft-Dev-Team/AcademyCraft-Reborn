@@ -3169,7 +3169,7 @@
   "screen.academy.program.node.query.factor_block_exists": "Block existence",
   "screen.academy.program.node.query.factor_block_exists.description": "Checks whether the loaded position contains a block.",
   "screen.academy.program.node.query.factor_box_targets": "Targets between points",
-  "screen.academy.program.node.query.factor_box_targets.description": "Collects loaded targets between two [Position] Vectors. Block mode can include air positions.",
+  "screen.academy.program.node.query.factor_box_targets.description": "Collects up to 1024 loaded targets between [From] and [To]. Cast again to continue through the same region, restarting after the last batch. Block mode can include air and lists non-air blocks first in each batch.",
   "screen.academy.program.node.query.factor_chargeable_nearby": "Nearby chargeable blocks",
   "screen.academy.program.node.query.factor_chargeable_nearby.description": "Collects nearby blocks that can accept energy or propagate redstone.",
   "screen.academy.program.node.query.factor_darkmatter_nearby": "Nearby darkmatter",

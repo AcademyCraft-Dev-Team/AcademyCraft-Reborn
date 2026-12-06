@@ -80,7 +80,7 @@ public final class ProgramFactorSpatialNodes {
             query("query/factor_box_targets", BoxConfiguration.CODEC, new BoxConfiguration("entity", false),
                     List.of(requiredInput("from", VECTOR), requiredInput("to", VECTOR)),
                     output("value", FACTOR_COLLECTION), ProgramNodeScope.COMMON,
-                    (context, config, inputs) -> collection(ProgramFactorBoxQuery.run(caster(context), config.kind(), config.includeAir(),
+                    (context, config, inputs) -> collection(ProgramFactorBoxQuery.run(context, caster(context), config.kind(), config.includeAir(),
                             vector(inputs, "from"), vector(inputs, "to")))),
             query("query/factor_darkmatter_nearby", UNIT, false, List.of(requiredInput("position", VECTOR), optionalInput("radius", FLOAT)),
                     output("value", FACTOR_COLLECTION), DARKMATTER, (context, config, inputs) -> {

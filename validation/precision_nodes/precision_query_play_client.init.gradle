@@ -21,6 +21,8 @@ allprojects {
         neoForge.runs.named('clientDev') {
             gameDirectory.set(directory)
             systemProperty 'academy.precisionQueryPlaySmoke', 'true'
+            systemProperty 'academy.precisionBoxPagesSmoke', providers.gradleProperty('academyPrecisionBoxPagesSmoke').getOrElse('false')
+            systemProperty 'academy.precisionIdentityPagesSmoke', providers.gradleProperty('academyPrecisionIdentityPagesSmoke').getOrElse('false')
             systemProperty 'academy.vectorDeliverySmoke', providers.gradleProperty('academyVectorDeliverySmoke').getOrElse('false')
             systemProperty 'academy.precisionDiagnosticClientSmoke',
                     providers.gradleProperty('academyPrecisionDiagnosticClientSmoke').getOrElse('false')
