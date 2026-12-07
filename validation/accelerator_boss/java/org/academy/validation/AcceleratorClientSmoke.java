@@ -47,6 +47,7 @@ public final class AcceleratorClientSmoke {
     private static int zeroTicks;
     private static volatile boolean executionObserved;
     private static CompatibilityDuels duels;
+    private static volatile ChatSummon chatSummon;
     private static volatile boolean duelsFinished;
     private static volatile Throwable duelFailure;
     private static boolean proxyRegistered;
@@ -58,15 +59,26 @@ public final class AcceleratorClientSmoke {
     private static final java.util.Set<String> wingHits = new java.util.HashSet<>();
     @SubscribeEvent public static void recordHit(org.academy.api.server.damage.LivingDamageIntentEvent event) {
         if (duels != null) duels.onHit(event);
+        if (chatSummon != null) chatSummon.onHit(event);
         if (infinity && event.getEntity() == locked && event.source().getEntity() == actor) infinityHits++;
         if (sustain && event.getEntity() == target && event.source().getEntity() == actor
                 && event.source() instanceof org.academy.api.common.damage.SkillDamageSource source) {
             wingHits.add(actor.wing() + "/" + source.getSkill().getKey().getPath());
         }
     }
+    @SubscribeEvent
+    public static void recordBattleMusic(net.neoforged.neoforge.client.event.sound.PlayStreamingSourceEvent event) {
+        var summon = chatSummon;
+        if (summon != null) summon.onStream(event);
+    }
+    @SubscribeEvent
+    public static void recordBattleChat(net.neoforged.neoforge.event.ServerChatEvent event) {
+        var summon = chatSummon;
+        if (summon != null) summon.onChat(event);
+    }
     @SubscribeEvent public static void sustain(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
-        if (duels != null && !duelsFinished && duelFailure == null) {
-            try { duelsFinished = duels.tick(); }
+        if ((duels != null || chatSummon != null) && !duelsFinished && duelFailure == null) {
+            try { duelsFinished = chatSummon != null ? chatSummon.tick() : duels.tick(); }
             catch (Throwable failure) { duelFailure = failure; }
         }
         if (stalled != null && (zeroTicks > 0 || actor.getTarget() == stalled)) {
@@ -150,7 +162,8 @@ public final class AcceleratorClientSmoke {
                             } else {
                                 EntityAbilityService.stopAll(actor);
                                 actor.discard();
-                                duels = new CompatibilityDuels(p.level(), p.position().add(0, 0, 5));
+                                if (only.equals("summon")) chatSummon = new ChatSummon(p);
+                                else duels = new CompatibilityDuels(p.level(), p.position().add(0, 0, 5));
                             }
                         });
                         phase = only.equals("infinity") ? 10 : 11;
@@ -282,9 +295,16 @@ public final class AcceleratorClientSmoke {
                     ticks = 0;
                 }
                 case 11 -> {
+                    if (chatSummon != null) {
+                        if (ticks % 4 == 0) chatSummon.sampleAudio(mc.getSoundManager().soundEngine);
+                        switch (ticks) {
+                            case 30 -> mc.getConnection().sendChat(ChatSummon.PHRASE + "？");
+                            case 55, 95 -> mc.getConnection().sendChat(ChatSummon.PHRASE);
+                        }
+                    }
                     if (duelFailure != null) throw new AssertionError("Compatibility duel", duelFailure);
                     if (!duelsFinished) return;
-                    duels.close();
+                    if (duels != null) duels.close();
                     AcademyCraft.LOGGER.info("ACCELERATOR_SMOKE_PASS");
                     phase = 99;
                     mc.stop();
