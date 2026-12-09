@@ -10,6 +10,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -54,8 +55,6 @@ import org.academy.internal.server.world.level.storage.WorldData;
 import org.academy.internal.server.world.level.storage.WorldDataStore;
 import org.slf4j.Logger;
 
-import java.io.File;
-import java.io.IOException;
 import java.nio.file.Path;
 
 /**
@@ -66,9 +65,9 @@ public final class AcademyCraftServer {
     private static final Logger LOGGER = AcademyCraft.getLogger();
     private static final long SAVE_INTERVAL_TICKS = 20 * 60;
     private static final long SAVE_RETRY_TICKS = 20 * 30;
-    private final File worldDataFile;
+    private static final long SAVE_REQUEST_DELAY_TICKS = 20;
+    private final WorldDataStore worldDataStore;
     private final AcademyCraftConfig serverConfig;
-    private final WorldData worldData;
     private final AbilitySystemServer abilitySystemServer;
     private final AbilityConfig abilityConfig;
     private final GenericConfig genericConfig;
@@ -85,7 +84,7 @@ public final class AcademyCraftServer {
         dimensionEffectsConfig = DimensionEffectsConfig.load(server.getServerDirectory()
                 .resolve("config").resolve(DimensionEffectsConfig.FILE_NAME));
 
-        worldDataFile = server.getWorldPath(
+        var worldDataFile = server.getWorldPath(
                 LevelResource.ROOT).resolve(AcademyCraft.MOD_ID + ".json"
         ).toFile();
         serverConfig = context.getAcademyCraftServerConfig();
@@ -97,7 +96,8 @@ public final class AcademyCraftServer {
         AbilitySystemServer.setDevMode(genericConfig.general.devMode);
         serverConfig.save();
 
-        worldData = WorldData.getWorldData(worldDataFile);
+        var worldData = WorldData.getWorldData(worldDataFile);
+        worldDataStore = new WorldDataStore(worldData, worldDataFile.toPath());
         temporalRuntime = new TemporalRuntime(server);
         vectorReflectionRuntime = new VectorReflectionRuntime(server);
         abilitySystemServer = new AbilitySystemServer(context, worldData, abilityConfig);
@@ -167,7 +167,6 @@ public final class AcademyCraftServer {
         SurvivalDefenseRuntime.shutdown();
         instance.temporalRuntime.shutdown();
         LOGGER.info("Server stopping. Performing final data saves...");
-        instance.saveData();
         instance.serverConfig.save();
         // 关服前落盘音乐室，避免重启后房间消失喵.
         MusicRoomManager.saveState();
@@ -178,6 +177,24 @@ public final class AcademyCraftServer {
         AcademyProfiler.stopSampling();
         AcademyProfiler.stopZoneCapture();
         AcademyProfiler.unregisterThread(context.getRunningThread());
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onServerStopped(ServerStoppedEvent event) {
+        var server = event.getServer();
+        if (!server.hasAcademyCraftServer()) return;
+        var store = server.getAcademyCraftServer().worldDataStore;
+        try {
+            store.finishSave();
+        } catch (RuntimeException error) {
+            LOGGER.error("Pending Academy world data save failed; retrying at shutdown", error);
+        }
+        try {
+            store.startSave();
+            store.finishSave();
+        } catch (RuntimeException error) {
+            LOGGER.error("Failed to flush Academy world data at shutdown", error);
+        }
     }
 
     public AbilitySystemServer getAbilitySystemServer() {
@@ -230,11 +247,7 @@ public final class AcademyCraftServer {
         ServerProgramScheduler.tick(server);
         MusicRoomManager.tick(server);
         ServerJukeboxManager.tick(server);
-        long currentTick = server.getTickCount();
-        if (currentTick >= instance.nextSaveTick) {
-            instance.nextSaveTick = currentTick +
-                    (instance.saveData() ? SAVE_INTERVAL_TICKS : SAVE_RETRY_TICKS);
-        }
+        instance.saveWorldDataOnTick(server.getTickCount());
     }
 
     @SubscribeEvent
@@ -242,31 +255,30 @@ public final class AcademyCraftServer {
         if (!(event.getLevel() instanceof ServerLevel level)
                 || level != level.getServer().overworld()
                 || !level.getServer().hasAcademyCraftServer()) return;
-        var instance = level.getServer().getAcademyCraftServer();
-        var currentTick = level.getServer().getTickCount();
-        instance.nextSaveTick = currentTick +
-                (instance.saveData() ? SAVE_INTERVAL_TICKS : SAVE_RETRY_TICKS);
+        level.getServer().getAcademyCraftServer().requestWorldDataSave();
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)
                 || !player.level().getServer().hasAcademyCraftServer()) return;
-        var server = player.level().getServer();
-        var instance = server.getAcademyCraftServer();
-        instance.nextSaveTick = server.getTickCount() +
-                (instance.saveData() ? SAVE_INTERVAL_TICKS : SAVE_RETRY_TICKS);
+        player.level().getServer().getAcademyCraftServer().requestWorldDataSave();
     }
 
-    private boolean saveData() {
+    private void requestWorldDataSave() {
+        nextSaveTick = Math.min(nextSaveTick, (long) server.getTickCount() + SAVE_REQUEST_DELAY_TICKS);
+    }
+
+    private void saveWorldDataOnTick(long currentTick) {
         try {
-            if (WorldDataStore.saveIfDirty(worldData, worldDataFile.toPath())) {
-                LOGGER.debug("WorldData saved successfully.");
+            worldDataStore.finishCompletedSave();
+            if (currentTick >= nextSaveTick && !worldDataStore.isSaving()) {
+                worldDataStore.startSave();
+                nextSaveTick = currentTick + SAVE_INTERVAL_TICKS;
             }
-            return true;
-        } catch (IOException | RuntimeException e) {
+        } catch (RuntimeException e) {
             LOGGER.error("Failed to save WorldData; dirty player data will be retried", e);
-            return false;
+            nextSaveTick = currentTick + SAVE_RETRY_TICKS;
         }
     }
 }
