@@ -2,9 +2,11 @@ package org.academy.internal.client.render.entitycut;
 
 import com.mojang.blaze3d.PrimitiveTopology;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.render.cut.CutTriangle;
 import org.academy.api.client.render.cut.CutVertex;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -15,6 +17,7 @@ public final class CutVertexCapture implements VertexConsumer {
     private final List<CutTriangle> output;
     private final List<CutVertex> face = new ArrayList<>(4);
     private final IntSupplier components;
+    private final @Nullable TextureAtlasSprite sprite;
     private final int material, verticesPerFace;
     private int component;
     private Vec3 position;
@@ -23,11 +26,17 @@ public final class CutVertexCapture implements VertexConsumer {
     private float u, v;
 
     CutVertexCapture(List<CutTriangle> output, int material, PrimitiveTopology topology, IntSupplier components) {
+        this(output, material, topology, components, null);
+    }
+
+    CutVertexCapture(List<CutTriangle> output, int material, PrimitiveTopology topology, IntSupplier components,
+                     @Nullable TextureAtlasSprite sprite) {
         this.output = output;
         this.material = material;
         this.verticesPerFace = topology == PrimitiveTopology.QUADS ? 4 : topology == PrimitiveTopology.TRIANGLES ? 3 : 0;
         if (verticesPerFace == 0) throw new IllegalArgumentException("Unsupported snapshot topology " + topology);
         this.components = components;
+        this.sprite = sprite;
         component = components.getAsInt();
     }
 
@@ -78,7 +87,11 @@ public final class CutVertexCapture implements VertexConsumer {
         return setColor(a << 24 | r << 16 | g << 8 | b);
     }
     @Override public VertexConsumer setColor(int value) { color = value; return this; }
-    @Override public VertexConsumer setUv(float u, float v) { this.u = u; this.v = v; return this; }
+    @Override public VertexConsumer setUv(float u, float v) {
+        this.u = sprite == null ? u : sprite.getU(u);
+        this.v = sprite == null ? v : sprite.getV(v);
+        return this;
+    }
     @Override public VertexConsumer setUv1(int u, int v) { overlay = u & 0xFFFF | v << 16; return this; }
     @Override public VertexConsumer setUv2(int u, int v) { light = u & 0xFFFF | v << 16; return this; }
     @Override public VertexConsumer setNormal(float x, float y, float z) { normal = new Vec3(x, y, z); return this; }

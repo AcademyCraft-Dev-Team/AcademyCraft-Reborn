@@ -45,6 +45,7 @@ import java.util.function.Consumer;
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
 public final class EntityCutClientSmoke {
     private static final boolean ENABLED = Boolean.getBoolean("academy.entityCutSmoke");
+    private static final boolean SHORT = Boolean.getBoolean("academy.entityCutSmoke.short");
     private static final Vec3 TARGET_POSITION = new Vec3(2048.5, 202.5, 2048.5);
     private static final Vec3 FRONT_CAMERA = new Vec3(2052.2, 201.6, 2043.2);
     private static final Vec3 REAR_CAMERA = new Vec3(2044.5, 201.9, 2053);
@@ -128,6 +129,16 @@ public final class EntityCutClientSmoke {
                                         System.getProperty("academy.entityCutSmoke.playerModel", "wide")),
                                 "Unexpected player model " + player.getSkin().model());
                     }
+                    if (!armorProbe().isEmpty() && entity instanceof net.minecraft.world.entity.LivingEntity living) {
+                        var snapshot = org.academy.api.client.render.entitycut.EntityVisualSnapshots.capture(living, 1)
+                                .orElseThrow(() -> new IllegalStateException("HBM armor capture returned no geometry"));
+                        String material = armorProbe().equals("dns") ? "hbm:textures/armor/dnt_"
+                                : "hbm:textures/entity/equipment/humanoid/dnt.png";
+                        require(snapshot.materials().values().stream()
+                                        .map(Object::toString).anyMatch(type -> type.contains(material)),
+                                "HBM armor material was not captured: " + snapshot.materials());
+                        PASSED.add(armorProbe() + "_armor_material_captured");
+                    }
                     if (!System.getProperty("academy.entityCutSmoke.entityType", "minecraft:cow").equals("minecraft:cow")) {
                         caseIndex = 3;
                     }
@@ -160,7 +171,8 @@ public final class EntityCutClientSmoke {
                     require(outcome.acceptedDamage() && outcome.queuedCommit(), "Lethal hit did not queue: " + outcome);
                     if (diagnostics.committed() != committedBefore + 1 || diagnostics.renderedFrames() <= renderedBefore
                             || diagnostics.activePieces() != 2 || diagnostics.lastCapTriangles() <= 0
-                            || !EntityCutClient.hasRenderedReplacement(targetId)) {
+                            || !EntityCutClient.hasRenderedReplacement(targetId)
+                            || (SHORT && !EntityCutClient.hasSplitReplacement(targetId))) {
                         require(phaseTicks < 35, "Missing two rendered capped halves: " + diagnostics);
                         return;
                     }
@@ -178,6 +190,13 @@ public final class EntityCutClientSmoke {
                         }
                     }
                     PASSED.add("authenticated_commit_two_halves_with_caps");
+                    if (SHORT) {
+                        finished = true;
+                        writeResult(true, "");
+                        AcademyCraft.LOGGER.info("ENTITY_CUT_CLIENT_SMOKE_PASSED {}", diagnostics);
+                        mc.stop();
+                        return;
+                    }
                     motionStartedAt = mc.level.getGameTime();
                     captureMotionFrame(mc);
                     next(Phase.MOTION_CAPTURE);
@@ -401,6 +420,7 @@ public final class EntityCutClientSmoke {
                     : Blocks.AIR.defaultBlockState(), 3);
         }
         level.getServer().setWeatherParameters(6000, 0, false, false);
+        if (!armorProbe().isEmpty()) level.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
         level.dimensionType().defaultClock().ifPresent(clock -> level.getServer().clockManager().setTotalTicks(clock, 6000));
         player.setGameMode(GameType.CREATIVE);
         player.setNoGravity(true);
@@ -443,6 +463,16 @@ public final class EntityCutClientSmoke {
         target.setHealth(40);
         target.snapTo(TARGET_POSITION.x, TARGET_POSITION.y, TARGET_POSITION.z, 180, 0);
         target.setNoGravity(true);
+        if (!armorProbe().isEmpty()) {
+            var armor = java.util.Map.of(EquipmentSlot.HEAD, "_helmet", EquipmentSlot.CHEST, "_plate",
+                    EquipmentSlot.LEGS, "_legs", EquipmentSlot.FEET, "_boots");
+            for (var entry : armor.entrySet()) {
+                var id = net.minecraft.resources.Identifier.fromNamespaceAndPath("hbm", armorProbe() + entry.getValue());
+                var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(id);
+                require(item != null && item != Items.AIR, "Missing armor fixture " + id);
+                target.setItemSlot(entry.getKey(), new ItemStack(item));
+            }
+        }
         if (!(target instanceof ServerPlayer)) {
             require(player.level().addFreshEntity(target), "Fixture spawn was rejected " + typeId);
         }
@@ -451,6 +481,10 @@ public final class EntityCutClientSmoke {
 
     private static boolean isPlayerProbe() {
         return System.getProperty("academy.entityCutSmoke.entityType", "minecraft:cow").equals("minecraft:player");
+    }
+
+    private static String armorProbe() {
+        return System.getProperty("academy.entityCutSmoke.armor", "");
     }
 
     private static void respawnTarget(ServerPlayer observer) {
@@ -486,7 +520,7 @@ public final class EntityCutClientSmoke {
         outcome = null;
         int scenario = caseIndex;
         server(player -> {
-            require(target != null && target.isAlive(), "Fixture cow is not alive before " + CASES.get(scenario));
+            require(target != null && target.isAlive(), "Fixture target is not alive before " + CASES.get(scenario));
             target.invulnerableTime = 0;
             target.removeAllEffects();
             target.setHealth(40);
@@ -566,14 +600,16 @@ public final class EntityCutClientSmoke {
                 cast = org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint.Server.tryCast(player, direction);
                 var after = system.getPlayerAvailableCP(player.getUUID());
                 require(after < before, "Zero dimension did not pay CP");
-                require(org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint.Server.tryCast(player, direction),
-                        "Zero dimension retained a cast cooldown");
-                require(system.getPlayerAvailableCP(player.getUUID()) < after, "Second cast did not pay its own CP");
-                require(skill.getIterationTicks(player) == 50, "Zero dimension long iteration was capped");
-                require(system.getPlayerData(player.getUUID()).getCpOccupations().stream()
-                        .filter(occupation -> !occupation.isPermanent() && occupation.getSkillId().equals(skill.getKeyString())
-                                && occupation.getIterationTicks() == 50 && occupation.getAmount() > 0).count() == 2,
-                        "Zero dimension failed to reserve both long-term CP costs");
+                if (!SHORT) {
+                    require(org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint.Server.tryCast(player, direction),
+                            "Zero dimension retained a cast cooldown");
+                    require(system.getPlayerAvailableCP(player.getUUID()) < after, "Second cast did not pay its own CP");
+                    require(skill.getIterationTicks(player) == 50, "Zero dimension long iteration was capped");
+                    require(system.getPlayerData(player.getUUID()).getCpOccupations().stream()
+                            .filter(occupation -> !occupation.isPermanent() && occupation.getSkillId().equals(skill.getKeyString())
+                                    && occupation.getIterationTicks() == 50 && occupation.getAmount() > 0).count() == 2,
+                            "Zero dimension failed to reserve both long-term CP costs");
+                }
             }
             case "laminar" -> {
                 system.setPlayerCurrMP(player.getUUID(), 1000);

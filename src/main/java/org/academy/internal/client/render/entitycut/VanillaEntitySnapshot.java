@@ -4,7 +4,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.model.Model;
-import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.MovingBlockRenderState;
@@ -26,22 +25,21 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.academy.api.client.render.cut.CutMesh;
 import org.academy.api.client.render.cut.CutTriangle;
-import org.academy.api.client.render.cut.CutVertex;
+import org.academy.AcademyCraft;
 import org.academy.api.client.render.entitycut.EntityVisualSnapshot;
 import org.academy.api.client.render.entitycut.EntityVisualSnapshotProvider;
 import org.joml.Quaternionf;
-import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /** Captures ModelPart submissions and posed custom geometry, including GeckoLib bone rendering. */
 public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider {
-    private static final int MAX_TRIANGLES = 16_384;
-
     @Override
     public Optional<EntityVisualSnapshot> capture(LivingEntity entity, float partialTick) {
         var mc = Minecraft.getInstance();
@@ -62,6 +60,7 @@ public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider
     private static final class Collector implements SubmitNodeCollector {
         private final List<CutTriangle> triangles = new ArrayList<>();
         private final Map<Integer, RenderType> materials = new HashMap<>();
+        private final Map<RenderType, Integer> materialIds = new HashMap<>();
         private int nextComponent;
         private int omitted;
 
@@ -71,61 +70,53 @@ public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider
         public <S> void submitModel(Model<? super S> model, S state, PoseStack pose, RenderType type,
                                     int light, int overlay, int color, TextureAtlasSprite sprite, int outline,
                                     ModelFeatureRenderer.CrumblingOverlay crumbling) {
-            int material = materials.size();
-            materials.put(material, type);
-            model.setupAnim(state);
-            var visibility = net.neoforged.neoforge.client.ClientHooks.updateModelVisibility(model, state);
+            captureBatch(type, sprite, vertices -> {
+                model.setupAnim(state);
+                var visibility = net.neoforged.neoforge.client.ClientHooks.updateModelVisibility(model, state);
+                try {
+                    // Some libraries supply their own model tree at the vanilla render entry point.
+                    model.renderToBuffer(copyPose(pose), vertices, light, overlay, color);
+                } finally {
+                    net.neoforged.neoforge.client.ClientHooks.resetVisibility(visibility);
+                }
+            });
+        }
+
+        private void captureBatch(RenderType source, @Nullable TextureAtlasSprite sprite,
+                                  Consumer<CutVertexCapture> render) {
+            int start = triangles.size();
             try {
-                model.root().visit(pose, (transform, path, cubeIndex, cube) -> {
-                    if (!visible(model.root(), path)) return;
-                    int component = nextComponent++;
-                    for (var polygon : cube.polygons) {
-                        var normal = transform.transformNormal(polygon.normal(), new Vector3f());
-                        var vertices = new CutVertex[polygon.vertices().length];
-                        for (int i = 0; i < vertices.length; i++) {
-                            var vertex = polygon.vertices()[i];
-                            var position = transform.pose().transformPosition(vertex.worldX(), vertex.worldY(), vertex.worldZ(), new Vector3f());
-                            vertices[i] = new CutVertex(new Vec3(position.x, position.y, position.z),
-                                    sprite == null ? vertex.u() : sprite.getU(vertex.u()),
-                                    sprite == null ? vertex.v() : sprite.getV(vertex.v()),
-                                    new Vec3(normal.x, normal.y, normal.z), color, light,
-                                    // Frozen fragments must not retain a momentary red hurt flash for eight seconds.
-                                    (overlay & 0xFFFF) | net.minecraft.client.renderer.texture.OverlayTexture.v(false) << 16);
-                        }
-                        for (int i = 1; i + 1 < vertices.length; i++) {
-                            if (triangles.size() >= MAX_TRIANGLES) throw new IllegalArgumentException("Entity cut snapshot exceeds triangle budget");
-                            triangles.add(new CutTriangle(material, component, vertices[0], vertices[i], vertices[i + 1]));
-                        }
-                    }
-                });
-            } finally {
-                net.neoforged.neoforge.client.ClientHooks.resetVisibility(visibility);
+                var material = CutRenderMaterial.forReplay(source);
+                if (material == null) {
+                    omitted++;
+                    return;
+                }
+                int id = materialIds.getOrDefault(material, materials.size());
+                var vertices = new CutVertexCapture(triangles, id, source.primitiveTopology(), () -> nextComponent++, sprite);
+                render.accept(vertices);
+                vertices.finish();
+                if (triangles.size() > start && id == materials.size()) {
+                    materials.put(id, material);
+                    materialIds.put(material, id);
+                }
+            } catch (RuntimeException | LinkageError failure) {
+                triangles.subList(start, triangles.size()).clear();
+                omitted++;
+                AcademyCraft.LOGGER.debug("Skipping unsupported entity snapshot submission {}", source, failure);
             }
         }
 
-        private static boolean visible(ModelPart root, String path) {
-            var part = root;
-            if (!part.visible) return false;
-            for (String child : path.split("/")) {
-                if (child.isEmpty()) continue;
-                part = part.getChild(child);
-                if (!part.visible) return false;
-            }
-            return !part.skipDraw;
+        private static PoseStack copyPose(PoseStack pose) {
+            var isolated = new PoseStack();
+            isolated.last().set(pose.last());
+            return isolated;
         }
 
         // Non-model submissions are explicitly counted; the prototype never pretends they were captured.
         @Override public void submitItem(PoseStack pose, ItemDisplayContext context, int light, int overlay, int outline,
                                          int[] tints, List<BakedQuad> quads, ItemStackRenderState.FoilType foil) { omitted++; }
         @Override public void submitCustomGeometry(PoseStack pose, RenderType type, CustomGeometryRenderer renderer) {
-            int material = materials.size();
-            materials.put(material, type);
-            var vertices = new CutVertexCapture(triangles, material, type.primitiveTopology(), () -> nextComponent++);
-            // GeckoLib performs bone posing and layer transforms inside this deferred callback.
-            var isolated = new PoseStack();
-            isolated.last().set(pose.last());
-            renderer.render(isolated.last(), vertices);
-            vertices.finish();
+            captureBatch(type, null, vertices -> renderer.render(copyPose(pose).last(), vertices));
         }
         @Override public void submitMovingBlock(PoseStack pose, MovingBlockRenderState state, int outline) { omitted++; }
         @Override public void submitBlockModel(PoseStack pose, RenderType type, List<BlockStateModelPart> parts,

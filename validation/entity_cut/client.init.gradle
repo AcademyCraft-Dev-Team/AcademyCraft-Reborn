@@ -1,6 +1,30 @@
+def compatMods = gradle.startParameter.projectProperties['entityCutCompatMods']
+if (compatMods) {
+    gradle.settingsEvaluated { settings ->
+        settings.dependencyResolutionManagement.versionCatalogs.maybeCreate('libs')
+                .version('neoforge', '26.2.0.93')
+    }
+}
+
 allprojects {
+    def output = providers.gradleProperty('entityCutBuildDirectory')
+    if (output.isPresent()) {
+        layout.buildDirectory.set(file(output.get()))
+    }
     afterEvaluate {
-        def directory = rootProject.file('run/entity-cut-smoke-20261108').canonicalFile
+        if (compatMods) {
+            dependencies.add('runtimeOnly', fileTree(compatMods) {
+                include 'cataclysm-*.jar', 'lionfishapi-*.jar', 'curios-neoforge-*.jar',
+                        'hbm-neoforge-*.jar', 'crankshaft-neoforge-*.jar', 'hbmspace-neoforge-*.jar'
+            })
+            tasks.named('createMinecraftArtifacts') {
+                disableRecompilation.set(true)
+                gameSourcesArtifact.unset()
+                gameJarWithSourcesArtifact.unset()
+            }
+        }
+        def directory = rootProject.file(providers.gradleProperty('entityCutSmokeDirectory')
+                .getOrElse('run/entity-cut-smoke-20261108')).canonicalFile
         if (!directory.toPath().startsWith(rootProject.file('run').canonicalFile.toPath())
                 || !new File(directory, 'saves/test/level.dat').isFile()) {
             throw new GradleException('Entity cut validation requires an isolated saves/test world')
@@ -11,6 +35,8 @@ allprojects {
             systemProperty 'academy.entityCutSmoke.skill', System.getProperty('academy.entityCutSmoke.skill', 'generic')
             systemProperty 'academy.entityCutSmoke.entityType', System.getProperty('academy.entityCutSmoke.entityType', 'minecraft:cow')
             systemProperty 'academy.entityCutSmoke.playerModel', System.getProperty('academy.entityCutSmoke.playerModel', 'wide')
+            systemProperty 'academy.entityCutSmoke.armor', System.getProperty('academy.entityCutSmoke.armor', '')
+            systemProperty 'academy.entityCutSmoke.short', System.getProperty('academy.entityCutSmoke.short', 'false')
             programArguments.addAll('--width', '1280', '--height', '720', '--quickPlaySingleplayer', 'test')
         }
     }

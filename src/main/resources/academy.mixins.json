@@ -229,6 +229,10 @@
     "client.MixinTemporalInputBoundary",
     "client.MixinThrownTridentRenderer",
     "client.MixinGeoCubeCutCapture",
+    "client.MixinLionfishCubeCutCapture",
+    "client.CutRenderTypeAccessor",
+    "client.CutRenderSetupAccessor",
+    "client.CutTextureBindingAccessor",
     "client.MixinModelCubeCutCapture"
   ],
   "injectors": {
