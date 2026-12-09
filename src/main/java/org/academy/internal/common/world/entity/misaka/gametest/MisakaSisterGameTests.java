@@ -393,19 +393,23 @@ public final class MisakaSisterGameTests {
             record.awakened = true;
             record.perception = 100;
             record.highTierUnlocked = false;
-            PerceptionService.applyDailyDecay(record);
+            record.favorByPlayerName.put("friend", 5);
+            record.favorByPlayerName.put("stranger", -1);
+            PerceptionService.applyDailyDecay(record, "stranger"::equals);
+            helper.assertValueEqual(100, record.perception, "Offline friend should prevent daily loss");
+            PerceptionService.applyDailyDecay(record, "friend"::equals);
             helper.assertValueEqual(94, record.perception, "p=100 daily loss should be 1+5=6");
 
             record.perception = 105;
             record.highTierUnlocked = true;
-            PerceptionService.applyDailyDecay(record);
+            PerceptionService.applyDailyDecay(record, "friend"::equals);
             helper.assertTrue(record.perception >= 101, "highTierUnlocked floor must stay at 101");
             helper.assertValueEqual(101, record.perception, "105 with loss 6 floors at 101");
 
             record.perception = 40;
             record.highTierUnlocked = false;
             record.promaxUsed = true;
-            PerceptionService.applyDailyDecay(record);
+            PerceptionService.applyDailyDecay(record, "friend"::equals);
             helper.assertValueEqual(37, record.perception, "promax without high tier must not use 101 floor");
             helper.succeed();
         });

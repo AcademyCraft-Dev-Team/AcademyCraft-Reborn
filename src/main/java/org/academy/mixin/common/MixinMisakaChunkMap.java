@@ -5,7 +5,6 @@ import net.minecraft.server.level.ChunkMap;
 import net.minecraft.world.entity.Entity;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaGuardedCollections;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
-import org.academy.internal.common.world.entity.misaka.protection.MisakaTrackedEntityState;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
@@ -20,7 +19,7 @@ public abstract class MixinMisakaChunkMap {
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void academy$guardMisakaTrackers(CallbackInfo ci) {
-        entityMap = MisakaGuardedCollections.ints(entityMap, MisakaGuardedCollections::mayRemoveTracker);
+        entityMap = MisakaGuardedCollections.trackedEntities(entityMap);
     }
 
     @Inject(method = "removeEntity", at = @At("HEAD"), cancellable = true)

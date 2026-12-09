@@ -589,7 +589,8 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
         if (level().isClientSide()) {
             // Relay tower/food/tablet/pet to server — client withoutItem alone never recovers.
             ItemStack held = player.getItemInHand(hand);
-            if (shouldClientRelayHandInteract(held)) {
+            if (shouldClientRelayHandInteract(held)
+                    || isIncapacitated() && MisakaFoodTraits.isTower(player.getOffhandItem())) {
                 org.misaka.MisakaNetworkClient.send(
                         new org.academy.internal.common.network.misaka.MisakaSisterHandInteractPacket(
                                 getUUID(), hand));
@@ -619,6 +620,11 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
         }
 
         boolean downed = isIncapacitated();
+        if (downed && !MisakaFoodTraits.isTower(stack) && hand == InteractionHand.MAIN_HAND
+                && !stack.is(org.academy.internal.common.world.item.Items.ABILITY_CONTROL_TABLET.get())
+                && MisakaFoodTraits.isTower(player.getOffhandItem())) {
+            stack = player.getOffhandItem();
+        }
         if (MisakaFoodTraits.isTower(stack) && downed) {
             if (!InteractionGate.allow(record, name, InteractionGate.Intent.FEED_RECOVER, downed)) {
                 MisakaInteractionFeedback.refuse(this, serverPlayer);

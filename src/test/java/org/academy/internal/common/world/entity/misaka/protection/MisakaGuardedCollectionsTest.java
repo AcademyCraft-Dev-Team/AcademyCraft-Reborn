@@ -233,6 +233,38 @@ class MisakaGuardedCollectionsTest {
     }
 
     @Test
+    void trackerKeySnapshotsAreReusedUntilMembershipChanges() {
+        class CountingMap extends Int2ObjectLinkedOpenHashMap<String> {
+            int keyReads;
+
+            @Override public it.unimi.dsi.fastutil.ints.IntSortedSet keySet() {
+                keyReads++;
+                return super.keySet();
+            }
+        }
+        var raw = new CountingMap();
+        raw.put(1, "protected");
+        raw.put(2, "old");
+        var map = MisakaGuardedCollections.intsWithCachedKeys(raw, value -> !value.equals("protected"));
+        var original = map.values().iterator();
+        assertEquals(List.of("protected", "old"), new ArrayList<>(map.values()));
+        map.put(2, "updated");
+        map.remove(1);
+        assertEquals(List.of("protected", "updated"), new ArrayList<>(map.values()));
+        assertEquals(1, raw.keyReads);
+
+        map.remove(2);
+        map.put(3, "new");
+        assertEquals(List.of("protected", "new"), new ArrayList<>(map.values()));
+        assertEquals(2, raw.keyReads);
+        assertEquals("protected", original.next());
+        assertFalse(original.hasNext());
+        map.values().remove("new");
+        assertEquals(List.of("protected"), new ArrayList<>(map.values()));
+        assertEquals(3, raw.keyReads);
+    }
+
+    @Test
     void primitiveMapViewsAndFastutilDefaultsCannotEraseOrReplaceProtectedValues() {
         var raw = new Int2ObjectOpenHashMap<String>();
         raw.put(1, "protected");

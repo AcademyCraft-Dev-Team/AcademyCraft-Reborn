@@ -10,6 +10,7 @@ import org.academy.internal.common.world.entity.misaka.perception.PerceptionServ
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
 
 import java.util.HashSet;
+import java.util.TreeSet;
 
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class MisakaDailyTicker {
@@ -43,12 +44,16 @@ public final class MisakaDailyTicker {
         var roster = MisakaSisterRoster.get(server);
         boolean dirty = false;
         var namesToRefresh = new HashSet<String>();
+        var onlineNames = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        for (var player : server.getPlayerList().getPlayers()) {
+            onlineNames.add(player.getGameProfile().name());
+        }
         for (var record : roster.all()) {
             if (record.lastDailyResetDay == day) {
                 continue;
             }
             if (record.lastDailyResetDay >= 0) {
-                PerceptionService.applyDailyDecay(record);
+                PerceptionService.applyDailyDecay(record, onlineNames::contains);
             }
             record.dailyPet = false;
             record.dailySleep = false;

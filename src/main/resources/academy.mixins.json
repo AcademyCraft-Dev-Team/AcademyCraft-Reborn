@@ -173,7 +173,7 @@
   ],
   "client": [
     "client.MixinClientEntityExecution",
-    "client.MixinMisakaConnectionIngress",
+    "client.MixinMisakaPacketBundleIngress",
     "client.MixinMisakaS2CPacket",
     "client.MixinMisakaClientPacketListener",
     "client.MixinMisakaClientLevel",

@@ -15,15 +15,26 @@ class PerceptionServiceTest {
     @Test
     void dailyDecayUsesFormula() {
         var record = awakenedRecord(40);
-        PerceptionService.applyDailyDecay(record);
+        PerceptionService.applyDailyDecay(record, "feeder"::equals);
         assertEquals(37, record.perception);
+    }
+
+    @Test
+    void dailyDecaySkipsOfflineFriendsEvenWhenOtherPlayersAreOnline() {
+        var record = awakenedRecord(40);
+        record.favorByPlayerName.put("stranger", -1);
+
+        PerceptionService.applyDailyDecay(record, "stranger"::equals);
+
+        assertEquals(40, record.perception);
+        assertEquals(1, record.favorByPlayerName.get("feeder"));
     }
 
     @Test
     void highTierFloorStaysAt101() {
         var record = awakenedRecord(105);
         record.highTierUnlocked = true;
-        PerceptionService.applyDailyDecay(record);
+        PerceptionService.applyDailyDecay(record, "feeder"::equals);
         assertEquals(101, record.perception);
     }
 
@@ -51,7 +62,7 @@ class PerceptionServiceTest {
         var record = awakenedRecord(101);
         record.isReconstruction = true;
         record.highTierUnlocked = true;
-        PerceptionService.applyDailyDecay(record);
+        PerceptionService.applyDailyDecay(record, "feeder"::equals);
         assertEquals(101, record.perception);
         assertTrue(record.isReconstruction);
     }
@@ -94,10 +105,10 @@ class PerceptionServiceTest {
     @Test
     void dailyDecayWithoutHighTierUsesFloorOne() {
         var record = awakenedRecord(5);
-        PerceptionService.applyDailyDecay(record);
+        PerceptionService.applyDailyDecay(record, "feeder"::equals);
         assertEquals(4, record.perception);
         record.perception = 2;
-        PerceptionService.applyDailyDecay(record);
+        PerceptionService.applyDailyDecay(record, "feeder"::equals);
         assertEquals(1, record.perception);
     }
 
@@ -141,6 +152,7 @@ class PerceptionServiceTest {
         var record = new MisakaSisterRecord(UUID.randomUUID(), 100_001, MisakaPersonality.TIMID, 0);
         record.awakened = true;
         record.perception = perception;
+        record.favorByPlayerName.put("feeder", 1);
         return record;
     }
 }

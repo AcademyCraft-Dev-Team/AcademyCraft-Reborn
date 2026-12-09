@@ -75,7 +75,16 @@ public final class MisakaGuardedCollections {
     }
 
     public static <V> Int2ObjectMap<V> ints(Int2ObjectMap<V> source, Predicate<? super V> mayRemove) {
-        return new GuardedInts<>(source, mayRemove);
+        return new GuardedInts<>(source, mayRemove, false);
+    }
+
+    /** ChunkMap gives this wrapper exclusive ownership of the backing map. */
+    public static <V> Int2ObjectMap<V> trackedEntities(Int2ObjectMap<V> source) {
+        return intsWithCachedKeys(source, MisakaGuardedCollections::mayRemoveTracker);
+    }
+
+    static <V> Int2ObjectMap<V> intsWithCachedKeys(Int2ObjectMap<V> source, Predicate<? super V> mayRemove) {
+        return new GuardedInts<>(source, mayRemove, true);
     }
 
     public static <V> Long2ObjectMap<V> longs(Long2ObjectMap<V> source, Predicate<? super V> mayRemove) {
@@ -186,10 +195,13 @@ public final class MisakaGuardedCollections {
     private static final class GuardedInts<V> extends AbstractInt2ObjectMap<V> {
         private final Int2ObjectMap<V> source;
         private final Predicate<? super V> mayRemove;
+        private final boolean cacheKeys;
+        private int[] cachedKeys;
 
-        private GuardedInts(Int2ObjectMap<V> source, Predicate<? super V> mayRemove) {
+        private GuardedInts(Int2ObjectMap<V> source, Predicate<? super V> mayRemove, boolean cacheKeys) {
             this.source = source;
             this.mayRemove = mayRemove;
+            this.cacheKeys = cacheKeys;
             defaultReturnValue(source.defaultReturnValue());
         }
 
@@ -199,16 +211,30 @@ public final class MisakaGuardedCollections {
 
         @Override public V put(int key, V value) {
             V old = source.get(key);
-            return old != null && old != value && !mayRemove.test(old) ? old : source.put(key, value);
+            if (old != null && old != value && !mayRemove.test(old)) return old;
+            int size = source.size();
+            V previous = source.put(key, value);
+            if (source.size() != size) cachedKeys = null;
+            return previous;
         }
 
         @Override public V remove(int key) {
             V old = source.get(key);
-            return old != null && !mayRemove.test(old) ? defaultReturnValue() : source.remove(key);
+            if (old != null && !mayRemove.test(old)) return defaultReturnValue();
+            int size = source.size();
+            V previous = source.remove(key);
+            if (source.size() != size) cachedKeys = null;
+            return previous;
         }
 
         @Override public void clear() {
-            for (int key : source.keySet().toIntArray()) remove(key);
+            for (int key : snapshotKeys()) remove(key);
+        }
+
+        private int[] snapshotKeys() {
+            if (!cacheKeys) return source.keySet().toIntArray();
+            if (cachedKeys == null) cachedKeys = source.keySet().toIntArray();
+            return cachedKeys;
         }
 
         @Override public ObjectSet<Int2ObjectMap.Entry<V>> int2ObjectEntrySet() {
@@ -216,7 +242,7 @@ public final class MisakaGuardedCollections {
                 @Override public int size() { return source.size(); }
                 @Override public void clear() { GuardedInts.this.clear(); }
                 @Override public ObjectIterator<Int2ObjectMap.Entry<V>> iterator() {
-                    int[] keys = source.keySet().toIntArray();
+                    int[] keys = snapshotKeys();
                     return new ObjectIterator<>() {
                         private int cursor;
                         private int current;

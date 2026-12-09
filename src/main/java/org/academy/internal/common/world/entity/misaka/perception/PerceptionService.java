@@ -11,6 +11,7 @@ import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
 import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
+import java.util.function.Predicate;
 
 public final class PerceptionService {
     public static final int AWAKE_WINDOW_TICKS = 1000;
@@ -131,8 +132,9 @@ public final class PerceptionService {
         }
     }
 
-    public static void applyDailyDecay(MisakaSisterRecord record) {
-        if (!record.awakened) {
+    public static void applyDailyDecay(MisakaSisterRecord record, Predicate<String> isOnline) {
+        if (!record.awakened || record.favorByPlayerName.entrySet().stream()
+                .noneMatch(entry -> entry.getValue() > 0 && isOnline.test(entry.getKey()))) {
             return;
         }
         int loss = 1 + (record.perception / 20);

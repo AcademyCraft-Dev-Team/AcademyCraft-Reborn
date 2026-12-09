@@ -1,7 +1,6 @@
 package org.academy.internal.client.misaka;
 
 import io.netty.channel.ChannelHandlerContext;
-import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.handler.codec.ByteToMessageDecoder;
 import io.netty.handler.codec.MessageToMessageDecoder;
 import net.minecraft.client.Minecraft;
@@ -9,6 +8,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.Connection;
+import net.minecraft.network.PacketBundlePacker;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
@@ -57,6 +57,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /** Client lifecycle authority is tied to received packet objects, not public packet handlers. */
 public final class MisakaClientLifecycleGuard {
     private static final StackWalker WALKER = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
+    private static final String INGRESS_MIXIN = "org.academy.mixin.client.MixinMisakaPacketBundleIngress";
     private static final boolean TRACE_ENABLED = Boolean.getBoolean("academy.misakaProtectionSmoke");
     private static final AtomicInteger TRACE_COUNT = new AtomicInteger();
     private static final ClassValue<Map<String, String>> MERGED_ORIGINS = new ClassValue<>() {
@@ -92,11 +93,13 @@ public final class MisakaClientLifecycleGuard {
     private MisakaClientLifecycleGuard() {
     }
 
-    /** Called at Connection.channelRead0 after Netty has decoded and bundled the message. */
-    public static void received(Connection source, ChannelHandlerContext context, Packet<?> packet) {
-        boolean accepted = ownInjection(Connection.class, "academy$recordReceivedLifecycle", "MixinMisakaConnectionIngress")
-                && source.getReceiving() == PacketFlow.CLIENTBOUND && source.channel() == context.channel()
-                && context.handler() == source && context.executor().inEventLoop() && nativeNetworkCall();
+    /** Records the decoded packet before downstream handlers can wrap its dispatch. */
+    public static void received(PacketBundlePacker packer, ChannelHandlerContext context, Packet<?> packet) {
+        Connection source = context.pipeline().get(Connection.class);
+        if (source == null || source.getReceiving() != PacketFlow.CLIENTBOUND
+                || source.channel() != context.channel() || context.handler() != packer
+                || !context.executor().inEventLoop()) return;
+        boolean accepted = nativeNetworkCall();
         List<Packet<?>> batch = new ArrayList<>();
         flatten(packet, batch);
         if (TRACE_ENABLED && batch.stream().anyMatch(child -> child instanceof ClientboundAddEntityPacket add
@@ -122,27 +125,28 @@ public final class MisakaClientLifecycleGuard {
     private static boolean nativeNetworkCall() {
         return WALKER.walk(frames -> {
             boolean injection = false;
-            boolean connectionRead = false;
-            boolean nettyRead = false;
+            boolean bundlerDecode = false;
+            boolean decoderDispatch = false;
             boolean decodedBytes = false;
             for (var frame : frames.toList()) {
                 if (frame.getDeclaringClass() == MisakaClientLifecycleGuard.class) continue;
                 String origin = MERGED_ORIGINS.get(frame.getDeclaringClass()).get(frame.getMethodName() + frame.getDescriptor());
                 if (!injection) {
-                    if (frame.getDeclaringClass() != Connection.class
-                            || !"org.academy.mixin.client.MixinMisakaConnectionIngress".equals(origin)) return false;
+                    if (frame.getDeclaringClass() != PacketBundlePacker.class || !INGRESS_MIXIN.equals(origin)) return false;
                     injection = true;
-                } else if (frame.getDeclaringClass() == Connection.class && frame.getMethodName().equals("channelRead0") && origin == null) {
-                    connectionRead = true;
-                } else if (frame.getDeclaringClass() == SimpleChannelInboundHandler.class
-                        && frame.getMethodName().equals("channelRead") && origin == null && connectionRead) {
-                    nettyRead = true;
+                } else if (frame.getDeclaringClass() == PacketBundlePacker.class
+                        && frame.getMethodName().equals("decode") && origin == null) {
+                    bundlerDecode = true;
+                } else if (frame.getDeclaringClass() == MessageToMessageDecoder.class && frame.getMethodName().equals("channelRead")
+                        && frame.getDescriptor().equals("(Lio/netty/channel/ChannelHandlerContext;Ljava/lang/Object;)V")
+                        && origin == null && bundlerDecode) {
+                    decoderDispatch = true;
                 } else {
-                    if (!nettyRead || origin != null) return false;
+                    if (!decoderDispatch || origin != null) return false;
                     if (frame.getClassName().equals("io.netty.channel.AbstractChannelHandlerContext")
                             && frame.getMethodName().equals("fireChannelRead")
                             && frame.getDescriptor().equals("(Ljava/lang/Object;)Lio/netty/channel/ChannelHandlerContext;")
-                            && frame.getDeclaringClass().getClassLoader() == SimpleChannelInboundHandler.class.getClassLoader()) continue;
+                            && frame.getDeclaringClass().getClassLoader() == MessageToMessageDecoder.class.getClassLoader()) continue;
                     if (frame.getDeclaringClass() == MessageToMessageDecoder.class && frame.getMethodName().equals("channelRead")
                             && frame.getDescriptor().equals("(Lio/netty/channel/ChannelHandlerContext;Ljava/lang/Object;)V")) continue;
                     if (frame.getDeclaringClass() == ByteToMessageDecoder.class && frame.getMethodName().equals("fireChannelRead")
