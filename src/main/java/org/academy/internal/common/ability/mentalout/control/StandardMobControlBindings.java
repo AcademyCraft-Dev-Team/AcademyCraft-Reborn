@@ -12,6 +12,7 @@ import net.minecraft.world.entity.ai.Brain;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.monster.Ghast;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.monster.Vex;
 import net.minecraft.world.level.ClipContext;
@@ -23,6 +24,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.entitycontrol.*;
 import org.academy.api.server.team.TeamRelations;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
+import org.academy.internal.common.world.damagesource.PvpSetting;
 
 import java.util.Comparator;
 import java.util.Objects;
@@ -44,11 +46,7 @@ final class StandardMobControlBindings {
             case ControlDirective.LookAt lookAt -> new LookBinding(mob, lookAt.targetUuid());
             case ControlDirective.DirectControl ignored -> new MobDirectControlBinding(mob);
             case ControlDirective.Guard guard -> new GuardBinding(
-                    mob,
-                    context.controller(),
-                    guard.destination(),
-                    guard.detectionRadius(),
-                    guard.arrivalRadius()
+                    mob, context.controller(), guard
             );
         };
     }
@@ -103,25 +101,18 @@ final class StandardMobControlBindings {
      * free to attack first; its successful attacks postpone this fallback to avoid double hits.
      */
     private static final class ForceTargetBinding implements ControlBinding {
-        private static final int FALLBACK_GRACE_TICKS = 2;
-        private static final int ATTACK_INTERVAL_TICKS = 20;
-        private static final double MAX_RANGED_ATTACK_DISTANCE = 16.0;
-
         private final Mob mob;
         private final UUID targetId;
         private final DestinationNavigator navigator;
+        private final CommandedCombat combat;
         private LivingEntity target;
         private ResolvedDestination destination;
-        private long nextFallbackAttackTime;
-        private int lastObservedAttackTimestamp;
-        private boolean rangedFallbackDisabled;
 
         private ForceTargetBinding(Mob mob, UUID targetId) {
             this.mob = mob;
             this.targetId = targetId;
             navigator = new DestinationNavigator(mob, 1.0);
-            nextFallbackAttackTime = mob.level().getGameTime() + FALLBACK_GRACE_TICKS;
-            lastObservedAttackTimestamp = mob.getLastHurtMobTimestamp();
+            combat = new CommandedCombat(mob);
         }
 
         @Override
@@ -140,16 +131,16 @@ final class StandardMobControlBindings {
             target = forcedTarget;
             destination = new ResolvedDestination(target.position(), target);
             MentalControlRuntime.maintainTarget(mob);
-            reassertCombatIntent();
-            observeAdapterAttack();
+            combat.lookAt(target);
+            combat.observeAdapterAttack(target);
 
             if (!canExecuteCombat()) {
                 navigator.stop();
                 return;
             }
-            if (isInAttackPosition()) {
+            if (combat.inAttackPosition(target)) {
                 navigator.stop();
-                attackIfReady();
+                combat.attackIfReady(target);
             } else {
                 navigator.advance(destination, 1.1, true);
             }
@@ -157,20 +148,20 @@ final class StandardMobControlBindings {
 
         @Override
         public void beforeNavigationTick() {
-            if (!canExecuteCombat() || destination == null || isInAttackPosition()) return;
+            if (!canExecuteCombat() || destination == null || combat.inAttackPosition(target)) return;
             navigator.advance(destination, 1.1, true);
         }
 
         @Override
         public void beforeMoveControlTick() {
-            if (!canExecuteCombat() || destination == null || isInAttackPosition()) return;
+            if (!canExecuteCombat() || destination == null || combat.inAttackPosition(target)) return;
             navigator.reassert(destination, 1.1, true);
-            reassertCombatIntent();
+            combat.lookAt(target);
         }
 
         @Override
         public void beforeLookControlTick() {
-            reassertCombatIntent();
+            combat.lookAt(target);
         }
 
         private boolean canExecuteCombat() {
@@ -183,8 +174,42 @@ final class StandardMobControlBindings {
                     && MentalControlRuntime.effectiveDirective(mob, ControlCapability.GUARD_CONTROL).isEmpty();
         }
 
-        private boolean isInAttackPosition() {
-            if (target == null || !hasClearAttackLine()) return false;
+        @Override
+        public void close() {
+            navigator.stop();
+            if (!(mob instanceof MentalControlMobAccess access)) return;
+            var current = access.academy$getRawMentalControlTarget();
+            if (current != null && current.getUUID().equals(targetId)
+                    && MentalControlRuntime.getForcedTarget(mob) == null) {
+                mob.setTarget(null);
+            }
+            var memory = mob.getBrain().getMemoryInternal(MemoryModuleType.ATTACK_TARGET);
+            if (memory != null && memory.isPresent() && memory.get().getUUID().equals(targetId)
+                    && MentalControlRuntime.getForcedTarget(mob) == null) {
+                mob.getBrain().eraseMemory(MemoryModuleType.ATTACK_TARGET);
+            }
+            if (MentalControlRuntime.getForcedTarget(mob) == null) mob.setAggressive(false);
+        }
+    }
+
+    private static final class CommandedCombat {
+        private static final int FALLBACK_GRACE_TICKS = 2;
+        private static final int ATTACK_INTERVAL_TICKS = 20;
+        private static final double MAX_RANGED_ATTACK_DISTANCE = 16.0;
+
+        private final Mob mob;
+        private long nextFallbackAttackTime;
+        private int lastObservedAttackTimestamp;
+        private boolean rangedFallbackDisabled;
+
+        private CommandedCombat(Mob mob) {
+            this.mob = mob;
+            nextFallbackAttackTime = mob.level().getGameTime() + FALLBACK_GRACE_TICKS;
+            lastObservedAttackTimestamp = mob.getLastHurtMobTimestamp();
+        }
+
+        private boolean inAttackPosition(LivingEntity target) {
+            if (target == null || !hasClearAttackLine(target)) return false;
             if (mob instanceof RangedAttackMob && !rangedFallbackDisabled) {
                 return mob.distanceToSqr(target)
                         <= MAX_RANGED_ATTACK_DISTANCE * MAX_RANGED_ATTACK_DISTANCE;
@@ -192,7 +217,7 @@ final class StandardMobControlBindings {
             return mob.isWithinMeleeAttackRange(target);
         }
 
-        private boolean hasClearAttackLine() {
+        private boolean hasClearAttackLine(LivingEntity target) {
             var hit = mob.level().clip(new ClipContext(
                     mob.getEyePosition(),
                     target.getEyePosition(),
@@ -203,7 +228,7 @@ final class StandardMobControlBindings {
             return hit.getType() == HitResult.Type.MISS;
         }
 
-        private void observeAdapterAttack() {
+        private void observeAdapterAttack(LivingEntity target) {
             var timestamp = mob.getLastHurtMobTimestamp();
             if (timestamp == lastObservedAttackTimestamp) return;
             lastObservedAttackTimestamp = timestamp;
@@ -215,10 +240,11 @@ final class StandardMobControlBindings {
             }
         }
 
-        private void attackIfReady() {
+        private void attackIfReady(LivingEntity target) {
             var gameTime = mob.level().getGameTime();
             if (gameTime < nextFallbackAttackTime
-                    || !(mob.level() instanceof ServerLevel level)) return;
+                    || !(mob.level() instanceof ServerLevel level)
+                    || MentalControlRuntime.attackDecision(mob, target) == AttackDecision.DENY) return;
 
             var attacked = false;
             if (mob instanceof RangedAttackMob ranged && !rangedFallbackDisabled) {
@@ -248,28 +274,12 @@ final class StandardMobControlBindings {
                     : FALLBACK_GRACE_TICKS);
         }
 
-        private void reassertCombatIntent() {
+        private void lookAt(LivingEntity target) {
             if (target == null || !target.isAlive() || target.isRemoved()) return;
             mob.setAggressive(true);
             mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
         }
 
-        @Override
-        public void close() {
-            navigator.stop();
-            if (!(mob instanceof MentalControlMobAccess access)) return;
-            var current = access.academy$getRawMentalControlTarget();
-            if (current != null && current.getUUID().equals(targetId)
-                    && MentalControlRuntime.getForcedTarget(mob) == null) {
-                mob.setTarget(null);
-            }
-            var memory = mob.getBrain().getMemoryInternal(MemoryModuleType.ATTACK_TARGET);
-            if (memory != null && memory.isPresent() && memory.get().getUUID().equals(targetId)
-                    && MentalControlRuntime.getForcedTarget(mob) == null) {
-                mob.getBrain().eraseMemory(MemoryModuleType.ATTACK_TARGET);
-            }
-            if (MentalControlRuntime.getForcedTarget(mob) == null) mob.setAggressive(false);
-        }
     }
 
     private record FreezeBinding(Mob mob) implements ControlBinding {
@@ -402,27 +412,38 @@ final class StandardMobControlBindings {
         private final double detectionRadius;
         private final double detectionRadiusSqr;
         private final double arrivalRadiusSqr;
+        private final double pursuitRadiusSqr;
+        private final Optional<ControlDirective.Guard.AttackArea> attackArea;
+        private final Vec3 stationOffset;
         private final DestinationNavigator navigator;
+        private final CommandedCombat combat;
         private LivingEntity threat;
         private ResolvedDestination desired;
+        private Vec3 stationOrigin;
+        private Vec3 alternateStation;
+        private GroupControlNavigation.Search stationSearch;
+        private boolean stationRetry;
         private boolean complete;
         private ControlFailureReason failureReason;
-        private int scanTicker;
+        private int scanTicker = SCAN_INTERVAL_TICKS;
 
         private GuardBinding(
                 Mob mob,
                 ServerPlayer controller,
-                ControlDestination destination,
-                double detectionRadius,
-                double arrivalRadius
+                ControlDirective.Guard guard
         ) {
             this.mob = mob;
             this.controller = controller;
-            this.destination = destination;
-            this.detectionRadius = detectionRadius;
+            destination = guard.destination();
+            detectionRadius = guard.detectionRadius();
             detectionRadiusSqr = detectionRadius * detectionRadius;
-            arrivalRadiusSqr = arrivalRadius * arrivalRadius;
-            navigator = new DestinationNavigator(mob, arrivalRadius);
+            arrivalRadiusSqr = guard.arrivalRadius() * guard.arrivalRadius();
+            pursuitRadiusSqr = guard.pursuitRadius() * guard.pursuitRadius();
+            attackArea = guard.attackArea();
+            stationOffset = guard.stationOffset();
+            navigator = new DestinationNavigator(mob, attackArea.isPresent() ? Math.min(0.55, guard.arrivalRadius())
+                    : guard.arrivalRadius());
+            combat = new CommandedCombat(mob);
         }
 
         @Override
@@ -437,27 +458,60 @@ final class StandardMobControlBindings {
             }
 
             scanTicker++;
-            if (scanTicker >= SCAN_INTERVAL_TICKS || !validThreat(threat, anchor)) {
+            if (threat != null && !validThreat(threat, anchor)) {
+                clearThreat();
+                scanTicker = SCAN_INTERVAL_TICKS;
+            }
+            if (scanTicker >= SCAN_INTERVAL_TICKS) {
                 scanTicker = 0;
-                threat = findThreat(anchor);
+                if (threat == null || attackArea.isEmpty()) threat = findThreat(anchor);
             }
             if (threat != null) {
                 MentalControlRuntime.authorizeRetaliation(mob, threat);
                 MentalControlRuntime.updateGuardTarget(mob, threat);
                 if (mob.getTarget() != threat) mob.setTarget(threat);
                 mob.getBrain().setMemory(MemoryModuleType.ATTACK_TARGET, threat);
+                if (attackArea.isPresent()) {
+                    combat.lookAt(threat);
+                    combat.observeAdapterAttack(threat);
+                    if (combat.inAttackPosition(threat)) {
+                        desired = null;
+                        navigator.stop();
+                        combat.attackIfReady(threat);
+                        return;
+                    }
+                }
                 desired = new ResolvedDestination(threat.position(), threat);
                 advanceDesired();
                 return;
             }
 
             clearThreatTarget();
-            if (mob.position().distanceToSqr(anchor.position()) <= arrivalRadiusSqr) {
+            var station = anchor.position().add(stationOffset);
+            if (!stationOffset.equals(Vec3.ZERO)) {
+                if (stationOrigin == null || stationOrigin.distanceToSqr(station) > 1.0) {
+                    resetStation();
+                    stationOrigin = station;
+                }
+                if (stationRetry && alternateStation == null) {
+                    if (stationSearch == null) stationSearch = GroupControlNavigation.positionSearch(mob, station);
+                    var alternate = stationSearch.poll();
+                    if (alternate.status() == GroupControlNavigation.Status.DEFERRED) return;
+                    alternateStation = alternate.position();
+                    if (alternateStation == null || alternateStation.distanceToSqr(station) < 0.01) {
+                        alternateStation = anchor.position();
+                    }
+                    stationSearch.close();
+                    stationSearch = null;
+                }
+                if (alternateStation != null) station = alternateStation;
+            }
+            if (mob.position().distanceToSqr(station) <= arrivalRadiusSqr) {
                 desired = null;
                 navigator.stop();
                 return;
             }
-            desired = anchor;
+            desired = stationOffset.equals(Vec3.ZERO) ? anchor : new ResolvedDestination(station, null);
             advanceDesired();
         }
 
@@ -465,21 +519,28 @@ final class StandardMobControlBindings {
             if (complete || desired == null) return;
             var result = navigator.advance(desired, threat == null ? 1.0 : 1.1, threat != null);
             if (result == NavigationResult.FAILED) {
+                if (threat == null && stationOrigin != null && !stationRetry) {
+                    stationRetry = true;
+                    desired = null;
+                    navigator.stop();
+                    return;
+                }
                 failureReason = ControlFailureReason.UNREACHABLE_DESTINATION;
                 complete = true;
                 clearThreat();
             }
         }
 
+        private void resetStation() {
+            if (stationSearch != null) stationSearch.close();
+            stationSearch = null;
+            alternateStation = null;
+            stationRetry = false;
+        }
+
         @Override
         public void beforeNavigationTick() {
-            if (complete || desired == null) return;
-            var result = navigator.advance(desired, threat == null ? 1.0 : 1.1, threat != null);
-            if (result == NavigationResult.FAILED) {
-                failureReason = ControlFailureReason.UNREACHABLE_DESTINATION;
-                complete = true;
-                clearThreat();
-            }
+            advanceDesired();
         }
 
         @Override
@@ -491,14 +552,27 @@ final class StandardMobControlBindings {
 
         private LivingEntity findThreat(ResolvedDestination anchor) {
             var point = anchor.position();
+            var bounds = attackArea.map(ControlDirective.Guard.AttackArea::bounds)
+                    .orElseGet(() -> new AABB(point, point).inflate(detectionRadius));
+            var comparator = Comparator.comparingDouble((LivingEntity candidate) -> candidate.position()
+                    .distanceToSqr(attackArea.map(area -> area.bounds().getCenter()).orElse(point)));
+            if (attackArea.isPresent() && attackArea.get().spread()) {
+                var counts = new java.util.HashMap<UUID, Integer>();
+                for (var memberId : attackArea.get().members()) {
+                    if (mob.level() instanceof ServerLevel level && level.getEntity(memberId) instanceof LivingEntity member) {
+                        var target = MentalControlRuntime.getGuardTarget(member);
+                        if (target != null) counts.merge(target.getUUID(), 1, Integer::sum);
+                    }
+                }
+                comparator = Comparator.comparingInt((LivingEntity candidate) -> counts.getOrDefault(candidate.getUUID(), 0))
+                        .thenComparing(comparator);
+            }
             return mob.level().getEntitiesOfClass(
                             LivingEntity.class,
-                            new AABB(point, point).inflate(detectionRadius),
+                            bounds,
                             candidate -> validThreat(candidate, anchor)
                     ).stream()
-                    .min(Comparator.comparingDouble((LivingEntity candidate) ->
-                                    candidate.position().distanceToSqr(point))
-                            .thenComparing(LivingEntity::getUUID))
+                    .min(comparator.thenComparing(LivingEntity::getUUID))
                     .orElse(null);
         }
 
@@ -506,13 +580,22 @@ final class StandardMobControlBindings {
             if (candidate == null || candidate == mob || candidate == controller
                     || !candidate.isAlive() || candidate.isRemoved()
                     || candidate.level() != mob.level()
-                    || candidate.position().distanceToSqr(anchor.position()) > detectionRadiusSqr
                     || isControllerAlly(candidate)
+                    || MentaloutControlContext.containsSubject(controller, candidate.getUUID())
                     || TeamRelations.areAllied(mob, candidate)
                     || MentalPerceptionRuntime.decision(mob, candidate)
                     == PerceptionDecision.HIDDEN) {
                 return false;
             }
+            if (attackArea.isPresent()) {
+                var area = attackArea.get();
+                return candidate instanceof Enemy && area.bounds().contains(candidate.position())
+                        && !area.members().contains(candidate.getUUID())
+                        && !PvpSetting.shouldPrevent(controller, candidate)
+                        && candidate.isAttackable();
+            }
+            var distance = candidate.position().distanceToSqr(anchor.position());
+            if (distance > pursuitRadiusSqr || candidate != threat && distance > detectionRadiusSqr) return false;
             var currentTarget = candidate instanceof Mob candidateMob
                     ? MentalControlRuntime.getForcedTarget(candidateMob) != null
                     ? MentalControlRuntime.getForcedTarget(candidateMob)
@@ -540,6 +623,7 @@ final class StandardMobControlBindings {
                 mob.getBrain().eraseMemory(MemoryModuleType.ATTACK_TARGET);
             }
             threat = null;
+            if (attackArea.isPresent()) mob.setAggressive(false);
         }
 
         private void clearThreat() {
@@ -560,6 +644,7 @@ final class StandardMobControlBindings {
 
         @Override
         public void close() {
+            resetStation();
             clearThreat();
             if (MentalControlRuntime.effectiveDirective(mob, ControlCapability.GUARD_CONTROL).isEmpty()) {
                 navigator.stop();

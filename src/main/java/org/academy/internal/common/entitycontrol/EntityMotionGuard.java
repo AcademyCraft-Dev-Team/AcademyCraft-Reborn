@@ -10,6 +10,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.server.ability.VectorDefenseProtection;
+import org.academy.api.server.ability.teleport.SpatialInterference;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionFilter;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
@@ -63,7 +64,8 @@ public final class EntityMotionGuard {
     }
 
     public static boolean shouldBlockTeleport(Entity entity) {
-        return entity != null && !isInternalCorrection(entity) && DarkmatterModifierRuntime.isTeleportSuppressed(entity)
+        return entity != null && !isInternalCorrection(entity) && (DarkmatterModifierRuntime.isTeleportSuppressed(entity)
+                || SpatialInterference.blocksTeleport(entity))
                 || shouldBlockMotion(entity);
     }
 
@@ -77,6 +79,7 @@ public final class EntityMotionGuard {
         if (target == null) return true;
         if (target.level().isClientSide()) return false;
         return DarkmatterModifierRuntime.isTeleportSuppressed(target)
+                || SpatialInterference.blocksTeleport(target)
                 || source != target && TemporalBoundaryProtection.isProtected(target)
                 || target instanceof LivingEntity living && isImprisoned(living)
                 || source instanceof ServerPlayer player && target instanceof LivingEntity living
@@ -87,6 +90,11 @@ public final class EntityMotionGuard {
 
     public static boolean shouldBlockPositionSnap(Entity entity) {
         return shouldBlockMotion(entity);
+    }
+
+    public static boolean shouldBlockSpatialTeleport(Entity entity, Vec3 destination) {
+        return !isInternalCorrection(entity) && entity.position().distanceToSqr(destination) > POSITION_EPSILON_SQUARED
+                && SpatialInterference.blocksTeleport(entity);
     }
 
     public static boolean shouldBlockPositionSnap(Entity entity, Vec3 destination) {

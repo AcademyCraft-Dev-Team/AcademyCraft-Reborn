@@ -1,8 +1,5 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-
-
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.LearningHelper;
@@ -22,7 +19,7 @@ final class ExtensionProgramActions {
     private final ProgramExecutionFrame frame;
     private final ServerPlayer player;
     private final Identifier category;
-    private final double range;
+    private final ProgramReach actionReach;
     private final List<PendingCost> costs = new ArrayList<>();
 
     ExtensionProgramActions(ProgramExecutionFrame frame) {
@@ -32,7 +29,7 @@ final class ExtensionProgramActions {
         if (!(resolver.caster() instanceof ServerPlayer caster)) throw new IllegalStateException("A server player is required");
         player = caster;
         category = AbilitySystemServer.getSystem(player).getPlayerAbilityCategory(player.getUUID()).getKey();
-        range = AbilityProgramDefinitions.require(category).spatialLimits().actionRange();
+        actionReach = ProgramReach.action(player, category);
     }
 
     void stage(int nodeId, ProgramNodeScope scope, ProgramAction action) {
@@ -44,7 +41,7 @@ final class ExtensionProgramActions {
         var skill = Registries.SKILLS.get(key)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown action skill " + key.identifier())).value();
         var targets = List.copyOf(action.targets());
-        if (targets.size() > 256) throw new IllegalArgumentException("Too many action targets");
+        if (targets.size() > ProgramFactor.Collection.MAX_MEMBERS) throw new IllegalArgumentException("Too many action targets");
         var rawCost = action.cpCost();
         if (!Float.isFinite(rawCost) || rawCost < 0) throw new IllegalArgumentException("Invalid action CP cost");
         var system = AbilitySystemServer.getSystem(player);
@@ -61,7 +58,7 @@ final class ExtensionProgramActions {
                 }
                 for (var target : targets) {
                     if (!target.isAlive() || target.isRemoved() || target.level() != player.level()
-                            || target.distanceToSqr(player) > range * range
+                            || !actionReach.contains(target.position())
                             || target != player && (PvpSetting.shouldPrevent(player, target)
                             || FriendlyFireSetting.shouldPrevent(player, target))) {
                         throw new IllegalArgumentException("Action target is unavailable or outside category bounds");

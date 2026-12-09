@@ -8,7 +8,6 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
 import org.academy.api.client.render.vfxgraph.runtime.EffectParameterCache;
@@ -25,7 +24,7 @@ import org.joml.Vector3f;
 import java.util.IdentityHashMap;
 import java.util.Map;
 
-/** Three articulated pairs are graph-owned; the adapter supplies a neutral actor anchor and lifecycle. */
+/** Explicit feather-array previews and the strike event shared with the player's GEO layer. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
 public final class DarkmatterSixWingsVfxClient {
     private static final Map<LivingEntity, Wings> WINGS = new IdentityHashMap<>();
@@ -37,6 +36,8 @@ public final class DarkmatterSixWingsVfxClient {
     public static void strike(int actorId) {
         var level = Minecraft.getInstance().level;
         if (level == null || !(level.getEntity(actorId) instanceof LivingEntity actor)) return;
+        if (actor instanceof net.minecraft.world.entity.Avatar avatar)
+            org.academy.internal.client.renderer.entity.layers.DarkmatterSixWingLayer.strike(avatar);
         var wings = WINGS.get(actor);
         if (wings != null) wings.attackStarted = wings.effect.gameAgeSeconds();
     }
@@ -44,11 +45,6 @@ public final class DarkmatterSixWingsVfxClient {
     /** Future non-player wing providers can reuse the same neutral actor anchor. */
     public static ActiveEffect attach(LivingEntity actor) {
         return WINGS.computeIfAbsent(actor, Wings::new).effect;
-    }
-    @SubscribeEvent public static void entityTick(EntityTickEvent.Post event) {
-        if (event.getEntity() instanceof Player player && player.level().isClientSide()
-                && !player.isRemoved() && player.isAlive()
-                && player.getData(AttachmentTypes.DARKMATTER_SIX_WINGS.get())) attach(player);
     }
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         WINGS.entrySet().removeIf(entry -> {

@@ -6,6 +6,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import org.academy.api.server.ability.AbilitySoundFeedback;
+import org.academy.api.server.ability.MentaloutVisualEffects;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.internal.common.sounds.SoundEvents;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.AcademyCraftClient;
@@ -163,6 +169,12 @@ public final class MentalIntervention extends Skill {
                     if (MentaloutControlContext.toggleTarget(player, nearby)
                             == MentaloutControlContext.ToggleResult.ADDED) added++;
                 }
+            }
+            if (result == MentaloutControlContext.ToggleResult.ADDED
+                    || result == MentaloutControlContext.ToggleResult.REMOVED) {
+                AbilitySoundFeedback.play(player, SoundEvents.MENTAL_REMOTE_CLICK.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MENTAL_REMOTE_CLICK, 10);
+                MentaloutVisualEffects.remotePulse(player);
             }
             switch (result) {
                 case ADDED -> feedback(player, "message.academy.mentalout.mental_intervention.added");

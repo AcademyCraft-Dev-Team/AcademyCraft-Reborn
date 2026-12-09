@@ -10,8 +10,11 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import org.academy.internal.common.sounds.SoundEvents;
+import net.minecraft.util.RandomSource;
+import org.academy.internal.common.ability.darkmatter.skills.lv2.DarkmatterCut;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -161,6 +164,7 @@ public final class DarkmatterDisassemble extends Skill {
     }
 
     public static final class Server {
+        private static final RandomSource SLASH_POSE_RANDOM = RandomSource.create();
         private Server() {
         }
 
@@ -203,30 +207,35 @@ public final class DarkmatterDisassemble extends Skill {
                     hitFace == null ? Direction.UP : hitFace);
         }
 
+        public static boolean canProgramDestroyBlock(ServerPlayer player, BlockPos position, double maximumRange) {
+            return canProgramDestroyBlock(player, position, programReach(player, maximumRange));
+        }
+
         public static boolean canProgramDestroyBlock(
                 ServerPlayer player,
                 BlockPos position,
-                double maximumRange
+                java.util.function.Predicate<Vec3> reachable
         ) {
-            return programBlockDestroyStatus(player, position, maximumRange)
+            return programBlockDestroyStatus(player, position, reachable)
                     == ProgramBlockDestroyStatus.ALLOWED;
+        }
+
+        public static ProgramBlockDestroyStatus programBlockDestroyStatus(ServerPlayer player, BlockPos position, double maximumRange) {
+            if (!validProgramRange(maximumRange)) return ProgramBlockDestroyStatus.INVALID_TARGET;
+            return programBlockDestroyStatus(player, position, programReach(player, maximumRange));
         }
 
         public static ProgramBlockDestroyStatus programBlockDestroyStatus(
                 ServerPlayer player,
                 BlockPos position,
-                double maximumRange
+                java.util.function.Predicate<Vec3> reachable
         ) {
             if (player == null
                     || position == null
-                    || !Double.isFinite(maximumRange)
-                    || maximumRange <= 0.0
-                    || maximumRange > RANGE
                     || !(player.level() instanceof ServerLevel level)) {
                 return ProgramBlockDestroyStatus.INVALID_TARGET;
             }
-            if (Vec3.atCenterOf(position).distanceToSqr(player.getEyePosition())
-                    > maximumRange * maximumRange) {
+            if (!reachable.test(Vec3.atCenterOf(position))) {
                 return ProgramBlockDestroyStatus.OUT_OF_RANGE;
             }
             if (!DestroyBlocksSetting.canDestroyBlocks(
@@ -238,22 +247,26 @@ public final class DarkmatterDisassemble extends Skill {
                     : ProgramBlockDestroyStatus.UNBREAKABLE_OR_PROTECTED;
         }
 
+        public static boolean tryProgramDestroyBlock(ServerPlayer player, BlockPos position, double maximumRange, float baseCost) {
+            return tryProgramDestroyBlock(player, position, programReach(player, maximumRange), baseCost);
+        }
+
         public static boolean tryProgramDestroyBlock(
                 ServerPlayer player,
                 BlockPos position,
-                double maximumRange,
+                java.util.function.Predicate<Vec3> reachable,
                 float baseCost
         ) {
             if (!Float.isFinite(baseCost)
                     || baseCost < 0.0f
-                    || !canProgramDestroyBlock(player, position, maximumRange)) {
+                    || !canProgramDestroyBlock(player, position, reachable)) {
                 return false;
             }
             var level = player.level();
             var destroyed = new boolean[1];
             var skill = Skills.DARKMATTER_DISASSEMBLE.get();
             var executed = skill.executeProgramActive(player, _ -> baseCost, (context, _) -> {
-                if (!canProgramDestroyBlock(player, position, maximumRange)) return;
+                if (!canProgramDestroyBlock(player, position, reachable)) return;
                 var phase = DarkmatterPhase.weights(player);
                 destroyed[0] = destroyWithPhaseDrops(
                         level,
@@ -267,14 +280,20 @@ public final class DarkmatterDisassemble extends Skill {
                     player.level().playSound(
                             null,
                             position,
-                            SoundEvents.GRAVEL_BREAK,
+                            SoundEvents.DARKMATTER_DISASSEMBLE.get(),
                             SoundSource.PLAYERS,
                             1.0f,
                             0.9f
                     );
                 }
             });
+            if (executed && destroyed[0]) playDisassemblePose(player);
             return executed && destroyed[0];
+        }
+
+        private static void playDisassemblePose(ServerPlayer player) {
+            var roll = (SLASH_POSE_RANDOM.nextFloat() * 2.0f - 1.0f) * 1.08f;
+            DarkmatterCut.Server.playSlashPose(player, roll);
         }
 
         private static Hit pick(ServerLevel level, ServerPlayer player) {
@@ -322,10 +341,15 @@ public final class DarkmatterDisassemble extends Skill {
             return disassembleAt(player, target.getBoundingBox().getCenter(), null, Direction.UP);
         }
 
+        public static boolean tryProgramAttack(ServerPlayer player, LivingEntity target, double maximumRange,
+                                               float damageScale, float baseCost) {
+            return tryProgramAttack(player, target, programReach(player, maximumRange), damageScale, baseCost);
+        }
+
         public static boolean tryProgramAttack(
                 ServerPlayer player,
                 LivingEntity target,
-                double maximumRange,
+                java.util.function.Predicate<Vec3> reachable,
                 float damageScale,
                 float baseCost
         ) {
@@ -334,14 +358,14 @@ public final class DarkmatterDisassemble extends Skill {
                     || damageScale > 2.0f
                     || !Float.isFinite(baseCost)
                     || baseCost < 0.0f
-                    || !canProgramAttack(player, target, maximumRange)
+                    || !canProgramAttack(player, target, reachable)
                     || !(player.level() instanceof ServerLevel level)) {
                 return false;
             }
             var attacked = new boolean[1];
             var skill = Skills.DARKMATTER_DISASSEMBLE.get();
             return skill.executeProgramActive(player, _ -> baseCost, (context, actualCost) -> {
-                if (!canProgramAttack(player, target, maximumRange)) return;
+                if (!canProgramAttack(player, target, reachable)) return;
                 attacked[0] = true;
                 var system = AbilitySystemServer.getSystem(player);
                 var phase = DarkmatterPhase.weights(player);
@@ -361,29 +385,40 @@ public final class DarkmatterDisassemble extends Skill {
                 level.playSound(
                         null,
                         target.blockPosition(),
-                        SoundEvents.GRAVEL_BREAK,
+                        SoundEvents.DARKMATTER_DISASSEMBLE.get(),
                         SoundSource.PLAYERS,
                         1.0f,
                         0.95f
                 );
+                playDisassemblePose(player);
             }) && attacked[0];
+        }
+
+        public static boolean canProgramAttack(ServerPlayer player, LivingEntity target, double maximumRange) {
+            return canProgramAttack(player, target, programReach(player, maximumRange));
         }
 
         public static boolean canProgramAttack(
                 ServerPlayer player,
                 LivingEntity target,
-                double maximumRange
+                java.util.function.Predicate<Vec3> reachable
         ) {
             return player != null
                     && target != null
-                    && Double.isFinite(maximumRange)
-                    && maximumRange > 0.0
-                    && maximumRange <= RANGE
                     && player.level() instanceof ServerLevel level
                     && target.level() == level
                     && validTarget(player, target)
-                    && player.distanceToSqr(target) <= maximumRange * maximumRange
+                    && reachable.test(target.position())
                     && player.hasLineOfSight(target);
+        }
+
+        private static java.util.function.Predicate<Vec3> programReach(ServerPlayer player, double range) {
+            return point -> validProgramRange(range) && point.distanceToSqr(player.position()) <= range * range;
+        }
+
+        private static boolean validProgramRange(double range) {
+            return Double.isFinite(range) && range > 0.0
+                    && range <= org.academy.internal.common.ability.darkmatter.program.ServerDarkmatterProgramRuntime.MAX_ACTION_RANGE;
         }
 
         private static double maximumRange(ServerPlayer player) {
@@ -558,9 +593,10 @@ public final class DarkmatterDisassemble extends Skill {
                         impact,
                         phase.gamma() > 0.0f ? 2.0 + phase.gamma() : 1.5
                 );
-                level.playSound(null, BlockPos.containing(impact), SoundEvents.GRAVEL_BREAK,
+                level.playSound(null, BlockPos.containing(impact), SoundEvents.DARKMATTER_DISASSEMBLE.get(),
                         SoundSource.PLAYERS, 1.0f, 0.9f);
             });
+            if (executed && applied[0]) playDisassemblePose(player);
             return executed && applied[0];
         }
 

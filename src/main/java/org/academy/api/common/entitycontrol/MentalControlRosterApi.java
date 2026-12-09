@@ -19,6 +19,15 @@ public final class MentalControlRosterApi {
         return MentaloutControlContext.subjects(controller);
     }
 
+    public static List<LivingEntity> subjects(ServerPlayer controller, MentalRosterRole role) {
+        return MentaloutControlContext.subjects(controller, role);
+    }
+
+    public static int assignRole(ServerPlayer controller, Set<UUID> subjectIds, MentalRosterRole role) {
+        var context = MentaloutControlContext.get(controller);
+        return context == null ? 0 : context.assignRole(subjectIds, role);
+    }
+
     public static EnrollmentBatch enroll(
             ServerPlayer controller,
             List<? extends LivingEntity> candidates

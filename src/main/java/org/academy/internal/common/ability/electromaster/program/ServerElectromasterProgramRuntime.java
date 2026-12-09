@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.electromaster.program;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerPlayer;
@@ -16,6 +19,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.program.ForwardingProgramTargetResolver;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
+import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramStructureAnchor;
 import org.academy.api.common.ability.program.ProgramVector;
@@ -50,6 +54,7 @@ import org.academy.internal.common.ability.program.StructureProgramActions;
 import org.academy.internal.common.ability.program.SubLevelProgramControl;
 import org.academy.internal.common.ability.program.ProgramOrientationControl;
 import org.academy.internal.common.ability.program.StructureStaticizationRunner;
+import org.academy.internal.common.ability.program.ProgramReach;
 import org.academy.internal.common.ability.program.registry.AbilityProgramSpatialRanges;
 import org.academy.internal.common.ability.program.ProgramPowerScale;
 import org.academy.internal.common.ability.program.ServerProgramTargetResolver;
@@ -73,7 +78,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
             ElectromasterProgramNodeCatalog.ELECTROMASTER).queryRange();
     public static final double MAX_ACTION_RANGE = AbilityProgramSpatialRanges.forCategory(
             ElectromasterProgramNodeCatalog.ELECTROMASTER).actionRange();
-    public static final int MAX_QUERY_RESULTS = 128;
+    public static final int MAX_QUERY_RESULTS = ProgramFactor.Collection.MAX_MEMBERS;
     private static final float STRUCTURE_EXTRACT_COST = 30.0f;
     private static final float STRUCTURE_CONTROL_COST = 10.0f;
     private static final float STRUCTURE_MOVE_COST = 5.0f;
@@ -85,6 +90,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
     private final ServerPlayer player;
     private final float costMultiplier;
     private final ServerProgramTargetResolver targets;
+    private final ProgramReach actionReach;
     private final UUID runtimeToken = UUID.randomUUID();
     private final SubLevelProgramControl subLevelControls;
     private final ProgramOrientationControl orientationControls;
@@ -110,10 +116,11 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
     public ServerElectromasterProgramRuntime(ServerPlayer player, float costMultiplier) {
         this.player = Objects.requireNonNull(player, "player");
         this.costMultiplier = requireCostMultiplier(costMultiplier);
-        targets = new ServerProgramTargetResolver(player, MAX_QUERY_RANGE, MAX_QUERY_RESULTS);
-        subLevelControls = new SubLevelProgramControl(player, runtimeToken, MAX_ACTION_RANGE);
-        orientationControls = new ProgramOrientationControl(player, MAX_ACTION_RANGE, this::validateOrientationControl);
-        groupControls = new org.academy.internal.common.ability.program.ServerStructureGroupControl(player, MAX_ACTION_RANGE, Skills.MAGNET_MANIPULATION.get(),
+        targets = new ServerProgramTargetResolver(player, ElectromasterProgramNodeCatalog.ELECTROMASTER, MAX_QUERY_RESULTS);
+        actionReach = ProgramReach.action(player, ElectromasterProgramNodeCatalog.ELECTROMASTER);
+        subLevelControls = new SubLevelProgramControl(player, runtimeToken, actionReach);
+        orientationControls = new ProgramOrientationControl(player, actionReach, this::validateOrientationControl);
+        groupControls = new org.academy.internal.common.ability.program.ServerStructureGroupControl(player, actionReach, Skills.MAGNET_MANIPULATION.get(),
                 (STRUCTURE_CONTROL_COST + STRUCTURE_MOVE_COST) * costMultiplier,
                 () -> requireCasterReady(Skills.MAGNET_MANIPULATION.get()), reference -> SubLevelStructureRefs.isSubLevel(reference.reference())
                         ? (subLevelControls.hasMagneticParticipation(reference) ? null : "no_magnetic_participation")
@@ -158,7 +165,11 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
                 var source = origin instanceof LivingEntity living && living.level() == targets.level()
                         ? living : player;
                 start = source.getBoundingBox().getCenter();
-                requireEntityInRange(target, arcRange(power));
+                requireEntityInRange(source);
+                requireEntityInRange(target);
+                if (source.distanceToSqr(target) > MAX_ACTION_RANGE * MAX_ACTION_RANGE) {
+                    throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_OUT_OF_RANGE, null);
+                }
                 requireHostileActionAllowed(target);
             }
 
@@ -181,6 +192,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
                         start,
                         target.getBoundingBox().getCenter()
                 );
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_ARC_SNAP, 8);
                 return ProgramActionTransaction.Undo.NONE;
             }
         };
@@ -214,17 +226,16 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
             public void validate() {
                 requireCasterReady(Skills.MAGNET_MANIPULATION.get());
                 if (targetType != ElectromasterProgramNodeCatalog.EnergyTargetType.ENTITY) {
-                    throw new IllegalArgumentException(
-                            "magnetic_block_target_moved_to_structure_nodes");
+                    throw new ProgramActionFailure(ProgramVmDiagnostic.MAGNETIC_MOVE_LEGACY_BLOCK, "block", null);
                 }
-                targetPosition = targets.requireLocalPosition(destination);
-                requirePositionInRange(targetPosition, MAX_ACTION_RANGE);
+                targetPosition = targets.requireSameDimensionPosition(destination);
+                requirePositionInRange(targetPosition);
                 target = requireEntityTarget(targetReference);
                 targetKey = entityKey(target);
                 if (!MagnetManipulation.isMagnetic(target) && !forceMagnetize) {
                     throw new IllegalArgumentException("Entity target is not magnetic");
                 }
-                requireEntityInRange(target, MAX_ACTION_RANGE);
+                requireEntityInRange(target);
                 requireMovementAllowed(target);
                 if (mode == ElectromasterProgramNodeCatalog.MagneticMode.LAUNCH
                         && !target.isAlive()) {
@@ -232,7 +243,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
                 }
                 var origin = target.getBoundingBox().getCenter();
                 if (origin.distanceTo(targetPosition) > magneticMoveRange(power)) {
-                    throw new IllegalArgumentException("Magnetic move exceeds its power limit");
+                    throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_OUT_OF_RANGE, "destination", Double.toString(MAX_ACTION_RANGE));
                 }
             }
 
@@ -293,6 +304,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
         };
     }
 
+    @Override
     public ProgramActionTransaction.ProgramAction pushVelocity(
             Object reference, ProgramDirection direction, double speed, boolean forceMagnetize
     ) {
@@ -302,7 +314,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
             if (!MagnetManipulation.isMagnetic(target) && !forceMagnetize) {
                 throw new IllegalArgumentException("Entity target is not magnetic");
             }
-            requireEntityInRange(target, MAX_ACTION_RANGE);
+            requireEntityInRange(target);
             requireMovementAllowed(target);
             if (speed == 0) return ProgramActionTransaction.Undo.NONE;
             if (!EntityMotionGuard.canApplyMotionFrom(player, target)) {
@@ -325,6 +337,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
                 MagneticImbuement.apply(targets.level(), target);
                 payment.commit();
             }
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_MAGNET_CHANNEL, 12);
             return undo;
         } finally {
             if (payment != null) payment.rollback();
@@ -485,7 +498,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
     public ProgramStructureOperationResult structureControlStatus(ProgramStructureControl control) {
         requireCasterReady(Skills.MAGNET_MANIPULATION.get());
         var rejection = validateControl(control);
-        return rejection == null ? org.academy.internal.common.ability.program.ProgramStructureControlChecks.inspect(player, control, MAX_ACTION_RANGE)
+        return rejection == null ? org.academy.internal.common.ability.program.ProgramStructureControlChecks.inspect(player, control, actionReach)
                 : ProgramStructureOperationResult.rejected(rejection);
     }
 
@@ -651,7 +664,8 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
             double radius
     ) {
         var origin = targets.requireLocalPosition(center);
-        var bounded = Math.clamp(radius, 0.0, MAX_QUERY_RANGE);
+        var area = ProgramReach.query(player, ElectromasterProgramNodeCatalog.ELECTROMASTER).resolve();
+        var bounded = Math.clamp(radius, 0.0, area.maximumRadius());
         var minimum = BlockPos.containing(origin.add(-bounded, -bounded, -bounded));
         var maximum = BlockPos.containing(origin.add(bounded, bounded, bounded));
         var result = new ArrayList<ProgramBlockPosition>();
@@ -659,6 +673,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
         for (var pos : BlockPos.betweenClosed(minimum, maximum)) {
             if (result.size() >= MAX_QUERY_RESULTS) break;
             if (Vec3.atCenterOf(pos).distanceToSqr(origin) > bounded * bounded
+                    || !area.contains(Vec3.atCenterOf(pos))
                     || !targets.level().hasChunkAt(pos)
                     || !EnergyChargeHelper.hasBlockEnergyStorage(targets.level(), pos)) continue;
             result.add(new ProgramBlockPosition(dimension, pos.getX(), pos.getY(), pos.getZ()));
@@ -668,7 +683,8 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
 
     @Override
     public List<?> magneticEntitiesAround(ProgramWorldPosition center, double radius) {
-        return targets.entitiesAround(center, Math.clamp(radius, 0.0, MAX_QUERY_RANGE)).stream()
+        var limit = ProgramReach.query(player, ElectromasterProgramNodeCatalog.ELECTROMASTER).resolve().maximumRadius();
+        return targets.entitiesAround(center, Math.clamp(radius, 0.0, limit)).stream()
                 .filter(Entity.class::isInstance)
                 .map(Entity.class::cast)
                 .filter(MagnetManipulation::isMagnetic)
@@ -738,7 +754,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
                         throw new IllegalArgumentException("Current Recharge needs a living entity");
                     }
                     entity = living;
-                    requireEntityInRange(entity, MAX_ACTION_RANGE);
+                    requireEntityInRange(entity);
                     if (!EnergyChargeHelper.hasEntityEnergyStorage(entity)) {
                         throw new ProgramActionFailure(ProgramVmDiagnostic.RECHARGE_ENTITY_NO_STORAGE,
                                 "entity", null);
@@ -850,8 +866,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
         if (!targets.level().hasChunkAt(position)
                 || position.getY() < targets.level().getMinY()
                 || position.getY() >= targets.level().getMaxY()
-                || Vec3.atCenterOf(position).distanceToSqr(player.position())
-                    > MAX_ACTION_RANGE * MAX_ACTION_RANGE) {
+                || !actionReach.contains(Vec3.atCenterOf(position))) {
             throw new IllegalArgumentException("Block target is outside program range");
         }
         return position;
@@ -861,9 +876,9 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
         if (block == null) {
             throw new IllegalArgumentException("Structure host block is missing");
         }
-        var center = targets.requireLocalPosition(new ProgramWorldPosition(
+        var center = targets.requireSameDimensionPosition(new ProgramWorldPosition(
                 block.dimension(), block.x() + 0.5, block.y() + 0.5, block.z() + 0.5));
-        if (center.distanceToSqr(player.position()) > MAX_ACTION_RANGE * MAX_ACTION_RANGE) {
+        if (!actionReach.contains(center)) {
             throw new IllegalArgumentException("Structure host block is outside program range");
         }
         var position = new BlockPos(block.x(), block.y(), block.z());
@@ -922,7 +937,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
             point = anchorWorld;
         }
         if (target != null) {
-            point = targets.requireLocalPosition(target);
+            point = targets.requireSameDimensionPosition(target);
         }
         if (point == null) return null;
         if (anchorWorld != null && target != null) {
@@ -931,7 +946,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
             var center = state.pose().localToWorldPoint(state.localCenterOfMass());
             point = point.add(center.subtract(anchorWorld));
         }
-        if (point.distanceToSqr(player.position()) > MAX_ACTION_RANGE * MAX_ACTION_RANGE) return null;
+        if (!actionReach.contains(point)) return null;
         return point;
     }
 
@@ -1044,14 +1059,14 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
         }
     }
 
-    private void requireEntityInRange(Entity entity, double range) {
-        if (entity.distanceToSqr(player) > range * range) {
+    private void requireEntityInRange(Entity entity) {
+        if (!actionReach.contains(entity.position())) {
             throw new IllegalArgumentException("Entity target is outside program range");
         }
     }
 
-    private void requirePositionInRange(Vec3 position, double range) {
-        if (position.distanceToSqr(player.position()) > range * range) {
+    private void requirePositionInRange(Vec3 position) {
+        if (!actionReach.contains(position)) {
             throw new IllegalArgumentException("Position is outside program range");
         }
     }
@@ -1113,10 +1128,6 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
         else CONTROL_DESTINATIONS.put(playerId, previous);
     }
 
-    private static double arcRange(float power) {
-        ProgramPowerScale.require(power);
-        return 12.0;
-    }
 
     private static float arcDamageScale(float power) {
         return ProgramPowerScale.damageMultiplier(power);
@@ -1127,7 +1138,8 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
     }
 
     private static double magneticMoveRange(float power) {
-        return ProgramPowerScale.interpolate(power, 6.0, 12.0, 20.0);
+        ProgramPowerScale.require(power);
+        return MAX_ACTION_RANGE;
     }
 
     private static double magneticMoveSpeed(float power) {

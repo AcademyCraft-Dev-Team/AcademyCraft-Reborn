@@ -16,6 +16,7 @@ import org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionFilt
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.academy.internal.server.ability.HostileTargetRuntime;
 import java.util.IdentityHashMap;
 import java.util.Map;
 
@@ -128,6 +129,7 @@ public final class ActorVectorReflection implements AbilityExecutionHandle {
         if (!active(defender)) return damage;
         var session = ACTIVE.get(defender);
         if (!VectorReflection.Server.canReflectSource(defender, source)) return 0;
+        if (damage > 0) HostileTargetRuntime.recordPlayerAttack(source, defender);
         if (VectorIncomingDamageCoordinator.isAnomalousDamage(damage)) {
             VectorReflection.Server.applyReflection(defender, session.actor.level(), source, damage);
             return 0;
@@ -160,6 +162,9 @@ public final class ActorVectorReflection implements AbilityExecutionHandle {
         if (!apply) return true;
         var session = ACTIVE.get(defender);
         if (!session.pay(VectorDefenseCpBudget.Channel.PROJECTILE, VectorReflection.Server.projectileReflectionCost(velocity.length()))) return false;
+        if (projectile.getOwner() instanceof ServerPlayer player && !VectorProjectileRedirects.isRedirected(projectile)) {
+            HostileTargets.mark(player, defender);
+        }
         VectorReflection.Server.turnProjectile(defender, projectile);
         org.academy.api.server.vfx.SkillVfxService.distortionRing(session.actor.level(), projectile.position(), velocity.scale(-1), defender.getId());
         VectorReflection.Server.tryPlayReflectionSound(defender);

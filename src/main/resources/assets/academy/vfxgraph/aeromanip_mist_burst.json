@@ -115,7 +115,7 @@
           "id": "pressure_ring",
           "type": "vfx.block.spawn_burst",
           "properties": {
-            "count": "32",
+            "count": "14",
             "lifetime": "0.66",
             "size": "0.18",
             "color": "1,1,1,0.28",
@@ -132,7 +132,7 @@
           "id": "expanding_shell",
           "type": "vfx.block.spawn_burst",
           "properties": {
-            "count": "30",
+            "count": "12",
             "lifetime": "0.98",
             "size": "0.36",
             "color": "0.97,1,1,0.12",
@@ -148,7 +148,7 @@
           "id": "wake_wisps",
           "type": "vfx.block.spawn_burst",
           "properties": {
-            "count": "22",
+            "count": "9",
             "lifetime": "1.18",
             "size": "0.52",
             "color": "0.9,0.96,1,0.065",
@@ -164,7 +164,7 @@
           "id": "condensation_core",
           "type": "vfx.block.spawn_burst",
           "properties": {
-            "count": "18",
+            "count": "7",
             "lifetime": "0.54",
             "size": "0.12",
             "color": "1,1,1,0.34",

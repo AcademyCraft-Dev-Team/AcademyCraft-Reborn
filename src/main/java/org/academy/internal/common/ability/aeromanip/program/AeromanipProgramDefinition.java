@@ -58,7 +58,8 @@ public final class AeromanipProgramDefinition {
                 configuration.addProperty("radius", 2);
                 configuration.addProperty("duration", 8);
                 configuration.addProperty("restore_when_settled", true);
-            } else if (id.equals(AeromanipProgramNodeIds.STRUCTURE_EXTRACT)) {
+            } else if (id.equals(AeromanipProgramNodeIds.STRUCTURE_EXTRACT)
+                    || id.equals(AeromanipProgramNodeIds.STRUCTURE_EXTRACT_LEGACY)) {
                 configuration.addProperty("radius", 2);
                 configuration.addProperty("budget", 0);
             } else if (id.equals(AeromanipProgramNodeIds.STRUCTURE_MOVE)) {
@@ -68,7 +69,8 @@ public final class AeromanipProgramDefinition {
                 configuration.addProperty("duration_seconds", 8.0f);
                 configuration.addProperty("restore_when_settled", true);
             }
-            var suffix = id.getPath().substring(id.getPath().lastIndexOf('/') + 1);
+            var suffix = id.equals(AeromanipProgramNodeIds.STRUCTURE_EXTRACT_LEGACY) ? "extract"
+                    : id.getPath().substring(id.getPath().lastIndexOf('/') + 1);
             if (id.equals(AeromanipProgramNodeIds.STRUCTURE_MOVE_GROUP)) {
                 configuration = org.academy.internal.common.ability.program.ProgramStructureMovementNodes.defaults();
             } else if ((id.equals(AeromanipProgramNodeIds.STRUCTURE_RESET_ORIENTATION) || id.equals(AeromanipProgramNodeIds.STRUCTURE_RESET_GROUP))) {
@@ -85,6 +87,7 @@ public final class AeromanipProgramDefinition {
                             : ProgramEditorNodeCatalog.Group.ACTION,
                     "screen.academy.program.aeromanip.node." + suffix,
                     "screen.academy.program.port.",
+                    !id.equals(AeromanipProgramNodeIds.STRUCTURE_EXTRACT_LEGACY),
                     null
             );
         });

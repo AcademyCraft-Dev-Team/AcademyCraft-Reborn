@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.teleport.skills.lv5;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -310,6 +313,7 @@ public final class Flashing extends Skill {
                     if (!TeleportSync.teleportInstantly(player, destination)) return;
                     completed[0] = true;
                     completeDashInvulnerability(playerId, player.level().getGameTime());
+                    AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 7);
                     player.resetFallDistance();
                     player.setDeltaMovement(0, 0.15, 0);
                     player.connection.send(new ClientboundSetEntityMotionPacket(player));
@@ -378,6 +382,7 @@ public final class Flashing extends Skill {
                     var completionTick = player.level().getGameTime();
                     completeDashInvulnerability(playerId, completionTick);
                     markAutoEscapeTriggered(playerId, completionTick);
+                    AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 7);
                     LAST_DASH.put(playerId, completionTick);
                     player.resetFallDistance();
                     player.setDeltaMovement(0, 0.15, 0);

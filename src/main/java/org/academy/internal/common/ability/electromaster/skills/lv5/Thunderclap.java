@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.electromaster.skills.lv5;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -223,7 +226,10 @@ public class Thunderclap extends Skill {
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var targetPos = resolveTarget(player, level, milestone);
             if (targetPos == null) return;
-            skill.executeActive(player, (context, _) -> strike(player, level, targetPos, context.milestone()));
+            skill.executeActive(player, (context, _) -> {
+                strike(player, level, targetPos, context.milestone());
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_SKY_CALL, 13);
+            });
         }
 
         private static @Nullable Vec3 resolveTarget(ServerPlayer player, ServerLevel level, int milestone) {
@@ -261,12 +267,12 @@ public class Thunderclap extends Skill {
                     entity -> entity != player);
             for (var target : targets) {
                 if (PvpSetting.shouldPrevent(player, target)) continue;
-                AbilityDamageService.applySource(
+                var result = AbilityDamageService.applySource(
                         level, target, source,
                         calculateDamage(target.getMaxHealth(), abilityPower, damageMultiplier),
                         target.getMaxHealth() * DAMAGE.maxHealthRatio()
                 );
-                if (milestone >= 3) {
+                if (result.applied() && milestone >= 3) {
                     var duration = target instanceof Player || target instanceof EnderDragon || target instanceof WitherBoss
                             ? 30 : 60;
                     target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, duration, 3));

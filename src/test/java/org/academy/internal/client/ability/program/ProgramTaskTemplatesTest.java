@@ -141,8 +141,14 @@ class ProgramTaskTemplatesTest {
                 .variant(CommonProgramNodeIds.FILTER_BLOCK_EXACT));
         assertEquals("minecraft:stone", filter.configuration().getAsJsonObject().get("selectors").getAsString());
         var action = node(disassemble, org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds.DISASSEMBLE);
+        var sample = node(disassemble, AcademyCraft.academy("program/core/state/factor_sample"));
+        var branch = node(disassemble, CommonProgramNodeIds.BRANCH);
         assertTrue(disassemble.graph().edges().contains(new ProgramGraph.Edge(
-                new ProgramGraph.Endpoint(filter.id(), "blocks"), new ProgramGraph.Endpoint(action.id(), "targets"))));
+                new ProgramGraph.Endpoint(filter.id(), "blocks"), new ProgramGraph.Endpoint(sample.id(), "value"))));
+        assertTrue(disassemble.graph().edges().contains(new ProgramGraph.Edge(
+                new ProgramGraph.Endpoint(sample.id(), "value"), new ProgramGraph.Endpoint(action.id(), "targets"))));
+        assertTrue(disassemble.graph().edges().contains(new ProgramGraph.Edge(
+                new ProgramGraph.Endpoint(branch.id(), "true"), new ProgramGraph.Endpoint(action.id(), "flow"))));
         var mining = advanced(ProgramTaskTemplates.Kind.MELTDOWNER_LOCKED_MINING);
         assertEquals("target", node(mining, AcademyCraft.academy("program/meltdowner/action/mining_beam"))
                 .configuration().getAsJsonObject().get("aim_mode").getAsString());

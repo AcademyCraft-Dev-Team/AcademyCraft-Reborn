@@ -128,7 +128,8 @@ public final class ProgramConfigurationOptions {
                     option("block", "screen.academy.program.factor_kind.vector"),
                     option("structure", "screen.academy.program.factor_kind.structure"));
         }
-        if (field.equals("kind") && entry.id().equals(CommonProgramNodeIds.FACTOR_BOX_TARGETS)) {
+        if (field.equals("kind") && (entry.id().equals(CommonProgramNodeIds.FACTOR_BOX_TARGETS)
+                || entry.id().getPath().equals("program/core/query/crosshair_region"))) {
             return List.of(option("entity", "screen.academy.program.factor_kind.entity"),
                     option("block", "screen.academy.program.factor_kind.block_position"),
                     option("structure", "screen.academy.program.factor_kind.structure"));
@@ -377,8 +378,7 @@ public final class ProgramConfigurationOptions {
         }
         if ((id.equals(ElectromasterProgramNodeIds.ENERGY_DETECTION)
                 || id.equals(ElectromasterProgramNodeIds.ENERGY_LEVEL)
-                || id.equals(ElectromasterProgramNodeIds.CURRENT_RECHARGE)
-                || id.equals(ElectromasterProgramNodeIds.MAGNETIC_MOVE))
+                || id.equals(ElectromasterProgramNodeIds.CURRENT_RECHARGE))
                 && field.equals("target_type")) {
             return stringOptions(
                     "screen.academy.program.configuration.energy_target.",
@@ -392,6 +392,9 @@ public final class ProgramConfigurationOptions {
                     "screen.academy.program.configuration.detection_mode.",
                     "below", "above"
             );
+        }
+        if (id.equals(ElectromasterProgramNodeIds.MAGNETIC_MOVE) && field.equals("target_type")) {
+            return stringOptions("screen.academy.program.configuration.energy_target.", "entity");
         }
         if (id.equals(ElectromasterProgramNodeIds.MAGNETIC_MOVE) && field.equals("mode")) {
             return stringOptions(
@@ -479,7 +482,8 @@ public final class ProgramConfigurationOptions {
 
     public static boolean isToggle(String field, JsonElement currentValue) {
         return (field.equals("enabled") || field.equals("impact_damage") || field.equals("force_magnetize")
-                || field.equals("include_air") || field.equals("group_mode") || field.equals("destroy_blocks"))
+                || field.equals("include_air") || field.equals("group_mode") || field.equals("destroy_blocks")
+                || field.equals("directed"))
                 && currentValue != null
                 && currentValue.isJsonPrimitive()
                 && currentValue.getAsJsonPrimitive().isBoolean();

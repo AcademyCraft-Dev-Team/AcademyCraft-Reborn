@@ -1,0 +1,11 @@
+allprojects {
+    afterEvaluate {
+        neoForge.runs.named('clientDev') {
+            gameDirectory.set(file('run/six-wing-motion-review'))
+            systemProperty 'academy.sixWingReview', 'true'
+            systemProperty 'academy.sixWingColdSection', providers.gradleProperty('sixWingColdSection').getOrElse('false')
+            jvmArguments.add('-XX:CompileCommand=exclude,net.minecraft.world.level.chunk.storage.SerializableChunkData::parse')
+            programArguments.addAll('--width', '1152', '--height', '648')
+        }
+    }
+}

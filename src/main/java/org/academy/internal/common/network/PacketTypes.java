@@ -165,6 +165,10 @@ public final class PacketTypes {
             "entity_execution_state", () -> new PacketType<>(EntityExecutionStatePacket.class, EntityExecutionStatePacket.CODEC));
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, EntityCutEffectPacket>> ENTITY_CUT_EFFECT = PACKET_TYPES.register(
             "entity_cut_effect", () -> new PacketType<>(EntityCutEffectPacket.class, EntityCutEffectPacket.CODEC));
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, BeamMeltPacket>> BEAM_MELT = PACKET_TYPES.register(
+            "beam_melt", () -> new PacketType<>(BeamMeltPacket.class, BeamMeltPacket.CODEC));
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, SkillCastPosePacket>> SKILL_CAST_POSE = PACKET_TYPES.register(
+            "skill_cast_pose", () -> new PacketType<>(SkillCastPosePacket.class, SkillCastPosePacket.CODEC));
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, EntityExecutionAckPacket>> ENTITY_EXECUTION_ACK = PACKET_TYPES.register(
             "entity_execution_ack", () -> new PacketType<>(EntityExecutionAckPacket.class, EntityExecutionAckPacket.CODEC));
 
@@ -1291,6 +1295,14 @@ public final class PacketTypes {
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, DarkmatterVisualPacket>>
             DARKMATTER_VISUAL = PACKET_TYPES.register("darkmatter_visual",
             () -> new PacketType<>(DarkmatterVisualPacket.class, DarkmatterVisualPacket.CODEC));
+
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, MentaloutVisualPacket>>
+            MENTALOUT_VISUAL = PACKET_TYPES.register("mentalout_visual",
+            () -> new PacketType<>(MentaloutVisualPacket.class, MentaloutVisualPacket.CODEC));
+
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, AcceleratorVisualPacket>>
+            ACCELERATOR_VISUAL = PACKET_TYPES.register("accelerator_visual",
+            () -> new PacketType<>(AcceleratorVisualPacket.class, AcceleratorVisualPacket.CODEC));
 
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, MagneticSupportPacket>>
             MAGNETIC_SUPPORT = PACKET_TYPES.register("magnetic_support",

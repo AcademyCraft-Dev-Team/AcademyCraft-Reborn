@@ -9,12 +9,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.vfx.RepairVisualParts;
 import org.academy.api.common.vfx.DirectionalArea;
-import org.academy.internal.client.render.vfx.DarkmatterVfxClient;
-import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
-import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
@@ -24,10 +21,9 @@ public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, D
     /** Target-relative contact on a proxy surface; the normal is in world axes at the event time. */
     public record SurfaceContact(Vec3 localOffset, Vec3 normal) {
         public SurfaceContact {
-            if (localOffset == null || normal == null || !Double.isFinite(localOffset.lengthSqr())
-                    || localOffset.lengthSqr() > 128 * 128 || !Double.isFinite(normal.lengthSqr())
-                    || normal.lengthSqr() < 1e-12) throw new IllegalArgumentException("Invalid surface contact");
-            normal = normal.normalize();
+            if (localOffset == null || !Double.isFinite(localOffset.lengthSqr())
+                    || localOffset.lengthSqr() > 128 * 128) throw new IllegalArgumentException("Invalid surface contact");
+            normal = normalizedDirection(normal);
         }
     }
 
@@ -62,6 +58,7 @@ public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, D
         b.writeFloat(p.alpha); b.writeFloat(p.beta); b.writeFloat(p.gamma);
         ByteBufCodecs.VAR_INT.encode(b, p.variant);
         Vec3.STREAM_CODEC.encode(b, p.direction);
+        if (p.kind == Kind.CUT || p.kind == Kind.WING_STRIKE) b.writeFloat(p.roll);
         if (p.kind == Kind.DISASSEMBLE) {
             b.writeBoolean(p.surfaceContact != null);
             if (p.surfaceContact != null) {
@@ -83,10 +80,11 @@ public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, D
         float alpha = b.readFloat(), beta = b.readFloat(), gamma = b.readFloat();
         int variant = ByteBufCodecs.VAR_INT.decode(b);
         var direction = Vec3.STREAM_CODEC.decode(b);
+        float roll = KINDS[kind] == Kind.CUT || KINDS[kind] == Kind.WING_STRIKE ? b.readFloat() : 0.0f;
         var contact = KINDS[kind] == Kind.DISASSEMBLE && b.readBoolean()
                 ? new SurfaceContact(Vec3.STREAM_CODEC.decode(b), Vec3.STREAM_CODEC.decode(b)) : null;
         return new DarkmatterVisualPacket(dimension, KINDS[kind], entity, active, position,
-                width, height, range, parts, finished, seed, area, alpha, beta, gamma, variant, direction, contact);
+                width, height, range, parts, finished, seed, area, alpha, beta, gamma, variant, direction, contact, roll);
     });
 
     public final Identifier dimension;
@@ -101,6 +99,7 @@ public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, D
     public final float alpha, beta, gamma;
     public final int variant;
     public final Vec3 direction;
+    public final float roll;
     public final @org.jspecify.annotations.Nullable SurfaceContact surfaceContact;
 
     public DarkmatterVisualPacket(Identifier dimension, Kind kind, int entityId, boolean active, Vec3 position,
@@ -128,10 +127,20 @@ public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, D
                                   @org.jspecify.annotations.Nullable DirectionalArea area,
                                   float alpha, float beta, float gamma, int variant, Vec3 direction,
                                   @org.jspecify.annotations.Nullable SurfaceContact surfaceContact) {
+        this(dimension, kind, entityId, active, position, width, height, range, parts, finished, seed,
+                area, alpha, beta, gamma, variant, direction, surfaceContact, 0.0f);
+    }
+
+    public DarkmatterVisualPacket(Identifier dimension, Kind kind, int entityId, boolean active, Vec3 position,
+                                  float width, float height, float range, int parts, boolean finished, long seed,
+                                  @org.jspecify.annotations.Nullable DirectionalArea area,
+                                  float alpha, float beta, float gamma, int variant, Vec3 direction,
+                                  @org.jspecify.annotations.Nullable SurfaceContact surfaceContact, float roll) {
         if (entityId < -1 || !Double.isFinite(position.lengthSqr()) || !finiteBound(width, 32)
                 || !finiteBound(height, 64) || !finiteBound(range, 512) || (parts & ~RepairVisualParts.ALL) != 0
                 || !finiteBound(alpha, 16) || !finiteBound(beta, 16) || !finiteBound(gamma, 16)
-                || variant < -1 || variant > 32 || !Double.isFinite(direction.lengthSqr()) || direction.lengthSqr() < 1e-12) {
+                || variant < -1 || variant > 32
+                || !Float.isFinite(roll)) {
             throw new IllegalArgumentException("Invalid matter visual state");
         }
         this.dimension = dimension; this.kind = kind; this.entityId = entityId; this.active = active;
@@ -141,13 +150,37 @@ public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, D
             throw new IllegalArgumentException("Area does not match visual state");
         this.area = area;
         this.alpha = alpha; this.beta = beta; this.gamma = gamma; this.variant = variant;
-        this.direction = direction.normalize();
+        this.direction = normalizedDirection(direction);
         if (surfaceContact != null && kind != Kind.DISASSEMBLE)
             throw new IllegalArgumentException("Surface contact is only valid for disassembly");
         this.surfaceContact = surfaceContact;
+        this.roll = kind == Kind.CUT || kind == Kind.WING_STRIKE ? roll : 0.0f;
     }
 
     private static boolean finiteBound(float value, float max) { return Float.isFinite(value) && value >= 0 && value <= max; }
+
+    private static Vec3 normalizedDirection(Vec3 vector) {
+        if (vector == null || !Double.isFinite(vector.x) || !Double.isFinite(vector.y) || !Double.isFinite(vector.z)) {
+            throw new IllegalArgumentException("Invalid matter visual direction");
+        }
+        double max = Math.max(Math.abs(vector.x), Math.max(Math.abs(vector.y), Math.abs(vector.z)));
+        if (max == 0.0) throw new IllegalArgumentException("Matter visual direction must be nonzero");
+        if (max >= 1.0e-4 && max <= 1.0e4) {
+            double lenSq = vector.lengthSqr();
+            if (Math.abs(lenSq - 1.0) <= 1.0e-12) return vector;
+            var normalized = vector.normalize();
+            if (normalized.lengthSqr() == 0.0) {
+                throw new IllegalArgumentException("Matter visual direction is too small");
+            }
+            return normalized;
+        }
+        var scaled = new Vec3(vector.x / max, vector.y / max, vector.z / max);
+        // Keep Vec3.normalize()'s zero cutoff for the original magnitude.
+        if (max < 1.0e-5f && max * scaled.length() < 1.0e-5f) {
+            throw new IllegalArgumentException("Matter visual direction is too small");
+        }
+        return scaled.normalize();
+    }
 
     public void broadcast(ServerLevel level) {
         double visibleDistance = 128 + (area == null ? 0 : area.radius());
@@ -159,9 +192,5 @@ public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, D
         }
     }
 
-    public static void initClient() { MisakaNetworkClient.NETWORK_MANAGER.register(Client.class); }
     @Override public PacketType<ClientPacketListener, DarkmatterVisualPacket> getPacketType() { return PacketTypes.DARKMATTER_VISUAL.get(); }
-    public static final class Client {
-        @SubscribePacket public static void handle(DarkmatterVisualPacket packet) { DarkmatterVfxClient.accept(packet); }
-    }
 }

@@ -2,6 +2,7 @@ package org.academy.internal.common.ability.aeromanip.skills.lv4;
 
 import org.academy.api.common.structure.StructureHit;
 import org.academy.api.common.structure.StructureQueries;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.internal.client.sublevel.SubLevelClientState;
 import org.academy.internal.client.structure.NativeStructureRaycast;
@@ -49,6 +50,7 @@ import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.ability.aeromanip.HighSpeedJetHighlightClient;
@@ -423,7 +425,10 @@ public final class HighSpeedJet extends Skill {
                     player,
                     _ -> activationCpCost(count),
                     _ -> activationAirCost(count),
-                    (_, _) -> resolvedNozzles.forEach(nozzle -> nozzle.activate(duration)));
+                    (_, _) -> {
+                        resolvedNozzles.forEach(nozzle -> nozzle.activate(duration));
+                        showJetPose(player);
+                    });
         }
 
         public static HighSpeedJetNozzle placeTemporaryBlockNozzle(
@@ -459,9 +464,22 @@ public final class HighSpeedJet extends Skill {
         }
 
         public static List<HighSpeedJetNozzle> activateOwnedNozzles(
-                ServerPlayer player,
-                int durationTicks,
-                float costMultiplier
+                ServerPlayer player, int durationTicks, float costMultiplier
+        ) {
+            return activateOwnedNozzles(player, durationTicks, costMultiplier, Double.POSITIVE_INFINITY);
+        }
+
+        public static List<HighSpeedJetNozzle> activateOwnedNozzles(
+                ServerPlayer player, int durationTicks, float costMultiplier, double maximumDistance
+        ) {
+            var level = player.level();
+            var nozzles = Double.isFinite(maximumDistance) ? ownedNozzles(level, player, maximumDistance)
+                    : ownedNozzles(level, player);
+            return activateOwnedNozzles(player, durationTicks, costMultiplier, nozzles);
+        }
+
+        public static List<HighSpeedJetNozzle> activateOwnedNozzles(
+                ServerPlayer player, int durationTicks, float costMultiplier, List<HighSpeedJetNozzle> candidates
         ) {
             if (!(player.level() instanceof ServerLevel level)
                     || !Skills.HIGH_SPEED_JET.get().isEnabled(player)) {
@@ -471,7 +489,8 @@ public final class HighSpeedJet extends Skill {
                 throw new IllegalArgumentException("Jet duration must be between 1 and 1200 ticks");
             }
             requireCostMultiplier(costMultiplier);
-            var nozzles = List.copyOf(ownedNozzles(level, player));
+            var nozzles = candidates.stream().filter(nozzle -> nozzle.level() == level
+                    && !nozzle.isRemoved() && nozzle.isOwnedBy(player)).distinct().toList();
             if (nozzles.isEmpty()) {
                 throw new IllegalStateException("No owned jet nozzles are available");
             }
@@ -483,6 +502,7 @@ public final class HighSpeedJet extends Skill {
                     _ -> activationAirCost(nozzles.size()),
                     (_, _) -> nozzles.forEach(nozzle -> nozzle.activate(durationTicks)));
             if (!activated) throw new IllegalStateException("Jet activation was rejected");
+            showJetPose(player);
             return nozzles;
         }
 
@@ -569,7 +589,13 @@ public final class HighSpeedJet extends Skill {
                         if (temporary) nozzle.markTemporary();
                         if (level.addFreshEntity(nozzle)) placed[0] = nozzle;
                     });
-            return executed ? placed[0] : null;
+            if (!executed || placed[0] == null) return null;
+            showJetPose(player);
+            return placed[0];
+        }
+
+        private static void showJetPose(ServerPlayer player) {
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_BREEZE_FLICK, 9);
         }
 
         public static List<HighSpeedJetNozzle> ownedNozzles(
@@ -582,6 +608,13 @@ public final class HighSpeedJet extends Skill {
                     HighSpeedJetNozzle.class,
                     player.getBoundingBox().inflate(range),
                     nozzle -> nozzle.isOwnedBy(player));
+        }
+
+        /** Program target selection, independent of the manual retention box. */
+        public static List<HighSpeedJetNozzle> ownedNozzles(ServerLevel level, ServerPlayer player, double range) {
+            if (!Double.isFinite(range) || range < 0.0) throw new IllegalArgumentException("Invalid nozzle range");
+            return level.getEntitiesOfClass(HighSpeedJetNozzle.class, player.getBoundingBox().inflate(range),
+                    nozzle -> nozzle.isOwnedBy(player) && nozzle.distanceToSqr(player) <= range * range);
         }
 
         private static int resolvedMaximumNozzles(ServerPlayer player, HighSpeedJet skill) {

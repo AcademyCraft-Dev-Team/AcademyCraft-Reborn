@@ -2,6 +2,7 @@ package org.academy.api.server.damage;
 
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
 
 /** Non-cancellable, once-per-hit intended damage after the ordinary writer has had its opportunity. */
@@ -10,6 +11,7 @@ public final class LivingDamageIntentEvent extends LivingEvent {
     private final float beforeHealth, beforeAbsorption, damage;
     private final boolean bypassAbsorption;
     private boolean projectionApplied;
+    private final java.util.Set<Identifier> projectionSources = new java.util.HashSet<>();
 
     public LivingDamageIntentEvent(LivingEntity subject, DamageSource source, float beforeHealth,
                                    float beforeAbsorption, float damage, boolean bypassAbsorption) {
@@ -27,5 +29,10 @@ public final class LivingDamageIntentEvent extends LivingEvent {
     public boolean bypassAbsorption() { return bypassAbsorption; }
     /** Monotonic acknowledgement from a projection provider; never cancels or alters the intent. */
     public void markProjectionApplied() { projectionApplied = true; }
+    public void markProjectionApplied(Identifier source) {
+        projectionSources.add(source);
+        markProjectionApplied();
+    }
+    public boolean wasProjectedBy(Identifier source) { return projectionSources.contains(source); }
     public boolean projectionApplied() { return projectionApplied; }
 }

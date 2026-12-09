@@ -1,8 +1,9 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5.wing;
 
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import org.academy.api.server.ability.AbilitySoundFeedback;
+import org.academy.internal.common.sounds.SoundEvents;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -31,6 +32,10 @@ import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.misaka.MisakaNetworkServer;
 
 public final class WingFlightSupport {
+    static void playDeploySound(LivingEntity actor) {
+        AbilitySoundFeedback.play(actor, SoundEvents.WING_SLASH.get(), SoundSource.PLAYERS, 0.85f, 0.85f);
+    }
+
     static final double ATTACK_RANGE = 32.0;
     static final double FAN_COS_THRESHOLD = 0.35;
     static final float MAX_HEALTH_DAMAGE_RATIO = 0.01f;
@@ -141,7 +146,7 @@ public final class WingFlightSupport {
         );
         var hitCount = new int[1];
 
-        level.playSound(null, player, SoundEvents.PLAYER_ATTACK_NODAMAGE,
+        level.playSound(null, player, SoundEvents.WING_SLASH.get(),
                 SoundSource.PLAYERS, 0.85f, 0.9f + player.getRandom().nextFloat() * 0.15f);
         CTADamageUtil.runGuarded(player, () -> {
             for (var target : ViewTargetScanner.scan(

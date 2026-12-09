@@ -25,6 +25,14 @@ public final class TemporalSpatialPresentation {
         TemporalBlockEntityPresentation.reset();
     }
 
+    public static boolean hasLocalSpheres(ClientLevel current) {
+        if (current != level || fields.length == 0) return false;
+        for (var field : fields) {
+            if (field.radius() != 0.0D) return true;
+        }
+        return false;
+    }
+
     public static double scale(ClientLevel current, int channel, double x, double y, double z) {
         if (current != level || fields.length == 0) return 1.0D;
         double logScale = 0.0D;

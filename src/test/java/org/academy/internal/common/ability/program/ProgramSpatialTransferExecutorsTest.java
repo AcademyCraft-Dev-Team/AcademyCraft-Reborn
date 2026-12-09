@@ -80,8 +80,19 @@ class ProgramSpatialTransferExecutorsTest {
         transaction.release();
         var ambiguous = new Handle();
         ambiguous.status = SpatialTransferOperations.Status.SELECTING;
-        assertThrows(IllegalStateException.class, () -> ProgramSpatialTransferExecutors.run(context(ProgramActionTransaction.sequential()), _ -> ambiguous));
+        var conflict = assertThrows(ProgramActionFailure.class, () ->
+                ProgramSpatialTransferExecutors.run(context(ProgramActionTransaction.sequential()), _ -> ambiguous));
+        assertEquals(ProgramVmDiagnostic.ACTION_INPUT_CONFLICT, conflict.diagnostic());
+        assertEquals("entity", conflict.port());
         assertEquals(1, ambiguous.cancels);
+
+        var blocked = new Handle();
+        blocked.status = SpatialTransferOperations.Status.FAILED;
+        blocked.detail = "blocked";
+        var obstacle = assertThrows(ProgramActionFailure.class, () ->
+                ProgramSpatialTransferExecutors.run(context(ProgramActionTransaction.sequential()), _ -> blocked));
+        assertEquals(ProgramVmDiagnostic.DESTINATION_BLOCKED, obstacle.diagnostic());
+        assertEquals("target_position", obstacle.port());
     }
 
     private static ProgramVmContext context(ProgramActionTransaction transaction) {
@@ -93,10 +104,11 @@ class ProgramSpatialTransferExecutorsTest {
     private static final class Handle implements SpatialTransferOperations.Handle {
         final UUID id = UUID.randomUUID();
         SpatialTransferOperations.Status status = SpatialTransferOperations.Status.CHARGING;
+        String detail = "test";
         int commits, cancels;
         public UUID id() { return id; }
         public SpatialTransferOperations.Status status() { return status; }
-        public String detail() { return "test"; }
+        public String detail() { return detail; }
         public SpatialTransferOperations.Preview preview() { return null; }
         public int remainingTicks() { return 1; }
         public boolean select(UUID target) { return false; }

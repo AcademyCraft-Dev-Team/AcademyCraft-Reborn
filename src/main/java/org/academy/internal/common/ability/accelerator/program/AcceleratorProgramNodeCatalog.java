@@ -197,12 +197,13 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
         );
     }
 
-    private static ProgramNodeSchema shockwaveSchema() {
+    private static ProgramNodeSchema shockwaveSchema(ShockwaveConfiguration configuration) {
         return new ProgramNodeSchema(
                 List.of(
                         ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
-                        ProgramPortDefinition.requiredInput(
-                                "position", ProgramValueTypes.WORLD_POSITION),
+                        configuration.directed()
+                                ? ProgramPortDefinition.requiredInput("entity", ProgramValueTypes.ENTITY_REFERENCE)
+                                : ProgramPortDefinition.requiredInput("position", ProgramValueTypes.WORLD_POSITION),
                         ProgramPortDefinition.requiredInput(
                                 "direction", ProgramValueTypes.DIRECTION)
                 ),
@@ -389,9 +390,9 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
     }
 
     private static ProgramNodeType<ShockwaveConfiguration> shockwaveType() {
-        return new FixedNodeType<>(
+        return new DynamicNodeType<>(
                 ShockwaveConfiguration.CODEC,
-                shockwaveSchema(),
+                AcceleratorProgramNodeCatalog::shockwaveSchema,
                 ProgramNodeRole.ACTION,
                 ProgramNodePurity.ACTION,
                 capabilityScope(AcceleratorProgramCapabilities.KINETIC_SHOCKWAVE)
@@ -491,8 +492,13 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
     public record ShockwaveConfiguration(
             float power,
             boolean destroyBlocks,
-            int radius
+            int radius,
+            boolean directed
     ) {
+        public ShockwaveConfiguration(float power, boolean destroyBlocks, int radius) {
+            this(power, destroyBlocks, radius, false);
+        }
+
         private static final Codec<ShockwaveConfiguration> CURRENT_CODEC =
                 RecordCodecBuilder.create(instance ->
                         instance.group(
@@ -504,7 +510,8 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
                                                 KineticEnergyApplied.MIN_PROGRAM_RADIUS,
                                                 KineticEnergyApplied.MAX_PROGRAM_RADIUS)
                                         .fieldOf("radius")
-                                        .forGetter(ShockwaveConfiguration::radius)
+                                        .forGetter(ShockwaveConfiguration::radius),
+                                Codec.BOOL.optionalFieldOf("directed", false).forGetter(ShockwaveConfiguration::directed)
                         ).apply(instance, ShockwaveConfiguration::new));
 
         public static final Codec<ShockwaveConfiguration> CODEC = Codec.either(
@@ -550,6 +557,17 @@ public final class AcceleratorProgramNodeCatalog implements ProgramNodeLookup {
 
     private enum EmptyConfiguration {
         INSTANCE
+    }
+
+    private record DynamicNodeType<C>(
+            Codec<C> configurationCodec,
+            java.util.function.Function<C, ProgramNodeSchema> schemas,
+            ProgramNodeRole role,
+            ProgramNodePurity purity,
+            ProgramNodeScope scope
+    ) implements ProgramNodeType<C> {
+        @Override public int schemaVersion() { return 1; }
+        @Override public ProgramNodeSchema schema(C configuration) { return schemas.apply(configuration); }
     }
 
     private record FixedNodeType<C>(

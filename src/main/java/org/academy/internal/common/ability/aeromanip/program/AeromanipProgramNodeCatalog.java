@@ -74,6 +74,7 @@ public final class AeromanipProgramNodeCatalog implements ProgramNodeLookup {
                 launchBlockStructureSchema(),
                 AeromanipProgramCapabilities.HIGH_SPEED_JET));
         put(result, AeromanipProgramNodeIds.STRUCTURE_EXTRACT, structureExtractType());
+        put(result, AeromanipProgramNodeIds.STRUCTURE_EXTRACT_LEGACY, structureExtractType());
         put(result, AeromanipProgramNodeIds.STRUCTURE_CONTROL, unitType(
                 structureControlSchema(),
                 ProgramNodeRole.ACTION,
@@ -147,7 +148,8 @@ public final class AeromanipProgramNodeCatalog implements ProgramNodeLookup {
                         ProgramPortDefinition.requiredInput(
                                 "entity", ProgramValueTypes.ENTITY_REFERENCE),
                         ProgramPortDefinition.requiredInput(
-                                "direction", ProgramValueTypes.DIRECTION)
+                                "direction", ProgramValueTypes.DIRECTION),
+                        ProgramPortDefinition.optionalInput("velocity", ProgramValueTypes.FLOAT)
                 ),
                 List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW))
         );

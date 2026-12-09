@@ -3,6 +3,7 @@ package org.academy.internal.client.ability.program;
 import net.minecraft.network.chat.Component;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramDiagnostic;
+import org.academy.api.common.ability.program.ProgramGraph;
 import org.academy.internal.common.ability.program.ProgramVmDiagnostic;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 import org.jspecify.annotations.Nullable;
@@ -30,14 +31,16 @@ public final class ProgramDiagnosticText {
             int nodeId, @Nullable String port, Component reason
     ) {
         var result = reason.copy();
-        var entry = nodeEntry(program, catalog, nodeId);
+        var node = program == null ? null : program.graph().nodes().stream()
+                .filter(value -> value.id() == nodeId).findFirst().orElse(null);
+        var entry = node == null ? null : catalog.entry(node.type());
         if (nodeId >= 0) {
             result.append(Component.translatable("screen.academy.program.diagnostic.node",
                     nodeLabel(entry), nodeId));
         }
         if (port != null && !port.isBlank()) {
             result.append(Component.translatable("screen.academy.program.diagnostic.port",
-                    portLabel(entry, port)));
+                    portLabel(catalog, node, entry, port)));
         }
         return result;
     }
@@ -83,14 +86,6 @@ public final class ProgramDiagnosticText {
                 : "screen.academy.program.diagnostic.factor_type." + name);
     }
 
-    private static ProgramEditorNodeCatalog.@Nullable Entry nodeEntry(
-            AbilityProgram program, ProgramEditorNodeCatalog catalog, int nodeId
-    ) {
-        var node = program == null ? null : program.graph().nodes().stream()
-                .filter(value -> value.id() == nodeId).findFirst().orElse(null);
-        return node == null ? null : catalog.entry(node.type());
-    }
-
     private static Component nodeLabel(ProgramEditorNodeCatalog.@Nullable Entry entry) {
         return entry == null
                 ? Component.translatable("screen.academy.program.diagnostic.unknown_node_label")
@@ -98,10 +93,19 @@ public final class ProgramDiagnosticText {
     }
 
     private static Component portLabel(
+            ProgramEditorNodeCatalog catalog, ProgramGraph.@Nullable Node node,
             ProgramEditorNodeCatalog.@Nullable Entry entry, String port
     ) {
-        return entry == null
-                ? Component.literal(port)
-                : Component.translatableWithFallback(entry.portTranslationKey(port), port);
+        if (node == null || entry == null) return Component.literal(port);
+        var configuration = node.configuration();
+        var schema = catalog.schema(node.type(), configuration);
+        if (schema != null) {
+            var input = schema.input(port);
+            var definition = input.or(() -> schema.output(port));
+            if (definition.isPresent()) {
+                return new ProgramPortText(entry, configuration).label(port, definition.get().type(), input.isPresent());
+            }
+        }
+        return Component.translatableWithFallback(entry.portTranslationKey(port), port);
     }
 }

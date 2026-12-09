@@ -119,10 +119,14 @@ public final class AeromanipProgramExecutionBridge {
                 (ProgramVmContext context,
                  AeromanipProgramNodeCatalog.PowerConfiguration configuration,
                  ProgramInputView inputs) -> {
-                    stage(context, runtime(context).airflowPush(
-                            entity(inputs, "entity"),
-                            direction(inputs, "direction"),
-                            configuration.power()));
+                    var runtime = runtime(context);
+                    var target = entity(inputs, "entity");
+                    var direction = direction(inputs, "direction");
+                    var velocity = inputs.first("velocity");
+                    stage(context, velocity.isPresent()
+                            ? runtime.pushVelocity(target, direction, ((Number) velocity.get().value()).doubleValue(),
+                                    configuration.power())
+                            : runtime.airflowPush(target, direction, configuration.power()));
                     return ProgramNodeStep.next("flow");
                 });
         put(result, AeromanipProgramNodeIds.CONVERGING_AIRFLOW,
@@ -228,6 +232,8 @@ public final class AeromanipProgramExecutionBridge {
                                 configuration.budget()),
                         true,
                         false));
+        result.put(AeromanipProgramNodeIds.STRUCTURE_EXTRACT_LEGACY,
+                result.get(AeromanipProgramNodeIds.STRUCTURE_EXTRACT));
         put(result, AeromanipProgramNodeIds.STRUCTURE_CONTROL,
                 (context, _, inputs) -> structureResult(
                         runtime(context).controlStructure(

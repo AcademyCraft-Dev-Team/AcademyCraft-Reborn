@@ -2,16 +2,17 @@ package org.academy.internal.common.ability.program;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.ClipContext.Block;
-import net.minecraft.world.level.ClipContext.Fluid;
-import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.server.ability.WorldBlockTargets;
+import org.academy.api.server.ability.program.PrecisionOperationAreas.Sphere;
+import org.academy.api.common.entitycontrol.PerceptionDecision;
+import org.academy.internal.common.ability.mentalout.control.MentalPerceptionRuntime;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramTargetResolver;
@@ -28,6 +29,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.function.Supplier;
 
 import static org.academy.internal.common.ability.program.ProgramQueryProfiling.Counter.*;
 import static org.academy.internal.common.ability.program.ProgramQueryProfiling.Zone.*;
@@ -37,19 +39,27 @@ import static org.academy.internal.common.ability.program.ProgramQueryProfiling.
  */
 public final class ServerProgramTargetResolver implements ProgramTargetResolver {
     private final ServerPlayer player;
-    private final double maximumRange;
+    private final Supplier<ProgramReach.Area> queryArea;
     private final int maximumResults;
 
     public ServerProgramTargetResolver(
             ServerPlayer player,
-            double maximumRange,
+            Identifier category,
             int maximumResults
     ) {
+        this(player, ProgramReach.query(player, category)::resolve, maximumResults);
+    }
+
+    public ServerProgramTargetResolver(ServerPlayer player, double radius, int maximumResults) {
+        this(player, () -> new ProgramReach.Area(List.of(new Sphere(player.position(), radius))), maximumResults);
+    }
+
+    private ServerProgramTargetResolver(ServerPlayer player, Supplier<ProgramReach.Area> queryArea, int maximumResults) {
         this.player = Objects.requireNonNull(player, "player");
-        if (!Double.isFinite(maximumRange) || maximumRange <= 0.0 || maximumResults <= 0) {
+        if (maximumResults <= 0) {
             throw new IllegalArgumentException("Program target limits must be positive");
         }
-        this.maximumRange = maximumRange;
+        this.queryArea = queryArea;
         this.maximumResults = maximumResults;
     }
 
@@ -65,7 +75,7 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
         return raycastEntity(
                 worldPosition(player.getEyePosition()),
                 new ProgramDirection(look.x, look.y, look.z),
-                maximumRange
+                queryArea.get().spheres().getFirst().radius()
         );
     }
 
@@ -76,7 +86,7 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
         return raycastBlock(
                 worldPosition(player.getEyePosition()),
                 new ProgramDirection(look.x, look.y, look.z),
-                maximumRange
+                queryArea.get().spheres().getFirst().radius()
         );
     }
 
@@ -104,7 +114,8 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
         var eye = player.getEyePosition();
         var look = player.getLookAngle();
         if (!finite(eye) || !finiteNonZero(look)) return Optional.empty();
-        return StructureQueries.raycast(level(), eye, eye.add(look.normalize().scale(maximumRange)))
+        var area = queryArea.get();
+        return StructureQueries.raycast(level(), eye, area.rayEnd(eye, look.normalize(), area.spheres().getFirst().radius()))
                 .map(hit -> new ProgramStructureReference(hit.block().structure(), hit.runtimeId()));
     }
 
@@ -117,15 +128,15 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
         if (!reference.matches(handle) || handle.lifecycle() != StructureLifecycle.ACTIVE) return Optional.empty();
         // A saved program reference is not an unlimited remote telemetry capability.
         return StructureDynamics.motion(level(), reference.reference())
-                .filter(motion -> isWithinRadius(player.getEyePosition(),
-                        motion.pose().localToWorldPoint(motion.localCenterOfMass()), maximumRange));
+                .filter(motion -> queryArea.get().contains(motion.pose().localToWorldPoint(motion.localCenterOfMass())));
     }
 
     @Override
     public List<ProgramStructureReference> structuresAround(ProgramWorldPosition center, double radius) {
         try (var profile = ProgramQueryProfiling.begin(STRUCTURES_AROUND)) {
-            var point = requireLocalPosition(center);
-            var boundedRadius = requireRange(radius);
+            var area = queryArea.get();
+            var point = requireLocalPosition(center, area);
+            var boundedRadius = requireRange(radius, area);
             if (!player.isAlive() || player.isRemoved()) {
                 profile.count(UNAVAILABLE, 1);
                 return List.of();
@@ -133,9 +144,7 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
             var candidates = StructureQueries.nearby(level(), point, boundedRadius);
             profile.count(CANDIDATES, candidates.size());
             var result = candidates.stream()
-                    .filter(hit -> StructureQueries.proximity(level(), hit.reference(), player.position())
-                            .filter(actorDistance -> actorDistance.runtimeId().equals(hit.runtimeId())
-                                    && actorDistance.distance() <= maximumRange).isPresent())
+                    .filter(hit -> structureInArea(new ProgramStructureReference(hit.reference(), hit.runtimeId()), area))
                     .limit(maximumResults)
                     .map(hit -> new ProgramStructureReference(hit.reference(), hit.runtimeId())).toList();
             profile.count(RESULTS, result.size());
@@ -154,8 +163,7 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
             }
             var proximity = StructureQueries.proximity(level(), reference.reference(), origin)
                     .filter(hit -> hit.runtimeId().equals(reference.runtimeId()));
-            if (proximity.isEmpty() || StructureQueries.proximity(level(), reference.reference(), player.position())
-                    .filter(hit -> hit.runtimeId().equals(reference.runtimeId()) && hit.distance() <= maximumRange).isEmpty()) {
+            if (proximity.isEmpty() || !structureInArea(reference, queryArea.get())) {
                 profile.count(UNAVAILABLE, 1);
                 return OptionalDouble.empty();
             }
@@ -166,6 +174,12 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
 
     @Override public boolean isStructureValid(ProgramStructureReference reference) {
         return structureDistanceTo(reference, worldPosition(player.position())).isPresent();
+    }
+
+    private boolean structureInArea(ProgramStructureReference reference, ProgramReach.Area area) {
+        return area.spheres().stream().anyMatch(sphere -> StructureQueries.proximity(level(), reference.reference(), sphere.center())
+                .filter(hit -> hit.runtimeId().equals(reference.runtimeId()) && hit.distance() <= sphere.radius())
+                .isPresent());
     }
 
     @Override public Optional<org.academy.api.common.structure.StructureBlockSummary> structureContents(ProgramStructureReference reference) {
@@ -206,8 +220,9 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
     @Override
     public List<?> entitiesAround(ProgramWorldPosition center, double radius) {
         try (var profile = ProgramQueryProfiling.begin(ENTITIES_AROUND)) {
-            var origin = requireLocalPosition(center);
-            var boundedRadius = requireRange(radius);
+            var area = queryArea.get();
+            var origin = requireLocalPosition(center, area);
+            var boundedRadius = requireRange(radius, area);
             int[] counts = profile.enabled() ? new int[2] : null;
             var candidates = level().getEntities(
                             player,
@@ -217,8 +232,10 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
                                 var accepted = entity.isAlive()
                                     && !entity.isRemoved()
                                     && !entity.isSpectator()
+                                    && perceives(entity)
                                     && !PvpSetting.shouldPrevent(player, entity)
-                                    && isWithinRadius(origin, entity.position(), boundedRadius);
+                                    && isWithinRadius(origin, entity.position(), boundedRadius)
+                                    && area.contains(entity.position());
                                 if (counts != null && accepted) counts[1]++;
                                 return accepted;
                             }
@@ -240,13 +257,13 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
             ProgramDirection direction,
             double maximumDistance
     ) {
-        var start = requireLocalPosition(origin);
-        var distance = requireRange(maximumDistance);
-        var end = start.add(normalized(direction).scale(distance));
-        var hit = level().clip(new ClipContext(
-                start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-        if (hit.getType() != HitResult.Type.BLOCK) return Optional.empty();
-        var block = hit.getBlockPos();
+        var area = queryArea.get();
+        var start = requireLocalPosition(origin, area);
+        var distance = requireRange(maximumDistance, area);
+        var end = area.rayEnd(start, normalized(direction), distance);
+        var hit = WorldBlockTargets.clip(player, start, end, ClipContext.Block.COLLIDER);
+        var block = hit.terrainBlock();
+        if (block == null || hit.normal() == null || !area.contains(Vec3.atCenterOf(block))) return Optional.empty();
         return Optional.of(new ProgramBlockPosition(
                 level().dimension().identifier(), block.getX(), block.getY(), block.getZ()));
     }
@@ -261,8 +278,9 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
         }
         var look = entity.getViewVector(1.0f);
         if (!finiteNonZero(look)) return Optional.empty();
-        var distance = requireRange(maximumDistance);
-        return clipNormal(entity, entity.getEyePosition(), look, distance);
+        var area = queryArea.get();
+        var distance = requireRange(maximumDistance, area);
+        return clipNormal(entity, entity.getEyePosition(), look, distance, area);
     }
 
     @Override
@@ -271,11 +289,13 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
             ProgramDirection direction,
             double maximumDistance
     ) {
+        var area = queryArea.get();
         return clipNormal(
                 player,
-                requireLocalPosition(origin),
+                requireLocalPosition(origin, area),
                 normalized(direction),
-                requireRange(maximumDistance)
+                requireRange(maximumDistance, area),
+                area
         );
     }
 
@@ -285,9 +305,10 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
             ProgramDirection direction,
             double maximumDistance
     ) {
-        var start = requireLocalPosition(origin);
-        var distance = requireRange(maximumDistance);
-        var fullEnd = start.add(normalized(direction).scale(distance));
+        var area = queryArea.get();
+        var start = requireLocalPosition(origin, area);
+        var distance = requireRange(maximumDistance, area);
+        var fullEnd = area.rayEnd(start, normalized(direction), distance);
         var end = WorldBlockTargets.clip(player, start, fullEnd, ClipContext.Block.COLLIDER).position();
         var hit = ProjectileUtil.getEntityHitResult(
                 level(),
@@ -299,23 +320,35 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
                         && entity.isAlive()
                         && !entity.isRemoved()
                         && !entity.isSpectator()
+                        && perceives(entity)
                         && !PvpSetting.shouldPrevent(player, entity)
-                        && entity.isPickable(),
+                        && entity.isPickable()
+                        && area.contains(entity.position()),
                 0.3f
         );
         return hit == null ? Optional.empty() : Optional.of(hit.getEntity());
     }
 
     public Vec3 requireLocalPosition(ProgramWorldPosition position) {
+        return requireLocalPosition(position, queryArea.get());
+    }
+
+    private Vec3 requireLocalPosition(ProgramWorldPosition position, ProgramReach.Area area) {
+        var value = requireSameDimensionPosition(position);
+        if (!area.contains(value)) {
+            throw new IllegalArgumentException("Query origin is outside the allowed area");
+        }
+        return value;
+    }
+
+    /** Coordinates for explicit long-range actions; the caller owns the skill-specific bound. */
+    public Vec3 requireSameDimensionPosition(ProgramWorldPosition position) {
         Objects.requireNonNull(position, "position");
         if (!position.dimension().equals(level().dimension().identifier())) {
             throw new IllegalArgumentException("Position is in another dimension");
         }
         var value = new Vec3(position.x(), position.y(), position.z());
         if (!finite(value)) throw new IllegalArgumentException("Position is not finite");
-        if (!isWithinRadius(player.position(), value, maximumRange)) {
-            throw new IllegalArgumentException("Query origin is outside the allowed area");
-        }
         return value;
     }
 
@@ -325,7 +358,12 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
 
     private boolean sameQueryableEntity(Entity entity) {
         return sameUsableLevel(entity)
-                && isWithinRadius(player.position(), entity.position(), maximumRange);
+                && queryArea.get().contains(entity.position());
+    }
+
+    private boolean perceives(Entity entity) {
+        return !(entity instanceof LivingEntity living)
+                || MentalPerceptionRuntime.decision(player, living) != PerceptionDecision.HIDDEN;
     }
 
     public ServerLevel level() {
@@ -345,13 +383,22 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
                 && position.distanceToSqr(center) <= radius * radius;
     }
 
+    /** End of a normalized ray limited by both its explicit length and the caster's range sphere. */
+    static Vec3 rayEnd(Vec3 caster, Vec3 start, Vec3 unitDirection, double length, double range) {
+        var offset = start.subtract(caster);
+        var projection = offset.dot(unitDirection);
+        var discriminant = projection * projection + range * range - offset.lengthSqr();
+        var exit = discriminant < 0 ? 0 : Math.max(0, -projection + Math.sqrt(discriminant));
+        return start.add(unitDirection.scale(Math.min(length, exit)));
+    }
+
     private ProgramWorldPosition worldPosition(Vec3 position) {
         return new ProgramWorldPosition(
                 level().dimension().identifier(), position.x, position.y, position.z);
     }
 
-    private double requireRange(double range) {
-        if (!Double.isFinite(range) || range < 0.0 || range > maximumRange) {
+    private static double requireRange(double range, ProgramReach.Area area) {
+        if (!Double.isFinite(range) || range < 0.0 || range > area.maximumRadius()) {
             throw new IllegalArgumentException("Query range is outside the allowed limit");
         }
         return range;
@@ -364,22 +411,15 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
         return value.normalize();
     }
 
-    /** End of a normalized ray limited by both its explicit length and the caster's range sphere. */
-    static Vec3 rayEnd(Vec3 caster, Vec3 start, Vec3 unitDirection, double length, double range) {
-        var offset = start.subtract(caster);
-        var projection = offset.dot(unitDirection);
-        var discriminant = projection * projection + range * range - offset.lengthSqr();
-        var exit = discriminant < 0 ? 0 : Math.max(0, -projection + Math.sqrt(discriminant));
-        return start.add(unitDirection.scale(Math.min(length, exit)));
-    }
-
     private Optional<ProgramDirection> clipNormal(
             Entity source,
             Vec3 start,
             Vec3 direction,
-            double distance
+            double distance,
+            ProgramReach.Area area
     ) {
-        var end = rayEnd(player.position(), start, direction.normalize(), distance, maximumRange);
+        if (!area.contains(start)) return Optional.empty();
+        var end = area.rayEnd(start, direction.normalize(), distance);
         return Optional.ofNullable(WorldBlockTargets.clip(source, start, end, ClipContext.Block.COLLIDER).normal())
                 .map(normal -> new ProgramDirection(normal.x, normal.y, normal.z));
     }

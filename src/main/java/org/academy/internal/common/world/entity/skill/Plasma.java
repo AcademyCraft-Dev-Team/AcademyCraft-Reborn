@@ -1,5 +1,6 @@
 package org.academy.internal.common.world.entity.skill;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -10,11 +11,16 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.damage.SkillDamageSource;
-import org.academy.api.common.util.LevelUtil;
+import org.academy.api.common.structure.upgrade.StructureDamage;
+import org.academy.api.common.structure.upgrade.StructureDamages;
+import org.academy.api.common.structure.upgrade.StructureOperation;
+import org.academy.api.common.structure.upgrade.StructurePathDamage;
 import org.academy.api.common.vfx.SkillVfxState;
 import org.academy.api.server.vfx.SkillVfxService;
 import org.academy.internal.common.ability.Skills;
@@ -23,6 +29,7 @@ import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.academy.internal.common.world.entity.RenderOnlyEntity;
+import org.academy.internal.common.world.level.block.DarkmatterConfigurableBlock;
 import org.academy.internal.server.time.TemporalEntityTracking;
 import org.jspecify.annotations.Nullable;
 
@@ -72,6 +79,7 @@ public class Plasma extends RenderOnlyEntity {
     ) {
         final var rayCount = 24;
         final var goldenAngle = Mth.PI * (3.0 - Mth.sqrt((float) (5.0)));
+        var authority = new StructureDamage.ActiveActor(new StructureOperation.ActorContext(level, owner));
         for (var index = 0; index < rayCount; index++) {
             var y = 1.0 - 2.0 * (index + 0.5) / rayCount;
             var horizontal = Mth.sqrt((float) (Math.max(0.0, 1.0 - y * y)));
@@ -81,16 +89,30 @@ public class Plasma extends RenderOnlyEntity {
                     y,
                     Mth.sin(angle) * horizontal
             );
-            LevelUtil.destroyBlocksAlongPathSilently(
-                    level,
-                    center,
-                    center.add(direction.scale(radius)),
-                    0.7f,
-                    3,
-                    true,
-                    false,
-                    owner
-            );
+            StructurePathDamage.Request ray;
+            try {
+                ray = new StructurePathDamage.Request(center, center.add(direction.scale(radius)), 0.7f,
+                        3, StructureDamage.DropPolicy.NO_DROPS, false, true, false, true, true, null);
+            } catch (IllegalArgumentException invalidPath) {
+                continue;
+            }
+            StructureDamages.service().path(authority, ray, new PlasmaTransmission(radius));
+        }
+    }
+
+    private static final class PlasmaTransmission implements StructurePathDamage.Transmission {
+        private double power;
+
+        private PlasmaTransmission(float power) {
+            this.power = power;
+        }
+
+        @Override
+        public boolean passes(BlockState state, BlockGetter view, BlockPos position, double traveled) {
+            if (!(state.getBlock() instanceof DarkmatterConfigurableBlock)) return true;
+            // Vanilla rays lose 0.225 power per 0.3 blocks, plus a resistance cost at contact.
+            power -= (state.getExplosionResistance(view, position, null) + .3) * .3;
+            return power > traveled * .75;
         }
     }
 

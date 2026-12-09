@@ -326,7 +326,7 @@ public final class SkillTuning {
     }
 
     /**
-     * Applies the owning skill's damage multiplier to the ordinary part of a hit and the dedicated
+     * Applies the owning skill's damage multiplier and optional actor power to the ordinary part of a hit and the dedicated
      * max-health multiplier (or the on/off gate) to {@code maxHealthPart}. The percentage term is
      * deliberately never touched by {@link #damageMultiplier} or the global scalar.
      *
@@ -346,10 +346,15 @@ public final class SkillTuning {
         var config = config(level);
 
         var percentagePart = clampedMaxHealthPart(damage, maxHealthPart);
+        var ordinaryMultiplier = damageMultiplier(config, skill);
+        if (attacker instanceof SkillDamagePower powered) {
+            var power = powered.skillDamagePower();
+            if (Float.isFinite(power) && power >= 0.0f) ordinaryMultiplier *= power;
+        }
         return applyDamageParts(
                 damage,
                 percentagePart,
-                damageMultiplier(config, skill),
+                ordinaryMultiplier,
                 scaleMaxHealthDamage(config, skill, percentagePart)
         );
     }

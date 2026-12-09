@@ -8,13 +8,24 @@ import java.util.Objects;
 public record CutPlane(Vec3 point, Vec3 normal) {
     /** Matches a horizontal local blade rotated from +Z onto the visual's forward axis. */
     public static CutPlane fromForwardRotation(Vec3 point, Vec3 forward) {
-        if (!finite(forward) || forward.lengthSqr() < 1.0e-8 || !Double.isFinite(forward.lengthSqr())) {
+        return fromForwardAndRoll(point, forward, 0.0f);
+    }
+
+    /** Rolls the blade around its local forward axis before rotating it into world space. */
+    public static CutPlane fromForwardAndRoll(Vec3 point, Vec3 forward, float rollRadians) {
+        if (!finite(forward)) {
             throw new IllegalArgumentException("Blade direction must be finite and nonzero");
         }
-        var direction = forward.normalize();
-        var up = new org.joml.Quaternionf().rotationTo(0, 0, 1,
-                (float) direction.x, (float) direction.y, (float) direction.z)
-                .transform(new org.joml.Vector3f(0, 1, 0));
+        double max = Math.max(Math.abs(forward.x), Math.max(Math.abs(forward.y), Math.abs(forward.z)));
+        if (max == 0) throw new IllegalArgumentException("Blade direction must be finite and nonzero");
+        if (!Float.isFinite(rollRadians)) throw new IllegalArgumentException("Blade roll must be finite");
+        double lengthSquared = forward.lengthSqr();
+        var direction = lengthSquared >= 1.0e-8 && Double.isFinite(lengthSquared) ? forward.normalize()
+                : new Vec3(forward.x / max, forward.y / max, forward.z / max).normalize();
+        var rotation = new org.joml.Quaternionf().rotationTo(0, 0, 1,
+                (float) direction.x, (float) direction.y, (float) direction.z);
+        if (rollRadians != 0.0f) rotation.rotateZ(rollRadians);
+        var up = rotation.transform(new org.joml.Vector3f(0, 1, 0));
         return new CutPlane(point, new Vec3(up.x, up.y, up.z));
     }
 

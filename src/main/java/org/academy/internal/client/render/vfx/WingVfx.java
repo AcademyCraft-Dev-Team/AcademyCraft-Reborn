@@ -25,6 +25,7 @@ import org.academy.api.client.util.VertexUtil;
 import org.academy.api.common.util.ImprovedNoise;
 import org.academy.api.common.ability.VortexAttackPattern;
 import net.minecraft.world.phys.Vec3;
+import org.academy.internal.client.time.TemporalPresentationClock;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.joml.FrustumIntersection;
 import org.joml.Matrix4f;
@@ -110,7 +111,7 @@ public final class WingVfx implements Vfx {
 
     private static final Map<WingKind, SweepAnimationTimeline<SweepAnimation>> SWEEP_ANIMATIONS =
             new EnumMap<>(WingKind.class);
-    private static final Map<Integer, Long> BLACK_TO_WHITE_TRANSITIONS = new HashMap<>();
+    private static final Map<Integer, Double> BLACK_TO_WHITE_TRANSITIONS = new HashMap<>();
     private static ClientLevel animationLevel;
     private static final Identifier BLACK_GRAPH = Identifier.fromNamespaceAndPath("academy", "vfxgraph/black_wings");
     private static final Map<Integer, ActiveEffect> BLACK_GRAPHS = new HashMap<>();
@@ -189,7 +190,7 @@ public final class WingVfx implements Vfx {
         if (entity == null) return;
         SWEEP_ANIMATIONS.get(kind).enqueue(
                 entityId,
-                minecraft.level.getGameTime(),
+                TemporalPresentationClock.sampleEntityTicks(entity),
                 new SweepAnimation(leftWing, yawOffsetDeg, pitchOffsetDeg)
         );
     }
@@ -228,13 +229,14 @@ public final class WingVfx implements Vfx {
 
     public static void enqueueBlackToWhiteTransition(int entityId) {
         var minecraft = Minecraft.getInstance();
-        if (minecraft.level == null || minecraft.level.getEntity(entityId) == null) return;
+        var entity = minecraft.level.getEntity(entityId);
+        if (entity == null) return;
         if (animationLevel != minecraft.level) {
             clearSweeps();
             animationLevel = minecraft.level;
         }
         BLACK_ATTACKS.remove(entityId);
-        BLACK_TO_WHITE_TRANSITIONS.put(entityId, minecraft.level.getGameTime());
+        BLACK_TO_WHITE_TRANSITIONS.put(entityId, TemporalPresentationClock.sampleEntityTicks(entity));
     }
 
     public static void clientTick() {
@@ -262,13 +264,20 @@ public final class WingVfx implements Vfx {
             return false;
         });
         for (var timeline : SWEEP_ANIMATIONS.values()) {
-            timeline.prune(currentTick, SWEEP_DURATION_TICKS,
-                    entityId -> minecraft.level.getEntity(entityId) != null);
+            timeline.prune(
+                    entityId -> {
+                        var e = minecraft.level.getEntity(entityId);
+                        return e != null ? TemporalPresentationClock.sampleEntityTicks(e) : 0.0D;
+                    },
+                    SWEEP_DURATION_TICKS,
+                    entityId -> minecraft.level.getEntity(entityId) != null
+            );
         }
-        BLACK_TO_WHITE_TRANSITIONS.entrySet().removeIf(entry ->
-                !WingTransitionAnimation.isActive(currentTick - entry.getValue())
-                        || minecraft.level.getEntity(entry.getKey()) == null
-        );
+        BLACK_TO_WHITE_TRANSITIONS.entrySet().removeIf(entry -> {
+            var e = minecraft.level.getEntity(entry.getKey());
+            return e == null || !WingTransitionAnimation.isActive(
+                    TemporalPresentationClock.sampleEntityTicks(e) - entry.getValue());
+        });
     }
 
     public static void clearSweeps() {
@@ -296,20 +305,19 @@ public final class WingVfx implements Vfx {
         WhiteWingVfxClient.sample(ctx, roots);
         if (roots.isEmpty()) return;
 
-        var partialTick = ctx.partialTick();
-        var currentTick = (double) ctx.gameTime();
         var counts = new EnumMap<WingKind, Integer>(WingKind.class);
         var ascensionInstances = 0;
 
         for (var root : roots.entrySet()) {
             var entity = level.getEntity(root.getKey());
             if (!(entity instanceof LivingEntity player)) continue;
-            var transition = transitionProjection(player.getId(), currentTick);
+            var actorTick = TemporalPresentationClock.sampleEntityTicks(player);
+            var transition = transitionProjection(player.getId(), actorTick);
             for (var kind : WingKind.values()) {
                 if (kind == WingKind.BLACK || kind == WingKind.WHITE) continue;
                 var active = isActive(player, kind);
                 if (!active && !isTransitionWing(kind, transition)) continue;
-                counts.merge(kind, countInstances(kind, player.getId(), currentTick, active), Integer::sum);
+                counts.merge(kind, countInstances(kind, player.getId(), actorTick, active), Integer::sum);
             }
             // White ascension is now graph-authored energy streams, not the legacy tornado mesh.
         }
@@ -323,9 +331,10 @@ public final class WingVfx implements Vfx {
                 var entity = level.getEntity(root.getKey());
                 if (!(entity instanceof LivingEntity player)) continue;
                 var active = isActive(player, kind);
-                var transition = transitionProjection(player.getId(), currentTick);
+                var actorTick = TemporalPresentationClock.sampleEntityTicks(player);
+                var transition = transitionProjection(player.getId(), actorTick);
                 if (!active && !isTransitionWing(kind, transition)) continue;
-                var effectTime = (float) TemporalEntityPresentation.sampleAge(player, partialTick);
+                var effectTime = (float) actorTick;
                 if (isTransitionWing(kind, transition)) {
                     var pose = kind == WingKind.BLACK ? transition.blackWing() : transition.whiteWing();
                     buildTransitionWings(builder, root.getValue(), kind, effectTime, pose);
@@ -333,7 +342,7 @@ public final class WingVfx implements Vfx {
                     buildPersistentWings(builder, root.getValue(), kind, effectTime);
                 }
                 if (active) {
-                    buildSweepAnimations(builder, root.getValue(), kind, player.getId(), currentTick, effectTime);
+                    buildSweepAnimations(builder, root.getValue(), kind, player.getId(), actorTick, effectTime);
                 }
             }
             buffer.flip();
@@ -346,13 +355,14 @@ public final class WingVfx implements Vfx {
             for (var root : roots.entrySet()) {
                 var entity = level.getEntity(root.getKey());
                 if (!(entity instanceof LivingEntity player)) continue;
-                var transition = transitionProjection(player.getId(), currentTick);
+                var actorTick = TemporalPresentationClock.sampleEntityTicks(player);
+                var transition = transitionProjection(player.getId(), actorTick);
                 if (transition == null || !transition.ascension().visible()) continue;
                 buildTransitionWings(
                         builder,
                         root.getValue(),
                         WingKind.WHITE,
-                        (float) TemporalEntityPresentation.sampleAge(player, partialTick),
+                        (float) actorTick,
                         transition.ascension()
                 );
             }
@@ -414,7 +424,7 @@ public final class WingVfx implements Vfx {
         BLACK_GRAPHS.values().forEach(effect -> effect.setFrameVisible(false));
         var retained = new HashSet<Integer>();
         for (var player : players) {
-            var transition = transitionProjection(player.getId(), ctx.gameTime());
+            var transition = transitionProjection(player.getId(), TemporalPresentationClock.sampleEntityTicks(player));
             boolean active = isActive(player, WingKind.BLACK);
             if ((!active && transition == null) || !player.isAlive()) continue;
             var pose = transition == null ? null : transition.blackWing();
@@ -494,7 +504,7 @@ public final class WingVfx implements Vfx {
                 graph.setLiveParam("body_clip_min", Value.of(minimum));
                 graph.setLiveParam("body_clip_max", Value.of(maximum));
             }
-            graph.setLiveParam("vortex_time", Value.of((float) (TemporalEntityPresentation.sampleAge(player, ctx.partialTick()) / 20.0)));
+            graph.setLiveParam("vortex_time", Value.of((float) (TemporalPresentationClock.sampleEntityTicks(player) / 20.0)));
             graph.setLiveParam("vortex_filaments", Value.of((float) detail.filaments()));
             graph.setLiveParam("vortex_segments", Value.of((float) detail.segments()));
             graph.setLiveParam("vortex_rings", Value.of((float) detail.rings()));
@@ -966,14 +976,15 @@ public final class WingVfx implements Vfx {
         if (!isActive(player, kind)) return false;
         var animations = SWEEP_ANIMATIONS.get(kind).entries(player.getId());
         if (animations.isEmpty()) return false;
-        var currentTick = (double) player.level().getGameTime() + partialTick;
+        var currentTick = TemporalPresentationClock.sampleEntityTicks(player);
+        var wingTime = (float) currentTick;
         collector.submitCustomGeometry(poseStack, activeRenderType,
                 (pose, buffer) -> {
                     var projectionStack = new PoseStack();
                     projectionStack.last().set(pose);
                     renderFirstPersonSweeps(
                             projectionStack, buffer, animations, kind, currentTick,
-                            player.tickCount + partialTick
+                            wingTime
                     );
                 });
         return true;

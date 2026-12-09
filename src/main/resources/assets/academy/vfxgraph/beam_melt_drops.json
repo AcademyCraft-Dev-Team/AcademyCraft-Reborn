@@ -1,0 +1,16 @@
+{
+  "version": 1, "kind": "vfx", "id": "beam_melt_drops", "parameters": [],
+  "contexts": [
+    {"id":"spawn","type":"SPAWN","name":"Molten flecks","x":0,"y":0,"blocks":[
+      {"id":"drops","type":"vfx.block.spawn_burst","properties":{"shape":"sphere","radius":"0.045","count":"2","size":"0.14","lifetime":"0.44","color":"1,1,1,1","layer":"smoke"}}]},
+    {"id":"init","type":"INITIALIZE","name":"Downward release","x":320,"y":0,"blocks":[
+      {"id":"fall","type":"vfx.block.init_velocity","properties":{"vx":"0","vy":"-0.8","vz":"0","random":"0.33"}}]},
+    {"id":"update","type":"UPDATE","name":"Cool in flight","x":640,"y":0,"blocks":[
+      {"id":"motion","type":"vfx.block.update_velocity","properties":{}},
+      {"id":"age","type":"vfx.block.update_age","properties":{}}]},
+    {"id":"output","type":"OUTPUT","name":"Blender molten glass","x":960,"y":0,"blocks":[
+      {"id":"draw","type":"vfx.block.output_quad","properties":{"vertex":"academy:core/vfxgraph_flipbook_4x4","shader":"academy:core/vfxgraph_flipbook_4x4","texture":"academy:textures/ability/meltdowner/beam_melt_drop.png","layer":"smoke","blend":"translucent"}}]}
+  ],
+  "operators":[],"flow":[{"from":"spawn","to":"init"},{"from":"init","to":"update"},{"from":"update","to":"output"}],
+  "blockFlows":[],"dataEdges":[],"outputs":["draw"]
+}

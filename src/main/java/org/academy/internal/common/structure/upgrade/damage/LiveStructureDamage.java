@@ -104,7 +104,7 @@ public final class LiveStructureDamage implements StructureDamage {
         float radius = (float) Math.hypot(cut.halfWidth(), cut.halfThickness());
         if (radius < Math.hypot(cut.halfWidth(), cut.halfThickness())) radius = Math.nextUp(radius);
         var result = path(authority, new StructurePathDamage.Request(cut.start(), cut.end(), radius,
-                Integer.MAX_VALUE, cut.drops(), true, false, cut.simulate(), false, false, null), cut, null);
+                Integer.MAX_VALUE, cut.drops(), true, false, cut.simulate(), false, false, cut.loot()), cut, null);
         return new StructureCutDamage.Result(result.status(), result.detail(), result.receipt());
     }
 
@@ -139,6 +139,7 @@ public final class LiveStructureDamage implements StructureDamage {
         int scans = op.scansLeft = Math.min(32768, budget.scans);
         int changes = op.changesLeft = Math.min(1024, budget.changes);
         var touched = new LinkedHashSet<DamageDomain>();
+        List<BlockPos> removedWorldCells = path.reportRemovedCells() && !path.simulate() ? new ArrayList<>() : List.of();
         double limit = 1;
         Cell obstruction = null;
         String detail = "damage_path_complete";
@@ -229,6 +230,7 @@ public final class LiveStructureDamage implements StructureDamage {
                         op.rejected++; limit = selection.entry; detail = "damage_path_stale"; status = StructureOperation.Status.STALE; break;
                     }
                     int rejectionsBefore = op.rejected;
+                    int brokenBefore = op.broken;
                     try {
                         if (target.domain == null) mutate(op, target, revisions);
                         else {
@@ -240,6 +242,10 @@ public final class LiveStructureDamage implements StructureDamage {
                                 && !StructureCellPayload.read(target.level(op), target.position()).equals(target.payload)) {
                             target.domain.changed(); revisions.put(target.domain, target.domain.contentRevision());
                         }
+                    }
+                    if (path.reportRemovedCells() && target.domain == null && op.broken > brokenBefore
+                            && removedWorldCells.size() < 48 && host.getBlockState(target.position()).isAir()) {
+                        removedWorldCells.add(target.position().immutable());
                     }
                     if (op.rejected > rejectionsBefore) {
                         limit = selection.entry; detail = "damage_path_break_rejected";
@@ -263,7 +269,8 @@ public final class LiveStructureDamage implements StructureDamage {
                 mutating = false;
             }
         }
-        return new StructurePathDamage.Result(status, detail, limit * path.start().distanceTo(path.end()), op.receipt(), Optional.ofNullable(obstruction));
+        return new StructurePathDamage.Result(status, detail, limit * path.start().distanceTo(path.end()), op.receipt(),
+                Optional.ofNullable(obstruction), removedWorldCells);
     }
 
     private static void addPathCursor(PriorityQueue<PathCursor> cursors, @Nullable DamageDomain domain,
@@ -481,9 +488,20 @@ public final class LiveStructureDamage implements StructureDamage {
             }
             if (!changed) op.rejected++;
             if (scope != null) scope.publish();
-            if (changed && op.path != null && op.path.spawnParticles()) {
+            if (changed && op.path != null && op.path.spawnParticles() && (op.cut == null || op.broken <= 8)) {
                 var world = target.domain == null ? position : BlockPos.containing(target.pose.localToWorldPoint(Vec3.atCenterOf(target.local)));
-                op.context.host().levelEvent(2001, world, Block.getId(target.payload.state()));
+                if (op.path.reportRemovedCells() && target.domain == null) {
+                    var state = target.payload.state();
+                    var sound = state.getSoundType();
+                    var host = op.context.host();
+                    host.playSound(null, world, sound.getBreakSound(), net.minecraft.sounds.SoundSource.BLOCKS,
+                            (sound.getVolume() + 1) / 2, sound.getPitch() * .8f);
+                    host.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
+                                    net.minecraft.core.particles.ParticleTypes.BLOCK, state),
+                            world.getX()+.5, world.getY()+.5, world.getZ()+.5, 5, .24, .24, .24, .035);
+                } else {
+                    op.context.host().levelEvent(2001, world, Block.getId(target.payload.state()));
+                }
             }
         } catch (RuntimeException failure) {
             if (drops != null) SubLevelMiningRecovery.retain(op.context.host().getServer(), drops, failure);

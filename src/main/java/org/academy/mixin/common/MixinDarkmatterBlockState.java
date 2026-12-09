@@ -1,6 +1,8 @@
 package org.academy.mixin.common;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import org.academy.internal.common.world.level.block.DarkmatterConfigurableBlock;
@@ -17,5 +19,13 @@ abstract class MixinDarkmatterBlockState {
         return getBlock() instanceof DarkmatterConfigurableBlock
                 ? ((net.minecraft.world.level.block.state.BlockState) (Object) this).getValue(DarkmatterConfigurableBlock.WEATHER_COVER)
                 : original;
+    }
+
+    @ModifyReturnValue(method = "getDestroySpeed", at = @At("RETURN"))
+    private float academy$placedHardness(float original, BlockGetter level, BlockPos pos) {
+        if (original >= 0 && getBlock() instanceof DarkmatterConfigurableBlock && level != null && pos != null) {
+            return DarkmatterConfigurableBlock.profile(level, pos).hardness();
+        }
+        return original;
     }
 }

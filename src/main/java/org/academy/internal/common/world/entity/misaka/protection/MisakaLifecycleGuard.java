@@ -19,6 +19,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.server.misaka.MisakaLoadedSisterIndex;
+import org.academy.internal.server.terminal.ControlTerminal;
 import org.academy.mixin.common.EntityStateAccessor;
 import org.academy.mixin.common.MisakaEntityLifecycleAccess;
 import org.academy.mixin.common.MisakaChunkMapAccess;
@@ -54,6 +55,7 @@ public final class MisakaLifecycleGuard {
     private static final MisakaWeakIdentityMap<Entity, Entity.RemovalReason> REMOVED = new MisakaWeakIdentityMap<>();
     private static final Map<MinecraftServer, Map<UUID, Reservation>> OFFLINE = new java.util.WeakHashMap<>();
     private static final ThreadLocal<Entry> REPAIR = new ThreadLocal<>();
+    private static final ThreadLocal<MisakaSisterEntity> TERMINAL_RETIREMENT = new ThreadLocal<>();
     private static final ThreadLocal<Logout> LOGOUT = new ThreadLocal<>();
     private static volatile @Nullable ClientPolicy clientPolicy;
     private static long nextGeneration;
@@ -408,11 +410,32 @@ public final class MisakaLifecycleGuard {
     }
 
     public static boolean canRemoveRosterIndex(MisakaSisterEntity sister) {
+        if (TERMINAL_RETIREMENT.get() == sister) return true;
         synchronized (ENTRIES) {
             var entry = ENTRIES.get(sister);
             return entry != null && entry.phase != Phase.PRESENT && entry.phase != Phase.RETIRED
                     && entry.removalThread == Thread.currentThread()
                     && validRemovalPath(sister, entry.removal, MisakaCallProvenance.stack());
+        }
+    }
+
+    public static void retireAfterTerminalRemoval(ServerPlayer actor, MisakaSisterEntity sister) {
+        if (!(sister.level() instanceof ServerLevel level) || !level.getServer().isSameThread()
+                || !ControlTerminal.authorizesRemoval(actor, sister) || !EntityExecutionService.isTerminal(sister)
+                || !sister.isRemoved()) return;
+        synchronized (ENTRIES) {
+            var entry = ENTRIES.get(sister);
+            TERMINAL_RETIREMENT.set(sister);
+            try {
+                MisakaLoadedSisterIndex.remove(sister);
+            } finally {
+                TERMINAL_RETIREMENT.remove();
+            }
+            if (entry != null) {
+                entry.phase = Phase.RETIRED;
+                ENTRIES.remove(sister);
+            }
+            REMOVED.put(sister, Entity.RemovalReason.KILLED);
         }
     }
 

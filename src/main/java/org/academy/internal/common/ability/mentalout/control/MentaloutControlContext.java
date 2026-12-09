@@ -76,6 +76,46 @@ public final class MentaloutControlContext extends ServerContext {
         return context.entries.values().stream().map(entry -> entry.subject).toList();
     }
 
+    public static List<LivingEntity> subjects(ServerPlayer player, MentalRosterRole role) {
+        return subjects(player).stream().filter(subject -> MentalControlMemory.role(player, subject) == role).toList();
+    }
+
+    public static boolean permitsRole(ServerPlayer player, LivingEntity subject, MentalRosterRole requested) {
+        var current = MentalControlMemory.role(player, subject);
+        return current == MentalRosterRole.GENERAL || current == requested;
+    }
+
+    static boolean containsSubject(ServerPlayer player, UUID id) {
+        var context = get(player);
+        return context != null && context.contains(id);
+    }
+
+    public int assignRole(Set<UUID> subjects, MentalRosterRole role) {
+        int assigned = 0;
+        for (var id : subjects) {
+            var entry = entries.get(id);
+            if (entry == null || !(entry.subject instanceof Mob mob) || !mob.isAlive()) continue;
+            if (MentalControlMemory.role(player, mob) == role) { assigned++; continue; }
+            var hasWork = WorkOrderData.get(player.level().getServer()).selected(player.getUUID(), List.of(id)).stream()
+                    .anyMatch(order -> !order.returning());
+            var hasGuard = MentalControlRuntime.inspect(mob, ControlCapability.GUARD_CONTROL).isPresent();
+            var hasCombat = MentalControlRuntime.inspect(mob, ControlCapability.FORCE_TARGET).isPresent();
+            if (hasWork || hasGuard || hasCombat) continue;
+            var supported = switch (role) {
+                case GENERAL -> true;
+                case WORK -> MentalControlApi.supports(mob, ControlCapability.PATH_CONTROL)
+                        && MentalControlApi.supports(mob, ControlCapability.AI_CONTROL);
+                case COMBAT -> MentalControlApi.supports(mob, ControlCapability.FORCE_TARGET);
+                case GUARD -> MentalControlApi.supports(mob, ControlCapability.GUARD_CONTROL);
+            };
+            if (!supported) continue;
+            MentalControlMemory.setRole(player, mob, role);
+            sendUpsertIfChanged(entry);
+            assigned++;
+        }
+        return assigned;
+    }
+
     public static void releaseInterventionSubjects(ServerPlayer controller, Set<UUID> subjectIds) {
         if (controller == null || subjectIds == null || subjectIds.isEmpty()) return;
         var context = get(controller);
@@ -320,6 +360,7 @@ public final class MentaloutControlContext extends ServerContext {
         var candidates = entries.values().stream()
                 .filter(entry -> requested.contains(entry.subject.getUUID()))
                 .filter(entry -> entry.subject != forcedTarget)
+                .filter(entry -> permitsRole(player, entry.subject, MentalRosterRole.COMBAT))
                 .filter(entry -> MentalControlApi.supports(entry.subject, ControlCapability.FORCE_TARGET))
                 .toList();
         if (candidates.isEmpty()) return new BatchResult(0, requested.size(), 0, false, false);
@@ -1119,7 +1160,7 @@ public final class MentaloutControlContext extends ServerContext {
 
     private MentaloutRosterPackets.RosterEntry packetEntry(Entry entry) {
         var subject = entry.subject;
-        var flags = (byte) 0;
+        var flags = MentalControlMemory.role(player, subject).rosterBits();
         if (entry.stupor != null && !entry.stupor.isClosed()) flags |= FLAG_STUPOR;
         if (entry.impression != null && !entry.impression.isClosed()) flags |= FLAG_IMPRESSION;
         if (entry.misidentification != null && !entry.misidentification.isClosed()) flags |= FLAG_MISIDENTIFICATION;

@@ -2,8 +2,8 @@ package org.academy.internal.client.time;
 
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -12,6 +12,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
@@ -19,17 +20,23 @@ import org.academy.AcademyCraft;
 import org.academy.api.server.time.TemporalAccumulator;
 import org.academy.internal.common.network.TemporalEntityState;
 import org.academy.internal.common.network.TemporalEntityState.Look;
+import org.academy.internal.common.network.TemporalEntityState.Sample;
+import org.academy.internal.common.network.TemporalClockState;
 import org.academy.internal.common.network.TemporalVisualFields;
 import org.academy.internal.common.time.TemporalPlayerImmunity;
 import org.jspecify.annotations.Nullable;
 
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
 public final class TemporalEntityPresentation {
     private static final Map<Entity, TemporalEntityState.Anchor> FROZEN = new IdentityHashMap<>();
     private static final Map<Entity, RateState> SCALED = new IdentityHashMap<>();
+    private static final Map<LivingEntity, DeathTail> DEATH_TAILS = new IdentityHashMap<>();
+    private static final int DEATH_TICKS = 20;
+    private static final int MAX_DEATH_TAIL_CLIENT_TICKS = 2_000;
 
     private TemporalEntityPresentation() {}
 
@@ -40,6 +47,9 @@ public final class TemporalEntityPresentation {
         });
         event.register(TemporalVisualFields.TYPE, (packet, context) -> {
             if (context.player().level() instanceof ClientLevel level) TemporalSpatialPresentation.receive(level, packet);
+        });
+        event.register(TemporalClockState.TYPE, (packet, context) -> {
+            if (context.player().level() instanceof ClientLevel level) TemporalClientClocks.receive(level, packet);
         });
     }
 
@@ -60,10 +70,18 @@ public final class TemporalEntityPresentation {
             } else if (packet.scale() != 1.0D || SCALED.containsKey(entity)) {
                 var state = SCALED.computeIfAbsent(entity, ignored -> new RateState());
                 state.nextScale = packet.scale();
-                state.nextLook = packet.look();
+                state.nextSample = packet.sample();
             }
         } else {
-            SCALED.remove(entity);
+            var state = rate(entity);
+            if (state != null) {
+                if (state.started) state.ageBase += state.ageSpan;
+                state.ageSpan = 0.0D;
+                state.renderStart = null;
+                state.itemMotion = null;
+                state.look = null;
+                if (state.death != null) state.death.advance(0.0D);
+            }
             FROZEN.put(entity, packet.anchor());
             hold(entity);
         }
@@ -74,6 +92,7 @@ public final class TemporalEntityPresentation {
         if (event.getLevel() instanceof ClientLevel) {
             FROZEN.remove(event.getEntity());
             SCALED.remove(event.getEntity());
+            DEATH_TAILS.remove(event.getEntity());
         }
     }
 
@@ -81,8 +100,10 @@ public final class TemporalEntityPresentation {
     public static void unload(LevelEvent.Unload event) {
         if (event.getLevel() instanceof ClientLevel level) {
             TemporalSpatialPresentation.unload(level);
+            TemporalClientClocks.unload(level);
             FROZEN.keySet().removeIf(entity -> entity.level() == level);
             SCALED.keySet().removeIf(entity -> entity.level() == level);
+            DEATH_TAILS.keySet().removeIf(entity -> entity.level() == level);
         }
     }
 
@@ -90,25 +111,66 @@ public final class TemporalEntityPresentation {
         if (hold(entity)) return true;
         var state = rate(entity);
         if (state == null || state.dispatching) return false;
+        state.ageBase = state.started ? state.ageBase + state.ageSpan : (double) entity.tickCount + 1;
+        state.started = true;
         state.scale = state.nextScale;
+        state.ageSpan = state.scale;
+        var sample = state.nextSample;
+        var dying = sample != null && sample.deathTime() > 0;
+        if (dying && state.death == null) state.death = new DeathClock(sample.deathTime());
+        else if (state.death != null && sample != null && !dying
+                && !DEATH_TAILS.containsKey(entity)) state.death = null;
+        if (state.death != null) {
+            state.death.advance(state.scale);
+            if (dying) state.death.catchUp(sample.deathTime());
+        }
+        var itemPosition = sample == null || entity.isPassenger() ? null : sample.itemPosition();
+        if (itemPosition != null) {
+            if (state.itemMotion == null) state.itemMotion = new ItemMotion(entity.oldPosition());
+            state.itemMotion.advance(itemPosition, state.scale);
+        } else if (state.itemMotion != null && !entity.isPassenger()) {
+            if (state.itemMotion.release()) state.itemMotion = null;
+        } else {
+            state.itemMotion = null;
+        }
         if (entity instanceof LivingEntity living) {
-            state.look = SlowLook.advance(state.look, living, state.nextLook, state.scale);
+            state.look = NetworkLook.advance(state.look, living, sample == null ? null : sample.look(), state.scale);
         }
         if (state.scale == 1.0D) {
+            state.accumulator.reset();
+            double vanillaAge = (double) entity.tickCount + 1;
+            if (Math.abs(state.ageBase - vanillaAge) < 1.0E-6D) {
+                state.ageBase = vanillaAge;
+                if (state.look == null && state.itemMotion == null
+                        && state.death == null
+                        && !(entity instanceof LivingEntity living && living.isDeadOrDying())) {
+                    SCALED.remove(entity);
+                }
+            } else {
+                // Bring the sampled age back to the vanilla clock without rewinding on a rate change.
+                state.ageSpan = Math.clamp(vanillaAge + 1 - state.ageBase, 0.5D, 1.5D);
+            }
             state.renderStart = null;
-            if (state.look == null) SCALED.remove(entity);
             return false;
         }
         int ticks = state.accumulator.advance(state.scale, 8);
         state.phase = state.accumulator.credit();
-        state.renderStart = ticks > 1 ? entity.position() : null;
-        state.ageStart = entity.tickCount;
+        state.renderStart = state.scale > 1.0D ? entity.position() : null;
+        if (state.renderStart != null && entity instanceof LivingEntity living) {
+            state.deathStart = living.deathTime;
+            state.walkPositionStart = living.walkAnimation.position();
+            state.walkSpeedStart = living.walkAnimation.speed(1.0F);
+            state.bodyYawStart = living.yBodyRot;
+            state.headYawStart = living.yHeadRot;
+            state.pitchStart = living.getXRot();
+        }
         state.dispatching = true;
         try {
             for (int i = 0; i < ticks && !entity.isRemoved(); i++) level.tickNonPassenger(entity);
         } finally {
             state.dispatching = false;
         }
+        state.renderEnd = state.renderStart == null ? null : entity.position();
         return true;
     }
 
@@ -127,15 +189,19 @@ public final class TemporalEntityPresentation {
     }
 
     public static Vec3 samplePosition(Entity entity, float frame, float phase) {
-        var state = rate(entity);
-        if (state != null && state.renderStart != null) {
-            return state.renderStart.lerp(entity.position(), frame);
-        }
-        return new Vec3(
+        var vanilla = new Vec3(
                 Mth.lerp(phase, entity.xOld, entity.getX()),
                 Mth.lerp(phase, entity.yOld, entity.getY()),
                 Mth.lerp(phase, entity.zOld, entity.getZ())
         );
+        var state = rate(entity);
+        if (state != null && !entity.isPassenger()) {
+            if (state.itemMotion != null) return state.itemMotion.sample(frame, vanilla);
+            if (state.renderStart != null && state.renderEnd != null) {
+                return state.renderStart.lerp(state.renderEnd, frame);
+            }
+        }
+        return vanilla;
     }
 
     public static Vec3 sampleEyePosition(Entity entity, float frame, float phase) {
@@ -144,24 +210,97 @@ public final class TemporalEntityPresentation {
 
     public static double sampleAge(Entity entity, float frame) {
         var state = rate(entity);
-        if (state != null && state.renderStart != null) {
-            return Mth.lerp((double) frame, state.ageStart, entity.tickCount);
-        }
+        if (state != null && state.started) return state.ageBase + frame * state.ageSpan;
         return (double) entity.tickCount + samplePhase(entity, frame);
     }
 
-    public static void sampleAcceleratedMotion(Entity entity, EntityRenderState renderState, float frame) {
+    /** Effective visual time rate for non-player entities (0 when frozen, 1 when unscaled). */
+    public static double visualScale(Entity entity) {
+        if (hold(entity)) return 0.0D;
         var state = rate(entity);
-        if (state == null) return;
-        if (state.look != null && !entity.isPassenger() && renderState instanceof LivingEntityRenderState livingState) {
-            state.look.apply(livingState, frame);
+        return state != null && state.started ? state.scale : 1.0D;
+    }
+
+    public static void applyRenderState(Entity entity, EntityRenderState renderState, float frame) {
+        var state = rate(entity);
+        if (state == null || !state.started) return;
+        renderState.ageInTicks = (float) (state.ageBase + frame * state.ageSpan);
+        if (!entity.isPassenger() && (state.renderStart != null || state.itemMotion != null)) {
+            var position = samplePosition(entity, frame);
+            renderState.x = position.x;
+            renderState.y = position.y;
+            renderState.z = position.z;
         }
-        if (state.renderStart == null) return;
-        var position = entity.position();
-        renderState.x = Mth.lerp(frame, state.renderStart.x, position.x);
-        renderState.y = Mth.lerp(frame, state.renderStart.y, position.y);
-        renderState.z = Mth.lerp(frame, state.renderStart.z, position.z);
-        renderState.ageInTicks = Mth.lerp(frame, (float) state.ageStart, entity.tickCount);
+        if (entity instanceof LivingEntity living && renderState instanceof LivingEntityRenderState livingState) {
+            if (state.renderStart != null) {
+                livingState.walkAnimationPos = Mth.lerp(frame, state.walkPositionStart, living.walkAnimation.position());
+                livingState.walkAnimationSpeed = Mth.lerp(frame, state.walkSpeedStart, living.walkAnimation.speed(1.0F));
+                float sign = livingState.isUpsideDown ? -1.0F : 1.0F;
+                livingState.bodyRot = Mth.rotLerp(frame, state.bodyYawStart, living.yBodyRot);
+                float head = Mth.rotLerp(frame, state.headYawStart, living.yHeadRot);
+                livingState.yRot = sign * Mth.wrapDegrees(head - livingState.bodyRot);
+                livingState.xRot = sign * Mth.lerp(frame, state.pitchStart, living.getXRot());
+                if (living.deathTime > 0) {
+                    livingState.deathTime = Mth.lerp(frame, (float) state.deathStart, living.deathTime);
+                }
+            }
+            if (state.look != null && !entity.isPassenger()) state.look.apply(livingState, frame);
+            if (state.death != null) {
+                livingState.deathTime = state.death.sample(frame);
+                livingState.hasRedOverlay = true;
+            } else if (livingState.deathTime > 0.0F || (living.isDeadOrDying() && state.deathPresentation > 0.0F)) {
+                state.deathPresentation = Math.clamp(Math.max(state.deathPresentation, livingState.deathTime),
+                        0.0F, DEATH_TICKS);
+                livingState.deathTime = state.deathPresentation;
+            } else {
+                state.deathPresentation = 0.0F;
+            }
+        }
+    }
+
+    /** Vanilla event 60 precedes the removal packet for a completed death animation. */
+    public static boolean deferDeathEffect(LivingEntity entity) {
+        var state = rate(entity);
+        if (entity instanceof Player || state == null) return false;
+        if (state.death == null && entity.deathTime < DEATH_TICKS) {
+            state.death = new DeathClock(Math.max(1, entity.deathTime));
+        }
+        if (state.death == null || state.death.age >= DEATH_TICKS) return false;
+        DEATH_TAILS.computeIfAbsent(entity, ignored -> new DeathTail());
+        return true;
+    }
+
+    public static boolean deferDeathRemoval(Entity entity) {
+        var tail = DEATH_TAILS.get(entity);
+        if (tail == null) return false;
+        tail.removeRequested = true;
+        return true;
+    }
+
+    /** A replacement using the same numeric ID must be able to displace the old entity immediately. */
+    public static void replaceEntity(@Nullable Entity entity) {
+        DEATH_TAILS.remove(entity);
+    }
+
+    @SubscribeEvent
+    public static void finishDeaths(ClientTickEvent.Post event) {
+        if (DEATH_TAILS.isEmpty() || net.minecraft.client.Minecraft.getInstance().isPaused()) return;
+        for (var entity : List.copyOf(DEATH_TAILS.keySet())) {
+            var tail = DEATH_TAILS.get(entity);
+            if (tail == null || entity.isRemoved()) continue;
+            var state = rate(entity);
+            boolean done = state != null && state.death != null
+                    ? state.death.age >= DEATH_TICKS : entity.deathTime >= DEATH_TICKS;
+            if (done || ++tail.elapsed >= MAX_DEATH_TAIL_CLIENT_TICKS) {
+                DEATH_TAILS.remove(entity);
+                SCALED.remove(entity);
+                entity.handleEntityEvent((byte) 60);
+                if (tail.removeRequested && entity.level() instanceof ClientLevel level
+                        && level.getEntity(entity.getId()) == entity) {
+                    level.removeEntity(entity.getId(), Entity.RemovalReason.DISCARDED);
+                }
+            }
+        }
     }
 
     private static @Nullable RateState rate(Entity entity) {
@@ -209,31 +348,107 @@ public final class TemporalEntityPresentation {
         private final TemporalAccumulator accumulator = new TemporalAccumulator();
         private double scale = 1.0D;
         private double nextScale;
+        private boolean started;
         private double phase;
         private boolean dispatching;
         private @Nullable Vec3 renderStart;
-        private int ageStart;
-        private @Nullable Look nextLook;
-        private @Nullable SlowLook look;
+        private @Nullable Vec3 renderEnd;
+        private double ageBase;
+        private double ageSpan;
+        private int deathStart;
+        private float deathPresentation;
+        private @Nullable DeathClock death;
+        private float walkPositionStart;
+        private float walkSpeedStart;
+        private float bodyYawStart;
+        private float headYawStart;
+        private float pitchStart;
+        private @Nullable Sample nextSample;
+        private @Nullable NetworkLook look;
+        private @Nullable ItemMotion itemMotion;
     }
 
-    private static final class SlowLook {
+    private static final class DeathClock {
+        private double age;
+        private double span;
+
+        private DeathClock(int age) {
+            this.age = age;
+        }
+
+        void advance(double rate) {
+            age = Math.min(DEATH_TICKS, age + span);
+            span = rate;
+        }
+
+        void catchUp(int serverAge) {
+            // Consume late snapshots without replacing the start of a visible segment.
+            span = Math.min(2 * span, Math.max(span, serverAge - age));
+        }
+
+        float sample(float frame) {
+            return (float) Math.min(DEATH_TICKS, age + frame * span);
+        }
+    }
+
+    private static final class ItemMotion {
+        private Vec3 from;
+        private @Nullable Vec3 target;
+        private float phase = 1.0F;
+        private float rate;
+
+        private ItemMotion(Vec3 position) {
+            from = target = position;
+        }
+
+        void advance(Vec3 position, double scale) {
+            phase = Math.min(1.0F, phase + rate);
+            if (target == null) {
+                target = position;
+                phase = 0.0F;
+            }
+            if (!target.equals(position)) {
+                // Continue from the last segment, not the locally predicted vanilla position.
+                from = target.distanceToSqr(position) > 4096.0D ? position : from.lerp(target, phase);
+                target = position;
+                phase = 0.0F;
+            }
+            rate = (float) Math.min(1.0D, scale);
+        }
+
+        boolean release() {
+            phase = Math.min(1.0F, phase + rate);
+            if (target != null) {
+                from = from.lerp(target, phase);
+                target = null;
+                phase = 0.0F;
+                rate = 1.0F / 3.0F;
+            }
+            return phase == 1.0F;
+        }
+
+        Vec3 sample(float frame, Vec3 vanilla) {
+            return from.lerp(target == null ? vanilla : target, Math.min(1.0F, phase + frame * rate));
+        }
+    }
+
+    private static final class NetworkLook {
         private Look from;
         private @Nullable Look target;
         private float progress;
         private float rate;
 
-        private SlowLook(Look from, Look target) {
+        private NetworkLook(Look from, Look target) {
             this.from = from;
             this.target = target;
         }
 
-        static @Nullable SlowLook advance(@Nullable SlowLook current, LivingEntity entity,
-                                          @Nullable Look sample, double scale) {
+        static @Nullable NetworkLook advance(@Nullable NetworkLook current, LivingEntity entity,
+                                             @Nullable Look sample, double scale) {
             if (entity.isPassenger()) return null;
             if (current == null) {
                 if (sample == null) return null;
-                current = new SlowLook(Look.capture(entity), sample);
+                current = new NetworkLook(Look.capture(entity), sample);
             } else {
                 current.progress = Math.min(1.0F, current.progress + current.rate);
                 if (current.target != null && !current.target.equals(sample)) {
@@ -251,7 +466,7 @@ public final class TemporalEntityPresentation {
                     }
                 }
             }
-            current.rate = sample == null ? 1.0F / 3.0F : (float) scale;
+            current.rate = sample == null ? 1.0F / 3.0F : (float) Math.min(1.0D, scale);
             return current;
         }
 
@@ -272,5 +487,10 @@ public final class TemporalEntityPresentation {
                     Mth.rotLerp(phase, from.headYaw(), to.headYaw()),
                     Mth.lerp(phase, from.pitch(), to.pitch()));
         }
+    }
+
+    private static final class DeathTail {
+        private boolean removeRequested;
+        private int elapsed;
     }
 }

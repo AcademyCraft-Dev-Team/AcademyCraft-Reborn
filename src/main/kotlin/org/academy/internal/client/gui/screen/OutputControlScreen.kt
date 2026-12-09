@@ -4,22 +4,28 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.input.KeyEvent
 import net.minecraft.network.chat.Component
 import net.minecraft.util.Mth
-import org.academy.api.client.gui.command.FillRectDrawCommand
 import org.academy.api.client.gui.drawable.ColorDrawable
 import org.academy.api.client.gui.dsl.*
+import org.academy.api.client.gui.event.MouseEvent
+import org.academy.api.client.gui.event.ScrollEvent
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.layout.SizeMode
-import org.academy.api.client.gui.render.Canvas
 import org.academy.api.client.gui.screen.UiScreen
+import org.academy.api.client.gui.widget.FillWidget
 import org.academy.api.client.gui.widget.FrameLayoutWidget
 import org.academy.api.client.gui.widget.LinearLayoutWidget
 import org.academy.api.client.gui.widget.SeekBarWidget
 import org.academy.api.client.gui.widget.TextWidget
 import org.academy.api.client.input.InputSystem
+import org.academy.internal.client.gui.chrome.SkillGuiTokens
+import org.academy.internal.client.gui.chrome.SkillPanelScaffold
+import org.academy.internal.client.gui.chrome.TerminalFrameWidget
 import org.academy.internal.common.ability.level0.skills.OutputControl
 import org.academy.internal.common.ability.program.ProgramPowerScale
 import java.util.*
+import kotlin.math.abs
+import kotlin.math.sign
 
 class OutputControlScreen(
     initialAbilityOutput: Float,
@@ -39,20 +45,19 @@ class OutputControlScreen(
     override fun isPauseScreen(): Boolean = false
 
     override fun onInit() {
+        val bounds = SkillPanelScaffold.compactOverlayBounds(width, height, 304, 152, 224)
         val panel = FrameLayoutWidget().apply {
             layoutParams = FrameLayoutWidget.LayoutParams()
                 .gravity(Gravity.CENTER)
-                .size(PANEL_WIDTH, PANEL_HEIGHT)
+                .size(bounds.width.toFloat(), bounds.height.toFloat())
         }
         root.addChild("panel", panel)
 
+        panel.addChild("frame", TerminalFrameWidget().apply {
+            layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
+        })
+
         panel.apply {
-            blendQuad {
-                matchParent()
-
-                alpha = 0.5f
-            }
-
             column {
                 lp {
                     matchParent()
@@ -60,64 +65,82 @@ class OutputControlScreen(
                 }
 
                 orientation = Orientation.VERTICAL
-                spacing = 3f
+                spacing = 4f
 
-                text(title.string) {
-                    lp {
-                        gravity(Gravity.CENTER)
-                    }
-                    textSize = 12f
-                    gravity = Gravity.CENTER
-                }
-
-                text(
-                    Component.translatable(
-                        "screen.academy.output_control.hint",
-                        InputSystem.formatKeyBinding(OutputControl.Client.KEY_NAME_OPEN)
-                    ).string
-                ) {
+                row("header") {
                     lp {
                         widthMode(SizeMode.MATCH_PARENT)
-                        gravity(Gravity.CENTER)
+                        height(16f)
                     }
-                    gravity = Gravity.CENTER
-                    alpha = 0.7f
+                    spacing = 5f
+
+                    addChild("accent", FillWidget(SkillGuiTokens.ACCENT_NEUTRAL).apply {
+                        layoutParams = LinearLayoutWidget.LayoutParams()
+                            .size(2f, 10f)
+                            .gravity(Gravity.CENTER_VERTICAL)
+                    })
+
+                    text(title.string) {
+                        lp {
+                            weight(1f)
+                            height(14f)
+                            gravity(Gravity.CENTER_LEFT)
+                        }
+                        textSize = SkillGuiTokens.FONT_TITLE
+                        gravity = Gravity.CENTER_LEFT
+                    }
+
+                    text(
+                        Component.translatable(
+                            "screen.academy.output_control.hint",
+                            InputSystem.formatKeyBinding(OutputControl.Client.KEY_NAME_OPEN)
+                        ).string
+                    ) {
+                        lp {
+                            height(12f)
+                            gravity(Gravity.CENTER_RIGHT)
+                        }
+                        textSize = SkillGuiTokens.FONT_CAPTION
+                        textColor = SkillGuiTokens.TEXT_SECONDARY
+                        gravity = Gravity.CENTER_RIGHT
+                    }
                 }
+
+                addChild("header_rule", FillWidget(SkillGuiTokens.DIVIDER_STRONG).apply {
+                    layoutParams = LinearLayoutWidget.LayoutParams()
+                        .widthMode(SizeMode.MATCH_PARENT)
+                        .height(1f)
+                })
+
                 addChild(
                     "ability_output", createParameterRow(
                         "screen.academy.output_control.ability_output",
                         ProgramPowerScale.MIN,
                         ProgramPowerScale.MAX,
+                        1.0f,
                         abilityOutput,
                         { value -> abilityValue(value) },
-                        { value ->
-                            abilityOutput = value
-                            sendSettings(false)
-                        }
+                        { value -> abilityOutput = value }
                     ))
                 addChild(
                     "movement_speed", createParameterRow(
                         "screen.academy.output_control.movement_speed",
                         0f,
                         1f,
+                        1.0f,
                         movementSpeed,
                         ::multiplierValue,
-                        { value ->
-                            movementSpeed = value
-                            sendSettings(false)
-                        }
+                        { value -> movementSpeed = value }
                     ))
                 addChild(
                     "jump_height", createParameterRow(
                         "screen.academy.output_control.jump_height",
                         0f,
                         1f,
+                        1.0f,
                         jumpHeight,
                         ::multiplierValue,
-                        { value ->
-                            jumpHeight = value
-                            sendSettings(false)
-                        }
+                        { value -> jumpHeight = value }
                     ))
             }
         }
@@ -154,52 +177,118 @@ class OutputControlScreen(
         labelKey: String,
         min: Float,
         max: Float,
+        defaultValue: Float,
         initialValue: Float,
         formatter: (Float) -> String,
         onValueChanged: (Float) -> Unit
     ): FrameLayoutWidget {
-        val row = FrameLayoutWidget().apply {
+        lateinit var slider: OutputSeekBar
+        lateinit var valueLabel: TextWidget
+
+        fun applyValue(value: Float, forceSend: Boolean) {
+            val clamped = Mth.clamp(value, min, max)
+            slider.setProgress(clamped)
+            valueLabel.text = formatter(clamped)
+            onValueChanged(clamped)
+            sendSettings(forceSend)
+        }
+
+        val resetToDefault = { applyValue(defaultValue, forceSend = true) }
+
+        val row = object : FrameLayoutWidget() {
+            override fun onMouseScrolled(event: ScrollEvent) {
+                if (!isMouseOver(event.x, event.y) || event.delta == 0.0) {
+                    super.onMouseScrolled(event)
+                    return
+                }
+                val step = (max - min) * 0.05f
+                applyValue(slider.progress + sign(event.delta).toFloat() * step, forceSend = true)
+                event.consume()
+            }
+
+            override fun onMousePressed(event: MouseEvent) {
+                if (event.button == 1 && isMouseOver(event.x, event.y)) {
+                    resetToDefault()
+                    event.consume()
+                    return
+                }
+                super.onMousePressed(event)
+            }
+        }.apply {
             background = ColorDrawable(ROW_PLANE)
             layoutParams = LinearLayoutWidget.LayoutParams()
+                .weight(1f)
                 .widthMode(SizeMode.MATCH_PARENT)
-                .height(PARAMETER_ROW_HEIGHT)
         }
         val column = LinearLayoutWidget().apply {
             orientation = Orientation.VERTICAL
             spacing = 3f
             layoutParams = FrameLayoutWidget.LayoutParams()
                 .sizeMode(SizeMode.MATCH_PARENT)
-                .padding(7f, 3f)
+                .padding(7f, 4f)
         }
         row.addChild("content", column)
 
-        val heading = LinearLayoutWidget().apply {
+        var lastHeaderClickNanos = 0L
+        var lastHeaderClickX = Double.NaN
+        var lastHeaderClickY = Double.NaN
+        val heading = object : LinearLayoutWidget() {
+            override fun onMousePressed(event: MouseEvent) {
+                if (event.button == 1 && isMouseOver(event.x, event.y)) {
+                    resetToDefault()
+                    event.consume()
+                    return
+                }
+                if (event.button == 0 && isMouseOver(event.x, event.y)) {
+                    val now = System.nanoTime()
+                    val nearPrev = !lastHeaderClickX.isNaN()
+                        && abs(event.x - lastHeaderClickX) <= DOUBLE_CLICK_SLOP
+                        && abs(event.y - lastHeaderClickY) <= DOUBLE_CLICK_SLOP
+                    if (lastHeaderClickNanos != 0L && now - lastHeaderClickNanos <= DOUBLE_CLICK_WINDOW_NANOS && nearPrev) {
+                        resetToDefault()
+                        lastHeaderClickNanos = 0L
+                        lastHeaderClickX = Double.NaN
+                        lastHeaderClickY = Double.NaN
+                        event.consume()
+                        return
+                    }
+                    lastHeaderClickNanos = now
+                    lastHeaderClickX = event.x
+                    lastHeaderClickY = event.y
+                    event.consume()
+                    return
+                }
+                super.onMousePressed(event)
+            }
+        }.apply {
             orientation = Orientation.HORIZONTAL
             spacing = 4f
             layoutParams = LinearLayoutWidget.LayoutParams()
                 .widthMode(SizeMode.MATCH_PARENT)
-                .height(10f)
+                .height(11f)
         }
         column.addChild("heading", heading)
         heading.addChild("label", TextWidget(Component.translatable(labelKey).string).apply {
-            alpha = 0.82f
+            textSize = SkillGuiTokens.FONT_BODY
+            textColor = SkillGuiTokens.TEXT_SECONDARY
             layoutParams = LinearLayoutWidget.LayoutParams()
                 .weight(1f)
-                .height(10f)
+                .height(11f)
                 .gravity(Gravity.CENTER_LEFT)
             gravity = Gravity.CENTER_LEFT
         })
-        val valueLabel = TextWidget(formatter(initialValue)).apply {
+        valueLabel = TextWidget(formatter(initialValue)).apply {
+            textSize = SkillGuiTokens.FONT_BODY
+            textColor = SkillGuiTokens.TEXT_PRIMARY
             layoutParams = LinearLayoutWidget.LayoutParams()
-                .width(88f)
-                .height(10f)
+                .width(96f)
+                .height(11f)
                 .gravity(Gravity.CENTER_RIGHT)
-            gravity = Gravity.CENTER_RIGHT
             gravity = Gravity.CENTER_RIGHT
         }
         heading.addChild("value", valueLabel)
 
-        val slider = OutputSeekBar().apply {
+        slider = OutputSeekBar(resetToDefault).apply {
             setMin(min)
             setMax(max)
             setProgress(initialValue)
@@ -218,6 +307,7 @@ class OutputControlScreen(
                     val value = Mth.clamp(progress, min, max)
                     valueLabel.text = formatter(value)
                     onValueChanged(value)
+                    sendSettings(false)
                 }
 
                 override fun onStartTrackingTouch(seekBar: SeekBarWidget) = Unit
@@ -255,19 +345,26 @@ class OutputControlScreen(
 
     private fun decimal(value: Float): String = String.format(Locale.ROOT, "%.2f", value)
 
-    private class OutputSeekBar : SeekBarWidget() {
+    private class OutputSeekBar(private val onReset: () -> Unit) : SeekBarWidget() {
+        override fun onMousePressed(event: MouseEvent) {
+            if (!isMouseOver(event.x, event.y)) return
+            if (event.button == 1) {
+                onReset()
+                event.consume()
+                return
+            }
+            if (event.button != 0) return
+            super.onMousePressed(event)
+        }
     }
 
     companion object {
-        private const val PANEL_WIDTH = 284f
-        private const val PANEL_HEIGHT = 144f
-        private const val PARAMETER_ROW_HEIGHT = 29f
-        private const val SLIDER_HEIGHT = 9f
-        private const val MARKER_WIDTH = 6f
+        private const val SLIDER_HEIGHT = 8f
         private const val SEND_INTERVAL_NANOS = 50_000_000L
-        private const val ROOT_PLANE = 0x70000000
-        private const val ROW_PLANE = 0x28000000
-        private const val SLIDER_TRACK = 0x40FFFFFF
-        private const val PRIMARY_FOREGROUND = 0xFFFFFFFF.toInt()
+        private const val DOUBLE_CLICK_WINDOW_NANOS = 280_000_000L
+        private const val DOUBLE_CLICK_SLOP = 6.0
+        private const val ROW_PLANE = SkillGuiTokens.SURFACE_ROW
+        private const val SLIDER_TRACK = SkillGuiTokens.SLIDER_TRACK
+        private const val PRIMARY_FOREGROUND = SkillGuiTokens.SLIDER_FILL
     }
 }

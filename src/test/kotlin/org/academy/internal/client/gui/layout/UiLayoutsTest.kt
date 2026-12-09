@@ -124,6 +124,24 @@ class UiLayoutsTest {
             assertTrue(chrome.status.right < chrome.save.x)
             assertTrue(chrome.save.bottom <= chrome.footer.bottom)
         }
+
+        // Wide screen supports manually collapsing either or both sidebars to expand the canvas
+        val widePanel = ProgramEditorBounds(2, 2, 850, 476)
+        val expanded = buildPrecisionEditorChrome(widePanel, 10, 22, 158, collapseLeft = false, collapseRight = false)
+        val leftHidden = buildPrecisionEditorChrome(widePanel, 10, 22, 158, collapseLeft = true, collapseRight = false)
+        val bothHidden = buildPrecisionEditorChrome(widePanel, 10, 22, 158, collapseLeft = true, collapseRight = true)
+        assertFalse(expanded.compactLeft)
+        assertFalse(expanded.compactRight)
+        assertFalse(bothHidden.compactLeft)
+        assertFalse(bothHidden.compactRight)
+        assertEquals(18, leftHidden.palette.width)
+        assertEquals(expanded.inspector.width, leftHidden.inspector.width)
+        assertTrue(leftHidden.canvas.width > expanded.canvas.width + 100)
+        assertEquals(18, bothHidden.palette.width)
+        assertEquals(18, bothHidden.inspector.width)
+        assertTrue(bothHidden.canvas.width > leftHidden.canvas.width + 100)
+        assertEquals(bothHidden.canvas.x, bothHidden.canvasCaption.x)
+        assertEquals(bothHidden.canvas.width, bothHidden.canvasCaption.width)
     }
 
     @Test

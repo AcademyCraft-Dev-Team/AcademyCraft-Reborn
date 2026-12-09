@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.electromaster.skills.lv2;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.api.server.team.TeamRelations;
 import org.academy.api.server.ability.electromaster.ElectromasterActions;
@@ -122,7 +125,10 @@ public class LightningNova extends Skill {
 
         public static boolean tryActivate(ServerPlayer player) {
             return Skills.LIGHTNING_NOVA.get().executeActive(player,
-                    (ctx, actualCost) -> AbilitySystemServer.registerContext(new Context(player, ctx.milestone())));
+                    (ctx, actualCost) -> {
+                        AbilitySystemServer.registerContext(new Context(player, ctx.milestone()));
+                        AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_NOVA_BURST, 11);
+                    });
         }
     }
 

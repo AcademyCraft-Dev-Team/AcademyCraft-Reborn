@@ -29,8 +29,10 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.vfx.PlasmaChargeVisuals;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.api.server.time.TemporalApi;
@@ -196,6 +198,8 @@ public class PlasmaGeneration extends Skill {
             plasma.setGatherProgress(0.01f);
             if (!level.addFreshEntity(plasma)) return false;
             CHARGE_STATES.put(player.getUUID(), new ChargeState(level.dimension(), plasma.getId()));
+            AbilityCastPresentation.beginChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE,
+                    PlasmaGeneration.class, 0.0f);
             skill.reportTrigger(player);
             level.playSound(null, player.blockPosition(), SoundEvents.PLASMA_GENERATION.get(),
                     SoundSource.PLAYERS, 1.0f, 1.0f);
@@ -224,6 +228,8 @@ public class PlasmaGeneration extends Skill {
                 return;
             }
             launch(player, plasma, stage, PlasmaChargeVisuals.formation(getChargeProgress(chargeTicks)));
+            AbilityCastPresentation.releaseChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE,
+                    PlasmaGeneration.class, SkillCastPoseId.VECTOR_PALM_SNAP, 11);
         }
 
         private static void launch(ServerPlayer player, Plasma plasma, int stage, float launchScale) {
@@ -280,12 +286,16 @@ public class PlasmaGeneration extends Skill {
             }
             if (!(player.level() instanceof ServerLevel level)
                     || !(level.getEntity(state.plasmaEntityId) instanceof Plasma plasma)) {
-                CHARGE_STATES.remove(player.getUUID());
+                clearCharge(player);
                 return;
             }
             if (state.releaseRequested) {
                 CHARGE_STATES.remove(player.getUUID());
-                finishCharge(player, plasma, state.chargeTicks);
+                try {
+                    finishCharge(player, plasma, state.chargeTicks);
+                } finally {
+                    endChargePose(player);
+                }
                 return;
             }
             if (++state.chargeTicks > MAX_HOLD_TICKS) {
@@ -302,6 +312,8 @@ public class PlasmaGeneration extends Skill {
                 }
             }
             plasma.setGatherProgress(Math.max(0.01f, getChargeProgress(state.chargeTicks)));
+            AbilityCastPresentation.updateChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE,
+                    PlasmaGeneration.class, getChargeProgress(state.chargeTicks));
         }
 
         private static Vec3 chargeFocus(ServerPlayer player, ServerLevel level) {
@@ -322,11 +334,16 @@ public class PlasmaGeneration extends Skill {
 
         private static void clearCharge(ServerPlayer player) {
             var state = CHARGE_STATES.remove(player.getUUID());
+            endChargePose(player);
             if (state == null) return;
             var level = player.level().getServer().getLevel(state.dimension);
             if (level != null && level.getEntity(state.plasmaEntityId) instanceof Plasma plasma) {
                 plasma.discard();
             }
+        }
+
+        private static void endChargePose(ServerPlayer player) {
+            AbilityCastPresentation.endChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE, PlasmaGeneration.class);
         }
 
         private static final class ChargeState {

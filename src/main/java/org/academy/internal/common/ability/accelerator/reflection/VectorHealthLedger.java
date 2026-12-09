@@ -8,6 +8,7 @@ import org.academy.api.server.entity.VitalSuppressionService;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.authority.CallerAuthority;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState;
 import org.academy.internal.server.entity.EntityDeathRuntime;
 import org.academy.mixin.common.LivingHealthDataAccessor;
 import org.slf4j.Logger;
@@ -42,6 +43,8 @@ public final class VectorHealthLedger {
     }
 
     public static void acquireGuard(LivingEntity entity) {
+        // Misaka's authorized health writer already settles HealthLossGuards and owns the accepted value.
+        if (MisakaVitalState.protects(entity)) return;
         ensure(entity, rawHealth(entity)).guards++;
     }
 

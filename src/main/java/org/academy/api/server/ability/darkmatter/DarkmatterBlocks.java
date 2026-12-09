@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.level.block.Block;
@@ -21,12 +22,15 @@ import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.darkmatter.skills.lv4.DarkmatterCreation;
 import org.academy.internal.common.ability.program.AbilityProgramManager;
+import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.internal.common.world.level.block.Blocks;
 import org.academy.internal.common.world.level.block.DarkmatterConfigurableBlock;
 import org.academy.internal.common.world.level.block.entity.DarkmatterBlockEntity;
 import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
+import java.util.Optional;
 import java.util.function.BooleanSupplier;
 
 /** Shared placement and event entry points for shaped darkmatter blocks. */
@@ -44,6 +48,34 @@ public final class DarkmatterBlocks {
                     || behavior.funding() != DarkmatterBlockBehavior.Funding.CASTER) return false;
         }
         return profile.behavior().template().map(id -> DarkmatterConfigurableBlock.resolveTemplate(id).isPresent()).orElse(true);
+    }
+
+    /** Pushes an adjacent target away from a shaped block owned by the caster. */
+    public static Optional<Runnable> thrustFromOwnedBlock(ServerPlayer caster, BlockPos origin, Entity target) {
+        var level = caster.level();
+        var center = Vec3.atCenterOf(origin);
+        var displacement = target.getBoundingBox().getCenter().subtract(center);
+        var skill = Skills.DARKMATTER_SHAPING.get();
+        if (!level.getServer().isSameThread() || target.level() != level || !target.isAlive() || target.isSpectator()
+                || !skill.isEnabled(caster) || !level.hasChunkAt(origin) || caster.distanceToSqr(center) > 24 * 24
+                || displacement.lengthSqr() < 1.0e-6 || displacement.lengthSqr() > 9
+                || !(level.getBlockEntity(origin) instanceof DarkmatterBlockEntity block)
+                || !caster.getUUID().equals(block.owner())
+                || target instanceof LivingEntity living && FriendlyFireSetting.shouldPrevent(caster, living)
+                || !EntityMotionGuard.canApplyMotionFrom(caster, target)
+                || !payEffect(caster, block.endpoint(), block.profile().behavior().funding(), 2)) {
+            return Optional.empty();
+        }
+        var previous = target.getDeltaMovement();
+        setThrustVelocity(caster, target, previous.add(displacement.normalize().scale(0.65)));
+        return Optional.of(() -> {
+            if (target.isAlive() && target.level() == level) setThrustVelocity(caster, target, previous);
+        });
+    }
+
+    private static void setThrustVelocity(ServerPlayer caster, Entity target, Vec3 velocity) {
+        EntityMotionGuard.runWithMotionSource(caster, () -> target.setDeltaMovement(velocity));
+        target.hurtMarked = true;
     }
 
     public enum LiquidPlacement {

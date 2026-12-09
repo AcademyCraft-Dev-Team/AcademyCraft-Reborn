@@ -209,7 +209,7 @@ public class MathUtil {
         var searchBox = AABB.ofSize(center, radius * 2, radius * 2, radius * 2);
 
         var entities = level.getEntitiesOfClass(LivingEntity.class, searchBox, entity -> {
-            if (!entity.isAlive()) return false;
+            if (!entity.isAlive() || entity.isSpectator()) return false;
             if (entity.distanceToSqr(center) > radius * radius) return false;
             return filter == null || filter.test(entity);
         });

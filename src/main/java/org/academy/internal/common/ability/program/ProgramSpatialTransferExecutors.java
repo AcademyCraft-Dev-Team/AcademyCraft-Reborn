@@ -23,7 +23,9 @@ public final class ProgramSpatialTransferExecutors {
                 var prepared = new SpatialTransferOperations.Handle[1];
                 frame.stage(context, () -> {
                     prepared[0] = prepare.apply(() -> frame.transaction().state() == ProgramActionTransaction.State.OPEN);
-                    if (prepared[0] == null) throw new IllegalStateException("Spatial operation admission failed");
+                    if (prepared[0] == null) {
+                        throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_REJECTED, "spatial_admission_failed");
+                    }
                     return prepared[0]::cancel;
                 });
                 handle = prepared[0];
@@ -32,11 +34,12 @@ public final class ProgramSpatialTransferExecutors {
             switch (handle.status()) {
                 case LOADING, CHARGING -> { return ProgramNodeStep.retry(1); }
                 case READY -> {
-                    if (!handle.commit()) throw new IllegalStateException("Spatial operation failed: " + handle.detail());
+                    if (!handle.commit()) throw failure(handle.detail());
                 }
                 case TRANSFERRED -> { }
-                case SELECTING -> throw new IllegalStateException("Spatial source is ambiguous, provide an entity reference");
-                default -> throw new IllegalStateException("Spatial operation failed: " + handle.detail());
+                case SELECTING -> throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_INPUT_CONFLICT,
+                        "entity", "select_target");
+                default -> throw failure(handle.detail());
             }
             context.removeExecutorState(key);
             return ProgramNodeStep.next("flow");
@@ -45,5 +48,16 @@ public final class ProgramSpatialTransferExecutors {
             if (handle != null) handle.cancel();
             throw failure;
         }
+    }
+
+    private static ProgramActionFailure failure(String detail) {
+        return switch (detail) {
+            case "blocked" -> new ProgramActionFailure(ProgramVmDiagnostic.DESTINATION_BLOCKED, "target_position", detail);
+            case "insufficient_cp" -> new ProgramActionFailure(ProgramVmDiagnostic.INSUFFICIENT_CP, detail);
+            case "target_left", "target_stale", "source_empty" ->
+                    new ProgramActionFailure(ProgramVmDiagnostic.TARGET_INVALID, "source_position", detail);
+            case "denied" -> new ProgramActionFailure(ProgramVmDiagnostic.TARGET_PROTECTED, detail);
+            default -> new ProgramActionFailure(ProgramVmDiagnostic.ACTION_REJECTED, detail);
+        };
     }
 }

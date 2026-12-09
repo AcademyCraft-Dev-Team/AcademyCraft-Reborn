@@ -32,8 +32,10 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.structure.LegacyMotionUnits;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
@@ -278,6 +280,7 @@ public final class KineticThrow extends Skill {
             }
             CHARGES.put(player.getUUID(), new ChargeState(
                     level.dimension(), hit.getBlockPos().immutable()));
+            AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE, KineticThrow.class, true);
             return true;
         }
 
@@ -290,8 +293,12 @@ public final class KineticThrow extends Skill {
         public static boolean releaseCharge(ServerPlayer player) {
             requireThread(player);
             var charge = CHARGES.remove(player.getUUID());
-            if (charge == null || !charge.dimension.equals(player.level().dimension())
-                    || !Skills.KINETIC_THROW.get().isEnabled(player)) return false;
+            if (charge == null) return false;
+            if (!charge.dimension.equals(player.level().dimension())
+                    || !Skills.KINETIC_THROW.get().isEnabled(player)) {
+                refreshPose(player);
+                return false;
+            }
             var chargeTicks = charge.ticks;
             if (Skills.KINETIC_THROW.get().hasProficiencyMilestone(player, 2)) {
                 chargeTicks = Math.round(chargeTicks / 0.8);
@@ -301,6 +308,7 @@ public final class KineticThrow extends Skill {
                 Skills.KINETIC_THROW.get().executeActive(player,
                         (_, _) -> VectorStructureService.beginCapture(player, plan.get()));
             }
+            refreshPose(player);
             return true;
         }
 
@@ -319,12 +327,23 @@ public final class KineticThrow extends Skill {
         public static void stopHeld(ServerPlayer player) {
             requireThread(player);
             VectorStructureService.terminate(player);
+            refreshPose(player);
         }
 
         private static void tick(ServerPlayer player) {
             tickCharge(player);
             VectorStructureService.tick(player);
+            refreshPose(player);
         }
+
+        private static void refreshPose(ServerPlayer player) {
+            var active = player.isAlive() && !player.hasDisconnected() && Skills.KINETIC_THROW.get().isEnabled(player)
+                    && (CHARGES.containsKey(player.getUUID()) || VectorStructureService.diagnostic(player)
+                    .filter(session -> !session.flying()).isPresent());
+            AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE, KineticThrow.class, active);
+        }
+
+        private static final int MAX_CHARGE_HOLD_TICKS = 400;
 
         private static void tickCharge(ServerPlayer player) {
             var charge = CHARGES.get(player.getUUID());
@@ -332,7 +351,8 @@ public final class KineticThrow extends Skill {
             if (!charge.dimension.equals(player.level().dimension())
                     || !player.isAlive()
                     || player.hasDisconnected()
-                    || !Skills.KINETIC_THROW.get().isEnabled(player)) {
+                    || !Skills.KINETIC_THROW.get().isEnabled(player)
+                    || charge.ticks >= MAX_CHARGE_HOLD_TICKS) {
                 CHARGES.remove(player.getUUID());
             } else {
                 charge.ticks++;
@@ -360,6 +380,7 @@ public final class KineticThrow extends Skill {
         private static void clear(ServerPlayer player) {
             CHARGES.remove(player.getUUID());
             LAST_PRESS_TICKS.remove(player.getUUID());
+            AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE, KineticThrow.class, false);
             VectorStructureService.clear(player);
         }
 

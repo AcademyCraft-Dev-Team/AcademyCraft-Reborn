@@ -131,6 +131,7 @@ public final class R {
         public static final Identifier particle_wave_cannon_icon = academy("textures/ability/meltdowner/skill/particle_wave_cannon/icon.png");
         public static final Identifier jet_strike_icon = academy("textures/ability/meltdowner/skill/jet_strike/icon.png");
         public static final Identifier auto_cruise_beam_cannon_icon = academy("textures/ability/meltdowner/skill/auto_cruise_beam_cannon/icon.png");
+        public static final Identifier zero_dimension_point_icon = academy("textures/ability/meltdowner/skill/zero_dimension_point/icon.png");
         public static final Identifier threatening_teleport_icon = academy("textures/ability/teleport/skill/threatening_teleport/icon.png");
         public static final Identifier space_folding_theorem_icon = academy("textures/ability/teleport/skill/space_folding_theorem/icon.png");
         public static final Identifier self_teleport_icon = academy("textures/ability/teleport/skill/self_teleport/icon.png");
@@ -143,6 +144,7 @@ public final class R {
         public static final Identifier defensive_teleport_icon = academy("textures/ability/teleport/skill/defensive_teleport/icon.png");
         public static final Identifier chunk_leap_icon = academy("textures/ability/teleport/skill/chunk_leap/icon.png");
         public static final Identifier teleport_cursor = academy("textures/ability/teleport/effect/teleport_cursor.png");
+        public static final Identifier darkmatter_generation_icon = academy("textures/ability/darkmatter/skill/darkmatter_generation/icon.png");
         public static final Identifier darkmatter_shaping_icon = academy("textures/ability/darkmatter/skill/darkmatter_shaping/icon.png");
         public static final Identifier darkmatter_disassemble_icon = academy("textures/ability/darkmatter/skill/darkmatter_disassemble/icon.png");
         public static final Identifier darkmatter_phase_tuning_icon = academy("textures/ability/darkmatter/skill/darkmatter_phase_tuning/icon.png");
@@ -151,6 +153,7 @@ public final class R {
         public static final Identifier darkmatter_cut_slash_effect_2 = academy("textures/ability/darkmatter/skill/darkmatter_cut/effect/darkmatter_cut_slash_2.png");
         public static final Identifier darkmatter_cut_slash_effect_3 = academy("textures/ability/darkmatter/skill/darkmatter_cut/effect/darkmatter_cut_slash_3.png");
         public static final Identifier darkmatter_cut_slash_effect_4 = academy("textures/ability/darkmatter/skill/darkmatter_cut/effect/darkmatter_cut_slash_4.png");
+        public static final Identifier darkmatter_interference_icon = academy("textures/ability/darkmatter/skill/darkmatter_interference/icon.png");
         public static final Identifier darkmatter_radiation_icon = academy("textures/ability/darkmatter/skill/darkmatter_radiation/icon.png");
         public static final Identifier darkmatter_repair_icon = academy("textures/ability/darkmatter/skill/darkmatter_repair/icon.png");
         public static final Identifier darkmatter_creation_icon = academy("textures/ability/darkmatter/skill/darkmatter_creation/icon.png");
@@ -488,6 +491,8 @@ public final class R {
 
             public static final class mentalout {
                 public static final Identifier icon = academy("textures/ability/mentalout/icon.png");
+                public static final Identifier mental_star_twin = academy("textures/ability/mentalout/effect/mental_star_twin.png");
+                public static final Identifier mental_star_single = academy("textures/ability/mentalout/effect/mental_star_single.png");
 
                 private mentalout() {
                 }
@@ -552,8 +557,29 @@ public final class R {
                         }
                     }
 
+                    public static final class command_positioning {
+                        public static final Identifier icon = academy("textures/ability/mentalout/skill/command_positioning/icon.png");
+
+                        private command_positioning() {
+                        }
+                    }
+
+                    public static final class pain_suppression {
+                        public static final Identifier icon = academy("textures/ability/mentalout/skill/pain_suppression/icon.png");
+
+                        private pain_suppression() {
+                        }
+                    }
+
+                    public static final class mind_destruction {
+                        public static final Identifier icon = academy("textures/ability/mentalout/skill/mind_destruction/icon.png");
+
+                        private mind_destruction() {
+                        }
+                    }
+
                     public static final class wide_area_interference {
-                        public static final Identifier icon = precision_operation.icon;
+                        public static final Identifier icon = academy("textures/ability/mentalout/skill/wide_area_interference/icon.png");
 
                         private wide_area_interference() {
                         }

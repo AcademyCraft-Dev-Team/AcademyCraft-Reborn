@@ -15,11 +15,15 @@ import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.server.players.NameAndId;
 import net.minecraft.tags.TagKey;
 import net.minecraft.tags.TagLoader;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.storage.ServerLevelData;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -30,16 +34,21 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.entitycontrol.*;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.mentalout.MentaloutEffects;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.mentalout.resistance.MentalResistanceManager;
 import org.academy.internal.common.ability.mentalout.control.MentaloutControlContext;
 import org.academy.internal.common.ability.mentalout.control.MentalControlRuntime;
 import org.academy.internal.common.ability.mentalout.control.MentalPerceptionRuntime;
+import org.academy.internal.common.network.ControlTerminalPackets.*;
+import org.academy.internal.common.world.item.Items;
+import org.academy.internal.server.terminal.ControlTerminal;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /** Runs in an isolated environment, restoring the registry tags and clock in finally. */
@@ -195,7 +204,20 @@ public final class MentalDefenseGameTests {
             helper.assertTrue(MentalControlApi.resistanceRemainingTicks(rosterOnly) == 0, "Intervention alone must not count");
             helper.assertTrue(MentaloutControlContext.subjects(controller).contains(rosterOnly), "Intervention must remain");
             plainHandle.close();
+            verifyTerminalOverride(helper, controller, cow);
             MindDestructionRegression.verify(helper, controller, cow, sheep, plain, playerSubject);
+            system.addPlayerSkill(controller, Skills.MIND_DESTRUCTION.get().getKeyString());
+            controller.snapTo(pig.getX(), pig.getY(), pig.getZ() - 3, 0, 0);
+            system.setPlayerAvailableCP(controller.getUUID(), 10000);
+            pig.setHealth(3);
+            helper.assertTrue(MentaloutEffects.attack(controller, pig, 1, 1, true), "Program damage must cast");
+            helper.assertTrue(pig.getHealth() == 1 && MentalImmunity.isSuppressed(pig),
+                    "Enabled program damage must spare and strip an immune target");
+            system.setPlayerAvailableCP(controller.getUUID(), 10000);
+            chicken.setHealth(3);
+            helper.assertTrue(MentaloutEffects.attack(controller, chicken, 1, 1, false)
+                    && !chicken.isAlive() && !MentalImmunity.isSuppressed(chicken),
+                    "Disabled program damage must remain lethal");
             helper.succeed();
         } finally {
             MentalResistanceManager.clear();
@@ -208,6 +230,45 @@ public final class MentalDefenseGameTests {
             ((ServerLevelData) level.getLevelData()).setGameTime(originalTime);
             registry.prepareTagReload(new TagLoader.LoadResult<>(registry.key(), originalTags)).apply();
         }
+    }
+
+    private static void verifyTerminalOverride(GameTestHelper helper, ServerPlayer controller, LivingEntity target) {
+        var server = helper.getLevel().getServer();
+        var profile = new NameAndId(controller.getGameProfile());
+        var source = AcademyCraft.academy("control_terminal_stupor");
+        var original = controller.getMainHandItem();
+        server.getPlayerList().op(profile, Optional.of(LevelBasedPermissionSet.OWNER), Optional.empty());
+        controller.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.ACADEMY_CONTROL_TERMINAL));
+        try {
+            helper.assertTrue(ControlTerminal.canUse(controller), "Test operator must have terminal permissions");
+            var request = ControlRequest.permanent(controller, target, source, Integer.MAX_VALUE,
+                    new ControlDirective.FreezeAi());
+            try {
+                MentalControlApi.apply(request);
+                throw new AssertionError("Disabled terminal must respect immunity");
+            } catch (ControlApplyException expected) {
+                helper.assertTrue(expected.reason() == ControlRejectionReason.IMMUNE_TAG, "Incorrect protection failure");
+            }
+            configureProtectionBypass(controller, true);
+            helper.assertTrue(ControlTerminal.bypassesMentalProtection(controller, source), "Terminal did not accept bypass");
+            var handle = MentalControlApi.apply(request);
+            MentalImmunity.set(target, SOURCE, Component.empty(), true);
+            MentalControlRuntime.tick(server);
+            helper.assertTrue(handle.isEffective() && MentalImmunity.isImmune(target),
+                    "Terminal control must survive immunity registration, without stripping the immunity");
+            configureProtectionBypass(controller, false);
+            MentalControlRuntime.tick(server);
+            helper.assertTrue(handle.isClosed(), "Turning off bypass must release control of protected targets");
+        } finally {
+            MentalImmunity.set(target, SOURCE, Component.empty(), false);
+            controller.setItemInHand(InteractionHand.MAIN_HAND, original);
+            server.getPlayerList().deop(profile);
+        }
+    }
+
+    private static void configureProtectionBypass(ServerPlayer controller, boolean enabled) {
+        ControlTerminal.handle(controller, new Request(Action.CONFIGURE, Mode.AI, Ai.STUPOR,
+                10, false, false, enabled, "", "", "", 0, 0, 0));
     }
 
     private static final class Instance extends GameTestInstance {

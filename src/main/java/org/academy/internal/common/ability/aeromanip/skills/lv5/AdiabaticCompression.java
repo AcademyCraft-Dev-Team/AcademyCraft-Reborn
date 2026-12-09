@@ -20,6 +20,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.AcademyCraft;
 import org.academy.AcademyCraftClient;
@@ -31,6 +32,7 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.ability.AreaEffectTargets;
 import org.academy.api.common.gson.TypeHandler;
@@ -209,23 +211,42 @@ public final class AdiabaticCompression extends Skill {
         @SubscribePacket
         public static void handle(StartPacket packet) {
             var player = packet.getPacketListener().getPlayer();
-            start(player, null, Integer.MAX_VALUE);
+            start(player, null, Integer.MAX_VALUE, manualReach(player));
         }
 
         /** Starts the same paid channel at a validated world point for 20 to 60 ticks. */
         public static @Nullable Runnable startAt(ServerPlayer player, Vec3 center, int durationTicks) {
-            if (durationTicks < 20 || durationTicks > 60 || !pointReachable(player, center)) return null;
-            var context = start(player, center, durationTicks);
+            return startAt(player, center, durationTicks, manualReach(player));
+        }
+
+        /** Precision programs use the category radius, without changing the manual skill range. */
+        public static @Nullable Runnable startAt(ServerPlayer player, Vec3 center, int durationTicks, double range) {
+            if (!Double.isFinite(range) || range < 0) return null;
+            return startAt(player, center, durationTicks, point -> point.distanceToSqr(player.position()) <= range * range + 1.0e-6);
+        }
+
+        public static @Nullable Runnable startAt(ServerPlayer player, Vec3 center, int durationTicks,
+                                                java.util.function.Predicate<Vec3> reachable) {
+            if (durationTicks < 20 || durationTicks > 60 || !reachable.test(center) || !pointVisible(player, center)) return null;
+            var context = start(player, center, durationTicks, reachable);
             return context == null ? null : context::end;
         }
 
-        private static @Nullable Context start(ServerPlayer player, @Nullable Vec3 center, int durationTicks) {
+        private static java.util.function.Predicate<Vec3> manualReach(ServerPlayer player) {
+            return point -> {
+                var range = BloodflowReverse.targetRange(player, 0.0);
+                return point.distanceToSqr(player.getEyePosition()) <= range * range + 1.0e-6;
+            };
+        }
+
+        private static @Nullable Context start(ServerPlayer player, @Nullable Vec3 center, int durationTicks,
+                                               java.util.function.Predicate<Vec3> reachable) {
             var skill = Skills.ADIABATIC_COMPRESSION.get();
             if (ACTIVE.containsKey(player) || !skill.isEnabled(player)) return null;
             if (center != null && !OutputControl.callWithoutOutputAdjustment(() -> payMaintenance(player, skill))) {
                 return null;
             }
-            var context = new Context(player, center, durationTicks);
+            var context = new Context(player, center, durationTicks, reachable);
             ACTIVE.put(player, context);
             AbilitySystemServer.registerContext(context);
             skill.reportTrigger(player);
@@ -240,11 +261,8 @@ public final class AdiabaticCompression extends Skill {
                     (_, _) -> { }, true);
         }
 
-        private static boolean pointReachable(ServerPlayer player, Vec3 center) {
-            if (!Double.isFinite(center.x) || !Double.isFinite(center.y) || !Double.isFinite(center.z)) return false;
+        private static boolean pointVisible(ServerPlayer player, Vec3 center) {
             var eye = player.getEyePosition();
-            var range = BloodflowReverse.targetRange(player, 0.0);
-            if (eye.distanceToSqr(center) > range * range + 1.0e-6) return false;
             var hit = WorldBlockTargets.clip(player, eye, center, ClipContext.Block.COLLIDER);
             return !hit.hit() || hit.position().distanceToSqr(center) <= 1.0e-6;
         }
@@ -261,14 +279,17 @@ public final class AdiabaticCompression extends Skill {
             private final Vec3 lockedPoint;
             private final int durationTicks;
             private final AeromanipResourceManager.UsageLease usageLease;
+            private final java.util.function.Predicate<Vec3> reachable;
             private final Map<UUID, DamageStack> damageStacks = new HashMap<>();
             private int activeTicks;
             private boolean ended;
 
-            private Context(ServerPlayer player, @Nullable Vec3 center, int durationTicks) {
+            private Context(ServerPlayer player, @Nullable Vec3 center, int durationTicks,
+                            java.util.function.Predicate<Vec3> reachable) {
                 super(player);
                 dimension = player.level().dimension();
                 this.durationTicks = durationTicks;
+                this.reachable = reachable;
                 var eye = player.getEyePosition();
                 var look = player.getLookAngle();
                 lockedTarget = center == null
@@ -296,9 +317,8 @@ public final class AdiabaticCompression extends Skill {
                     return;
                 }
                 var center = lockedTarget == null ? lockedPoint : lockedTarget.getBoundingBox().getCenter();
-                var range = BloodflowReverse.targetRange(player, 0.0);
-                if (player.getEyePosition().distanceToSqr(center) > range * range + 1.0e-6
-                        || durationTicks != Integer.MAX_VALUE && !pointReachable(player, center)
+                if (!reachable.test(center)
+                        || durationTicks != Integer.MAX_VALUE && !pointVisible(player, center)
                         || (lockedTarget != null && (lockedTarget.level() != player.level()
                         || !canAffect(lockedTarget) || !player.hasLineOfSight(lockedTarget)))) {
                     end();
@@ -319,6 +339,14 @@ public final class AdiabaticCompression extends Skill {
                     return;
                 }
                 var milestone = skill.getEffectiveProficiencyMilestone(player);
+                var progress = Math.min(1.0f, (float) activeTicks / Math.min(durationTicks, 60));
+                if (activeTicks == 1) {
+                    AbilityCastPresentation.beginChargePose(player, SkillCastPoseId.AERO_VORTEX_WEAVE,
+                            AdiabaticCompression.class, progress);
+                } else {
+                    AbilityCastPresentation.updateChargePose(player, SkillCastPoseId.AERO_VORTEX_WEAVE,
+                            AdiabaticCompression.class, progress);
+                }
                 affectArea(skill, center, milestone);
                 skill.reportActivity(player, true);
                 if (activeTicks >= durationTicks) end();
@@ -396,6 +424,8 @@ public final class AdiabaticCompression extends Skill {
 
             @Override
             protected void onUnregistered() {
+                AbilityCastPresentation.endChargePose(player, SkillCastPoseId.AERO_VORTEX_WEAVE,
+                        AdiabaticCompression.class);
                 usageLease.close();
                 ACTIVE.remove(player, this);
             }

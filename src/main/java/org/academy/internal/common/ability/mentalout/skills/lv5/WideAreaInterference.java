@@ -10,6 +10,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import org.academy.api.server.ability.AbilitySoundFeedback;
+import org.academy.api.server.ability.MentaloutVisualEffects;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.internal.common.sounds.SoundEvents;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -207,6 +213,18 @@ public final class WideAreaInterference extends Skill {
             )) return;
             var controller = listener.getPlayer();
             if (!available(controller)) return;
+            var assignment = switch (packet.action) {
+                case ROLE_GENERAL -> MentalRosterRole.GENERAL;
+                case ROLE_WORK -> MentalRosterRole.WORK;
+                case ROLE_COMBAT -> MentalRosterRole.COMBAT;
+                case ROLE_GUARD -> MentalRosterRole.GUARD;
+                default -> null;
+            };
+            if (assignment != null) {
+                var count = MentalControlRosterApi.assignRole(controller, Set.copyOf(packet.targets), assignment);
+                feedback(controller, FeedbackCode.COMMAND, count, 0, packet.targets.size() - count);
+                return;
+            }
             if (packet.action == Action.QUERY_WORK) {
                 var payload = new JsonObject();
                 var states = new JsonObject();
@@ -247,8 +265,15 @@ public final class WideAreaInterference extends Skill {
             }
             var roster = MentaloutControlContext.subjects(controller);
             var requested = new LinkedHashSet<>(packet.targets);
+            var role = switch (packet.action) {
+                case MISIDENTIFICATION -> MentalRosterRole.COMBAT;
+                case MOVE, GATHER, FARM, WORK -> MentalRosterRole.WORK;
+                default -> MentalRosterRole.GENERAL;
+            };
             var subjects = roster.stream()
                     .filter(subject -> requested.contains(subject.getUUID()))
+                    .filter(subject -> packet.action == Action.RELEASE
+                            || MentaloutControlContext.permitsRole(controller, subject, role))
                     .limit(MAX_TARGETS)
                     .toList();
             if (subjects.isEmpty()) {
@@ -259,7 +284,7 @@ public final class WideAreaInterference extends Skill {
                     .collect(Collectors.toUnmodifiableSet());
             var source = Skills.WIDE_AREA_INTERFERENCE.get().getKey();
             // Work replacement is validated completely before cancelling the previous order.
-            if (packet.action != Action.WORK) {
+            if (packet.action != Action.WORK && packet.action != Action.MISIDENTIFICATION) {
                 GroupControlRuntime.cancelWork(controller.level().getServer(), controller.getUUID(), subjectIds);
                 GroupControlApi.cancelSubjects(controller.getUUID(), source, subjectIds);
                 cancelPositioning(controller.getUUID(), subjectIds);
@@ -280,6 +305,9 @@ public final class WideAreaInterference extends Skill {
                         ? context.toggleStupor(subjectIds) : context.toggleImpression(subjectIds);
                 if (result.applied() > 0 || !result.active()) {
                     Skills.WIDE_AREA_INTERFERENCE.get().reportTrigger(controller);
+                }
+                if (!result.active() && !result.insufficientCp() && result.skipped() < subjectIds.size()) {
+                    playCommandSound(controller);
                 }
                 feedback(controller, FeedbackCode.COMMAND, result.applied(), result.skipped(), result.failed());
                 return;
@@ -302,6 +330,7 @@ public final class WideAreaInterference extends Skill {
                         controller, living, subjectIds);
                 var result = application.batch();
                 if (application.clearing()) {
+                    playCommandSound(controller);
                     feedback(controller, FeedbackCode.TARGET_CLEARED, 0, 0, 0);
                     return;
                 }
@@ -456,7 +485,16 @@ public final class WideAreaInterference extends Skill {
                 int failed,
                 String detail
         ) {
+            if (applied > 0 && (code == FeedbackCode.COMMAND || code == FeedbackCode.ENROLL)) {
+                playCommandSound(player);
+            }
             MisakaNetworkServer.send(player, new FeedbackPacket(code, applied, skipped, failed, detail));
+        }
+
+        private static void playCommandSound(ServerPlayer player) {
+            AbilitySoundFeedback.play(player, SoundEvents.MENTAL_REMOTE_CLICK.get(), SoundSource.PLAYERS, 1.0f, 1.15f);
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MENTAL_REMOTE_CLICK, 10);
+            MentaloutVisualEffects.remotePulse(player);
         }
     }
 
@@ -496,7 +534,11 @@ public final class WideAreaInterference extends Skill {
         PAUSE_WORK,
         RESUME_WORK,
         CANCEL_WORK,
-        QUERY_WORK
+        QUERY_WORK,
+        ROLE_GENERAL,
+        ROLE_WORK,
+        ROLE_COMBAT,
+        ROLE_GUARD
     }
 
     public enum FeedbackCode {

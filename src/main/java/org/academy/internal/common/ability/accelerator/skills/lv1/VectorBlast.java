@@ -10,8 +10,10 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -197,7 +199,8 @@ public final class VectorBlast extends Skill {
             var end = origin.add(direction.scale(range));
 
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.0f, 1.0f);
+                    SoundEvents.VECTOR_BLAST.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_PALM_SNAP, 9);
             SpawnVfxGraphPacket.broadcast(level,
                     Identifier.fromNamespaceAndPath("academy", "vfxgraph/vector_blast"),
                     origin, direction, -1, 1f, 0.65f,

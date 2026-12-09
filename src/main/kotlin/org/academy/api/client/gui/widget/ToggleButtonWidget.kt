@@ -173,6 +173,12 @@ open class ToggleButtonWidget : AbstractWidget() {
         invalidate()
     }
 
+    fun updateThumbColors(normal: Int, checked: Int): ToggleButtonWidget = apply {
+        thumbColor = normal
+        checkedThumbColor = checked
+        invalidate()
+    }
+
     fun updateOnCheckedChangeListener(listener: OnCheckedChangeListener?): ToggleButtonWidget = apply {
         onCheckedChangeListener = listener
     }

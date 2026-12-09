@@ -1,0 +1,175 @@
+{
+  "version": 1,
+  "kind": "vfx",
+  "id": "mental_command_ping",
+  "parameters": [
+    {
+      "id": "ping_alpha",
+      "name": "Beacon Fade",
+      "type": "CURVE",
+      "default": {
+        "type": "CURVE",
+        "curve": [
+          {"t": 0, "v": 0.15, "it": 0, "ot": 0, "i": "SMOOTH"},
+          {"t": 0.15, "v": 0.95, "it": 0, "ot": 0, "i": "SMOOTH"},
+          {"t": 0.72, "v": 0.65, "it": 0, "ot": 0, "i": "SMOOTH"},
+          {"t": 1, "v": 0, "it": 0, "ot": 0, "i": "SMOOTH"}
+        ]
+      }
+    }
+  ],
+  "contexts": [
+    {
+      "id": "spawn",
+      "type": "SPAWN",
+      "name": "Command Beacon",
+      "x": 0,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "beacon_ring",
+          "type": "vfx.block.spawn_burst",
+          "properties": {
+            "count": "24",
+            "lifetime": "0.95",
+            "size": "0.14",
+            "color": "1.0,0.68,0.16,0.82",
+            "vx": "0",
+            "vy": "0.08",
+            "vz": "0",
+            "layer": "ring",
+            "shape": "torus",
+            "radius": "0.75",
+            "half_x": "0.03"
+          }
+        },
+        {
+          "id": "beacon_stars",
+          "type": "vfx.block.spawn_burst",
+          "properties": {
+            "count": "5",
+            "lifetime": "0.95",
+            "size": "0.26",
+            "color": "1.0,0.92,0.48,0.95",
+            "vx": "0",
+            "vy": "0.55",
+            "vz": "0",
+            "layer": "stars",
+            "shape": "sphere",
+            "radius": "0.22"
+          }
+        }
+      ]
+    },
+    {
+      "id": "init",
+      "type": "INITIALIZE",
+      "name": "Soft Jitter",
+      "x": 320,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "rand",
+          "type": "vfx.block.init_randomize",
+          "properties": {
+            "pos": "0.05",
+            "vel": "0.12",
+            "size": "0.25",
+            "lifetime": "0.16"
+          }
+        }
+      ]
+    },
+    {
+      "id": "update",
+      "type": "UPDATE",
+      "name": "Converge Ring",
+      "x": 640,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "vortex",
+          "type": "vfx.block.update_vortex",
+          "properties": {
+            "strength": "1.2",
+            "pull": "0.65",
+            "vertical_pull": "0.05",
+            "layer": "ring"
+          }
+        },
+        {
+          "id": "drag",
+          "type": "vfx.block.update_drag",
+          "properties": {
+            "drag": "1.4"
+          }
+        },
+        {
+          "id": "vel",
+          "type": "vfx.block.update_velocity",
+          "properties": {}
+        },
+        {
+          "id": "age",
+          "type": "vfx.block.update_age",
+          "properties": {}
+        },
+        {
+          "id": "alpha_ring",
+          "type": "vfx.block.life_alpha",
+          "properties": {
+            "curve": "ping_alpha",
+            "layer": "ring"
+          }
+        },
+        {
+          "id": "alpha_stars",
+          "type": "vfx.block.life_alpha",
+          "properties": {
+            "curve": "ping_alpha",
+            "layer": "stars"
+          }
+        }
+      ]
+    },
+    {
+      "id": "output",
+      "type": "OUTPUT",
+      "name": "Golden Beacon Output",
+      "x": 960,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "out_ring",
+          "type": "vfx.block.output_quad",
+          "properties": {
+            "vertex": "academy:core/vfxgraph_particle",
+            "shader": "academy:core/vfxgraph_particle",
+            "blend": "translucent",
+            "layer": "ring"
+          }
+        },
+        {
+          "id": "out_stars",
+          "type": "vfx.block.output_quad",
+          "properties": {
+            "vertex": "academy:core/vfxgraph_textured_star",
+            "shader": "academy:core/vfxgraph_textured_star",
+            "texture": "academy:textures/ability/mentalout/effect/mental_star_single.png",
+            "blend": "translucent",
+            "layer": "stars"
+          }
+        }
+      ]
+    }
+  ],
+  "operators": [],
+  "flow": [
+    {"from": "spawn", "to": "init"},
+    {"from": "init", "to": "update"},
+    {"from": "update", "to": "output"}
+  ],
+  "blockFlows": [],
+  "dataEdges": [],
+  "outputs": ["out_ring", "out_stars"]
+}

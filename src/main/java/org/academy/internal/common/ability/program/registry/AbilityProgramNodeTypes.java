@@ -5,6 +5,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ProgramNodeType;
 import org.academy.api.common.registries.Registries;
 import org.academy.internal.common.ability.program.ProgramFactorCatalog;
+import org.academy.internal.common.ability.program.ProgramGroupAction;
 
 import java.util.Comparator;
 import java.util.HashMap;
@@ -21,11 +22,13 @@ public final class AbilityProgramNodeTypes {
         AbilityProgramDefinitions.all().forEach(definition -> {
             definition.categoryAndFactorTypes().forEach((id, type) -> {
                 var previous = builtIns.putIfAbsent(id, type);
-                if (type instanceof ProgramFactorCatalog.Adapter<?> adapter && previous == adapter.original()) {
+                var underlying = type instanceof ProgramGroupAction<?> group ? group.original() : type;
+                if (previous != null && (previous == underlying
+                        || underlying instanceof ProgramFactorCatalog.Adapter<?> adapter && previous == adapter.original())) {
                     builtIns.put(id, type);
                     return;
                 }
-                if (previous != null && !(type instanceof ProgramFactorCatalog.Adapter<?> && previous.equals(type))) {
+                if (previous != null && !previous.equals(type)) {
                     throw new IllegalStateException("Duplicate built-in program node " + id);
                 }
             });

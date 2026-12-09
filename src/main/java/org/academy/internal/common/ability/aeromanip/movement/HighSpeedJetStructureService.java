@@ -13,6 +13,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.ability.aeromanip.JetStructureControl;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.structure.BlockStructureApi;
@@ -36,6 +37,7 @@ import org.academy.api.common.structure.StructureSpaces;
 import org.academy.api.common.structure.StructureTransactions;
 import org.academy.api.common.structure.upgrade.StructureOrientations;
 import org.academy.internal.common.ability.program.ProgramOrientationHandoff;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.aeromanip.skills.lv4.HighSpeedJet;
@@ -103,6 +105,19 @@ public final class HighSpeedJetStructureService {
             Vec3 desiredDirection
     ) {
         return candidateNozzles(player, center, radius, desiredDirection).size();
+    }
+
+    public static int countOwnedNozzles(ServerPlayer player, Vec3 center, double radius,
+                                        Vec3 desiredDirection, double casterRange) {
+        return candidateNozzles(player, center, radius, desiredDirection, casterRange).size();
+    }
+
+    public static int countOwnedNozzles(ServerPlayer player, Vec3 center, double radius, Vec3 desiredDirection,
+                                        org.academy.internal.common.ability.program.ProgramReach.Area area) {
+        return candidateNozzles(player.level().getEntitiesOfClass(HighSpeedJetNozzle.class,
+                        new AABB(center, center).inflate(radius),
+                        nozzle -> nozzle.isOwnedBy(player) && area.contains(nozzle.position())),
+                center, radius, desiredDirection).size();
     }
 
     /** Public stage observation for integrations and validation; it cannot drive the skill. */
@@ -737,6 +752,7 @@ public final class HighSpeedJetStructureService {
         }
         var previousTicks = targetNozzle.activeTicks();
         targetNozzle.activate(request.durationTicks());
+        AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_BREEZE_FLICK, 9);
         SUB_LEVEL_SESSIONS.put(player.getUUID(), new SubLevelSession(launchId, id, reference,
                 level.getGameTime() + request.durationTicks(), level,
                 targetNozzle, List.copyOf(mounts), request.power(), request.desiredDirection(),
@@ -1337,6 +1353,7 @@ public final class HighSpeedJetStructureService {
             var previousTicks = new HashMap<HighSpeedJetNozzle, Integer>();
             for (var mount : nozzles) previousTicks.put(mount.nozzle, mount.nozzle.activeTicks());
             targetNozzle.activate(request.durationTicks);
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_BREEZE_FLICK, 9);
             var session = new Session(launchId, reference, level.dimension(), request,
                     previousTicks, nozzles, targetNozzle, launchDirection, positions.size(), null, false);
             session.sableBody = true;
@@ -1407,6 +1424,7 @@ public final class HighSpeedJetStructureService {
             previousTicks.put(mount.nozzle, mount.nozzle.activeTicks());
         }
         targetNozzle.activate(request.durationTicks);
+        AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_BREEZE_FLICK, 9);
         var session = new Session(launchId, reference, level.dimension(), request,
                 previousTicks, List.copyOf(nozzles), targetNozzle, launchDirection,
                 blockCount, region, false);
@@ -1850,15 +1868,28 @@ public final class HighSpeedJetStructureService {
             double radius,
             Vec3 desiredDirection
     ) {
+        return candidateNozzles(player, center, radius, desiredDirection, Double.POSITIVE_INFINITY);
+    }
+
+    private static List<HighSpeedJetNozzle> candidateNozzles(
+            ServerPlayer player, Vec3 center, double radius, Vec3 desiredDirection, double casterRange
+    ) {
         if (player == null || center == null || !finite(center)
                 || !Double.isFinite(radius) || radius < 1.0
                 || !(player.level() instanceof ServerLevel level)) {
             return List.of();
         }
+        var owned = Double.isFinite(casterRange) ? HighSpeedJet.Server.ownedNozzles(level, player, casterRange)
+                : HighSpeedJet.Server.ownedNozzles(level, player);
+        return candidateNozzles(owned, center, radius, desiredDirection);
+    }
+
+    private static List<HighSpeedJetNozzle> candidateNozzles(List<HighSpeedJetNozzle> owned, Vec3 center,
+                                                             double radius, Vec3 desiredDirection) {
         var normalizedDirection = normalizeNullable(desiredDirection);
         var radiusSquared = radius * radius;
         var result = new ArrayList<HighSpeedJetNozzle>();
-        for (var nozzle : HighSpeedJet.Server.ownedNozzles(level, player)) {
+        for (var nozzle : owned) {
             if (nozzle.isRemoved() || nozzle.isEntityMounted()
                     || nozzle.position().distanceToSqr(center) > radiusSquared) continue;
             if (normalizedDirection != null

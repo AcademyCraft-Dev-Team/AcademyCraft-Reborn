@@ -26,7 +26,7 @@ public final class MentalImmunity {
         if (enabled) {
             if (values == null) values = SOURCES.computeIfAbsent(subject, _ -> new LinkedHashMap<>());
             var first = values.put(source, feedback.copy()) == null;
-            if (first) MentalControlRuntime.releaseBySubject(subject.level().getServer(), subject.getUUID());
+            if (first) MentalControlRuntime.releaseBySubjectForProtection(subject.level().getServer(), subject.getUUID());
         } else if (values != null) {
             values.remove(source);
             if (values.isEmpty()) SOURCES.remove(subject);

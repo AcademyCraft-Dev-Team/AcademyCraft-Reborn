@@ -65,6 +65,15 @@ public interface AcceleratorProgramRuntime extends ProgramTargetResolver,
             AcceleratorProgramStrength strength
     );
 
+    default ProgramActionTransaction.ProgramAction pushVelocity(Object entity, ProgramDirection direction, double speed) {
+        throw new UnsupportedOperationException("Entity impulses are unavailable in this runtime");
+    }
+
+    default ProgramActionTransaction.ProgramAction pushStructure(
+            ProgramStructureReference structure, ProgramDirection direction, double speed) {
+        throw new UnsupportedOperationException("Structure impulses are unavailable in this runtime");
+    }
+
     ProgramActionTransaction.ProgramAction rewriteMotion(
             Object entity,
             ProgramVector motion,

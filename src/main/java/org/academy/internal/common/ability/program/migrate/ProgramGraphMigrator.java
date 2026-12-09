@@ -56,6 +56,10 @@ public final class ProgramGraphMigrator {
          * migrator then records {@link Diagnostic#REWRITE_FAILED} and keeps the node untouched
          */
         @Nullable Rewrite rewrite(ProgramGraph.Node node, ProgramNodeLookup lookup);
+
+        default @Nullable Rewrite rewrite(ProgramGraph.Node node, ProgramNodeLookup lookup, ProgramGraph graph) {
+            return rewrite(node, lookup);
+        }
     }
 
     @FunctionalInterface
@@ -222,7 +226,7 @@ public final class ProgramGraphMigrator {
         for (var index = 0; index < nodes.size(); index++) {
             var node = nodes.get(index);
             if (!rewrite.legacyId().equals(node.type())) continue;
-            var replacement = rewrite.rewrite(node, lookup);
+            var replacement = rewrite.rewrite(node, lookup, graph);
             if (replacement == null) {
                 var audit = audits.get(node.type());
                 if (audit != null) {

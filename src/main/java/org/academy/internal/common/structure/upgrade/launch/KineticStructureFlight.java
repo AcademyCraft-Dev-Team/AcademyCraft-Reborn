@@ -1,6 +1,5 @@
 package org.academy.internal.common.structure.upgrade.launch;
 
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -19,6 +18,7 @@ import org.academy.api.common.structure.*;
 import org.academy.api.common.structure.upgrade.*;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.skills.lv3.KineticThrow;
+import org.academy.internal.common.network.SpawnVfxGraphPacket;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess;
 import org.academy.internal.common.world.damagesource.PvpSetting;
@@ -267,7 +267,8 @@ public final class KineticStructureFlight {
         // envelope keeps falling children in the same bounded operation while slices complete.
         submit(flight, authority, new StructureDamage.Request(UUID.randomUUID(), center, 256, 0,
                 4096, SOURCE_CHANGES, StructureDamage.DropPolicy.EXISTING_SKILL_RULES, StructureDamage.Targets.fragments(flight.source)));
-        flight.host.sendParticles(ParticleTypes.EXPLOSION_EMITTER, center.x, center.y, center.z, 1, 0, 0, 0, 0);
+        SpawnVfxGraphPacket.broadcast(flight.host, AcademyCraft.academy("vfxgraph/kinetic_throw_impact"),
+                center, new Vec3(0, 1, 0), -1, radius / 5f, 2f, Map.of("bounds_radius", 6f));
         flight.host.playSound(null, center.x, center.y, center.z, SoundEvents.GENERIC_EXPLODE, SoundSource.BLOCKS, 4, 1);
         if (flight.effects.isEmpty()) flight.finished = true;
     }

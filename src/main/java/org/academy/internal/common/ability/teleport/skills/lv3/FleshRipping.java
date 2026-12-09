@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.teleport.skills.lv3;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import org.academy.api.common.damage.DamageComposition;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
@@ -227,6 +230,7 @@ public final class FleshRipping extends Skill {
                 );
                 player.level().playSound(null, target.blockPosition(), SoundEvents.FLESH_RIPPING.get(),
                         SoundSource.PLAYERS, 1.0f, 1.0f);
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_DART_FLICK, 9);
                 var wasAlive = target.isAlive();
                 DamageComposition.hurt(
                         target, player.level(), SkillDamageSource.of(player, skill),

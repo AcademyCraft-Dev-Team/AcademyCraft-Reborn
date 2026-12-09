@@ -9,6 +9,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.CropBlock;
 import org.academy.api.common.entitycontrol.WorkSelection;
+import org.academy.api.common.entitycontrol.MentalRosterRole;
 import org.academy.api.common.entitycontrol.WorkSettings;
 import org.academy.api.client.gui.widget.TextInputWidget;
 import org.academy.api.client.gui.widget.Widget;
@@ -28,6 +29,9 @@ import org.academy.api.client.gui.widget.AbstractWidget;
 import org.academy.api.client.gui.widget.FrameLayoutWidget;
 import org.academy.api.client.gui.widget.TextWidget;
 import org.academy.api.client.render.Render;
+import org.academy.internal.client.gui.chrome.SkillChromeDraw;
+import org.academy.internal.client.gui.chrome.SkillGuiTokens;
+import org.academy.internal.client.gui.chrome.SkillTypography;
 import org.academy.internal.common.ability.mentalout.control.MentaloutRequestGuard;
 import org.academy.internal.common.ability.mentalout.skills.lv5.WideAreaInterference;
 import org.lwjgl.glfw.GLFW;
@@ -36,15 +40,15 @@ import org.misaka.MisakaNetworkClient;
 import java.util.*;
 
 public final class WideAreaInterferenceScreen extends UiScreen {
-    private static final int PANEL = 0xB8000000;
-    private static final int PANEL_SOFT = 0x78000000;
-    private static final int ROW = 0x1FFFFFFF;
-    private static final int ROW_HOVER = 0x32FFFFFF;
-    private static final int ROW_SELECTED = 0x4AFFFFFF;
-    private static final int PRIMARY = 0xFFFFFFFF;
-    private static final int SECONDARY = 0xBFFFFFFF;
-    private static final int DISABLED = 0x45FFFFFF;
-    private static final int SELECTION = 0xFF1177D6;
+    private static final int PANEL = SkillGuiTokens.SURFACE_PANEL;
+    private static final int PANEL_SOFT = SkillGuiTokens.SURFACE_PANEL_SOFT;
+    private static final int ROW = SkillGuiTokens.SURFACE_ROW;
+    private static final int ROW_HOVER = SkillGuiTokens.CONTROL_HOVER;
+    private static final int ROW_SELECTED = SkillGuiTokens.CONTROL_SELECTED;
+    private static final int PRIMARY = SkillGuiTokens.TEXT_PRIMARY;
+    private static final int SECONDARY = SkillGuiTokens.TEXT_SECONDARY;
+    private static final int DISABLED = SkillGuiTokens.TEXT_DISABLED;
+    private static final int SELECTION = SkillGuiTokens.ACCENT_MENTALOUT;
     private static final int CONTROLLED = 0xFFFF7A18;
     private static final int MAX_VIEW_RANGE = 96;
     private static final float DESIGN_WIDTH = 960.0f;
@@ -63,6 +67,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
     private final boolean[] movementKeys = new boolean[4];
     private final boolean[] zoomKeys = new boolean[2];
     private int rosterScroll;
+    private int rosterFilter;
     private Rect panel;
     private Rect roster;
     private Rect display;
@@ -150,10 +155,10 @@ public final class WideAreaInterferenceScreen extends UiScreen {
     }
 
     private void updateLayout() {
-        uiScale = Math.clamp(Math.min(width / DESIGN_WIDTH, height / DESIGN_HEIGHT), 0.60f, 1.50f);
-        bodyFontSize = ProgramUiGraphics.BODY_FONT_SIZE * uiScale;
-        captionFontSize = ProgramUiGraphics.CAPTION_FONT_SIZE * uiScale;
-        headingFontSize = ProgramUiGraphics.HEADING_FONT_SIZE * uiScale;
+        uiScale = Math.clamp(Math.min(width / DESIGN_WIDTH, height / DESIGN_HEIGHT), 0.65f, 1.35f);
+        bodyFontSize = SkillTypography.clampedFontSize(SkillGuiTokens.FONT_BODY, uiScale, 7.0f);
+        captionFontSize = SkillTypography.clampedFontSize(SkillGuiTokens.FONT_CAPTION, uiScale, SkillGuiTokens.FONT_MIN_READABLE);
+        headingFontSize = SkillTypography.clampedFontSize(SkillGuiTokens.FONT_HEADING, uiScale, 7.75f);
         gap = scaled(4.0f);
         inset = scaled(8.0f);
         headerHeight = scaled(22.0f);
@@ -406,12 +411,13 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         graphics.fill(roster.x, roster.y, roster.right(), roster.bottom(), PANEL);
         graphics.fill(controls.x, controls.y, controls.right(), controls.bottom(), PANEL);
         graphics.fill(panel.x, panel.y, panel.right(), panel.y + headerHeight, PANEL_SOFT);
-        border(graphics, panel, PRIMARY);
-        border(graphics, roster, 0x88FFFFFF);
-        border(graphics, display, PRIMARY);
-        border(graphics, controls, 0x88FFFFFF);
-        graphics.fill(panel.x + scaled(4.0f), panel.y + headerHeight - 1,
-                panel.right() - scaled(4.0f), panel.y + headerHeight, PRIMARY);
+        SkillChromeDraw.drawTerminalFrame(graphics, panel.x, panel.y, panel.width, panel.height, 0x00000000);
+        SkillChromeDraw.strokeRectExact(graphics, display.x, display.y, display.width, display.height, SkillGuiTokens.BORDER_OUTER);
+        graphics.fill(roster.right(), roster.y, roster.right() + 1, roster.bottom(), SkillGuiTokens.DIVIDER_INNER);
+        graphics.fill(controls.x, controls.y, controls.right(), controls.y + 1, SkillGuiTokens.DIVIDER_INNER);
+        SkillChromeDraw.drawTitleAccentTick(graphics, panel.x + inset, panel.y + Math.max(3, (headerHeight - 10) / 2), 10, SELECTION);
+        graphics.fill(panel.x + inset, panel.y + headerHeight - 1,
+                panel.right() - inset, panel.y + headerHeight, SkillGuiTokens.DIVIDER_STRONG);
         centeredText(graphics, title.getString(), panel.x + panel.width / 2.0f,
                 panel.y + centeredTextY(headerHeight, headingFontSize), PRIMARY,
                 headingFontSize, panel.width - inset * 2);
@@ -434,11 +440,12 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         button(graphics, selectAllButton,
                 Component.translatable("screen.academy.wide_area_interference.select_all"),
                 mouseX, mouseY, true, false);
-        var entries = MentaloutRosterClientState.snapshot().entries();
-        var listTop = roster.y + headerHeight;
+        var entries = visibleRoster();
+        renderRoleControls(graphics, mouseX, mouseY);
+        var listTop = rosterListTop();
         var listBottom = roster.bottom() - rosterFooterHeight;
-        var visible = Math.max(1, (listBottom - listTop) / rowHeight);
-        rosterScroll = Mth.clamp(rosterScroll, 0, Math.max(0, entries.size() - visible));
+        var visible = rosterVisibleRows();
+        rosterScroll = Mth.clamp(rosterScroll, 0, maxRosterScroll(entries.size()));
         graphics.enableScissor(roster.x + 2, listTop, roster.right() - 2, listBottom);
         if (entries.isEmpty()) {
             wrappedText(graphics,
@@ -494,6 +501,67 @@ public final class WideAreaInterferenceScreen extends UiScreen {
                 SECONDARY,
                 captionFontSize,
                 roster.width - scaled(10.0f));
+    }
+
+    private void renderRoleControls(ProgramUiGraphics graphics, int mouseX, int mouseY) {
+        var roles = MentalRosterRole.values();
+        for (int index = 0; index <= roles.length; index++) {
+            var label = index == 0 ? "all" : roles[index - 1].id();
+            button(graphics, roleBounds(index, roles.length + 1, 0), roleLabel(label),
+                    mouseX, mouseY, true, rosterFilter == index);
+        }
+        for (var role : roles) {
+            button(graphics, roleBounds(role.ordinal(), roles.length, 1),
+                    Component.translatable("screen.academy.wide_area_interference.role.assign", roleLabel(role.id())),
+                    mouseX, mouseY, !selectedTargets.isEmpty(), false);
+        }
+    }
+
+    private Component roleLabel(String id) {
+        return Component.translatable("screen.academy.wide_area_interference.role." + id);
+    }
+
+    private Rect roleBounds(int index, int count, int row) {
+        var space = roster.width - 4;
+        var start = space * index / count;
+        return new Rect(roster.x + 2 + start, roster.y + headerHeight + row * scaled(15),
+                space * (index + 1) / count - start - 1, scaled(14));
+    }
+
+    private int rosterListTop() {
+        return roster.y + headerHeight + 2 * scaled(15) + 2;
+    }
+
+    private List<MentaloutRosterClientState.Entry> visibleRoster() {
+        var entries = MentaloutRosterClientState.snapshot().entries();
+        if (rosterFilter == 0) return entries;
+        var role = MentalRosterRole.values()[rosterFilter - 1];
+        return entries.stream().filter(entry -> MentalRosterRole.fromRosterFlags(entry.flags()) == role).toList();
+    }
+
+    private boolean clickRoleControls(double x, double y) {
+        var roles = MentalRosterRole.values();
+        for (int index = 0; index <= roles.length; index++) {
+            if (!roleBounds(index, roles.length + 1, 0).contains(x, y)) continue;
+            rosterFilter = index;
+            rosterScroll = 0;
+            selectedTargets.clear();
+            return true;
+        }
+        for (var role : roles) {
+            if (!roleBounds(role.ordinal(), roles.length, 1).contains(x, y)) continue;
+            if (!selectedTargets.isEmpty()) {
+                var action = switch (role) {
+                    case GENERAL -> WideAreaInterference.Action.ROLE_GENERAL;
+                    case WORK -> WideAreaInterference.Action.ROLE_WORK;
+                    case COMBAT -> WideAreaInterference.Action.ROLE_COMBAT;
+                    case GUARD -> WideAreaInterference.Action.ROLE_GUARD;
+                };
+                issue(action, BlockPos.ZERO, BlockPos.ZERO, null, List.copyOf(selectedTargets));
+            }
+            return true;
+        }
+        return false;
     }
 
     private String statusText(MentaloutRosterClientState.Entry entry) {
@@ -646,6 +714,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         var row = scaled(23);
         if (workPage == 0) {
             for (var mode : WorkSettings.Mode.values()) {
+                if (mode.supplyOrder()) continue;
                 final var value = mode;
                 buttons.add(workButton(y, (workMode == mode ? "> " : "") + workText("mode." + mode.name().toLowerCase(Locale.ROOT)), () -> workMode = value));
                 y += row;
@@ -896,14 +965,16 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         }
         blurWorkInputs();
         if (event.button() == 0) {
+            if (clickRoleControls(x, y)) return true;
             if (selectAllButton.contains(x, y)) {
-                MentaloutRosterClientState.snapshot().entries()
+                visibleRoster()
                         .forEach(entry -> selectedTargets.add(entry.targetUuid()));
                 return true;
             }
-            var visualRow = rosterVisualRowAt(x, y);
+            var entries = visibleRoster();
+            var visualRow = rosterVisualRowAt(entries, x, y);
             if (visualRow >= 0) {
-                var entry = MentaloutRosterClientState.snapshot().entries().get(rosterScroll + visualRow);
+                var entry = entries.get(rosterScroll + visualRow);
                 var bounds = rowBounds(visualRow);
                 if (eyeButton(bounds).contains(x, y)) toggleViewed(entry);
                 else if (removeButton(bounds).contains(x, y)) release(entry.targetUuid());
@@ -1039,7 +1110,10 @@ public final class WideAreaInterferenceScreen extends UiScreen {
             return true;
         }
         if (roster.contains(mouseX, mouseY)) {
-            rosterScroll -= (int) Math.signum(scrollY);
+            rosterScroll = Mth.clamp(
+                    rosterScroll - (int) Math.signum(scrollY),
+                    0,
+                    maxRosterScroll(visibleRoster().size()));
             return true;
         }
         if (display.contains(mouseX, mouseY) && WideAreaInterferenceClientState.isRtsView()) {
@@ -1399,21 +1473,33 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         return new Rect(x, y, Math.max(1, right - x), Math.max(1, bottom - y));
     }
 
-    private int rosterVisualRowAt(double mouseX, double mouseY) {
-        var listTop = roster.y + headerHeight;
+    private int rosterVisibleRows() {
+        var listTop = rosterListTop();
         var listBottom = roster.bottom() - rosterFooterHeight;
-        if (mouseX < roster.x || mouseX >= roster.right()
-                || mouseY < listTop || mouseY >= listBottom) return -1;
-        var visual = (int) ((mouseY - listTop) / rowHeight);
-        var index = rosterScroll + visual;
-        return index >= 0 && index < MentaloutRosterClientState.snapshot().entries().size() ? visual : -1;
+        return Math.max(0, (listBottom - listTop) / Math.max(1, rowHeight));
+    }
+
+    private int maxRosterScroll(int entryCount) {
+        return Math.max(0, entryCount - Math.max(1, rosterVisibleRows()));
+    }
+
+    private int rosterVisualRowAt(List<MentaloutRosterClientState.Entry> entries, double mouseX, double mouseY) {
+        var listTop = rosterListTop();
+        var listBottom = roster.bottom() - rosterFooterHeight;
+        if (mouseY < listTop || mouseY >= listBottom) return -1;
+        var visible = rosterVisibleRows();
+        rosterScroll = Mth.clamp(rosterScroll, 0, maxRosterScroll(entries.size()));
+        for (var visual = 0; visual < visible && rosterScroll + visual < entries.size(); visual++) {
+            if (rowBounds(visual).contains(mouseX, mouseY)) return visual;
+        }
+        return -1;
     }
 
     private Rect rowBounds(int visualRow) {
         var rowInset = scaled(2.0f);
         return new Rect(
                 roster.x + rowInset,
-                roster.y + headerHeight + visualRow * rowHeight,
+                rosterListTop() + visualRow * rowHeight,
                 roster.width - rowInset * 2,
                 rowHeight - 1
         );
@@ -1472,10 +1558,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
     }
 
     private static void border(ProgramUiGraphics graphics, Rect rect, int color) {
-        graphics.fill(rect.x, rect.y, rect.right(), rect.y + 1, color);
-        graphics.fill(rect.x, rect.bottom() - 1, rect.right(), rect.bottom(), color);
-        graphics.fill(rect.x, rect.y, rect.x + 1, rect.bottom(), color);
-        graphics.fill(rect.right() - 1, rect.y, rect.right(), rect.bottom(), color);
+        SkillChromeDraw.strokeRectExact(graphics, rect.x, rect.y, rect.width, rect.height, color);
     }
 
     private void button(
@@ -1488,17 +1571,16 @@ public final class WideAreaInterferenceScreen extends UiScreen {
             boolean selected
     ) {
         var hover = enabled && bounds.contains(mouseX, mouseY);
-        graphics.fill(bounds.x, bounds.y, bounds.right(), bounds.bottom(),
-                selected ? ROW_SELECTED : hover ? ROW_HOVER : enabled ? ROW : 0x10000000);
-        if (selected) graphics.fill(bounds.x, bounds.bottom() - 2, bounds.right(), bounds.bottom(), SELECTION);
+        SkillChromeDraw.drawPlaneControl(graphics, bounds.x, bounds.y, bounds.width, bounds.height,
+                enabled, selected, hover, false, SELECTION);
         var labelText = label.getString();
-        var fontSize = fitFontSize(labelText, bodyFontSize, captionFontSize * 0.86f,
+        var fontSize = fitFontSize(labelText, bodyFontSize, SkillGuiTokens.FONT_MIN_READABLE,
                 Math.max(1, bounds.width - scaled(6.0f)));
         centeredText(graphics,
                 labelText,
                 bounds.x + bounds.width / 2.0f,
                 bounds.y + centeredTextY(bounds.height, fontSize),
-                enabled ? PRIMARY : DISABLED,
+                enabled ? (selected || hover ? PRIMARY : SECONDARY) : DISABLED,
                 fontSize,
                 Math.max(1, bounds.width - scaled(6.0f)));
     }
@@ -1513,15 +1595,14 @@ public final class WideAreaInterferenceScreen extends UiScreen {
             boolean selected
     ) {
         var hover = enabled && bounds.contains(mouseX, mouseY);
-        graphics.fill(bounds.x, bounds.y, bounds.right(), bounds.bottom(),
-                selected ? ROW_SELECTED : hover ? ROW_HOVER : 0x10000000);
-        if (selected) graphics.fill(bounds.x, bounds.bottom() - 2, bounds.right(), bounds.bottom(), SELECTION);
-        var fontSize = Math.min(bodyFontSize, bounds.height * 0.60f);
+        SkillChromeDraw.drawPlaneControl(graphics, bounds.x, bounds.y, bounds.width, bounds.height,
+                enabled, selected, hover, false, SELECTION);
+        var fontSize = Math.max(SkillGuiTokens.FONT_MIN_READABLE, Math.min(bodyFontSize, bounds.height * 0.62f));
         centeredText(graphics,
                 glyph,
                 bounds.x + bounds.width / 2.0f,
                 bounds.y + centeredTextY(bounds.height, fontSize),
-                enabled ? PRIMARY : DISABLED,
+                enabled ? (selected || hover ? PRIMARY : SECONDARY) : DISABLED,
                 fontSize,
                 bounds.width - 2);
     }

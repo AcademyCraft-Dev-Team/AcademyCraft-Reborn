@@ -197,7 +197,9 @@ public final class AcceleratorProgramExecutionBridge {
                  AcceleratorProgramNodeCatalog.ShockwaveConfiguration configuration,
                  ProgramInputView inputs) -> {
                     var runtime = runtime(context);
-                    stage(context, runtime.kineticShockwave(
+                    stage(context, configuration.directed() ? runtime.kineticImpact(
+                            entity(inputs, "entity"), direction(inputs), AcceleratorProgramStrength.STANDARD
+                    ) : runtime.kineticShockwave(
                             worldPosition(inputs, "position"),
                             direction(inputs),
                             configuration.power(),

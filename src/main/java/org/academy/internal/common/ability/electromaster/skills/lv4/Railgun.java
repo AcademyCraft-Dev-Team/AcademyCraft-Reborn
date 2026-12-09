@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.electromaster.skills.lv4;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -315,6 +318,7 @@ public final class Railgun extends Skill {
             var context = new Context(player, renderHand);
             CONTEXT_MAP.put(player, context);
             AbilitySystemServer.registerContext(context);
+            AbilityCastPresentation.beginChargePose(player, SkillCastPoseId.ELECTRO_COIN_CHARGE, Railgun.class, 0f);
         }
 
         @SubscribePacket
@@ -375,6 +379,7 @@ public final class Railgun extends Skill {
             private int coinReturnHintTicks;
             @Nullable
             private AmmoKind readyHintAmmo;
+            private boolean chargePoseSaturated;
             private boolean ended;
 
             public Context(ServerPlayer player, InteractionHand hand) {
@@ -409,17 +414,21 @@ public final class Railgun extends Skill {
             protected void onUnregistered() {
                 ended = true;
                 CONTEXT_MAP.remove(player, this);
+                AbilityCastPresentation.endChargePose(player, SkillCastPoseId.ELECTRO_COIN_CHARGE, Railgun.class);
                 player.removeData(AttachmentTypes.RAILGUN_DATA);
                 if (chargingSyncManager != null) {
                     chargingSyncManager.set(player.getUUID(), false);
                 }
             }
 
+            private static final int MAX_CHARGE_HOLD_TICKS = 400;
+
             @SubscribeEvent
             public void onTick(ServerTickEvent.Post event) {
                 ticks++;
 
                 if (ended
+                        || ticks > MAX_CHARGE_HOLD_TICKS
                         || player.hasDisconnected()
                         || !player.isAlive()
                         || !player.level().dimension().equals(dimension)
@@ -430,6 +439,12 @@ public final class Railgun extends Skill {
                 var skill = Skills.RAILGUN.get();
                 skill.reportActivity(player, false);
                 updateChargeReadyHint();
+                float ratio = chargeRatio();
+                if (!chargePoseSaturated || ratio < 1.0f) {
+                    AbilityCastPresentation.updateChargePose(player, SkillCastPoseId.ELECTRO_COIN_CHARGE,
+                            Railgun.class, ratio);
+                    chargePoseSaturated = ratio >= 1.0f;
+                }
 
                 player.setData(
                         AttachmentTypes.RAILGUN_DATA,
@@ -450,6 +465,13 @@ public final class Railgun extends Skill {
                 flashCoinReturnHint();
             }
 
+            private float chargeRatio() {
+                var hand = findHeldAmmoHand(player, false);
+                var kind = hand == null ? null : ammoKind(player.getItemInHand(hand));
+                var requiredTicks = kind == null ? 0 : minimumChargeTicks(kind);
+                return Math.min(1f, ticks / (float) (requiredTicks > 0 ? requiredTicks : CHARGE_TIME));
+            }
+
             private void flashCoinReturnHint() {
                 coinReturnHintTicks = COIN_RETURN_HINT_TICKS;
             }
@@ -464,12 +486,18 @@ public final class Railgun extends Skill {
 
                 var fired = new boolean[1];
                 var skill = Skills.RAILGUN.get();
-                skill.executeActive(player, (_, _) -> {
-                    ammo.consume(player);
-                    fire(skill, ammo);
-                    fired[0] = true;
-                });
-                end();
+                try {
+                    skill.executeActive(player, (_, _) -> {
+                        boolean mirrorHand = ammo.renderHand() == InteractionHand.OFF_HAND;
+                        ammo.consume(player);
+                        fire(skill, ammo);
+                        AbilityCastPresentation.releaseChargePose(player, SkillCastPoseId.ELECTRO_COIN_CHARGE,
+                                Railgun.class, SkillCastPoseId.ELECTRO_RAILGUN_FIRE, 12, 0.0f, mirrorHand);
+                        fired[0] = true;
+                    });
+                } finally {
+                    end();
+                }
                 if (fired[0]) startReleaseVisual(player, rightHand, mainHandRight);
             }
 

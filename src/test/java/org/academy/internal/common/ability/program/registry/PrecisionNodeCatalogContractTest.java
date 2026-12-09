@@ -59,6 +59,10 @@ class PrecisionNodeCatalogContractTest {
             org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds.DARKMATTER_INTERFERENCE,
             org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds.DISASSEMBLE,
             PrecisionProgramNodeIds.FILTER_MENTAL_IMMUNITY,
+            org.academy.AcademyCraft.academy("program/factor/target/sight_position"),
+            org.academy.AcademyCraft.academy("program/aeromanip/action/structure/extract_legacy"),
+            org.academy.AcademyCraft.academy("program/factor/aeromanip/action/structure/control"),
+            org.academy.AcademyCraft.academy("program/factor/aeromanip/action/structure/launch"),
             org.academy.internal.common.ability.teleport.program.TeleportProgramNodeIds.FILTER_SPATIAL_IMMUNITY,
             CommonProgramNodeIds.SAMPLE_VALUE,
             org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.ENTITY_TRANSFER,
@@ -153,7 +157,12 @@ class PrecisionNodeCatalogContractTest {
                 assertEquals(expected.get("schema_version").getAsInt(), type.schemaVersion(), context);
                 assertEquals(expected.get("role").getAsString(), type.role().name(), context);
                 assertEquals(expected.get("purity").getAsString(), type.purity().name(), context);
-                assertEquals(strings(expected.getAsJsonArray("required_capabilities")),
+                var capabilities = strings(expected.getAsJsonArray("required_capabilities"));
+                if (entry.id().equals(PrecisionProgramNodeIds.id(
+                        org.academy.internal.common.ability.mentalout.precision.PrecisionGraph.NodeKind.TARGET_MISIDENTIFICATION))) {
+                    capabilities.add("academy:target_misidentification");
+                }
+                assertEquals(capabilities,
                         type.scope().requiredCapabilities().stream().map(Object::toString).collect(Collectors.toSet()),
                         context + " required capabilities");
                 assertEquals(strings(expected.getAsJsonArray("allowed_categories")),
@@ -186,13 +195,28 @@ class PrecisionNodeCatalogContractTest {
                 var context = category + " / " + entry.id();
                 assertEquals(fields.keySet(), defaults.keySet(), context + " configuration fields");
                 for (var field : defaults.entrySet()) {
+                    if (entry.id().equals(org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.KINETIC_SHOCKWAVE)
+                            && field.getKey().equals("directed")) {
+                        var directed = defaults.deepCopy();
+                        directed.addProperty("directed", true);
+                        var directedSchema = catalog.schema(entry.id(), directed);
+                        assertNotNull(directedSchema);
+                        assertTrue(directedSchema.input("entity").orElseThrow().required());
+                        assertTrue(directedSchema.input("position").isEmpty());
+                        continue;
+                    }
                     var choices = rows(fields.getAsJsonObject(field.getKey()).getAsJsonArray("finite_options"));
                     var options = ProgramConfigurationOptions.options(entry, field.getKey(), field.getValue());
                     if (entry.id().toString().equals("academy:program/electromaster/action/magnetic_move")
                             && field.getKey().equals("mode")) {
                         options = options.stream().filter(option -> !option.value().getAsString().equals("transfer")).toList();
                     }
-                    assertEquals(choices.stream().map(choice -> choice.get("value")).toList(),
+                    var offeredChoices = choices.stream().map(choice -> choice.get("value"));
+                    if (entry.id().toString().equals("academy:program/electromaster/action/magnetic_move")
+                            && field.getKey().equals("target_type")) {
+                        offeredChoices = offeredChoices.filter(choice -> !choice.getAsString().equals("block"));
+                    }
+                    assertEquals(offeredChoices.toList(),
                             options.stream().map(ProgramConfigurationOptions.Option::value).toList(),
                             context + " finite options for " + field.getKey());
                     for (var choice : choices) {
@@ -262,7 +286,18 @@ class PrecisionNodeCatalogContractTest {
     private static void assertSchema(
             JsonObject expected, String inputs, String outputs, ProgramNodeSchema actual, String context
     ) {
-        assertEquals(ports(expected.getAsJsonArray(inputs)),
+        var inputPorts = new ArrayList<>(ports(expected.getAsJsonArray(inputs)));
+        if (context.contains("academy:program/mentalout/action/guard_mode")) {
+            var flow = inputPorts.stream().filter(port -> port.name().equals("flow")).findFirst().orElseThrow();
+            var index = inputPorts.indexOf(flow) + 1;
+            for (var name : List.of("guard_detection", "guard_pursuit", "guard_spacing")) {
+                inputPorts.add(index++, new PortContract(name, "academy:program_type/float", false, 1));
+            }
+        }
+        if (context.contains("academy:program/aeromanip/action/airflow_push")) {
+            inputPorts.add(3, new PortContract("velocity", "academy:program_type/float", false, 1));
+        }
+        assertEquals(inputPorts,
                 actual.inputs().stream().map(PortContract::of).toList(), context + " input schema");
         assertEquals(ports(expected.getAsJsonArray(outputs)),
                 actual.outputs().stream().map(PortContract::of).toList(), context + " output schema");
@@ -308,6 +343,15 @@ class PrecisionNodeCatalogContractTest {
             for (var variant : rows(expected.getAsJsonArray("category_variants"))) {
                 if (variant.get("variant_category").getAsString().equals(category)) return variant;
             }
+        }
+        if (id.equals("academy:program/accelerator/action/kinetic_shockwave")) {
+            var current = expected.deepCopy();
+            current.getAsJsonObject("default_configuration").addProperty("directed", false);
+            var fields = current.getAsJsonObject("configuration_fields");
+            var toggle = new JsonObject();
+            toggle.add("finite_options", new JsonArray());
+            fields.add("directed", toggle);
+            return current;
         }
         return expected;
     }

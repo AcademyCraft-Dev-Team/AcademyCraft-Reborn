@@ -79,7 +79,8 @@ public final class TemporalRuntime implements TemporalService {
                     TemporalChannel.SCHEDULED_FLUID,
                     TemporalChannel.RANDOM_TICK,
                     TemporalChannel.BLOCK_EVENT,
-                    TemporalChannel.ACADEMY_SCHEDULER
+                    TemporalChannel.ACADEMY_SCHEDULER,
+                    TemporalChannel.CLIENT_CLOCK
             )
     );
     private static final Map<LevelTicks<?>, ScheduledQueueBinding<?>>
@@ -88,6 +89,7 @@ public final class TemporalRuntime implements TemporalService {
             );
 
     private final MinecraftServer server;
+    private long serverClockTime = Long.MIN_VALUE;
     private final TemporalSavedData savedData;
     private final TemporalImmunityState transientImmunities =
             new TemporalImmunityState();
@@ -455,7 +457,18 @@ public final class TemporalRuntime implements TemporalService {
     public boolean isRateImmune(Entity entity, TemporalPauseSource source) {
         return !stopped && entity != null && entity.level().getServer() == server
                 && (TemporalPlayerImmunity.isAutomatic(entity)
-                    || transientRateImmunities.isImmune(entity.getUUID(), source));
+                    || hasTerminalImmunity(entity, source)
+                    || hasImmunity(transientRateImmunities, entity.getUUID(), source));
+    }
+
+    private static boolean hasImmunity(TemporalImmunityState state, UUID entityId, TemporalPauseSource source) {
+        return state.isImmune(entityId, source)
+                || source != source.immunityFamily() && state.isImmune(entityId, source.immunityFamily());
+    }
+
+    private static boolean hasTerminalImmunity(Entity entity, TemporalPauseSource source) {
+        return source == TemporalPauseSource.CONTROL_TERMINAL_DIMENSION
+                && org.academy.internal.common.time.ControlTerminalImmunity.carriesTerminal(entity);
     }
 
     @Override
@@ -463,8 +476,10 @@ public final class TemporalRuntime implements TemporalService {
         if (stopped || entity.level().getServer() != server) return false;
         var entityId = entity.getUUID();
         return TemporalPlayerImmunity.isAutomatic(entity)
-                || transientImmunities.isImmune(entityId, source)
-                || savedData.isImmune(entityId, source);
+                || hasTerminalImmunity(entity, source)
+                || hasImmunity(transientImmunities, entityId, source)
+                || savedData.isImmune(entityId, source)
+                || source != source.immunityFamily() && savedData.isImmune(entityId, source.immunityFamily());
     }
 
     @Override
@@ -660,14 +675,22 @@ public final class TemporalRuntime implements TemporalService {
             vanillaClockTick.run();
             return;
         }
+        if (serverClockTime == Long.MIN_VALUE && server.overworld() != null) {
+            serverClockTime = server.overworld().getGameTime();
+        }
         var logicalTicks = logicalTicks(
                 serverClockAccumulators,
                 "server",
                 resolveSaveScale(TemporalChannel.SERVER_CLOCK)
         );
         for (var index = 0; index < logicalTicks; index++) {
+            if (serverClockTime != Long.MIN_VALUE) serverClockTime++;
             vanillaClockTick.run();
         }
+    }
+
+    public long serverClockTime(long fallback) {
+        return serverClockTime == Long.MIN_VALUE ? fallback : serverClockTime;
     }
 
     public void dispatchAcademySchedulerTicks(
@@ -1081,12 +1104,15 @@ public final class TemporalRuntime implements TemporalService {
     public void finishServerHeartbeat() {
         requireHookCaller("finishServerHeartbeat", MinecraftServer.class);
         requireServerThread();
+        if (!stopped) {
+            entityTracking.flushClocks(server.getPlayerList().getPlayers(), heartbeat % 20L == 0L);
+        }
         if (stopped) {
             serverTickSnapshots.clear();
             return;
         }
         runFallbacks(null, serverTickSnapshots, ForcedTickReason.SERVER_HEARTBEAT, true);
-        entityTracking.flushSlowLooks();
+        entityTracking.flushSamples();
     }
 
     public void beginLevelTick(ServerLevel level) {

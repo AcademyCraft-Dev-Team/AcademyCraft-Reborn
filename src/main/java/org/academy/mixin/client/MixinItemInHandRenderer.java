@@ -1,5 +1,7 @@
 package org.academy.mixin.client;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -14,6 +16,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.academy.internal.client.ability.mentalout.ControlledItemInHandRendererBridge;
 import org.academy.internal.client.ability.mentalout.PlayerControlClientState;
+import org.academy.internal.client.animation.SkillCastAnimationClient;
 import org.academy.internal.client.misaka.MisakaCarryClient;
 import org.academy.internal.client.renderer.special.AbilityControlTabletSpecialRenderer;
 import org.academy.internal.client.renderer.special.ImagPhaseDowsingRodSpecialRenderer;
@@ -127,30 +130,73 @@ public abstract class MixinItemInHandRenderer implements ControlledItemInHandRen
                 ? player.getMainArm()
                 : player.getMainArm().getOpposite();
         poseStack.pushPose();
-        MisakaCarryClient.applyFirstPersonCarryArm(poseStack, arm, inverseArmHeight);
-        var isRight = arm != HumanoidArm.LEFT;
-        var skin = player.getSkin().body().texturePath();
-        var renderer = Minecraft.getInstance().getEntityRenderDispatcher().getPlayerRenderer(player);
-        if (isRight) {
-            renderer.renderRightHand(
-                    poseStack,
-                    collector,
-                    packedLight,
-                    skin,
-                    player.isModelPartShown(PlayerModelPart.RIGHT_SLEEVE),
-                    player
-            );
-        } else {
-            renderer.renderLeftHand(
-                    poseStack,
-                    collector,
-                    packedLight,
-                    skin,
-                    player.isModelPartShown(PlayerModelPart.LEFT_SLEEVE),
-                    player
-            );
+        try {
+            MisakaCarryClient.applyFirstPersonCarryArm(poseStack, arm, inverseArmHeight);
+            var isRight = arm != HumanoidArm.LEFT;
+            var skin = player.getSkin().body().texturePath();
+            var renderer = Minecraft.getInstance().getEntityRenderDispatcher().getPlayerRenderer(player);
+            if (isRight) {
+                renderer.renderRightHand(
+                        poseStack,
+                        collector,
+                        packedLight,
+                        skin,
+                        player.isModelPartShown(PlayerModelPart.RIGHT_SLEEVE),
+                        player
+                );
+            } else {
+                renderer.renderLeftHand(
+                        poseStack,
+                        collector,
+                        packedLight,
+                        skin,
+                        player.isModelPartShown(PlayerModelPart.LEFT_SLEEVE),
+                        player
+                );
+            }
+        } finally {
+            poseStack.popPose();
         }
-        poseStack.popPose();
         ci.cancel();
+    }
+
+    @WrapMethod(method = "submitArmWithItem")
+    private void academy$wrapSkillCastFirstPersonPose(
+            AbstractClientPlayer player,
+            float frameInterp,
+            float xRot,
+            InteractionHand hand,
+            float attack,
+            ItemStack itemStack,
+            float inverseArmHeight,
+            PoseStack poseStack,
+            SubmitNodeCollector collector,
+            int packedLight,
+            Operation<Void> original
+    ) {
+        if (attack > 0.0F || player.isInvisible() || player.isScoping()
+                || MisakaCarryClient.shouldApplyCarryArmPose(player)) {
+            original.call(player, frameInterp, xRot, hand, attack, itemStack, inverseArmHeight,
+                    poseStack, collector, packedLight);
+            return;
+        }
+        // Biomechanical curved-elbow empty arm rendering (handles BOTH main empty hand and dual-arm empty offhand).
+        if (SkillCastAnimationClient.trySubmitFirstPersonEmptyArm(
+                player, hand, itemStack, this.mainHandItem, this.offHandItem,
+                inverseArmHeight, poseStack, collector, packedLight
+        )) {
+            return;
+        }
+        // Wrap held-item shoulder-pivoted transform in a balanced push/pop so it NEVER leaks into the off-hand or caller.
+        poseStack.pushPose();
+        try {
+            SkillCastAnimationClient.applyFirstPersonTransform(
+                    player, hand, itemStack, this.mainHandItem, this.offHandItem, frameInterp, poseStack
+            );
+            original.call(player, frameInterp, xRot, hand, attack, itemStack, inverseArmHeight,
+                    poseStack, collector, packedLight);
+        } finally {
+            poseStack.popPose();
+        }
     }
 }

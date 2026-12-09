@@ -238,7 +238,7 @@ public final class MentalResistanceManager {
         MentalIntrusionManager.releaseTarget(subject.getUUID());
         PrecisionOperationRuntime.releaseEntity(subject.level().getServer(), subject.getUUID());
         MentalPerceptionRuntime.releaseEntity(subject.getUUID());
-        MentalControlRuntime.releaseBySubject(subject.level().getServer(), subject.getUUID());
+        MentalControlRuntime.releaseBySubjectForProtection(subject.level().getServer(), subject.getUUID());
 
         sendInactive(subject);
         subject.sendOverlayMessage(Component.translatable(
@@ -278,7 +278,7 @@ public final class MentalResistanceManager {
         PrecisionOperationRuntime.releaseEntity(server, id);
         MentalPerceptionRuntime.releaseObserver(id);
         MindDestruction.releaseTarget(id);
-        MentalControlRuntime.releaseBySubject(server, id);
+        MentalControlRuntime.releaseBySubjectForProtection(server, id);
     }
 
     private static void sendInactive(ServerPlayer subject) {

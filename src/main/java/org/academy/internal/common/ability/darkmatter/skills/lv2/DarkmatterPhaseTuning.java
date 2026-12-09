@@ -8,12 +8,15 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
@@ -26,6 +29,8 @@ import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.AbilitySoundFeedback;
+import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.api.server.ability.DarkmatterGraphEffects;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -278,6 +283,11 @@ public final class DarkmatterPhaseTuning extends Skill {
             return TUNING.containsKey(player.getUUID());
         }
 
+        private static void playTuningSound(ServerPlayer player) {
+            AbilitySoundFeedback.playThrottled(player, "academy:darkmatter_phase_tuning", 20,
+                    SoundEvents.DARKMATTER_PHASE_TUNE.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
+        }
+
         public static void tick(ServerPlayer player) {
             var state = TUNING.get(player.getUUID());
             var skill = Skills.DARKMATTER_PHASE_TUNING.get();
@@ -304,7 +314,11 @@ public final class DarkmatterPhaseTuning extends Skill {
                 var goal = Math.round(phase.totalPoints() * state.targetPercent / 100.0f);
                 var remaining = goal - phase.alphaPoints();
                 if (Math.abs(remaining) <= delta) {
-                    if (resource.setAlphaPoints(player, goal)) skill.reportActivity(player, true);
+                    if (resource.setAlphaPoints(player, goal)) {
+                        skill.reportActivity(player, true);
+                        playTuningSound(player);
+                        AbilityCastPresentation.triggerPose(player, SkillCastPoseId.DARKMATTER_MATTER_WEAVE, 10);
+                    }
                     clear(player);
                     return;
                 }
@@ -314,7 +328,9 @@ public final class DarkmatterPhaseTuning extends Skill {
             }
             var changed = resource.tuneAlphaPoints(player, delta);
             if (changed) {
+                AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.DARKMATTER_MATTER_WEAVE, DarkmatterPhaseTuning.class, true);
                 skill.reportActivity(player, true);
+                playTuningSound(player);
                 if (!state.visualActive || now - state.lastVisualTick >= 4) {
                     DarkmatterGraphEffects.phaseTuning(player);
                     state.visualActive = true;
@@ -323,6 +339,7 @@ public final class DarkmatterPhaseTuning extends Skill {
             } else if (state.visualActive) {
                 DarkmatterGraphEffects.stopPhaseTuning(player);
                 state.visualActive = false;
+                AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.DARKMATTER_MATTER_WEAVE, DarkmatterPhaseTuning.class, false);
             }
         }
 
@@ -341,7 +358,10 @@ public final class DarkmatterPhaseTuning extends Skill {
         }
 
         static void clear(ServerPlayer player) {
-            if (TUNING.remove(player.getUUID()) != null) DarkmatterGraphEffects.stopPhaseTuning(player);
+            if (TUNING.remove(player.getUUID()) != null) {
+                DarkmatterGraphEffects.stopPhaseTuning(player);
+                AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.DARKMATTER_MATTER_WEAVE, DarkmatterPhaseTuning.class, false);
+            }
         }
 
         private static final class TuningState {

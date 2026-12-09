@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.teleport.skills.lv5;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -302,6 +305,7 @@ public final class DefensiveTeleport extends Skill {
 
             skill.executeActive(player, (ctx, _) -> {
                 var index = 0;
+                var moved = false;
                 for (var entity : selected) {
                     if (!EntityMotionGuard.canApplyMotionFrom(player, entity)) continue;
                     var offsetX = index % 3 - 1;
@@ -309,7 +313,7 @@ public final class DefensiveTeleport extends Skill {
                     var desired = destination.add(offsetX * 0.55, 0, offsetZ * 0.55);
                     var safe = TeleportSafety.findSafe(entity, destinationLevel, desired);
                     if (safe == null) continue;
-                    TeleportSync.teleportInstantly(entity, destinationLevel, safe);
+                    moved |= TeleportSync.teleportInstantly(entity, destinationLevel, safe);
                     entity.resetFallDistance();
                     if (ctx.milestone() >= 3) {
                         if (entity instanceof Projectile projectile) {
@@ -324,10 +328,12 @@ public final class DefensiveTeleport extends Skill {
                 if (destinationLevel == player.level()) {
                     for (var body : structures) {
                         var centerOfMass = body.motion().pose().localToWorldPoint(body.motion().localCenterOfMass());
-                        StructureTeleports.teleport(player.level(), player, new StructureTeleports.Request(
-                                body.reference(), body.runtimeId(), destination.add(centerOfMass.subtract(center)), null));
+                        moved |= StructureTeleports.teleport(player.level(), player, new StructureTeleports.Request(
+                                body.reference(), body.runtimeId(), destination.add(centerOfMass.subtract(center)), null))
+                                == StructureTeleports.Result.TELEPORTED;
                     }
                 }
+                if (moved) AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SPATIAL_SLICE, 10);
             });
         }
 

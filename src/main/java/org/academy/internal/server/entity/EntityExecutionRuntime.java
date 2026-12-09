@@ -4,6 +4,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -17,8 +18,12 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.server.ability.AbilitySoundFeedback;
+import org.academy.api.server.ability.AcceleratorVisualEffects;
 import org.academy.api.server.entity.*;
+import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.network.EntityExecutionStatePacket;
+import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.mixin.common.LivingEntityDamageInvoker;
@@ -129,6 +134,27 @@ public final class EntityExecutionRuntime {
                 // Optional backend failure leaves the main execution path available.
             }
         }
+    }
+
+    /** Immediate administrator settlement of an exact loaded instance, including stale corpses. */
+    public static boolean completeTerminalRemoval(ServerPlayer actor, LivingEntity target, DamageSource source,
+                                                   UUID indexedId) {
+        if (!(target.level() instanceof ServerLevel level) || !level.getServer().isSameThread()
+                || actor.level().getServer() != level.getServer()
+                || !org.academy.internal.server.terminal.ControlTerminal.authorizesRemoval(actor, target)) return false;
+        if (isTerminal(target)) {
+            return target instanceof ServerPlayer || EntityExecutionWorldCleanup.clean(level, target, indexedId);
+        }
+
+        var pending = PREPARING.get(target);
+        if (pending != null) pending.cancel();
+        var context = new EntityExecutionContext(UUID.randomUUID(), actor, target, source,
+                AcademyCraft.academy("control_terminal"), GENERATIONS.incrementAndGet());
+        var session = new Session(context, level, level.getServer().getTickCount(), () -> true);
+        session.indexedId = indexedId;
+        session.skipDeathProcedure = EntityDeathRuntime.hasCompletedDeath(target);
+        session.commit();
+        return session.receipt.deathSettled() && !session.receipt.worldReferencesRemain();
     }
 
     public static AutoCloseable registerProvider(EntityExecutionProvider provider) {
@@ -253,6 +279,7 @@ public final class EntityExecutionRuntime {
         private final long commitTick;
         private final BooleanSupplier authorizationStillValid;
         private final boolean lethalCompletion;
+        private @Nullable UUID indexedId;
         private boolean skipDeathProcedure;
         private final List<EntityExecutionProvider> providers = new ArrayList<>();
         private final Map<String, String> controllers = new HashMap<>();
@@ -325,7 +352,7 @@ public final class EntityExecutionRuntime {
             markTerminal(context.target());
             if (!(context.target() instanceof Player)) {
                 EntityExecutionSavedData.get(level.getServer()).put(new EntityExecutionSavedData.Tombstone(
-                        context.target().getUUID(), executionId(), controllers));
+                        cleanupId(), executionId(), controllers));
             }
             references = new EntityExecutionReferences(context.target());
             var target = context.target();
@@ -355,6 +382,12 @@ public final class EntityExecutionRuntime {
                 if (previous == null) DEATH_SCOPE.remove();
                 else DEATH_SCOPE.set(previous);
             }
+            if (deathSettled && !lethalCompletion && !skipDeathProcedure
+                    && Skills.CROSSING_THE_ABYSS.getId().equals(context.reason())) {
+                AbilitySoundFeedback.play(level, target.position(), SoundEvents.CROSSING_THE_ABYSS.get(),
+                        SoundSource.PLAYERS, 1.2f, 0.7f);
+                AcceleratorVisualEffects.abyssSeparateFinish(context.actor(), target);
+            }
             for (var provider : providers) {
                 try {
                     var result = provider.commit(context);
@@ -379,7 +412,7 @@ public final class EntityExecutionRuntime {
             var target = context.target();
             boolean worldRemaining = false;
             try {
-                if (!(target instanceof ServerPlayer)) EntityExecutionWorldCleanup.removeReferences(level, target, targetId);
+                if (!(target instanceof ServerPlayer)) EntityExecutionWorldCleanup.removeReferences(level, target, cleanupId());
                 if (references != null) references.clean();
             } catch (RuntimeException exception) {
                 worldRemaining = true;
@@ -403,7 +436,7 @@ public final class EntityExecutionRuntime {
             });
             if (!(target instanceof ServerPlayer)) broadcast(EntityExecutionStatePacket.REMOVED, 0);
             var residual = target instanceof ServerPlayer
-                    ? List.<String>of() : EntityExecutionWorldCleanup.residualIndexes(level, target, targetId);
+                    ? List.<String>of() : EntityExecutionWorldCleanup.residualIndexes(level, target, cleanupId());
             worldRemaining |= !residual.isEmpty();
             receipt = new EntityExecutionReceipt(executionId(), target.getUUID(), deathSettled,
                     worldRemaining, currentReports, residual);
@@ -412,6 +445,10 @@ public final class EntityExecutionRuntime {
             else if (!waitingClients.isEmpty()) state = EntityExecutionState.PENDING_CLIENT_CLEANUP;
             else state = EntityExecutionState.VERIFIED;
             if (state == EntityExecutionState.VERIFIED) SESSIONS.remove(executionId(), this);
+        }
+
+        private UUID cleanupId() {
+            return indexedId == null ? targetId : indexedId;
         }
 
         private void broadcast(int phase, int delayTicks) {

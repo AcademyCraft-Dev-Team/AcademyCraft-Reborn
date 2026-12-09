@@ -7,7 +7,7 @@ import org.academy.api.common.structure.*;
 /** Non-mutating body, range and exact lease observation for suspended movement nodes. */
 public final class ProgramStructureControlChecks {
     private ProgramStructureControlChecks() {}
-    public static ProgramStructureOperationResult inspect(ServerPlayer player, ProgramStructureControl control, double range) {
+    public static ProgramStructureOperationResult inspect(ServerPlayer player, ProgramStructureControl control, ProgramReach reach) {
         var handle = StructureSpaces.resolve(player.level().getServer(), control.reference()).orElse(null);
         if (handle == null || handle.lifecycle() != StructureLifecycle.ACTIVE
                 || !handle.runtimeId().equals(control.structureRuntimeId())
@@ -18,8 +18,7 @@ public final class ProgramStructureControlChecks {
             return ProgramStructureOperationResult.rejected("control_lease_lost");
         }
         var motion = StructureDynamics.motion(player.level(), control.reference()).orElse(null);
-        if (motion == null || motion.pose().localToWorldPoint(motion.localCenterOfMass())
-                .distanceToSqr(player.position()) > range * range) {
+        if (motion == null || !reach.contains(motion.pose().localToWorldPoint(motion.localCenterOfMass()))) {
             return ProgramStructureOperationResult.rejected("structure_out_of_range");
         }
         return ProgramStructureOperationResult.completed("control_active");

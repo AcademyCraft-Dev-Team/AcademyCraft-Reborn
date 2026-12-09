@@ -24,7 +24,8 @@ public enum TemporalChannel {
     RANDOM_TICK,
     BLOCK_EVENT,
     ACADEMY_SCHEDULER,
-    CLIENT_VISUAL;
+    CLIENT_VISUAL,
+    CLIENT_CLOCK;
 
     private static final Set<TemporalChannel> WORLD_SIMULATION = Set.copyOf(
             EnumSet.of(

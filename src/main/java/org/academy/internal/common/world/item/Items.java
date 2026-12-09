@@ -97,6 +97,8 @@ public final class Items {
                     properties.humanoidArmor(DarkmatterArmorMaterial.INSTANCE, ArmorType.BOOTS)));
     public static final DeferredHolder<Item, DataTerminalItem> DATA_TERMINAL =
             ITEMS.registerItem("data_terminal", DataTerminalItem::new);
+    public static final DeferredHolder<Item, Item> ACADEMY_CONTROL_TERMINAL =
+            ITEMS.registerItem("academy_control_terminal", properties -> new Item(properties.stacksTo(1)));
     public static final DeferredHolder<Item, TutorialItem> TUTORIAL =
             ITEMS.registerItem("tutorial", TutorialItem::new);
     public static final DeferredHolder<Item, AbilityControlTabletItem> ABILITY_CONTROL_TABLET =

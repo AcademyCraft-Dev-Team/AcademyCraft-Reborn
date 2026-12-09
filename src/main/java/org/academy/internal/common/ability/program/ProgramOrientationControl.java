@@ -31,15 +31,14 @@ public final class ProgramOrientationControl {
     private static final int MAX_PENDING = 256;
 
     private final ServerPlayer player;
-    private final double maximumRange;
+    private final ProgramReach reach;
     private final Function<ProgramStructureControl, @Nullable String> validateToken;
     private final Map<UUID, Pending> pending = new HashMap<>();
 
-    public ProgramOrientationControl(ServerPlayer player, double maximumRange,
+    public ProgramOrientationControl(ServerPlayer player, ProgramReach reach,
                                      Function<ProgramStructureControl, @Nullable String> validateToken) {
         this.player = Objects.requireNonNull(player, "player");
-        if (!Double.isFinite(maximumRange) || maximumRange <= 0) throw new IllegalArgumentException("Invalid range");
-        this.maximumRange = maximumRange;
+        this.reach = reach;
         this.validateToken = Objects.requireNonNull(validateToken, "validateToken");
     }
 
@@ -157,8 +156,7 @@ public final class ProgramOrientationControl {
                 != StructureDirectControl.Status.ACTIVE) return "structure_control_expired";
         var motion = StructureDynamics.motion(player.level(), control.reference()).orElse(null);
         if (motion == null) return "structure_motion_unavailable";
-        if (motion.pose().localToWorldPoint(motion.localCenterOfMass()).distanceToSqr(player.position())
-                > maximumRange * maximumRange) return "structure_out_of_range";
+        if (!reach.contains(motion.pose().localToWorldPoint(motion.localCenterOfMass()))) return "structure_out_of_range";
         return null;
     }
 

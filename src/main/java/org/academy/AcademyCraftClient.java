@@ -148,11 +148,15 @@ public final class AcademyCraftClient {
         org.academy.internal.common.network.EntityExecutionStatePacket.initClient();
         InstantTeleportSyncPacket.initClient();
         org.academy.internal.client.render.entitycut.EntityCutClient.init();
+        org.academy.internal.client.render.vfx.BeamMeltClient.init();
         TemporalImmunitySyncPacket.initClient();
         SpawnVfxGraphPacket.initClient();
         SkillVfxPacket.initClient();
         org.academy.internal.common.network.MagneticSupportPacket.initClient();
-        org.academy.internal.common.network.DarkmatterVisualPacket.initClient();
+        org.misaka.MisakaNetworkClient.NETWORK_MANAGER.register(DarkmatterVisualSubscription.class);
+        org.academy.internal.client.animation.SkillCastAnimationClient.init();
+        org.academy.internal.client.render.vfx.MentaloutVfxClient.init();
+        org.academy.internal.client.render.vfx.AcceleratorVfxClient.init();
         org.academy.internal.common.network.NativeStructureMiningProgressPacket.initClient();
         org.academy.internal.common.network.NativeStructureUseResultPacket.initClient();
         org.academy.internal.common.network.SubLevelStatePacket.initClient();
@@ -161,6 +165,9 @@ public final class AcademyCraftClient {
         org.academy.internal.common.network.SubLevelMiningProgressPacket.initClient();
         ShockwaveVfx.register();
         GlowCircleVfx.register();
+        MentalTargetStarVfx.register();
+        AcceleratorAuraVfx.register();
+        VectorAccelSonicRingVfx.register();
         ProficiencyPolicy.initClient();
         SkillTuning.initClient();
         PvpSetting.initClient();
@@ -177,6 +184,13 @@ public final class AcademyCraftClient {
         WingVfxClient.register();
         PlasmaVfxClient.register();
         SkyStrikeVfxClient.register();
+    }
+
+    public static final class DarkmatterVisualSubscription {
+        @org.misaka.api.common.network.annotation.SubscribePacket
+        public static void handle(org.academy.internal.common.network.DarkmatterVisualPacket packet) {
+            org.academy.internal.client.render.vfx.DarkmatterVfxClient.accept(packet);
+        }
     }
 
     public static void initRender() {
@@ -547,6 +561,7 @@ public final class AcademyCraftClient {
             var renderer = event.getPlayerRenderer(skinType);
             if (renderer != null) {
                 renderer.addLayer(new SkillEffectsLayer(renderer));
+                renderer.addLayer(new org.academy.internal.client.renderer.entity.layers.DarkmatterSixWingLayer(renderer));
                 addAbilityLayers(renderer);
             }
         }

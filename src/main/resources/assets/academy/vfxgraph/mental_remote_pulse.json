@@ -1,0 +1,196 @@
+{
+  "version": 1,
+  "kind": "vfx",
+  "id": "mental_remote_pulse",
+  "parameters": [
+    {
+      "id": "star_alpha",
+      "name": "Star Fade",
+      "type": "CURVE",
+      "default": {
+        "type": "CURVE",
+        "curve": [
+          {"t": 0, "v": 0.1, "it": 0, "ot": 0, "i": "SMOOTH"},
+          {"t": 0.12, "v": 1.0, "it": 0, "ot": 0, "i": "SMOOTH"},
+          {"t": 0.55, "v": 0.72, "it": 0, "ot": 0, "i": "SMOOTH"},
+          {"t": 1, "v": 0, "it": 0, "ot": 0, "i": "SMOOTH"}
+        ]
+      }
+    },
+    {
+      "id": "ring_size",
+      "name": "Wave Spread",
+      "type": "CURVE",
+      "default": {
+        "type": "CURVE",
+        "curve": [
+          {"t": 0, "v": 0.45, "it": 0, "ot": 0, "i": "SMOOTH"},
+          {"t": 0.35, "v": 1.1, "it": 0, "ot": 0, "i": "SMOOTH"},
+          {"t": 1, "v": 1.75, "it": 0, "ot": 0, "i": "SMOOTH"}
+        ]
+      }
+    }
+  ],
+  "contexts": [
+    {
+      "id": "spawn",
+      "type": "SPAWN",
+      "name": "Shokuhou Remote Pulse",
+      "x": 0,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "twin_star_flash",
+          "type": "vfx.block.spawn_burst",
+          "properties": {
+            "count": "1",
+            "lifetime": "0.38",
+            "size": "0.34",
+            "color": "1.0,0.88,0.42,0.95",
+            "vx": "0",
+            "vy": "0.18",
+            "vz": "0",
+            "layer": "twin_star",
+            "shape": "sphere",
+            "radius": "0.02"
+          }
+        },
+        {
+          "id": "gold_ring",
+          "type": "vfx.block.spawn_burst",
+          "properties": {
+            "count": "18",
+            "lifetime": "0.42",
+            "size": "0.095",
+            "color": "1.0,0.62,0.12,0.72",
+            "vx": "0",
+            "vy": "0.04",
+            "vz": "0",
+            "layer": "wave",
+            "shape": "torus",
+            "radius": "0.28",
+            "half_x": "0.02"
+          }
+        }
+      ]
+    },
+    {
+      "id": "init",
+      "type": "INITIALIZE",
+      "name": "Radial Spread",
+      "x": 320,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "rand",
+          "type": "vfx.block.init_randomize",
+          "properties": {
+            "pos": "0.03",
+            "vel": "0.16",
+            "size": "0.18",
+            "lifetime": "0.12"
+          }
+        }
+      ]
+    },
+    {
+      "id": "update",
+      "type": "UPDATE",
+      "name": "Expand & Fade",
+      "x": 640,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "vortex",
+          "type": "vfx.block.update_vortex",
+          "properties": {
+            "strength": "0.85",
+            "pull": "-1.65",
+            "vertical_pull": "0.02",
+            "layer": "wave"
+          }
+        },
+        {
+          "id": "drag",
+          "type": "vfx.block.update_drag",
+          "properties": {
+            "drag": "2.4"
+          }
+        },
+        {
+          "id": "vel",
+          "type": "vfx.block.update_velocity",
+          "properties": {}
+        },
+        {
+          "id": "age",
+          "type": "vfx.block.update_age",
+          "properties": {}
+        },
+        {
+          "id": "alpha_star",
+          "type": "vfx.block.life_alpha",
+          "properties": {
+            "curve": "star_alpha",
+            "layer": "twin_star"
+          }
+        },
+        {
+          "id": "alpha_wave",
+          "type": "vfx.block.life_alpha",
+          "properties": {
+            "curve": "star_alpha",
+            "layer": "wave"
+          }
+        },
+        {
+          "id": "size_wave",
+          "type": "vfx.block.life_size",
+          "properties": {
+            "curve": "ring_size",
+            "layer": "wave"
+          }
+        }
+      ]
+    },
+    {
+      "id": "output",
+      "type": "OUTPUT",
+      "name": "Gold & Orange Output",
+      "x": 960,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "out_star",
+          "type": "vfx.block.output_quad",
+          "properties": {
+            "vertex": "academy:core/vfxgraph_textured_star",
+            "shader": "academy:core/vfxgraph_textured_star",
+            "texture": "academy:textures/ability/mentalout/effect/mental_star_twin.png",
+            "blend": "translucent",
+            "layer": "twin_star"
+          }
+        },
+        {
+          "id": "out_wave",
+          "type": "vfx.block.output_quad",
+          "properties": {
+            "vertex": "academy:core/vfxgraph_particle",
+            "shader": "academy:core/vfxgraph_particle",
+            "blend": "translucent",
+            "layer": "wave"
+          }
+        }
+      ]
+    }
+  ],
+  "operators": [],
+  "flow": [
+    {"from": "spawn", "to": "init"},
+    {"from": "init", "to": "update"},
+    {"from": "update", "to": "output"}
+  ],
+  "blockFlows": [],
+  "dataEdges": [],
+  "outputs": ["out_star", "out_wave"]
+}

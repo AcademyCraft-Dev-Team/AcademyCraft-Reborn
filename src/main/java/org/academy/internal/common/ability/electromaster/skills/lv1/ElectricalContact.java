@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.electromaster.skills.lv1;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.api.server.ability.electromaster.ElectromasterActions;
 import org.academy.api.common.damage.DamageComposition;
@@ -124,7 +127,12 @@ public class ElectricalContact extends Skill {
         @SubscribePacket
         public static void handleToggle(TogglePacket packet) {
             var player = packet.getPacketListener().getPlayer();
-            Skills.ELECTRICAL_CONTACT.get().toggle(player);
+            var skill = Skills.ELECTRICAL_CONTACT.get();
+            var wasEnabled = skill.isEnabled(player);
+            skill.toggle(player);
+            if (!wasEnabled && skill.isEnabled(player)) {
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_ARC_SNAP, 8);
+            }
         }
     }
 

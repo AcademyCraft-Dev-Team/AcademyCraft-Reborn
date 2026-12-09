@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.meltdowner.program;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -14,6 +17,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.program.ForwardingProgramTargetResolver;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
+import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramTargetResolver;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
@@ -32,6 +36,7 @@ import org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPo
 import org.academy.internal.common.ability.program.ProgramActionFailure;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
 import org.academy.internal.common.ability.program.ProgramVmDiagnostic;
+import org.academy.internal.common.ability.program.ProgramReach;
 import org.academy.internal.common.ability.program.registry.AbilityProgramSpatialRanges;
 import org.academy.internal.common.ability.program.ProgramPowerScale;
 import org.academy.internal.common.ability.program.ServerProgramTargetResolver;
@@ -53,11 +58,12 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
             MeltdownerProgramNodeCatalog.MELTDOWNER).queryRange();
     public static final double MAX_ACTION_RANGE = AbilityProgramSpatialRanges.forCategory(
             MeltdownerProgramNodeCatalog.MELTDOWNER).actionRange();
-    public static final int MAX_QUERY_RESULTS = 128;
+    public static final int MAX_QUERY_RESULTS = ProgramFactor.Collection.MAX_MEMBERS;
 
     private final ServerPlayer player;
     private final float costMultiplier;
     private final ServerProgramTargetResolver targets;
+    private final ProgramReach actionReach;
     @Override
     public ProgramTargetResolver targetResolver() {
         return targets;
@@ -70,7 +76,8 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
     public ServerMeltdownerProgramRuntime(ServerPlayer player, float costMultiplier) {
         this.player = Objects.requireNonNull(player, "player");
         this.costMultiplier = requireCostMultiplier(costMultiplier);
-        targets = new ServerProgramTargetResolver(player, MAX_QUERY_RANGE, MAX_QUERY_RESULTS);
+        targets = new ServerProgramTargetResolver(player, MeltdownerProgramNodeCatalog.MELTDOWNER, MAX_QUERY_RESULTS);
+        actionReach = ProgramReach.action(player, MeltdownerProgramNodeCatalog.MELTDOWNER);
     }
 
     @Override
@@ -282,7 +289,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
                         ProgramPowerScale.cost(20.0f, power),
                         origin,
                         launchDirection,
-                        electronBeamLength(power),
+                        MAX_ACTION_RANGE,
                         SingleHighSpeedElectronBeam.BASE_DAMAGE * damageScale(power),
                         0.0f,
                         destroyBlocks && DestroyBlocksSetting.canDestroyBlocks(player, skill),
@@ -293,6 +300,9 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
                         target
                 );
                 setVelocity(player, target, previousMotion.add(launchDirection.scale(-1.1)));
+                if (target == player) {
+                    AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MELT_JET_DASH, 9);
+                }
                 return () -> {
                     cancel.run();
                     if (targets.sameUsableLevel(target)) {
@@ -375,7 +385,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
                 && !player.canUseGameMasterBlocks()) {
             throw new IllegalArgumentException("Mining target is protected");
         }
-        var eye = origin == null ? player.getEyePosition() : targets.requireLocalPosition(origin);
+        var eye = requireBeamOrigin(origin);
         var center = Vec3.atCenterOf(position);
         var offset = center.subtract(eye);
         var distance = offset.length();
@@ -394,18 +404,16 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
             @Nullable ProgramWorldPosition requestedTarget,
             double length
     ) {
-        var origin = requestedOrigin == null
-                ? player.getEyePosition()
-                : targets.requireLocalPosition(requestedOrigin);
-        if (origin.distanceToSqr(player.position()) > MAX_ACTION_RANGE * MAX_ACTION_RANGE) {
-            throw new IllegalArgumentException("Beam origin is outside program range");
-        }
+        var origin = requireBeamOrigin(requestedOrigin);
         Vec3 direction;
         if (requestedTarget != null) {
-            var target = targets.requireLocalPosition(requestedTarget);
+            var target = targets.requireSameDimensionPosition(requestedTarget);
             direction = target.subtract(origin);
             if (direction.lengthSqr() < 1.0e-12) {
                 throw new ProgramActionFailure(ProgramVmDiagnostic.BEAM_AIM_POINTS_COINCIDE, "target_position", null);
+            }
+            if (direction.lengthSqr() > length * length) {
+                throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_OUT_OF_RANGE, "target_position", Double.toString(length));
             }
         } else if (requestedDirection != null) {
             direction = new Vec3(
@@ -414,6 +422,16 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
             throw new IllegalArgumentException("Beam direction or target is required");
         }
         return new BeamPlan(origin, normalize(direction), length);
+    }
+
+    private Vec3 requireBeamOrigin(@Nullable ProgramWorldPosition requestedOrigin) {
+        var origin = requestedOrigin == null
+                ? player.getEyePosition()
+                : targets.requireSameDimensionPosition(requestedOrigin);
+        if (!actionReach.contains(origin)) {
+            throw new IllegalArgumentException("Beam origin is outside program range");
+        }
+        return origin;
     }
 
     private Runnable scheduleBeam(
@@ -467,7 +485,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
             requireCasterReady(skill);
             if (!(reference instanceof net.minecraft.world.entity.projectile.Projectile projectile)
                     || !targets.sameUsableLevel(projectile)
-                    || player.distanceToSqr(projectile) > MAX_ACTION_RANGE * MAX_ACTION_RANGE
+                    || !actionReach.contains(projectile.position())
                     || !org.academy.api.server.ability.meltdowner.MeltdownerProjectileEffects.canDissolve(player, projectile)) {
                 throw new IllegalArgumentException("Projectile cannot be dissolved");
             }
@@ -522,7 +540,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         if (!(value instanceof Entity entity) || !targets.sameUsableLevel(entity)) {
             throw new IllegalArgumentException("Atomic Jet entity target is invalid");
         }
-        if (entity.distanceToSqr(player) > MAX_ACTION_RANGE * MAX_ACTION_RANGE) {
+        if (!actionReach.contains(entity.position())) {
             throw new IllegalArgumentException("Atomic Jet target is outside program range");
         }
         return entity;
@@ -538,9 +556,10 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         }
     }
 
-    private static double electronBeamLength(float power) {
+    private double electronBeamLength(float power) {
         ProgramPowerScale.require(power);
-        return Math.min(MAX_ACTION_RANGE, 32.0);
+        var skill = Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get();
+        return skill.scaledRange(player, skill.getEffectiveProficiencyMilestone(player) >= 2 ? 60.0f : 50.0f);
     }
 
     private static float damageScale(float power) {
@@ -552,8 +571,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
     }
 
     private static double miningBeamRange(float power) {
-        return Math.min(MAX_ACTION_RANGE,
-                ProgramPowerScale.interpolate(power, 12.0, 28.0, 48.0));
+        return ProgramPowerScale.interpolate(power, 12.0, 28.0, 48.0);
     }
 
     private static float miningBeamCost(float power) {

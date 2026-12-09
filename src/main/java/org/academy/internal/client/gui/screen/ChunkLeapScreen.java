@@ -19,6 +19,9 @@ import org.academy.internal.client.ability.teleport.ChunkLeapGodViewClient;
 import org.academy.internal.client.ability.teleport.ChunkMapTexture;
 import org.academy.internal.client.ability.teleport.ChunkMapViewClient;
 import org.academy.internal.client.gui.OperationGuideOverlay;
+import org.academy.internal.client.gui.chrome.SkillChromeDraw;
+import org.academy.internal.client.gui.chrome.SkillGuiTokens;
+import org.academy.internal.client.gui.chrome.SkillTypography;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapCost;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapPackets;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapRegion;
@@ -47,16 +50,16 @@ import java.util.UUID;
  * selection near the viewport's top-left and made panning fly off.
  */
 public final class ChunkLeapScreen extends UiScreen {
-    private static final int PANEL_BORDER = 0xC0FFFFFF;
-    private static final int BORDER_DIM = 0x45FFFFFF;
-    private static final int PANEL = 0x80000000;
-    private static final int INSET = 0x48000000;
-    private static final int TEXT = 0xFFFFFFFF;
-    private static final int DIM = 0xCFFFFFFF;
-    private static final int MUTED = 0x9FFFFFFF;
-    private static final int ACCENT = 0xFFD1BBF4;
-    private static final int GOOD = 0xFF79C58D;
-    private static final int DANGER = 0xFFE16F68;
+    private static final int PANEL_BORDER = SkillGuiTokens.BORDER_PRIMARY;
+    private static final int BORDER_DIM = SkillGuiTokens.DIVIDER_INNER;
+    private static final int PANEL = SkillGuiTokens.SURFACE_PANEL;
+    private static final int INSET = SkillGuiTokens.SURFACE_ROW;
+    private static final int TEXT = SkillGuiTokens.TEXT_PRIMARY;
+    private static final int DIM = SkillGuiTokens.TEXT_SECONDARY;
+    private static final int MUTED = SkillGuiTokens.TEXT_MUTED;
+    private static final int ACCENT = SkillGuiTokens.ACCENT_TELEPORT;
+    private static final int GOOD = SkillGuiTokens.SEMANTIC_OK;
+    private static final int DANGER = SkillGuiTokens.SEMANTIC_DANGER;
     private static final int FOOTER_H = 28;
     private static final int CONTROL_H = 16;
     private static final double DRAG_THRESHOLD_SQUARED = 9.0;
@@ -319,7 +322,7 @@ public final class ChunkLeapScreen extends UiScreen {
         }
     }
 
-    private record Workspace(Rect frame, Rect tabs, Rect dimensionPicker, int titleY, int headerBottom,
+    private record Workspace(Rect frame, Rect titleBounds, Rect tabs, Rect dimensionPicker, int titleY, int headerBottom,
                              Rect tools, Rect map, Rect summary, Rect footer) {
     }
 
@@ -329,7 +332,8 @@ public final class ChunkLeapScreen extends UiScreen {
         var pad = height < 200 ? 4 : 6;
         var guideWidth = (width >= 350 ? font.width(Component.translatable("screen.academy.operation_guide"))
                 : font.width("?")) + 16;
-        var titleRight = frame.x() + pad + font.width(title) + 8;
+        var titleLeft = frame.x() + 12;
+        var titleRight = titleLeft + font.width(title) + 8;
         var tabsWidth = Math.max(font.width(Component.translatable("chunk_leap.page.blocks")),
                 font.width(Component.translatable("chunk_leap.page.entities"))) * 2 + 16;
         var tabsLeft = (width - tabsWidth) / 2;
@@ -337,10 +341,13 @@ public final class ChunkLeapScreen extends UiScreen {
         var pickerWidth = Math.min(142, Math.max(92, frame.width() / 4));
         var pickerMinLeft = tabsLeft + tabsWidth + 4;
         var compactHeader = tabsLeft < titleRight || pickerRight - pickerMinLeft < 78;
-        var titleY = frame.y() + 9;
+        var titleY = SkillTypography.centerY(frame.y() + 5, CONTROL_H, font);
         var tabs = new Rect(tabsLeft, frame.y() + (compactHeader ? 22 : 5), tabsWidth, CONTROL_H);
-        var pickerLeft = Math.max(compactHeader ? titleRight : pickerMinLeft, pickerRight - pickerWidth);
+        var compactPickerFloor = Math.min(titleRight, Math.max(titleLeft + 44, pickerRight - pickerWidth));
+        var pickerLeft = Math.max(compactHeader ? compactPickerFloor : pickerMinLeft, pickerRight - pickerWidth);
         var picker = new Rect(pickerLeft, frame.y() + 5, Math.max(0, pickerRight - pickerLeft), CONTROL_H);
+        var titleLimitRight = compactHeader ? Math.min(picker.x(), pickerRight) - 6 : tabs.x() - 6;
+        var titleBounds = new Rect(titleLeft, frame.y() + 5, Math.max(0, titleLimitRight - titleLeft), CONTROL_H);
         var headerBottom = frame.y() + (compactHeader ? 41 : 26);
         var footer = new Rect(frame.x(), frame.bottom() - FOOTER_H, frame.width(), FOOTER_H);
         var sideWidth = Math.min(frame.width() - 92, Math.clamp(frame.width() * 31 / 100, 139, 300));
@@ -349,7 +356,7 @@ public final class ChunkLeapScreen extends UiScreen {
         var map = new Rect(tools.x(), tools.bottom(), tools.width(), Math.max(1, footer.y() - pad - tools.bottom()));
         var summary = new Rect(divider + pad, headerBottom + pad + 2, sideWidth - 2 * pad,
                 Math.max(0, footer.y() - headerBottom - 2 * pad - 2));
-        return new Workspace(frame, tabs, picker, titleY, headerBottom, tools, map, summary, footer);
+        return new Workspace(frame, titleBounds, tabs, picker, titleY, headerBottom, tools, map, summary, footer);
     }
 
     /**
@@ -548,13 +555,14 @@ public final class ChunkLeapScreen extends UiScreen {
 
     private void renderHeader(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         var frame = workspace.frame();
-        fill(graphics, frame, PANEL);
-        border(graphics, frame.x(), frame.y(), frame.width(), frame.height(), BORDER_DIM);
-        graphics.fill(frame.x(), frame.y(), frame.right(), frame.y() + 1, PANEL_BORDER);
-        graphics.fill(frame.x(), workspace.headerBottom(), frame.right(), workspace.headerBottom() + 1, BORDER_DIM);
+        SkillChromeDraw.drawTerminalFrame(graphics, frame.x(), frame.y(), frame.width(), frame.height());
+        SkillChromeDraw.drawTitleAccentTick(graphics, frame.x() + 6, frame.y() + 8, 10, ACCENT);
+        graphics.fill(frame.x() + 8, workspace.headerBottom(), frame.right() - 8, workspace.headerBottom() + 1, SkillGuiTokens.DIVIDER_STRONG);
         var divider = (workspace.map().right() + workspace.summary().x()) / 2;
-        graphics.fill(divider, workspace.headerBottom() + 1, divider + 1, workspace.footer().y(), BORDER_DIM);
-        graphics.text(font, title, workspace.tools().x(), workspace.titleY(), TEXT, false);
+        graphics.fill(divider, workspace.headerBottom() + 2, divider + 1, workspace.footer().y() - 1, BORDER_DIM);
+        var titleBounds = workspace.titleBounds();
+        SkillTypography.drawLabel(graphics, font, title, titleBounds.x(), titleBounds.y(),
+                titleBounds.width(), titleBounds.height(), TEXT, mouseX, mouseY);
 
         var tabs = workspace.tabs();
         var half = tabs.width() / 2;
@@ -578,25 +586,38 @@ public final class ChunkLeapScreen extends UiScreen {
 
     private void renderMapTools(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         var tools = workspace.tools();
-        var y = tools.y() + 7;
+        var y = SkillTypography.centerY(tools.y() + 3, CONTROL_H, font);
         var label = page == Page.BLOCKS
                 ? (placingTarget ? "chunk_leap.tool.place_b" : "chunk_leap.tool.select_a")
                 : (selection.entity().source() == null ? "chunk_leap.tool.select_entity" : "chunk_leap.tool.place_entity");
         var reselect = Component.translatable("chunk_leap.entity.reselect");
         var showReselect = page == Page.ENTITIES && selection.entity().source() != null;
-        var controlsWidth = page == Page.BLOCKS ? 36 : showReselect
+        var showSelfBtn = tools.width() >= 180;
+        var selfW = showSelfBtn ? 18 : 0;
+        var primaryControlsW = page == Page.BLOCKS ? 38 : showReselect
                 ? Math.min(font.width(reselect) + 8, tools.width() / 2) : 0;
+        var controlsWidth = primaryControlsW + (showSelfBtn ? selfW + 3 : 0);
         var available = tools.width() - controlsWidth - 4;
         var current = Component.translatable(label);
         var hint = Component.translatable("chunk_leap.tool.coordinates", current);
         fitText(graphics, font.width(hint) <= available ? hint : current, tools.x(), y, available, DIM);
+        int cursorRight = tools.right();
+        if (showSelfBtn) {
+            cursorRight -= selfW;
+            var selfRect = new Rect(cursorRight, tools.y() + 3, selfW, CONTROL_H);
+            control(graphics, "jump_self", selfRect, Component.literal("⌖"), false, mouseX, mouseY);
+            if (selfRect.contains(mouseX, mouseY)) {
+                graphics.setTooltipForNextFrame(font, Component.translatable("chunk_leap.status.moved"), mouseX, mouseY);
+            }
+            cursorRight -= 3;
+        }
         if (page == Page.BLOCKS) {
-            control(graphics, "slot_source", new Rect(tools.right() - 36, tools.y() + 3, 17, CONTROL_H),
+            control(graphics, "slot_source", new Rect(cursorRight - 38, tools.y() + 3, 18, CONTROL_H),
                     Component.literal("A"), !placingTarget, mouseX, mouseY);
-            control(graphics, "slot_target", new Rect(tools.right() - 17, tools.y() + 3, 17, CONTROL_H),
+            control(graphics, "slot_target", new Rect(cursorRight - 18, tools.y() + 3, 18, CONTROL_H),
                     Component.literal("B"), placingTarget, mouseX, mouseY);
         } else if (showReselect) {
-            control(graphics, "entity_reset", new Rect(tools.right() - controlsWidth, tools.y() + 3, controlsWidth,
+            control(graphics, "entity_reset", new Rect(cursorRight - primaryControlsW, tools.y() + 3, primaryControlsW,
                     CONTROL_H), reselect, false, mouseX, mouseY);
         }
     }
@@ -605,9 +626,9 @@ public final class ChunkLeapScreen extends UiScreen {
                          boolean active, int mouseX, int mouseY) {
         buttonRects.put(id, rect);
         var hover = rect.contains(mouseX, mouseY);
-        if (active || hover) fill(graphics, rect, active ? 0x28FFFFFF : 0x18FFFFFF);
-        if (active) graphics.fill(rect.x(), rect.bottom() - 1, rect.right(), rect.bottom(), ACCENT);
-        centered(graphics, label, rect.x() + 2, rect.y() + (rect.height() - font.lineHeight + 1) / 2,
+        SkillChromeDraw.drawPlaneControl(graphics, rect.x(), rect.y(), rect.width(), rect.height(),
+                true, active, hover, false, ACCENT);
+        centered(graphics, label, rect.x() + 2, SkillTypography.centerY(rect.y(), rect.height(), font),
                 rect.width() - 4, active || hover ? TEXT : DIM);
     }
 
@@ -785,11 +806,11 @@ public final class ChunkLeapScreen extends UiScreen {
     }
 
     private void renderCoordinateField(GuiGraphicsExtractor graphics, String axis, Rect rect, EditBox box) {
-        fill(graphics, rect, INSET);
-        if (box.isFocused()) graphics.fill(rect.x(), rect.bottom() - 1, rect.right(), rect.bottom(), PANEL_BORDER);
-        graphics.text(font, axis, rect.x() + 4, rect.y() + 4, DIM, false);
+        SkillChromeDraw.drawUnderlineInput(graphics, rect.x(), rect.y(), rect.width(), rect.height(), box.isFocused(), false, ACCENT);
+        int textY = SkillTypography.centerY(rect.y(), rect.height(), font);
+        graphics.text(font, axis, rect.x() + 4, textY, DIM, false);
         box.setX(rect.x() + 14);
-        box.setY(rect.y() + 4);
+        box.setY(textY);
         box.setWidth(rect.width() - 16);
     }
 
@@ -898,12 +919,11 @@ public final class ChunkLeapScreen extends UiScreen {
         executeRect = action;
         var validation = validationMessage();
         var hover = action.contains(mouseX, mouseY);
-        graphics.fill(footer.x(), footer.y(), footer.right(), footer.y() + 1, BORDER_DIM);
-        fill(graphics, action, validation.valid() && hover ? 0x32FFFFFF : INSET);
-        border(graphics, action.x(), action.y(), action.width(), action.height(),
-                validation.valid() ? PANEL_BORDER : BORDER_DIM);
-        centered(graphics, label, action.x() + 3, action.y() + 5, action.width() - 6,
-                validation.valid() ? TEXT : MUTED);
+        graphics.fill(footer.x() + 8, footer.y(), footer.right() - 8, footer.y() + 1, BORDER_DIM);
+        SkillChromeDraw.drawPlaneControl(graphics, action.x(), action.y(), action.width(), action.height(),
+                validation.valid(), false, validation.valid() && hover, true, ACCENT);
+        centered(graphics, label, action.x() + 3, SkillTypography.centerY(action.y(), action.height(), font),
+                action.width() - 6, validation.valid() ? TEXT : MUTED);
 
         var source = sourceShape();
         var cost = page == Page.ENTITIES ? ChunkLeapCost.forEntityTeleport()
@@ -930,10 +950,7 @@ public final class ChunkLeapScreen extends UiScreen {
     }
 
     private static void border(GuiGraphicsExtractor graphics, int x, int y, int w, int h, int color) {
-        graphics.fill(x, y, x + w, y + 1, color);
-        graphics.fill(x, y + h - 1, x + w, y + h, color);
-        graphics.fill(x, y, x + 1, y + h, color);
-        graphics.fill(x + w - 1, y, x + w, y + h, color);
+        SkillChromeDraw.strokeRectExact(graphics, x, y, w, h, color);
     }
 
     private static boolean inside(double mouseX, double mouseY, int x, int y, int w, int h) {
@@ -980,6 +997,7 @@ public final class ChunkLeapScreen extends UiScreen {
                 case "page_entities" -> switchPage(Page.ENTITIES);
                 case "slot_source" -> selectSourceSlot();
                 case "slot_target" -> selectTargetSlot();
+                case "jump_self" -> jumpToPlayer(true);
                 case "region_source" -> focusRegion(sourceShape());
                 case "region_target" -> focusRegion(targetShape(sourceShape()));
                 case "entity_reset" -> {

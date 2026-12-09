@@ -2,6 +2,8 @@ package org.academy.mixin.common;
 
 import net.minecraft.network.protocol.game.*;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.entity.PositionMoveRotation;
+import net.minecraft.world.entity.Relative;
 import org.academy.api.common.damage.AbilityHitEffects;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager;
@@ -15,10 +17,19 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.util.Set;
+
 @Mixin(ServerGamePacketListenerImpl.class)
 public abstract class MixinServerGamePacketListenerImpl {
     @Shadow
     private boolean clientIsFloating;
+
+    @Inject(method = "teleport(Lnet/minecraft/world/entity/PositionMoveRotation;Ljava/util/Set;)V", at = @At("HEAD"), cancellable = true)
+    private void academy$guardSpatialTeleport(PositionMoveRotation change, Set<Relative> relatives, CallbackInfo ci) {
+        var player = ((ServerGamePacketListenerImpl) (Object) this).player;
+        var destination = PositionMoveRotation.calculateAbsolute(PositionMoveRotation.of(player), change, relatives).position();
+        if (EntityMotionGuard.shouldBlockSpatialTeleport(player, destination)) ci.cancel();
+    }
 
     @Inject(method = "tick", at = @At("HEAD"))
     private void academy$allowActiveMagneticHover(CallbackInfo ci) {

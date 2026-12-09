@@ -62,6 +62,15 @@ public final class SubLevelSkillSupport {
         return SubLevelRestoreService.staticize(runtime.host(), runtime, id, target, actor, maximumDistance);
     }
 
+    public static SubLevelRestoreService.Result staticize(MinecraftServer server, SubLevelId id,
+                                                          net.minecraft.core.@Nullable BlockPos target,
+                                                          net.minecraft.server.level.ServerPlayer actor,
+                                                          java.util.function.Predicate<Vec3> reachable) {
+        var runtime = SubLevelServer.runtime(server, id).orElse(null);
+        if (runtime == null) return new SubLevelRestoreService.Result(0, "unavailable");
+        return SubLevelRestoreService.staticize(runtime.host(), runtime, id, target, actor, reachable);
+    }
+
     /** Starts a bounded continuous move toward a world target. */
     public static boolean moveTo(MinecraftServer server, SubLevelId id, Vec3 target, double seconds) {
         return SubLevelMotionController.moveTo(server, id, target, seconds);

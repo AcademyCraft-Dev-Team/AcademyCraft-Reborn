@@ -3,11 +3,12 @@ package org.academy.api.common.ability.program;
 import java.util.Objects;
 
 /**
- * Server-authoritative spatial bounds for one ability-program category.
+ * Base player-centered spatial bounds for one ability-program category.
  *
  * <p>Query range limits world lookups and ray origins. Action range limits the targets and
  * positions that an action may affect. Individual nodes may impose a smaller skill-specific
- * range, but must never exceed these category bounds.</p>
+ * range. The server applies the player's precision range attribute and any registered
+ * additional areas when enforcing the live bounds.</p>
  */
 public record ProgramSpatialLimits(double queryRange, double actionRange) {
     public static final ProgramSpatialLimits DEFAULT = uniform(32.0);

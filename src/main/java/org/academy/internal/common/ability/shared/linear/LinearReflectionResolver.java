@@ -14,6 +14,7 @@ import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflecti
 import org.academy.internal.common.ability.electromaster.skills.lv4.ElectromagneticShield;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.world.damagesource.ReflectedSkillDamageSource;
+import org.academy.internal.server.ability.HostileTargetRuntime;
 
 import java.util.Comparator;
 import java.util.Objects;
@@ -37,7 +38,11 @@ public final class LinearReflectionResolver {
         if (candidate.isEmpty() || !tryActivate(candidate.get())) {
             return ResolvedLinearAttack.unreflected(segment);
         }
-        return createReflected(segment, candidate.get());
+        var reflector = candidate.get();
+        if (reflector.mode() == LinearReflectionCandidate.Mode.REFLECTION && !(reflector.reflector() instanceof ServerPlayer)) {
+            HostileTargetRuntime.recordPlayerAttack(payload.outgoingDamageSource(), reflector.reflector());
+        }
+        return createReflected(segment, reflector);
     }
 
     public static Optional<LinearReflectionCandidate> findCandidate(

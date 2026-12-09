@@ -10,6 +10,7 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.academy.internal.client.renderer.entity.layers.quantum.QuantumData;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileRedirectData;
 import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
+import org.academy.internal.common.ability.darkmatter.skills.lv5.SixWingFlightState;
 import org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeapon;
 import org.academy.internal.common.ability.electromaster.skills.lv4.IronSandArsenal;
 import org.academy.internal.common.ability.electromaster.skills.lv4.Railgun;
@@ -178,6 +179,9 @@ public final class AttachmentTypes {
                     .sync(ByteBufCodecs.BOOL)
                     .build()
     );
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<SixWingFlightState>> SIX_WING_FLIGHT =
+            REGISTER.register("six_wing_flight", () -> AttachmentType.builder(() -> SixWingFlightState.GROUND)
+                    .sync(ByteBufCodecs.idMapper(i -> SixWingFlightState.values()[i], Enum::ordinal)).build());
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Railgun.Data>> RAILGUN_DATA = REGISTER.register("railgun_data",
             () -> AttachmentType
                     .builder(Railgun.Data::getDefault)

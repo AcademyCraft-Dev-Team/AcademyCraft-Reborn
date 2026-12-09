@@ -119,7 +119,10 @@ public enum ProgramVmDiagnostic {
     DISPLACEMENT_DIRECTION_ZERO,
     TELEPORT_HOTBAR_SELECTED_EMPTY,
     TELEPORT_HOTBAR_SLOT_EMPTY,
-    TELEPORT_HOTBAR_SLOT_OUT_OF_RANGE;
+    TELEPORT_HOTBAR_SLOT_OUT_OF_RANGE,
+    MENTAL_SIGHT_NO_HIT,
+    MAGNETIC_MOVE_LEGACY_BLOCK,
+    DARKMATTER_NO_DISASSEMBLY_TARGET;
 
     /** Structure operations may prefix stable reason tokens with a status or group member ID. */
     public static ProgramVmDiagnostic structureFailure(ProgramStructureOperationResult result) {

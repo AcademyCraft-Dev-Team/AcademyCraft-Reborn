@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.teleport.skills.lv3;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -288,7 +291,9 @@ public final class LocationTeleport extends Skill {
                     level.getChunk(mark.x() >> 4, mark.z() >> 4);
                 }
                 SpatialSynergy.Server.teleportNearbyTeam(player, level, destination);
-                TeleportSync.teleportInstantly(player, level, destination);
+                if (TeleportSync.teleportInstantly(player, level, destination)) {
+                    AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 9);
+                }
                 player.resetFallDistance();
                 if (returning) {
                     RETURN_ANCHORS.remove(player.getUUID());

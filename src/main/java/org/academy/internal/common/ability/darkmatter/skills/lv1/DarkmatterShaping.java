@@ -11,10 +11,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantments;
 import org.academy.AcademyCraftClient;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
@@ -26,6 +29,8 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.darkmatter.*;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.AbilitySoundFeedback;
+import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.api.server.ability.DarkmatterGraphEffects;
 import org.academy.api.server.ability.darkmatter.DarkmatterBlocks;
 import org.academy.api.server.vanilla.MinecraftServerContext;
@@ -209,6 +214,7 @@ public final class DarkmatterShaping extends Skill {
             if (placed) {
                 skill.reportTrigger(player);
                 skill.reportActivity(player, true);
+                playShapingSound(player);
             }
             return placed;
         }
@@ -227,6 +233,7 @@ public final class DarkmatterShaping extends Skill {
             if (result == DarkmatterBlocks.LiquidPlacement.PLACED) {
                 skill.reportTrigger(player);
                 skill.reportActivity(player, true);
+                playShapingSound(player);
             }
             return result;
         }
@@ -250,6 +257,7 @@ public final class DarkmatterShaping extends Skill {
             skill.reportTrigger(player);
             skill.reportActivity(player, true);
             DarkmatterGraphEffects.shaping(player, DarkmatterShape.BLOCK.ordinal(), .5f);
+            playShapingSound(player);
             return Result.SHAPED;
         }
 
@@ -291,6 +299,7 @@ public final class DarkmatterShaping extends Skill {
             player.getInventory().setChanged();
             player.inventoryMenu.broadcastChanges();
             DarkmatterGraphEffects.shaping(player, shape.ordinal(), Math.clamp(alphaPercent, 0, 100) / 100f);
+            playShapingSound(player);
             return Result.SHAPED;
         }
 
@@ -397,7 +406,13 @@ public final class DarkmatterShaping extends Skill {
             player.inventoryMenu.broadcastChanges();
             skill.reportTrigger(player);
             DarkmatterGraphEffects.shaping(player, DarkmatterShape.BLOCK.ordinal(), .5f);
+            playShapingSound(player);
             return Result.MATERIAL;
+        }
+
+        private static void playShapingSound(ServerPlayer player) {
+            AbilitySoundFeedback.play(player, SoundEvents.DARKMATTER_GENERATE.get(), SoundSource.PLAYERS, 1.0f, 1.15f);
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.DARKMATTER_MATTER_WEAVE, 10);
         }
 
         static boolean isMaterialInventorySlot(int slotIndex) {

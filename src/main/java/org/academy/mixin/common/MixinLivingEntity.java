@@ -56,6 +56,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LivingEntity.class)
 public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
+    @Inject(method = "randomTeleport(DDDZLnet/minecraft/world/item/ItemStack;)Z", at = @At("HEAD"), cancellable = true)
+    private void academy$guardRandomTeleport(double x, double y, double z, boolean showParticles,
+            net.minecraft.world.item.ItemStack consumedStack, CallbackInfoReturnable<Boolean> cir) {
+        if (org.academy.api.server.ability.teleport.SpatialInterference.blocksTeleport((LivingEntity) (Object) this)) {
+            cir.setReturnValue(false);
+        }
+    }
+
     @org.spongepowered.asm.mixin.Unique
     private volatile VectorHealthLedger.Entry academy$vectorHealth;
 

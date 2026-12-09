@@ -67,12 +67,18 @@ void main() {
         : outer;
 
     vec4 base = shapeColor();
-    float aa = max(fwidth(outer), fwidth(inner));
+    float aa = max(max(fwidth(outer), fwidth(inner)), 1e-4);
     float shapeA = 1.0 - smoothstep(-aa, aa, outer);
     float fillCoverage = 1.0 - smoothstep(-aa, aa, inner);
+    float borderBand = clamp(shapeA - fillCoverage, 0.0, 1.0);
 
-    vec3 shapeRgb = mix(BorderColor.rgb, base.rgb, fillCoverage);
-    vec3 rgb = mix(shadow.rgb, shapeRgb, shapeA);
-    float alpha = max(shadow.a, shapeA);
-    fragColor = vec4(rgb, alpha);
+    vec4 fillPremul = vec4(base.rgb * base.a, base.a) * fillCoverage;
+    vec4 borderPremul = vec4(BorderColor.rgb * BorderColor.a, BorderColor.a) * borderBand;
+    vec4 surfacePremul = fillPremul + borderPremul;
+    vec4 shadowPremul = vec4(shadow.rgb * shadow.a, shadow.a);
+    vec4 outPremul = surfacePremul + shadowPremul * (1.0 - surfacePremul.a);
+
+    float outAlpha = clamp(outPremul.a, 0.0, 1.0);
+    vec3 outRgb = outAlpha > 1e-5 ? outPremul.rgb / outAlpha : vec3(0.0);
+    fragColor = vec4(outRgb, outAlpha);
 }

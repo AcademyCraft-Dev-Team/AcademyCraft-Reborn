@@ -6,6 +6,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import org.academy.api.server.ability.AbilitySoundFeedback;
+import org.academy.api.server.ability.MentaloutVisualEffects;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.internal.common.sounds.SoundEvents;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.AcademyCraftClient;
@@ -179,6 +185,11 @@ public final class TargetMisidentification extends Skill {
 
             var application = applyToSubjects(player, target, null);
             var result = application.batch();
+            if (application.clearing() || result.applied() > 0) {
+                AbilitySoundFeedback.play(player, SoundEvents.MENTAL_REMOTE_CLICK.get(), SoundSource.PLAYERS, 1.0f, 1.05f);
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MENTAL_REMOTE_CLICK, 10);
+                MentaloutVisualEffects.remotePulse(player);
+            }
             if (application.clearing()) {
                 feedback(player, "message.academy.mentalout.target_misidentification.cleared");
             } else if (result.insufficientCp()) {

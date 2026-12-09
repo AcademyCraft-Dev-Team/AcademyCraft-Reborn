@@ -102,6 +102,53 @@ class ProgramGraphMigrationTest {
 
         var again = ProgramGraphMigrations.migrate(result.program(), definition.nodeLookup());
         assertFalse(again.changed(), "migration must be idempotent");
+
+        // The production registry adapts extraction to Factors; the historical fixture above does not.
+        var live = org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions
+                .require(AeromanipProgramNodeCatalog.AEROMANIP);
+        var migratedLive = ProgramGraphMigrations.migrate(program, live.nodeLookup());
+        assertTrue(migratedLive.changed());
+        assertTrue(migratedLive.diagnostics().isEmpty(), () -> migratedLive.diagnostics().toString());
+        var compiledLive = live.compile(migratedLive.program(), Set.of(
+                org.academy.internal.common.ability.aeromanip.program.AeromanipProgramCapabilities.STRUCTURE));
+        assertTrue(compiledLive.valid(), () -> compiledLive.diagnostics().toString());
+        assertFalse(ProgramGraphMigrations.migrate(migratedLive.program(), live.nodeLookup()).changed());
+
+        var repairedSplit = ProgramGraphMigrations.migrate(result.program(), live.nodeLookup());
+        assertTrue(repairedSplit.changed(), "repair programs already split by an older migration");
+        assertEquals(result.program().graph().edges(), repairedSplit.program().graph().edges());
+        var compiledRepaired = live.compile(repairedSplit.program(), Set.of(
+                org.academy.internal.common.ability.aeromanip.program.AeromanipProgramCapabilities.STRUCTURE));
+        assertTrue(compiledRepaired.valid(), () -> compiledRepaired.diagnostics().toString());
+    }
+
+    @Test
+    void productionLaunchAlsoMigratesVectorAuthoredInputs() {
+        var category = AeromanipProgramNodeCatalog.AEROMANIP;
+        var live = org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions.require(category);
+        var entry = BaseAbilityProgramDefinition.entryId(category);
+        var launch = AeromanipProgramNodeIds.LAUNCH_BLOCK_STRUCTURE;
+        var program = program(category, List.of(
+                node(0, entry, entry, new JsonObject()),
+                vectorNode(1, 10, 64, 10),
+                node(2, launch, live.nodeLookup(), legacyLaunchConfiguration(1, 2, 6, true)),
+                vectorNode(3, 0, 1, 0)
+        ), List.of(edge(0, "flow", 2, "flow"), edge(1, "vector", 2, "block"), edge(3, "vector", 2, "direction")));
+        var migrated = ProgramGraphMigrations.migrate(program, live.nodeLookup());
+        assertTrue(migrated.changed());
+        assertTrue(migrated.diagnostics().isEmpty(), () -> migrated.diagnostics().toString());
+        assertFalse(ProgramGraphMigrations.migrate(migrated.program(), live.nodeLookup()).changed());
+        var compiled = live.compile(migrated.program(), Set.of(
+                org.academy.internal.common.ability.aeromanip.program.AeromanipProgramCapabilities.STRUCTURE));
+        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+    }
+
+    private static ProgramGraph.Node vectorNode(int id, double x, double y, double z) {
+        var config = new JsonObject();
+        config.addProperty("x", x);
+        config.addProperty("y", y);
+        config.addProperty("z", z);
+        return new ProgramGraph.Node(id, CommonProgramNodeIds.VECTOR_CONSTRUCT, 1, config);
     }
 
     @Test

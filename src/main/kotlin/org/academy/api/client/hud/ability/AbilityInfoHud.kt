@@ -9,6 +9,7 @@ import com.mojang.blaze3d.textures.GpuTextureView
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component
+import net.neoforged.bus.api.EventPriority
 import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.neoforge.common.NeoForge
 import org.academy.AcademyCraftClient
@@ -25,10 +26,13 @@ import org.academy.api.client.gui.render.Canvas
 import org.academy.api.client.gui.render.UiContext
 import org.academy.api.client.gui.render.VertexWriter
 import org.academy.api.client.gui.widget.*
+import org.academy.api.client.hud.terminal.TerminalHud
 import org.academy.api.client.input.InputSystem
+import org.academy.api.client.input.MouseScrollEvent
 import org.academy.api.client.render.Render
 import org.academy.api.client.render.TextureBinding
 import org.academy.api.client.resources.R
+import org.academy.api.client.util.ClientUtil
 import org.academy.api.client.vanilla.ResizeDisplayEvent
 import org.academy.api.common.ability.AbilityCategory
 import org.academy.api.common.util.L10n
@@ -66,6 +70,12 @@ private const val MP_LABEL_WIDTH = 72f
 private const val MP_LABEL_HEIGHT = 8f
 private const val MP_LABEL_MARGIN_RIGHT = 156f
 private const val MP_LABEL_MARGIN_BOTTOM = 1f
+
+private fun isAltDown(): Boolean {
+    val window = Minecraft.getInstance().window
+    return InputConstants.isKeyDown(window, InputConstants.KEY_LALT)
+            || InputConstants.isKeyDown(window, InputConstants.KEY_RALT)
+}
 
 internal fun shouldShowAbilityResource(category: AbilityCategory, maximum: Float): Boolean {
     return category.resourceSpec.isPresent && maximum.isFinite() && maximum > 0f
@@ -144,6 +154,16 @@ class AbilityInfoHud private constructor() {
     @SubscribeEvent
     fun onResizeDisplay(@Suppress("unused") event: ResizeDisplayEvent) {
         context.rebuildLayout()
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    fun onMouseScroll(event: MouseScrollEvent) {
+        if (event.yOffset == 0.0 || !AbilitySystemClient.isActiveHUD() || selectedSkill == null
+            || !ClientUtil.hasNoScreen() || TerminalHud.isActive || !isAltDown()
+        ) return
+        InputSystem.cancelPendingTaps()
+        event.setCanceled(true)
+        if (event.isCanceled) scrollWheel(if (event.yOffset > 0) -1 else 1)
     }
 
     private class CpBarWidget(
@@ -332,6 +352,38 @@ class AbilityInfoHud private constructor() {
 
                 add("content", CpBarWidget(background, sampler) { root.alpha })
                 add("sp", SpBarWidget(sampler) { root.alpha })
+
+                frame("cp_readout") {
+                    layoutParams = FrameLayoutWidget.LayoutParams().apply {
+                        size(110f, 7f)
+                        gravity(Gravity.BOTTOM_LEFT)
+                        marginLeft = 30f
+                        marginBottom = 8f
+                    }
+                    visibility = Widget.Visibility.GONE
+                    setFrameUpdate {
+                        visibility = if (isAltDown()) Widget.Visibility.VISIBLE else Widget.Visibility.GONE
+                        true
+                    }
+                    for (shadow in listOf(true, false)) {
+                        text("") {
+                            layoutParams = FrameLayoutWidget.LayoutParams().apply {
+                                sizeMode(SizeMode.MATCH_PARENT)
+                            }
+                            translationX = if (shadow) 0.5f else 0f
+                            translationY = if (shadow) 0.5f else 0f
+                            gravity = Gravity.BOTTOM_LEFT
+                            textSize = 6f
+                            if (shadow) textColor = 0xE0000000.toInt()
+                            setFrameUpdate {
+                                val current = AbilitySystemClient.getAvailableCP().roundToInt()
+                                val maximum = AbilitySystemClient.getMaxCP().roundToInt()
+                                text = "$current/$maximum"
+                                true
+                            }
+                        }
+                    }
+                }
 
                 text("") {
                     setFrameUpdate {

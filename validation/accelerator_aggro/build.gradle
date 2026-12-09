@@ -1,0 +1,36 @@
+plugins { id 'net.neoforged.moddev' version '2.0.144' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.neoforged.net/releases' }
+    maven { url = 'https://thedarkcolour.github.io/KotlinForForge/' }
+    maven { url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/' }
+}
+dependencies {
+    implementation files(property('academyJar'), property('bossJar'))
+    implementation 'com.geckolib:geckolib-neoforge-26.2:5.5.5'
+    runtimeOnly 'thedarkcolour:kotlinforforge-neoforge:6.3.0'
+}
+def gameDir = layout.buildDirectory.dir('isolated-client').get().asFile
+neoForge {
+    version = '26.2.0.70'
+    runs {
+        client {
+            client()
+            gameDirectory.set(gameDir)
+            jvmArguments.addAll("--enable-native-access=ALL-UNNAMED", "-javaagent:${file(property('agentJar')).absolutePath}")
+        }
+    }
+    mods { aggro_probe { sourceSet sourceSets.main } }
+}
+tasks.named('runClient') {
+    doFirst {
+        new File(gameDir, 'config').mkdirs()
+        new File(gameDir, 'config/neoforge-client.toml').text = 'showLoadWarnings = false\n'
+        new File(gameDir, 'options.txt').text = 'onboardAccessibility:false\npauseOnLostFocus:false\n'
+    }
+    doLast {
+        if (!new File(gameDir, 'logs/latest.log').text.contains('ACCELERATOR_AGGRO_PASS'))
+            throw new GradleException('Missing encounter receipt')
+    }
+}

@@ -133,6 +133,7 @@ public final class ProgramVm {
                     .map(org.academy.api.common.ability.program.ProgramTargetResolver::caster)
                     .orElse(null) instanceof net.minecraft.server.level.ServerPlayer player) {
                 invocation.get().captureAttention(player);
+                invocation.get().captureCasterSight(player);
             }
             var library = invocation.map(ProgramInvocationContext::packages).orElse(null);
             if (library != null) context.bindPackages((call, inputs, pure) ->

@@ -35,6 +35,7 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.structure.BlockStructure;
 import org.academy.api.common.structure.StructureDynamics;
@@ -43,6 +44,7 @@ import org.academy.api.common.structure.StructureQueries;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.StructureTraction;
 import org.academy.api.common.structure.StructureTractionSession;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.ServerContext;
 import org.academy.api.server.vanilla.MinecraftServerContext;
@@ -234,6 +236,7 @@ public final class PneumaticGrasp extends Skill {
             private double controlledSpeedCap;
             private double holdDistance = DEFAULT_CONTROL_DISTANCE;
             private int activeTicks;
+            private boolean graspPoseActive;
             private boolean ended;
 
             private Context(ServerPlayer player) {
@@ -275,6 +278,7 @@ public final class PneumaticGrasp extends Skill {
                 var look = player.getLookAngle().normalize();
                 if (look.lengthSqr() <= 1.0e-8) {
                     if (structureControl != null) end();
+                    else setGraspPose(false);
                     return;
                 }
                 var skillLevel = Math.clamp(skill.getLevel(player), 0, 2);
@@ -320,7 +324,10 @@ public final class PneumaticGrasp extends Skill {
                             : 0.0;
                 }
                 var target = controlledTarget;
-                if (target == null) return;
+                if (target == null) {
+                    setGraspPose(false);
+                    return;
+                }
                 if (!consumeControlTick(skill)) return;
                 if (ended || controlledTarget != target) return;
                 if (milestone >= 3 && target instanceof LivingEntity living
@@ -340,13 +347,22 @@ public final class PneumaticGrasp extends Skill {
                 if (ended || controlledTarget != target) return;
                 if (!validTarget) {
                     controlledTarget = null;
+                    setGraspPose(false);
                     return;
                 }
                 EntityMotionGuard.runWithMotionSource(
                         player,
                         () -> moveTarget(target, eye, look, skillLevel));
                 if (ended || controlledTarget != target) return;
+                setGraspPose(true);
                 skill.reportActivity(player, true);
+            }
+
+            private void setGraspPose(boolean active) {
+                if (graspPoseActive == active) return;
+                graspPoseActive = active;
+                AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.AERO_VORTEX_WEAVE,
+                        PneumaticGrasp.class, active);
             }
 
             private boolean consumeControlTick(PneumaticGrasp skill) {
@@ -446,15 +462,13 @@ public final class PneumaticGrasp extends Skill {
                 if (ended || structureControl != control) return;
                 spawnStructureEffect(eye, control.worldPoint(), control.targetPosition());
                 if (ended || structureControl != control) return;
+                setGraspPose(true);
                 skill.reportActivity(player, true);
             }
 
             private void spawnStructureEffect(Vec3 eye, Vec3 anchor, Vec3 destination) {
                 if (activeTicks % 6 != 0) return;
-                var beam = anchor.subtract(eye);
-                if (beam.lengthSqr() > 1.0e-8) AeromanipVfx.stream(player.level(), eye, beam, beam.length());
-                AeromanipVfx.vortex(player.level(), anchor, 0.4);
-                AeromanipVfx.burst(player.level(), destination, 0.32);
+                spawnControlEffects(player.level(), eye, anchor, destination, 0.4);
             }
 
             private boolean isControllable(Entity entity, int skillLevel) {
@@ -522,18 +536,25 @@ public final class PneumaticGrasp extends Skill {
 
             private void spawnEffect(Entity target, Vec3 eye, Vec3 destination) {
                 if (!(player.level() instanceof ServerLevel level) || activeTicks % 6 != 0) return;
-                var targetCenter = target.getBoundingBox().getCenter();
-                var beam = targetCenter.subtract(eye);
+                spawnControlEffects(level, eye, target.getBoundingBox().getCenter(),
+                        destination, Math.max(0.4, target.getBbWidth() * 0.7));
+            }
+
+            private void spawnControlEffects(ServerLevel level, Vec3 eye, Vec3 anchor, Vec3 destination, double radius) {
+                var beam = anchor.subtract(eye);
                 if (beam.lengthSqr() > 1.0e-8) {
                     AeromanipVfx.stream(level, eye, beam, beam.length());
                 }
-                AeromanipVfx.vortex(level, targetCenter,
-                        Math.max(0.4, target.getBbWidth() * 0.7));
-                AeromanipVfx.burst(level, destination, 0.32);
+                if (activeTicks % 12 == 0) {
+                    AeromanipVfx.vortex(level, anchor, radius);
+                } else {
+                    AeromanipVfx.burst(level, destination, 0.32);
+                }
             }
 
             @Override
             protected void onUnregistered() {
+                setGraspPose(false);
                 controlledTarget = null;
                 controlledSpeedCap = 0.0;
                 try {

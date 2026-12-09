@@ -9,6 +9,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.program.ForwardingProgramTargetResolver;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
+import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramStructureAnchor;
 import org.academy.api.common.ability.program.ProgramVector;
@@ -41,6 +42,7 @@ import org.academy.internal.common.ability.program.StructureProgramActions;
 import org.academy.internal.common.ability.program.SubLevelProgramControl;
 import org.academy.internal.common.ability.program.ProgramOrientationControl;
 import org.academy.internal.common.ability.program.StructureStaticizationRunner;
+import org.academy.internal.common.ability.program.ProgramReach;
 import org.academy.internal.common.ability.program.registry.AbilityProgramSpatialRanges;
 import org.academy.internal.common.ability.program.ProgramPowerScale;
 import org.academy.internal.common.ability.program.ServerProgramTargetResolver;
@@ -67,7 +69,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
             AeromanipProgramNodeCatalog.AEROMANIP).queryRange();
     public static final double MAX_ACTION_RANGE = AbilityProgramSpatialRanges.forCategory(
             AeromanipProgramNodeCatalog.AEROMANIP).actionRange();
-    public static final int MAX_QUERY_RESULTS = 128;
+    public static final int MAX_QUERY_RESULTS = ProgramFactor.Collection.MAX_MEMBERS;
     private static final float STRUCTURE_EXTRACT_COST = 30.0f;
     private static final float STRUCTURE_CONTROL_COST = 10.0f;
     private static final float STRUCTURE_MOVE_COST = 5.0f;
@@ -78,6 +80,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     private final ServerPlayer player;
     private final float costMultiplier;
     private final ServerProgramTargetResolver targets;
+    private final ProgramReach actionReach;
     private final UUID runtimeToken = UUID.randomUUID();
     private final SubLevelProgramControl subLevelControls;
     private final ProgramOrientationControl orientationControls;
@@ -101,10 +104,11 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     public ServerAeromanipProgramRuntime(ServerPlayer player, float costMultiplier) {
         this.player = Objects.requireNonNull(player, "player");
         this.costMultiplier = requireCostMultiplier(costMultiplier);
-        targets = new ServerProgramTargetResolver(player, MAX_QUERY_RANGE, MAX_QUERY_RESULTS);
-        subLevelControls = new SubLevelProgramControl(player, runtimeToken, MAX_ACTION_RANGE);
-        orientationControls = new ProgramOrientationControl(player, MAX_ACTION_RANGE, this::validateOrientationControl);
-        groupControls = new org.academy.internal.common.ability.program.ServerStructureGroupControl(player, MAX_ACTION_RANGE, Skills.HIGH_SPEED_JET.get(),
+        targets = new ServerProgramTargetResolver(player, AeromanipProgramNodeCatalog.AEROMANIP, MAX_QUERY_RESULTS);
+        actionReach = ProgramReach.action(player, AeromanipProgramNodeCatalog.AEROMANIP);
+        subLevelControls = new SubLevelProgramControl(player, runtimeToken, actionReach);
+        orientationControls = new ProgramOrientationControl(player, actionReach, this::validateOrientationControl);
+        groupControls = new org.academy.internal.common.ability.program.ServerStructureGroupControl(player, actionReach, Skills.HIGH_SPEED_JET.get(),
                 (STRUCTURE_CONTROL_COST + STRUCTURE_MOVE_COST) * costMultiplier,
                 () -> requireCasterReady(Skills.HIGH_SPEED_JET.get()), reference -> org.academy.internal.common.ability.program.ServerStructureGroupControl.jetRejection(player, reference), reference -> org.academy.internal.common.ability.program.ServerStructureGroupMovement.Profile.jet());
     }
@@ -168,17 +172,18 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
 
     @Override
     public ProgramActionTransaction.ProgramAction pushVelocity(Object entityReference, ProgramDirection direction,
-                                                                 double speed) {
+                                                                 double speed, float power) {
         if (!Double.isFinite(speed)) throw new IllegalArgumentException("Push speed must be finite");
+        ProgramPowerScale.require(power);
         return () -> {
             var skill = Skills.PNEUMATIC_GRASP.get();
             requireCasterReady(skill);
-            var target = requirePushTarget(entityReference, pushRange(1));
+            var target = requirePushTarget(entityReference, pushRange(power));
             if (speed == 0) return ProgramActionTransaction.Undo.NONE;
             var multiplier = requireForceMultiplier(target);
-            var cap = airflowPushSpeed(1) * multiplier;
+            var cap = airflowPushSpeed(power) * multiplier;
             var delta = vector(direction).scale(Math.clamp(speed / 20, -64, 64));
-            charge(skill, airflowPushCost(1));
+            charge(skill, airflowPushCost(power));
             var undo = impulses.add(player, target, delta, cap);
             target.resetFallDistance();
             spawnPushEffect(target);
@@ -190,7 +195,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     public ProgramActionTransaction.ProgramAction vortexPull(ProgramWorldPosition position) {
         return () -> {
             requireCasterReady(Skills.VORTEX_PULL.get());
-            if (!VortexPull.Server.pullAt(player, targets.requireLocalPosition(position), costMultiplier)) {
+            if (!VortexPull.Server.pullAt(player, targets.requireSameDimensionPosition(position), costMultiplier, actionReach::contains)) {
                 throw new IllegalStateException("Vortex pull was rejected");
             }
             return ProgramActionTransaction.Undo.NONE;
@@ -201,7 +206,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     public ProgramActionTransaction.ProgramAction adiabaticCompression(ProgramWorldPosition position, int ticks) {
         return () -> {
             requireCasterReady(Skills.ADIABATIC_COMPRESSION.get());
-            var close = AdiabaticCompression.Server.startAt(player, targets.requireLocalPosition(position), ticks);
+            var close = AdiabaticCompression.Server.startAt(player, targets.requireSameDimensionPosition(position), ticks, actionReach::contains);
             if (close == null) throw new IllegalStateException("Adiabatic compression was rejected");
             return close::run;
         };
@@ -305,11 +310,13 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
                 requireCasterReady(Skills.HIGH_SPEED_JET.get());
                 durationTicks = requireJetDuration(durationSeconds);
                 var previousTicks = new LinkedHashMap<HighSpeedJetNozzle, Integer>();
-                for (var nozzle : HighSpeedJet.Server.ownedNozzles(targets.level(), player)) {
+                var nozzles = actionReach.resolve().entities(player, HighSpeedJetNozzle.class, Double.POSITIVE_INFINITY,
+                        nozzle -> !nozzle.isRemoved() && nozzle.isOwnedBy(player));
+                for (var nozzle : nozzles) {
                     previousTicks.put(nozzle, nozzle.activeTicks());
                 }
                 var activated = HighSpeedJet.Server.activateOwnedNozzles(
-                        player, durationTicks, costMultiplier);
+                        player, durationTicks, costMultiplier, nozzles);
                 return () -> activated.forEach(nozzle -> {
                     if (!nozzle.isRemoved()) {
                         nozzle.restoreActiveTicks(previousTicks.getOrDefault(nozzle, 0));
@@ -327,18 +334,15 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     ) {
         requireCasterReady(Skills.HIGH_SPEED_JET.get());
         var resolvedCenter = targets.requireLocalPosition(center);
-        if (resolvedCenter.distanceToSqr(player.position())
-                > MAX_QUERY_RANGE * MAX_QUERY_RANGE) {
-            throw new IllegalArgumentException("Jet nozzle query center is outside program range");
-        }
+        var area = ProgramReach.query(player, AeromanipProgramNodeCatalog.AEROMANIP).resolve();
         if (!Double.isFinite(radius) || radius < 1.0) {
             throw new IllegalArgumentException("Invalid query radius");
         }
         return HighSpeedJetStructureService.countOwnedNozzles(
                 player,
                 resolvedCenter,
-                Math.min(radius, MAX_QUERY_RANGE),
-                direction == null ? null : normalizedVector(direction)
+                Math.min(radius, area.maximumRadius()),
+                direction == null ? null : normalizedVector(direction), area
         );
     }
 
@@ -496,7 +500,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     public ProgramStructureOperationResult structureControlStatus(ProgramStructureControl control) {
         requireCasterReady(Skills.HIGH_SPEED_JET.get());
         var rejection = validateControl(control);
-        return rejection == null ? org.academy.internal.common.ability.program.ProgramStructureControlChecks.inspect(player, control, MAX_ACTION_RANGE)
+        return rejection == null ? org.academy.internal.common.ability.program.ProgramStructureControlChecks.inspect(player, control, actionReach)
                 : ProgramStructureOperationResult.rejected(rejection);
     }
 
@@ -522,8 +526,8 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
         }
         Vec3 destination = null;
         if (target != null) {
-            destination = targets.requireLocalPosition(target);
-            if (destination.distanceToSqr(player.position()) > MAX_ACTION_RANGE * MAX_ACTION_RANGE) {
+            destination = targets.requireSameDimensionPosition(target);
+            if (!actionReach.contains(destination)) {
                 return StructureOperation.rejected("target_out_of_range");
             }
         }
@@ -724,9 +728,11 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
         if (!(value instanceof Entity entity)
                 || !targets.sameUsableLevel(entity)
                 || (entity != player && (!AeromanipTargeting.canAffectNegatively(player, entity)
-                || AeromanipTargeting.isBoss(entity)))
-                || entity.distanceToSqr(player) > range * range) {
+                || AeromanipTargeting.isBoss(entity)))) {
             throw new IllegalArgumentException("Entity cannot be pushed by this program");
+        }
+        if (!actionReach.contains(entity.position())) {
+            throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_OUT_OF_RANGE, "entity", Double.toString(actionReach.playerRadius()));
         }
         if (!EntityMotionGuard.canApplyMotionFrom(player, entity)) {
             throw new IllegalArgumentException("Entity rejected forced airflow movement");
@@ -776,8 +782,8 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     }
 
     private Vec3 requireLaminarOrigin(@Nullable ProgramWorldPosition origin) {
-        var value = origin == null ? player.getEyePosition() : targets.requireLocalPosition(origin);
-        if (value.distanceToSqr(player.position()) > MAX_ACTION_RANGE * MAX_ACTION_RANGE) {
+        var value = origin == null ? player.getEyePosition() : targets.requireSameDimensionPosition(origin);
+        if (!actionReach.contains(value)) {
             throw new IllegalArgumentException("Laminar Cut origin is outside program range");
         }
         return value;
@@ -844,7 +850,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
             if (!(targetReference instanceof Entity entity)
                     || !targets.sameUsableLevel(entity)
                     || entity instanceof HighSpeedJetNozzle
-                    || entity.distanceToSqr(player) > MAX_ACTION_RANGE * MAX_ACTION_RANGE) {
+                    || !actionReach.contains(entity.position())) {
                 throw new IllegalArgumentException(
                         "Entity cannot support a temporary jet nozzle");
             }
@@ -853,9 +859,9 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
         if (!(targetReference instanceof ProgramBlockPosition block)) {
             throw new IllegalArgumentException("Temporary nozzle block target is invalid");
         }
-        var center = targets.requireLocalPosition(new ProgramWorldPosition(
+        var center = targets.requireSameDimensionPosition(new ProgramWorldPosition(
                 block.dimension(), block.x() + 0.5, block.y() + 0.5, block.z() + 0.5));
-        if (center.distanceToSqr(player.position()) > MAX_ACTION_RANGE * MAX_ACTION_RANGE) {
+        if (!actionReach.contains(center)) {
             throw new IllegalArgumentException("Temporary nozzle block is outside program range");
         }
         var pos = new BlockPos(block.x(), block.y(), block.z());
@@ -869,9 +875,9 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
         if (block == null) {
             throw new IllegalArgumentException("Block structure seed is missing");
         }
-        var center = targets.requireLocalPosition(new ProgramWorldPosition(
+        var center = targets.requireSameDimensionPosition(new ProgramWorldPosition(
                 block.dimension(), block.x() + 0.5, block.y() + 0.5, block.z() + 0.5));
-        if (center.distanceToSqr(player.position()) > MAX_ACTION_RANGE * MAX_ACTION_RANGE) {
+        if (!actionReach.contains(center)) {
             throw new IllegalArgumentException("Block structure seed is outside program range");
         }
         var position = new BlockPos(block.x(), block.y(), block.z());
@@ -946,7 +952,8 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     }
 
     private static double pushRange(float power) {
-        return ProgramPowerScale.interpolate(power, 8.0, 16.0, 24.0);
+        ProgramPowerScale.require(power);
+        return MAX_ACTION_RANGE;
     }
 
     private static double airflowPushSpeed(float power) {

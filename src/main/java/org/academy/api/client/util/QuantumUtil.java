@@ -2,11 +2,25 @@ package org.academy.api.client.util;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import org.academy.internal.client.renderer.entity.layers.quantum.QuantumData;
 import org.academy.internal.common.attachment.AttachmentTypes;
+import org.academy.internal.common.world.damagesource.DamageTypes;
 
 public class QuantumUtil {
+    public static boolean shouldSkipQuantum(boolean alive, boolean spectator, boolean creative) {
+        return !alive || spectator || creative;
+    }
+
+    public static boolean isImmuneTarget(LivingEntity target) {
+        if (target == null) return true;
+        boolean spectator = target.isSpectator();
+        boolean creative = target instanceof Player player && DamageTypes.isImmunePlayer(player);
+        return shouldSkipQuantum(target.isAlive(), spectator, creative);
+    }
+
     public static void enableQuantum(LivingEntity target, float intensity, int color) {
+        if (isImmuneTarget(target)) return;
         var data = new QuantumData(true, intensity, color, 600);
         target.setData(AttachmentTypes.QUANTUM_DATA.get(), data);
     }
@@ -20,6 +34,10 @@ public class QuantumUtil {
 
         var data = self.getData(AttachmentTypes.QUANTUM_DATA.get());
         if (!data.active()) return;
+        if (isImmuneTarget(self)) {
+            disableQuantum(self);
+            return;
+        }
 
         if (updateQuantumDuration(self, data)) {
             if (self.tickCount % 20 == 0) applyHealthFluctuation(self);

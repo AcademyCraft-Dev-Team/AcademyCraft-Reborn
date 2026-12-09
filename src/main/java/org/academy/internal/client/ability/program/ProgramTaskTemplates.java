@@ -37,6 +37,9 @@ public final class ProgramTaskTemplates {
     private static final Identifier LOOK_DIRECTION = ProgramFactorCatalog.variant(CommonProgramNodeIds.ENTITY_LOOK_DIRECTION);
     private static final Identifier TEMPLATE_FACTOR = AcademyCraft.academy("program/core/compat/template_factor");
     private static final Identifier SINGLE_FACTOR = AcademyCraft.academy("program/core/collection/factor_single");
+    private static final Identifier SAMPLE_FACTOR = AcademyCraft.academy("program/core/state/factor_sample");
+    private static final Identifier EMPTY_COLLECTION = AcademyCraft.academy("program/core/collection/factor_empty");
+    private static final Identifier COMPARE_SIZE = AcademyCraft.academy("program/core/collection/factor_size_compare");
 
     private ProgramTaskTemplates() {}
 
@@ -155,7 +158,7 @@ public final class ProgramTaskTemplates {
             }
             case LOOK_DIRECTION, CUT_INTERFERENCE -> {
                 boolean legacy = kind.shape == Shape.CUT_INTERFERENCE
-                        && !(definition.nodeLookup().find(kind.action) instanceof ProgramFactorCatalog.Adapter<?>);
+                        && ProgramFactorCatalog.adapter(definition.nodeLookup().find(kind.action)) == null;
                 int caster = builder.add(legacy ? CommonProgramNodeIds.CASTER : CASTER, 24, 220);
                 int direction = builder.add(legacy ? CommonProgramNodeIds.ENTITY_LOOK_DIRECTION : LOOK_DIRECTION, 270, 220);
                 int action = builder.add(kind.action, kind.shape == Shape.CUT_INTERFERENCE ? 790 : 530, 48);
@@ -379,11 +382,21 @@ public final class ProgramTaskTemplates {
         int singleton = b.add(SINGLE_FACTOR, 280, 250);
         int filter = b.add(ProgramFactorCatalog.variant(CommonProgramNodeIds.FILTER_BLOCK_EXACT), 540, 250,
                 config -> config.addProperty("selectors", "minecraft:stone"));
-        int action = b.add(kind.action, 800, 48);
+        int sample = b.add(SAMPLE_FACTOR, 800, 48);
+        int empty = b.add(EMPTY_COLLECTION, 800, 440);
+        int nonempty = b.add(COMPARE_SIZE, 1060, 250, config -> config.addProperty("operator", "greater"));
+        int branch = b.add(CommonProgramNodeIds.BRANCH, 1320, 48);
+        int action = b.add(kind.action, 1580, 48);
         b.connect(target, "value", singleton, "value");
         b.connect(singleton, "result", filter, "blocks");
-        b.connect(filter, "blocks", action, "targets");
-        b.connect(entry, "flow", action, "flow");
+        b.connect(filter, "blocks", sample, "value");
+        b.connect(entry, "flow", sample, "flow");
+        b.connect(sample, "value", nonempty, "left");
+        b.connect(empty, "value", nonempty, "right");
+        b.connect(sample, "flow", branch, "flow");
+        b.connect(nonempty, "result", branch, "condition");
+        b.connect(branch, "true", action, "flow");
+        b.connect(sample, "value", action, "targets");
     }
 
     private static void rosterGuardTask(Builder b, int entry, Kind kind) {
@@ -469,7 +482,8 @@ public final class ProgramTaskTemplates {
                     CommonProgramNodeIds.WORLD_POSITION_DISTANCE, CommonProgramNodeIds.SCALAR_CONSTANT,
                     CommonProgramNodeIds.NUMERIC_COMPARE, CommonProgramNodeIds.BRANCH, CommonProgramNodeIds.STOP);
             case FILTERED_BLOCK -> List.of(kind.action, LOOK_FACTOR, SINGLE_FACTOR,
-                    ProgramFactorCatalog.variant(CommonProgramNodeIds.FILTER_BLOCK_EXACT));
+                    ProgramFactorCatalog.variant(CommonProgramNodeIds.FILTER_BLOCK_EXACT),
+                    SAMPLE_FACTOR, EMPTY_COLLECTION, COMPARE_SIZE, CommonProgramNodeIds.BRANCH);
             case ROSTER_GUARD -> List.of(kind.action, PrecisionProgramNodeIds.id(PrecisionGraph.NodeKind.ROSTER),
                     PrecisionProgramNodeIds.id(PrecisionGraph.NodeKind.ABILITY_SUPPORTED), CommonProgramNodeIds.FILTER_ENTITY_ALIVE,
                     CommonProgramNodeIds.SAMPLE_VALUE, CommonProgramNodeIds.collection("entity", "size"),
@@ -540,7 +554,7 @@ public final class ProgramTaskTemplates {
         private boolean isFactorAdapter(int nodeId) {
             var type = document.program().graph().nodes().stream().filter(node -> node.id() == nodeId)
                     .map(ProgramGraph.Node::type).findFirst().orElseThrow();
-            return definition.nodeLookup().find(type) instanceof ProgramFactorCatalog.Adapter<?>;
+            return ProgramFactorCatalog.adapter(definition.nodeLookup().find(type)) != null;
         }
 
         private int scalar(String type, String value, double x, double y) {

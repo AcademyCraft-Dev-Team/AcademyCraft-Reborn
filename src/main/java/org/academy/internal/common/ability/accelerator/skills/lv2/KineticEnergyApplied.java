@@ -15,6 +15,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -86,6 +87,7 @@ import java.util.*;
 public class KineticEnergyApplied extends Skill {
     public static final int MIN_IMPACT_LEVEL = 1;
     public static final int MAX_IMPACT_LEVEL = 3;
+    public static final int MAX_ACTOR_IMPACT_LEVEL = 6;
     public static final int DEFAULT_IMPACT_LEVEL = 1;
     public static final int PROGRAM_IMPACT_LEVEL = 3;
     public static final float BASE_PROGRAM_DAMAGE = 13.0f;
@@ -130,12 +132,20 @@ public class KineticEnergyApplied extends Skill {
     }
 
     public static float getImpactRadius(int impactLevel) {
-        var level = clampImpactLevel(impactLevel);
+        return getActorImpactRadius(clampImpactLevel(impactLevel));
+    }
+
+    public static float getActorImpactRadius(int impactLevel) {
+        var level = Mth.clamp(impactLevel, MIN_IMPACT_LEVEL, MAX_ACTOR_IMPACT_LEVEL);
         return level * 2.0f + 2.0f;
     }
 
     public static float getImpactDamage(int impactLevel, float abilityPower, float damageMultiplier) {
-        var level = clampImpactLevel(impactLevel);
+        return getActorImpactDamage(clampImpactLevel(impactLevel), abilityPower, damageMultiplier);
+    }
+
+    public static float getActorImpactDamage(int impactLevel, float abilityPower, float damageMultiplier) {
+        var level = Mth.clamp(impactLevel, MIN_IMPACT_LEVEL, MAX_ACTOR_IMPACT_LEVEL);
         return (BASE_IMPACT_DAMAGE + level * level)
                 * Math.max(0.0f, abilityPower)
                 * Math.max(0.0f, damageMultiplier);
@@ -391,7 +401,7 @@ public class KineticEnergyApplied extends Skill {
         private static void attackAir(ServerPlayer player) {
             if (!(player.level() instanceof ServerLevel level)) return;
             if (!serverSeesAir(player, level)) return;
-            if (!claimImpactTrigger(player, level.getGameTime())) return;
+            if (!claimImpactTrigger(player)) return;
 
             var impactLevel = clampImpactLevel(player.getData(AttachmentTypes.KINETIC_IMPACT_LEVEL.get()));
             var look = normalizeOrDefault(player.getViewVector(1.0f));
@@ -399,7 +409,8 @@ public class KineticEnergyApplied extends Skill {
             executeImpact(level, player, center, look, impactLevel, null);
         }
 
-        private static boolean claimImpactTrigger(ServerPlayer player, long currentTick) {
+        private static boolean claimImpactTrigger(ServerPlayer player) {
+            long currentTick = player.tickCount;
             var playerId = player.getUUID();
             var previousTick = LAST_IMPACT_TRIGGER_TICKS.get(playerId);
             if (previousTick != null && !isDistinctImpactTrigger(previousTick, currentTick)) return false;
@@ -608,13 +619,28 @@ public class KineticEnergyApplied extends Skill {
                     DamageTypes.CTA
             );
             var targets = AreaEffectTargets.inSphereByBoundsCenter(level, center, radius,
-                    target -> target != player
-                            && !target.isSpectator()
-                            && !CtaFriendlyFireWhitelist.shouldProtect(player, target));
+                    target -> canStrikeTarget(player, target));
 
             for (var target : targets) {
                 applyImpactDamage(level, player, target, source, damage);
             }
+        }
+
+        public static boolean canStrikeTarget(ServerPlayer player, LivingEntity target) {
+            return target != player && target.level() == player.level() && target.isAlive()
+                    && !target.isSpectator() && !CtaFriendlyFireWhitelist.shouldProtect(player, target);
+        }
+
+        /** Applies the native contact damage to one target after the caller has paid its CP cost. */
+        public static void strikeTarget(ServerPlayer player, LivingEntity target, Vec3 direction, int impactLevel) {
+            if (!canStrikeTarget(player, target)) return;
+            var level = player.level();
+            var system = AbilitySystemServer.getSystem(player);
+            var source = SkillDamageSource.of(player, Skills.KINETIC_ENERGY_APPLIED.get(), DamageTypes.CTA);
+            var damage = getImpactDamage(impactLevel, system.getPlayerAbilityPowerMultiplier(player.getUUID()),
+                    system.getPlayerDamageMultiplier(player.getUUID()));
+            applyImpactDamage(level, player, target, source, damage);
+            spawnShockwave(level, player, target.getBoundingBox().getCenter(), direction, 1.0f, impactLevel);
         }
 
         private static void applyImpactDamage(ServerLevel level, ServerPlayer player, LivingEntity target,
@@ -965,7 +991,7 @@ public class KineticEnergyApplied extends Skill {
             if (!(event.getEntity() instanceof ServerPlayer player)) return;
             if (!(event.getTarget() instanceof LivingEntity target) || !target.isAlive()) return;
             if (!Server.canCreateShockwave(player)) return;
-            if (!Server.claimImpactTrigger(player, player.level().getGameTime())) return;
+            if (!Server.claimImpactTrigger(player)) return;
 
             var center = target.getBoundingBox().getCenter();
             var impactLevel = clampImpactLevel(player.getData(AttachmentTypes.KINETIC_IMPACT_LEVEL.get()));
@@ -978,7 +1004,7 @@ public class KineticEnergyApplied extends Skill {
             if (!(event.getEntity() instanceof ServerPlayer player)) return;
             if (event.getAction() != PlayerInteractEvent.LeftClickBlock.Action.START) return;
             if (!Server.canCreateShockwave(player)) return;
-            if (!Server.claimImpactTrigger(player, player.level().getGameTime())) return;
+            if (!Server.claimImpactTrigger(player)) return;
 
             var aim = org.academy.api.server.ability.WorldBlockTargets.clip(player, player.getEyePosition(),
                     player.getEyePosition().add(player.getLookAngle().scale(player.blockInteractionRange())), ClipContext.Block.OUTLINE);
@@ -995,7 +1021,7 @@ public class KineticEnergyApplied extends Skill {
         public static void onStructureMining(org.academy.api.common.structure.StructureMiningEvent event) {
             if (event.isCanceled() || event.phase() != org.academy.api.common.structure.StructureMiningEvent.Phase.START) return;
             var player = event.actor();
-            if (!Server.canCreateShockwave(player) || !Server.claimImpactTrigger(player, player.level().getGameTime())) return;
+            if (!Server.canCreateShockwave(player) || !Server.claimImpactTrigger(player)) return;
             var center = event.hit().worldPoint();
             var impactLevel = clampImpactLevel(player.getData(AttachmentTypes.KINETIC_IMPACT_LEVEL.get()));
             Server.executeImpact(player.level(), player, center, center.subtract(player.getEyePosition()), impactLevel, null);
@@ -1022,22 +1048,27 @@ public class KineticEnergyApplied extends Skill {
             LAST_IMPACT_TRIGGER_TICKS.remove(player.getUUID());
         }
 
-        @SubscribeEvent
-        public static void onIncomingDamage(LivingIncomingDamageEvent event) {
-            var source = event.getSource();
-            if (ReflectedSkillDamageSource.isReflected(source)) return;
+        private static LivingEntity augmentingActor(DamageSource source, LivingEntity target) {
+            if (ReflectedSkillDamageSource.isReflected(source)) return null;
             if (source instanceof SkillDamageSource skillSource
-                    && skillSource.getSkill() == Skills.KINETIC_ENERGY_APPLIED.get()) return;
+                    && skillSource.getSkill() == Skills.KINETIC_ENERGY_APPLIED.get()) return null;
 
             var owner = source.getEntity() instanceof LivingEntity caster ? caster
                     : source.getDirectEntity() instanceof Projectile projectile && projectile.getOwner() instanceof LivingEntity shooter ? shooter
                     : source.getDirectEntity() instanceof LivingEntity direct ? direct : null;
-            if (owner == null || owner == event.getEntity() || !(owner.level() instanceof ServerLevel)) return;
+            return owner != target && owner != null && owner.level() instanceof ServerLevel ? owner : null;
+        }
+
+        @SubscribeEvent
+        public static void onIncomingDamage(LivingIncomingDamageEvent event) {
+            var target = event.getEntity();
+            var owner = augmentingActor(event.getSource(), target);
+            if (owner == null) return;
             var skill = Skills.KINETIC_ENERGY_APPLIED.get();
             float bonusDamage;
             if (owner instanceof ServerPlayer player) {
                 if (!skill.isEnabled(player)) return;
-                if (CtaFriendlyFireWhitelist.shouldProtect(player, event.getEntity())) {
+                if (CtaFriendlyFireWhitelist.shouldProtect(player, target)) {
                     event.setAmount(0.0f);
                     event.setCanceled(true);
                     return;
@@ -1046,14 +1077,33 @@ public class KineticEnergyApplied extends Skill {
                 bonusDamage = 4f * system.getPlayerAbilityPowerMultiplier(player.getUUID())
                         * system.getPlayerDamageMultiplier(player.getUUID());
             } else {
-                if (!EntityAbilityService.isRunning(owner, skill.getKey())
-                        || !EntityAbilityService.mayTarget(owner, event.getEntity())) return;
-                var profile = EntityAbilityService.inspect(owner).orElseThrow().profile();
-                bonusDamage = (float) (4 * profile.abilityPower() * profile.damageMultiplier());
+                bonusDamage = actorBonusDamage(owner, target);
+                if (bonusDamage < 0.0f) return;
             }
             event.setAmount(event.getAmount() * 2.0f);
-            CTADamageUtil.applyCompositeDamage(event.getEntity(), owner,
-                    SkillDamageSource.of(owner, skill, DamageTypes.CTA), bonusDamage);
+            applyBonusDamage(target, owner, bonusDamage);
+        }
+
+        /** Actor damage that bypasses the normal incoming damage event. */
+        public static float augmentActorTrueDamage(LivingEntity target, DamageSource source, float amount) {
+            var owner = augmentingActor(source, target);
+            if (owner == null || owner instanceof ServerPlayer) return amount;
+            var bonus = actorBonusDamage(owner, target);
+            if (bonus < 0.0f) return amount;
+            applyBonusDamage(target, owner, bonus);
+            return (float) Math.min(Float.MAX_VALUE, 2.0 * amount);
+        }
+
+        private static float actorBonusDamage(LivingEntity owner, LivingEntity target) {
+            if (!EntityAbilityService.isRunning(owner, Skills.KINETIC_ENERGY_APPLIED.get().getKey())
+                    || !EntityAbilityService.mayTarget(owner, target)) return -1.0f;
+            var profile = EntityAbilityService.inspect(owner).orElseThrow().profile();
+            return (float) (4 * profile.abilityPower() * profile.damageMultiplier());
+        }
+
+        private static void applyBonusDamage(LivingEntity target, LivingEntity owner, float damage) {
+            CTADamageUtil.applyCompositeDamage(target, owner,
+                    SkillDamageSource.of(owner, Skills.KINETIC_ENERGY_APPLIED.get(), DamageTypes.CTA), damage);
         }
     }
 }

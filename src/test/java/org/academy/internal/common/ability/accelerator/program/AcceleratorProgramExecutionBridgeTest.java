@@ -4,8 +4,10 @@ import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.*;
+import org.academy.api.common.structure.StructureRef;
 import org.academy.internal.common.ability.program.*;
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
+import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
@@ -16,6 +18,42 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AcceleratorProgramExecutionBridgeTest {
+    @Test
+    void factorStructureImpulseUsesTheActiveReferenceAndPreservesSignedSpeed() {
+        var category = AcceleratorProgramNodeCatalog.ACCELERATOR;
+        var definition = AbilityProgramDefinitions.require(category);
+        var runtime = new FakeRuntime(List.of());
+        var structure = new StructureRef(UUID.randomUUID(), Identifier.withDefaultNamespace("overworld"),
+                Identifier.parse("academy:native"), 1L);
+        runtime.activeStructure = new ProgramStructureReference(structure, UUID.randomUUID());
+        var text = new JsonObject();
+        text.addProperty("value", structure.id() + "|" + structure.dimension() + "|" + structure.backend()
+                + "|" + structure.generation() + "|" + runtime.activeStructure.runtimeId());
+        var kind = new JsonObject();
+        kind.addProperty("kind", "structure");
+        var direction = new JsonObject();
+        direction.addProperty("z", 2);
+        var graph = new ProgramGraph(List.of(
+                node(0, BaseAbilityProgramDefinition.entryId(category), new JsonObject()),
+                node(1, CommonProgramNodeIds.TEXT_CONSTANT, text),
+                node(2, Identifier.parse("academy:program/core/query/text_to_factor"), kind),
+                node(3, CommonProgramNodeIds.VECTOR_CONSTRUCT, direction),
+                floatNode(4, -7.5),
+                node(5, CommonProgramNodeIds.FACTOR_VECTOR_PUSH, kind)
+        ), List.of(edge(0, "flow", 5, "flow"), edge(1, "value", 2, "text"),
+                edge(2, "value", 5, "structure"), edge(3, "vector", 5, "direction"),
+                edge(4, "value", 5, "velocity")));
+        var compiled = definition.compile(graph, Set.of(Identifier.parse("academy:vector_accel")));
+        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var transaction = new ProgramActionTransaction();
+        var result = AcceleratorProgramExecutionBridge.execute(compiled.program(), 0, runtime, transaction);
+        assertEquals(ProgramVmResult.Status.COMPLETED, result.status(), result::toString);
+        assertTrue(transaction.commit().successful());
+        assertEquals(List.of("push_structure:-7.5:0.0,0.0,1.0"), runtime.applied);
+        assertTrue(transaction.rollback().successful());
+        assertTrue(runtime.applied.isEmpty());
+    }
+
     @Test
     void whiteWingActionsStageInFlowOrderAndRollbackTheirOwnEffects() {
         var category = AcceleratorProgramNodeCatalog.ACCELERATOR;
@@ -68,7 +106,7 @@ class AcceleratorProgramExecutionBridgeTest {
         var configuration = document.program().graph().nodes().getFirst()
                 .configuration().getAsJsonObject();
 
-        assertEquals(Set.of("power", "destroy_blocks", "radius"),
+        assertEquals(Set.of("power", "destroy_blocks", "radius", "directed"),
                 configuration.keySet());
         assertFalse(configuration.get("destroy_blocks").getAsBoolean());
         assertEquals(1.0f, configuration.get("power").getAsFloat());
@@ -406,6 +444,7 @@ class AcceleratorProgramExecutionBridgeTest {
     private static final class FakeRuntime implements AcceleratorProgramRuntime {
         private final List<?> projectiles;
         private final List<String> applied = new ArrayList<>();
+        private ProgramStructureReference activeStructure;
 
         private FakeRuntime(List<?> projectiles) {
             this.projectiles = projectiles;
@@ -424,6 +463,18 @@ class AcceleratorProgramExecutionBridgeTest {
         @Override
         public List<?> incomingProjectiles() {
             return projectiles;
+        }
+
+        @Override
+        public boolean isStructureValid(ProgramStructureReference structure) {
+            return structure.equals(activeStructure);
+        }
+
+        @Override
+        public ProgramActionTransaction.ProgramAction pushStructure(
+                ProgramStructureReference structure, ProgramDirection direction, double speed) {
+            assertEquals(activeStructure, structure);
+            return action("push_structure:" + speed + ":" + directionKey(direction));
         }
 
         @Override

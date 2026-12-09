@@ -4,24 +4,33 @@ import com.geckolib.animation.state.BoneSnapshot;
 import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.renderer.base.GeoRenderState;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.world.entity.Avatar;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import org.academy.AcademyCraft;
 import org.academy.api.client.input.InputSystem;
 import org.academy.internal.client.definitions.WingFlightAnimations;
+import org.academy.internal.client.time.TemporalPresentationClock;
 import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
 import org.academy.internal.common.attachment.AttachmentTypes;
 
-import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Map;
-import java.util.UUID;
 
 import static org.lwjgl.glfw.GLFW.*;
 
 /**
  * Resolves synchronized wing controls into per-avatar animation playback.
  */
+@EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
 public final class WingFlightAnimationClient {
-    private static final Map<UUID, WingFlightAnimationTimeline> TIMELINES = new HashMap<>();
+    private static final Map<Avatar, TrackedTimeline> TIMELINES = new IdentityHashMap<>();
     private static final DataTicket<BonePose> BONE_POSE = DataTicket.create("academy:wing_flight_pose", BonePose.class);
 
     private WingFlightAnimationClient() {
@@ -33,6 +42,7 @@ public final class WingFlightAnimationClient {
             float partialTick
     ) {
         var playback = sample(avatar, partialTick);
+        org.academy.internal.client.renderer.entity.layers.DarkmatterSixWingLayer.prepare(avatar, state, playback);
         var geoState = (GeoRenderState) state;
         var bones = WingFlightAnimations.sample(playback, geoState);
         geoState.addGeckolibData(BONE_POSE, bones == null ? null : new BonePose(bones));
@@ -53,15 +63,49 @@ public final class WingFlightAnimationClient {
             Avatar avatar,
             float partialTick
     ) {
-        var requested = requestedPose(avatar);
-        var id = avatar.getUUID();
-        var timeline = TIMELINES.computeIfAbsent(id, _ -> new WingFlightAnimationTimeline());
-        var playback = timeline.update(requested, avatar.tickCount + partialTick);
+        var tracked = TIMELINES.get(avatar);
+        boolean frozen = TemporalPresentationClock.effectiveEntityRate(avatar) <= 0.0D;
+        var requested = (frozen && tracked != null) ? tracked.lastRequested : requestedPose(avatar);
+        if (tracked == null) {
+            tracked = new TrackedTimeline(requested);
+            TIMELINES.put(avatar, tracked);
+        } else {
+            tracked.lastRequested = requested;
+        }
+        var playback = tracked.timeline.update(requested, TemporalPresentationClock.sampleEntityTicks(avatar));
         if (requested == WingFlightPose.Pose.IDLE
                 && playback.phase() == WingFlightAnimationTimeline.Phase.IDLE) {
-            TIMELINES.remove(id);
+            TIMELINES.remove(avatar);
         }
         return playback;
+    }
+
+    @SubscribeEvent
+    public static void onEntityLeave(EntityLeaveLevelEvent event) {
+        if (event.getLevel() instanceof ClientLevel && event.getEntity() instanceof Avatar avatar) {
+            TIMELINES.remove(avatar);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLevelUnload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ClientLevel level) {
+            TIMELINES.keySet().removeIf(avatar -> avatar.level() == level);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        TIMELINES.clear();
+    }
+
+    private static final class TrackedTimeline {
+        final WingFlightAnimationTimeline timeline = new WingFlightAnimationTimeline();
+        WingFlightPose.Pose lastRequested;
+
+        TrackedTimeline(WingFlightPose.Pose initial) {
+            this.lastRequested = initial;
+        }
     }
 
     /** The body and every armor layer share one Gecko evaluation per render state. */
@@ -73,6 +117,9 @@ public final class WingFlightAnimationClient {
     private record BonePose(Map<String, BoneSnapshot> bones) {}
 
     private static WingFlightPose.Pose requestedPose(Avatar avatar) {
+        if (avatar.getData(AttachmentTypes.DARKMATTER_SIX_WINGS.get())) {
+            return avatar.getData(AttachmentTypes.SIX_WING_FLIGHT.get()).playerPose;
+        }
         var minecraft = Minecraft.getInstance();
         if (avatar == minecraft.player && WingFlightPose.hasActiveWing(avatar)) {
             if (minecraft.gui.screen() != null) return WingFlightPose.Pose.IDLE;

@@ -93,14 +93,34 @@ public sealed interface ControlDirective permits ControlDirective.TakeoverAi, Co
         }
     }
 
-    record Guard(ControlDestination destination, double detectionRadius, double arrivalRadius)
+    record Guard(ControlDestination destination, double detectionRadius, double arrivalRadius,
+                 double pursuitRadius, java.util.Optional<AttackArea> attackArea, net.minecraft.world.phys.Vec3 stationOffset)
             implements ControlDirective {
+        public record AttackArea(net.minecraft.world.phys.AABB bounds, java.util.Set<UUID> members, boolean spread) {
+            public AttackArea {
+                Objects.requireNonNull(bounds);
+                members = java.util.Set.copyOf(members);
+            }
+        }
+
         public Guard {
             Objects.requireNonNull(destination, "destination");
+            Objects.requireNonNull(attackArea, "attackArea");
+            Objects.requireNonNull(stationOffset, "stationOffset");
             if (!Double.isFinite(detectionRadius) || detectionRadius <= 0.0
-                    || !Double.isFinite(arrivalRadius) || arrivalRadius <= 0.0) {
+                    || !Double.isFinite(arrivalRadius) || arrivalRadius <= 0.0
+                    || !Double.isFinite(pursuitRadius) || pursuitRadius <= 0.0) {
                 throw new IllegalArgumentException("Guard radii must be positive and finite");
             }
+        }
+
+        public Guard(ControlDestination destination, double detectionRadius, double arrivalRadius) {
+            this(destination, detectionRadius, arrivalRadius, detectionRadius, java.util.Optional.empty());
+        }
+
+        public Guard(ControlDestination destination, double detectionRadius, double arrivalRadius,
+                     double pursuitRadius, java.util.Optional<AttackArea> attackArea) {
+            this(destination, detectionRadius, arrivalRadius, pursuitRadius, attackArea, net.minecraft.world.phys.Vec3.ZERO);
         }
 
         public Guard(ControlDestination destination) {

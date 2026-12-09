@@ -46,11 +46,31 @@ public final class ProgramInvocationContext {
     private boolean attentionCaptured;
     private boolean loopStopRequested;
     private @Nullable UUID attentionTarget;
+    private @Nullable CasterSight casterSight;
     private @Nullable Consumer<ProgramVmResult> runCompletionListener;
     @Nullable Identifier observationDimension;
     @Nullable Identifier observationCategory;
     long observationBookRevision = -1;
     ProgramRunObservations.@Nullable Binding observation;
+
+    record CasterSight(org.academy.api.common.ability.program.ProgramWorldPosition eye,
+                       org.academy.api.common.ability.program.ProgramDirection direction) {
+        static CasterSight capture(net.minecraft.server.level.ServerPlayer player) {
+            var eye = player.getEyePosition();
+            var look = player.getLookAngle();
+            return new CasterSight(new org.academy.api.common.ability.program.ProgramWorldPosition(
+                    player.level().dimension().identifier(), eye.x, eye.y, eye.z),
+                    new org.academy.api.common.ability.program.ProgramDirection(look.x, look.y, look.z));
+        }
+    }
+
+    void captureCasterSight(net.minecraft.server.level.ServerPlayer player) {
+        if (casterSight == null) casterSight = CasterSight.capture(player);
+    }
+
+    Optional<CasterSight> casterSight() {
+        return Optional.ofNullable(casterSight);
+    }
 
     public ProgramInvocationContext(
             UUID programId,

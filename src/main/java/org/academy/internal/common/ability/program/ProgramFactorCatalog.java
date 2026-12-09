@@ -6,6 +6,7 @@ import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
+import org.academy.api.common.entitycontrol.ControlDestination;
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeIds;
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeIds;
@@ -39,6 +40,7 @@ public final class ProgramFactorCatalog {
             "core/query/damage_attacker", "core/query/loop_index", "core/query/melee_target",
             "aeromanip/query/owned_jet_nozzle_count", "meltdowner/target/spatial_address",
             "mentalout/intrusion_target", "mentalout/roster", "target/current_target", "target/last_attacker",
+            "target/sight_position", "aeromanip/action/structure/control", "aeromanip/action/structure/launch",
             "core/filter/entity/exact", "core/filter/block/exact", "core/filter/entity/alive",
             "core/filter/entity/allied_to", "core/filter/entity/hostile_to", "core/filter/entity/visible_from",
             "core/filter/entity/last_damaged_by", "core/filter/structure/blocks", "core/filter/structure/source",
@@ -47,7 +49,8 @@ public final class ProgramFactorCatalog {
     private static final Set<String> CURRENT = Set.of(
             "core/query/factor_look_target", "core/query/factor_raycast", "core/query/factor_nearby",
             "core/query/factor_entity_data", "core/query/text_to_factor", "core/query/factor_block_data",
-            "core/query/factor_box_targets", "core/query/factor_to_text", "core/query/text_concat",
+            "core/query/factor_box_targets", "core/query/crosshair_region", "core/query/mental_work_order", "core/query/mental_role_rosters",
+            "core/query/factor_to_text", "core/query/text_concat",
             "core/query/dimension_id", "core/query/damage_amount", "core/query/chat_trigger_message",
             "core/query/factor_shared_variable", "core/query/factor_variable", "core/query/threat_projectiles",
             "core/query/reflected_projectiles", "darkmatter/query/phase_state", "core/query/factor_darkmatter_nearby",
@@ -120,6 +123,11 @@ public final class ProgramFactorCatalog {
     public static Identifier source(Identifier id) {
         if (!id.getNamespace().equals("academy") || !id.getPath().startsWith(PREFIX)) return id;
         return AcademyCraft.academy("program/" + id.getPath().substring(PREFIX.length()));
+    }
+
+    public static @Nullable Adapter<?> adapter(@Nullable ProgramNodeType<?> type) {
+        var underlying = type instanceof ProgramGroupAction<?> group ? group.original() : type;
+        return underlying instanceof Adapter<?> adapter ? adapter : null;
     }
 
     public record Adapter<C>(Identifier source, ProgramNodeType<C> original) implements ProgramNodeType<C> {
@@ -253,8 +261,13 @@ public final class ProgramFactorCatalog {
                     }
                 }
                 if (values.isEmpty() && usesDefaultRadius(port.name())) {
+                    var caster = context.attachment(ProgramExecutionFrame.class)
+                            .flatMap(frame -> frame.environment(ProgramTargetResolver.class))
+                            .map(ProgramTargetResolver::caster).orElse(null);
                     values.add(new ProgramValue<>(FLOAT,
-                            org.academy.internal.common.ability.aeromanip.program.ServerAeromanipProgramRuntime.MAX_QUERY_RANGE));
+                            caster instanceof net.minecraft.server.level.ServerPlayer player
+                                    ? ProgramFactorSpatialNodes.queryLimit(player)
+                                    : org.academy.internal.common.ability.aeromanip.program.ServerAeromanipProgramRuntime.MAX_QUERY_RANGE));
                 }
                 converted.put(port.name(), values);
             }
@@ -287,6 +300,19 @@ public final class ProgramFactorCatalog {
                     outputs.put(port.name(), new ProgramValue<>(FACTOR_COLLECTION, new ProgramFactor.Collection(members)));
                 } else if (factorType(type).equals(FLOAT) && !type.equals(FLOAT)) {
                     outputs.put(port.name(), new ProgramValue<>(FLOAT, ((Number) value.value()).doubleValue()));
+                } else if (type.equals(CONTROL_DESTINATION)) {
+                    var factor = switch ((ControlDestination) value.value()) {
+                        case ControlDestination.Entity entity -> new ProgramFactor.Entity(entity.uuid());
+                        case ControlDestination.Position position -> {
+                            if (!position.dimension().equals(BridgeKind.level(context).dimension().identifier())) {
+                                throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_CROSS_DIMENSION,
+                                        port.name(), null);
+                            }
+                            var point = position.value();
+                            yield new ProgramFactor.Vector(new ProgramVector(point.x, point.y, point.z));
+                        }
+                    };
+                    outputs.put(port.name(), new ProgramValue<>(FACTOR, factor));
                 } else if (type.equals(STRUCTURE_OPERATION_RESULT)) {
                     outputs.put(port.name(), structureResult(value));
                 } else if (source.equals(MeltdownerProgramNodeIds.SPATIAL_ADDRESS) && type.equals(WORLD_POSITION)) {

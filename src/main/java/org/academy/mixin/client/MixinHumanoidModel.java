@@ -6,6 +6,8 @@ import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import org.academy.internal.client.animation.GeckoPlayerModelAdapter;
+import org.academy.internal.client.animation.KinematicPlayerRig;
+import org.academy.internal.client.animation.SkillCastAnimationClient;
 import org.academy.internal.client.animation.WingFlightAnimationClient;
 import org.academy.internal.client.misaka.MisakaCarryClient;
 import org.spongepowered.asm.mixin.Mixin;
@@ -15,10 +17,23 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Applies the authored full-body wing pose to player and matching armor models.
+ * Applies the authored full-body wing pose and articulated curved-joint skill poses
+ * to player and matching armor models.
  */
 @Mixin(HumanoidModel.class)
 public abstract class MixinHumanoidModel {
+    /**
+     * Always clears stale per-part curved bend fields at the start of every {@code setupAnim}
+     * so shared PlayerModel/ArmorModel instances never leak articulated bends across entities or idle frames.
+     */
+    @Inject(
+            method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/HumanoidRenderState;)V",
+            at = @At("HEAD")
+    )
+    private void academy$clearCurvedJointBends(HumanoidRenderState state, CallbackInfo ci) {
+        KinematicPlayerRig.clearBends((HumanoidModel<?>) (Object) this);
+    }
+
     @Inject(
             method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/HumanoidRenderState;)V",
             at = @At("RETURN")
@@ -63,6 +78,21 @@ public abstract class MixinHumanoidModel {
     @Inject(
             method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/HumanoidRenderState;)V",
             at = @At("RETURN"),
+            order = 1500
+    )
+    private void academy$applySkillCastPose(HumanoidRenderState state, CallbackInfo ci) {
+        if (!(state instanceof AvatarRenderState avatarState)) {
+            return;
+        }
+        var model = (HumanoidModel<?>) (Object) this;
+        if (SkillCastAnimationClient.applyUpperBodyOverlay(model, avatarState)) {
+            org.academy.api.client.render.vfxgraph.shape.HumanoidSurfacePose.capture(avatarState.id, model);
+        }
+    }
+
+    @Inject(
+            method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/HumanoidRenderState;)V",
+            at = @At("RETURN"),
             order = 2000
     )
     private void academy$applyMisakaCarryArmPose(HumanoidRenderState state, CallbackInfo ci) {
@@ -75,7 +105,9 @@ public abstract class MixinHumanoidModel {
         if (state.isUsingItem || state.attackTime > 0.0F) {
             return;
         }
-        MisakaCarryClient.applyCarryArmPose((HumanoidModel<?>) (Object) this);
+        var model = (HumanoidModel<?>) (Object) this;
+        MisakaCarryClient.applyCarryArmPose(model);
+        org.academy.api.client.render.vfxgraph.shape.HumanoidSurfacePose.capture(avatarState.id, model);
     }
 
     @Unique

@@ -82,6 +82,7 @@ public final class MentaloutGameTests {
     @SubscribeEvent
     private static void registerTests(RegisterGameTestsEvent event) {
         for (var scenario : Scenario.values()) {
+            if (scenario.serializedName.startsWith("acr_") && !Boolean.getBoolean("academy.acrMentaloutTests")) continue;
             // Each scenario owns its environment batch. The vanilla runner executes tests in the
             // same environment concurrently, which makes server-player and entity-ticking tests
             // interfere with one another even when their structures are spatially separated.
@@ -216,6 +217,10 @@ public final class MentaloutGameTests {
         player.snapTo(position.x, position.y, position.z, 0.0F, 0.0F);
         var connection = new Connection(PacketFlow.SERVERBOUND);
         new EmbeddedChannel(connection);
+        if (Boolean.getBoolean("academy.acrMentaloutTests")) {
+            // Mod login hooks send real payloads; the synthetic player must negotiate those channels.
+            net.neoforged.neoforge.network.registration.NetworkRegistry.configureMockConnection(connection);
+        }
         helper.getLevel().getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
         GameType.CREATIVE.updatePlayerAbilities(player.getAbilities());
         return player;
@@ -239,7 +244,148 @@ public final class MentaloutGameTests {
         }
     }
 
+    private static Mob spawnAcrMob(GameTestHelper helper, String id, int x, int y, int z) {
+        var type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.parse(id))
+                .orElseThrow(() -> new IllegalStateException("Installed ACR entity is not registered: " + id));
+        var entity = helper.spawn(type, x, y, z);
+        if (!(entity instanceof Mob mob)) throw new IllegalStateException("Not a Mob: " + id);
+        mob.setPersistenceRequired();
+        helper.assertFalse(mob.isNoAi(), id + " spawned without autonomous AI");
+        return mob;
+    }
+
+    private static void acrMove(GameTestHelper helper, String id, boolean flying) {
+        prepareArena(helper);
+        var controller = createController(helper);
+        var subject = spawnAcrMob(helper, id, 2, 2, 1);
+        var destination = helper.absoluteVec(Vec3.atBottomCenterOf(new BlockPos(9, flying ? 5 : 2, 1)));
+        var handle = MentalControlApi.apply(ControlRequest.permanent(controller, subject, SOURCE, 100,
+                new ControlDirective.MoveTo(new ControlDestination.Position(
+                        helper.getLevel().dimension().identifier(), destination))));
+        var closest = new double[]{subject.position().distanceToSqr(destination)};
+        helper.onEachTick(() -> closest[0] = Math.min(closest[0], subject.position().distanceToSqr(destination)));
+        helper.runAtTickTime(120, () -> {
+            helper.assertTrue(closest[0] <= 1.21, id + " did not arrive, closest distance squared=" + closest[0]
+                    + ", terminal state=" + handle.state());
+            helper.assertFalse(subject.isNoAi(), id + " retained vanilla NoAI after movement");
+            finish(helper, controller, handle);
+        });
+    }
+
+    private static void acrCombat(GameTestHelper helper, String id) {
+        prepareArena(helper);
+        var controller = createController(helper);
+        var subject = spawnAcrMob(helper, id, 3, 2, 1);
+        var target = helper.spawn(EntityTypes.COW, 5, 2, 1);
+        target.setNoAi(true); // Stationary dummy only; the controlled mod entity keeps its own AI enabled.
+        var initialHealth = target.getHealth();
+        var handle = forceTarget(controller, subject, target, 145L);
+        helper.runAtTickTime(120, () -> {
+            helper.assertTrue(target.getHealth() < initialHealth || !target.isAlive(),
+                    id + " did not damage the assigned victim; forced target=" + MentalControlApi.inspect(
+                            subject, ControlCapability.FORCE_TARGET));
+            helper.assertFalse(subject.isNoAi(), id + " required vanilla NoAI for forced combat");
+            finish(helper, controller, handle);
+        });
+    }
+
+    private static void acrWork(GameTestHelper helper, String id, boolean farm) {
+        prepareArena(helper);
+        var controller = createController(helper);
+        var worker = spawnAcrMob(helper, id, 2, 2, 1);
+        var target = helper.absolutePos(new BlockPos(5, 2, 1));
+        var supply = helper.absolutePos(new BlockPos(1, 2, 3));
+        if (farm) {
+            helper.setBlock(5, 1, 1, Blocks.DIRT);
+            helper.setBlock(1, 2, 3, Blocks.CHEST);
+            var chest = (Container) helper.getLevel().getBlockEntity(supply);
+            chest.setItem(0, new ItemStack(Items.WHEAT_SEEDS, 16));
+        } else {
+            helper.setBlock(5, 2, 1, Blocks.STONE);
+        }
+        var settings = new WorkSettings(farm ? WorkSettings.Mode.FARMING : WorkSettings.Mode.MINING,
+                farm, !farm, farm, false, List.of(farm ? "minecraft:wheat" : "minecraft:stone"),
+                farm ? Optional.of(supply) : Optional.empty(), Optional.empty());
+        var region = new BlockWorkRegion(helper.getLevel().dimension().identifier(),
+                farm ? target.below() : target, target);
+        GroupControlApi.dispatch(new GroupControlRequest(controller, SOURCE, List.of(worker),
+                new GroupControlCommand.Work(region, settings), 1000));
+        helper.runAtTickTime(150, () -> {
+            var block = helper.getLevel().getBlockState(target);
+            helper.assertTrue(farm ? block.is(Blocks.WHEAT) : block.isAir(),
+                    id + (farm ? " did not plant wheat: " : " did not mine stone: ") + block);
+            GroupControlRuntime.cancelWork(helper.getLevel().getServer(), controller.getUUID(), Set.of(worker.getUUID()));
+            if (farm) {
+                var chest = (Container) helper.getLevel().getBlockEntity(supply);
+                helper.assertValueEqual(chest.countItem(Items.WHEAT_SEEDS)
+                        + controller.getInventory().countItem(Items.WHEAT_SEEDS), 15, "Exactly one seed");
+            } else {
+                helper.assertValueEqual(controller.getInventory().countItem(Items.COBBLESTONE), 1, "Exactly one drop");
+            }
+            helper.assertFalse(worker.isNoAi(), id + " required NoAI for work");
+            helper.getLevel().getServer().getPlayerList().remove(controller);
+            helper.succeed();
+        });
+    }
+
+    private static void acrRidingInput(GameTestHelper helper, String id) {
+        prepareArena(helper);
+        var controller = createController(helper);
+        var subject = spawnAcrMob(helper, id, 3, 2, 1);
+        var relation = impression(controller, subject);
+        helper.assertValueEqual(ImpressionRidingManager.requestMount(controller, subject),
+                ImpressionRidingManager.MountResult.PENDING, "Direct ride input request was refused");
+        var initial = new Vec3[]{subject.position()};
+        helper.runAtTickTime(3, () -> {
+            helper.assertTrue(controller.getVehicle() == subject, "Direct-control mount did not start");
+            initial[0] = subject.position();
+            controller.setYRot(-90);
+            controller.setXRot(0);
+            controller.setLastClientInput(new Input(true, false, false, false, false, false, true));
+        });
+        helper.runAtTickTime(30, () -> {
+            helper.assertTrue(subject.getX() > initial[0].x + 0.75,
+                    id + " did not move with direct-control input");
+            helper.assertFalse(subject.isNoAi(), id + " required NoAI for direct-control input");
+            relation.close();
+        });
+        helper.runAtTickTime(35, () -> {
+            helper.assertFalse(controller.isPassenger(), "Direct-control input did not release the rider");
+            helper.assertTrue(MentalControlApi.inspect(subject, ControlCapability.DIRECT_CONTROL).isEmpty(),
+                    "Direct-control binding survived release");
+            finish(helper, controller, relation);
+        });
+    }
+
+
     private enum Scenario {
+        ACR_MOVE_BEAR("acr_move_bear", 155) {
+            @Override void run(GameTestHelper helper) { acrMove(helper, "alexsmobs:grizzly_bear", false); }
+        },
+        ACR_MOVE_FLY("acr_move_fly", 155) {
+            @Override void run(GameTestHelper helper) { acrMove(helper, "alexsmobs:hummingbird", true); }
+        },
+        ACR_MOVE_DINOSAUR("acr_move_dinosaur", 155) {
+            @Override void run(GameTestHelper helper) { acrMove(helper, "alexscaves:vallumraptor", false); }
+        },
+        ACR_COMBAT_CATACLYSM("acr_combat_cataclysm", 155) {
+            @Override void run(GameTestHelper helper) { acrCombat(helper, "cataclysm:ender_golem"); }
+        },
+        ACR_COMBAT_GAIA("acr_combat_gaia", 155) {
+            @Override void run(GameTestHelper helper) { acrCombat(helper, "grimoireofgaia:bone_knight"); }
+        },
+        ACR_COMBAT_MUTANT("acr_combat_mutant", 155) {
+            @Override void run(GameTestHelper helper) { acrCombat(helper, "mutantmonsters:mutant_zombie"); }
+        },
+        ACR_MINE_GUARD("acr_mine_guard", 170) {
+            @Override void run(GameTestHelper helper) { acrWork(helper, "guardvillagers:guard", false); }
+        },
+        ACR_PLANT_MAID("acr_plant_maid", 170) {
+            @Override void run(GameTestHelper helper) { acrWork(helper, "touhou_little_maid:maid", true); }
+        },
+        ACR_DIRECT_TWILIGHT("acr_direct_twilight", 60) {
+            @Override void run(GameTestHelper helper) { acrRidingInput(helper, "twilightforest:deer"); }
+        },
         DIRECT_IDLE_VIEW("direct_idle_view", 20) {
             @Override void run(GameTestHelper helper) {
                 var controller = createController(helper);

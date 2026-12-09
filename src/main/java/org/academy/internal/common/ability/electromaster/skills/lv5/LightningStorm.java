@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.electromaster.skills.lv5;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -197,7 +200,10 @@ public class LightningStorm extends Skill {
             var center = WorldBlockTargets.aimedPoint(player, milestone >= 2 ? 60.0 : 50.0);
             if (!player.level().hasChunkAt(BlockPos.containing(center))) return;
             skill.executeActive(player,
-                    (context, _) -> AbilitySystemServer.registerContext(new Context(player, center, context.milestone())));
+                    (context, _) -> {
+                        AbilitySystemServer.registerContext(new Context(player, center, context.milestone()));
+                        AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_SKY_CALL, 14);
+                    });
         }
     }
 

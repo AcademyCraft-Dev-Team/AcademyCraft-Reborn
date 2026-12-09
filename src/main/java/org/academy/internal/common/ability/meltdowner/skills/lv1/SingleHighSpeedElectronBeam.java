@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.meltdowner.skills.lv1;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -296,7 +299,9 @@ public final class SingleHighSpeedElectronBeam extends Skill {
                 beam.setYRot((float) (Mth.atan2(-direction.x, direction.z)) * Mth.RAD_TO_DEG);
                 beam.setXRot((float) (Mth.atan2(-direction.y,
                         direction.horizontalDistance())) * Mth.RAD_TO_DEG);
-                level.addFreshEntity(beam);
+                if (level.addFreshEntity(beam)) {
+                    AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MELT_PALM_BEAM, 10);
+                }
                 level.playSound(null, player, SoundEvents.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get(),
                         SoundSource.PLAYERS, 1.0f, 1.0f);
             });

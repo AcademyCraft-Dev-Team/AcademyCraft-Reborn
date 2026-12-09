@@ -1,5 +1,7 @@
 package org.academy.internal.common.world.damagesource;
 
+import org.academy.internal.common.ability.mentalout.skills.lv4.PainSuppression;
+
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.server.entity.VitalSuppressionService;
 import net.minecraft.server.level.ServerLevel;
@@ -9,6 +11,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.gameevent.GameEvent;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.internal.common.ability.accelerator.skills.lv2.KineticEnergyApplied;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
@@ -74,6 +77,7 @@ public final class CTAEntityActuallyHurt {
         adjustedAmount = org.academy.api.server.ability.SkillTuning.scaleSkillDamage(
                 source, adjustedAmount, DamageComposition.maximumHealthPart(entity, source));
         if (!(adjustedAmount > 0.0f) || !Float.isFinite(adjustedAmount)) return false;
+        adjustedAmount = KineticEnergyApplied.Events.augmentActorTrueDamage(entity, source, adjustedAmount);
         if (notifyCustomHurt) {
             TrueDamageCompatibility.notifyCustomHurt(entity, level, source, adjustedAmount);
         }
@@ -101,7 +105,9 @@ public final class CTAEntityActuallyHurt {
             );
             // The outer receipt survives a target wrapper returning before the original apply body.
             float intendedHealth = org.academy.api.server.damage.HealthDamageObservations.commitIntendedDamage(entity, source);
-            return applied[0] || Float.isFinite(intendedHealth) && intendedHealth < before;
+            boolean settled = applied[0] || Float.isFinite(intendedHealth) && intendedHealth < before;
+            if (settled && reducedAmount < amount) PainSuppression.Server.onResistanceApplied(entity);
+            return settled;
         }
     }
 

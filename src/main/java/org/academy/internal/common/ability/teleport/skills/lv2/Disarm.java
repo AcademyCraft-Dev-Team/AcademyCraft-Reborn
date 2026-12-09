@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.teleport.skills.lv2;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -260,6 +263,7 @@ public class Disarm extends Skill {
                         || player.distanceToSqr(target) > range * range) return;
                 disarmTarget(target, ctx.milestone() >= 3);
                 if (canTakeSecond) disarmTarget(target, ctx.milestone() >= 3);
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_DART_FLICK, 9);
                 target.hurtServer(
                         player.level(),
                         SkillDamageSource.of(player, Skills.DISARM.get()),

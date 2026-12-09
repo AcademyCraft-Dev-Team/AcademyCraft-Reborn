@@ -1,0 +1,25 @@
+gradle.settingsEvaluated { settings ->
+    settings.dependencyResolutionManagement.versionCatalogs.maybeCreate('libs')
+            .version('neoforge', '26.2.0.93')
+}
+
+allprojects {
+    afterEvaluate {
+        def variant = providers.gradleProperty('academySweepVariant').get()
+        if (!(variant in ['old', 'new'])) throw new GradleException('academySweepVariant must be old or new')
+        def addon = file(providers.gradleProperty('academySweepJar').get())
+        if (!addon.isFile()) throw new GradleException("Missing Enhanced Monster fixture: $addon")
+
+        dependencies.add('runtimeOnly', files(addon))
+        sourceSets.gametest.java.srcDir(file('validation/server_tick/java'))
+        tasks.named('createMinecraftArtifacts') {
+            disableRecompilation.set(true)
+            gameSourcesArtifact.unset()
+            gameJarWithSourcesArtifact.unset()
+        }
+        neoForge.runs.named('gameTestServer') {
+            gameDirectory.set(file("run/sweeping-comparison-${variant}"))
+            systemProperty('academy.sweepVariant', variant)
+        }
+    }
+}

@@ -2,6 +2,11 @@ package org.academy.internal.common.ability.accelerator.skills.lv5.wing;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import org.academy.api.server.ability.AbilitySoundFeedback;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.internal.common.sounds.SoundEvents;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.WhiteWingAction;
@@ -101,6 +106,7 @@ public final class WhiteWingActionsRuntime {
         }
         session.flight = WingFlightService.start(actor, skill.getKey(), 1, 1);
         publish(subject, session, 0);
+        if (session.flight != null) WingFlightSupport.playDeploySound(subject);
     }
 
     private static Session session(LivingEntity subject) {
@@ -160,8 +166,16 @@ public final class WhiteWingActionsRuntime {
         if (!canGuard(actor.subject(), standalone) || !Float.isFinite(multiplier) || multiplier <= 0) {
             return AbilityCastResult.INACTIVE;
         }
+        if (standalone && renewableGuard(actor.subject()) != null) return AbilityCastResult.ACCEPTED;
         return actor.resource().current() + 1e-6 < actionCost(actor, WhiteWingAction.GUARD, multiplier)
                 ? AbilityCastResult.INSUFFICIENT_CP : AbilityCastResult.ACCEPTED;
+    }
+
+    private static @Nullable GuardCast renewableGuard(LivingEntity subject) {
+        var session = SESSIONS.get(subject);
+        var guard = session == null ? null : session.guard;
+        return guard != null && guard.standalone && guard.debit == null
+                && VectorGuardActions.canRenewTargets(guard.protection) ? guard : null;
     }
 
     private static boolean isGuardTarget(ServerPlayer player, LivingEntity target) {
@@ -179,6 +193,10 @@ public final class WhiteWingActionsRuntime {
         var subject = actor.subject();
         boolean standalone = targets != null;
         if (checkGuard(actor, standalone, multiplier) != AbilityCastResult.ACCEPTED) return null;
+        if (targets != null) {
+            var existing = renewableGuard(subject);
+            if (existing != null) return VectorGuardActions.renewTargets(existing.protection, targets);
+        }
         var debit = actor.resource().debit(actionCost(actor, WhiteWingAction.GUARD, multiplier));
         if (debit == null) return null;
         var session = session(subject);
@@ -204,6 +222,7 @@ public final class WhiteWingActionsRuntime {
         guard.previous = session.guard;
         session.guard = guard;
         publish(subject, session, 0);
+        AbilitySoundFeedback.play(subject, SoundEvents.WING_SLASH.get(), SoundSource.PLAYERS, 0.85f, 1.2f);
         if (subject instanceof ServerPlayer player) Skills.WHITE_WING.get().reportTrigger(player);
         return new AbilityExecutionHandle() {
             public boolean tick() { return SESSIONS.get(subject) == session && session.guard == guard; }
@@ -280,6 +299,7 @@ public final class WhiteWingActionsRuntime {
         COOLDOWNS.computeIfAbsent(subject.getUUID(), ignored -> new EnumMap<>(WhiteWingAction.class)).put(action, deadline);
         var owned = session.running;
         publish(subject, session, 0);
+        AbilitySoundFeedback.play(subject, SoundEvents.WING_SLASH.get(), SoundSource.PLAYERS, 0.85f, 1.0f);
         if (subject instanceof ServerPlayer player) Skills.WHITE_WING.get().reportTrigger(player);
         return new AbilityExecutionHandle() {
             public boolean tick() { return SESSIONS.get(subject) == session && session.running == owned; }
@@ -331,6 +351,7 @@ public final class WhiteWingActionsRuntime {
             if (motion.lengthSqr() > .35 * .35) subject.setDeltaMovement(motion.normalize().scale(.35));
         }
         if (session.running != null) {
+            boolean firstTick = session.debit != null;
             if (session.debit != null) { session.debit.commit(); session.debit = null; }
             // CP commit can synchronously overload the caster and revoke this exact session.
             if (SESSIONS.get(subject) != session || session.running == null || !active(subject)) {
@@ -339,6 +360,9 @@ public final class WhiteWingActionsRuntime {
             }
             var running = session.running;
             boolean continuing = running.tick();
+            if (firstTick && session.action == WhiteWingAction.SWEEP) {
+                AbilityCastPresentation.triggerPose(subject, SkillCastPoseId.DARKMATTER_SLASH_SWEEP, 8);
+            }
             // An interception can consume the final CP and revoke this action inside tick().
             if (SESSIONS.get(subject) != session || session.running != running) return;
             if (!continuing) { stopAction(session); publish(subject, session, 0); }

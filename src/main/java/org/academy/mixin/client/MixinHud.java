@@ -81,12 +81,18 @@ public abstract class MixinHud {
                 && !MentalResistanceClientState.isActive()) return;
         var width = graphics.guiWidth();
         var height = graphics.guiHeight();
-        var pulse = (int) (36 + (Mth.sin(System.nanoTime() * 0.000000003) + 1.0) * 22);
-        var color = (pulse << 24) | (MentalIntrusionClientState.hasFilters() ? 0xB45CE8 : 0x53C7E8);
+        var pulse = (int) (32 + (Mth.sin(System.nanoTime() * 0.000000003) + 1.0) * 20);
+        // Mental Out signature palette: vivid orange for sensory distortion, bright gold for intrusion.
+        var color = (pulse << 24) | (MentalIntrusionClientState.hasFilters() ? 0xFF9A1F : 0xFFE066);
+        var accent = (Math.min(255, pulse + 34) << 24) | 0xFFF2A6;
         graphics.fill(0, 0, width, 3, color);
         graphics.fill(0, height - 3, width, height, color);
         graphics.fill(0, 3, 3, height - 3, color);
         graphics.fill(width - 3, 3, width, height - 3, color);
+        graphics.fill(0, 0, 14, 2, accent);
+        graphics.fill(width - 14, 0, width, 2, accent);
+        graphics.fill(0, height - 2, 14, height, accent);
+        graphics.fill(width - 14, height - 2, width, height, accent);
         if (PlayerControlClientState.isActive() || MentalResistanceClientState.isActive()) {
             var barWidth = Math.clamp(width / 5, 80, 160);
             var left = (width - barWidth) / 2;
@@ -97,13 +103,13 @@ public abstract class MixinHud {
                     : PlayerControlClientState.struggle() / 100.0f;
             graphics.fill(left, top,
                     left + Math.round(barWidth * struggleProgress),
-                    top + 6, 0xD8D95B6A);
+                    top + 6, 0xE0FF9A1F);
             var maxCp = PlayerControlClientState.controllerMaxCp();
             if (maxCp > 0.0f) {
                 graphics.fill(left, top + 9,
                         left + Math.round(barWidth * Mth.clamp(
                                 PlayerControlClientState.controllerCp() / maxCp, 0.0f, 1.0f)),
-                        top + 11, 0xD85CB9D9);
+                        top + 11, 0xE0FFE066);
             }
         }
     }

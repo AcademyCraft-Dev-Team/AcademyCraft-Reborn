@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.teleport.skills.lv2;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -113,7 +116,12 @@ public class SpatialSynergy extends Skill {
         @SubscribePacket
         public static void handleToggle(TogglePacket packet) {
             var player = packet.getPacketListener().getPlayer();
-            Skills.SPATIAL_SYNERGY.get().toggle(player);
+            var skill = Skills.SPATIAL_SYNERGY.get();
+            var wasEnabled = skill.isEnabled(player);
+            skill.toggle(player);
+            if (!wasEnabled && skill.isEnabled(player)) {
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_COOP_LINK, 11);
+            }
         }
 
         public static void teleportNearbyTeam(ServerPlayer owner, ServerLevel destinationLevel,

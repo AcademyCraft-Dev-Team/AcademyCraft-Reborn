@@ -210,6 +210,8 @@ public final class WingMaintenanceExchangeGameTests {
                     "Recasting without a cooldown and rolling it back removed the prior guard");
             cast.release();
             WhiteWingActionsRuntime.close(standalone.player);
+            verifyMisakaGuard(helper, standalone, net.minecraft.world.InteractionHand.MAIN_HAND);
+            verifyMisakaGuard(helper, standalone, net.minecraft.world.InteractionHand.OFF_HAND);
             helper.runAfterDelay(3, () -> {
                 try {
                     assertStopped(helper, fixture, ally, "Natural ticks after CP depletion");
@@ -226,6 +228,80 @@ public final class WingMaintenanceExchangeGameTests {
             targets.forEach(LivingEntity::discard);
             players.forEach(PlayerFixture::close);
             throw failure;
+        }
+    }
+
+    private static void verifyMisakaGuard(GameTestHelper helper, PlayerFixture fixture, net.minecraft.world.InteractionHand hand) {
+        var sister = helper.spawn(org.academy.internal.common.world.entity.EntityTypes.MISAKA_SISTER.get(), 6, 3, 2);
+        var attacker = helper.spawn(EntityTypes.HUSK, 8, 3, 2);
+        sister.setNoAi(true);
+        attacker.setNoAi(true);
+        var player = fixture.player;
+        var damage = attacker.damageSources().mobAttack(attacker);
+        var factors = new org.academy.api.common.ability.program.ProgramFactor.Collection(List.of(
+                new org.academy.api.common.ability.program.ProgramFactor.Entity(sister.getUUID())));
+        var runtime = new org.academy.internal.common.ability.accelerator.program.ServerAcceleratorProgramRuntime(player);
+        try {
+            var transaction = new org.academy.internal.common.ability.program.ProgramActionTransaction();
+            transaction.stage(0, runtime.guardEntities(factors));
+            helper.assertTrue(transaction.commit().successful(), "Guard rejected a Misaka target");
+            transaction.release();
+            WhiteWingActionsRuntime.tickGuard(player);
+            var openingCp = fixture.system.getPlayerAvailableCP(player.getUUID());
+            for (int i = 0; i < 25; i++) {
+                var renewal = new org.academy.internal.common.ability.program.ProgramActionTransaction();
+                renewal.stage(0, runtime.guardEntities(factors));
+                helper.assertTrue(renewal.commit().successful(), "Repeated program guard failed");
+                renewal.release();
+            }
+            closeTo(helper, fixture.system.getPlayerAvailableCP(player.getUUID()), openingCp,
+                    "Repeated program guard charged an additional startup cost");
+            var empty = new org.academy.internal.common.ability.program.ProgramActionTransaction();
+            empty.stage(0, runtime.guardEntities(new org.academy.api.common.ability.program.ProgramFactor.Collection(List.of())));
+            helper.assertTrue(empty.commit().successful() && HealthLossGuards.hasProtection(sister),
+                    "Empty loop results caused a failed run or dropped active protection");
+            empty.release();
+            var changed = new org.academy.internal.common.ability.program.ProgramActionTransaction();
+            changed.stage(0, runtime.guardEntities(new org.academy.api.common.ability.program.ProgramFactor.Collection(List.of(
+                    new org.academy.api.common.ability.program.ProgramFactor.Entity(attacker.getUUID())))));
+            helper.assertTrue(changed.commit().successful() && HealthLossGuards.hasProtection(attacker)
+                            && !HealthLossGuards.hasProtection(sister),
+                    "Renewal did not transfer coverage to the new selection");
+            helper.assertTrue(changed.rollback().successful() && HealthLossGuards.hasProtection(sister)
+                            && !HealthLossGuards.hasProtection(attacker),
+                    "Rolling back a renewal did not restore its prior targets");
+
+            var before = fixture.system.getPlayerAvailableCP(player.getUUID());
+            sister.hurtServer(helper.getLevel(), damage, 6);
+            helper.assertTrue(sister.getHealth() == 20 && !sister.isIncapacitated()
+                            && fixture.system.getPlayerAvailableCP(player.getUUID()) < before,
+                    "A covered Misaka took damage or guard failed to pay for the mob hit");
+            WhiteWingActionsRuntime.close(player);
+            sister.invulnerableTime = 0;
+            sister.hurtServer(helper.getLevel(), damage, 100);
+            helper.assertTrue(sister.isIncapacitated(), "Fixture did not down the unguarded Misaka");
+
+            transaction = new org.academy.internal.common.ability.program.ProgramActionTransaction();
+            transaction.stage(0, runtime.guardEntities(factors));
+            helper.assertTrue(transaction.commit().successful(), "Guard rejected a downed Misaka target");
+            transaction.release();
+            WhiteWingActionsRuntime.tickGuard(player);
+            helper.assertTrue(HealthLossGuards.hasProtection(sister)
+                            && !org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger.hasGuard(sister),
+                    "Misaka guard did not use the existing authoritative health writer");
+            player.setItemInHand(hand, new net.minecraft.world.item.ItemStack(
+                    org.academy.internal.common.world.item.Items.MISAKA_TOWER.get()));
+            sister.interact(player, net.minecraft.world.InteractionHand.MAIN_HAND, Vec3.ZERO);
+            helper.assertTrue(!sister.isIncapacitated() && sister.getHealth() == 10
+                            && player.getItemInHand(hand).isEmpty(),
+                    "A guarded downed Misaka did not recover from a right-click with a tower in " + hand);
+            helper.assertTrue(HealthLossGuards.hasProtection(sister)
+                            && !sister.rosterRecord().orElseThrow().incapacitated,
+                    "Tower recovery dropped guard coverage or left the roster downed");
+        } finally {
+            WhiteWingActionsRuntime.close(player);
+            sister.discard();
+            attacker.discard();
         }
     }
 

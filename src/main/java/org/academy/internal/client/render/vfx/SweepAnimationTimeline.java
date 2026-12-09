@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.IntPredicate;
+import java.util.function.IntToDoubleFunction;
 
 public final class SweepAnimationTimeline<T> {
     static final int MAX_EVENTS_PER_ENTITY = 4;
@@ -28,8 +29,14 @@ public final class SweepAnimationTimeline<T> {
     }
 
     public void prune(double currentTick, double durationTicks, IntPredicate entityExists) {
+        prune(ignored -> currentTick, durationTicks, entityExists);
+    }
+
+    public void prune(IntToDoubleFunction currentTickForEntity, double durationTicks, IntPredicate entityExists) {
         entriesByEntity.entrySet().removeIf(byEntity -> {
-            if (!entityExists.test(byEntity.getKey())) return true;
+            int entityId = byEntity.getKey();
+            if (!entityExists.test(entityId)) return true;
+            double currentTick = currentTickForEntity.applyAsDouble(entityId);
             byEntity.getValue().removeIf(entry -> progress(entry, currentTick, durationTicks) >= 1.0f);
             return byEntity.getValue().isEmpty();
         });

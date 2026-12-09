@@ -22,6 +22,7 @@ public final class AeromanipProgramNodeIds {
     public static final Identifier LAUNCH_BLOCK_STRUCTURE =
             id("action/launch_block_structure");
     public static final Identifier STRUCTURE_EXTRACT = id("action/structure/extract");
+    public static final Identifier STRUCTURE_EXTRACT_LEGACY = id("action/structure/extract_legacy");
     public static final Identifier STRUCTURE_CONTROL = id("action/structure/control");
     public static final Identifier STRUCTURE_MOVE = id("action/structure/move");
     public static final Identifier STRUCTURE_ROTATE = id("action/structure/rotate");

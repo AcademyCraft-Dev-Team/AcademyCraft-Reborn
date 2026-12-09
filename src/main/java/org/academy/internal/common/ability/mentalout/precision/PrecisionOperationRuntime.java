@@ -10,7 +10,6 @@ import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.Skill;
@@ -30,7 +29,7 @@ import org.academy.internal.common.ability.mentalout.targeting.MentaloutTargetin
 import org.academy.internal.common.ability.program.*;
 import org.academy.internal.common.ability.program.compile.CompiledProgram;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-import org.academy.internal.common.ability.program.registry.AbilityProgramSpatialRanges;
+import org.academy.internal.common.ability.program.ProgramReach;
 import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeCatalog;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.internal.common.world.damagesource.PvpSetting;
@@ -46,8 +45,9 @@ public final class PrecisionOperationRuntime {
     private static final Identifier CONTROL_SOURCE = AcademyCraft.academy("precision_operation");
     private static final int SLOT_COUNT = AbilityProgramManager.SLOT_COUNT;
     private static final int AUTOMATIC_FUEL_PER_TICK = 128;
-    private static final double MAX_ACTION_RANGE = AbilityProgramSpatialRanges.forCategory(
-            PrecisionProgramNodeCatalog.MENTALOUT).actionRange();
+    private static ProgramReach actionReach(ServerPlayer player) {
+        return ProgramReach.action(player, PrecisionProgramNodeCatalog.MENTALOUT);
+    }
     private static final Map<UUID, ActiveContext[]> ACTIVE = new HashMap<>();
     private static long nextContextSequence;
 
@@ -500,10 +500,18 @@ public final class PrecisionOperationRuntime {
                         player, action.entities, new ControlDirective.LookAt(action.entity.getUUID()),
                         PrecisionGraph.NodeKind.VIEW_CONTROL, action.scopeId, action.expiresAt,
                         subjectHandles, subjectCosts);
-                case GUARD_MODE -> applyDirective(
-                        player, action.entities, new ControlDirective.Guard(action.destination),
-                        PrecisionGraph.NodeKind.GUARD_MODE, action.scopeId, action.expiresAt,
-                        subjectHandles, subjectCosts);
+                case GUARD_MODE -> {
+                    var settings = action.guardSettings;
+                    var ordered = action.entities.stream().sorted(java.util.Comparator.comparing(Entity::getUUID)).toList();
+                    for (var i = 0; i < ordered.size(); i++) {
+                        var angle = i * 2.399963229728653;
+                        var radius = Math.min(settings.spacing() * Math.sqrt(i), settings.detection() * 0.75);
+                        var offset = new Vec3(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+                        applyDirective(player, List.of(ordered.get(i)), new ControlDirective.Guard(action.destination,
+                                        settings.detection(), 1, settings.pursuit(), Optional.empty(), offset),
+                                PrecisionGraph.NodeKind.GUARD_MODE, action.scopeId, action.expiresAt, subjectHandles, subjectCosts);
+                    }
+                }
             }
         } catch (RuntimeException exception) {
             subjectHandles.values().forEach(PrecisionOperationRuntime::closeReverse);
@@ -710,7 +718,7 @@ public final class PrecisionOperationRuntime {
                     var destination = MentaloutTargeting.findPrecisionSightDestination(
                             player, observer, MentaloutTargeting.MAX_SIGHT_RANGE);
                     if (destination == null) {
-                        throw new EvaluationFailure(PrecisionGraph.Diagnostic.NO_SIGHT_TARGET);
+                        throw new ProgramActionFailure(ProgramVmDiagnostic.MENTAL_SIGHT_NO_HIT, "observer", null);
                     }
                     yield output(kind, destination);
                 }
@@ -832,6 +840,8 @@ public final class PrecisionOperationRuntime {
                 case TARGET_MISIDENTIFICATION -> {
                     var subjects = requireSupportedSet(
                             setInput(inputs, "subjects"), ControlCapability.FORCE_TARGET, player);
+                    subjects = subjects.stream().filter(subject -> MentaloutControlContext.permitsRole(
+                            player, subject, MentalRosterRole.COMBAT)).toList();
                     var target = entityInput(inputs, "target");
                     requireActionRange(player, target);
                     subjects = subjects.stream().filter(subject -> subject != target).toList();
@@ -881,6 +891,10 @@ public final class PrecisionOperationRuntime {
                             ? ControlCapability.PATH_CONTROL : ControlCapability.GUARD_CONTROL;
                     var subjects = requireSupportedSet(
                             setInput(inputs, "subjects"), capability, player);
+                    if (kind == PrecisionGraph.NodeKind.GUARD_MODE) {
+                        subjects = subjects.stream().filter(subject -> MentaloutControlContext.permitsRole(
+                                player, subject, MentalRosterRole.GUARD)).toList();
+                    }
                     var destination = actionDestination(player, value(
                             inputs, "destination", ProgramValueTypes.CONTROL_DESTINATION));
                     subjects = excludeDestinationTarget(subjects, destination);
@@ -888,6 +902,12 @@ public final class PrecisionOperationRuntime {
                     addSubjects(uniqueSubjects, subjects);
                     action = PendingAction.withDestination(
                             context.nodeId(), kind, subjects, destination, expiresAt);
+                    if (kind == PrecisionGraph.NodeKind.GUARD_MODE) {
+                        var detection = guardNumber(inputs, "guard_detection", 16, 1, 64);
+                        var pursuit = guardNumber(inputs, "guard_pursuit", detection, 1, 64);
+                        var spacing = guardNumber(inputs, "guard_spacing", 0, 0, 8);
+                        action = action.withGuardSettings(new GuardSettings(detection, pursuit, spacing));
+                    }
                 }
                 case VIEW_CONTROL -> {
                     var subjects = requireSupportedSet(
@@ -919,9 +939,10 @@ public final class PrecisionOperationRuntime {
                 throw new EvaluationFailure(
                         PrecisionGraph.Diagnostic.PLANNING_BUDGET_EXHAUSTED);
             }
-            actions.add(action);
+            var planned = action;
+            actions.add(planned);
             context.attachment(ProgramExecutionFrame.class).orElseThrow().stage(context, () -> {
-                var active = applyPendingAction(player, action, costMultiplier);
+                var active = applyPendingAction(player, planned, costMultiplier);
                 if (active == null) return ProgramActionTransaction.Undo.NONE;
                 activeActions.add(active);
                 return () -> {
@@ -930,6 +951,14 @@ public final class PrecisionOperationRuntime {
                 };
             });
             return ProgramNodeStep.next("flow");
+        }
+
+        private static double guardNumber(ProgramInputView inputs, String port, double fallback, double min, double max) {
+            var value = inputs.first(port).map(input -> ((Number) input.value()).doubleValue()).orElse(fallback);
+            if (!Double.isFinite(value) || value < min || value > max) {
+                throw new ProgramActionFailure(ProgramVmDiagnostic.CONFIGURATION_INPUT_RANGE, port);
+            }
+            return value;
         }
 
         private boolean canSettleWithoutControl(PrecisionProgramExecutionBridge.NativeResult result) {
@@ -1429,20 +1458,16 @@ public final class PrecisionOperationRuntime {
     }
 
     private static List<Entity> nearbyLiving(ServerPlayer player, double range) {
-        return entitySet(player.level().getEntitiesOfClass(
-                LivingEntity.class,
-                new AABB(player.position(), player.position()).inflate(range),
-                entity -> entity != player && entity.isAlive() && !entity.isRemoved()
-                        && !PvpSetting.shouldPrevent(player, entity)
+        return entitySet(ProgramReach.query(player, PrecisionProgramNodeCatalog.MENTALOUT).resolve().entities(
+                player, LivingEntity.class, range,
+                entity -> entity.isAlive() && !entity.isRemoved() && !PvpSetting.shouldPrevent(player, entity)
         ));
     }
 
     private static List<Entity> nearbyEntities(ServerPlayer player, double range) {
-        return entitySet(player.level().getEntities(
-                player,
-                new AABB(player.position(), player.position()).inflate(range),
-                entity -> entity.isAlive() && !entity.isRemoved()
-                        && !PvpSetting.shouldPrevent(player, entity)
+        return entitySet(ProgramReach.query(player, PrecisionProgramNodeCatalog.MENTALOUT).resolve().entities(
+                player, Entity.class, range,
+                entity -> entity.isAlive() && !entity.isRemoved() && !PvpSetting.shouldPrevent(player, entity)
         ));
     }
 
@@ -1532,9 +1557,10 @@ public final class PrecisionOperationRuntime {
             throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_CROSS_DIMENSION,
                     "destination", null);
         }
-        if (position.value().distanceToSqr(player.position()) > MAX_ACTION_RANGE * MAX_ACTION_RANGE) {
+        var reach = actionReach(player);
+        if (!reach.contains(position.value())) {
             throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_OUT_OF_RANGE,
-                    "destination", Double.toString(MAX_ACTION_RANGE));
+                    "destination", Double.toString(reach.playerRadius()));
         }
         return destination;
     }
@@ -1652,7 +1678,7 @@ public final class PrecisionOperationRuntime {
     private static void requireActionRange(ServerPlayer player, Entity entity) {
         requireUsable(entity);
         if (entity.level() != player.level()
-                || entity.distanceToSqr(player) > MAX_ACTION_RANGE * MAX_ACTION_RANGE) {
+                || !actionReach(player).contains(entity.position())) {
             throw new EvaluationFailure(PrecisionGraph.Diagnostic.TARGET_UNAVAILABLE);
         }
     }
@@ -1663,8 +1689,7 @@ public final class PrecisionOperationRuntime {
     ) {
         var resolved = resolvedPosition(destination, player);
         if (!resolved.dimension().equals(player.level().dimension().identifier())
-                || resolved.value().distanceToSqr(player.position())
-                > MAX_ACTION_RANGE * MAX_ACTION_RANGE) {
+                || !actionReach(player).contains(resolved.value())) {
             throw new EvaluationFailure(PrecisionGraph.Diagnostic.TARGET_UNAVAILABLE);
         }
     }
@@ -1690,14 +1715,14 @@ public final class PrecisionOperationRuntime {
     }
 
     private static List<LivingEntity> usableSet(Object value, ServerPlayer player) {
+        var area = actionReach(player).resolve();
         return entitySet(value).stream()
                 .filter(LivingEntity.class::isInstance)
                 .map(LivingEntity.class::cast)
                 .filter(LivingEntity::isAlive)
                 .filter(entity -> !entity.isRemoved())
                 .filter(entity -> entity.level() == player.level())
-                .filter(entity -> entity.distanceToSqr(player)
-                        <= MAX_ACTION_RANGE * MAX_ACTION_RANGE)
+                .filter(entity -> area.contains(entity.position()))
                 .toList();
     }
 
@@ -2232,6 +2257,10 @@ public final class PrecisionOperationRuntime {
         }
     }
 
+    private record GuardSettings(double detection, double pursuit, double spacing) {
+        static final GuardSettings DEFAULT = new GuardSettings(16, 16, 0);
+    }
+
     private record PendingAction(
             int nodeId,
             PrecisionGraph.NodeKind kind,
@@ -2239,8 +2268,18 @@ public final class PrecisionOperationRuntime {
             List<LivingEntity> entities,
             LivingEntity entity,
             ControlDestination destination,
-            long expiresAt
+            long expiresAt,
+            GuardSettings guardSettings
     ) {
+        private PendingAction(int nodeId, PrecisionGraph.NodeKind kind, UUID scopeId, List<LivingEntity> entities,
+                              LivingEntity entity, ControlDestination destination, long expiresAt) {
+            this(nodeId, kind, scopeId, entities, entity, destination, expiresAt, GuardSettings.DEFAULT);
+        }
+
+        private PendingAction withGuardSettings(GuardSettings settings) {
+            return new PendingAction(nodeId, kind, scopeId, entities, entity, destination, expiresAt, settings);
+        }
+
         private static PendingAction empty(int nodeId, PrecisionGraph.NodeKind kind, long expiresAt) {
             return new PendingAction(nodeId, kind, UUID.randomUUID(), List.of(), null, null, expiresAt);
         }

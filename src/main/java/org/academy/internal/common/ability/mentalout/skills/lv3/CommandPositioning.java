@@ -7,6 +7,12 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import org.academy.api.server.ability.AbilitySoundFeedback;
+import org.academy.api.server.ability.MentaloutVisualEffects;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.internal.common.sounds.SoundEvents;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -217,7 +223,7 @@ public final class CommandPositioning extends Skill {
                 new AbilitySystemClient.SkillInfo(
                         Skills.COMMAND_POSITIONING.get(),
                         List.of(MentalIntervention.Client.SKILL_INFO),
-                        R.textures.ability.mentalout.skill.precision_operation.icon,
+                        R.textures.ability.mentalout.skill.command_positioning.icon,
                         28,
                         112
                 )
@@ -346,6 +352,17 @@ public final class CommandPositioning extends Skill {
             if (!cast) {
                 feedback(player, "message.academy.mentalout.insufficient_cp");
                 return;
+            }
+            if (applied[0] > 0) {
+                AbilitySoundFeedback.play(player, SoundEvents.MENTAL_REMOTE_CLICK.get(), SoundSource.PLAYERS, 1.0f, 1.08f);
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MENTAL_REMOTE_CLICK, 10);
+                MentaloutVisualEffects.remotePulse(player);
+                if (destination instanceof ControlDestination.Position point) {
+                    MentaloutVisualEffects.commandPing(player, point.value());
+                } else if (destination instanceof ControlDestination.Entity entity
+                        && player.level().getEntity(entity.uuid()) instanceof LivingEntity target) {
+                    MentaloutVisualEffects.commandPing(player, target.position());
+                }
             }
             feedback(
                     player,

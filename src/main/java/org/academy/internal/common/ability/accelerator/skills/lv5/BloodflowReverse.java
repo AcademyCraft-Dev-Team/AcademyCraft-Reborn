@@ -34,10 +34,12 @@ import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.MaxHealthDamage;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.util.ViewTargetScanner;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
@@ -314,6 +316,7 @@ public class BloodflowReverse extends Skill {
                     target, source, boundedMaximum * DAMAGE.maxHealthRatio(),
                     () -> SkillDamageUtil.applyVerifiedTrueHealth(target, source, damage));
             if (!damaged) return;
+            AbilityCastPresentation.triggerPose(actor, SkillCastPoseId.VECTOR_PALM_SNAP, 9);
 
             target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, duration, amplifier));
             target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, duration, amplifier));

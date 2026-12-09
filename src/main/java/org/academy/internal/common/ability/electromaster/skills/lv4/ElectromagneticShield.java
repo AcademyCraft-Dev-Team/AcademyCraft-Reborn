@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.electromaster.skills.lv4;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
 
@@ -178,6 +181,9 @@ public final class ElectromagneticShield extends Skill {
             skill.toggle(player);
             if (wasEnabled != skill.isEnabled(player)) {
                 setShieldState(player, 0, currentCapacity(player));
+                if (!wasEnabled) {
+                    AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_NOVA_BURST, 10);
+                }
             }
         }
 

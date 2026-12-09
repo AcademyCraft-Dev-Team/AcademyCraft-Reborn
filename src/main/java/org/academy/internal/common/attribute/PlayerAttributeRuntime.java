@@ -22,6 +22,7 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.attribute.PlayerAttributes;
 import org.academy.internal.common.world.damagesource.DamageTypes;
+import org.academy.internal.common.ability.mentalout.skills.lv4.PainSuppression;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -211,8 +212,10 @@ public final class PlayerAttributeRuntime {
         var reductionPerPoint = source != null && DamageTypes.usesResistanceBackdoor(source)
                 ? 0.08
                 : 0.10;
-        return healthAfterResistanceWrite(player.level().isClientSide(), player.getHealth(),
+        float adjustedHealth = healthAfterResistanceWrite(player.level().isClientSide(), player.getHealth(),
                 requestedHealth, trueResistance(player), reductionPerPoint);
+        if (source != null && adjustedHealth > requestedHealth) PainSuppression.Server.onResistanceApplied(player);
+        return adjustedHealth;
     }
 
     static float healthAfterResistanceWrite(boolean clientSide, float current, float requested,

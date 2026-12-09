@@ -225,7 +225,7 @@ class ProgramConfigurationOptionsTest {
 
         var electromaster = AbilityProgramDefinitions.require(
                 ElectromasterProgramNodeCatalog.ELECTROMASTER).editorCatalog();
-        assertEquals(List.of("entity", "block"), values(
+        assertEquals(List.of("entity"), values(
                 ProgramConfigurationOptions.options(
                         electromaster.entry(ElectromasterProgramNodeIds.MAGNETIC_MOVE),
                         "target_type", new JsonPrimitive("entity"))));

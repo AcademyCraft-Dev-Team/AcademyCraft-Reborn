@@ -11,6 +11,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
@@ -21,6 +22,7 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.team.TeamRelations;
@@ -233,21 +235,39 @@ public final class VortexPull extends Skill {
 
         /** Uses the regular instantaneous vortex at a reachable, explicitly selected point. */
         public static boolean pullAt(ServerPlayer player, Vec3 center, float cpMultiplier) {
+            return pullAt(player, center, cpMultiplier,
+                    point -> point.distanceToSqr(player.getEyePosition()) <= TARGET_RANGE * TARGET_RANGE, _ -> true);
+        }
+
+        /** Precision programs use the category radius, without changing the manual skill range. */
+        public static boolean pullAt(ServerPlayer player, Vec3 center, float cpMultiplier, double range) {
+            if (!Double.isFinite(range) || range < 0) return false;
+            return pullAt(player, center, cpMultiplier, point -> point.distanceToSqr(player.position()) <= range * range);
+        }
+
+        public static boolean pullAt(ServerPlayer player, Vec3 center, float cpMultiplier,
+                                     java.util.function.Predicate<Vec3> reachable) {
+            return pullAt(player, center, cpMultiplier, reachable, point -> reachable.test(center) && reachable.test(point));
+        }
+
+        private static boolean pullAt(ServerPlayer player, Vec3 center, float cpMultiplier,
+                                      java.util.function.Predicate<Vec3> aimReach, java.util.function.Predicate<Vec3> effectReach) {
             var eye = player.getEyePosition();
-            if (!Double.isFinite(eye.distanceToSqr(center)) || eye.distanceToSqr(center) > TARGET_RANGE * TARGET_RANGE
-                    || !Float.isFinite(cpMultiplier) || cpMultiplier <= 0.0f) return false;
+            if (!aimReach.test(center) || !Float.isFinite(cpMultiplier) || cpMultiplier <= 0.0f) return false;
             var hit = WorldBlockTargets.clip(player, eye, center, ClipContext.Block.COLLIDER);
             if (hit.hit() && hit.position().distanceToSqr(center) > 1.0e-6) return false;
             var skill = Skills.VORTEX_PULL.get();
             return skill.executeActiveWithResource(player, _ -> 24.0f * cpMultiplier, _ -> 24.0f,
-                    (_, _) -> cast(player, skill, AeromanipChargeTier.INSTANT, center));
+                    (_, _) -> cast(player, skill, AeromanipChargeTier.INSTANT, center, effectReach));
         }
 
         private static void cast(ServerPlayer player, VortexPull skill, AeromanipChargeTier tier) {
-            cast(player, skill, tier, targetCenter(player));
+            cast(player, skill, tier, targetCenter(player), _ -> true);
         }
 
-        private static void cast(ServerPlayer player, VortexPull skill, AeromanipChargeTier tier, Vec3 center) {
+        private static void cast(ServerPlayer player, VortexPull skill, AeromanipChargeTier tier, Vec3 center,
+                                 java.util.function.Predicate<Vec3> effectReach) {
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_VORTEX_WEAVE, 11);
             var level = player.level();
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var radius = baseRadius(tier)
@@ -264,13 +284,13 @@ public final class VortexPull extends Skill {
                     strength, duration, milestone);
             var capture = new ProjectileCapture();
             if (tier == AeromanipChargeTier.INSTANT) {
-                pull(player, field, 0, capture, true);
+                pull(player, field, 0, capture, true, effectReach);
                 spawnBurst(level, center, radius);
                 return;
             }
             AeromanipFieldManager.activate(
                     player, skill, field,
-                    (owner, activeField, age) -> pull(owner, activeField, age, capture, false),
+                    (owner, activeField, age) -> pull(owner, activeField, age, capture, false, effectReach),
                     (owner, activeField, age) -> capture.release(owner));
         }
 
@@ -287,11 +307,12 @@ public final class VortexPull extends Skill {
                 AirflowField field,
                 int age,
                 ProjectileCapture capture,
-                boolean pulse
+                boolean pulse, java.util.function.Predicate<Vec3> effectReach
         ) {
             var handled = 0;
             var cap = ProficiencyPolicy.server(owner).maxBonusEntitiesPerTick();
             for (var target : owner.level().getEntities(owner, field.bounds().inflate(1.0), Entity::isAlive)) {
+                if (!effectReach.test(target.position())) continue;
                 if (handled++ >= cap) break;
                 if (!field.contains(target.getBoundingBox().getCenter(), target.getBbWidth() * 0.5)) continue;
                 if (!(target instanceof Projectile)

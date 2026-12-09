@@ -11,6 +11,7 @@ import org.academy.api.client.gui.screen.UiScreen
 import org.academy.api.client.gui.widget.Widget
 import org.academy.api.common.ability.program.AbilityProgram
 import org.academy.api.common.entitycontrol.ControlCapability
+import org.academy.internal.client.gui.chrome.SkillChromeDraw
 import org.academy.internal.client.gui.layout.ProgramEditorLayout
 import org.academy.internal.client.gui.layout.ProgramEditorVariant
 import org.academy.internal.client.gui.layout.buildProgramEditorLayout
@@ -59,6 +60,8 @@ class PrecisionOperationScreen(
     private var canvasH = 0
     private var compactLeft = false
     private var compactRight = false
+    private var leftCollapsed = false
+    private var rightCollapsed = false
     private var leftDrawerOpen = false
     private var rightDrawerOpen = false
     private var search: EditBox? = null
@@ -90,7 +93,7 @@ class PrecisionOperationScreen(
     }
 
     override fun onInit() {
-        val geometry = PrecisionEditorGeometry.layout(width, height)
+        val geometry = PrecisionEditorGeometry.layout(width, height, leftCollapsed, rightCollapsed)
         panelX = geometry.panelX()
         panelY = geometry.panelY()
         panelW = geometry.panelW()
@@ -106,7 +109,7 @@ class PrecisionOperationScreen(
         compactLeft = geometry.compactLeft()
         compactRight = geometry.compactRight()
 
-        val built = buildProgramEditorLayout(ProgramEditorVariant.of(compactLeft, compactRight))
+        val built = buildProgramEditorLayout(leftW.toFloat(), rightW.toFloat())
         layout = built
         root.addChild("precision_operation_layout", built.root)
 
@@ -141,7 +144,7 @@ class PrecisionOperationScreen(
 
     @Suppress("DuplicatedCode")
     private fun syncLayout() {
-        if (!::layout.isInitialized || layout.panel.width <= 0.0f) return
+        if (!::layout.isInitialized || layout.panel.width <= 0.0f || layout.root.isLayoutDirty) return
         val panel = rect(layout.panel)
         val palette = rect(layout.palette)
         val canvas = rect(layout.canvas)
@@ -158,8 +161,32 @@ class PrecisionOperationScreen(
         canvasH = canvas.height
         rightX = inspector.x
         rightW = inspector.width
-        compactLeft = leftW <= RAIL_W
-        compactRight = rightW <= RAIL_W
+        updateSearchBounds()
+    }
+
+    private fun applySidebarLayout(preserveView: Boolean) {
+        val centerX = if (preserveView && canvasW > 0) screenToGraphX(canvasX + canvasW / 2.0) else 0.0
+        val centerY = if (preserveView && canvasH > 0) screenToGraphY(canvasY + canvasH / 2.0) else 0.0
+        val geometry = PrecisionEditorGeometry.layout(width, height, leftCollapsed, rightCollapsed)
+        compactLeft = geometry.compactLeft()
+        compactRight = geometry.compactRight()
+        leftX = geometry.leftX()
+        leftW = geometry.leftW()
+        rightX = geometry.rightX()
+        rightW = geometry.rightW()
+        canvasX = geometry.canvasX()
+        canvasY = geometry.canvasY()
+        canvasW = geometry.canvasW()
+        canvasH = geometry.canvasH()
+        if (::layout.isInitialized) {
+            layout.palette.layoutParams.width(leftW.toFloat())
+            layout.inspector.layoutParams.width(rightW.toFloat())
+            layout.root.requestLayout()
+        }
+        if (preserveView) {
+            panX = canvasW / 2.0 - centerX * zoom
+            panY = canvasH / 2.0 - centerY * zoom
+        }
         updateSearchBounds()
     }
 
@@ -209,10 +236,10 @@ class PrecisionOperationScreen(
         graphics.fill(panelX + 7, panelY + TOP_H, panelX + 31, panelY + TOP_H + 1, ACCENT)
         graphics.fill(canvasX, canvasY, canvasX + canvasW, canvasY + canvasH, CANVAS_BACKGROUND)
         border(graphics, canvasX, canvasY, canvasW, canvasH, BORDER_MUTED)
-        if (!compactLeft) {
+        if (!leftRailVisible()) {
             renderSection(graphics, paletteX(), canvasY, paletteWidth(), canvasH)
         }
-        if (!compactRight) {
+        if (!rightRailVisible()) {
             renderSection(graphics, inspectorX(), canvasY, inspectorWidth(), canvasH)
         }
     }
@@ -284,17 +311,29 @@ class PrecisionOperationScreen(
     }
 
     private fun renderRails(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
-        if (compactLeft) {
+        if (leftRailVisible()) {
+            val glyph = if (compactLeft) "N" else "»"
             button(
-                graphics, leftX + 1, canvasY + 2, 16, 16, Component.literal("N"),
-                mouseX, mouseY, leftDrawerOpen, false
+                graphics, leftX + 1, canvasY + 2, 16, 16, Component.literal(glyph),
+                mouseX, mouseY, compactLeft && leftDrawerOpen, false
             )
+            if (inside(mouseX.toDouble(), mouseY.toDouble(), (leftX + 1).toDouble(), (canvasY + 2).toDouble(), 16.0, 16.0)) {
+                graphics.setTooltipForNextFrame(
+                    Component.translatable("screen.academy.precision_operation.nodes"), mouseX, mouseY
+                )
+            }
         }
-        if (compactRight) {
+        if (rightRailVisible()) {
+            val glyph = if (compactRight) "I" else "«"
             button(
-                graphics, rightX + 1, canvasY + 2, 16, 16, Component.literal("I"),
-                mouseX, mouseY, rightDrawerOpen, false
+                graphics, rightX + 1, canvasY + 2, 16, 16, Component.literal(glyph),
+                mouseX, mouseY, compactRight && rightDrawerOpen, false
             )
+            if (inside(mouseX.toDouble(), mouseY.toDouble(), (rightX + 1).toDouble(), (canvasY + 2).toDouble(), 16.0, 16.0)) {
+                graphics.setTooltipForNextFrame(
+                    Component.translatable("screen.academy.precision_operation.inspector"), mouseX, mouseY
+                )
+            }
         }
     }
 
@@ -303,8 +342,11 @@ class PrecisionOperationScreen(
         val w = paletteWidth()
         smallText(
             graphics, Component.translatable("screen.academy.precision_operation.nodes").string,
-            x + 4, canvasY + 4, DIM, w - 8
+            x + 4, canvasY + 4, DIM, w - 22
         )
+        val collapse = paletteCollapseBounds()
+        button(graphics, collapse.x, collapse.y, collapse.width, collapse.height, Component.literal("«"),
+            mouseX, mouseY, false, false)
         val tabY = canvasY + PALETTE_TAB_OFFSET_Y
         val tabW = maxOf(16, (w - 8) / PrecisionGraph.NodeGroup.entries.size)
         for (index in PrecisionGraph.NodeGroup.entries.indices) {
@@ -398,7 +440,7 @@ class PrecisionOperationScreen(
         val x2 = (to.x()).roundToInt()
         val y2 = (to.y() + inputOffsetY(edge.toPort())).roundToInt()
         val type = from.kind().outputDefinitions()[edge.fromPort()].type()
-        orthogonalLine(graphics, x1, y1, x2, y2, portColor(type))
+        orthogonalLine(graphics, x1, y1, x2, y2, portColor(type), PrecisionEditorGeometry.wireThickness(zoom))
     }
 
     private fun renderNode(graphics: GuiGraphicsExtractor, node: PrecisionGraph.Node, mouseX: Int, mouseY: Int) {
@@ -417,7 +459,8 @@ class PrecisionOperationScreen(
         )
         border(
             graphics, x, y, NODE_W, h,
-            if (hasError) ERROR else if (selected) ACCENT else BORDER_MUTED
+            if (hasError) ERROR else if (selected) ACCENT else BORDER_MUTED,
+            PrecisionEditorGeometry.wireThickness(zoom).coerceAtMost(3)
         )
         graphics.fill(x, y, x + NODE_W, y + NODE_HEADER_H, if (hasError) ERROR else NODE_HEADER)
         if (!hasError) {
@@ -488,8 +531,11 @@ class PrecisionOperationScreen(
         val w = inspectorWidth()
         smallText(
             graphics, Component.translatable("screen.academy.precision_operation.inspector").string,
-            x + 5, canvasY + 5, DIM, w - 10
+            x + 5, canvasY + 5, DIM, w - 22
         )
+        val collapse = inspectorCollapseBounds()
+        button(graphics, collapse.x, collapse.y, collapse.width, collapse.height, Component.literal("»"),
+            mouseX, mouseY, false, false)
         val selected = node(selectedNode)
         if (selected == null) {
             smallText(
@@ -711,7 +757,7 @@ class PrecisionOperationScreen(
             return true
         }
         if (inside(mouseX, mouseY, canvasX.toDouble(), canvasY.toDouble(), canvasW.toDouble(), canvasH.toDouble())) {
-            zoomAt(mouseX, mouseY, zoom + sign(scrollY) * 0.1)
+            zoomAt(mouseX, mouseY, PrecisionEditorGeometry.stepZoom(zoom, sign(scrollY)))
             return true
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY)
@@ -733,6 +779,14 @@ class PrecisionOperationScreen(
         if (e.key() == InputConstants.KEY_ESCAPE && (connection != null || quickInsert != null)) {
             connection = null
             quickInsert = null
+            return true
+        }
+        if (e.key() == InputConstants.KEY_LBRACKET) {
+            toggleLeftSidebar()
+            return true
+        }
+        if (e.key() == InputConstants.KEY_RBRACKET) {
+            toggleRightSidebar()
             return true
         }
         if (e.key() == InputConstants.KEY_DELETE) {
@@ -839,17 +893,49 @@ class PrecisionOperationScreen(
         return (available / AbilityProgramManager.SLOT_COUNT - 2).coerceIn(14, 38)
     }
 
-    private fun handleRailClick(mouseX: Double, mouseY: Double): Boolean {
-        if (compactLeft && inside(mouseX, mouseY, (leftX + 1).toDouble(), (canvasY + 2).toDouble(), 16.0, 16.0)) {
+    private fun toggleLeftSidebar() {
+        if (compactLeft) {
             leftDrawerOpen = !leftDrawerOpen
             if (leftDrawerOpen) rightDrawerOpen = false
             updateSearchBounds()
-            return true
+        } else {
+            leftCollapsed = !leftCollapsed
+            applySidebarLayout(true)
         }
-        if (compactRight && inside(mouseX, mouseY, (rightX + 1).toDouble(), (canvasY + 2).toDouble(), 16.0, 16.0)) {
+    }
+
+    private fun toggleRightSidebar() {
+        if (compactRight) {
             rightDrawerOpen = !rightDrawerOpen
             if (rightDrawerOpen) leftDrawerOpen = false
             updateSearchBounds()
+        } else {
+            rightCollapsed = !rightCollapsed
+            applySidebarLayout(true)
+        }
+    }
+
+    private fun handleRailClick(mouseX: Double, mouseY: Double): Boolean {
+        if (paletteVisible()) {
+            val collapse = paletteCollapseBounds()
+            if (inside(mouseX, mouseY, collapse.x.toDouble(), collapse.y.toDouble(), collapse.width.toDouble(), collapse.height.toDouble())) {
+                toggleLeftSidebar()
+                return true
+            }
+        }
+        if (inspectorVisible()) {
+            val collapse = inspectorCollapseBounds()
+            if (inside(mouseX, mouseY, collapse.x.toDouble(), collapse.y.toDouble(), collapse.width.toDouble(), collapse.height.toDouble())) {
+                toggleRightSidebar()
+                return true
+            }
+        }
+        if (leftRailVisible() && inside(mouseX, mouseY, (leftX + 1).toDouble(), (canvasY + 2).toDouble(), 16.0, 16.0)) {
+            toggleLeftSidebar()
+            return true
+        }
+        if (rightRailVisible() && inside(mouseX, mouseY, (rightX + 1).toDouble(), (canvasY + 2).toDouble(), 16.0, 16.0)) {
+            toggleRightSidebar()
             return true
         }
         return false
@@ -1216,10 +1302,10 @@ class PrecisionOperationScreen(
         val maxX = graph.nodes().maxOfOrNull { it.x() + NODE_W } ?: NODE_W.toDouble()
         val maxY = graph.nodes().maxOfOrNull { it.y() + nodeHeight(it) } ?: MIN_NODE_H.toDouble()
         val fit = minOf(
-            (canvasW - 20.0) / maxOf(1.0, maxX - minX),
-            (canvasH - 20.0) / maxOf(1.0, maxY - minY)
+            maxOf(20.0, canvasW - 20.0) / maxOf(1.0, maxX - minX),
+            maxOf(20.0, canvasH - 20.0) / maxOf(1.0, maxY - minY)
         )
-        zoom = fit.coerceIn(if (initial) 0.65 else MIN_ZOOM, if (initial) 1.0 else MAX_ZOOM)
+        zoom = fit.coerceIn(MIN_ZOOM, if (initial) 1.0 else MAX_ZOOM)
         panX = (canvasW - (minX + maxX) * zoom) / 2.0
         panY = (canvasH - (minY + maxY) * zoom) / 2.0
     }
@@ -1524,17 +1610,25 @@ class PrecisionOperationScreen(
     private fun screenToGraphY(screenY: Double): Double =
         PrecisionEditorGeometry.screenToGraph(screenY, canvasY.toDouble(), panY, zoom)
 
+    private fun leftRailVisible(): Boolean = compactLeft || leftCollapsed
+
+    private fun rightRailVisible(): Boolean = compactRight || rightCollapsed
+
+    private fun paletteCollapseBounds(): Rect = Rect(paletteX() + paletteWidth() - 15, canvasY + 2, 12, 12)
+
+    private fun inspectorCollapseBounds(): Rect = Rect(inspectorX() + inspectorWidth() - 15, canvasY + 2, 12, 12)
+
     private fun paletteX(): Int = if (compactLeft) leftX + RAIL_W + 2 else leftX
 
     private fun paletteWidth(): Int = if (compactLeft) 104 else leftW
 
-    private fun paletteVisible(): Boolean = !compactLeft || leftDrawerOpen
+    private fun paletteVisible(): Boolean = if (compactLeft) leftDrawerOpen else !leftCollapsed
 
     private fun inspectorX(): Int = if (compactRight) rightX - 128 - 2 else rightX
 
     private fun inspectorWidth(): Int = if (compactRight) 128 else rightW
 
-    private fun inspectorVisible(): Boolean = !compactRight || rightDrawerOpen
+    private fun inspectorVisible(): Boolean = if (compactRight) rightDrawerOpen else !rightCollapsed
 
     private fun updateSearchBounds() {
         val box = search ?: return
@@ -1728,10 +1822,11 @@ class PrecisionOperationScreen(
     }
 
     private fun renderCanvasGrid(graphics: GuiGraphicsExtractor) {
-        val firstColumn = floor(screenToGraphX(canvasX.toDouble()) / 16.0).toInt()
-        val lastColumn = ceil(screenToGraphX((canvasX + canvasW).toDouble()) / 16.0).toInt()
+        val step = PrecisionEditorGeometry.gridStep(zoom).toDouble()
+        val firstColumn = floor(screenToGraphX(canvasX.toDouble()) / step).toInt()
+        val lastColumn = ceil(screenToGraphX((canvasX + canvasW).toDouble()) / step).toInt()
         for (column in firstColumn..lastColumn) {
-            val x = (canvasX + panX + column * 16.0 * zoom).roundToInt()
+            val x = (canvasX + panX + column * step * zoom).roundToInt()
             graphics.fill(
                 x,
                 canvasY,
@@ -1740,10 +1835,10 @@ class PrecisionOperationScreen(
                 if (Math.floorMod(column, 4) == 0) GRID_MAJOR else GRID_MINOR
             )
         }
-        val firstRow = floor(screenToGraphY(canvasY.toDouble()) / 16.0).toInt()
-        val lastRow = ceil(screenToGraphY((canvasY + canvasH).toDouble()) / 16.0).toInt()
+        val firstRow = floor(screenToGraphY(canvasY.toDouble()) / step).toInt()
+        val lastRow = ceil(screenToGraphY((canvasY + canvasH).toDouble()) / step).toInt()
         for (row in firstRow..lastRow) {
-            val y = (canvasY + panY + row * 16.0 * zoom).roundToInt()
+            val y = (canvasY + panY + row * step * zoom).roundToInt()
             graphics.fill(
                 canvasX,
                 y,
@@ -1783,7 +1878,7 @@ class PrecisionOperationScreen(
         const val NODE_HEADER_H = 11
         const val PORT_ROW_H = 8
         const val MIN_NODE_H = 26
-        const val MIN_ZOOM = 0.5
+        const val MIN_ZOOM = 0.15
         const val MAX_ZOOM = 1.6
         private const val SMALL_TEXT_SCALE = 0.75f
         private const val PANEL_BACKGROUND = 0x10000000
@@ -1908,12 +2003,7 @@ class PrecisionOperationScreen(
             width: Int,
             height: Int
         ) {
-            graphics.fill(x + 4, y, x + width - 4, y + 1, BORDER)
-            graphics.fill(x + 4, y + height - 1, x + width - 4, y + height, BORDER)
-            graphics.fill(x, y + 4, x + 1, y + 18, BORDER_MUTED)
-            graphics.fill(x, y + height - 18, x + 1, y + height - 4, BORDER_MUTED)
-            graphics.fill(x + width - 1, y + 4, x + width, y + 18, BORDER_MUTED)
-            graphics.fill(x + width - 1, y + height - 18, x + width, y + height - 4, BORDER_MUTED)
+            SkillChromeDraw.drawTerminalFrame(graphics, x, y, width, height, bgColor = 0x00000000)
         }
 
         private fun renderSection(
@@ -1970,23 +2060,39 @@ class PrecisionOperationScreen(
             y1: Int,
             x2: Int,
             y2: Int,
-            color: Int
+            color: Int,
+            thickness: Int = 1
         ) {
             val mid = (x1 + x2) / 2
-            line(graphics, x1, y1, mid, y1, color)
-            line(graphics, mid, y1, mid, y2, color)
-            line(graphics, mid, y2, x2, y2, color)
+            line(graphics, x1, y1, mid, y1, color, thickness)
+            line(graphics, mid, y1, mid, y2, color, thickness)
+            line(graphics, mid, y2, x2, y2, color, thickness)
         }
 
-        private fun line(graphics: GuiGraphicsExtractor, x1: Int, y1: Int, x2: Int, y2: Int, color: Int) {
-            graphics.fill(minOf(x1, x2), minOf(y1, y2), maxOf(x1, x2) + 1, maxOf(y1, y2) + 1, color)
+        private fun line(
+            graphics: GuiGraphicsExtractor,
+            x1: Int,
+            y1: Int,
+            x2: Int,
+            y2: Int,
+            color: Int,
+            thickness: Int = 1
+        ) {
+            val before = (thickness - 1) / 2
+            val after = thickness - before
+            graphics.fill(minOf(x1, x2) - before, minOf(y1, y2) - before, maxOf(x1, x2) + after, maxOf(y1, y2) + after, color)
         }
 
-        private fun border(graphics: GuiGraphicsExtractor, x: Int, y: Int, width: Int, height: Int, color: Int) {
-            graphics.fill(x, y, x + width, y + 1, color)
-            graphics.fill(x, y + height - 1, x + width, y + height, color)
-            graphics.fill(x, y, x + 1, y + height, color)
-            graphics.fill(x + width - 1, y, x + width, y + height, color)
+        private fun border(
+            graphics: GuiGraphicsExtractor,
+            x: Int,
+            y: Int,
+            width: Int,
+            height: Int,
+            color: Int,
+            thickness: Int = 1
+        ) {
+            SkillChromeDraw.strokeRectExact(graphics, x, y, width, height, color, thickness)
         }
 
         private fun inside(x: Double, y: Double, left: Double, top: Double, width: Double, height: Double): Boolean {

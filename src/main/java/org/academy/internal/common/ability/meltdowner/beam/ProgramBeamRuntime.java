@@ -9,7 +9,10 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.vfx.SkillVfxState;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.ability.shared.linear.LinearSegment;
 import org.academy.internal.common.ability.shared.linear.ResolvedLinearAttack;
@@ -119,6 +122,9 @@ public final class ProgramBeamRuntime {
                     ? OutputControl.callWithoutOutputAdjustment(() -> MeltdownerBeamActions.firePulse(level, owner, path, pulse))
                     : MeltdownerBeamActions.firePulse(level, owner, path, pulse);
             visual.update(snapshot(delay, attack));
+            if (pulse.skill() == Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get()) {
+                AbilityCastPresentation.triggerPose(owner, SkillCastPoseId.MELT_PALM_BEAM, 10);
+            }
         }
 
         SkillVfxState.Beam snapshot(int charge, ResolvedLinearAttack attack) {

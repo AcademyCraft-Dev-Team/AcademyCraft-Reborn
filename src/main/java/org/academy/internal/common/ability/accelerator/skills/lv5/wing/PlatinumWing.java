@@ -2,14 +2,16 @@ package org.academy.internal.common.ability.accelerator.skills.lv5.wing;
 
 import io.netty.buffer.ByteBuf;
 import org.academy.api.common.ability.WingControlIntent;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import org.academy.internal.common.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -193,6 +195,8 @@ public final class PlatinumWing extends Skill {
                 StormWing.Server.forceDeactivate(player);
                 BlackWing.Server.forceDeactivate(player);
                 WhiteWing.Server.forceDeactivate(player);
+                WingFlightSupport.playDeploySound(player);
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_WING_SURGE, 13);
             } else skill.toggle(player);
             WingFlightSupport.sync(player, AttachmentTypes.ACTIVATED_PLATINUM_WING.get(),
                     skill.isEnabled(player));
@@ -222,7 +226,10 @@ public final class PlatinumWing extends Skill {
             try {
                 WingFlightSupport.broadcastSweep(player, AdvancedWingSweepPacket.WingKind.PLATINUM);
                 if (player.isShiftKeyDown()) executeCrosshairTarget(player);
-                else WingFlightSupport.fanAttack(player, Skills.PLATINUM_WING.get());
+                else {
+                    WingFlightSupport.fanAttack(player, Skills.PLATINUM_WING.get());
+                    AbilityCastPresentation.triggerPose(player, SkillCastPoseId.DARKMATTER_SLASH_SWEEP, 8);
+                }
             } catch (Throwable throwable) {
                 LOGGER.error(
                         "[PlatinumWing] execution attack failed for {}",
@@ -252,19 +259,23 @@ public final class PlatinumWing extends Skill {
                         .getPlayerDamageMultiplier(player.getUUID());
                 var bossSource = SkillDamageSource.of(player, skill, DamageTypes.VEC);
                 // Declare the max-health portion so the pipeline's plain damage multiplier skips it.
-                DamageComposition.withMaximumHealthPart(
+                var applied = DamageComposition.withMaximumHealthPart(
                         living, bossSource, damage,
                         () -> SkillDamageUtil.applyVerifiedTrueHealth(living, bossSource, damage));
-                level.playSound(null, target, SoundEvents.PLAYER_ATTACK_CRIT,
-                        SoundSource.PLAYERS, 1.0f, 0.7f);
+                if (applied) {
+                    level.playSound(null, target, SoundEvents.WING_SLASH.get(), SoundSource.PLAYERS, 1.15f, 0.65f);
+                    AbilityCastPresentation.triggerPose(player, SkillCastPoseId.DARKMATTER_SLASH_SWEEP, 8);
+                }
                 return;
             }
-            EntityExecutionService.authorize(player, living,
+            var execution = EntityExecutionService.authorize(player, living,
                     SkillDamageSource.of(player, skill, DamageTypes.CTA), skill.getKey(), 20,
                     () -> isActive(player) && player.distanceToSqr(living)
                             <= Math.pow(skill.scaledRange(player, EXECUTION_REACH), 2));
-            level.playSound(null, target, SoundEvents.PLAYER_ATTACK_CRIT,
-                    SoundSource.PLAYERS, 1.0f, 0.7f);
+            if (execution != null) {
+                level.playSound(null, target, SoundEvents.WING_SLASH.get(), SoundSource.PLAYERS, 1.15f, 0.65f);
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.DARKMATTER_SLASH_SWEEP, 8);
+            }
         }
 
         private static Entity pickTarget(ServerPlayer player) {

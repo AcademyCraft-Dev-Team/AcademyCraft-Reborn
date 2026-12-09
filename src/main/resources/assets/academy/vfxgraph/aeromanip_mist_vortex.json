@@ -146,7 +146,7 @@
           "id": "outer_band",
           "type": "vfx.block.spawn_burst",
           "properties": {
-            "count": "38",
+            "count": "14",
             "lifetime": "1.66",
             "size": "0.3",
             "color": "0.84,0.94,1,0.05",
@@ -164,7 +164,7 @@
           "id": "middle_band",
           "type": "vfx.block.spawn_burst",
           "properties": {
-            "count": "28",
+            "count": "10",
             "lifetime": "1.36",
             "size": "0.2",
             "color": "0.86,0.95,1,0.10",
@@ -181,7 +181,7 @@
           "id": "inner_band",
           "type": "vfx.block.spawn_burst",
           "properties": {
-            "count": "20",
+            "count": "8",
             "lifetime": "1.06",
             "size": "0.12",
             "color": "0.9,0.98,1,0.16",
@@ -199,7 +199,7 @@
           "id": "descending_streams",
           "type": "vfx.block.spawn_burst",
           "properties": {
-            "count": "20",
+            "count": "8",
             "lifetime": "1.32",
             "size": "0.18",
             "color": "0.84,0.94,1,0.05",
@@ -217,7 +217,7 @@
           "id": "funnel_billows",
           "type": "vfx.block.spawn_burst",
           "properties": {
-            "count": "18",
+            "count": "8",
             "lifetime": "1.48",
             "size": "0.36",
             "color": "0.8,0.91,1,0.03",
@@ -235,7 +235,7 @@
           "id": "helix_threads",
           "type": "vfx.block.spawn_burst",
           "properties": {
-            "count": "14",
+            "count": "10",
             "lifetime": "1.15",
             "size": "0.05",
             "color": "0.8,0.94,1,0.5",

@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.electromaster.skills.lv3;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
@@ -196,12 +199,14 @@ public final class CurrentRecharge extends Skill {
         ) {
             var context = new ProgramChargeContext(player, entity, block);
             AbilitySystemServer.registerContext(context);
+            context.setChanneling(true);
             return context;
         }
 
         public static ServerContext startRedstoneCharge(ServerPlayer player, java.util.List<BlockPos> blocks, int duration) {
             var context = new RedstoneChargeContext(player, blocks, duration);
             AbilitySystemServer.registerContext(context);
+            context.setChanneling(true);
             return context;
         }
 
@@ -295,7 +300,35 @@ public final class CurrentRecharge extends Skill {
         }
     }
 
-    public static final class Context extends ServerContext {
+    private abstract static class ChargeContext extends ServerContext {
+        private static final Map<ServerPlayer, Integer> CHANNELS = new WeakHashMap<>();
+        private boolean channeling;
+
+        private ChargeContext(ServerPlayer player) {
+            super(player);
+        }
+
+        final void setChanneling(boolean active) {
+            if (channeling == active) return;
+            channeling = active;
+            var count = CHANNELS.getOrDefault(player, 0);
+            if (active) {
+                CHANNELS.put(player, count + 1);
+                if (count == 0) {
+                    AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.ELECTRO_MAGNET_CHANNEL,
+                            CurrentRecharge.class, true);
+                }
+            } else if (count <= 1) {
+                CHANNELS.remove(player);
+                AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.ELECTRO_MAGNET_CHANNEL,
+                        CurrentRecharge.class, false);
+            } else {
+                CHANNELS.put(player, count - 1);
+            }
+        }
+    }
+
+    public static final class Context extends ChargeContext {
         private final ResourceKey<Level> dimension;
         private final ServerLevel startedLevel;
         private BlockPos poweredBlock;
@@ -322,6 +355,7 @@ public final class CurrentRecharge extends Skill {
             var target = Server.resolveChargeTarget(level(), player, milestone);
             skill.reportActivity(player, false);
             if (target == null) {
+                setChanneling(false);
                 clearPoweredBlock();
                 return;
             }
@@ -333,6 +367,7 @@ public final class CurrentRecharge extends Skill {
                     player.getUUID(), skill.adjustProficiencyCost(player,
                             SkillProficiencyProfile.CostKind.CONTINUOUS, CP_COST_PER_CHARGE_TICK), skill, 10
             )) {
+                setChanneling(false);
                 clearPoweredBlock();
                 return;
             }
@@ -354,6 +389,7 @@ public final class CurrentRecharge extends Skill {
                     effective = true;
                 }
             }
+            setChanneling(effective);
             if (effective) skill.reportActivity(player, true);
             if (!effective && costTick) clearPoweredBlock();
         }
@@ -381,12 +417,13 @@ public final class CurrentRecharge extends Skill {
         @Override
         protected void onUnregistered() {
             ended = true;
+            setChanneling(false);
             clearPoweredBlock();
             Server.ACTIVE.remove(player, this);
         }
     }
 
-    private static final class RedstoneChargeContext extends ServerContext {
+    private static final class RedstoneChargeContext extends ChargeContext {
         private final ServerLevel level;
         private final java.util.List<BlockPos> blocks;
         private final long expires;
@@ -407,11 +444,12 @@ public final class CurrentRecharge extends Skill {
 
         @Override
         protected void onUnregistered() {
+            setChanneling(false);
             blocks.forEach(block -> Server.removeArtificialSignal(level, block));
         }
     }
 
-    private static final class ProgramChargeContext extends ServerContext {
+    private static final class ProgramChargeContext extends ChargeContext {
         private final ServerLevel startedLevel;
         private final @Nullable LivingEntity entity;
         private final @Nullable BlockPos block;
@@ -466,6 +504,7 @@ public final class CurrentRecharge extends Skill {
 
         @Override
         protected void onUnregistered() {
+            setChanneling(false);
             if (artificialSignal) {
                 artificialSignal = false;
                 Server.removeArtificialSignal(startedLevel, block);

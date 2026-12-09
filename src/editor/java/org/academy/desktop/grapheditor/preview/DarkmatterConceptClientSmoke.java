@@ -25,6 +25,7 @@ import org.academy.api.common.ability.darkmatter.DarkmatterCreatureRegistries;
 import org.academy.api.common.ability.darkmatter.DarkmatterShape;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.client.render.vfx.DarkmatterSixWingsVfxClient;
+import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.client.render.vfx.DarkmatterVfxClient;
 import org.academy.internal.client.render.vfx.InterferenceFieldClient;
 import org.academy.internal.client.renderer.entity.DarkmatterBeetleRenderer;
@@ -196,11 +197,12 @@ public final class DarkmatterConceptClientSmoke {
             });
         }
         if (ticks == 250) {
-            require(DarkmatterSixWingsVfxClient.activeCount() == 1, "One actor owns the six-wing graph");
-            captureGraph("darkmatter_six_wings", "09_six_wings_front");
+            require(mc.player.getData(AttachmentTypes.DARKMATTER_SIX_WINGS.get())
+                    && DarkmatterSixWingsVfxClient.activeCount() == 0, "GEO wings active without a duplicate feather array");
+            capture("09_six_wings_front");
         }
         if (ticks == 254) mc.options.setCameraType(CameraType.FIRST_PERSON);
-        if (ticks == 256) captureGraph("darkmatter_six_wings", "09_six_wings_first_person");
+        if (ticks == 256) capture("09_six_wings_first_person");
         if (ticks == 258) mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
         if (ticks == 260) server(p -> {
             refill(p, 100); require(DarkmatterSixWings.Server.isActive(p), "Authoritative gamma state is active");
@@ -209,7 +211,7 @@ public final class DarkmatterConceptClientSmoke {
         });
         if (ticks >= 262 && ticks <= 270 && ticks % 2 == 0) capture("motion/wing_strike_" + ticks);
         if (ticks == 268) capture("09_wing_strike");
-        if (ticks == 275) require(sawWingImpulse, "Real AttackEntityEvent drives the wing-strike pose");
+        if (ticks == 275) require(sawWingImpulse, "Real AttackEntityEvent drives the wing-strike effect");
         if (ticks == 280) {
             mc.options.setCameraType(CameraType.FIRST_PERSON);
             server(p -> {
@@ -223,7 +225,7 @@ public final class DarkmatterConceptClientSmoke {
         if (ticks == 300) require(gammaCuts.size() >= 2, "Gamma cut creates a distinct delayed mirror graph");
         if (ticks == 310) server(p -> Skills.DARKMATTER_SIX_WINGS.get().toggle(p));
         if (ticks == 325) {
-            require(DarkmatterSixWingsVfxClient.activeCount() == 0, "Six wings close and remove their graph after toggle off");
+            require(!mc.player.getData(AttachmentTypes.DARKMATTER_SIX_WINGS.get()), "Six wings disabled after toggle off");
             capture("09_six_wings_closed");
             mc.options.fov().set(50);
             yaw = -51; pitch = 18;
@@ -435,7 +437,7 @@ public final class DarkmatterConceptClientSmoke {
             var key = effect.assetKey().substring(effect.assetKey().lastIndexOf('/') + 1);
             observed.add(key);
             if (ticks >= 280 && ticks <= 300 && key.equals("darkmatter_cut")) gammaCuts.add(effect);
-            if (ticks >= 260 && ticks <= 275 && key.equals("darkmatter_six_wings")) sawWingImpulse |= effect.effect().floatParameter("attack", 0) > .05f;
+            if (ticks >= 260 && ticks <= 275 && key.equals("darkmatter_wing_strike")) sawWingImpulse |= effect.effect().floatParameter("attack", 0) > .05f;
             if (key.equals("darkmatter_creation_trail") && !sawTrail) { sawTrail = true; capture("08_creation_cannon_trail"); }
             if (key.equals("darkmatter_creation_contact") && !sawCreatureContact) { sawCreatureContact = true; capture("08_creation_contact"); }
         }

@@ -446,13 +446,15 @@ public final class DarkmatterResourceGameTests {
                 var player = createPlayer(helper, 3);
                 var system = AbilitySystemServer.getSystem(player);
                 var manager = system.getDarkmatterResourceManager();
+                system.setPlayerMaxCP(player.getUUID(), 2_000.0f);
+                system.setPlayerAvailableCP(player.getUUID(), 500.0f);
                 helper.assertTrue(manager.debugSetPools(player, 20.0f, 0.0f, 0.0f, 0.0f),
                         "Failed to initialize the resource ledger");
                 helper.assertTrue(manager.create(player, 10.0f, 2.0f),
                         "Created MP was not added immediately");
                 var created = manager.getView(player);
                 assertClose(helper, 10.0f, created.createdMatter(), "Created pool mismatch");
-                assertClose(helper, 20.0f, created.createdCpDebt(), "CP debt mismatch");
+                assertClose(helper, 10.0f, created.createdCpDebt(), "Boosted creation must yield twice the MP per CP");
 
                 helper.assertTrue(manager.consume(player, 6.0f,
                                 Skills.DARKMATTER_GENERATION.get(), 20),
@@ -460,7 +462,7 @@ public final class DarkmatterResourceGameTests {
                 var consumed = manager.getView(player);
                 assertClose(helper, 4.0f, consumed.createdMatter(),
                         "Consumption did not use created MP first");
-                assertClose(helper, 8.0f, consumed.createdCpDebt(),
+                assertClose(helper, 4.0f, consumed.createdCpDebt(),
                         "Consumption released the wrong CP debt share");
                 assertClose(helper, 20.0f, consumed.naturalMatter(),
                         "Natural MP was consumed before created MP");
@@ -468,8 +470,10 @@ public final class DarkmatterResourceGameTests {
                         "Failed to reset the resource ledger");
                 helper.assertTrue(manager.create(player, 2.0f, 0.1f),
                         "Created MP rejected a caller cost below the public floor");
-                assertClose(helper, 2.0f, manager.getView(player).createdCpDebt(),
-                        "Public creation bypassed the one-CP-per-MP debt floor");
+                system.setPlayerMaxCP(player.getUUID(), 500.0f);
+                manager.reconcile(player);
+                assertClose(helper, 1.0f, manager.getView(player).createdCpDebt(),
+                        "Reconciliation must preserve CP debt at the rate used when the MP was created");
                 removePlayer(helper, player);
                 helper.succeed();
             }

@@ -45,6 +45,14 @@ class KineticEnergyAppliedTest {
     }
 
     @Test
+    void actorShockwaveUsesTierFiveWithoutChangingPlayerTierLimits() {
+        assertEquals(12.0f, KineticEnergyApplied.getActorImpactRadius(5));
+        assertEquals(29.0f, KineticEnergyApplied.getActorImpactDamage(5, 1.0f, 1.0f));
+        assertEquals(8.0f, KineticEnergyApplied.getImpactRadius(5));
+        assertEquals(13.0f, KineticEnergyApplied.getImpactDamage(5, 1.0f, 1.0f));
+    }
+
+    @Test
     void coalescesClientMissAndServerHitFromOneSwing() {
         assertFalse(KineticEnergyApplied.isDistinctImpactTrigger(100, 100));
         assertFalse(KineticEnergyApplied.isDistinctImpactTrigger(100, 101));

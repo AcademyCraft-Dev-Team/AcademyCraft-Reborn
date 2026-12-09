@@ -12,17 +12,89 @@ import org.academy.api.client.gui.layout.SizeMode;
 import org.academy.api.client.gui.screen.UiScreen;
 import org.academy.api.client.gui.widget.*;
 import org.academy.api.common.ability.darkmatter.*;
+import org.academy.internal.client.gui.chrome.SkillGuiTokens;
+import org.academy.internal.client.gui.chrome.SkillPanelScaffold;
+import org.academy.internal.client.gui.chrome.TerminalFrameWidget;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterShaping;
 
 import java.util.*;
 
 public final class DarkmatterShapingScreen extends UiScreen {
-    private static final int PANEL_W = 392;
-    private static final int PANEL_H = 210;
     private static final int MODIFIER_TOOLTIP_MAX_WIDTH = 180;
     private static final int MODIFIER_TOOLTIP_SCREEN_MARGIN = 24;
-    private static final int ACCENT = 0xFF7680DE;
+    private static final int ACCENT = SkillGuiTokens.ACCENT_DARKMATTER;
+    record LayoutMetrics(
+            int panelW,
+            int panelH,
+            int pad,
+            int leftColW,
+            int leftSepX,
+            int midColX,
+            int midColW,
+            int rightSepX,
+            int rightColX,
+            int rightColW,
+            int bodyTop,
+            int listTop,
+            int bodyBottom,
+            int footerTop,
+            int listHeight,
+            int shapeBtnW,
+            int modRowW,
+            int paramsY,
+            int paramsHeight,
+            int blockHardnessY,
+            int blockResistanceY,
+            int blockCostY,
+            int liquidCostY,
+            int liquidParamsY,
+            int liquidParamsHeight
+    ) {}
+
+    static LayoutMetrics computeLayout(int screenW, int screenH) {
+        var bounds = SkillPanelScaffold.standardPanelBounds(screenW, screenH, 444, 232, 244, 168);
+        int panelW = bounds.getWidth();
+        int panelH = bounds.getHeight();
+        int pad = panelW < 300 ? 6 : 10;
+        int sepGap = panelW < 300 ? 7 : 14;
+        int usableW = Math.max(96, panelW - pad * 2 - sepGap * 2);
+        int minLeft = Math.min(54, Math.max(36, usableW / 4));
+        int leftColW = Math.clamp(usableW * 23 / 100, minLeft, Math.min(96, usableW - 60));
+        int remW = Math.max(40, usableW - leftColW);
+        int midColW = Math.max(20, remW * 51 / 100);
+        int rightColW = Math.max(20, remW - midColW);
+        int leftSepX = pad + leftColW + sepGap / 2;
+        int midColX = pad + leftColW + sepGap;
+        int rightSepX = midColX + midColW + sepGap / 2;
+        int rightColX = midColX + midColW + sepGap;
+
+        int footerTop = Math.max(90, panelH - 28);
+        int bodyTop = 29;
+        int listTop = 41;
+        int bodyBottom = Math.max(listTop + 24, footerTop - 3);
+        int listHeight = Math.max(24, bodyBottom - listTop);
+        int shapeBtnW = Math.max(24, leftColW - 6);
+        int modRowW = Math.max(40, rightColW - 6);
+
+        int paramsY = listTop + 61;
+        int paramsHeight = Math.max(10, bodyBottom - paramsY);
+        int blockHardnessY = listTop + 15;
+        int blockResistanceY = listTop + 41;
+        int blockCostY = Math.min(bodyBottom - 10, listTop + 67);
+        int liquidCostY = listTop + 18;
+        int liquidParamsY = listTop + 32;
+        int liquidParamsHeight = Math.max(10, bodyBottom - liquidParamsY);
+        return new LayoutMetrics(
+                panelW, panelH, pad, leftColW, leftSepX, midColX, midColW,
+                rightSepX, rightColX, rightColW, bodyTop, listTop, bodyBottom,
+                footerTop, listHeight, shapeBtnW, modRowW, paramsY, paramsHeight,
+                blockHardnessY, blockResistanceY, blockCostY, liquidCostY,
+                liquidParamsY, liquidParamsHeight
+        );
+    }
+
+    private LayoutMetrics layout = computeLayout(444, 232);
 
     private final Map<String, Integer> modifiers = new LinkedHashMap<>();
     private final Map<DarkmatterShape, ButtonWidget> shapeButtons = new LinkedHashMap<>();
@@ -72,27 +144,34 @@ public final class DarkmatterShapingScreen extends UiScreen {
         materialButtons.clear();
         modifierRows.clear();
         modifierRowFills.clear();
+        layout = computeLayout(width, height);
+        int panelW = layout.panelW();
+        int panelH = layout.panelH();
+        int pad = layout.pad();
+
         var panel = new FrameLayoutWidget();
         panel.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(PANEL_W, PANEL_H).gravity(Gravity.CENTER));
-        var background = new BlendQuadWidget();
-        background.setAlpha(0.48f);
-        background.setDrawLine(false);
-        background.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.MATCH_PARENT));
-        panel.addChild("background", background);
-        panel.addChild("top_rule", rule(PANEL_W - 12, 0xE0FFFFFF,
-                Gravity.TOP_LEFT, 6, 0));
-        panel.addChild("header_rule", rule(PANEL_W - 20, 0x80FFFFFF,
-                Gravity.TOP_LEFT, 10, 25));
-        panel.addChild("bottom_rule", rule(PANEL_W - 12, 0x70FFFFFF,
-                Gravity.BOTTOM_LEFT, 6, 0));
-        panel.addChild("left_separator", verticalRule(0x55FFFFFF, 98, 30, PANEL_H - 40));
-        panel.addChild("right_separator", verticalRule(0x55FFFFFF, 246, 30, PANEL_H - 40));
+                .size(panelW, panelH).gravity(Gravity.CENTER));
+        var frame = new TerminalFrameWidget();
+        frame.setLayoutParams(new FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT));
+        panel.addChild("background", frame);
 
-        var title = label("screen.academy.darkmatter_shaping.title", 8.0f);
+        var accentTick = new FillWidget(ACCENT);
+        accentTick.setLayoutParams(new FrameLayoutWidget.LayoutParams()
+                .size(2, 10).gravity(Gravity.TOP_LEFT).margin(pad, 7, 0, 0));
+        panel.addChild("title_accent", accentTick);
+        panel.addChild("header_rule", rule(panelW - pad * 2, SkillGuiTokens.DIVIDER_STRONG,
+                Gravity.TOP_LEFT, pad, 25));
+        panel.addChild("footer_rule", rule(panelW - pad * 2, SkillGuiTokens.DIVIDER_INNER,
+                Gravity.TOP_LEFT, pad, layout.footerTop()));
+        int sepH = Math.max(1, layout.bodyBottom() - layout.bodyTop());
+        panel.addChild("left_separator", verticalRule(SkillGuiTokens.DIVIDER_INNER, layout.leftSepX(), layout.bodyTop(), sepH));
+        panel.addChild("right_separator", verticalRule(SkillGuiTokens.DIVIDER_INNER, layout.rightSepX(), layout.bodyTop(), sepH));
+
+        var title = label("screen.academy.darkmatter_shaping.title", SkillGuiTokens.FONT_TITLE);
+        title.setGravity(Gravity.CENTER_LEFT);
         title.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .gravity(Gravity.TOP_LEFT).margin(12, 8, 0, 0));
+                .size(Math.max(24, panelW - pad * 2 - 8), 14).gravity(Gravity.TOP_LEFT).margin(pad + 6, 5, 0, 0));
         panel.addChild("title", title);
         getRoot().addChild("darkmatter_shaping", panel);
 
@@ -104,28 +183,32 @@ public final class DarkmatterShapingScreen extends UiScreen {
     }
 
     private void buildShapeList(FrameLayoutWidget panel) {
-        var section = label("screen.academy.darkmatter_shaping.shapes", 7.0f);
-        section.setAlpha(0.72f);
+        int pad = layout.pad();
+        int listTop = layout.listTop();
+        int listHeight = layout.listHeight();
+        var section = label("screen.academy.darkmatter_shaping.shapes", SkillGuiTokens.FONT_CAPTION);
+        section.setTextColor(SkillGuiTokens.TEXT_SECONDARY);
         section.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .gravity(Gravity.TOP_LEFT).margin(10, 31, 0, 0));
+                .size(layout.leftColW(), 10).gravity(Gravity.TOP_LEFT).margin(pad, layout.bodyTop(), 0, 0));
         panel.addChild("shape_header", section);
 
+        int btnW = layout.shapeBtnW();
         var scroll = new ScrollPanelWidget();
         scroll.setScrollSpeed(18.0f);
         scroll.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(82, 140).gravity(Gravity.TOP_LEFT).margin(10, 43, 0, 0));
+                .size(btnW + 1, listHeight).gravity(Gravity.TOP_LEFT).margin(pad, listTop, 0, 0));
         var content = new LinearLayoutWidget();
         content.setOrientation(Orientation.VERTICAL);
         content.setSpacing(2.0f);
         content.setLayoutParams(new LinearLayoutWidget.LayoutParams()
-                .width(77).heightMode(SizeMode.WRAP_CONTENT));
+                .width(btnW).heightMode(SizeMode.WRAP_CONTENT));
         var index = 0;
         for (var shape : DarkmatterShape.values()) {
             var unlocked = shape.isUnlockedAt(currentAbilityLevel());
             var name = Component.translatable(shape.translationKey()).getString();
             var button = textButton(unlocked ? name : Component.translatable(
                     "screen.academy.darkmatter_shaping.locked.entry", name,
-                    shape.requiredAbilityLevel()).getString(), 77, 18);
+                    shape.requiredAbilityLevel()).getString(), btnW, 18);
             button.setOnClickListener(_ -> selectShape(shape));
             button.setEnabled(unlocked);
             button.setAlpha(unlocked ? 1.0f : 0.34f);
@@ -141,36 +224,42 @@ public final class DarkmatterShapingScreen extends UiScreen {
         panel.addChild("shape_scroll", scroll);
         var bar = new ScrollBarWidget(scroll, Orientation.VERTICAL);
         bar.setShowBackground(true);
-        bar.setTrackColor(0x28000000);
-        bar.setThumbColor(0xB0FFFFFF);
+        bar.setTrackColor(SkillGuiTokens.SCROLL_TRACK);
+        bar.setThumbColor(SkillGuiTokens.SCROLL_THUMB);
         bar.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(4, 140).gravity(Gravity.TOP_LEFT).margin(91, 43, 0, 0));
+                .size(4, listHeight).gravity(Gravity.TOP_LEFT).margin(pad + btnW + 2, listTop, 0, 0));
         panel.addChild("shape_scrollbar", bar);
     }
 
     private void buildPhaseEditor(FrameLayoutWidget panel) {
-        phaseHeader = label("screen.academy.darkmatter_shaping.phase", 7.0f);
-        phaseHeader.setAlpha(0.72f);
+        int midColX = layout.midColX();
+        int midColW = layout.midColW();
+        int listTop = layout.listTop();
+        phaseHeader = label("screen.academy.darkmatter_shaping.phase", SkillGuiTokens.FONT_CAPTION);
+        phaseHeader.setTextColor(SkillGuiTokens.TEXT_SECONDARY);
         phaseHeader.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .gravity(Gravity.TOP_LEFT).margin(108, 31, 0, 0));
+                .size(midColW, 10).gravity(Gravity.TOP_LEFT).margin(midColX, layout.bodyTop(), 0, 0));
         panel.addChild("phase_header", phaseHeader);
 
         selectionLabel = new TextWidget("");
-        selectionLabel.setTextSize(8.0f);
+        selectionLabel.setTextSize(SkillGuiTokens.FONT_HEADING);
         selectionLabel.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(128, 12).gravity(Gravity.TOP_LEFT).margin(108, 46, 0, 0));
+                .size(midColW, 11).gravity(Gravity.TOP_LEFT).margin(midColX, listTop, 0, 0));
         panel.addChild("selection", selectionLabel);
 
+        int halfMid = Math.max(24, midColW / 2 - 1);
         alphaLabel = new TextWidget("");
-        alphaLabel.setTextSize(7.0f);
+        alphaLabel.setTextSize(SkillGuiTokens.FONT_CAPTION);
+        alphaLabel.setGravity(Gravity.CENTER_LEFT);
         alphaLabel.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(60, 10).gravity(Gravity.TOP_LEFT).margin(108, 67, 0, 0));
+                .size(halfMid, 9).gravity(Gravity.TOP_LEFT).margin(midColX, listTop + 14, 0, 0));
         panel.addChild("alpha", alphaLabel);
         phaseWidgets.add(alphaLabel);
         betaLabel = new TextWidget("");
-        betaLabel.setTextSize(7.0f);
+        betaLabel.setTextSize(SkillGuiTokens.FONT_CAPTION);
+        betaLabel.setGravity(Gravity.CENTER_RIGHT);
         betaLabel.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(60, 10).gravity(Gravity.TOP_RIGHT).margin(0, 67, 157, 0));
+                .size(halfMid, 9).gravity(Gravity.TOP_LEFT).margin(midColX + midColW - halfMid, listTop + 14, 0, 0));
         panel.addChild("beta", betaLabel);
         phaseWidgets.add(betaLabel);
 
@@ -179,11 +268,11 @@ public final class DarkmatterShapingScreen extends UiScreen {
         slider.setMax(100.0f);
         slider.setProgress(alphaPercent);
         slider.setKeyProgressIncrement(1);
-        slider.setBarColors(0x402A2A2A, ACCENT);
+        slider.setBarColors(SkillGuiTokens.SLIDER_TRACK, SkillGuiTokens.SLIDER_FILL);
         slider.setTooltipText(Component.translatable(
                 "screen.academy.darkmatter_shaping.phase_hint").getString());
         slider.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(128, 6).gravity(Gravity.TOP_LEFT).margin(108, 81, 0, 0));
+                .size(midColW, 7).gravity(Gravity.TOP_LEFT).margin(midColX, listTop + 26, 0, 0));
         slider.setOnSeekBarChangeListener(new SeekBarWidget.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBarWidget seekBar, float progress, boolean fromUser) {
@@ -203,59 +292,64 @@ public final class DarkmatterShapingScreen extends UiScreen {
         phaseWidgets.add(slider);
 
         budgetLabel = new TextWidget("");
-        budgetLabel.setTextSize(7.0f);
+        budgetLabel.setTextSize(SkillGuiTokens.FONT_CAPTION);
         budgetLabel.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(128, 10).gravity(Gravity.TOP_LEFT).margin(108, 100, 0, 0));
+                .size(midColW, 9).gravity(Gravity.TOP_LEFT).margin(midColX, listTop + 37, 0, 0));
         panel.addChild("budget", budgetLabel);
         phaseWidgets.add(budgetLabel);
         costLabel = new TextWidget("");
-        costLabel.setTextSize(7.0f);
-        costLabel.setAlpha(0.72f);
+        costLabel.setTextSize(SkillGuiTokens.FONT_CAPTION);
+        costLabel.setTextColor(SkillGuiTokens.TEXT_SECONDARY);
         costLabel.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(128, 10).gravity(Gravity.TOP_LEFT).margin(108, 114, 0, 0));
+                .size(midColW, 9).gravity(Gravity.TOP_LEFT).margin(midColX, listTop + 49, 0, 0));
         panel.addChild("cost", costLabel);
 
         parametersLabel = new TextWidget("");
-        parametersLabel.setTextSize(6.25f);
-        parametersLabel.setAlpha(0.82f);
+        parametersLabel.setTextSize(SkillGuiTokens.FONT_MIN_READABLE);
+        parametersLabel.setTextColor(SkillGuiTokens.TEXT_SECONDARY);
         parametersLabel.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(128, 48).gravity(Gravity.TOP_LEFT).margin(108, 130, 0, 0));
+                .size(midColW, layout.paramsHeight()).gravity(Gravity.TOP_LEFT).margin(midColX, layout.paramsY(), 0, 0));
         panel.addChild("parameters", parametersLabel);
 
         buildBlockEditor(panel);
     }
 
     private void buildBlockEditor(FrameLayoutWidget panel) {
-        hardnessInput = blockNumber(panel, "hardness", 64, DarkmatterBlockProfile.MIN_HARDNESS,
+        hardnessInput = blockNumber(panel, "hardness", layout.blockHardnessY(), DarkmatterBlockProfile.MIN_HARDNESS,
                 DarkmatterBlockProfile.MAX_HARDNESS, blockHardness, 1, value -> blockHardness = value);
-        resistanceInput = blockNumber(panel, "resistance", 92, DarkmatterBlockProfile.MIN_EXPLOSION_RESISTANCE,
+        resistanceInput = blockNumber(panel, "resistance", layout.blockResistanceY(), DarkmatterBlockProfile.MIN_EXPLOSION_RESISTANCE,
                 DarkmatterBlockProfile.MAX_EXPLOSION_RESISTANCE, blockResistance, 10, value -> blockResistance = value);
     }
 
     private TextInputWidget blockNumber(FrameLayoutWidget panel, String key, int y, float minimum, float maximum,
                                         float initial, int step, java.util.function.Consumer<Float> apply) {
+        int midColX = layout.midColX();
+        int midColW = layout.midColW();
         var prefix = "screen.academy.darkmatter_shaping.block." + key;
         var tooltip = Component.translatable(prefix + "_hint", decimal(minimum), decimal(maximum)).getString();
-        var title = label(prefix + "_label", 7.0f);
+        int fieldW = Math.min(46, Math.max(28, midColW * 42 / 100));
+        var title = label(prefix + "_label", SkillGuiTokens.FONT_CAPTION);
+        title.setGravity(Gravity.CENTER_LEFT);
         title.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(80, 11).gravity(Gravity.TOP_LEFT).margin(108, y + 2, 0, 0));
+                .size(Math.max(16, midColW - fieldW - 3), 14).gravity(Gravity.TOP_LEFT).margin(midColX, y, 0, 0));
         var field = new TextInputWidget(12);
         field.setText(Float.toString(initial));
-        field.setTextSize(7.0f);
+        field.setTextSize(SkillGuiTokens.FONT_BODY);
+        field.setGravity(Gravity.CENTER_LEFT);
         field.setClearWhenEnter(false);
-        field.setBackground(new ColorDrawable(0x28000000));
+        field.setBackground(SkillGuiTokens.inputDrawable());
         field.setTooltipText(tooltip);
         field.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(46, 14).gravity(Gravity.TOP_LEFT).margin(190, y, 0, 0).paddingLeft(3));
+                .size(fieldW, 14).gravity(Gravity.TOP_LEFT).margin(midColX + midColW - fieldW, y, 0, 0).paddingLeft(3));
         var slider = new SeekBarWidget();
         slider.setMin(minimum);
         slider.setMax(maximum);
         slider.setProgress(initial);
         slider.setKeyProgressIncrement(step);
-        slider.setBarColors(0x402A2A2A, ACCENT);
+        slider.setBarColors(SkillGuiTokens.SLIDER_TRACK, SkillGuiTokens.SLIDER_FILL);
         slider.setTooltipText(tooltip);
         slider.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(128, 6).gravity(Gravity.TOP_LEFT).margin(108, y + 17, 0, 0));
+                .size(midColW, 6).gravity(Gravity.TOP_LEFT).margin(midColX, y + 16, 0, 0));
         slider.setOnSeekBarChangeListener(new SeekBarWidget.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBarWidget seekBar, float progress, boolean fromUser) {
@@ -303,18 +397,26 @@ public final class DarkmatterShapingScreen extends UiScreen {
     }
 
     private void buildModifierList(FrameLayoutWidget panel) {
-        var section = label("screen.academy.darkmatter_shaping.modifiers", 7.0f);
-        section.setAlpha(0.72f);
+        int rightColX = layout.rightColX();
+        int rightColW = layout.rightColW();
+        int listTop = layout.listTop();
+        int listHeight = layout.listHeight();
+        var section = label("screen.academy.darkmatter_shaping.modifiers", SkillGuiTokens.FONT_CAPTION);
+        section.setTextColor(SkillGuiTokens.TEXT_SECONDARY);
         section.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .gravity(Gravity.TOP_LEFT).margin(256, 31, 0, 0));
+                .size(rightColW, 10).gravity(Gravity.TOP_LEFT).margin(rightColX, layout.bodyTop(), 0, 0));
         panel.addChild("modifier_header", section);
-        addBlockMaterial(panel, null, "solid", 256);
-        addBlockMaterial(panel, DarkmatterLiquid.WATER, "water", 295);
-        addBlockMaterial(panel, DarkmatterLiquid.LAVA, "lava", 334);
+        int matGap = rightColW < 92 ? 2 : 3;
+        int matW = Math.max(16, (rightColW - matGap * 2) / 3);
+        int matLastW = Math.max(16, rightColW - (matW + matGap) * 2);
+        addBlockMaterial(panel, null, "solid", rightColX, listTop, matW);
+        addBlockMaterial(panel, DarkmatterLiquid.WATER, "water", rightColX + matW + matGap, listTop, matW);
+        addBlockMaterial(panel, DarkmatterLiquid.LAVA, "lava", rightColX + (matW + matGap) * 2, listTop, matLastW);
+        int behaviorY = listTop + 22;
         var behaviorButton = textButton(Component.translatable(
-                "screen.academy.darkmatter_shaping.block_behavior.edit").getString(), 114, 18);
+                "screen.academy.darkmatter_shaping.block_behavior.edit").getString(), rightColW, 18);
         behaviorButton.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(114, 18).gravity(Gravity.TOP_LEFT).margin(256, 65, 0, 0));
+                .size(rightColW, 18).gravity(Gravity.TOP_LEFT).margin(rightColX, behaviorY, 0, 0));
         behaviorButton.setTooltipText(Component.translatable(
                 "screen.academy.darkmatter_shaping.block_behavior.open_hint").getString());
         behaviorButton.setOnClickListener(_ -> Minecraft.getInstance().gui.setScreen(
@@ -324,34 +426,39 @@ public final class DarkmatterShapingScreen extends UiScreen {
                 })));
         panel.addChild("block_behavior", behaviorButton);
         blockWidgets.add(behaviorButton);
-        blockTemplateLabel = blockSummary(panel, "template", 88);
-        blockEffectLabel = blockSummary(panel, "effect", 109);
+        int summaryTop = behaviorY + 22;
+        int summaryAvail = Math.max(20, layout.bodyBottom() - summaryTop);
+        int summaryH = Math.min(18, Math.max(10, (summaryAvail - 2) / 2));
+        blockTemplateLabel = blockSummary(panel, "template", summaryTop, summaryH);
+        blockEffectLabel = blockSummary(panel, "effect", summaryTop + summaryH + 2,
+                Math.max(10, Math.min(18, layout.bodyBottom() - (summaryTop + summaryH + 2))));
+        int modRowW = layout.modRowW();
         modifierScroll = new ScrollPanelWidget();
         modifierScroll.setScrollSpeed(18.0f);
         modifierScroll.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(119, 140).gravity(Gravity.TOP_LEFT).margin(256, 43, 0, 0));
+                .size(modRowW + 1, listHeight).gravity(Gravity.TOP_LEFT).margin(rightColX, listTop, 0, 0));
         modifierContent = new LinearLayoutWidget();
         modifierContent.setOrientation(Orientation.VERTICAL);
         modifierContent.setSpacing(2.0f);
         modifierContent.setLayoutParams(new LinearLayoutWidget.LayoutParams()
-                .width(114).heightMode(SizeMode.WRAP_CONTENT));
+                .width(modRowW).heightMode(SizeMode.WRAP_CONTENT));
         modifierScroll.setContent(modifierContent);
         panel.addChild("modifier_scroll", modifierScroll);
         var modifierBar = new ScrollBarWidget(modifierScroll, Orientation.VERTICAL);
         modifierBar.setShowBackground(true);
-        modifierBar.setTrackColor(0x28000000);
-        modifierBar.setThumbColor(0xB0FFFFFF);
+        modifierBar.setTrackColor(SkillGuiTokens.SCROLL_TRACK);
+        modifierBar.setThumbColor(SkillGuiTokens.SCROLL_THUMB);
         modifierBar.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(4, 140).gravity(Gravity.TOP_LEFT).margin(378, 43, 0, 0));
+                .size(4, listHeight).gravity(Gravity.TOP_LEFT).margin(rightColX + modRowW + 2, listTop, 0, 0));
         panel.addChild("modifier_scrollbar", modifierBar);
         phaseWidgets.add(modifierScroll);
         phaseWidgets.add(modifierBar);
     }
 
-    private void addBlockMaterial(FrameLayoutWidget panel, DarkmatterLiquid liquid, String key, int x) {
-        var button = textButton(Component.translatable("screen.academy.darkmatter_shaping.form." + key).getString(), 36, 18);
+    private void addBlockMaterial(FrameLayoutWidget panel, DarkmatterLiquid liquid, String key, int x, int y, int w) {
+        var button = textButton(Component.translatable("screen.academy.darkmatter_shaping.form." + key).getString(), w, 18);
         button.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(36, 18).gravity(Gravity.TOP_LEFT).margin(x, 43, 0, 0));
+                .size(w, 18).gravity(Gravity.TOP_LEFT).margin(x, y, 0, 0));
         button.setOnClickListener(_ -> {
             blockLiquid = liquid;
             refreshSummary();
@@ -360,29 +467,35 @@ public final class DarkmatterShapingScreen extends UiScreen {
         materialButtons.add(button);
     }
 
-    private TextWidget blockSummary(FrameLayoutWidget panel, String key, int y) {
+    private TextWidget blockSummary(FrameLayoutWidget panel, String key, int y, int height) {
         var text = new TextWidget("");
-        text.setTextSize(7.0f);
-        text.setAlpha(0.72f);
+        text.setTextSize(SkillGuiTokens.FONT_CAPTION);
+        text.setTextColor(SkillGuiTokens.TEXT_SECONDARY);
         text.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(119, 18).gravity(Gravity.TOP_LEFT).margin(256, y, 0, 0));
+                .size(layout.rightColW(), height).gravity(Gravity.TOP_LEFT).margin(layout.rightColX(), y, 0, 0));
         panel.addChild("block_summary_" + key, text);
         blockWidgets.add(text);
         return text;
     }
 
     private void buildFooter(FrameLayoutWidget panel) {
+        int pad = layout.pad();
+        int panelW = layout.panelW();
+        int footerY = layout.footerTop() + 5;
+        int createW = Math.min(116, Math.max(68, layout.rightColW()));
+        int statusW = Math.max(24, panelW - createW - pad * 2 - 8);
         statusLabel = new TextWidget("");
-        statusLabel.setTextSize(6.5f);
-        statusLabel.setAlpha(0.75f);
+        statusLabel.setTextSize(SkillGuiTokens.FONT_CAPTION);
+        statusLabel.setTextColor(SkillGuiTokens.TEXT_SECONDARY);
+        statusLabel.setGravity(Gravity.CENTER_LEFT);
         statusLabel.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(128, 10).gravity(Gravity.BOTTOM_LEFT).margin(256, 0, 0, 12));
+                .size(statusW, 16).gravity(Gravity.TOP_LEFT).margin(pad, footerY + 1, 0, 0));
         panel.addChild("status", statusLabel);
         createButton = textButton(Component.translatable(
-                "screen.academy.darkmatter_shaping.create").getString(), 128, 18);
+                "screen.academy.darkmatter_shaping.create").getString(), createW, 18, true);
         createButton.setOnClickListener(_ -> submit());
         createButton.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(128, 18).gravity(Gravity.BOTTOM_LEFT).margin(108, 0, 0, 8));
+                .size(createW, 18).gravity(Gravity.TOP_LEFT).margin(panelW - pad - createW, footerY, 0, 0));
         panel.addChild("create", createButton);
     }
 
@@ -420,22 +533,24 @@ public final class DarkmatterShapingScreen extends UiScreen {
         if (index == 0) {
             var empty = new TextWidget(Component.translatable(
                     "screen.academy.darkmatter_shaping.modifiers.none").getString());
-            empty.setTextSize(6.5f);
-            empty.setAlpha(0.6f);
-            empty.setLayoutParams(new LinearLayoutWidget.LayoutParams().size(114, 18));
+            empty.setTextSize(SkillGuiTokens.FONT_CAPTION);
+            empty.setTextColor(SkillGuiTokens.TEXT_MUTED);
+            empty.setLayoutParams(new LinearLayoutWidget.LayoutParams().size(layout.modRowW(), 18));
             modifierContent.addChild("modifier_empty", empty);
         }
     }
 
     private FrameLayoutWidget modifierRow(DarkmatterModifierType type) {
+        int modRowW = layout.modRowW();
+        int stepW = modRowW < 84 ? 14 : 16;
         var row = new FrameLayoutWidget();
-        row.setLayoutParams(new LinearLayoutWidget.LayoutParams().size(114, 18));
-        var fill = new FillWidget(0x28000000);
+        row.setLayoutParams(new LinearLayoutWidget.LayoutParams().size(modRowW, 18));
+        var fill = new FillWidget(SkillGuiTokens.SURFACE_ROW);
         fill.setLayoutParams(new FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT));
         row.addChild("fill", fill);
-        var minus = textButton("−", 16, 16);
+        var minus = textButton("−", stepW, 16);
         minus.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(16, 16).gravity(Gravity.CENTER_LEFT).marginLeft(1));
+                .size(stepW, 16).gravity(Gravity.CENTER_LEFT).marginLeft(1));
         minus.setOnClickListener(_ -> changeModifier(type, -1));
         row.addChild("minus", minus);
         var level = modifiers.getOrDefault(type.id(), 0);
@@ -445,14 +560,15 @@ public final class DarkmatterShapingScreen extends UiScreen {
                 "screen.academy.darkmatter_shaping.locked.entry", name,
                 type.requiredAbilityLevel()).getString();
         var text = new TextWidget(displayName + (level > 0 ? "  " + level : ""));
-        text.setTextSize(6.5f);
-        text.setAlpha(unlocked ? (level > 0 ? 1.0f : 0.68f) : 0.34f);
+        text.setTextSize(SkillGuiTokens.FONT_CAPTION);
+        text.setGravity(Gravity.CENTER);
+        text.setAlpha(unlocked ? (level > 0 ? 1.0f : 0.72f) : 0.34f);
         text.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(78, 16).gravity(Gravity.CENTER));
+                .size(Math.max(16, modRowW - stepW * 2 - 4), 16).gravity(Gravity.CENTER));
         row.addChild("name", text);
-        var plus = textButton("+", 16, 16);
+        var plus = textButton("+", stepW, 16);
         plus.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(16, 16).gravity(Gravity.CENTER_RIGHT).marginRight(1));
+                .size(stepW, 16).gravity(Gravity.CENTER_RIGHT).marginRight(1));
         plus.setOnClickListener(_ -> changeModifier(type, 1));
         minus.setEnabled(unlocked);
         plus.setEnabled(unlocked);
@@ -646,9 +762,12 @@ public final class DarkmatterShapingScreen extends UiScreen {
         }
         parametersLabel.setVisibility(blockMode && !liquidMode ? Widget.Visibility.GONE : Widget.Visibility.VISIBLE);
         costLabel.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(128, 10).gravity(Gravity.TOP_LEFT).margin(108, liquidMode ? 72 : blockMode ? 125 : 114, 0, 0));
+                .size(layout.midColW(), 9).gravity(Gravity.TOP_LEFT)
+                .margin(layout.midColX(), liquidMode ? layout.liquidCostY() : blockMode ? layout.blockCostY() : layout.listTop() + 49, 0, 0));
         parametersLabel.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(128, liquidMode ? 12 : 48).gravity(Gravity.TOP_LEFT).margin(108, liquidMode ? 88 : 130, 0, 0));
+                .size(layout.midColW(), liquidMode ? layout.liquidParamsHeight() : layout.paramsHeight())
+                .gravity(Gravity.TOP_LEFT)
+                .margin(layout.midColX(), liquidMode ? layout.liquidParamsY() : layout.paramsY(), 0, 0));
         selectionLabel.setText(Component.translatable(selectedShape.translationKey()).getString());
         alphaLabel.setText(Component.translatable(
                 "screen.academy.darkmatter_shaping.alpha", alphaPercent).getString());
@@ -692,7 +811,8 @@ public final class DarkmatterShapingScreen extends UiScreen {
 
     private void updateBlockSummary(TextWidget label, Component component) {
         var message = component.getString();
-        label.setText(font.width(message) <= 150 ? message : font.plainSubstrByWidth(message, 145) + "...");
+        int maxW = Math.max(24, layout.rightColW() - 2);
+        label.setText(font.width(message) <= maxW ? message : font.plainSubstrByWidth(message, Math.max(8, maxW - font.width("…"))) + "…");
         label.setTooltipText(message);
     }
 
@@ -839,16 +959,16 @@ public final class DarkmatterShapingScreen extends UiScreen {
     }
 
     static ButtonWidget textButton(String text, int width, int height) {
+        return textButton(text, width, height, false);
+    }
+
+    static ButtonWidget textButton(String text, int width, int height, boolean primary) {
         var button = new ButtonWidget();
         button.setLayoutParams(new FrameLayoutWidget.LayoutParams().size(width, height));
-        var states = new StateListDrawable();
-        states.setDefault(new ColorDrawable(0x28101010));
-        states.addState(Widget.SELECTED, new ColorDrawable(0x707680DE));
-        states.addState(Widget.HOVERED, new ColorDrawable(0x50FFFFFF));
-        states.addState(Widget.PRESSED, new ColorDrawable(0x907680DE));
-        button.setBackground(states);
+        button.setBackground(SkillGuiTokens.planeDrawable(false, primary, false));
         var label = new TextWidget(text);
-        label.setTextSize(7.0f);
+        label.setTextSize(SkillGuiTokens.FONT_BODY);
+        label.setGravity(Gravity.CENTER);
         label.setLayoutParams(new FrameLayoutWidget.LayoutParams()
                 .sizeMode(SizeMode.MATCH_PARENT).gravity(Gravity.CENTER));
         button.addChild("label", label);

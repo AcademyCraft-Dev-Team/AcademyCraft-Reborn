@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.meltdowner.spatial;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.BlockPos;
@@ -198,6 +201,7 @@ public final class ZeroDimensionTransferServer {
                     if (previousStatus[0] != handle.status()) {
                         ZeroDimensionTransferVisuals.emit(player, handle);
                         if (handle.status() == SpatialTransferOperations.Status.TRANSFERRED) {
+                            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MELT_ZERO_POINT_CUT, 12, 0f, false);
                             system.addPlayerSkillProficiency(player.getUUID(), skill, org.academy.api.common.ability.ProficiencyEvent.TRIGGER);
                         }
                     }

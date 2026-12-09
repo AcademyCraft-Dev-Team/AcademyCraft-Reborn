@@ -66,9 +66,18 @@ public final class ProgramValueTypes {
         return type.equals(FLOAT) || type.equals(BOOLEAN) || type.equals(TEXT) || type.equals(VECTOR);
     }
 
-    /** Boxes a scalar or checks a dynamically typed factor at its receiving port. */
+    /** Binds a value to its receiving factor or scalar port, including compatible legacy scalars. */
     public static ProgramValue<?> bindFactor(ProgramValue<?> value, ProgramValueType target) {
         if (value.type().equals(target)) return value;
+        if (value.type().equals(INTEGER) && target.equals(FLOAT)) {
+            return new ProgramValue<>(FLOAT, ((Number) value.value()).doubleValue());
+        }
+        if (value.type().equals(TAG) && target.equals(TEXT)) {
+            return new ProgramValue<>(TEXT, ((ProgramTag) value.value()).toString());
+        }
+        if (value.type().equals(FACTOR_COLLECTION) && target.equals(FACTOR)) {
+            return new ProgramValue<>(FACTOR, (ProgramFactor.Collection) value.value());
+        }
         if (target.equals(FACTOR) && isFactorScalar(value.type())) {
             ProgramFactor factor = switch (value.value()) {
                 case Double number -> new ProgramFactor.Numeric(number);

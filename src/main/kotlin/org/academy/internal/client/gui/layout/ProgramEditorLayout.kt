@@ -27,7 +27,10 @@ internal enum class ProgramEditorVariant(val paletteWidth: Float, val inspectorW
     }
 }
 
-internal fun buildProgramEditorLayout(variant: ProgramEditorVariant): ProgramEditorLayout {
+internal fun buildProgramEditorLayout(variant: ProgramEditorVariant): ProgramEditorLayout =
+    buildProgramEditorLayout(variant.paletteWidth, variant.inspectorWidth)
+
+internal fun buildProgramEditorLayout(paletteWidth: Float, inspectorWidth: Float): ProgramEditorLayout {
     val root = FrameLayoutWidget()
     root.layoutParams = FrameLayoutWidget.LayoutParams()
 
@@ -52,11 +55,13 @@ internal fun buildProgramEditorLayout(variant: ProgramEditorVariant): ProgramEdi
     panel.fill(PANEL_EDGE_DIM, "border_left") {
         width(1f)
         matchHeight()
+        marginVertical(1f)
         gravity(Gravity.LEFT)
     }
     panel.fill(PANEL_EDGE_DIM, "border_right") {
         width(1f)
         matchHeight()
+        marginVertical(1f)
         gravity(Gravity.RIGHT)
     }
     panel.fill(DIVIDER, "title_divider") {
@@ -78,7 +83,7 @@ internal fun buildProgramEditorLayout(variant: ProgramEditorVariant): ProgramEdi
 
         frame("palette") {
             lp {
-                width(variant.paletteWidth)
+                width(paletteWidth)
                 matchHeight()
             }
             fill(SECTION_BACKGROUND, "palette_background") { matchParent() }
@@ -93,7 +98,7 @@ internal fun buildProgramEditorLayout(variant: ProgramEditorVariant): ProgramEdi
         }
         frame("inspector") {
             lp {
-                width(variant.inspectorWidth)
+                width(inspectorWidth)
                 matchHeight()
             }
             fill(SECTION_BACKGROUND, "inspector_background") { matchParent() }
@@ -160,7 +165,9 @@ internal fun buildPrecisionEditorChrome(
     panel: ProgramEditorBounds,
     slotCount: Int,
     guideWidth: Int,
-    titleWidth: Int
+    titleWidth: Int,
+    collapseLeft: Boolean = false,
+    collapseRight: Boolean = false
 ): PrecisionEditorChrome {
     val contentX = panel.x + 8
     val more = ProgramEditorBounds(panel.right - guideWidth - 46, panel.y + 4, 42, 16)
@@ -187,8 +194,8 @@ internal fun buildPrecisionEditorChrome(
 
     val compactLeft = panel.width < 350
     val compactRight = panel.width < 390
-    val paletteWidth = if (compactLeft) 18 else (panel.width / 5).coerceIn(90, 166)
-    val inspectorWidth = if (compactRight) 18 else (panel.width * 23 / 100).coerceIn(104, 188)
+    val paletteWidth = if (compactLeft || collapseLeft) 18 else (panel.width / 5).coerceIn(90, 166)
+    val inspectorWidth = if (compactRight || collapseRight) 18 else (panel.width * 23 / 100).coerceIn(104, 188)
     val bodyY = headerRule.bottom + 15
     val bodyHeight = (footer.y - bodyY - 4).coerceAtLeast(1)
     val palette = ProgramEditorBounds(panel.x + 1, bodyY, paletteWidth, bodyHeight)

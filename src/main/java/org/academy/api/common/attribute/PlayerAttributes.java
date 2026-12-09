@@ -32,6 +32,10 @@ public final class PlayerAttributes {
     public static final DeferredHolder<Attribute, Attribute> NEURAL_ACTIVITY = register(
             "neural_activity", GENERAL_MAX
     );
+    public static final DeferredHolder<Attribute, Attribute> PRECISION_OPERATION_RANGE_MULTIPLIER =
+            ATTRIBUTES.register("precision_operation_range_multiplier", () -> new RangedAttribute(
+                    "attribute.name.academy.precision_operation_range_multiplier", 1.0, 0.125, 4.0
+            ).setSyncable(true));
 
     private PlayerAttributes() {
     }

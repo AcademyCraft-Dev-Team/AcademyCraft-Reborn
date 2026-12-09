@@ -44,14 +44,15 @@ public final class VectorCombatEffects {
                 actor.milestone(), (float) actor.damageMultiplier(), org.academy.api.server.ability.SkillTuning.rangeMultiplier(actor.level(), actor.skill()), permitted);
     }
 
+    /** Executes an authorized shockwave with strength 1 through 6. */
     public static void shockwave(AbilityActorContext actor, Vec3 center, Vec3 direction, int strength,
                                  Predicate<LivingEntity> permitted) {
-        int tier = Math.clamp(strength, 1, 6);
-        float radius = KineticEnergyApplied.getImpactRadius(tier) * (actor.milestone() >= 2 ? 1.15f : 1f);
+        int tier = Math.clamp(strength, KineticEnergyApplied.MIN_IMPACT_LEVEL, KineticEnergyApplied.MAX_ACTOR_IMPACT_LEVEL);
+        float radius = KineticEnergyApplied.getActorImpactRadius(tier) * (actor.milestone() >= 2 ? 1.15f : 1f);
         float range = radius * org.academy.api.server.ability.SkillTuning.rangeMultiplier(actor.level(), actor.skill());
-        float damage = KineticEnergyApplied.getImpactDamage(tier, (float) actor.abilityPower(), (float) actor.damageMultiplier());
+        float damage = KineticEnergyApplied.getActorImpactDamage(tier, (float) actor.abilityPower(), (float) actor.damageMultiplier());
         var source = SkillDamageSource.of(actor.subject(), actor.skill(), DamageTypes.CTA);
-        KineticEnergyApplied.Server.spawnShockwave(actor.level(), actor.subject(), center, direction, radius, tier);
+        KineticEnergyApplied.Server.spawnShockwave(actor.level(), actor.subject(), center, direction, range, tier);
         for (var target : org.academy.api.server.ability.AreaEffectTargets.inSphereByBoundsCenter(actor.level(), center, range, permitted))
             KineticEnergyApplied.Server.applyImpactDamage(actor.level(), actor.subject(), target, source, damage, actor.milestone() >= 3, permitted);
     }

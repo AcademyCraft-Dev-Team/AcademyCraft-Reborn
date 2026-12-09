@@ -8,14 +8,22 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.academy.AcademyCraft;
 import org.academy.api.common.entitycontrol.*;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.MentaloutVisualEffects;
 import org.academy.api.server.ability.SkillAvailability;
+import org.academy.api.server.damage.HealthLossGuards;
+import net.minecraft.network.chat.Component;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.mentalout.control.MentalPerceptionRuntime;
 import org.academy.internal.common.ability.mentalout.control.MentaloutControlContext;
+import org.academy.internal.common.ability.mentalout.control.GroupControlRuntime;
 import org.academy.internal.common.ability.mentalout.precision.PrecisionOperationRuntime;
 import org.academy.internal.common.ability.mentalout.skills.lv5.MindDestruction;
 import org.academy.internal.common.ability.mentalout.skills.lv5.WideAreaInterference;
@@ -24,15 +32,19 @@ import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 
 import java.util.List;
+import java.util.ArrayList;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /** Server-side effects shared by Mentalout skills and program actions. */
 public final class MentaloutEffects {
     private static final double RANGE = 32;
+    private static final double COMBAT_RANGE = 64;
+    private static final net.minecraft.resources.Identifier AREA_SOURCE = AcademyCraft.academy("mentalout_area_attack");
     private static final WeakHashMap<ServerPlayer, UUID> ATTENTION = new WeakHashMap<>();
 
     private MentaloutEffects() {
@@ -66,16 +78,39 @@ public final class MentaloutEffects {
     }
 
     public static boolean attack(ServerPlayer caster, LivingEntity subject, float damageMultiplier, float costMultiplier) {
+        return attack(caster, subject, damageMultiplier, costMultiplier, false);
+    }
+
+    public static boolean attack(ServerPlayer caster, LivingEntity subject, float damageMultiplier, float costMultiplier,
+                                 boolean stripProtectionOnLethalHit) {
         var skill = Skills.MIND_DESTRUCTION.get();
         if (!valid(caster, subject) || !skill.isEnabled(caster)
                 || !Float.isFinite(damageMultiplier) || damageMultiplier <= 0
                 || !Float.isFinite(costMultiplier) || costMultiplier <= 0) return false;
         return AbilitySystemServer.getSystem(caster).castCpIfPossible(caster, skill,
                 ctx -> skill.getCpCost(caster) * costMultiplier, (ctx, cost) -> {
-                    var hit = SkillDamageUtil.apply(caster, subject, skill, DamageTypes.MENTAL_DAMAGE,
-                            MindDestruction.damagePerPulse(subject.getMaxHealth()) * damageMultiplier);
-                    if (hit) feedback(subject);
+                    var result = resolveMentalHit(caster, subject, stripProtectionOnLethalHit,
+                            () -> SkillDamageUtil.apply(caster, subject, skill, DamageTypes.MENTAL_DAMAGE,
+                                    MindDestruction.damagePerPulse(subject.getMaxHealth()) * damageMultiplier));
+                    if (result.value() && !result.preventedDeath()) MentaloutVisualEffects.mindDestruction(caster, subject, false);
                 });
+    }
+
+    /** Optionally trades a lethal hit against a protected subject for suppression of their mental defenses. */
+    public static HealthLossGuards.ProtectedResult<Boolean> resolveMentalHit(
+            ServerPlayer caster, LivingEntity subject, boolean stripProtectionOnLethalHit, Supplier<Boolean> hit
+    ) {
+        if (!stripProtectionOnLethalHit || !MentalControlApi.hasMentalProtection(subject)) {
+            return new HealthLossGuards.ProtectedResult<>(hit.get(), false);
+        }
+        var result = HealthLossGuards.protectDeath(subject, MindDestruction.PROTECTED_HEALTH, hit);
+        if (result.preventedDeath()) {
+            MentalControlApi.suppressMentalProtection(subject);
+            MentaloutVisualEffects.mindDestruction(caster, subject, true);
+            caster.sendOverlayMessage(Component.translatable(
+                    "message.academy.mentalout.protection_stripped", subject.getDisplayName()));
+        }
+        return result;
     }
 
     public static boolean disarm(ServerPlayer caster, LivingEntity subject) {
@@ -131,6 +166,10 @@ public final class MentaloutEffects {
 
     public static void release(ServerPlayer caster, Set<UUID> subjects) {
         GroupControlApi.cancelWork(caster.level().getServer(), caster.getUUID(), subjects);
+        for (var subject : subjects) {
+            MentalControlApi.releaseByControllerSourceAndSubject(caster.level().getServer(),
+                    caster.getUUID(), AREA_SOURCE, subject);
+        }
         PrecisionOperationRuntime.releaseSubjects(caster, subjects);
         MentalPerceptionRuntime.releaseObservers(caster.getUUID(), subjects);
     }
@@ -138,10 +177,18 @@ public final class MentaloutEffects {
     /** Starts the same durable work orders as the group-control screen, at an exact set of positions. */
     public static GroupControlResult orderWork(ServerPlayer caster, List<LivingEntity> subjects,
                                                List<BlockPos> positions, BlockPos destination, WorkSettings.Mode mode) {
+        return orderWork(caster, subjects, positions, destination, mode, Optional.empty(), Optional.empty(), UUID.randomUUID());
+    }
+
+    public static GroupControlResult orderWork(ServerPlayer caster, List<LivingEntity> subjects,
+                                               List<BlockPos> positions, BlockPos destination, WorkSettings.Mode mode,
+                                               Optional<BlockPos> supply, Optional<String> crop, UUID orderId) {
         var skill = Skills.WIDE_AREA_INTERFERENCE.get();
-        if (mode != WorkSettings.Mode.MINING && mode != WorkSettings.Mode.FARMING
+        if (mode != WorkSettings.Mode.MINING && mode != WorkSettings.Mode.FARMING && !mode.supplyOrder()
+                || mode.supplyOrder() && supply.isEmpty()
                 || !skill.isEnabled(caster) || positions.isEmpty() || positions.size() > WorkSettings.MAX_POSITIONS
                 || !validWorkPosition(caster, destination)
+                || supply.filter(pos -> !validWorkPosition(caster, pos)).isPresent()
                 || positions.stream().anyMatch(pos -> !validWorkPosition(caster, pos))) {
             return new GroupControlResult(0, 0, subjects.size(), List.of());
         }
@@ -149,8 +196,13 @@ public final class MentaloutEffects {
         var region = new BlockWorkRegion(caster.level().dimension().identifier(),
                 new BlockPos(bounds.minX(), bounds.minY(), bounds.minZ()),
                 new BlockPos(bounds.maxX(), bounds.maxY(), bounds.maxZ()), true);
+        var controlled = mode.supplyOrder()
+                ? MentalControlRosterApi.subjects(caster).stream().map(LivingEntity::getUUID).collect(Collectors.toSet())
+                : Set.<UUID>of();
         var workers = subjects.stream().distinct()
                 .filter(subject -> !(subject instanceof Player) && valid(caster, subject)
+                        && (!mode.supplyOrder() || subject instanceof Mob && controlled.contains(subject.getUUID()))
+                        && MentaloutControlContext.permitsRole(caster, subject, MentalRosterRole.WORK)
                         && !MentalControlApi.hasMentalProtection(subject)
                         && MentalControlApi.supports(subject, ControlCapability.PATH_CONTROL)
                         && MentalControlApi.supports(subject, ControlCapability.AI_CONTROL))
@@ -159,14 +211,75 @@ public final class MentaloutEffects {
             return new GroupControlResult(0, subjects.size(), 0, List.of());
         }
         var farming = mode == WorkSettings.Mode.FARMING;
-        var settings = new WorkSettings(mode, farming, true, farming, false, List.of(),
-                Optional.empty(), Optional.of(destination), WorkSettings.MiningReach.NEARBY, positions);
+        var settings = new WorkSettings(mode, farming, true, farming, false, crop.stream().toList(),
+                supply, Optional.of(destination), WorkSettings.MiningReach.NEARBY, positions);
         var ids = workers.stream().map(LivingEntity::getUUID).collect(Collectors.toUnmodifiableSet());
         GroupControlApi.cancelWork(caster.level().getServer(), caster.getUUID(), ids);
         var result = GroupControlApi.dispatch(new GroupControlRequest(caster, skill.getKey(), workers,
-                new GroupControlCommand.Work(region, settings), WideAreaInterference.FARMING_PRIORITY));
+                new GroupControlCommand.Work(region, settings, Optional.of(orderId)), WideAreaInterference.FARMING_PRIORITY));
         if (result.applied() > 0) skill.reportTrigger(caster);
         return result;
+    }
+
+    public static GroupControlResult orderEquipment(ServerPlayer caster, List<LivingEntity> subjects,
+            BlockPos supply, Optional<String> selector, UUID orderId) {
+        return orderWork(caster, subjects, List.of(supply), supply, WorkSettings.Mode.EQUIPPING,
+                Optional.of(supply), selector, orderId);
+    }
+
+    public static GroupControlResult orderConstruction(ServerPlayer caster, List<LivingEntity> subjects,
+            BlockPos supply, List<BlockPos> positions, Optional<String> selector, UUID orderId) {
+        return orderWork(caster, subjects, positions, supply, WorkSettings.Mode.BUILDING,
+                Optional.of(supply), selector, orderId);
+    }
+
+    public static List<String> workOrderStatuses(ServerPlayer caster, UUID orderId) {
+        return GroupControlRuntime.orderStatuses(caster.level().getServer(), caster.getUUID(), orderId);
+    }
+
+    public static List<ControlHandle> orderAreaAttack(ServerPlayer caster, List<LivingEntity> subjects, AABB bounds,
+                                                      Vec3 rally, boolean spread, int durationTicks) {
+        var skill = Skills.TARGET_MISIDENTIFICATION.get();
+        if (!skill.isEnabled(caster) || durationTicks < 1 || durationTicks > 1200
+                || !validCombatPoint(caster, bounds.getMinPosition()) || !validCombatPoint(caster, bounds.getMaxPosition())
+                || !validCombatPoint(caster, rally) || bounds.getXsize() > 32 || bounds.getYsize() > 32
+                || bounds.getZsize() > 32) return List.of();
+        var workers = subjects.stream().distinct()
+                .filter(subject -> subject instanceof Mob && !(subject instanceof EnderDragon)
+                        && MentaloutControlContext.permitsRole(caster, subject, MentalRosterRole.COMBAT)
+                        && subject.isAlive() && subject.level() == caster.level()
+                        && subject.distanceToSqr(caster) <= COMBAT_RANGE * COMBAT_RANGE
+                        && !MentalControlApi.hasMentalProtection(subject)
+                        && MentalControlApi.supports(subject, ControlCapability.GUARD_CONTROL)
+                        && MentalControlApi.supports(subject, ControlCapability.FORCE_TARGET)).toList();
+        if (workers.isEmpty()) return List.of();
+        var ids = workers.stream().map(LivingEntity::getUUID).collect(Collectors.toUnmodifiableSet());
+        var destination = new ControlDestination.Position(caster.level().dimension().identifier(), rally);
+        var directive = new ControlDirective.Guard(destination, 16, 1, COMBAT_RANGE,
+                Optional.of(new ControlDirective.Guard.AttackArea(bounds, ids, spread)));
+        var handles = new ArrayList<ControlHandle>();
+        var expiry = caster.level().getGameTime() + durationTicks;
+        try {
+            var success = AbilitySystemServer.getSystem(caster).castCpIfPossible(caster, skill,
+                    _ -> skill.getCpCost(caster) * workers.size(), (_, _) -> {
+                        for (var worker : workers) {
+                            handles.add(MentalControlApi.apply(new ControlRequest(caster, worker, AREA_SOURCE,
+                                    300, expiry, List.of(directive))));
+                        }
+                    });
+            return success ? List.copyOf(handles) : List.of();
+        } catch (RuntimeException exception) {
+            handles.forEach(ControlHandle::close);
+            throw exception;
+        }
+    }
+
+    private static boolean validCombatPoint(ServerPlayer caster, Vec3 point) {
+        var level = caster.level();
+        var block = BlockPos.containing(point);
+        return caster.position().distanceToSqr(point) <= COMBAT_RANGE * COMBAT_RANGE
+                && !level.isOutsideBuildHeight(block) && level.getWorldBorder().isWithinBounds(block)
+                && level.hasChunkAt(block);
     }
 
     private static boolean validWorkPosition(ServerPlayer caster, BlockPos pos) {

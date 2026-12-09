@@ -7,14 +7,18 @@ final class PrecisionEditorGeometry {
     }
 
     static Layout layout(int screenWidth, int screenHeight) {
+        return layout(screenWidth, screenHeight, false, false);
+    }
+
+    static Layout layout(int screenWidth, int screenHeight, boolean collapseLeft, boolean collapseRight) {
         var panelX = 2;
         var panelY = 2;
         var panelW = Math.max(1, screenWidth - 4);
         var panelH = Math.max(1, screenHeight - 4);
         var compactLeft = panelW < 560;
         var compactRight = panelW < 760;
-        var leftW = compactLeft ? 18 : panelW < 760 ? 96 : 112;
-        var rightW = compactRight ? 18 : 128;
+        var leftW = (compactLeft || collapseLeft) ? 18 : panelW < 760 ? 96 : 112;
+        var rightW = (compactRight || collapseRight) ? 18 : 128;
         var leftX = panelX;
         var rightX = panelX + panelW - rightW;
         var canvasX = leftX + leftW + 3;
@@ -29,12 +33,41 @@ final class PrecisionEditorGeometry {
         );
     }
 
+    static double stepZoom(double currentZoom, double scrollDirection) {
+        if (scrollDirection == 0.0) return currentZoom;
+        double factor = 1.15;
+        double next = scrollDirection > 0.0 ? currentZoom * factor : currentZoom / factor;
+        if (Math.abs(next - 1.0) < 0.04 && ((currentZoom < 1.0 && scrollDirection > 0.0)
+                || (currentZoom > 1.0 && scrollDirection < 0.0))) {
+            next = 1.0;
+        }
+        return Mth.clamp(next, PrecisionOperationScreen.MIN_ZOOM, PrecisionOperationScreen.MAX_ZOOM);
+    }
+
+    static int gridStep(double zoom) {
+        int step = 16;
+        double safeZoom = Math.max(0.05, zoom);
+        while (step * safeZoom < 8.0 && step < 1024) {
+            step *= 4;
+        }
+        return step;
+    }
+
+    static int wireThickness(double zoom) {
+        if (zoom >= 0.75) return 1;
+        return Math.clamp((int) Math.ceil(1.0 / Math.max(0.05, zoom)), 1, 5);
+    }
+
     static double screenToGraph(double screen, double origin, double pan, double zoom) {
         return (screen - origin - pan) / zoom;
     }
 
     static double graphToScreen(double graph, double origin, double pan, double zoom) {
         return origin + pan + graph * zoom;
+    }
+
+    static int wireMidpoint(int x1, int x2) {
+        return (int) (((long) x1 + x2) / 2);
     }
 
     static SelectionBounds selectionBounds(
@@ -96,6 +129,18 @@ final class PrecisionEditorGeometry {
         boolean intersects(double x, double y, double width, double height) {
             return right >= x && left <= x + width
                     && bottom >= y && top <= y + height;
+        }
+
+        boolean intersectsWire(int x1, int y1, int x2, int y2) {
+            int mid = wireMidpoint(x1, x2);
+            return intersectsLine(x1, y1, mid, y1)
+                    || intersectsLine(mid, y1, mid, y2)
+                    || intersectsLine(mid, y2, x2, y2);
+        }
+
+        private boolean intersectsLine(int x1, int y1, int x2, int y2) {
+            return intersects(Math.min(x1, x2), Math.min(y1, y2),
+                    Math.abs((double) x2 - x1) + 1, Math.abs((double) y2 - y1) + 1);
         }
 
         boolean exceeds(double minimumDistance) {

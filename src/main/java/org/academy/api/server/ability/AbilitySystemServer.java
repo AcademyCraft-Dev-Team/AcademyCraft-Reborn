@@ -1155,7 +1155,7 @@ public final class AbilitySystemServer {
         return tryTimedOccupation(uuid, amount, skill, iterationTicks);
     }
 
-    /** Read-only cost quote matching the dynamic program charge, including proficiency and calculation efficiency. */
+    /** Read-only base quote for the dynamic program charge, including proficiency. */
     public float quoteTimedOccupation(ServerPlayer player, float amount, Skill skill) {
         if (!Float.isFinite(amount) || amount < 0) throw new IllegalArgumentException("Invalid occupation cost");
         var adjusted = skill.adjustProficiencyCost(player, SkillProficiencyProfile.CostKind.DYNAMIC, amount);
@@ -1513,12 +1513,18 @@ public final class AbilitySystemServer {
         return playerCPManager.getCalculationEfficiency(uuid);
     }
 
+    /** Legacy CP cost multiplier. Returns 1 independently of the player's maximum CP. */
     public float getPlayerCalculationIntensity(UUID uuid) {
         return playerCPManager.getCalculationIntensity(uuid);
     }
 
     public float getPlayerAbilityPowerMultiplier(UUID uuid) {
         return playerCPManager.getAbilityPowerMultiplier(uuid);
+    }
+
+    /** The player ability-power multiplier derived from maximum CP, also available to non-player actors. */
+    public static float abilityPowerForCapacity(float capacity) {
+        return PlayerCPManager.abilityPowerForCapacity(capacity);
     }
 
     public float getPlayerRangeMultiplier(UUID uuid) {

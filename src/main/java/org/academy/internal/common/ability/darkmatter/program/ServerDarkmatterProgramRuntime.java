@@ -8,6 +8,7 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.darkmatter.DarkmatterLiquid;
 import org.academy.api.common.ability.program.ForwardingProgramTargetResolver;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
+import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramTargetResolver;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
@@ -23,6 +24,7 @@ import org.academy.internal.common.ability.darkmatter.skills.lv4.DarkmatterCreat
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
 import org.academy.internal.common.ability.program.ProgramActionFailure;
 import org.academy.internal.common.ability.program.ProgramVmDiagnostic;
+import org.academy.internal.common.ability.program.ProgramReach;
 import org.academy.internal.common.ability.program.registry.AbilityProgramSpatialRanges;
 import org.academy.internal.common.ability.program.ProgramPowerScale;
 import org.academy.internal.common.ability.program.ServerProgramTargetResolver;
@@ -40,11 +42,12 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
             DarkmatterProgramNodeCatalog.DARKMATTER).queryRange();
     public static final double MAX_ACTION_RANGE = AbilityProgramSpatialRanges.forCategory(
             DarkmatterProgramNodeCatalog.DARKMATTER).actionRange();
-    public static final int MAX_QUERY_RESULTS = 128;
+    public static final int MAX_QUERY_RESULTS = ProgramFactor.Collection.MAX_MEMBERS;
 
     private final ServerPlayer player;
     private final float costMultiplier;
     private final ServerProgramTargetResolver targets;
+    private final ProgramReach actionReach;
     private final DarkmatterBlocks.@Nullable Event blockEvent;
     @Override
     public ProgramTargetResolver targetResolver() {
@@ -64,7 +67,8 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
         this.player = Objects.requireNonNull(player, "player");
         this.costMultiplier = requireCostMultiplier(costMultiplier);
         this.blockEvent = blockEvent;
-        targets = new ServerProgramTargetResolver(player, MAX_QUERY_RANGE, MAX_QUERY_RESULTS);
+        targets = new ServerProgramTargetResolver(player, DarkmatterProgramNodeCatalog.DARKMATTER, MAX_QUERY_RESULTS);
+        actionReach = ProgramReach.action(player, DarkmatterProgramNodeCatalog.DARKMATTER);
     }
 
     @Override
@@ -108,7 +112,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
         return () -> {
             requireCasterReady(Skills.DARKMATTER_SHAPING.get());
             var target = requireLocalBlock(position);
-            if (!target.closerToCenterThan(player.position(), MAX_ACTION_RANGE)
+            if (!actionReach.contains(Vec3.atCenterOf(target))
                     || !org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterShaping.Server
                     .constructBlock(player, target, profile, costMultiplier, face)) {
                 throw new IllegalArgumentException("Darkmatter construction was rejected");
@@ -122,7 +126,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
         return () -> {
             requireCasterReady(Skills.DARKMATTER_SHAPING.get());
             var target = requireLocalBlock(position);
-            if (!ServerProgramTargetResolver.isWithinRadius(player.position(), Vec3.atCenterOf(target), MAX_ACTION_RANGE)) {
+            if (!actionReach.contains(Vec3.atCenterOf(target))) {
                 throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_TARGET_UNREACHABLE, null);
             }
             var result = DarkmatterShaping.Server.constructLiquid(player, target, liquid, costMultiplier);
@@ -148,6 +152,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
             requireCasterReady(Skills.DARKMATTER_DISASSEMBLE.get());
             var level = this.targets.level();
             var positions = new java.util.HashSet<ProgramBlockPosition>();
+            boolean applied = false;
             for (var factor : members.values()) {
                 switch (factor) {
                     case org.academy.api.common.ability.program.ProgramFactor.Vector vector -> {
@@ -160,15 +165,20 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
                         var action = disassembleBlock(block, power);
                         action.validate();
                         action.apply();
+                        applied = true;
                     }
                     case org.academy.api.common.ability.program.ProgramFactor.Entity reference -> {
                         if (!(level.getEntity(reference.id()) instanceof LivingEntity entity) || !entity.isAlive()) continue;
                         var action = disassembleEntity(entity, power);
                         action.validate();
                         action.apply();
+                        applied = true;
                     }
                     default -> { }
                 }
+            }
+            if (!applied) {
+                throw new ProgramActionFailure(ProgramVmDiagnostic.DARKMATTER_NO_DISASSEMBLY_TARGET, "targets", null);
             }
             return ProgramActionTransaction.Undo.NONE;
         };
@@ -185,7 +195,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
             public void validate() {
                 requireCasterReady(Skills.DARKMATTER_DISASSEMBLE.get());
                 target = requireLocalBlock(block);
-                requireDisassembleBlock(target, disassembleBlockRange(power));
+            requireDisassembleBlock(target);
             }
 
             @Override
@@ -195,7 +205,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
                 if (!DarkmatterDisassemble.Server.tryProgramDestroyBlock(
                         player,
                         target,
-                        disassembleBlockRange(power),
+                        actionReach::contains,
                         disassembleCost(power) * costMultiplier
                 )) {
                     throw new IllegalStateException(
@@ -269,7 +279,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
                 if (!DarkmatterDisassemble.Server.tryProgramAttack(
                         player,
                         target,
-                        disassembleEntityRange(power),
+                        actionReach::contains,
                         disassembleDamageScale(power),
                         disassembleCost(power) * costMultiplier
                 )) {
@@ -291,7 +301,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
             public void validate() {
                 requireCasterReady(Skills.DARKMATTER_CREATION.get());
                 var failure = DarkmatterCreation.Server.programCreationFailure(
-                        player, beetlePosition(position), creationRange(power));
+                        player, beetlePosition(position), actionReach::contains);
                 if (failure != null) throw beetleFailure(failure);
             }
 
@@ -299,7 +309,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
             public ProgramActionTransaction.Undo apply() {
                 requireCasterReady(Skills.DARKMATTER_CREATION.get());
                 var result = DarkmatterCreation.Server.tryProgramCreateDetailed(
-                        player, beetlePosition(position), creationRange(power));
+                        player, beetlePosition(position), actionReach::contains);
                 var created = result.entity();
                 if (created == null) throw beetleFailure(result.outcome());
                 return () -> DarkmatterCreation.Server.discardProgramCreated(player, created);
@@ -358,7 +368,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
                 || !targets.sameUsableLevel(target)
                 || blockEvent != null && !blockEvent.contains(target)
                 || !DarkmatterDisassemble.Server.canProgramAttack(
-                player, target, disassembleEntityRange(power))) {
+                player, target, actionReach::contains)) {
             throw new IllegalArgumentException(
                     "Entity cannot be disassembled by this program");
         }
@@ -372,9 +382,9 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
         }
     }
 
-    private void requireDisassembleBlock(BlockPos target, double maximumRange) {
+    private void requireDisassembleBlock(BlockPos target) {
         switch (DarkmatterDisassemble.Server.programBlockDestroyStatus(
-                player, target, maximumRange)) {
+                player, target, actionReach::contains)) {
             case ALLOWED -> {
             }
             case INVALID_TARGET -> throw new IllegalArgumentException(
@@ -414,16 +424,6 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
         return horizontal.normalize();
     }
 
-    private static double disassembleBlockRange(float power) {
-        return Math.min(MAX_ACTION_RANGE,
-                ProgramPowerScale.interpolate(power, 8.0, 16.0, 32.0));
-    }
-
-    private static double disassembleEntityRange(float power) {
-        ProgramPowerScale.require(power);
-        return Math.min(MAX_ACTION_RANGE, 16.0);
-    }
-
     private static float disassembleCost(float power) {
         return ProgramPowerScale.cost(10.0f, power);
     }
@@ -445,14 +445,9 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
         return ProgramPowerScale.cost(20.0f, power);
     }
 
-    private static double creationRange(float power) {
-        return Math.min(MAX_ACTION_RANGE,
-                ProgramPowerScale.interpolate(power, 8.0, 16.0, 32.0));
-    }
-
     private Vec3 beetlePosition(ProgramWorldPosition position) {
         try {
-            var spawn = targets.requireLocalPosition(position);
+            var spawn = targets.requireSameDimensionPosition(position);
             requireInBlockRange(spawn);
             return spawn;
         } catch (IllegalArgumentException invalidPosition) {

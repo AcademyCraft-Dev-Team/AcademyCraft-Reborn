@@ -131,7 +131,7 @@
       "E": ["factor/core/filter/entity/last_damaged_by", "native", "最近攻击者匹配"],
       "G": ["core/logic/boolean/not", "bridge", "布尔取反"],
       "I": ["core/flow/continue_loop", "bridge", "只继续最内层遍历"],
-      "K": ["core/action/factor_airflow_push + core/action/factor_vector_push + core/action/factor_magnetic_push + core/action/accelerator_center_motion + core/action/aeromanip_center_motion + core/action/electromaster_center_motion", "native", "正负冲量叠加、质心和符号角速度，分别验证原生与 Sable"]
+      "K": ["aeromanip/action/airflow_push + core/action/factor_vector_push + core/action/factor_magnetic_push + core/action/accelerator_center_motion + core/action/aeromanip_center_motion + core/action/electromaster_center_motion", "native", "正负冲量叠加、质心和符号角速度，分别验证原生与 Sable"]
     },
     "14": {
       "A": ["core/spatial/vector_construct", "bridge", "双精度 XYZ，允许零向量"],
@@ -235,8 +235,12 @@
     "44": {"A": ["core/query/factor_last_attacked", "native", "最后一次攻击命中目标与非攻击查询区别"]}
   },
   "supplemental_target_nodes": [
+    ["factor/target/sight_position", "native", "观察者视线未命中时定位观察者；命中方块时输出当前维度的落点，命中生物时输出实体"],
     ["core/query/factor_to_text", "native", "普通值、实体 UUID、结构身份、混合集合及显式空值"],
     ["core/query/text_concat", "native", "多输入连线顺序、混合集合成员顺序、分隔符及空集合"],
-    ["core/query/factor_box_targets", "native", "反向角点、边界、球形距离限制及三类当前维度已加载目标"]
+    ["core/query/factor_box_targets", "native", "反向角点、边界、球形距离限制及三类当前维度已加载目标"],
+    ["core/query/crosshair_region", "native", "施放视线与相对角点"],
+    ["core/query/mental_work_order", "native", "仅可查询自己的工单"],
+    ["core/query/mental_role_rosters", "native", "工作、战斗和守护各自输出实体集合"]
   ]
 }

@@ -94,12 +94,7 @@ public final class PrecisionProgramNodeCatalog implements ProgramNodeLookup {
         private PrecisionNodeType(PrecisionGraph.NodeKind kind) {
             this.kind = kind;
             schema = new ProgramNodeSchema(
-                    kind.inputDefinitions().stream().map(definition -> new ProgramPortDefinition(
-                            definition.key(),
-                            valueType(definition.type()),
-                            definition.required(),
-                            definition.maxConnections()
-                    )).toList(),
+                    inputs(kind),
                     kind.outputDefinitions().stream().map(definition -> new ProgramPortDefinition(
                             definition.key(),
                             valueType(definition.type()),
@@ -107,6 +102,17 @@ public final class PrecisionProgramNodeCatalog implements ProgramNodeLookup {
                             definition.maxConnections()
                     )).toList()
             );
+        }
+
+        private static List<ProgramPortDefinition> inputs(PrecisionGraph.NodeKind kind) {
+            var ports = new java.util.ArrayList<>(kind.inputDefinitions().stream().map(definition -> new ProgramPortDefinition(
+                    definition.key(), valueType(definition.type()), definition.required(), definition.maxConnections())).toList());
+            if (kind == PrecisionGraph.NodeKind.GUARD_MODE) {
+                ports.add(ProgramPortDefinition.optionalInput("guard_detection", ProgramValueTypes.FLOAT));
+                ports.add(ProgramPortDefinition.optionalInput("guard_pursuit", ProgramValueTypes.FLOAT));
+                ports.add(ProgramPortDefinition.optionalInput("guard_spacing", ProgramValueTypes.FLOAT));
+            }
+            return List.copyOf(ports);
         }
 
         @Override
@@ -146,6 +152,10 @@ public final class PrecisionProgramNodeCatalog implements ProgramNodeLookup {
 
         @Override
         public ProgramNodeScope scope() {
+            if (kind == PrecisionGraph.NodeKind.TARGET_MISIDENTIFICATION) {
+                return new ProgramNodeScope(java.util.Set.of(MENTALOUT),
+                        java.util.Set.of(AcademyCraft.academy("target_misidentification")));
+            }
             return ProgramNodeScope.category(MENTALOUT);
         }
 

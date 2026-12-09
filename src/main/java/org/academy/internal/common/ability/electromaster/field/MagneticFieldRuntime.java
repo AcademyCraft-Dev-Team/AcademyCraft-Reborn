@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.electromaster.field;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Input;
@@ -155,7 +158,10 @@ public final class MagneticFieldRuntime {
             phase = Phase.SUPPORTED;
             state(player, true, true);
             if (activeTicks % 2 == 0) MagneticSupportPacket.broadcast(player, support());
-            if (activeTicks++ == 0) skill.reportTrigger(player);
+            if (activeTicks++ == 0) {
+                skill.reportTrigger(player);
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_MAGNET_CHANNEL, 12);
+            }
             skill.reportActivity(player, step.velocity().lengthSqr() > 1.0e-8);
         }
 

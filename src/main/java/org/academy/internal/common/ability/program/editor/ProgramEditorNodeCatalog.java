@@ -18,6 +18,7 @@ import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.ProgramNodeRole;
 import org.academy.api.common.ability.program.ProgramNodeSchema;
 import org.academy.api.common.ability.program.ProgramNodeType;
+import org.academy.internal.common.ability.program.ProgramGroupAction;
 import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.jspecify.annotations.Nullable;
 
@@ -301,6 +302,7 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
     }
 
     private static boolean commonVisible(Identifier id) {
+        if (retiredAction(id)) return false;
         if (org.academy.internal.common.ability.program.ProgramPackageNodes.isBoundary(id)
                 || org.academy.internal.common.ability.program.ProgramPackageNodes.isCall(id)) return false;
         return !List.of(
@@ -337,6 +339,13 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
                 CommonProgramNodeIds.FLOAT_GREATER,
                 CommonProgramNodeIds.FLOAT_GREATER_EQUAL
         ).contains(id);
+    }
+
+    private static boolean retiredAction(Identifier id) {
+        return switch (id.getPath()) {
+            case "program/core/action/factor_airflow_push", "program/core/action/vector_kinetic_strike" -> true;
+            default -> false;
+        };
     }
 
     private static boolean replacedByCommonTarget(Identifier id) {
@@ -486,7 +495,7 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
                     || id.equals(AeromanipProgramNodeIds.STRUCTURE_STATICIZE)) {
                 return PresentationStatus.UNRELEASED;
             }
-            if (ProgramFactorCatalog.retired(id, type)) return PresentationStatus.RETIRED;
+            if (retiredAction(id) || ProgramFactorCatalog.retired(id, type)) return PresentationStatus.RETIRED;
             return visible ? PresentationStatus.AVAILABLE : PresentationStatus.COMPATIBILITY;
         }
 
@@ -495,6 +504,7 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
         }
 
         public String portTranslationKey(String port) {
+            if ("group_destinations".equals(port)) return "screen.academy.program.port.group_destinations";
             if (id.equals(AcceleratorProgramNodeIds.DISPLACE_TARGET) && "target".equals(port)) {
                 return "screen.academy.program.accelerator.node.displace_target.port.target";
             }
@@ -619,18 +629,32 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
                 var variant = ProgramFactorCatalog.variant(entry.id());
                 boolean visible = entry.type().scope().allowsCategory(category);
                 if (variant != null) {
+                    // Factor variants of retired structure nodes exist only for migrating saved graphs.
                     var defaults = entry.defaultConfiguration();
                     if (entry.id().equals(CommonProgramNodeIds.CHAT_READ)) {
                         defaults.getAsJsonObject().addProperty("coordinates_only", false);
                     }
                     add(variant, new ProgramFactorCatalog.Adapter<>(entry.id(), entry.type()), defaults,
-                            entry.group(), entry.translationKey(), entry.portTranslationPrefix(), visible, entry.metadata());
+                            entry.group(), entry.translationKey(), entry.portTranslationPrefix(),
+                            visible && (entry.type().role() != ProgramNodeRole.ACTION || entry.visible()
+                                    && entry.presentationStatus() == PresentationStatus.AVAILABLE), entry.metadata());
                 } else if (entry.visible() && visible && entry.presentationStatus() == PresentationStatus.AVAILABLE
                         && ProgramFactorCatalog.usesLegacyActionPorts(entry.id(), entry.type(), entry.defaultSchema())) {
                     entries.remove(entry.id());
                     add(entry.id(), new ProgramFactorCatalog.Adapter<>(entry.id(), entry.type()), entry.defaultConfiguration(),
                             entry.group(), entry.translationKey(), entry.portTranslationPrefix(), true, entry.metadata());
                 }
+            }
+            for (var entry : List.copyOf(entries.values())) {
+                if ((!entry.visible() && !retiredAction(entry.id())) || !entry.type().scope().allowsCategory(category)) continue;
+                var type = ProgramGroupAction.forNode(entry.id(), entry.type());
+                if (type == entry.type()) continue;
+                var defaults = entry.defaultConfiguration();
+                defaults.getAsJsonObject().addProperty(ProgramGroupAction.MODE,
+                        ((ProgramGroupAction<?>) type).nativeCollection());
+                entries.remove(entry.id());
+                add(entry.id(), type, defaults, entry.group(), entry.translationKey(),
+                        entry.portTranslationPrefix(), entry.visible(), entry.metadata());
             }
             return new ProgramEditorNodeCatalog(category, entries);
         }

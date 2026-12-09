@@ -13,6 +13,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import org.academy.api.server.ability.WorldBlockTargets;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.common.ability.VortexAttackPattern;
 import org.academy.api.common.ability.WingControlIntent;
 import org.academy.api.common.ability.VortexAttackTargets;
@@ -253,6 +255,8 @@ public final class BlackWing extends Skill {
                 StormWing.Server.forceDeactivate(player);
                 WhiteWing.Server.forceDeactivate(player);
                 PlatinumWing.Server.forceDeactivate(player);
+                WingFlightSupport.playDeploySound(player);
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_WING_SURGE, 13);
             } else skill.toggle(player);
             WingFlightSupport.sync(player, AttachmentTypes.ACTIVATED_BLACK_WING.get(),
                     skill.isEnabled(player));
@@ -295,6 +299,7 @@ public final class BlackWing extends Skill {
             session.lastAttack = packet;
             sendObservers(player, observer -> MisakaNetworkServer.send(observer, packet));
             WingFlightSupport.fanAttack(player, Skills.BLACK_WING.get());
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.DARKMATTER_SLASH_SWEEP, 8);
         }
 
         private static List<Vec3> attackTargets(ServerPlayer player, VortexAttackPattern pattern) {

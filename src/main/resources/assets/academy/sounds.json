@@ -143,14 +143,98 @@
   },
   "mental_intrusion": {
     "subtitle": "academy.mental_intrusion_sound",
-    "sounds": []
+    "sounds": [
+      "academy:ability/mentalout/skill/mental_intrusion"
+    ]
   },
   "sensory_distortion": {
     "subtitle": "academy.sensory_distortion_sound",
-    "sounds": []
+    "sounds": [
+      "academy:ability/mentalout/skill/sensory_distortion"
+    ]
   },
   "precision_operation": {
     "subtitle": "academy.precision_operation_sound",
-    "sounds": []
+    "sounds": [
+      "academy:ability/mentalout/skill/mental_remote_click"
+    ]
+  },
+  "mental_remote_click": {
+    "subtitle": "academy.mental_remote_click",
+    "sounds": [
+      "academy:ability/mentalout/skill/mental_remote_click"
+    ]
+  },
+  "mental_pain_block": {
+    "subtitle": "academy.mental_pain_block",
+    "sounds": [
+      "academy:ability/mentalout/skill/mental_pain_block"
+    ]
+  },
+  "mental_mind_destruction": {
+    "subtitle": "academy.mental_mind_destruction",
+    "sounds": [
+      "academy:ability/mentalout/skill/mental_mind_destruction"
+    ]
+  },
+  "darkmatter_generate": {
+    "subtitle": "academy.darkmatter_generate",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_generate"
+    ]
+  },
+  "darkmatter_phase_tune": {
+    "subtitle": "academy.darkmatter_phase_tune",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_phase_tune"
+    ]
+  },
+  "darkmatter_disassemble": {
+    "subtitle": "academy.darkmatter_disassemble",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_disassemble"
+    ]
+  },
+  "darkmatter_cut": {
+    "subtitle": "academy.darkmatter_cut",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_cut"
+    ]
+  },
+  "darkmatter_wings": {
+    "subtitle": "academy.darkmatter_wings",
+    "sounds": [
+      "academy:ability/darkmatter/skill/darkmatter_wings"
+    ]
+  },
+  "vector_blast": {
+    "subtitle": "academy.vector_blast",
+    "sounds": [
+      "academy:ability/accelerator/skill/vector_blast"
+    ]
+  },
+  "vector_deviation": {
+    "subtitle": "academy.vector_deviation",
+    "sounds": [
+      "academy:ability/accelerator/skill/vector_deviation"
+    ]
+  },
+  "kinetic_throw_lift": {
+    "subtitle": "academy.kinetic_throw_lift",
+    "sounds": [
+      "academy:ability/accelerator/skill/kinetic_throw_lift"
+    ]
+  },
+  "wing_slash": {
+    "subtitle": "academy.wing_slash",
+    "sounds": [
+      "academy:ability/accelerator/skill/wing_slash"
+    ]
+  },
+  "crossing_the_abyss": {
+    "subtitle": "academy.crossing_the_abyss",
+    "sounds": [
+      "academy:ability/accelerator/skill/crossing_the_abyss"
+    ]
   }
 }

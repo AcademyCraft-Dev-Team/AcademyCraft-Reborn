@@ -72,9 +72,13 @@ final class ProgramNodeWorksheetOrder {
                 factor/target/current_target
                 factor/target/last_attacker
                 core/query/factor_last_attacked
+                factor/target/sight_position
                 core/query/factor_to_text
                 core/query/text_concat
                 core/query/factor_box_targets
+                core/query/crosshair_region
+                core/query/mental_work_order
+                core/query/mental_role_rosters
                 """);
         add(result, Group.COLLECTION, """
                 core/collection/factor_union
@@ -168,18 +172,19 @@ final class ProgramNodeWorksheetOrder {
                 core/action/factor_variable_set
                 core/action/factor_variable_clear
                 core/action/chat_prefix
-                core/action/factor_airflow_push
                 aeromanip/action/airflow_push
                 aeromanip/action/converging_airflow
                 aeromanip/action/vortex_pull
                 aeromanip/action/adiabatic_compression
                 aeromanip/action/place_temporary_jet_nozzle
+                core/action/compressed_air_platform
                 aeromanip/action/fire_jets
                 aeromanip/action/structure/extract
                 core/action/aeromanip_center_motion
                 aeromanip/action/laminar_cut
                 core/action/factor_vector_push
                 accelerator/action/displace_target
+                core/action/throw_held_block
                 accelerator/action/kinetic_shockwave
                 accelerator/action/redirect_projectile
                 accelerator/action/rewrite_motion
@@ -189,6 +194,7 @@ final class ProgramNodeWorksheetOrder {
                 darkmatter/action/darkmatter_interference
                 darkmatter/action/disassemble
                 core/action/darkmatter_construct
+                core/action/darkmatter_contact_thrust
                 core/action/darkmatter_tune
                 core/action/darkmatter_collect
                 core/query/darkmatter_entanglement
@@ -214,6 +220,7 @@ final class ProgramNodeWorksheetOrder {
                 core/action/mental_attack
                 teleport/action/block_item_teleport
                 teleport/action/entity_teleport
+                core/action/spatial_impact
                 core/action/disarm
                 core/action/mental_enroll
                 core/action/mental_filter
@@ -222,6 +229,9 @@ final class ProgramNodeWorksheetOrder {
                 core/action/mental_release
                 core/action/mental_mining
                 core/action/mental_farming
+                core/action/mental_equip
+                core/action/mental_build
+                core/action/mental_area_attack
                 """);
         add(result, Group.VALUE, """
                 core/value/float

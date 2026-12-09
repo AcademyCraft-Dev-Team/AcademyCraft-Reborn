@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -16,6 +17,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.DarkmatterGraphEffects;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
@@ -27,8 +29,11 @@ import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.AbilitySoundFeedback;
+import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.api.server.entity.HealthRecovery;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -145,7 +150,11 @@ public final class DarkmatterRepair extends Skill {
             var skill = Skills.DARKMATTER_REPAIR.get();
             var before = skill.isEnabled(player);
             skill.toggle(player);
-            return skill.isEnabled(player) != before;
+            var enabled = skill.isEnabled(player);
+            if (!before && enabled) {
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.DARKMATTER_MATTER_WEAVE, 10);
+            }
+            return enabled != before;
         }
 
         static float maximumAbsorption(float alpha, int milestone) {
@@ -270,6 +279,8 @@ public final class DarkmatterRepair extends Skill {
                 PRODUCTIVE_PULSES.put(player.getUUID(), pulse);
                 productive[0] = true;
                 DarkmatterGraphEffects.repair(player, visualParts);
+                AbilitySoundFeedback.playThrottled(player, "academy:darkmatter_repair", 20,
+                        SoundEvents.DARKMATTER_PHASE_TUNE.get(), SoundSource.PLAYERS, 0.5f, 1.2f);
                 player.getInventory().setChanged();
             }, true);
             return executed && productive[0];

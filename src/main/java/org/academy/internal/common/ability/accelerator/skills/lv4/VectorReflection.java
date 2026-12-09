@@ -790,7 +790,7 @@ public class VectorReflection extends Skill {
          * Plays the shared reflection cue once per feedback cooldown window.
          */
         public static boolean tryPlayReflectionSound(LivingEntity player) {
-            var tick = player.level().getGameTime();
+            long tick = player.tickCount;
             var last = LAST_SOUND_TICK.get(player.getUUID());
             if (last != null && tick - last < REFLECTION_SOUND_COOLDOWN_TICKS) return false;
             LAST_SOUND_TICK.put(player.getUUID(), tick);

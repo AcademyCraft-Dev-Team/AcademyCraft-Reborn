@@ -38,7 +38,14 @@ public final class StructurePathDamage {
                           StructureDamage.DropPolicy drops, boolean spawnParticles,
                           boolean canBlock, boolean simulate, boolean silentNeighbors,
                           boolean includeFluids, LevelUtil.@Nullable BlockDropHandler loot,
-                          StructureDamage.Targets targets, Optional<Sweep> sweep) {
+                          StructureDamage.Targets targets, Optional<Sweep> sweep, boolean reportRemovedCells) {
+        public Request(Vec3 start, Vec3 end, float radius, int miningLevel,
+                       StructureDamage.DropPolicy drops, boolean spawnParticles, boolean canBlock,
+                       boolean simulate, boolean silentNeighbors, boolean includeFluids, LevelUtil.@Nullable BlockDropHandler loot,
+                       StructureDamage.Targets targets, Optional<Sweep> sweep) {
+            this(start, end, radius, miningLevel, drops, spawnParticles, canBlock, simulate, silentNeighbors,
+                    includeFluids, loot, targets, sweep, false);
+        }
         public Request(Vec3 start, Vec3 end, float radius, int miningLevel,
                        StructureDamage.DropPolicy drops, boolean spawnParticles,
                        boolean canBlock, boolean simulate, boolean silentNeighbors,
@@ -104,7 +111,11 @@ public final class StructurePathDamage {
 
     /** Incomplete coverage/budget stops at the conservative frontier, never reports a clear ray. */
     public record Result(StructureOperation.Status status, String detail, double distance,
-                         StructureDamage.Receipt receipt, Optional<StructureDamage.Cell> obstruction) {
+                         StructureDamage.Receipt receipt, Optional<StructureDamage.Cell> obstruction, List<BlockPos> removedWorldCells) {
+        public Result(StructureOperation.Status status, String detail, double distance,
+                      StructureDamage.Receipt receipt, Optional<StructureDamage.Cell> obstruction) {
+            this(status, detail, distance, receipt, obstruction, List.of());
+        }
         public Result(StructureOperation.Status status, String detail, double distance, StructureDamage.Receipt receipt) {
             this(status, detail, distance, receipt, Optional.empty());
         }
@@ -113,6 +124,7 @@ public final class StructurePathDamage {
             Objects.requireNonNull(detail, "detail");
             Objects.requireNonNull(receipt, "receipt");
             Objects.requireNonNull(obstruction, "obstruction");
+            removedWorldCells = List.copyOf(removedWorldCells);
             if (!Double.isFinite(distance) || distance < 0) throw new IllegalArgumentException("Invalid path distance");
         }
     }

@@ -23,6 +23,7 @@ public final class LinearAttackPayload {
     private final Predicate<Entity> outboundTargetFilter;
     private final Predicate<Entity> returnTargetFilter;
     private final HitEffect hitEffect;
+    private final SegmentHitEffect segmentHitEffect;
 
     private LinearAttackPayload(Builder builder) {
         attacker = builder.attacker;
@@ -35,6 +36,7 @@ public final class LinearAttackPayload {
         outboundTargetFilter = builder.outboundTargetFilter;
         returnTargetFilter = builder.returnTargetFilter;
         hitEffect = builder.hitEffect;
+        segmentHitEffect = builder.segmentHitEffect;
     }
 
     public static Builder builder(
@@ -93,8 +95,14 @@ public final class LinearAttackPayload {
         return target != attacker && outboundTargetFilter.test(target);
     }
 
-    void afterHit(Entity target, boolean reflected, boolean hurt) {
+    void afterHit(Entity target, boolean reflected, boolean hurt, LinearSegment segment) {
         hitEffect.onHit(target, reflected, hurt);
+        if (hurt && segmentHitEffect != null && target instanceof LivingEntity living) segmentHitEffect.hit(living, segment);
+    }
+
+    @FunctionalInterface
+    public interface SegmentHitEffect {
+        void hit(LivingEntity target, LinearSegment segment);
     }
 
     @FunctionalInterface
@@ -119,6 +127,12 @@ public final class LinearAttackPayload {
         private Predicate<Entity> returnTargetFilter = _ -> true;
         private HitEffect hitEffect = (_, _, _) -> {
         };
+        private SegmentHitEffect segmentHitEffect;
+
+        public Builder onSegmentHurt(SegmentHitEffect effect) {
+            segmentHitEffect = Objects.requireNonNull(effect);
+            return this;
+        }
 
         private Builder(
                 LivingEntity attacker,

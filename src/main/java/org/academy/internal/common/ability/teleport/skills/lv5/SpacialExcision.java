@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.teleport.skills.lv5;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -204,6 +207,7 @@ public final class SpacialExcision extends Skill {
                         startTick + DURATION_TICKS);
                 ACTIVE.put(player, context);
                 AbilitySystemServer.registerContext(context);
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SPATIAL_SLICE, 10);
             });
         }
 

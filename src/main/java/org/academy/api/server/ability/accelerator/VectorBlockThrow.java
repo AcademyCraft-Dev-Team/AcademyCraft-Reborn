@@ -39,6 +39,7 @@ public final class VectorBlockThrow implements AutoCloseable {
     public static final double RANGE = 24;
     private static final double SPEED = 1.25;
     private static final double HALF_BLOCK = 0.499;
+    private static final int MAX_FLIGHT_TICKS = 80;
     private final ServerPlayer player;
     private final ServerLevel level;
     private final VectorDeliveryBody body;
@@ -50,6 +51,8 @@ public final class VectorBlockThrow implements AutoCloseable {
     private final boolean breakBlocks;
     private final Set<UUID> hitEntities = new HashSet<>();
     private Vec3 center;
+    private int flightTicks;
+    private int stalledTicks;
     private boolean retired;
     private State state = State.FLYING;
 
@@ -111,32 +114,42 @@ public final class VectorBlockThrow implements AutoCloseable {
             close();
             return state;
         }
+        var observed = body.center().orElse(null);
+        if (observed == null || ++flightTicks > MAX_FLIGHT_TICKS) {
+            close();
+            return state;
+        }
+        if (damage) hitAlongPath(center, observed);
+        stalledTicks = center.distanceToSqr(observed) < 1E-4 ? stalledTicks + 1 : 0;
+        center = observed;
         var delta = aim.subtract(center);
         double length = delta.length();
+        if (length < 0.14 && BlockPos.containing(center).equals(BlockPos.containing(aim))) {
+            place(BlockPos.containing(aim), !directional);
+            return state;
+        }
         var to = length <= SPEED ? aim : center.add(delta.scale(SPEED / length));
         if (!available(level, BlockPos.containing(to))) {
             close();
             return state;
         }
-        if ((directional || breakBlocks) && length > 1E-8) {
-            boolean destroy = breakBlocks && mayBreak(player);
-            var path = sweep(to, destroy);
+        if (length > 1E-8) {
+            var path = sweep(to, breakBlocks && mayBreak(player));
             if (path.status() != StructureOperation.Status.COMPLETED) {
                 close();
                 return state;
             }
             if (path.obstruction().isPresent() || path.distance() + 1E-6 < center.distanceTo(to)) {
-                var stop = center.add(delta.normalize().scale(Math.max(0, path.distance() - 1E-4)));
-                if (damage) hitAlongPath(center, stop);
-                if (directional) place(BlockPos.containing(stop), false);
-                else close();
-                return state;
+                double travel = Math.max(0, path.distance() - 0.025);
+                if (travel < 0.08 || stalledTicks >= 5) {
+                    if (directional) place(BlockPos.containing(center), false);
+                    else close();
+                    return state;
+                }
+                to = center.add(delta.normalize().scale(travel));
             }
         }
-        if (damage) hitAlongPath(center, to);
-        if (length <= SPEED) place(BlockPos.containing(aim), !directional);
-        else if (body.move(to)) center = to;
-        else close();
+        if (stalledTicks >= 5 || !body.steer(to.subtract(center))) close();
         return state;
     }
 

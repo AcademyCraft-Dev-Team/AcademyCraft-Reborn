@@ -5,6 +5,13 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import org.academy.api.server.ability.AbilitySoundFeedback;
+import org.academy.api.server.ability.MentaloutVisualEffects;
+import org.academy.api.common.attribute.PlayerAttributes;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.internal.common.sounds.SoundEvents;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -92,7 +99,7 @@ public final class PainSuppression extends Skill {
         public static final AbilitySystemClient.SkillInfo SKILL_INFO = AbilitySystemClient.addSkillInfo(
                 AbilityCategories.MENTALOUT.get(), new AbilitySystemClient.SkillInfo(
                         Skills.PAIN_SUPPRESSION.get(), List.of(SensoryDistortion.Client.SKILL_INFO),
-                        R.textures.ability.mentalout.skill.sensory_distortion.icon, NODE_X, NODE_Y));
+                        R.textures.ability.mentalout.skill.pain_suppression.icon, NODE_X, NODE_Y));
         public static final String KEY_NAME_TOGGLE = SkillNames.PAIN_SUPPRESSION + "_toggle";
         public static Config CONFIG = new Config();
 
@@ -138,8 +145,13 @@ public final class PainSuppression extends Skill {
         /** Server-authoritative entry shared by the key binding and future precision operations. */
         public static void setActive(ServerPlayer player, boolean active) {
             var skill = Skills.PAIN_SUPPRESSION.get();
-            if (skill.isEnabled(player) != active) skill.toggle(player);
+            var wasEnabled = skill.isEnabled(player);
+            if (wasEnabled != active) skill.toggle(player);
             sync(player);
+            if (!wasEnabled && skill.isEnabled(player)) {
+                AbilitySoundFeedback.play(player, SoundEvents.MENTAL_REMOTE_CLICK.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MENTAL_REMOTE_CLICK, 10);
+            }
         }
 
         public static void sync(LivingEntity entity) {
@@ -177,7 +189,17 @@ public final class PainSuppression extends Skill {
                 setActive(player, false);
             } else {
                 Skills.PAIN_SUPPRESSION.get().reportActivity(player, true);
+                AbilitySoundFeedback.playThrottled(player, "academy:pain_suppression", 8,
+                        SoundEvents.MENTAL_PAIN_BLOCK.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
                 sync(player);
+            }
+        }
+
+        /** Called by the two true-resistance damage paths after a reduction is applied. */
+        public static void onResistanceApplied(LivingEntity entity) {
+            var attribute = entity.getAttribute(PlayerAttributes.TRUE_RESISTANCE);
+            if (attribute != null && attribute.getModifier(RESISTANCE_ID) != null) {
+                MentaloutVisualEffects.painBlock(entity);
             }
         }
 

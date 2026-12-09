@@ -1,6 +1,9 @@
 package org.academy.mixin.client;
 
 import com.mojang.blaze3d.platform.Window;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.neoforged.neoforge.common.NeoForge;
 import org.academy.api.client.vanilla.MainLoopEvent;
@@ -12,11 +15,13 @@ import org.academy.internal.client.ability.mentalout.MentalResistanceClientState
 import org.academy.internal.client.ability.mentalout.PlayerControlClientState;
 import org.academy.internal.client.structure.NativeStructureMiningClient;
 import org.academy.internal.client.sublevel.SubLevelClientInteraction;
+import org.academy.internal.client.time.TemporalClientClocks;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -27,6 +32,36 @@ public abstract class MixinMinecraft {
     private Window window;
 
     @Shadow protected int missTime;
+    @Shadow @Final private DeltaTracker.Timer deltaTracker;
+
+    @WrapMethod(method = "renderFrame")
+    private void academy$withRenderClock(boolean advanceGameTime, Operation<Void> original) {
+        TemporalClientClocks.beginFrame((Minecraft) (Object) this, deltaTracker, advanceGameTime);
+        try {
+            original.call(advanceGameTime);
+        } finally {
+            TemporalClientClocks.endFrame();
+        }
+    }
+
+    @Inject(method = "getDeltaTracker", at = @At("RETURN"), cancellable = true)
+    private void academy$getRenderClock(CallbackInfoReturnable<DeltaTracker> cir) {
+        var vanilla = cir.getReturnValue();
+        var tracker = TemporalClientClocks.frameTracker(vanilla);
+        if (tracker != vanilla) cir.setReturnValue(tracker);
+    }
+
+    @ModifyArg(method = "renderFrame", at = @At(value = "INVOKE",
+            target = "Lnet/neoforged/neoforge/client/ClientHooks;fireRenderFramePre(Lnet/minecraft/client/DeltaTracker;)V"))
+    private DeltaTracker academy$publishPreRenderClock(DeltaTracker tracker) {
+        return TemporalClientClocks.frameTracker(tracker);
+    }
+
+    @ModifyArg(method = "renderFrame", at = @At(value = "INVOKE",
+            target = "Lnet/neoforged/neoforge/client/ClientHooks;fireRenderFramePost(Lnet/minecraft/client/DeltaTracker;)V"))
+    private DeltaTracker academy$publishPostRenderClock(DeltaTracker tracker) {
+        return TemporalClientClocks.frameTracker(tracker);
+    }
 
     @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
     private void academy$blockMentalIntrusionAttack(CallbackInfoReturnable<Boolean> cir) {

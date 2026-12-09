@@ -70,9 +70,10 @@ class ProgramSamplingNodeContractTest {
         allExpected.add(org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds.ADIABATIC_COMPRESSION.toString());
         allExpected.add(org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds.DARKMATTER_INTERFERENCE.toString());
         allExpected.add(org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds.DISASSEMBLE.toString());
+        allExpected.add(org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds.STRUCTURE_EXTRACT_LEGACY.toString());
         ProgramFactorNodeContractTest.IDS.forEach(id -> allExpected.add(id.toString()));
         assertEquals(allExpected, actual, "Every new ID requires its own explicit contract");
-        assertEquals(358 - PrecisionNodeCatalogContractTest.REMOVED_ACTION_IDS.size()
+        assertEquals(359 - PrecisionNodeCatalogContractTest.REMOVED_ACTION_IDS.size()
                 + ProgramFactorNodeContractTest.IDS.size(), actual.size());
     }
 

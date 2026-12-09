@@ -2,6 +2,7 @@ package org.academy.internal.common.ability.program.registry;
 
 import org.academy.internal.common.ability.program.CommonProgramExecutors;
 import org.academy.internal.common.ability.program.ProgramFactorCatalog;
+import org.academy.internal.common.ability.program.ProgramGroupAction;
 import org.academy.internal.common.ability.program.ProgramNodeExtensionIndex;
 import org.academy.internal.common.ability.program.migrate.ProgramGraphMigrations;
 
@@ -95,7 +96,7 @@ public final class AbilityProgramDefinition {
         });
         var factorTypes = new java.util.HashMap<>(this.categoryNodeTypes);
         for (var entry : editorCatalog.entries()) {
-            if (entry.type() instanceof ProgramFactorCatalog.Adapter<?>) {
+            if (entry.type() instanceof ProgramFactorCatalog.Adapter<?> || entry.type() instanceof ProgramGroupAction<?>) {
                 factorTypes.put(entry.id(), entry.type());
             }
         }
@@ -118,15 +119,20 @@ public final class AbilityProgramDefinition {
         );
         var factorExecutors = new java.util.HashMap<Identifier, ProgramNodeExecutor<?>>();
         for (var entry : categoryAndFactorTypes.entrySet()) {
-            if (!(entry.getValue() instanceof ProgramFactorCatalog.Adapter<?> adapter)) continue;
-            var original = originalExecutors.find(adapter.source());
+            var type = entry.getValue();
+            if (!(type instanceof ProgramFactorCatalog.Adapter<?>) && !(type instanceof ProgramGroupAction<?>)) continue;
+            var underlying = type instanceof ProgramGroupAction<?> group ? group.original() : type;
+            var adapter = underlying instanceof ProgramFactorCatalog.Adapter<?> factor ? factor : null;
+            var original = originalExecutors.find(adapter == null ? entry.getKey() : adapter.source());
             if (original == null) throw new IllegalArgumentException("Missing factor executor " + entry.getKey());
-            factorExecutors.put(entry.getKey(), adapter.wrap(original));
+            var executor = adapter == null ? original : adapter.wrap(original);
+            factorExecutors.put(entry.getKey(), type instanceof ProgramGroupAction<?> group ? group.wrap(executor) : executor);
         }
         executors = ProgramExecutorLookup.firstOf(Map.copyOf(factorExecutors)::get, originalExecutors);
     }
 
     private static boolean hasEditorType(ProgramNodeType<?> editor, ProgramNodeType<?> declared) {
+        if (editor instanceof ProgramGroupAction<?> group) return hasEditorType(group.original(), declared);
         return editor == declared || editor instanceof ProgramFactorCatalog.Adapter<?> adapter && adapter.original() == declared;
     }
 

@@ -6,6 +6,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.EventPriority;
@@ -16,6 +17,8 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
@@ -29,6 +32,8 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.AbilitySoundFeedback;
+import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.api.server.ability.DarkmatterGraphEffects;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.render.vfx.DarkmatterSixWingsVfxClient;
@@ -164,6 +169,7 @@ public final class DarkmatterSixWings extends Skill {
     }
 
     public static final class Server {
+        private static final Map<ServerPlayer, SixWingFlightState.Tracker> FLIGHT_TRACKERS = new java.util.WeakHashMap<>();
         private Server() {
         }
 
@@ -171,7 +177,8 @@ public final class DarkmatterSixWings extends Skill {
         public static void handle(TogglePacket packet) {
             var player = packet.getPacketListener().getPlayer();
             var skill = Skills.DARKMATTER_SIX_WINGS.get();
-            if (!skill.isEnabled(player)) {
+            var wasEnabled = skill.isEnabled(player);
+            if (!wasEnabled) {
                 var system = AbilitySystemServer.getSystem(player);
                 var required = skill.getMaintenanceCost(player)
                         * system.getPlayerCalculationIntensity(player.getUUID());
@@ -186,6 +193,12 @@ public final class DarkmatterSixWings extends Skill {
                 )) return;
             }
             skill.toggle(player);
+            if (!wasEnabled && skill.isEnabled(player)) {
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.DARKMATTER_WINGS_SPREAD, 13);
+            }
+            if (skill.isEnabled(player) != wasEnabled) {
+                AbilitySoundFeedback.play(player, SoundEvents.DARKMATTER_WINGS.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
+            }
             sync(player);
             AbilitySystemServer.getSystem(player).getDarkmatterResourceManager().requestSync(player);
         }
@@ -270,6 +283,19 @@ public final class DarkmatterSixWings extends Skill {
                 player.getAbilities().setFlyingSpeed(flightSpeed);
                 player.onUpdateAbilities();
             }
+            SixWingFlightState pose = SixWingFlightState.GROUND;
+            if (active) {
+                pose = FLIGHT_TRACKERS.computeIfAbsent(player, ignored -> new SixWingFlightState.Tracker())
+                        .sample(player.getAbilities().flying && !player.onGround() && !player.isPassenger(),
+                                player.position(), flightSpeed);
+            } else {
+                FLIGHT_TRACKERS.remove(player);
+            }
+            var flightState = AttachmentTypes.SIX_WING_FLIGHT.get();
+            if (player.getData(flightState) != pose) {
+                player.setData(flightState, pose);
+                player.syncData(flightState);
+            }
             PlayerAttributeRuntime.syncTrueResistanceModifier(
                     player, TRUE_RESISTANCE_MODIFIER_ID, 0.0, false);
         }
@@ -328,7 +354,12 @@ public final class DarkmatterSixWings extends Skill {
             DarkmatterGraphEffects.wingStrike(player);
             if (DarkmatterTargeting.hurt(level, target,
                     SkillDamageSource.of(player, Skills.DARKMATTER_SIX_WINGS.get()),
-                    1.0f + alpha)) DarkmatterGraphEffects.lightContact(target);
+                    1.0f + alpha)) {
+                DarkmatterGraphEffects.lightContact(target);
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.DARKMATTER_WINGS_SPREAD, 6, 0.0f, false);
+                AbilitySoundFeedback.playThrottled(player, "academy:darkmatter_wing_strike", 8,
+                        SoundEvents.DARKMATTER_WINGS.get(), SoundSource.PLAYERS, 1.0f, 1.15f);
+            }
         }
 
         @SubscribeEvent(priority = EventPriority.HIGH)

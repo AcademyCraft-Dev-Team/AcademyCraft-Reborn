@@ -7,6 +7,7 @@ import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
 import org.academy.internal.client.animation.AbilityDeveloperSleepClient;
+import org.academy.internal.client.animation.SkillCastAnimationClient;
 import org.academy.internal.client.animation.WingFlightAnimationClient;
 import org.academy.internal.client.render.vfx.WingAvatarRegistry;
 import org.academy.internal.common.attachment.AttachmentTypes;
@@ -65,5 +66,6 @@ public abstract class MixinAvatarRenderer {
             Avatar avatar, AvatarRenderState state, float partialTick, CallbackInfo ci
     ) {
         WingFlightAnimationClient.prepareRenderState(avatar, state, partialTick);
+        SkillCastAnimationClient.prepareRenderState(avatar, state, partialTick);
     }
 }

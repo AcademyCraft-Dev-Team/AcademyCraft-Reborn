@@ -14,7 +14,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/** Owns the fixed-capacity compressed-air MP pool used by Aeromanipulation. */
+/** Owns the compressed-air MP pool used by Aeromanipulation. */
 public final class AeromanipResourceManager implements AbilitySubsystem {
     private static final float EPSILON = 1.0e-4f;
     private static final int MAX_CONFIGURED_CAPACITY = 1_000_000;
@@ -129,7 +129,8 @@ public final class AeromanipResourceManager implements AbilitySubsystem {
         var data = playerDataManager.getData(player.getUUID());
         if (data == null) return;
         var cpData = data.getCpData();
-        var capacity = configuredCapacity(player);
+        var capacity = capacity(AeromanipConfig.settings(player).compressedAirCapacity,
+                playerCPManager.getAbilityPowerMultiplier(player.getUUID()));
         var changed = false;
 
         var previousCapacity = cpData.getMaxMP();
@@ -170,8 +171,8 @@ public final class AeromanipResourceManager implements AbilitySubsystem {
         syncManager.schedulePlayerSync(player.getUUID(), SyncTypes.CP_DATA);
     }
 
-    private float configuredCapacity(ServerPlayer player) {
-        return normalizeCapacity(AeromanipConfig.settings(player).compressedAirCapacity);
+    static float capacity(int configuredCapacity, float powerMultiplier) {
+        return normalizeCapacity(configuredCapacity) * powerMultiplier;
     }
 
     private float configuredRecovery(ServerPlayer player) {

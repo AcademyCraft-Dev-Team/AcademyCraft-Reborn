@@ -241,8 +241,9 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
     @Override
     protected float getDestroyProgress(BlockState state, Player player,
                                        BlockGetter level, BlockPos pos) {
-        var hardness = profile(level, pos).hardness();
-        if (hardness <= 0.0f) return 1.0f;
+        var hardness = state.getDestroySpeed(level, pos);
+        if (hardness < 0.0f) return 0.0f;
+        if (hardness == 0.0f) return 1.0f;
         var divisor = EventHooks.doPlayerHarvestCheck(
                 player, state, level, pos) ? 30.0f : 100.0f;
         return player.getDestroySpeed(state, pos) / hardness / divisor;

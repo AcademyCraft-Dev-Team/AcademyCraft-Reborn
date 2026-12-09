@@ -11,6 +11,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.phys.Vec3;
@@ -20,6 +21,8 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
@@ -32,6 +35,8 @@ import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.AbilitySoundFeedback;
+import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.api.server.ability.DarkmatterGraphEffects;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.gui.screen.DarkmatterCreationScreen;
@@ -76,7 +81,7 @@ public final class DarkmatterCreation extends Skill {
      * Every living construct occupies a fixed part of the creator's CP ceiling.
      */
     public static final float RESERVED_CP_PER_BEETLE = 40.0f;
-    private static final double MAX_PROGRAM_RANGE = 32.0;
+    private static final double MAX_PROGRAM_RANGE = org.academy.internal.common.ability.program.registry.AbilityProgramSpatialRanges.forCategory(org.academy.AcademyCraft.academy("darkmatter")).actionRange();
     private static final long SLOW_CLEANUP_WARNING_NANOS = 50_000_000L;
 
     public static double followSpeed(int milestone) {
@@ -267,8 +272,12 @@ public final class DarkmatterCreation extends Skill {
         public static void handle(DismantlePacket packet) {
             var player = player(packet);
             if (!isUsable(player)) return;
-            if (packet.all) discardAll(player);
-            else if (packet.uuid != null) discardOne(player, packet.uuid);
+            boolean dismissed = packet.all ? discardAll(player)
+                    : packet.uuid != null && discardOne(player, packet.uuid);
+            if (dismissed) {
+                AbilitySoundFeedback.play(player, SoundEvents.DARKMATTER_DISASSEMBLE.get(),
+                        SoundSource.PLAYERS, 0.7f, 1.1f);
+            }
             sendSnapshot(player);
         }
 
@@ -353,6 +362,9 @@ public final class DarkmatterCreation extends Skill {
             Skills.DARKMATTER_CREATION.get().reportActivity(player, true);
             creature.markVisualEstablished();
             DarkmatterGraphEffects.summon(creature);
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.DARKMATTER_MATTER_WEAVE, 10);
+            AbilitySoundFeedback.play(creature, SoundEvents.DARKMATTER_GENERATE.get(),
+                    SoundSource.PLAYERS, 1.0f, 0.9f);
             return SummonResult.SUMMONED;
         }
 
@@ -411,14 +423,19 @@ public final class DarkmatterCreation extends Skill {
         }
 
         public static @Nullable SummonResult programCreationFailure(ServerPlayer player, Vec3 position, double maximumRange) {
-            return programCreationFailure(player, position, maximumRange, true);
+            return programCreationFailure(player, position, legacyReach(player, maximumRange), true);
+        }
+
+        public static @Nullable SummonResult programCreationFailure(ServerPlayer player, Vec3 position,
+                                                                   java.util.function.Predicate<Vec3> reachable) {
+            return programCreationFailure(player, position, reachable, true);
         }
 
         private static @Nullable SummonResult programCreationFailure(
-                ServerPlayer player, Vec3 position, double maximumRange, boolean checkCasterMatter
+                ServerPlayer player, Vec3 position, java.util.function.Predicate<Vec3> reachable, boolean checkCasterMatter
         ) {
             if (!isUsable(player) || !(player.level() instanceof ServerLevel level)) return SummonResult.UNAVAILABLE;
-            if (!validProgramPosition(player, position, maximumRange)) return SummonResult.NO_SPAWN_SPACE;
+            if (!validProgramPosition(level, position, reachable)) return SummonResult.NO_SPAWN_SPACE;
             var creation = data(player).orElse(null);
             if (creation == null) return SummonResult.UNAVAILABLE;
             if (creation.getSummons().size() >= MAX_CREATURES) return SummonResult.LIMIT_REACHED;
@@ -442,23 +459,28 @@ public final class DarkmatterCreation extends Skill {
         }
 
         public static ProgramCreationResult tryProgramCreateDetailed(ServerPlayer player, Vec3 position, double maximumRange) {
+            return tryProgramCreateDetailed(player, position, legacyReach(player, maximumRange));
+        }
+
+        public static ProgramCreationResult tryProgramCreateDetailed(ServerPlayer player, Vec3 position,
+                                                                     java.util.function.Predicate<Vec3> reachable) {
             var resource = AbilitySystemServer.getSystem(player).getDarkmatterResourceManager();
             var skill = Skills.DARKMATTER_CREATION.get();
-            return createProgramCreature(player, position, maximumRange, true,
+            return createProgramCreature(player, position, reachable, true,
                     matter -> resource.consume(player, matter, skill, skill.getIterationTicks(player)));
         }
 
         public static Optional<UUID> tryProgramCreate(ServerPlayer player, Vec3 position,
                                                       double maximumRange, java.util.function.Predicate<Float> payment) {
-            return Optional.ofNullable(createProgramCreature(player, position, maximumRange, false, payment).entity());
+            return Optional.ofNullable(createProgramCreature(player, position, legacyReach(player, maximumRange), false, payment).entity());
         }
 
         public record ProgramCreationResult(SummonResult outcome, @Nullable UUID entity) {
         }
 
-        private static ProgramCreationResult createProgramCreature(ServerPlayer player, Vec3 position, double maximumRange,
+        private static ProgramCreationResult createProgramCreature(ServerPlayer player, Vec3 position, java.util.function.Predicate<Vec3> reachable,
                 boolean checkCasterMatter, java.util.function.Predicate<Float> payment) {
-            var failure = programCreationFailure(player, position, maximumRange, checkCasterMatter);
+            var failure = programCreationFailure(player, position, reachable, checkCasterMatter);
             if (failure != null) return new ProgramCreationResult(failure, null);
             if (!(player.level() instanceof ServerLevel level)) return new ProgramCreationResult(SummonResult.UNAVAILABLE, null);
             var creationData = data(player).orElseThrow();
@@ -483,6 +505,9 @@ public final class DarkmatterCreation extends Skill {
                     creature.getX(), creature.getY(), creature.getZ()));
             creature.markVisualEstablished();
             DarkmatterGraphEffects.summon(creature);
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.DARKMATTER_MATTER_WEAVE, 10);
+            AbilitySoundFeedback.play(creature, SoundEvents.DARKMATTER_GENERATE.get(),
+                    SoundSource.PLAYERS, 1.0f, 0.9f);
             return new ProgramCreationResult(SummonResult.SUMMONED, creature.getUUID());
         }
 
@@ -498,21 +523,23 @@ public final class DarkmatterCreation extends Skill {
                     player, data(player).map(value -> value.getSummons().size()).orElse(0));
         }
 
-        private static void discardOne(ServerPlayer player, UUID uuid) {
+        private static boolean discardOne(ServerPlayer player, UUID uuid) {
             var server = player.level().getServer();
             if (server != null) for (var level : server.getAllLevels()) {
                 if (level.getEntity(uuid) instanceof DarkmatterBeetle creature
                         && creature.isOwnedBy(player)) {
                     creature.discard();
-                    return;
+                    return creature.isRemoved();
                 }
             }
             // Unloaded: release the authoritative record now. The entity self-deletes when loaded.
+            var wasRecorded = isRecorded(player, uuid);
             removeOwned(player, uuid);
+            return wasRecorded && !isRecorded(player, uuid);
         }
 
-        private static void discardAll(ServerPlayer player) {
-            if (player == null) return;
+        private static boolean discardAll(ServerPlayer player) {
+            if (player == null) return false;
             var startedAt = System.nanoTime();
             var drainedCount = new int[1];
             updateData(player, mutable ->
@@ -532,6 +559,7 @@ public final class DarkmatterCreation extends Skill {
                         (finishedAt - dataClearedAt) / 1_000_000.0
                 );
             }
+            return drainedCount[0] > 0;
         }
 
         private static void migrateLegacy(ServerPlayer player) {
@@ -637,13 +665,16 @@ public final class DarkmatterCreation extends Skill {
                     reserved, player.getGameProfile().name());
         }
 
-        private static boolean validProgramPosition(ServerPlayer player, Vec3 position,
-                                                    double maximumRange) {
-            if (!(player.level() instanceof ServerLevel level) || position == null
+        private static java.util.function.Predicate<Vec3> legacyReach(ServerPlayer player, double maximumRange) {
+            return point -> Double.isFinite(maximumRange) && maximumRange > 0.0 && maximumRange <= MAX_PROGRAM_RANGE
+                    && player.position().distanceToSqr(point) <= maximumRange * maximumRange;
+        }
+
+        private static boolean validProgramPosition(ServerLevel level, Vec3 position,
+                                                    java.util.function.Predicate<Vec3> reachable) {
+            if (position == null
                     || !Double.isFinite(position.x) || !Double.isFinite(position.y)
-                    || !Double.isFinite(position.z) || !Double.isFinite(maximumRange)
-                    || maximumRange <= 0.0 || maximumRange > MAX_PROGRAM_RANGE
-                    || player.getEyePosition().distanceToSqr(position) > maximumRange * maximumRange) {
+                    || !Double.isFinite(position.z) || !reachable.test(position)) {
                 return false;
             }
             var block = BlockPos.containing(position);

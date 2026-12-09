@@ -163,9 +163,16 @@ public final class DataTerminalTheme {
             int height,
             int color
     ) {
+        if (width <= 0 || height <= 0 || (color >>> 24) == 0) return;
         graphics.fill(x, y, x + width, y + 1, color);
-        graphics.fill(x, y + height - 1, x + width, y + height, color);
-        graphics.fill(x, y, x + 1, y + height, color);
-        graphics.fill(x + width - 1, y, x + width, y + height, color);
+        if (height > 1) {
+            graphics.fill(x, y + height - 1, x + width, y + height, color);
+        }
+        if (height > 2) {
+            graphics.fill(x, y + 1, x + 1, y + height - 1, color);
+            if (width > 1) {
+                graphics.fill(x + width - 1, y + 1, x + width, y + height - 1, color);
+            }
+        }
     }
 }

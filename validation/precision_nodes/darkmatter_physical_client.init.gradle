@@ -1,0 +1,36 @@
+allprojects {
+    afterEvaluate {
+        def directory = rootProject.file(providers.gradleProperty('academyDarkmatterPhysicalDirectory').get()).canonicalFile
+        if (directory.parentFile != rootProject.file('run').canonicalFile ||
+                !directory.name.startsWith('native-darkmatter-physical-') ||
+                !new File(directory, 'saves/test/level.dat').isFile()) {
+            throw new GradleException('Select a disposable darkmatter physics directory containing a copied saves/test world')
+        }
+        def runId = UUID.randomUUID().toString()
+        neoForge.runs.named('clientDev') {
+            gameDirectory.set(directory)
+            systemProperty 'academy.darkmatterPhysicalProbe', runId
+            systemProperty 'academy.darkmatterPhysicalSmoke', 'true'
+            systemProperty 'academy.realShapingSmoke', providers.gradleProperty('academyRealShaping').getOrElse('false')
+            systemProperty 'academy.darkmatterShapingFormOnly', providers.gradleProperty('academyDarkmatterShapingFormOnly').getOrElse('false')
+            programArguments.addAll('--width', '960', '--height', '540', '--quickPlaySingleplayer', 'test')
+        }
+        tasks.named('runClientDev') {
+            if (providers.gradleProperty('academyRealShaping').getOrElse('false') == 'true') {
+                doFirst {
+                    def file = new File(directory, 'config/academy-server.json')
+                    def config = file.isFile() ? new groovy.json.JsonSlurper().parse(file) : [ability: [:]]
+                    config.ability.darkmatter = [realShaping: [allowVanillaSurvivalBlocks: true, modBlockAllowlist: ['academy:omni_crafting_table']]]
+                    file.parentFile.mkdirs()
+                    file.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(config))
+                }
+            }
+            doLast {
+                def report = new File(directory, 'darkmatter-physical.json')
+                if (!report.isFile()) throw new GradleException("Missing physics report in ${directory}")
+                def result = new groovy.json.JsonSlurper().parse(report)
+                if (result.run_id != runId || !result.passed) throw new GradleException("Darkmatter physics failed. See ${report}")
+            }
+        }
+    }
+}

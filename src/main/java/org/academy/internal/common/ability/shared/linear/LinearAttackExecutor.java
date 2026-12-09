@@ -121,7 +121,7 @@ public final class LinearAttackExecutor {
             if (!(damage > 0.0f)) continue;
             var hurt = DamageComposition.hurt(
                     target, level, source, damage, payload.maximumHealthDamage(target));
-            payload.afterHit(target, reflected, hurt);
+            payload.afterHit(target, reflected, hurt, segment);
             hits.add(target);
         }
         return List.copyOf(hits);

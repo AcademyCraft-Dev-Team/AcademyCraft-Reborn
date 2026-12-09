@@ -3,6 +3,8 @@ package org.academy.validation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
@@ -14,6 +16,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.attribute.PlayerAttributes;
@@ -26,9 +29,12 @@ import java.util.concurrent.CompletableFuture;
 
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
 public final class AcceleratorClientSmoke {
+    private static final String MODEL_TEST_NAME = "Accelerator CP Test";
     private static int ticks, phase;
     private static volatile int actorId;
     private static volatile boolean screenshot;
+    private static volatile int expectedCp;
+    private static int displayedCp = -1;
     private static CompletableFuture<?> pending;
     private static AcceleratorBoss actor;
     private static Mob target;
@@ -47,6 +53,8 @@ public final class AcceleratorClientSmoke {
     private static int zeroTicks;
     private static volatile boolean executionObserved;
     private static CompatibilityDuels duels;
+    private static GetterDuels getterDuels;
+    private static PlayerRetaliation retaliation;
     private static volatile ChatSummon chatSummon;
     private static volatile boolean duelsFinished;
     private static volatile Throwable duelFailure;
@@ -57,13 +65,36 @@ public final class AcceleratorClientSmoke {
     private static int infinityHits;
     private static boolean sawUnboundedAfterAbyss;
     private static final java.util.Set<String> wingHits = new java.util.HashSet<>();
+    private static final float[] shockwaveDamage = new float[4];
+    private static final float[] bloodflowDamage = new float[4];
+
+    @SubscribeEvent(receiveCanceled = true)
+    public static void readBossBar(CustomizeGuiOverlayEvent.BossEventProgress event) {
+        if (phase < 20 || phase > 22) return;
+        if (event.getBossEvent().getName().getContents() instanceof TranslatableContents name
+                && AcceleratorBoss.BAR_NAME.equals(name.getKey()) && name.getArgs().length > 1
+                && name.getArgs()[0] instanceof Component title && MODEL_TEST_NAME.equals(title.getString())
+                && name.getArgs()[1] instanceof String cp) {
+            displayedCp = Integer.parseInt(cp);
+        }
+    }
+
     @SubscribeEvent public static void recordHit(org.academy.api.server.damage.LivingDamageIntentEvent event) {
         if (duels != null) duels.onHit(event);
+        if (getterDuels != null) getterDuels.onHit(event);
+        if (retaliation != null) retaliation.onHit(event);
         if (chatSummon != null) chatSummon.onHit(event);
         if (infinity && event.getEntity() == locked && event.source().getEntity() == actor) infinityHits++;
         if (sustain && event.getEntity() == target && event.source().getEntity() == actor
                 && event.source() instanceof org.academy.api.common.damage.SkillDamageSource source) {
-            wingHits.add(actor.wing() + "/" + source.getSkill().getKey().getPath());
+            var name = source.getSkill().getKey().getPath();
+            int wing = actor.wing();
+            wingHits.add(wing + "/" + name);
+            if (name.equals("kinetic_energy_applied")) {
+                shockwaveDamage[wing] = Math.max(shockwaveDamage[wing], event.damage());
+            } else if (name.equals("bloodflow_reverse")) {
+                bloodflowDamage[wing] = Math.max(bloodflowDamage[wing], event.damage());
+            }
         }
     }
     @SubscribeEvent
@@ -77,8 +108,12 @@ public final class AcceleratorClientSmoke {
         if (summon != null) summon.onChat(event);
     }
     @SubscribeEvent public static void sustain(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
-        if ((duels != null || chatSummon != null) && !duelsFinished && duelFailure == null) {
-            try { duelsFinished = chatSummon != null ? chatSummon.tick() : duels.tick(); }
+        if ((duels != null || getterDuels != null || retaliation != null || chatSummon != null)
+                && !duelsFinished && duelFailure == null) {
+            try {
+                duelsFinished = chatSummon != null ? chatSummon.tick() : retaliation != null ? retaliation.tick()
+                        : getterDuels != null ? getterDuels.tick() : duels.tick();
+            }
             catch (Throwable failure) { duelFailure = failure; }
         }
         if (stalled != null && (zeroTicks > 0 || actor.getTarget() == stalled)) {
@@ -153,6 +188,22 @@ public final class AcceleratorClientSmoke {
                 case 1 -> {
                     String only = System.getProperty("academy.bossCheck", "");
                     if (!only.isEmpty() && ticks >= 24) {
+                        if ("model".equals(only)) {
+                            pending = server.submit(() -> {
+                                target.discard();
+                                actor.setCustomName(Component.literal(MODEL_TEST_NAME));
+                                actor.setYRot(180);
+                                actor.setYBodyRot(180);
+                                actor.setYHeadRot(180);
+                                var level = (ServerLevel) actor.level();
+                                level.setBlockAndUpdate(actor.blockPosition().offset(-1, 2, -1), Blocks.LIGHT.defaultBlockState());
+                                level.setBlockAndUpdate(actor.blockPosition().offset(1, 1, -2), Blocks.LIGHT.defaultBlockState());
+                                expectedCp = (int) EntityAbilityService.snapshot(actor).availableCp();
+                            });
+                            phase = 20;
+                            ticks = 0;
+                            return;
+                        }
                         pending = server.submit(() -> {
                             var p = server.getPlayerList().getPlayer(id);
                             target.discard();
@@ -162,7 +213,9 @@ public final class AcceleratorClientSmoke {
                             } else {
                                 EntityAbilityService.stopAll(actor);
                                 actor.discard();
-                                if (only.equals("summon")) chatSummon = new ChatSummon(p);
+                                if (only.equals("retaliation")) retaliation = new PlayerRetaliation(p);
+                                else if (only.equals("getters")) getterDuels = new GetterDuels(p.level(), p.position().add(0, 0, 5));
+                                else if (only.equals("summon")) chatSummon = new ChatSummon(p);
                                 else duels = new CompatibilityDuels(p.level(), p.position().add(0, 0, 5));
                             }
                         });
@@ -174,6 +227,29 @@ public final class AcceleratorClientSmoke {
                     require(boss.wing() == 0, "Unprovoked boss entered combat");
                     capture(mc, "accelerator-full.png");
                     phase++;
+                }
+                case 20 -> {
+                    if (ticks < 40 || displayedCp != expectedCp) return;
+                    capture(mc, "accelerator-model.png");
+                    phase = 21;
+                }
+                case 21 -> {
+                    if (!screenshot) return;
+                    pending = server.submit(() -> {
+                        var cp = EntityAbilityService.inspect(actor).orElseThrow().cp();
+                        var before = (int) cp.current();
+                        require(cp.tryConsume(123), "Model fixture could not spend CP");
+                        expectedCp = (int) cp.current();
+                        require(before - expectedCp == 123, "Unexpected server CP debit");
+                    });
+                    phase = 22;
+                }
+                case 22 -> {
+                    if (displayedCp != expectedCp) return;
+                    AcademyCraft.LOGGER.info("ACCELERATOR_MODEL_CP_SYNC paid=123 cp={}", displayedCp);
+                    AcademyCraft.LOGGER.info("ACCELERATOR_SMOKE_PASS");
+                    phase = 99;
+                    mc.stop();
                 }
                 case 2 -> {
                     if (!screenshot) return;
@@ -230,6 +306,21 @@ public final class AcceleratorClientSmoke {
                         AcademyCraft.LOGGER.info("ACCELERATOR_WING_HITS {} charges={}", wingHits, plasmaShots);
                         require(wingHits.containsAll(java.util.Set.of("2/black_wing", "2/white_wing", "3/black_wing", "3/white_wing",
                                 "1/bloodflow_reverse", "2/bloodflow_reverse", "3/bloodflow_reverse", "3/vector_blast")), "Expected wing/skill hits: " + wingHits);
+                        AcademyCraft.LOGGER.info("ACCELERATOR_SHOCKWAVE_DAMAGE storm={} black={} white={}",
+                                shockwaveDamage[1], shockwaveDamage[2], shockwaveDamage[3]);
+                        require(Math.abs(shockwaveDamage[1] - 29) < 0.01f
+                                && Math.abs(shockwaveDamage[2] - 1479) < 0.01f
+                                && Math.abs(shockwaveDamage[3] - 1479) < 0.01f,
+                                "Expected 29 -> 1479 -> 1479 shockwave damage");
+                        AcademyCraft.LOGGER.info("ACCELERATOR_BLOODFLOW_DAMAGE storm={} black={} white={}",
+                                bloodflowDamage[1], bloodflowDamage[2], bloodflowDamage[3]);
+                        var base = org.academy.internal.common.ability.accelerator.skills.lv5.BloodflowReverse.Server.calculateDamage(0);
+                        var percentage = org.academy.internal.common.ability.accelerator.skills.lv5.BloodflowReverse.Server
+                                .calculateDamage(target.getMaxHealth()) - base;
+                        require(Math.abs(bloodflowDamage[1] - 2 * (base + percentage)) < 0.01f
+                                && Math.abs(bloodflowDamage[2] - 2 * (51 * base + percentage)) < 0.01f
+                                && Math.abs(bloodflowDamage[3] - bloodflowDamage[2]) < 0.01f,
+                                "Bloodflow must include active kinetic doubling and wing power");
                         sustain = false;
                         target.discard();
                         startAbyss(server.getPlayerList().getPlayer(id));

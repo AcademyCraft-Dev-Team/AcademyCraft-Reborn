@@ -29,9 +29,12 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.network.chat.Component;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.ServerContext;
+import org.academy.api.server.ability.aeromanip.CompressedAirPlatforms;
 import org.academy.api.server.team.TeamRelations;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -249,11 +252,7 @@ public final class LaminarBuffer extends Skill {
                             player.sendSystemMessage(Component.translatable("message.academy.aeromanip.platform_blocked"));
                             return;
                         }
-                        skill.executeActiveWithResource(
-                                player,
-                                _ -> cpCost(player, PLATFORM_CP_COST),
-                                _ -> PLATFORM_AIR_COST,
-                                (_, _) -> placePlatform(player, skill, platformPos));
+                        tryPlacePlatform(player, platformPos);
                     }
                 }
             }
@@ -288,6 +287,7 @@ public final class LaminarBuffer extends Skill {
             if (system.ensurePermanentOccupation(
                     player.getUUID(), cpCost(player, TOGGLE_CP_OCCUPATION), skill)) {
                 skill.reportTrigger(player);
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_DOME_HOLD, 10);
                 AeromanipVfx.burst(player.level(),
                         player.position().add(0.0, player.getBbHeight() * 0.45, 0.0), 0.75);
             }
@@ -302,6 +302,7 @@ public final class LaminarBuffer extends Skill {
             var hover = new HoverContext(player, skill, duration);
             HOVERS.put(player, hover);
             AbilitySystemServer.registerContext(hover);
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_DOME_HOLD, 10);
         }
 
         private static BlockPos platformPosition(ServerPlayer player) {
@@ -315,10 +316,25 @@ public final class LaminarBuffer extends Skill {
             return level.getBlockState(pos).isAir() && level.getFluidState(pos).isEmpty();
         }
 
+        public static boolean tryPlacePlatform(ServerPlayer player, BlockPos pos) {
+            var level = player.level();
+            var range = CompressedAirPlatforms.PLACE_RANGE;
+            if (!level.getServer().isSameThread() || player.distanceToSqr(Vec3.atCenterOf(pos)) > range * range
+                    || !level.hasChunkAt(pos) || !level.isInWorldBounds(pos) || !level.getWorldBorder().isWithinBounds(pos)
+                    || !player.mayBuild() || !level.mayInteract(player, pos)
+                    || player.blockActionRestricted(level, pos, player.gameMode.getGameModeForPlayer())
+                    || !canPlacePlatform(level, pos)) return false;
+            var skill = Skills.LAMINAR_BUFFER.get();
+            return skill.executeActiveWithResource(
+                    player, _ -> cpCost(player, PLATFORM_CP_COST), _ -> PLATFORM_AIR_COST,
+                    (_, _) -> placePlatform(player, skill, pos));
+        }
+
         private static void placePlatform(ServerPlayer player, LaminarBuffer skill, BlockPos pos) {
             var level = player.level();
             if (!canPlacePlatform(level, pos)) return;
             level.setBlockAndUpdate(pos, Blocks.COMPRESSED_AIR_PLATFORM.get().defaultBlockState());
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_DOME_HOLD, 10);
             var baseDuration = platformDuration(skill.hasProficiencyMilestone(player, 3));
             var duration = Math.max(1, Math.round(baseDuration
                     * AeromanipConfig.durationMultiplier(player, SkillNames.LAMINAR_BUFFER)));

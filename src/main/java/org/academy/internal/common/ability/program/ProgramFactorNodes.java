@@ -6,6 +6,7 @@ import com.mojang.serialization.MapCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.Entity;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
@@ -308,7 +309,7 @@ public final class ProgramFactorNodes {
     }
 
     private static ProgramNodeStep nearest(ProgramVmContext context, String kind, ProgramInputView inputs, boolean ray) {
-        var candidates = measured(context, kind, inputs, ray);
+        var candidates = measured(context, kind, inputs, ray, true);
         return data(candidates.stream().min(java.util.Comparator.comparingDouble(Measured::distance))
                 .map(Measured::factor).orElse(ProgramFactor.Empty.INSTANCE));
     }
@@ -322,12 +323,13 @@ public final class ProgramFactorNodes {
         }, ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY, (context, kind, inputs) -> {
             var order = java.util.Comparator.comparingDouble(Measured::distance);
             if (inputs.first("descending").map(value -> (boolean) value.value()).orElse(false)) order = order.reversed();
-            return result(new ProgramFactor.Collection(measured(context, kind, inputs, ray).stream().sorted(order)
+            return result(new ProgramFactor.Collection(measured(context, kind, inputs, ray, false).stream().sorted(order)
                     .map(Measured::factor).toList()));
         });
     }
 
-    private static List<Measured> measured(ProgramVmContext context, String kind, ProgramInputView inputs, boolean ray) {
+    private static List<Measured> measured(
+            ProgramVmContext context, String kind, ProgramInputView inputs, boolean ray, boolean selecting) {
         var origin = (ProgramVector) inputs.require("position", VECTOR).value();
         ProgramVector direction = null;
         if (ray) {
@@ -340,6 +342,13 @@ public final class ProgramFactorNodes {
         }
         var resolver = context.targetResolver().orElseThrow();
         var level = BridgeKind.level(context);
+        var caster = selecting ? player(context) : null;
+        double limit = caster == null ? Double.POSITIVE_INFINITY : ProgramFactorSpatialNodes.queryLimit(caster);
+        var casterPosition = caster == null ? null : new Vec3(caster.getX(), caster.getY(), caster.getZ());
+        if (casterPosition != null && !ServerProgramTargetResolver.isWithinRadius(
+                casterPosition, new Vec3(origin.x(), origin.y(), origin.z()), limit)) {
+            throw new ProgramActionFailure(ProgramVmDiagnostic.QUERY_OUT_OF_RANGE, "position", null);
+        }
         var measured = new ArrayList<Measured>();
         for (var value : targets(inputs, kind)) {
             var position = switch (value) {
@@ -355,7 +364,10 @@ public final class ProgramFactorNodes {
                 default -> null;
             };
             if (position == null) continue;
+            if (casterPosition != null && !ServerProgramTargetResolver.isWithinRadius(
+                    casterPosition, new Vec3(position.x(), position.y(), position.z()), limit)) continue;
             var offset = position.subtract(origin);
+            if (selecting && offset.lengthSquared() > limit * limit) continue;
             var distance = direction == null ? offset.lengthSquared()
                     : offset.subtract(direction.scale(Math.max(0, offset.dot(direction)))).lengthSquared();
             if (Double.isFinite(distance)) measured.add(new Measured(value, distance));

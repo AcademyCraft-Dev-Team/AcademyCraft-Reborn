@@ -674,11 +674,12 @@ public final class ProgramAdvancedTaskGameTests {
                 var invocation = invocation(program);
                 boolean successful = execute(program, invocation);
                 check(successful, kind + " negative path must complete normally");
+                assertBranch(invocation, "false");
                 if (kind == ProgramTaskTemplates.Kind.DARKMATTER_FILTERED_BLOCK) {
                     check(level.getBlockState(target).is(Blocks.DIRT), "filtered target was destroyed");
-                    assertDisassemblyVisited(program, invocation);
-                } else {
-                    assertBranch(invocation, "false");
+                    int action = disassemblyNode(program);
+                    check(invocation.runTrace().steps().stream().noneMatch(step -> step.nodeId() == action),
+                            "nonmatching material must bypass disassembly");
                 }
                 check(player.position().distanceToSqr(before) < 1E-10, "negative path moved the player: " + kind);
                 check(cp() == cp, "negative path charged CP: " + kind);
@@ -1247,6 +1248,77 @@ public final class ProgramAdvancedTaskGameTests {
                 MentaloutControlContext.releaseController(player.getUUID());
             }
             closePeer();
+            mentaloutSightFeedback();
+        }
+
+        void mentaloutSightFeedback() {
+            if (mentalSubject != null) {
+                mentalSubject.discard();
+                mentalSubject = null;
+            }
+            var kind = ProgramTaskTemplates.Kind.MENTALOUT_ROSTER_GUARD;
+            open(kind, "mentalout-sight-feedback");
+            var player = peer.player();
+            var category = kind.category();
+            var definition = AbilityProgramDefinitions.require(category);
+            var entry = definition.editorCatalog().entries().stream()
+                    .filter(node -> node.id().getPath().endsWith("entry/on_cast")).findFirst().orElseThrow();
+            var caster = AcademyCraft.academy("program/factor/core/query/caster");
+            var roster = AcademyCraft.academy("program/factor/mentalout/roster");
+            var sight = AcademyCraft.academy("program/factor/target/sight_position");
+            var guard = AcademyCraft.academy("program/mentalout/action/guard_mode");
+            var config = new JsonObject();
+            config.addProperty("parameter", 10);
+            var graph = new ProgramGraph(List.of(
+                    new ProgramGraph.Node(0, entry.id(), 1, entry.defaultConfiguration()),
+                    new ProgramGraph.Node(1, caster, 1, definition.editorCatalog().entry(caster).defaultConfiguration()),
+                    new ProgramGraph.Node(2, roster, 1, definition.editorCatalog().entry(roster).defaultConfiguration()),
+                    new ProgramGraph.Node(3, sight, 1, definition.editorCatalog().entry(sight).defaultConfiguration()),
+                    new ProgramGraph.Node(4, guard, 1, config)),
+                    List.of(waitArithmeticEdge(0, "flow", 4, "flow"),
+                            waitArithmeticEdge(1, "entity", 3, "observer"),
+                            waitArithmeticEdge(2, "entities", 4, "subjects"),
+                            waitArithmeticEdge(3, "destination", 4, "destination")));
+            var program = new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION, UUID.randomUUID(),
+                    "Observer sight", category, graph, ProgramEditorLayout.EMPTY);
+            var compiled = definition.compile(program, ProgramTaskTemplates.requiredCapabilities(definition, kind));
+            check(compiled.valid(), "sight fixture did not compile: " + compiled.diagnostics());
+            var book = ProgramBook.empty(10).replaceSlot(0, program);
+            var system = AbilitySystemServer.getSystem(player);
+            system.getPlayerData(player.getUUID())
+                    .setAbilityProgramBook(category.toString(), AbilityProgramManager.encodeStoredBook(book));
+            mentalSubject = Objects.requireNonNull(EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND));
+            mentalSubject.snapTo(center.add(3, 0, 1));
+            mentalSubject.setNoGravity(true);
+            mentalSubject.setPersistenceRequired();
+            check(level.addFreshEntity(mentalSubject) && MentaloutControlContext.addTarget(player, mentalSubject)
+                    == MentaloutControlContext.ToggleResult.ADDED, "sight fixture could not admit guard subject");
+            try {
+                float before = cp();
+                player.setXRot(-90);
+                var failed = castForResult(player, category, 0, 1, book.revision());
+                checkMentaloutFailure(failed, AbilityProgramManager.FeedbackType.ERROR, 3,
+                        ProgramVmDiagnostic.MENTAL_SIGHT_NO_HIT, "observer");
+                check(cp() == before && MentalControlRuntime.inspect(mentalSubject, ControlCapability.GUARD_CONTROL).isEmpty(),
+                        "skyward sight failure spent CP or activated Guard");
+                player.setXRot(0);
+                var wall = BlockPos.containing(player.getEyePosition().add(0, 0, 4));
+                set(wall, Blocks.STONE.defaultBlockState());
+                var accepted = castForResult(player, category, 0, 2, book.revision());
+                var lease = MentalControlRuntime.inspect(mentalSubject, ControlCapability.GUARD_CONTROL).orElseThrow(
+                        () -> new AssertionError("solid wall did not give a usable sight position: "
+                                + describeMovementFeedback(List.of(accepted))));
+                var expected = Vec3.atBottomCenterOf(wall.north());
+                check(accepted.code() == AbilityProgramManager.ResultCode.OK
+                                && lease.directive() instanceof org.academy.api.common.entitycontrol.ControlDirective.Guard directive
+                                && directive.destination() instanceof org.academy.api.common.entitycontrol.ControlDestination.Position position
+                                && position.value().distanceToSqr(expected) < 1.0e-8 && cp() < before,
+                        "wall hit did not send Guard to the exact near-face block: " + lease);
+                checks.add("Mental Out Sight Position: open sky reported once at #3/observer without CP or lease; the same graph used the solid wall near-face position as the actual Guard directive");
+            } finally {
+                MentaloutControlContext.releaseController(player.getUUID());
+            }
+            closePeer();
             laminarPlaneFeedback();
         }
 
@@ -1316,6 +1388,84 @@ public final class ProgramAdvancedTaskGameTests {
                 }
             }
             checks.add("Laminar Cut: +X and -X planes rejected against +X attack once at #3/plane_direction; no CP or air cost; +Y plane cast and used air");
+            closePeer();
+            airflowImpulseRangeFeedback();
+        }
+
+        void airflowImpulseRangeFeedback() {
+            var kind = ProgramTaskTemplates.Kind.AEROMANIP_LAMINAR_CUT;
+            open(kind, "airflow-impulse-range");
+            var player = peer.player();
+            var category = kind.category();
+            var definition = AbilityProgramDefinitions.require(category);
+            var system = AbilitySystemServer.getSystem(player);
+            var skill = org.academy.internal.common.ability.Skills.PNEUMATIC_GRASP.get();
+            system.addPlayerSkill(player, skill.getKeyString());
+            if (!skill.isEnabled(player)) system.toggleSkill(player.getUUID(), skill.getKeyString());
+            check(skill.isEnabled(player), "airflow test skill is not active");
+            var entry = definition.editorCatalog().entries().stream()
+                    .filter(node -> node.id().getPath().endsWith("entry/on_cast")).findFirst().orElseThrow();
+            var impulse = AcademyCraft.academy("program/core/action/factor_airflow_push");
+            var sourceConfig = new JsonObject(); sourceConfig.addProperty("name", "impulse_range_target");
+            var velocityConfig = new JsonObject(); velocityConfig.addProperty("value", 6.0);
+            var powerConfig = new JsonObject(); powerConfig.addProperty("value", 2.0);
+            mentalSubject = Objects.requireNonNull(EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND));
+            mentalSubject.setNoAi(true);
+            mentalSubject.setNoGravity(true);
+            mentalSubject.snapTo(player.position().add(0, 0, 32));
+            check(level.addFreshEntity(mentalSubject), "could not spawn airflow target");
+            var resolver = new ServerProgramTargetResolver(player, 32, 32);
+            var eye = player.getEyePosition().add(0, -.25, 4);
+            var query = new org.academy.api.common.ability.program.ProgramWorldPosition(
+                    level.dimension().identifier(), eye.x, eye.y, eye.z);
+            var forwards = new org.academy.api.common.ability.program.ProgramDirection(0, 0, 1);
+            check(resolver.entitiesAround(query, 32).contains(mentalSubject)
+                            && resolver.raycastEntity(query, forwards, 32).orElse(null) == mentalSubject,
+                    "a point 28 blocks from its target must support both general query modes");
+            ProgramSharedVariables.write(player, category, "impulse_range_target",
+                    new ProgramValue<>(ProgramValueTypes.FACTOR, new ProgramFactor.Entity(mentalSubject.getUUID())));
+            var book = ProgramBook.empty(10);
+            for (int slot = 0; slot < 2; slot++) {
+                var nodes = new ArrayList<>(List.of(
+                        new ProgramGraph.Node(0, entry.id(), 1, entry.defaultConfiguration()),
+                        new ProgramGraph.Node(1, AcademyCraft.academy("program/core/query/factor_shared_variable"), 1, sourceConfig),
+                        vectorNode(2, 1, 0, 0),
+                        new ProgramGraph.Node(3, impulse, 1, definition.editorCatalog().entry(impulse).defaultConfiguration()),
+                        new ProgramGraph.Node(4, AcademyCraft.academy("program/core/value/float"), 1, velocityConfig)));
+                var edges = new ArrayList<>(List.of(waitArithmeticEdge(0, "flow", 3, "flow"),
+                        waitArithmeticEdge(1, "value", 3, "entity"), waitArithmeticEdge(2, "vector", 3, "direction"),
+                        waitArithmeticEdge(4, "value", 3, "velocity")));
+                if (slot == 1) {
+                    nodes.add(new ProgramGraph.Node(5, AcademyCraft.academy("program/core/value/float"), 1, powerConfig));
+                    edges.add(waitArithmeticEdge(5, "value", 3, "power"));
+                }
+                var graph = new ProgramGraph(nodes, edges);
+                var program = new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION, UUID.randomUUID(),
+                        "Airflow range", category, graph, ProgramEditorLayout.EMPTY);
+                var compiled = definition.compile(program, definition.nodeLookup().find(impulse).scope().requiredCapabilities());
+                check(compiled.valid(), "airflow range graph did not compile: " + compiled.diagnostics());
+                book = book.replaceSlot(slot, program);
+            }
+            system.getPlayerData(player.getUUID())
+                    .setAbilityProgramBook(category.toString(), AbilityProgramManager.encodeStoredBook(book));
+            float before = cp();
+            var defaultResult = castForResult(player, category, 0, 1, book.revision());
+            check(defaultResult.code() == AbilityProgramManager.ResultCode.OK && cp() < before
+                            && mentalSubject.getDeltaMovement().x > 0,
+                    "default impulse should reach the 32-block category boundary: " + describeMovementFeedback(List.of(defaultResult)));
+            var powered = castForResult(player, category, 1, 2, book.revision());
+            check(powered.code() == AbilityProgramManager.ResultCode.OK,
+                    "power two should share the same 32-block boundary: " + describeMovementFeedback(List.of(powered)));
+            mentalSubject.snapTo(player.position().add(0, 0, 33));
+            check(!resolver.entitiesAround(query, 32).contains(mentalSubject)
+                            && resolver.raycastEntity(query, forwards, 32).isEmpty(),
+                    "offset point queries must not select the 33-block target outside the caster sphere");
+            before = cp();
+            var tooFar = castForResult(player, category, 1, 3, book.revision());
+            check(tooFar.vmDiagnostic() == ProgramVmDiagnostic.TARGET_OUT_OF_RANGE && cp() == before,
+                    "power two should reject targets beyond 32 blocks: " + describeMovementFeedback(List.of(tooFar)));
+            ProgramSharedVariables.remove(player, category, "impulse_range_target");
+            checks.add("Airflow Impulse: default and power 2 reach the 32-block boundary; at 33 blocks the cast rejects before payment");
             closePeer();
             rechargeEntityFeedback();
         }
@@ -1501,7 +1651,8 @@ public final class ProgramAdvancedTaskGameTests {
                 var config = definition.editorCatalog().entry(action).defaultConfiguration().getAsJsonObject().deepCopy();
                 config.addProperty("aim_mode", legacy ? "direction" : "target");
                 if (action.equals(electron)) config.addProperty("destroy_blocks", false);
-                var ends = slot < 3 ? blockCenter : blockCenter.add(2, 0, 0);
+                if (slot == 4) config.addProperty("power", 2.0);
+                var ends = slot < 3 ? blockCenter : blockCenter.add(36, 0, 0);
                 var nodes = new ArrayList<>(List.of(
                         new ProgramGraph.Node(0, entry.id(), 1, entry.defaultConfiguration()),
                         vectorNode(1, blockCenter.x, blockCenter.y, blockCenter.z),
@@ -1551,7 +1702,7 @@ public final class ProgramAdvancedTaskGameTests {
                 }
                 check(cp() < before, "positive beams did not reserve CP");
                 level.getEntitiesOfClass(type, bounds).forEach(net.minecraft.world.entity.Entity::discard);
-                checks.add("Meltdowner coincident points: electron #3/target_position and legacy mining #3/block rejected immediately; target-position mining reported once after Wait, no beam or CP; distinct pair spawned both beam types");
+                checks.add("Meltdowner coincident points: electron #3/target_position and legacy mining #3/block rejected immediately; target-position mining reported once after Wait, no beam or CP; target positions beyond 32 blocks spawned both beam types");
                 closePeer();
                 blockDisplacementFeedback();
             }));
@@ -1669,8 +1820,69 @@ public final class ProgramAdvancedTaskGameTests {
                             "late obstruction was overwritten, did not release to gravity or reported twice");
                     inFlight.discard();
                     checks.add("Accelerator late obstruction: after a successful launch, the new block was not overwritten; the falling block was released to gravity without a second program result");
-                    finish();
+                    closePeer();
+                    shockwaveRangeFeedback();
                 }));
+            }));
+        }
+
+        void shockwaveRangeFeedback() {
+            var kind = ProgramTaskTemplates.Kind.ACCELERATOR_GUIDE_OWNED_NEARBY;
+            open(kind, "shockwave-range-feedback");
+            var player = peer.player();
+            var category = kind.category();
+            var definition = AbilityProgramDefinitions.require(category);
+            var system = AbilitySystemServer.getSystem(player);
+            var skill = org.academy.internal.common.ability.Skills.KINETIC_ENERGY_APPLIED.get();
+            system.addPlayerSkill(player, skill.getKeyString());
+            if (!skill.isEnabled(player)) system.toggleSkill(player.getUUID(), skill.getKeyString());
+            var entry = definition.editorCatalog().entries().stream()
+                    .filter(node -> node.id().getPath().endsWith("entry/on_cast")).findFirst().orElseThrow();
+            var action = AcademyCraft.academy("program/accelerator/action/kinetic_shockwave");
+            var config = definition.editorCatalog().entry(action).defaultConfiguration().getAsJsonObject().deepCopy();
+            config.addProperty("destroy_blocks", true);
+            config.addProperty("radius", 6);
+            var book = ProgramBook.empty(10);
+            for (int slot = 0; slot < 2; slot++) {
+                var point = player.position().add(0, 0, slot == 0 ? 24 : 25);
+                var graph = new ProgramGraph(List.of(
+                        new ProgramGraph.Node(0, entry.id(), 1, entry.defaultConfiguration()),
+                        vectorNode(1, point.x, point.y, point.z),
+                        vectorNode(2, 0, 0, 1), new ProgramGraph.Node(3, action, 1, config)),
+                        List.of(waitArithmeticEdge(0, "flow", 3, "flow"),
+                                waitArithmeticEdge(1, "vector", 3, "position"),
+                                waitArithmeticEdge(2, "vector", 3, "direction")));
+                var program = new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION, UUID.randomUUID(),
+                        "Shockwave caster boundary", category, graph, ProgramEditorLayout.EMPTY);
+                var valid = definition.compile(program, definition.nodeLookup().find(action).scope().requiredCapabilities());
+                check(valid.valid(), "shockwave range fixture did not compile: " + valid.diagnostics());
+                book = book.replaceSlot(slot, program);
+            }
+            var outside = BlockPos.containing(player.position().add(0, 0, 27));
+            set(outside, Blocks.STONE.defaultBlockState());
+            mentalSubject = Objects.requireNonNull(EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND));
+            mentalSubject.setNoAi(true);
+            mentalSubject.setNoGravity(true);
+            mentalSubject.snapTo(player.position().add(0, 0, 26));
+            check(level.addFreshEntity(mentalSubject), "could not spawn shockwave witness");
+            system.getPlayerData(player.getUUID())
+                    .setAbilityProgramBook(category.toString(), AbilityProgramManager.encodeStoredBook(book));
+            float before = cp();
+            float health = mentalSubject.getHealth();
+            var rejected = castForResult(player, category, 1, 1, book.revision());
+            check(rejected.type() == AbilityProgramManager.FeedbackType.ERROR
+                            && rejected.vmDiagnostic() == ProgramVmDiagnostic.TARGET_OUT_OF_RANGE
+                            && "position".equals(rejected.port())
+                            && cp() == before && mentalSubject.getHealth() == health && level.getBlockState(outside).is(Blocks.STONE),
+                    "a 25-block center must reject without damage, breaking, or CP");
+            var accepted = castForResult(player, category, 0, 2, book.revision());
+            check(accepted.code() == AbilityProgramManager.ResultCode.OK && cp() < before
+                            && mentalSubject.getHealth() < health,
+                    "a legal center at 24 blocks must damage outside the caster radius: " + describeMovementFeedback(List.of(accepted)));
+            helper.runAfterDelay(12, () -> guarded(() -> {
+                check(level.getBlockState(outside).isAir(), "shockwave did not break the 27-block witness");
+                checks.add("Shockwave: center 25 rejected without payment; center 24 damaged a mob at 26 and broke a block at 27");
+                finish();
             }));
         }
 
@@ -1994,27 +2206,18 @@ public final class ProgramAdvancedTaskGameTests {
         return new ProgramInvocationContext(program.id(), 0, null, null, 0, null, null, null);
     }
     private static AbilityProgram addWaitAfterSample(AbilityProgram program) {
-        int action = Scenario.disassemblyNode(program);
-        var lookType = AcademyCraft.academy("program/core/query/factor_look_target");
-        int target = program.graph().nodes().stream().filter(node -> node.type().equals(lookType))
+        var sampleType = AcademyCraft.academy("program/core/state/factor_sample");
+        int sample = program.graph().nodes().stream().filter(node -> node.type().equals(sampleType))
                 .findFirst().orElseThrow().id();
-        var flow = program.graph().edges().stream().filter(edge -> edge.to().equals(new ProgramGraph.Endpoint(action, "flow")))
+        var flow = program.graph().edges().stream().filter(edge -> edge.from().equals(new ProgramGraph.Endpoint(sample, "flow")))
                 .findFirst().orElseThrow();
-        var lookedUp = program.graph().edges().stream().filter(edge -> edge.from().equals(new ProgramGraph.Endpoint(target, "value")))
-                .findFirst().orElseThrow();
-        int sample = program.graph().nodes().stream().mapToInt(ProgramGraph.Node::id).max().orElseThrow() + 1;
-        int wait = sample + 1;
+        int wait = program.graph().nodes().stream().mapToInt(ProgramGraph.Node::id).max().orElseThrow() + 1;
         var nodes = new ArrayList<>(program.graph().nodes());
         var edges = new ArrayList<>(program.graph().edges());
         var config = new JsonObject(); config.addProperty("type", "integer"); config.addProperty("value", "2");
-        nodes.add(new ProgramGraph.Node(sample, AcademyCraft.academy("program/core/state/factor_sample"), 1, new JsonObject()));
         nodes.add(new ProgramGraph.Node(wait, CommonProgramNodeIds.WAIT, 1, new JsonObject()));
         nodes.add(new ProgramGraph.Node(wait + 1, CommonProgramNodeIds.SCALAR_CONSTANT, 1, config));
         edges.remove(flow);
-        edges.remove(lookedUp);
-        edges.add(new ProgramGraph.Edge(flow.from(), new ProgramGraph.Endpoint(sample, "flow")));
-        edges.add(new ProgramGraph.Edge(lookedUp.from(), new ProgramGraph.Endpoint(sample, "value")));
-        edges.add(new ProgramGraph.Edge(new ProgramGraph.Endpoint(sample, "value"), lookedUp.to()));
         edges.add(new ProgramGraph.Edge(new ProgramGraph.Endpoint(sample, "flow"), new ProgramGraph.Endpoint(wait, "flow")));
         edges.add(new ProgramGraph.Edge(new ProgramGraph.Endpoint(wait, "flow"), flow.to()));
         edges.add(new ProgramGraph.Edge(new ProgramGraph.Endpoint(wait + 1, "value"), new ProgramGraph.Endpoint(wait, "ticks")));

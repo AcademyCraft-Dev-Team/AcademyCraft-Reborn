@@ -1,6 +1,7 @@
 package org.academy.mixin.common;
 
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.clock.ServerClockManager;
 import org.academy.AcademyCraftServer;
 import org.academy.AcademyCraftConfig;
@@ -79,6 +80,14 @@ public abstract class MixinMinecraftServer implements MinecraftServerContext {
             return;
         }
         runtime.dispatchServerClockTicks(manager::tick);
+    }
+
+    @Redirect(method = "forceGameTimeSynchronization", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/server/level/ServerLevel;getGameTime()J"))
+    private long academy$syncGlobalClockCursor(ServerLevel overworld) {
+        var runtime = academy$temporalRuntime();
+        long fallback = overworld.getGameTime();
+        return runtime == null ? fallback : runtime.serverClockTime(fallback);
     }
 
     @Inject(method = "waitUntilNextTick", at = @At("RETURN"), require = 0)

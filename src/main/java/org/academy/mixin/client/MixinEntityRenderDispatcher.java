@@ -22,7 +22,7 @@ public abstract class MixinEntityRenderDispatcher {
     private EntityRenderState academy$sampleTemporalPose(EntityRenderer<?, ?> renderer, Entity entity,
             float partialTick, Operation<EntityRenderState> original) {
         var state = original.call(renderer, entity, TemporalEntityPresentation.samplePhase(entity, partialTick));
-        TemporalEntityPresentation.sampleAcceleratedMotion(entity, state, partialTick);
+        TemporalEntityPresentation.applyRenderState(entity, state, partialTick);
         return state;
     }
 

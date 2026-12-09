@@ -27,12 +27,14 @@ class DarkmatterResourceManagerTest {
 
     @Test
     void baseCapacityUsesTheSquareOfAbilityLevel() {
-        assertEquals(100.0f, DarkmatterResourceManager.baseCapacity(0));
-        assertEquals(108.0f, DarkmatterResourceManager.baseCapacity(1));
-        assertEquals(132.0f, DarkmatterResourceManager.baseCapacity(2));
-        assertEquals(172.0f, DarkmatterResourceManager.baseCapacity(3));
-        assertEquals(228.0f, DarkmatterResourceManager.baseCapacity(4));
-        assertEquals(300.0f, DarkmatterResourceManager.baseCapacity(5));
+        assertEquals(100.0f, DarkmatterResourceManager.baseCapacity(0, 1.0f));
+        assertEquals(108.0f, DarkmatterResourceManager.baseCapacity(1, 1.0f));
+        assertEquals(132.0f, DarkmatterResourceManager.baseCapacity(2, 1.0f));
+        assertEquals(172.0f, DarkmatterResourceManager.baseCapacity(3, 1.0f));
+        assertEquals(228.0f, DarkmatterResourceManager.baseCapacity(4, 1.0f));
+        assertEquals(300.0f, DarkmatterResourceManager.baseCapacity(5, 1.0f));
+        assertEquals(450.0f, DarkmatterResourceManager.baseCapacity(
+                5, PlayerCPManager.abilityPowerForCapacity(1_000.0f)));
     }
 
     @Test
@@ -43,6 +45,14 @@ class DarkmatterResourceManagerTest {
                 0.5f, 2.0f, RESOURCE), 0.0001f);
         assertEquals(0.0f, DarkmatterResourceManager.creatableUnits(
                 0.0f, 2.0f, RESOURCE));
+    }
+
+    @Test
+    void calculationStrengthIncreasesMatterPerOccupiedCp() {
+        assertEquals(2.0f, DarkmatterResourceManager.creationUnitCost(2.0f, 1.0f));
+        assertEquals(1.0f, DarkmatterResourceManager.creationUnitCost(2.0f, 2.0f));
+        assertEquals(0.5f, DarkmatterResourceManager.creationUnitCost(0.1f, 2.0f));
+        assertEquals(2.0f, DarkmatterResourceManager.creationUnitCost(2.0f, Float.NaN));
     }
 
     @Test

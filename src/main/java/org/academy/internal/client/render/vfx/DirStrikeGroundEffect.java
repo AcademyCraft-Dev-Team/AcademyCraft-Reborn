@@ -21,11 +21,20 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.model.quad.BakedNormals;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import org.academy.AcademyCraft;
 import org.academy.api.client.compatibility.IrisIntegration;
 import org.academy.api.client.render.vfx.Vfx;
 import org.academy.api.client.render.vfx.VfxFrameContext;
 import org.academy.api.client.render.vfx.VfxSink;
+import org.academy.internal.client.time.TemporalPresentationClock;
+import org.academy.internal.client.time.TemporalSpatialPresentation;
+import org.academy.internal.common.network.TemporalVisualFields;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.lwjgl.BufferUtils;
@@ -36,6 +45,7 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 
+@EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
 public final class DirStrikeGroundEffect implements Vfx {
     private static final int MIN_Y_OFFSET = -3;
     private static final int MAX_Y_OFFSET = 5;
@@ -91,7 +101,7 @@ public final class DirStrikeGroundEffect implements Vfx {
         var timeline = new Timeline(
                 level,
                 center,
-                level.getGameTime(),
+                TemporalPresentationClock.frameNanos(),
                 samples,
                 endTick,
                 samplesHaveLayer(samples, ChunkSectionLayer.SOLID),
@@ -117,23 +127,58 @@ public final class DirStrikeGroundEffect implements Vfx {
             return;
         }
 
-        var now = level.getGameTime() + ctx.partialTick();
+        long nowNanos = TemporalPresentationClock.frameNanos();
+        boolean paused = minecraft.isPaused();
+        boolean hasLocalSpheres = TemporalSpatialPresentation.hasLocalSpheres(level);
         List<Timeline> timelines;
         synchronized (ACTIVE) {
-            ACTIVE.removeIf(timeline -> timeline.level != level
-                    || now - timeline.startTick > timeline.endTick + 2.0);
+            for (var timeline : ACTIVE) {
+                if (timeline.level != level) continue;
+                double realDt = TemporalPresentationClock.sampleRealDeltaSeconds(timeline.lastNanos, nowNanos, paused);
+                timeline.lastNanos = nowNanos;
+                if (realDt > 0.0D) {
+                    if (!hasLocalSpheres) {
+                        double dtTicks = TemporalPresentationClock.spatialDeltaTicks(
+                                level,
+                                TemporalVisualFields.BLOCK_ENTITY,
+                                timeline.center.x,
+                                timeline.center.y,
+                                timeline.center.z,
+                                realDt
+                        );
+                        if (dtTicks > 0.0D) {
+                            for (int i = 0; i < timeline.sampleAges.length; i++) {
+                                timeline.sampleAges[i] += dtTicks;
+                            }
+                        }
+                    } else {
+                        for (int i = 0; i < timeline.sampleAges.length; i++) {
+                            var pos = timeline.samples.get(i).position();
+                            timeline.sampleAges[i] += TemporalPresentationClock.spatialDeltaTicks(
+                                    level,
+                                    TemporalVisualFields.BLOCK_ENTITY,
+                                    pos.getX() + 0.5,
+                                    pos.getY() + 0.5,
+                                    pos.getZ() + 0.5,
+                                    realDt
+                            );
+                        }
+                    }
+                }
+            }
+            ACTIVE.removeIf(timeline -> timeline.level != level || timeline.isFinished());
             if (ACTIVE.isEmpty()) return;
             timelines = List.copyOf(ACTIVE);
         }
 
-        var requiredVertices = countLayerVertices(timelines, now);
+        var requiredVertices = countLayerVertices(timelines);
         if (requiredVertices == 0) return;
         ensureCapacity(requiredVertices);
         vertexData.clear();
         var shaderPackInUse = IrisIntegration.isShaderPackInUse();
         for (var layer : ChunkSectionLayer.values()) {
             var start = vertexData.position();
-            var vertexCount = renderLayer(vertexData, timelines, now, layer, shaderPackInUse);
+            var vertexCount = renderLayer(vertexData, timelines, layer, shaderPackInUse);
             if (vertexCount == 0) continue;
             var end = vertexData.position();
             var layerVertices = vertexData.duplicate();
@@ -154,14 +199,14 @@ public final class DirStrikeGroundEffect implements Vfx {
         vertexData = BufferUtils.createByteBuffer(Math.toIntExact((long) newCapacity * DirStrikeGroundData.VERTEX_STRIDE));
     }
 
-    private static int countLayerVertices(List<Timeline> timelines, double now) {
+    private static int countLayerVertices(List<Timeline> timelines) {
         var count = 0;
         for (var timeline : timelines) {
-            var age = now - timeline.startTick;
-            for (var sample : timeline.samples) {
+            for (int i = 0; i < timeline.samples.size(); i++) {
+                var sample = timeline.samples.get(i);
                 var mesh = sample.mesh;
                 if (mesh.isEmpty()) continue;
-                var activeTick = (float) (age - sample.delay);
+                var activeTick = (float) (timeline.sampleAges[i] - sample.delay);
                 if (activeTick < 0.0f || activeTick > sample.localEndTick()) continue;
                 var amount = motion(activeTick, sample.duration, sample.holdTicks);
                 if (amount <= 0.001f) continue;
@@ -189,7 +234,7 @@ public final class DirStrikeGroundEffect implements Vfx {
         return 1.0f - fall * fall;
     }
 
-    private static int renderLayer(ByteBuffer vertexData, List<Timeline> timelines, double now,
+    private static int renderLayer(ByteBuffer vertexData, List<Timeline> timelines,
                                    ChunkSectionLayer layer, boolean transformNormals) {
         var poseStack = new PoseStack();
         var rotation = new Quaternionf();
@@ -198,12 +243,12 @@ public final class DirStrikeGroundEffect implements Vfx {
 
         for (var timeline : timelines) {
             if (!timeline.hasLayer(layer)) continue;
-            var age = now - timeline.startTick;
-            for (var sample : timeline.samples) {
+            for (int i = 0; i < timeline.samples.size(); i++) {
+                var sample = timeline.samples.get(i);
                 var mesh = sample.mesh;
                 var vertices = mesh.vertices(layer);
                 if (vertices.isEmpty()) continue;
-                var activeTick = (float) (age - sample.delay);
+                var activeTick = (float) (timeline.sampleAges[i] - sample.delay);
                 if (activeTick < 0.0f || activeTick > sample.localEndTick()) continue;
                 var amount = motion(activeTick, sample.duration, sample.holdTicks);
                 if (amount <= 0.001f) continue;
@@ -480,22 +525,67 @@ public final class DirStrikeGroundEffect implements Vfx {
         }
     }
 
+    @SubscribeEvent
+    public static void onLevelUnload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ClientLevel level) {
+            synchronized (ACTIVE) {
+                ACTIVE.removeIf(timeline -> timeline.level == level);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        clear();
+    }
+
     private static void clear() {
         synchronized (ACTIVE) {
             ACTIVE.clear();
         }
     }
 
-    private record Timeline(
-            ClientLevel level,
-            Vec3 center,
-            long startTick,
-            List<BlockSample> samples,
-            double endTick,
-            boolean solid,
-            boolean cutout,
-            boolean translucent
-    ) {
+    private static final class Timeline {
+        private final ClientLevel level;
+        private final Vec3 center;
+        private final List<BlockSample> samples;
+        private final double[] sampleAges;
+        private final double endTick;
+        private final boolean solid;
+        private final boolean cutout;
+        private final boolean translucent;
+        private long lastNanos;
+
+        private Timeline(
+                ClientLevel level,
+                Vec3 center,
+                long startedNanos,
+                List<BlockSample> samples,
+                double endTick,
+                boolean solid,
+                boolean cutout,
+                boolean translucent
+        ) {
+            this.level = level;
+            this.center = center;
+            this.lastNanos = startedNanos;
+            this.samples = samples;
+            this.sampleAges = new double[samples.size()];
+            this.endTick = endTick;
+            this.solid = solid;
+            this.cutout = cutout;
+            this.translucent = translucent;
+        }
+
+        private boolean isFinished() {
+            for (int i = 0; i < samples.size(); i++) {
+                if (sampleAges[i] <= samples.get(i).timelineEndTick() + 2.0D) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         private boolean hasLayer(ChunkSectionLayer layer) {
             return switch (layer) {
                 case SOLID -> solid;

@@ -202,7 +202,7 @@ class ProgramCompilationCacheTest {
             }
         }
         assertEquals(1476 - PrecisionNodeCatalogContractTest.REMOVED_ACTION_IDS.size()
-                        + 1 + 7 + 1 + 3 + 4 + 2 + 4 + 7 * ProgramFactorNodeContractTest.IDS.size() + 170, checked,
+                        + 1 + 7 + 1 + 3 + 4 + 2 + 4 + 7 * ProgramFactorNodeContractTest.IDS.size() + 170 + 1 + 3, checked, // Sight Position and three Aeromanip compatibility types
                 "Original inventory plus declared additions in their respective categories");
         assertEquals(Set.of(), unsupported, "All unsupported native defaults are reported together for explicit audit");
     }

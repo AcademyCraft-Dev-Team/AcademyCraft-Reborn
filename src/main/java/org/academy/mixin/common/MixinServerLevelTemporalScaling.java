@@ -10,10 +10,13 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.dimension.end.EnderDragonFight;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.storage.ServerLevelData;
 import net.minecraft.world.ticks.LevelTicks;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.server.time.TemporalRuntime;
 import org.academy.internal.server.time.TemporalEntityTracking;
+import org.academy.internal.server.time.TemporalDimensionClock;
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -36,12 +39,24 @@ public abstract class MixinServerLevelTemporalScaling {
     @Shadow
     protected abstract void tickTime();
 
+    @Shadow @Final private boolean tickTime;
+    @Shadow @Final private ServerLevelData serverLevelData;
+
     @Shadow
     @Final
     private List<BlockEventData> blockEventsToReschedule;
 
     @Invoker("advanceWeatherCycle")
     protected abstract void academy$invokeAdvanceWeatherCycle();
+
+    @Inject(method = "<init>", at = @At(value = "FIELD", opcode = Opcodes.PUTFIELD, shift = At.Shift.AFTER,
+            target = "Lnet/minecraft/server/level/ServerLevel;chunkSource:Lnet/minecraft/server/level/ServerChunkCache;"))
+    private void academy$loadDimensionTime(CallbackInfo ci) {
+        if (serverLevelData instanceof TemporalDimensionClock.DerivedData derived) {
+            derived.academy$attachDimensionClock(TemporalDimensionClock.load(
+                    (ServerLevel) (Object) this, serverLevelData.getGameTime()));
+        }
+    }
 
     @Inject(method = "tickNonPassenger", at = @At("HEAD"), cancellable = true)
     private void academy$dispatchScaledEntityTicks(
@@ -72,6 +87,13 @@ public abstract class MixinServerLevelTemporalScaling {
         var runtime = (TemporalRuntime) context.getAcademyCraftServer()
                 .getTemporalService();
         if (runtime.dispatchLevelClockTicks(level, this::tickTime)) ci.cancel();
+    }
+
+    @Inject(method = "tickTime", at = @At("TAIL"))
+    private void academy$advanceDerivedDimensionTime(CallbackInfo ci) {
+        if (!tickTime && serverLevelData instanceof TemporalDimensionClock.DerivedData) {
+            serverLevelData.setGameTime(serverLevelData.getGameTime() + 1);
+        }
     }
 
     @Redirect(

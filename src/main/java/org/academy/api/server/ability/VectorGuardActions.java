@@ -72,6 +72,18 @@ public final class VectorGuardActions {
         List<LivingEntity> subjects();
     }
 
+    /** Checks whether an explicit target guard can be renewed without starting a new cast. */
+    public static boolean canRenewTargets(Protection protection) {
+        return protection instanceof Guard guard && guard.level.getServer().isSameThread()
+                && guard.explicitTargets && guard.valid();
+    }
+
+    /** Renews coverage in place. The returned handle restores the prior coverage on rollback. */
+    public static @Nullable AbilityExecutionHandle renewTargets(Protection protection, Collection<LivingEntity> targets) {
+        if (!(protection instanceof Guard guard) || !canRenewTargets(guard)) return null;
+        return guard.renewTargets(Set.copyOf(targets));
+    }
+
     public static Protection protectArea(AbilityActorContext actor, Predicate<LivingEntity> friendly,
                                          BooleanSupplier enabled, VectorOperationAuthority authority,
                                          Consumer<GuardImpact> impacts) {
@@ -84,22 +96,23 @@ public final class VectorGuardActions {
             nearby.addAll(actor.level().getEntitiesOfClass(LivingEntity.class, caster.getBoundingBox().inflate(AREA_RADIUS),
                     target -> target != caster));
             return nearby;
-        }, inArea, enabled, authority, impacts);
+        }, inArea, enabled, authority, impacts, false);
     }
 
     public static Protection protectTargets(AbilityActorContext actor, Collection<LivingEntity> targets,
                                             BooleanSupplier enabled, VectorOperationAuthority authority,
                                             Consumer<GuardImpact> impacts) {
-        var selected = List.copyOf(targets);
-        return protect(actor, () -> selected, _ -> true, enabled, authority, impacts);
+        var selected = Set.copyOf(targets);
+        return protect(actor, () -> selected, _ -> true, enabled, authority, impacts, true);
     }
 
-    private static Protection protect(AbilityActorContext actor, Supplier<List<LivingEntity>> targets,
+    private static Protection protect(AbilityActorContext actor, Supplier<Collection<LivingEntity>> targets,
                                       Predicate<LivingEntity> filter, BooleanSupplier enabled,
-                                      VectorOperationAuthority authority, Consumer<GuardImpact> impacts) {
+                                      VectorOperationAuthority authority, Consumer<GuardImpact> impacts,
+                                      boolean explicitTargets) {
         if (!actor.level().getServer().isSameThread()) throw new IllegalStateException("Guard requires the server thread");
         return new Guard(actor, targets, filter, enabled,
-                Objects.requireNonNull(authority), Objects.requireNonNull(impacts));
+                Objects.requireNonNull(authority), Objects.requireNonNull(impacts), explicitTargets);
     }
 
     public static AbilityExecutionHandle protect(AbilityActorContext actor, @Nullable LivingEntity ally,
@@ -109,7 +122,7 @@ public final class VectorGuardActions {
         var selected = ally == null || ally == caster ? List.of(caster) : List.of(caster, ally);
         return protect(actor, () -> selected, target -> target == caster
                 || friendly.test(target) && caster.distanceToSqr(target) <= AREA_RADIUS * AREA_RADIUS,
-                () -> true, authority, impacts);
+                () -> true, authority, impacts, false);
     }
 
     /** Called before native projectile movement, using this tick's complete swept path. */
@@ -145,33 +158,35 @@ public final class VectorGuardActions {
 
     private record Interception(LivingEntity target, Vec3 point) {}
 
+    private record Coverage(Supplier<Collection<LivingEntity>> targets, long expires) {}
+
     private static final class Guard implements Protection {
         private final AbilityActorContext actor;
         private final ServerLevel level;
-        private final Supplier<List<LivingEntity>> targets;
+        private final boolean explicitTargets;
         private final Predicate<LivingEntity> filter;
         private final BooleanSupplier enabled;
         private final VectorOperationAuthority authority;
         private final Consumer<GuardImpact> impacts;
         private final Identifier source;
         private final Set<LivingEntity> subjects = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
-        private final long expires;
+        private Coverage coverage;
         private long deflectionTick = Long.MIN_VALUE;
         private int deflections;
         private boolean stopped;
 
-        Guard(AbilityActorContext actor, Supplier<List<LivingEntity>> targets, Predicate<LivingEntity> filter,
+        Guard(AbilityActorContext actor, Supplier<Collection<LivingEntity>> targets, Predicate<LivingEntity> filter,
               BooleanSupplier enabled,
-              VectorOperationAuthority authority, Consumer<GuardImpact> impacts) {
+              VectorOperationAuthority authority, Consumer<GuardImpact> impacts, boolean explicitTargets) {
             this.actor = actor;
             level = actor.level();
-            this.targets = targets;
+            this.explicitTargets = explicitTargets;
             this.filter = filter;
             this.enabled = enabled;
             this.authority = authority;
             this.impacts = impacts;
             source = Identifier.fromNamespaceAndPath("academy", "wing_guard/" + actor.subject().getUUID() + "/" + UUID.randomUUID());
-            expires = level.getGameTime() + DURATION_TICKS;
+            coverage = new Coverage(targets, level.getGameTime() + DURATION_TICKS);
         }
 
         private boolean valid() {
@@ -179,7 +194,7 @@ public final class VectorGuardActions {
         }
 
         private boolean boundaryValid() {
-            return !stopped && level.getGameTime() < expires && actor.subject().level() == level
+            return !stopped && level.getGameTime() < coverage.expires() && actor.subject().level() == level
                     && !actor.subject().isRemoved()
                     && (!(actor.subject() instanceof ServerPlayer player) || !player.hasDisconnected())
                     && enabled.getAsBoolean();
@@ -195,8 +210,26 @@ public final class VectorGuardActions {
 
         private void refresh() {
             if (!valid()) { stop(); return; }
-            for (var target : List.copyOf(subjects)) if (!eligible(target)) remove(target);
-            for (var target : targets.get()) if (eligible(target)) add(target);
+            var targets = coverage.targets().get();
+            for (var target : List.copyOf(subjects)) {
+                if (!eligible(target) || explicitTargets && !targets.contains(target)) remove(target);
+            }
+            for (var target : targets) if (eligible(target)) add(target);
+        }
+
+        private AbilityExecutionHandle renewTargets(Set<LivingEntity> targets) {
+            var previous = coverage;
+            var renewed = new Coverage(() -> targets, level.getGameTime() + DURATION_TICKS);
+            coverage = renewed;
+            refresh();
+            return new AbilityExecutionHandle() {
+                public boolean tick() { return coverage == renewed && valid(); }
+                public void stop() {
+                    if (stopped || coverage != renewed) return;
+                    coverage = previous;
+                    refresh();
+                }
+            };
         }
 
         @Override public List<LivingEntity> subjects() { return List.copyOf(subjects); }

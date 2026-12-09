@@ -5,6 +5,7 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -26,7 +27,9 @@ import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillProficiencyProfile;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
@@ -213,6 +216,11 @@ public class VectorDeviation extends Skill {
     }
 
     public static final class Server {
+        private static void playDeviationSound(ServerPlayer player) {
+            AbilitySoundFeedback.playThrottled(player, "academy:vector_deviation", 10,
+                    SoundEvents.VECTOR_DEVIATION.get(), SoundSource.PLAYERS, 1.0f, 1.05f);
+        }
+
         private static final float[] DAMAGE_REDUCTION_BY_MILESTONE = {0.5f, 0.7f, 0.9f};
         private static final ThreadLocal<Integer> HEALTH_WRITE_LIMIT_BYPASS =
                 ThreadLocal.withInitial(() -> 0);
@@ -559,7 +567,7 @@ public class VectorDeviation extends Skill {
                             var direction = refractedDirection(player.getLookAngle(), incomingDirection);
                             VectorReflection.Server.spawnGlowCircle(
                                     player, direction, mirrorPoint);
-                            VectorReflection.Server.playReflectionSound(player);
+                            playDeviationSound(player);
                         }
                     },
                     true
@@ -574,7 +582,7 @@ public class VectorDeviation extends Skill {
             var executed = skill.executeContinuous(
                     player,
                     _ -> VectorReflection.Server.projectileReflectionCost(0.0),
-                    (_, _) -> VectorReflection.Server.playReflectionSound(player),
+                    (_, _) -> playDeviationSound(player),
                     true
             );
             if (executed) VectorReflection.Server.deactivateAfterVectorChargeIfNeeded(player);
@@ -630,7 +638,7 @@ public class VectorDeviation extends Skill {
                 VectorProjectileStateAdapter.applyRedirect(projectile, refracted, previousOwner);
                 VectorReflection.Server.spawnGlowCircle(
                         player, refracted, projectile.position());
-                VectorReflection.Server.playReflectionSound(player);
+                playDeviationSound(player);
             }, true);
             if (executed) VectorReflection.Server.deactivateAfterVectorChargeIfNeeded(player);
             return executed;

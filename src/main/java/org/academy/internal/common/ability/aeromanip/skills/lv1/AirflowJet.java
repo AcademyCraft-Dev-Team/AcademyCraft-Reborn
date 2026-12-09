@@ -16,6 +16,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.AcademyCraft;
 import org.academy.AcademyCraftClient;
@@ -28,6 +29,7 @@ import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.AirMobility;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.structure.BlockStructure;
@@ -298,7 +300,10 @@ public final class AirflowJet extends Skill {
                                 (_, _) -> castInstant(player, skill))
                         : skill.executeActiveWithResource(player, _ -> HALF_CP_COST, _ -> HALF_AIR_COST,
                                 (_, _) -> castHalf(player, skill));
-                if (released) acknowledgeRelease(releaseTier);
+                if (released) {
+                    releasePose();
+                    acknowledgeRelease(releaseTier);
+                }
             }
 
             @Override
@@ -311,7 +316,17 @@ public final class AirflowJet extends Skill {
 
             @Override
             protected void onChargeUpdate(AeromanipChargeTier tier) {
-                if (tier != AeromanipChargeTier.FULL) return;
+                if (tier != AeromanipChargeTier.FULL) {
+                    var progress = (float) chargeTicks() / AeromanipChargeTier.FULL_CHARGE_TICKS;
+                    if (chargeTicks() == 1) {
+                        AbilityCastPresentation.beginChargePose(player, SkillCastPoseId.AERO_VORTEX_WEAVE,
+                                AirflowJet.class, progress);
+                    } else {
+                        AbilityCastPresentation.updateChargePose(player, SkillCastPoseId.AERO_VORTEX_WEAVE,
+                                AirflowJet.class, progress);
+                    }
+                    return;
+                }
                 if (propulsionTicks == 0) {
                     if (!skill.executeActiveWithResource(player, _ -> FULL_CP_COST, _ -> FULL_AIR_COST,
                             (_, _) -> startFull(player))) {
@@ -320,6 +335,7 @@ public final class AirflowJet extends Skill {
                     }
                     if (CHARGES.get(player) != this) return;
                     paymentInterval = fullPropulsionPaymentInterval(skill.hasProficiencyMilestone(player, 2));
+                    releasePose();
                     acknowledgeRelease(AeromanipChargeTier.FULL);
                 } else if (propulsionTicks % paymentInterval == 0
                         && !skill.executeContinuousWithResource(player, _ -> FULL_CP_COST, _ -> FULL_AIR_COST,
@@ -344,7 +360,13 @@ public final class AirflowJet extends Skill {
 
             @Override
             protected void onChargeEnded(boolean released) {
+                AbilityCastPresentation.endChargePose(player, SkillCastPoseId.AERO_VORTEX_WEAVE, AirflowJet.class);
                 CHARGES.remove(player, this);
+            }
+
+            private void releasePose() {
+                AbilityCastPresentation.releaseChargePose(player, SkillCastPoseId.AERO_VORTEX_WEAVE,
+                        AirflowJet.class, SkillCastPoseId.AERO_BREEZE_FLICK, 9);
             }
         }
 

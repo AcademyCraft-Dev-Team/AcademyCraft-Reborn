@@ -16,6 +16,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.AcceleratorVisualEffects;
 import org.academy.api.common.ability.accelerator.KineticLiftProfile;
 import org.academy.api.common.structure.upgrade.StructureCaptureExtractions;
 import org.academy.api.common.ability.accelerator.KineticStructureControl;
@@ -477,12 +480,20 @@ public final class VectorStructureService {
 
     /** Access to one active body for vector impulses without taking over its controller. */
     public static Optional<PushBody> pushBody(ServerPlayer player, StructureRef reference, UUID runtimeId, double range) {
+        return pushBody(player, reference, runtimeId,
+                List.of(new org.academy.api.server.ability.program.PrecisionOperationAreas.Sphere(player.position(), range)));
+    }
+
+    public static Optional<PushBody> pushBody(ServerPlayer player, StructureRef reference, UUID runtimeId,
+                                               List<org.academy.api.server.ability.program.PrecisionOperationAreas.Sphere> areas) {
         requireThread(player);
         var level = player.level();
-        var hit = StructureQueries.proximity(level, reference, player.position()).orElse(null);
-        if (hit == null || !hit.runtimeId().equals(runtimeId) || hit.distance() > range
-                || !level.mayInteract(player, BlockPos.containing(hit.closestPoint()))
-                || StructureDirectControl.occupied(reference, runtimeId)) return Optional.empty();
+        if (StructureDirectControl.occupied(reference, runtimeId) || areas.stream().noneMatch(area ->
+                StructureQueries.proximity(level, reference, area.center()).filter(hit ->
+                        hit.runtimeId().equals(runtimeId) && hit.distance() <= area.radius()
+                                && level.mayInteract(player, BlockPos.containing(hit.closestPoint()))).isPresent())) {
+            return Optional.empty();
+        }
         var access = StructureBackendRouter.orientationAccess(level, reference).orElse(null);
         if (access != null) {
             var body = access.observeLinear(level, reference).orElse(null);
@@ -1138,6 +1149,8 @@ public final class VectorStructureService {
         var motion = region.motion(reference).orElse(null);
         playKineticCue(level, motion == null ? region.bounds().getCenter()
                 : motion.pose().localToWorldPoint(motion.localCenterOfMass()));
+        broadcastCaptureLift(player, positions);
+        AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_GROUND_STOMP, 11);
     }
 
     private static void beginPlannedLift(ServerPlayer player, StructureRef reference, int tier,
@@ -1172,6 +1185,8 @@ public final class VectorStructureService {
         SESSIONS.put(player.getUUID(), held);
         tickPlannedLift(player, held);
         playKineticCue(level, plan.sourceWorldCenterOfMass());
+        if (SESSIONS.get(player.getUUID()) == held) broadcastCaptureLift(player, positions);
+        AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_GROUND_STOMP, 11);
     }
 
     private static void beginSubLevelLift(ServerPlayer player, StructureRef reference, int tier,
@@ -1206,6 +1221,8 @@ public final class VectorStructureService {
         held.expiresAt = level.getGameTime() + KineticThrow.HOVER_TICKS;
         SESSIONS.put(player.getUUID(), held);
         playKineticCue(level, plan.sourceWorldCenterOfMass());
+        broadcastCaptureLift(player, positions);
+        AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_GROUND_STOMP, 11);
     }
 
     private static void beginSableLift(ServerPlayer player, StructureRef reference, int tier,
@@ -1247,6 +1264,8 @@ public final class VectorStructureService {
         held.expiresAt = level.getGameTime() + KineticThrow.HOVER_TICKS;
         SESSIONS.put(player.getUUID(), held);
         playKineticCue(level, plan.sourceWorldCenterOfMass());
+        broadcastCaptureLift(player, positions);
+        AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_GROUND_STOMP, 11);
     }
 
     /**
@@ -1702,7 +1721,12 @@ public final class VectorStructureService {
         // Once handed to the new projectile path, an admission race must never revive the
         // legacy 30-second contact/explosion loop after a failed enhancement registration.
         held.enhancedFlight = true;
-        if (StructureProjectileFlight.observeKinetic(player, held.reference, held.tier)) return true;
+        if (StructureProjectileFlight.observeKinetic(player, held.reference, held.tier)) {
+            playKineticCue(player.level(), player.position());
+            AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE, KineticThrow.class, false);
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_PALM_SNAP, 9);
+            return true;
+        }
         var level = player.level();
         var access = StructureBackendRouter.orientationAccess(level, held.reference).orElse(null);
         if (access != null) access.observeLinear(level, held.reference).ifPresent(body -> {
@@ -1863,11 +1887,20 @@ public final class VectorStructureService {
         return result;
     }
 
+    private static void broadcastCaptureLift(ServerPlayer player, List<BlockPos> positions) {
+        net.minecraft.world.level.levelgen.structure.BoundingBox.encapsulatingPositions(positions).ifPresent(bounds -> {
+            double width = bounds.maxX() - bounds.minX() + 1.0;
+            double depth = bounds.maxZ() - bounds.minZ() + 1.0;
+            var bottomCenter = new Vec3(bounds.minX() + width * 0.5, bounds.minY(), bounds.minZ() + depth * 0.5);
+            AcceleratorVisualEffects.kineticThrowLift(player, bottomCenter, (float) (Math.hypot(width, depth) * 0.5));
+        });
+    }
+
     private static void playKineticCue(ServerLevel level, Vec3 center) {
         level.playSound(
                 null,
                 center.x, center.y, center.z,
-                org.academy.internal.common.sounds.SoundEvents.VECTOR_REFLECTION.get(),
+                org.academy.internal.common.sounds.SoundEvents.KINETIC_THROW_LIFT.get(),
                 SoundSource.PLAYERS,
                 1.0f,
                 1.0f

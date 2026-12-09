@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.electromaster.skills.lv3;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -186,7 +189,13 @@ public final class MineDetect extends Skill {
 
         @SubscribePacket
         public static void handle(TogglePacket packet) {
-            Skills.MINE_DETECT.get().toggle(packet.getPacketListener().getPlayer());
+            var player = packet.getPacketListener().getPlayer();
+            var skill = Skills.MINE_DETECT.get();
+            var wasEnabled = skill.isEnabled(player);
+            skill.toggle(player);
+            if (!wasEnabled && skill.isEnabled(player)) {
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_MAGNET_CHANNEL, 10);
+            }
         }
     }
 

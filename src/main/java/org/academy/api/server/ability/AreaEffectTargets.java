@@ -25,7 +25,8 @@ public final class AreaEffectTargets {
                                                Predicate<LivingEntity> filter) {
         if (!valid(center) || !Double.isFinite(radius) || radius <= 0) return List.of();
         return level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(radius),
-                target -> target.isAlive() && contains(center, targetPoint.apply(target), radius)
+                target -> target.isAlive() && !target.isSpectator()
+                        && contains(center, targetPoint.apply(target), radius)
                         && filter.test(target));
     }
 

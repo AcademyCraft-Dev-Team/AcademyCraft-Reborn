@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.electromaster.skills.lv1;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import org.academy.api.server.ability.electromaster.ElectromasterActions;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
@@ -169,6 +172,7 @@ public final class ArcGenerate extends Skill {
                 if (context.milestone() >= 3) {
                     chainArc(player, level, result, src, damage);
                 }
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_ARC_SNAP, 8);
             });
         }
 

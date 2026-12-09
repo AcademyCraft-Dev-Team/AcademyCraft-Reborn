@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.teleport.skills.lv2;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -236,7 +239,9 @@ public final class PiercingTeleportation extends Skill {
                 var direction = player.getLookAngle().normalize();
                 var destination = new Vec3(center.x, center.y - dimensions.height() / 2.0, center.z);
                 SpatialSynergy.Server.teleportNearbyTeam(player, player.level(), destination);
-                TeleportSync.teleportInstantly(player, destination);
+                if (TeleportSync.teleportInstantly(player, destination)) {
+                    AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 8);
+                }
                 player.resetFallDistance();
                 if (ctx.milestone() >= 3) {
                     player.setDeltaMovement(previousMovement.x * 0.5, 0.1, previousMovement.z * 0.5);

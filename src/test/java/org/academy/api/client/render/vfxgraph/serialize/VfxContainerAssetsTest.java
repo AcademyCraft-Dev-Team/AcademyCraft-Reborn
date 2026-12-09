@@ -19,6 +19,28 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class VfxContainerAssetsTest {
     @Test
+    void kineticSmokeAndSparksUseDistinctRuntimeLayers() throws Exception {
+        try (var input = getClass().getResourceAsStream("/assets/academy/vfxgraph/kinetic_throw_impact.json")) {
+            assertNotNull(input);
+            var layers = new java.util.HashMap<String, Byte>();
+            var graph = JsonParser.parseReader(new InputStreamReader(input, StandardCharsets.UTF_8)).getAsJsonObject();
+            for (var context : graph.getAsJsonArray("contexts")) {
+                for (var entry : context.getAsJsonObject().getAsJsonArray("blocks")) {
+                    var block = entry.getAsJsonObject();
+                    var properties = block.getAsJsonObject("properties");
+                    if (properties.has("layer")) layers.put(block.get("id").getAsString(),
+                            org.academy.api.client.render.vfxgraph.sim.ParticleBuffer.layerByte(properties.get("layer").getAsString()));
+                }
+            }
+            assertNotNull(layers.get("billow"));
+            assertNotNull(layers.get("ejecta"));
+            assertEquals(layers.get("billow"), layers.get("draw"));
+            assertEquals(layers.get("ejecta"), layers.get("draw_ejecta"));
+            assertNotEquals(layers.get("draw"), layers.get("draw_ejecta"));
+        }
+    }
+
+    @Test
     void packagedAssetsAreContainerSchemaAndValidate() {
         var metadata = new SimpleNodeRegistry();
         var blocks = new VfxBlockRegistry();
@@ -32,7 +54,7 @@ class VfxContainerAssetsTest {
                 "plasma_cannon_charge", "plasma_cannon_focus", "plasma_cannon_projectile", "plasma_cannon_impact", "entity_smoke",
                 "platinum_execution", "aeromanip_mist_burst", "aeromanip_mist_field",
                 "aeromanip_mist_ring", "aeromanip_mist_stream", "aeromanip_mist_blade", "aeromanip_mist_vortex",
-                "arc_generate"}) {
+                "arc_generate", "kinetic_throw_impact"}) {
             var stream = getClass().getResourceAsStream("/assets/academy/vfxgraph/" + name + ".json");
             assertNotNull(stream, "asset should exist: " + name);
             var json = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();

@@ -67,12 +67,17 @@ public final class DarkmatterGraphEffects {
     }
 
     public static void cut(LivingEntity actor, Vec3 direction, float scale, int reverse) {
+        cut(actor, direction, scale, reverse, 0.0f);
+    }
+
+    public static void cut(LivingEntity actor, Vec3 direction, float scale, int reverse, float rollRadians) {
         if (!(actor.level() instanceof ServerLevel level)) return;
         var phase = actor instanceof ServerPlayer player ? DarkmatterPhase.weights(player) : new DarkmatterPhase.Weights(.5f, .5f, 0);
         new DarkmatterVisualPacket(level.dimension().identifier(), Kind.CUT, -1, true,
                 actor.position().add(0, actor.getBbHeight() * .5f, 0), Math.clamp(scale, .1f, 32), .9f,
                 Math.clamp(4.4f * scale, .1f, 512), 0, false, level.getGameTime() ^ actor.getUUID().getLeastSignificantBits(),
-                null, phase.alpha(), phase.beta(), phase.gamma(), reverse < 0 ? -1 : 1, direction).broadcast(level);
+                null, phase.alpha(), phase.beta(), phase.gamma(), reverse < 0 ? -1 : 1, direction, null, rollRadians)
+                .broadcast(level);
     }
     public static void wingStrike(LivingEntity actor) { attached(actor, Kind.WING_STRIKE, true, 2.2f, 0); }
 

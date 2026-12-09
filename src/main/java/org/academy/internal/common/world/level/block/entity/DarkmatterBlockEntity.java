@@ -159,8 +159,8 @@ public final class DarkmatterBlockEntity extends BlockEntity {
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         profile = input.read("profile", DarkmatterBlockProfile.CODEC).orElseGet(() -> new DarkmatterBlockProfile(
-                input.getIntOr("hardness_milli", 5_000) / 1_000.0f,
-                input.getIntOr("explosion_resistance_milli", 30_000) / 1_000.0f,
+                input.getFloatOr("hardness", input.getIntOr("hardness_milli", 5_000) / 1_000.0f),
+                input.getFloatOr("explosion_resistance", input.getIntOr("explosion_resistance_milli", 30_000) / 1_000.0f),
                 input.getBooleanOr("gravity", false)));
         owner = input.read("owner", UUIDUtil.CODEC).orElse(null);
         endpoint = input.read("endpoint", UUIDUtil.CODEC).orElse(null);
@@ -177,8 +177,8 @@ public final class DarkmatterBlockEntity extends BlockEntity {
 
     public CompoundTag updateFor(@Nullable UUID observer) {
         var tag = new CompoundTag();
-        tag.putInt("hardness_milli", Math.round(profile.hardness() * 1_000.0f));
-        tag.putInt("explosion_resistance_milli", Math.round(profile.explosionResistance() * 1_000.0f));
+        tag.putFloat("hardness", profile.hardness());
+        tag.putFloat("explosion_resistance", profile.explosionResistance());
         tag.putBoolean("gravity", profile.gravity());
         var behavior = profile.behavior();
         if (behavior.customAppearance() || !behavior.passage().equals(DarkmatterBlockBehavior.AccessRule.NONE)) {

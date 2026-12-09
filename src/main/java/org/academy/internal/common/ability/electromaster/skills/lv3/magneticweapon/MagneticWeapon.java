@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -186,6 +189,7 @@ public class MagneticWeapon extends Skill {
             var context = new Context(player, weaponSlot);
             CONTEXT_MAP.put(player, context);
             AbilitySystemServer.registerContext(context);
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_MAGNET_CHANNEL, 10);
         }
 
         private static int findFirstHotbarWeaponSlot(ServerPlayer player) {

@@ -35,19 +35,38 @@
 
 ## 深渊与处决
 
-- 固定 `1000` 并拒绝写回的目标，在真实战斗中出现 `getHealth() = 987`。尝试回满后仍为 `987`，原始读取作用域继续返回 `1000`。
-- 固定 `+∞`、上限 `1000` 的目标在第一轮普通攻势后进入深渊，getter 随后返回 `987`，后续命中继续降低读数，直至终态。
+- 固定 `1000` 并拒绝写回的目标，在真实战斗中出现 `getHealth() = 971`。尝试回满后仍为 `971`，原始读取作用域继续返回 `1000`。
+- 固定 `+∞`、上限 `1000` 的目标在第一轮普通攻势后进入深渊，getter 随后返回 `971`，后续命中继续降低读数，直至终态。
 - getter 和上限都固定 `+∞` 时，深渊保留原始无穷读数。再经过有实际命中、血量仍无变化的一整轮，Accelerator 才授权处决。测试同时要求实体进入终态、被移除、世界 UUID 索引清除。
 - 零血且死亡计时停滞的实体单独测试。正常死亡计时前进会重新计时。
 
 ## 复测
+
+### Faith 与 SuperSteve 的 getter 对决
+
+在下方命令中加入 `-PbossCheck=getters` 可单独运行两场。`GetterDuels` 每场创建附属注册的 Accelerator，在反射运行时令对手瞄准它。双方交手前，同一招须能伤害未受保护的铁傀儡。脚本逐刻检查 BOSS 的公开 getter 和同步血量，观察普通技能命中、BOSS 的 `ABYSS` 动作及后续带压制的技能命中。
+
+| 26.2 测试实体 | 无反射对照损血 | 对 BOSS 出招次数 | BOSS getter / 同步值 | 深渊前普通技能命中 | 深渊首击后公开 getter | 原始 getter / 独立存储 |
+| --- | ---: | ---: | --- | ---: | --- | --- |
+| SuperSteve | 0.41666412 | 5 | 500 / 500 | 29 | 1000 → 971 | 971 / 971 |
+| Faith | 52 | 5 | 500 / 500 | 29 | 1000 → 971 | 971 / 971 |
+
+每场普通轮次结束时，原始 getter 和独立存储均为 1000。深渊首击是伤害 29 的五档冲击波，公开 getter、原始 getter 和独立存储同时降至 971，尝试 `setHealth(1000)` 后三项保持 971。日志标记 `ACCELERATOR_GETTER_DUEL` 保存每场读数，`ACCELERATOR_SMOKE_PASS` 表示两场均满足三项读数及 BOSS 血量断言。
+
+附属根据 getter 实际返回的游戏数据选择写入路径。解码字符串按其运算还原，UUID 表只更新目标自己的已有条目。该次命中须有对应深渊来源的压制记录，扣量受该次获准伤害限制。附属的 `GameplayHealthStoreTest` 覆盖不同类名、掩码和进制，也验证合并多个来源的 getter 和读取其他 UUID 的 getter 会被跳过。
+
+SuperSteve 原包的 `getHealth()` 从 `ssHealth()` 解码 `SS_HEALTH`，普通 setter 直接返回。替身用原版代理可同步的名称字段承载 UUID 编码字符串，复现非玩家目标的一条攻击分支：零点伤害调用后，按当前值和最大值计算扣量，再通过游戏生命接口尝试写入。Faith 原包的 `AbstractTruthEntity.health()` 优先按 UUID 读原生库，并更新显示镜像；替身以对局持有的 UUID 表代替原生库。它取 `FaithTruthEntity.strike` 的 4.8 格、52 点分支，用目标账本、范围判定、伤害调用和生命写回模拟结算。两种替身均拒绝普通 setter，出生时单独初始化显示血量。
+
+覆盖范围限于上述游戏内读写。原包的原生生命通道、运行时转换、完整攻击招式及原版编码格式均未做等价实战验证。
 
 在主工程用 PowerShell 运行以下命令。启动参数仅添加 `gametest` 源码和隔离世界，测试类不会打入发布 JAR。
 
 ```powershell
 .\gradlew.bat runClientDev '-DisDev=true' -I validation/accelerator_boss/client.init.gradle `
   '-PinverseBossJar=D:/mcmodtest/inverse-reasoning/neoforge-mod/build/libs/academy-inverse-reasoning-26.2.0-0.1.0-SNAPSHOT.jar' `
-  '-PinverseAgent=D:/mcmodtest/inverse-reasoning/agent/build/libs/inverse-reasoning-agent-0.1.0-SNAPSHOT.jar' --offline
+  -PbossVerifySelfAttach --offline
 ```
+
+`-PbossVerifySelfAttach` 显式允许 JVM 自附加，并核对进程内加载日志。`-PbossVerifyJna` 改在 `run/中文/accelerator-boss-smoke` 启动，要求日志记录因路径编码转入 JNA。该项使用原生路径编码无法表示“中文”的运行环境。首次运行前，从原隔离目录复制 `saves/test`、`config` 和 `options.txt`。
 
 完整验收包括血条、技能轮次、玩家反射对照、深渊、处决和四场实战。`-PbossCheck=infinity` 运行两种无穷目标和四场实战，`-PbossCheck=duels` 只运行四场实战。日志位于 `run/accelerator-boss-smoke/logs/latest.log`，成功标记为 `ACCELERATOR_SMOKE_PASS`。

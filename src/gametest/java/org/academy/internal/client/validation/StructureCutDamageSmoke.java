@@ -42,8 +42,8 @@ import java.util.*;
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
 public final class StructureCutDamageSmoke {
     private static final boolean ENABLED = Boolean.getBoolean("academy.structureCutDamageSmoke");
-    private static final List<String> CASES = List.of("instant", "half_cobweb", "half_stone", "full_stone",
-            "full_iron", "full_bedrock", "fire", "cancel_fire", "rotated_stone", "rotated_partial_gap", "rotated_partial_hit", "hollow", "cancel", "replace",
+    private static final List<String> CASES = List.of("instant", "half_cobweb", "half_stone", "half_ore", "full_stone",
+            "full_iron", "full_ore", "full_bedrock", "fire", "cancel_fire", "rotated_stone", "rotated_partial_gap", "rotated_partial_hit", "hollow", "cancel", "replace",
             "loot", "reentry", "locked", "simulate", "no_drops", "mixed_width", "chest_preserved",
             "shared_cast", "program_vertical", "program_horizontal", "disabled", "change_budget", "entity_blocked", "entity_clear");
     private static final List<Map<String, Object>> RESULTS = new ArrayList<>();
@@ -124,10 +124,12 @@ public final class StructureCutDamageSmoke {
                     .filter(candidate -> candidate.handle().reference().equals(reference)).findFirst().orElseThrow();
             var state = name().equals("half_cobweb") ? Blocks.COBWEB.defaultBlockState()
                     : name().equals("full_iron") ? Blocks.IRON_BLOCK.defaultBlockState()
+                    : name().endsWith("_ore") ? Blocks.DEEPSLATE_DIAMOND_ORE.defaultBlockState()
                     : name().equals("full_bedrock") ? Blocks.BEDROCK.defaultBlockState()
                     : name().contains("fire") ? Blocks.FIRE.defaultBlockState()
                     : name().contains("partial") ? Blocks.SNOW.defaultBlockState().setValue(net.minecraft.world.level.block.SnowLayerBlock.LAYERS, 5)
                     : name().equals("chest_preserved") ? Blocks.CHEST.defaultBlockState() : Blocks.STONE.defaultBlockState();
+            domain.storage().setBlock(domain.position(BlockPos.ZERO), Blocks.BEDROCK.defaultBlockState(), 2);
             domain.storage().setBlock(domain.position(CELL), state, 2); domain.changed(); domain.flush();
             if (name().equals("hollow")) {
                 domain.storage().setBlock(domain.position(CELL.south(2)), Blocks.STONE.defaultBlockState(), 2);
@@ -152,6 +154,9 @@ public final class StructureCutDamageSmoke {
                 player.level().setBlock(seed.offset(0,1,4), Blocks.STONE.defaultBlockState(), 2);
                 player.level().setBlock(seed.offset(0,3,0), Blocks.STONE.defaultBlockState(), 2);
             }
+            if (name().equals("full_ore")) {
+                player.level().setBlockAndUpdate(seed.offset(0, 1, 3), Blocks.ANCIENT_DEBRIS.defaultBlockState());
+            }
             if (name().startsWith("program")) {
                 player.level().setBlock(seed.offset(0,4,0), Blocks.STONE.defaultBlockState(), 2);
                 player.level().setBlock(seed.offset(0,1,3), Blocks.STONE.defaultBlockState(), 2);
@@ -168,11 +173,15 @@ public final class StructureCutDamageSmoke {
                 float health = pig.getHealth();
                 try { cast(); check((pig.getHealth() < health) == name().equals("entity_clear"), "structure entity occlusion mismatch"); }
                 finally { pig.discard(); }
-            } else if (name().startsWith("program") || Set.of("shared_cast", "disabled", "instant").contains(name())) cast();
+            } else if (name().startsWith("program") || Set.of("shared_cast", "disabled", "instant", "full_ore").contains(name())) cast();
             else {
                 var trace = StructureDamages.service().cut(authority(), request());
-                check(name().equals("locked") ? trace.status() == StructureOperation.Status.BLOCKED
-                        : trace.status() == StructureOperation.Status.COMPLETED, "cut result: " + trace);
+                var expected = switch (name()) {
+                    case "locked" -> StructureOperation.Status.BLOCKED;
+                    case "cancel", "cancel_fire", "replace" -> StructureOperation.Status.DENIED;
+                    default -> StructureOperation.Status.COMPLETED;
+                };
+                check(trace.status() == expected, "cut result: " + trace);
             }
             verify(); finish();
         } catch (Throwable failure) {
@@ -195,10 +204,10 @@ public final class StructureCutDamageSmoke {
     }
 
     private static void verify() {
-        boolean preserved = Set.of("instant", "half_stone", "full_iron", "full_bedrock", "rotated_partial_gap", "hollow",
+        boolean preserved = Set.of("instant", "half_stone", "half_ore", "full_bedrock", "rotated_partial_gap", "hollow",
                 "cancel", "cancel_fire", "replace", "locked", "simulate", "chest_preserved", "disabled", "entity_blocked", "entity_clear").contains(name());
         check(domain.storage().getBlockState(domain.position(CELL)).isAir() != preserved, "unexpected target state");
-        check(domain.storage().getBlockState(domain.position(BlockPos.ZERO)).is(Blocks.IRON_BLOCK), "hard support was cut");
+        check(domain.storage().getBlockState(domain.position(BlockPos.ZERO)).is(Blocks.BEDROCK), "bedrock support was cut");
         if (name().equals("replace")) check(domain.storage().getBlockState(domain.position(CELL)).is(Blocks.GOLD_BLOCK), "callback replacement destroyed");
         if (name().equals("hollow")) check(domain.storage().getBlockState(domain.position(CELL.south(2))).is(Blocks.STONE), "hollow far side cut");
         var items = player.level().getEntitiesOfClass(ItemEntity.class, new AABB(center, center).inflate(8));
@@ -207,6 +216,13 @@ public final class StructureCutDamageSmoke {
                 .mapToInt(e -> e.getItem().getCount()).sum() == 2, "event output lost or duplicated");
         if (name().equals("full_stone") || name().equals("rotated_stone") || name().equals("shared_cast")) {
             check(items.stream().filter(e -> e.getItem().is(Items.COBBLESTONE)).mapToInt(e -> e.getItem().getCount()).sum() == 1, "stone drop conservation");
+        }
+        if (name().equals("full_ore")) {
+            check(player.level().getBlockState(seed.offset(0, 1, 3)).isAir(), "host ancient debris survived");
+            check(items.stream().filter(e -> e.getItem().is(Items.DIAMOND))
+                    .mapToInt(e -> e.getItem().getCount()).sum() == 1, "projected diamond ore did not drop exactly one diamond");
+            check(items.stream().filter(e -> e.getItem().is(Items.ANCIENT_DEBRIS))
+                    .mapToInt(e -> e.getItem().getCount()).sum() == 1, "host ancient debris did not drop exactly one block");
         }
         if (name().equals("simulate")) check(breaks == 0 && loot == 0, "simulation emitted events");
         if (name().equals("chest_preserved")) check(((net.minecraft.world.Container) domain.storage().getBlockEntity(domain.position(CELL)))

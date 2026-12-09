@@ -146,7 +146,7 @@
           "id": "stream_body",
           "type": "vfx.block.spawn_burst",
           "properties": {
-            "count": "30",
+            "count": "12",
             "lifetime": "0.92",
             "size": "0.32",
             "color": "0.86,0.96,1,0.05",
@@ -163,7 +163,7 @@
           "id": "fast_threads",
           "type": "vfx.block.spawn_burst",
           "properties": {
-            "count": "14",
+            "count": "7",
             "lifetime": "0.5",
             "size": "0.09",
             "color": "0.88,0.97,1,0.12",
@@ -181,7 +181,7 @@
           "id": "shear_skin",
           "type": "vfx.block.spawn_burst",
           "properties": {
-            "count": "14",
+            "count": "6",
             "lifetime": "0.78",
             "size": "0.18",
             "color": "0.84,0.94,1,0.07",
@@ -198,7 +198,7 @@
           "id": "rolling_wisps",
           "type": "vfx.block.spawn_burst",
           "properties": {
-            "count": "16",
+            "count": "6",
             "lifetime": "1.08",
             "size": "0.42",
             "color": "0.82,0.92,1,0.03",
@@ -216,7 +216,7 @@
           "id": "pressure_filaments",
           "type": "vfx.block.spawn_burst",
           "properties": {
-            "count": "10",
+            "count": "8",
             "lifetime": "0.55",
             "size": "0.055",
             "color": "0.78,0.93,1,0.55",
@@ -233,7 +233,7 @@
           "id": "intake_dust",
           "type": "vfx.block.spawn_burst",
           "properties": {
-            "count": "14",
+            "count": "6",
             "lifetime": "0.3",
             "size": "0.04",
             "color": "0.8,0.9,1,0.3",

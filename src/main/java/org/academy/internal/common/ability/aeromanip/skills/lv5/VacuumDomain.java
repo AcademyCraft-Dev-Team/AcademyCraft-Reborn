@@ -24,7 +24,9 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AreaQueryService;
 import org.academy.api.server.damage.AbilityDamageService;
 import org.academy.api.common.gson.TypeHandler;
@@ -190,10 +192,12 @@ public final class VacuumDomain extends Skill {
             if (!skill.isEnabled(player)) stop(player);
         }
 
-        private static void start(ServerPlayer player) {
+        private static boolean start(ServerPlayer player) {
             var current = ACTIVE.get(player);
             if (current != null && (current.level != player.level() || current.query.isClosed())) stop(player);
-            ACTIVE.computeIfAbsent(player, Domain::new);
+            if (ACTIVE.containsKey(player)) return false;
+            ACTIVE.put(player, new Domain(player));
+            return true;
         }
 
         public static void stop(ServerPlayer player) {
@@ -277,8 +281,9 @@ public final class VacuumDomain extends Skill {
                         skill.getMaintenanceCost(player),
                         skill);
             }
+            var opened = false;
             if (enabled) {
-                Server.start(player);
+                opened = Server.start(player);
                 var interval = Math.max(1, Math.round(AeromanipConfig.skillFloat(
                         player, SkillNames.VACUUM_DOMAIN,
                         "compressedAirIntervalTicks", 10.0f)));
@@ -297,6 +302,7 @@ public final class VacuumDomain extends Skill {
                 Server.disable(player, skill);
                 return;
             }
+            if (opened) AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_DOME_HOLD, 10);
             Server.applyDomain(player, skill.getEffectiveProficiencyMilestone(player));
         }
 

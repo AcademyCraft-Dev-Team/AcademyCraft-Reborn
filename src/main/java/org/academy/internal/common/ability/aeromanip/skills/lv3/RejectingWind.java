@@ -22,9 +22,11 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.structure.BlockStructure;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.ServerContext;
 import org.academy.api.server.vanilla.MinecraftServerContext;
@@ -243,6 +245,7 @@ public final class RejectingWind extends Skill {
 
         private static void cast(ServerPlayer player, RejectingWind skill, AeromanipChargeTier tier) {
             if (!(player.level() instanceof ServerLevel level)) return;
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_PALM_PUSH, 11);
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var radius = BASE_RADIUS * (milestone >= 1 ? 1.25 : 1.0)
                     * AeromanipConfig.rangeMultiplier(player, SkillNames.REJECTING_WIND);

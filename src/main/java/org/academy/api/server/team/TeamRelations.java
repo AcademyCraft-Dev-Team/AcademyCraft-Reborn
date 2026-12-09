@@ -17,6 +17,7 @@ public final class TeamRelations {
         if (first == second) return true;
         var vanillaTeam = first.getTeam();
         if (vanillaTeam != null && vanillaTeam == second.getTeam()) return true;
+        if (org.academy.internal.server.terminal.ControlTerminal.shareFaction(first, second)) return true;
         if (!(first instanceof ServerPlayer firstPlayer)
                 || !(second instanceof ServerPlayer secondPlayer)) return false;
         var server = firstPlayer.level().getServer();

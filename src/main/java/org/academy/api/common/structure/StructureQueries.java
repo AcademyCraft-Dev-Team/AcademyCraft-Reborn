@@ -18,7 +18,7 @@ public final class StructureQueries {
      * Loaded native and Sable structures within a host-world sphere, ordered by distance to
      * their rotated collision geometry, then stable identity. Radius is in [0, 256]. Does not
      * require line of sight, acquire leases, or load chunks. Incomplete/unsupported coverage
-     * throws instead of presenting a partial list as the nearest result. At most 256 candidates.
+     * throws instead of presenting a partial list as the nearest result. At most 1,024 candidates.
      */
     public static java.util.List<StructureProximity> nearby(ServerLevel host, Vec3 center, double radius) {
         return org.academy.internal.common.structure.space.LoadedStructureProximity.nearby(host, center, radius);

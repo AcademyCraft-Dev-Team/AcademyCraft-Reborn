@@ -80,7 +80,8 @@ public final class SkillRepairGameTests {
     @SubscribeEvent
     private static void registerTests(RegisterGameTestsEvent event) {
         for (var scenario : List.of("mining_held", "mining_program", "mining_silk", "electron_program_flow", "teleport_air", "container_full",
-                "container_collect", "block_normals", "precision_factor_actions", "precision_remote_teleport", "vector_delivery")) {
+                "container_collect", "block_normals", "precision_factor_actions", "precision_remote_teleport",
+                "plasma_resistance", "vector_delivery")) {
             var environment = event.registerEnvironment(AcademyCraft.academy("skill_repair/" + scenario),
                     new TestEnvironmentDefinition.AllOf(List.of()));
             event.registerTest(AcademyCraft.academy("skill_repair_" + scenario), new Instance(new TestData<>(
@@ -116,6 +117,8 @@ public final class SkillRepairGameTests {
             player.snapTo(origin.x, origin.y, origin.z, -90, 0);
             if (scenario.startsWith("container_")) {
                 verifyContainer(helper, player, scenario.equals("container_full"));
+            } else if (scenario.equals("plasma_resistance")) {
+                PlasmaResistanceGameTest.verify(helper, player);
             } else if (scenario.equals("precision_remote_teleport")) {
                 verifyRemoteTeleport(helper, player);
             } else if (scenario.equals("precision_factor_actions")) {

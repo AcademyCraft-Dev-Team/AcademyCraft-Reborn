@@ -5,21 +5,21 @@ import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
 public final class WingFlightAnimationTimeline {
     private Phase phase = Phase.IDLE;
     private WingFlightPose.Pose target = WingFlightPose.Pose.IDLE;
-    private float phaseStartTick;
-    private float lastTick = Float.NEGATIVE_INFINITY;
+    private double phaseStartTick;
+    private double lastTick = Double.NEGATIVE_INFINITY;
 
-    public Playback update(WingFlightPose.Pose requested, float nowTick) {
-        if (requested == null || !Float.isFinite(nowTick)) {
+    public Playback update(WingFlightPose.Pose requested, double nowTick) {
+        if (requested == null || !Double.isFinite(nowTick)) {
             throw new IllegalArgumentException("Wing-flight timeline input is invalid");
         }
         if (nowTick < lastTick) reset(nowTick);
         lastTick = nowTick;
         if (requested != target) transitionTo(requested, nowTick);
         advance(nowTick);
-        return new Playback(phase, Math.max(0.0f, (nowTick - phaseStartTick) / 20.0f));
+        return new Playback(phase, (float) Math.max(0.0D, (nowTick - phaseStartTick) / 20.0D));
     }
 
-    private void transitionTo(WingFlightPose.Pose requested, float nowTick) {
+    private void transitionTo(WingFlightPose.Pose requested, double nowTick) {
         target = requested;
         switch (requested) {
             case IDLE -> {
@@ -54,7 +54,7 @@ public final class WingFlightAnimationTimeline {
         }
     }
 
-    private void advance(float nowTick) {
+    private void advance(double nowTick) {
         while (phase.durationTicks > 0.0f
                 && nowTick - phaseStartTick >= phase.durationTicks) {
             phaseStartTick += phase.durationTicks;
@@ -81,20 +81,20 @@ public final class WingFlightAnimationTimeline {
         }
     }
 
-    private void reset(float nowTick) {
+    private void reset(double nowTick) {
         phase = Phase.IDLE;
         target = WingFlightPose.Pose.IDLE;
         phaseStartTick = nowTick;
     }
 
-    private void start(Phase next, float nowTick) {
+    private void start(Phase next, double nowTick) {
         phase = next;
         phaseStartTick = nowTick;
     }
 
-    private void switchSlowDirection(Phase next, float nowTick) {
-        var duration = Phase.START_FLYING_SLOW.durationTicks;
-        var elapsed = Math.clamp(nowTick - phaseStartTick, 0.0f, duration);
+    private void switchSlowDirection(Phase next, double nowTick) {
+        var duration = (double) Phase.START_FLYING_SLOW.durationTicks;
+        var elapsed = Math.clamp(nowTick - phaseStartTick, 0.0D, duration);
         var clipTick = phase == Phase.START_FLYING_SLOW ? elapsed : duration - elapsed;
         phase = next;
         phaseStartTick = nowTick - (next == Phase.START_FLYING_SLOW

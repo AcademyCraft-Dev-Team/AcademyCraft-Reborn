@@ -15,7 +15,6 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import org.academy.api.client.render.graph.type.Value;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
-import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.api.client.render.vfxgraph.shape.BlockSurfaceOcclusionSampler;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.client.render.vfx.DarkmatterSixWingsVfxClient;
@@ -100,8 +99,7 @@ public final class SixWingsBlockClientSmoke {
                 "Shared collision budget is bounded", false);
         if (ticks == 10) server(p -> require(DarkmatterSixWings.Server.debugSetActive(p, true), "Authoritative gamma state enabled"));
         if (ticks == 25) {
-            wings = VfxGraphManager.INSTANCE.activeEffects().stream().filter(e -> e.assetKey().endsWith("darkmatter_six_wings"))
-                    .findFirst().orElseThrow();
+            wings = DarkmatterSixWingsVfxClient.attach(mc.player);
             diagnoseBoundary("open");
             require(mc.player.onGround() && !mc.player.isNoGravity() && !mc.player.getAbilities().flying,
                     "Open view uses a real grounded player with gravity enabled");

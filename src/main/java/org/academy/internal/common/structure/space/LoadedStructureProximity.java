@@ -3,6 +3,7 @@ package org.academy.internal.common.structure.space;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.structure.*;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.BlockStructureOrientedBox;
@@ -16,7 +17,7 @@ import java.util.*;
 
 /** Reuses the native/Sable loaded collision observations without acquiring control or loading plots. */
 public final class LoadedStructureProximity {
-    public static final int MAX_CANDIDATES = 256;
+    public static final int MAX_CANDIDATES = ProgramFactor.Collection.MAX_MEMBERS;
     // Each backend has its own loaded-body limit (64 native, 4096 scanned by Sable).
     private static final int BOX_CANDIDATES_PER_BACKEND = 4_096;
     public static final Comparator<StructureProximity> ORDER = Comparator.comparingDouble(StructureProximity::distance)

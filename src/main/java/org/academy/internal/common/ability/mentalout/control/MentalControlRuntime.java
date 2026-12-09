@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import org.academy.AcademyCraft;
+import org.academy.internal.server.terminal.ControlTerminal;
 import org.academy.api.common.entitycontrol.*;
 import org.academy.api.server.team.TeamRelations;
 import org.academy.internal.common.ability.Skills;
@@ -55,12 +56,13 @@ public final class MentalControlRuntime {
 
         var directives = indexDirectives(request.directives());
         var selections = new EnumMap<ControlCapability, AdapterSelection>(ControlCapability.class);
+        var bypassProtection = ControlTerminal.bypassesMentalProtection(controller, request.source());
         for (var directive : request.directives()) {
             validateDirective(server, subject, directive);
             var selfMovementOrView = controller == subject
                     && (directive.capability() == ControlCapability.PATH_CONTROL
                     || directive.capability() == ControlCapability.VIEW_CONTROL);
-            var resolution = resolve(subject, directive.capability(), selfMovementOrView);
+            var resolution = resolve(subject, directive.capability(), selfMovementOrView || bypassProtection);
             if (!resolution.evaluation().supported() || resolution.registration() == null) {
                 if (resolution.evaluation().reason() == ControlRejectionReason.PROTECTED_PLAYER
                         || resolution.evaluation().reason() == ControlRejectionReason.IMMUNE_TAG) {
@@ -455,8 +457,12 @@ public final class MentalControlRuntime {
                     && uuid.equals(target.getUUID());
             var protectsController = controller != null && (target == controller
                     || TeamRelations.areAllied(controller, target)
-                    || FriendlyFireSetting.shouldPrevent(controller, target));
+                    || FriendlyFireSetting.shouldPrevent(controller, target)
+                    || MentaloutControlContext.containsSubject(controller, target.getUUID()));
             if (protectsDestination || protectsController) return AttackDecision.DENY;
+            if (guardDirective.attackArea().filter(area -> !area.bounds().contains(target.position())).isPresent()) {
+                return AttackDecision.DENY;
+            }
             return target.getUUID().equals(selectedGuardTarget)
                     ? AttackDecision.ALLOW
                     : AttackDecision.DENY;
@@ -845,11 +851,12 @@ public final class MentalControlRuntime {
             for (var lease : state.leases.snapshot()) {
                 var controller = server.getPlayerList().getPlayer(lease.controllerId());
                 var subject = findLivingEntity(server, lease.subjectId());
+                var bypassProtection = controller != null && ControlTerminal.bypassesMentalProtection(controller, lease.source());
                 if (controller == null || !controller.isAlive()
                         || !controller.level().dimension().identifier().equals(lease.controllerDimension())
                         || subject == null || !subject.isAlive() || subject.isRemoved()
                         || !subject.level().dimension().identifier().equals(lease.subjectDimension())
-                        || MentalControlProtection.rejectionReason(subject) != null
+                        || !bypassProtection && MentalControlProtection.rejectionReason(subject) != null
                         || lease.source().equals(IMPRESSION_GUARD_SOURCE)
                         && !state.leases.hasImpressionAlliance(
                         lease.controllerId(),
@@ -868,7 +875,7 @@ public final class MentalControlRuntime {
                         break;
                     }
                 }
-                if (!invalidLeaseIds.contains(lease.id())) {
+                if (!bypassProtection && !invalidLeaseIds.contains(lease.id())) {
                     MentalResistanceManager.markAffected(
                             controller,
                             subject,
@@ -883,7 +890,7 @@ public final class MentalControlRuntime {
             reconcileRecovering(server, state, removal);
 
             var failedBindings = new HashSet<UUID>();
-            for (var active : List.copyOf(state.activeBindings.values())) {
+            for (var active : state.activeBindings.snapshot()) {
                 try {
                     active.binding().tick();
                 } catch (Throwable throwable) {
@@ -903,7 +910,7 @@ public final class MentalControlRuntime {
 
             var completionStates = new HashMap<UUID, Boolean>();
             var completionFailures = new HashSet<UUID>();
-            for (var active : List.copyOf(state.activeBindings.values())) {
+            for (var active : state.activeBindings.snapshot()) {
                 try {
                     completionStates.merge(
                             active.leaseId(),
@@ -930,7 +937,7 @@ public final class MentalControlRuntime {
                     .filter(leaseId -> !completionFailures.contains(leaseId))
                     .collect(Collectors.toUnmodifiableSet());
             if (!completedLeases.isEmpty()) {
-                for (var active : state.activeBindings.values()) {
+                for (var active : state.activeBindings.snapshot()) {
                     if (!completedLeases.contains(active.leaseId())) continue;
                     active.binding().failureReason().ifPresent(reason ->
                             recordFailure(state, active.leaseId(), reason));
@@ -962,26 +969,29 @@ public final class MentalControlRuntime {
         var server = subject.level().getServer();
         var state = stateIfPresent(server);
         if (server == null || state == null) return;
-        var failedLeases = new HashSet<UUID>();
         synchronized (state) {
-            for (var entry : List.copyOf(state.activeBindings.entrySet())) {
-                if (!entry.getKey().subjectId().equals(subject.getUUID())
-                        || !entry.getValue().capability().domains().contains(ControlDomain.VIEW)) continue;
+            var bindings = state.activeBindings.forSubject(subject.getUUID());
+            if (bindings.isEmpty()) return;
+            Set<UUID> failedLeases = null;
+            for (var active : bindings) {
+                if (!active.capability().domains().contains(ControlDomain.VIEW)) continue;
                 try {
-                    entry.getValue().binding().beforeLookControlTick();
+                    active.binding().beforeLookControlTick();
                 } catch (Throwable throwable) {
                     AcademyCraft.LOGGER.error(
                             "Mental control binding {} failed before look control tick",
-                            entry.getValue().leaseId(),
+                            active.leaseId(),
                             throwable
                     );
-                    failedLeases.add(entry.getValue().leaseId());
+                    if (failedLeases == null) failedLeases = new HashSet<>();
+                    failedLeases.add(active.leaseId());
                 }
             }
-            if (!failedLeases.isEmpty()) {
+            if (failedLeases != null) {
                 recordFailures(state, failedLeases, ControlFailureReason.ADAPTER_ERROR);
                 var failures = state.leases.removeAll(failedLeases);
                 reconcileRecovering(server, state, failures);
+                removeEmptyState(server, state);
             }
         }
         removeEmptyState(server, state);
@@ -992,33 +1002,34 @@ public final class MentalControlRuntime {
         var server = mob.level().getServer();
         var state = stateIfPresent(server);
         if (server == null || state == null) return;
-        var failedLeases = new HashSet<UUID>();
         synchronized (state) {
-            for (var entry : List.copyOf(state.activeBindings.entrySet())) {
-                if (!entry.getKey().subjectId().equals(mob.getUUID())
-                        || !entry.getValue().capability().domains().contains(ControlDomain.MOVEMENT)) {
-                    continue;
-                }
+            var bindings = state.activeBindings.forSubject(mob.getUUID());
+            if (bindings.isEmpty()) return;
+            Set<UUID> failedLeases = null;
+            for (var active : bindings) {
+                if (!active.capability().domains().contains(ControlDomain.MOVEMENT)) continue;
                 try {
                     if (moveControlHook) {
-                        entry.getValue().binding().beforeMoveControlTick();
+                        active.binding().beforeMoveControlTick();
                     } else {
-                        entry.getValue().binding().beforeNavigationTick();
+                        active.binding().beforeNavigationTick();
                     }
                 } catch (Throwable throwable) {
                     AcademyCraft.LOGGER.error(
                             "Mental control binding {} failed before {} tick",
-                            entry.getValue().leaseId(),
+                            active.leaseId(),
                             moveControlHook ? "move control" : "navigation",
                             throwable
                     );
-                    failedLeases.add(entry.getValue().leaseId());
+                    if (failedLeases == null) failedLeases = new HashSet<>();
+                    failedLeases.add(active.leaseId());
                 }
             }
-            if (!failedLeases.isEmpty()) {
+            if (failedLeases != null) {
                 recordFailures(state, failedLeases, ControlFailureReason.ADAPTER_ERROR);
                 var failures = state.leases.removeAll(failedLeases);
                 reconcileRecovering(server, state, failures);
+                removeEmptyState(server, state);
             }
         }
         removeEmptyState(server, state);
@@ -1049,6 +1060,14 @@ public final class MentalControlRuntime {
     }
 
     public static void releaseBySubject(MinecraftServer server, UUID subjectId) {
+        releaseBySubject(server, subjectId, false);
+    }
+
+    public static void releaseBySubjectForProtection(MinecraftServer server, UUID subjectId) {
+        releaseBySubject(server, subjectId, true);
+    }
+
+    private static void releaseBySubject(MinecraftServer server, UUID subjectId, boolean preserveDebugControl) {
         Objects.requireNonNull(server, "server");
         Objects.requireNonNull(subjectId, "subjectId");
         var state = stateIfPresent(server);
@@ -1057,7 +1076,12 @@ public final class MentalControlRuntime {
             state.targetWhitelist.releaseEntity(subjectId);
             state.guardTargets.remove(subjectId);
             state.guardTargets.entrySet().removeIf(entry -> entry.getValue().equals(subjectId));
-            var removal = state.leases.removeBySubject(subjectId);
+            var removal = preserveDebugControl
+                    ? state.leases.removeBySubject(subjectId, lease -> {
+                        var controller = server.getPlayerList().getPlayer(lease.input().controllerId());
+                        return controller == null || !ControlTerminal.bypassesMentalProtection(controller, lease.input().source());
+                    })
+                    : state.leases.removeBySubject(subjectId);
             recordTerminalStates(state, removal.leaseIds(), ControlState.CANCELLED);
             reconcileRecovering(server, state, removal);
         }
@@ -1442,14 +1466,13 @@ public final class MentalControlRuntime {
             return;
         }
         for (var capability : ControlCapability.values()) {
-            var key = new BindingKey(subjectId, capability);
-            var current = state.activeBindings.get(key);
+            var current = state.activeBindings.get(subjectId, capability);
             var effective = state.leases.effective(subjectId, capability, now);
             if (current != null && effective != null && current.leaseId().equals(effective.leaseId())) {
                 continue;
             }
             if (current != null) {
-                state.activeBindings.remove(key);
+                state.activeBindings.remove(subjectId, capability);
                 closeBinding(current);
             }
             if (effective == null) continue;
@@ -1479,7 +1502,8 @@ public final class MentalControlRuntime {
                         "Mental control adapter returned a null binding"
                 );
                 state.activeBindings.put(
-                        key,
+                        subjectId,
+                        capability,
                         new ActiveBinding(effective.leaseId(), capability, new SafeBinding(binding,
                                 capability == ControlCapability.AI_CONTROL && subject instanceof Mob mob ? mob : null))
                 );
@@ -1497,17 +1521,11 @@ public final class MentalControlRuntime {
     }
 
     private static void closeBindingsForSubject(ServerState state, UUID subjectId) {
-        var iterator = state.activeBindings.entrySet().iterator();
-        while (iterator.hasNext()) {
-            var entry = iterator.next();
-            if (!entry.getKey().subjectId().equals(subjectId)) continue;
-            iterator.remove();
-            closeBinding(entry.getValue());
-        }
+        state.activeBindings.removeSubject(subjectId).forEach(MentalControlRuntime::closeBinding);
     }
 
     private static void closeAllBindings(ServerState state) {
-        state.activeBindings.values().forEach(MentalControlRuntime::closeBinding);
+        state.activeBindings.snapshot().forEach(MentalControlRuntime::closeBinding);
         state.activeBindings.clear();
     }
 
@@ -1609,7 +1627,7 @@ public final class MentalControlRuntime {
 
     private static final class ServerState {
         private final LeaseTable leases = new LeaseTable();
-        private final Map<BindingKey, ActiveBinding> activeBindings = new HashMap<>();
+        private final SubjectBindingIndex<ActiveBinding> activeBindings = new SubjectBindingIndex<>();
         private final TargetWhitelist targetWhitelist = new TargetWhitelist();
         private final Map<UUID, UUID> guardTargets = new HashMap<>();
         private final Map<UUID, WeakReference<RuntimeHandle>> handles = new HashMap<>();
@@ -1665,9 +1683,6 @@ public final class MentalControlRuntime {
     }
 
     private record TargetAuthorization(UUID targetId, UUID relationLeaseId, long expiresAt) {
-    }
-
-    private record BindingKey(UUID subjectId, ControlCapability capability) {
     }
 
     private record ActiveBinding(UUID leaseId, ControlCapability capability, SafeBinding binding) {
@@ -2130,6 +2145,15 @@ public final class MentalControlRuntime {
 
         synchronized RemovalResult removeBySubject(UUID subjectId) {
             return removeAll(Set.copyOf(leasesBySubject.getOrDefault(subjectId, Set.of())));
+        }
+
+        synchronized RemovalResult removeBySubject(UUID subjectId, java.util.function.Predicate<LeaseRecord> filter) {
+            var matching = new HashSet<UUID>();
+            for (var id : leasesBySubject.getOrDefault(subjectId, Set.of())) {
+                var lease = leases.get(id);
+                if (lease != null && filter.test(lease)) matching.add(id);
+            }
+            return removeAll(matching);
         }
 
 

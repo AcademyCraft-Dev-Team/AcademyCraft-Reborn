@@ -20,7 +20,9 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -241,6 +243,7 @@ public final class TailwindField extends Skill {
         }
 
         private static void createField(ServerPlayer player, TailwindField skill, Mode mode) {
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_PALM_PUSH, 10);
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var radius = BASE_RADIUS * (milestone >= 1 ? 1.2 : 1.0)
                     * AeromanipConfig.rangeMultiplier(player, SkillNames.TAILWIND_FIELD);

@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.meltdowner.skills.lv4;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -171,6 +174,7 @@ public final class JetStrike extends Skill {
                 player.resetFallDistance();
                 player.setDeltaMovement(velocity.x, velocity.y + 0.15, velocity.z);
                 player.connection.send(new ClientboundSetEntityMotionPacket(player));
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MELT_JET_DASH, 9);
             }
 
             var skill = Skills.JET_STRIKE.get();

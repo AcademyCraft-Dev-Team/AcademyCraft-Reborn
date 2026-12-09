@@ -226,6 +226,11 @@ public abstract class Skill {
         return executeActiveInternal(player, calculator, null, action, NO_STACK_GROUP, NO_STACK_LIMIT, true);
     }
 
+    /** One-shot precision cast of a learned skill whose maintenance mode can remain off. */
+    protected final boolean executeLearnedProgramActive(ServerPlayer player, CostCalculator calculator, SkillAction action) {
+        return executeActiveInternal(player, calculator, null, action, NO_STACK_GROUP, NO_STACK_LIMIT, true, true);
+    }
+
     private boolean executeActiveInternal(
             ServerPlayer player,
             CostCalculator calculator,
@@ -235,7 +240,16 @@ public abstract class Skill {
             int stackLimit,
             boolean reportInsufficientCp
     ) {
-        if (!isEnabled(player)) return false;
+        return executeActiveInternal(player, calculator, resourceCalculator, action, stackGroup, stackLimit,
+                reportInsufficientCp, false);
+    }
+
+    private boolean executeActiveInternal(ServerPlayer player, CostCalculator calculator,
+            @Nullable CostCalculator resourceCalculator, SkillAction action, String stackGroup, int stackLimit,
+            boolean reportInsufficientCp, boolean learnedCast) {
+        if (learnedCast
+                ? getRuntimeData(player).isEmpty() || !isAccessible(player) || !SkillTuning.isSkillEnabled(player, this)
+                : !isEnabled(player)) return false;
 
         var preEvent = new SkillExecutionPreEvent(this, player, false);
         NeoForge.EVENT_BUS.post(preEvent);

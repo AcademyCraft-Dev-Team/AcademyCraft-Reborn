@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.electromaster.skills.lv3;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -443,7 +446,10 @@ public class MagnetManipulation extends Skill {
                 end();
                 return;
             }
-            if (movingTicks == 0) skill.reportTrigger(player);
+            if (movingTicks == 0) {
+                skill.reportTrigger(player);
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_MAGNET_CHANNEL, 12);
+            }
             skill.reportActivity(player, true);
             movingTicks++;
         }

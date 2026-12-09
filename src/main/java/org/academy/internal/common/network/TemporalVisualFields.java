@@ -12,6 +12,7 @@ import java.util.List;
 public record TemporalVisualFields(Identifier dimension, List<Field> fields) implements CustomPacketPayload {
     public static final int PARTICLE = 1;
     public static final int BLOCK_ENTITY = 2;
+    public static final int WEATHER = 4;
 
     public record Field(int channels, double scale, double x, double y, double z, double radius) {}
 

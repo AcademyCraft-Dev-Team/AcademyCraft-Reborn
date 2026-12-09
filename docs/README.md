@@ -30,6 +30,7 @@
 | --- | --- |
 | [`ABILITY_SKILL_REFERENCE.zh-CN.md`](ABILITY_SKILL_REFERENCE.zh-CN.md) | **技能单一事实来源**：分类/等级/ID/中文名/前置/默认按键/CP 与资源消耗/迭代/堆叠/效果摘要。原 `ABILITY_SKILL_USAGE_GUIDE.md`、`SKILL_IMPLEMENTATION_CONTROL_MATRIX.md`、`SKILL_EFFECT_COST_ITERATION_STACK_MATRIX.md`、`ability_skill_dependencies.md` 已合并至此 |
 | [`ability-skill-architecture.md`](ability-skill-architecture.md) | 代码布局、包职责、可复用的公共方法边界（原 `ability-skill-layout.md` + `ability-skill-common-methods.md`） |
+| [`skill_sound_design_plan.zh-CN.md`](skill_sound_design_plan.zh-CN.md) | 技能音效方案、逐技能配音设计、样片批次与联机验收 |
 | [`NON_COMMON_SKILL_PROFICIENCY_PLAN.md`](NON_COMMON_SKILL_PROFICIENCY_PLAN.md) | 1000/2000/3000 熟练度里程碑方案与实现入口 |
 | [`ABILITY_PROGRAM_NODE_CATALOG.zh-CN.md`](ABILITY_PROGRAM_NODE_CATALOG.zh-CN.md) | 精密操作/能力程序节点总表（含结构操作节点族） |
 | [`precision_operation_text_nodes.md`](precision_operation_text_nodes.md) | 文本分割与坐标解析节点 |

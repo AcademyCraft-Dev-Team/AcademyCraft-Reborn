@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.meltdowner.skills.lv5;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -8,6 +11,7 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.Vec3;
+import org.academy.AcademyCraft;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
@@ -52,7 +56,7 @@ public final class ZeroDimensionPoint extends Skill {
         super(Builder.of(AbilityCategories.MELTDOWNER.get()).damage().level(AbilityLevel.LEVEL5)
                 .energyCost(150_000).cpCost(CP_COST).longIterationTicks(ITERATION_POINTS).maxStacks(NO_STACK_LIMIT)
                 .damageType(DamageTypes.ZERO_DIMENSION_POINT)
-                .icon(AbilityCategories.MELTDOWNER.get().getDeveloperIcon())
+                .icon(AcademyCraft.academy("textures/ability/meltdowner/skill/zero_dimension_point/icon.png"))
                 .dependsOn(Skills.DISINTEGRATE));
     }
 
@@ -138,6 +142,10 @@ public final class ZeroDimensionPoint extends Skill {
                 }
                 org.academy.internal.server.vfx.SkillVfxRuntime.emit(level,
                         new org.academy.api.common.vfx.SkillVfxState.DimensionCut(end, origin, across, 18));
+                var neutralAcross = bladeAcross(forward, null, player.getYRot());
+                var roll = neutralAcross == null ? 0f : (float) Math.atan2(
+                        forward.dot(neutralAcross.cross(across)), neutralAcross.dot(across));
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MELT_ZERO_POINT_CUT, 12, roll, false);
             });
         }
 

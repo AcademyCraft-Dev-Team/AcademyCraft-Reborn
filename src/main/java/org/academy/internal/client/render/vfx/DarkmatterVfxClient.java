@@ -260,13 +260,14 @@ public final class DarkmatterVfxClient {
             var mc = Minecraft.getInstance();
             firstPerson = subject == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson();
             float subjectPhase = subject == null ? partialTick : TemporalEntityPresentation.samplePhase(subject, partialTick);
-            if (subject != null && !subject.isRemoved()) {
+            if (subject != null && !subject.isRemoved() && state.kind != Kind.CUT) {
                 origin = TemporalEntityPresentation.samplePosition(subject, partialTick, subjectPhase);
             }
             position.set((float) origin.x, (float) origin.y, (float) origin.z);
             active.setPosition(position);
             if (state.kind == Kind.CUT || state.kind == Kind.WING_STRIKE)
-                rotation.rotationTo(0, 0, 1, (float) state.direction.x, (float) state.direction.y, (float) state.direction.z);
+                rotation.rotationTo(0, 0, 1, (float) state.direction.x, (float) state.direction.y, (float) state.direction.z)
+                        .rotateZ(state.roll);
             else rotation.identity();
             active.setRotation(rotation);
             inverse.set(rotation).conjugate();

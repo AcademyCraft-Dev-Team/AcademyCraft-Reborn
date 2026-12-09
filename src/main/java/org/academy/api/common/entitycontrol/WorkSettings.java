@@ -20,13 +20,14 @@ import java.util.ArrayList;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Block;
+import org.academy.api.common.ability.program.ProgramFactor;
 
 /** Immutable, validated settings shared by RTS orders, adapters and precision programs. */
 public record WorkSettings(Mode mode, boolean repeat, boolean harvest, boolean replant,
                            boolean denyList, List<String> filters,
                            Optional<BlockPos> input, Optional<BlockPos> output, MiningReach miningReach,
                            List<BlockPos> positions) {
-    public static final int MAX_POSITIONS = 128;
+    public static final int MAX_POSITIONS = ProgramFactor.Collection.MAX_MEMBERS;
     private static final Map<WorkSettings, CompiledFilters> COMPILED = new WeakHashMap<>();
     private static final class CompiledFilters {
         final List<Identifier> ids = new ArrayList<>();
@@ -49,8 +50,9 @@ public record WorkSettings(Mode mode, boolean repeat, boolean harvest, boolean r
         synchronized (COMPILED) { return COMPILED.computeIfAbsent(this, settings -> new CompiledFilters(settings.filters)); }
     }
     public enum Mode {
-        MINING, FARMING, LOGGING, SUGAR_CANE, CLEARING, SHEARING, MILKING, FEEDING, COLLECT;
+        MINING, FARMING, LOGGING, SUGAR_CANE, CLEARING, SHEARING, MILKING, FEEDING, COLLECT, EQUIPPING, BUILDING;
         public boolean animals() { return this == SHEARING || this == MILKING || this == FEEDING; }
+        public boolean supplyOrder() { return this == EQUIPPING || this == BUILDING; }
     }
 
     public enum MiningReach { ADAPTIVE, AREA, NEARBY }
@@ -97,6 +99,7 @@ public record WorkSettings(Mode mode, boolean repeat, boolean harvest, boolean r
         }
         input = input.map(BlockPos::immutable);
         output = output.map(BlockPos::immutable);
+        if (mode.supplyOrder() && input.isEmpty()) throw new IllegalArgumentException("Missing work supply position");
         if (positions.size() > MAX_POSITIONS) throw new IllegalArgumentException("Too many work positions");
         positions = positions.stream().map(BlockPos::immutable).distinct().toList();
     }

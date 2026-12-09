@@ -108,15 +108,17 @@ class ProgramPaletteCatalogTest {
 
     @Test
     void abilityActionsFollowTheirRequestedOrderAfterCommonActions() {
-        assertAbilityActions("aeromanip", "core/action/factor_airflow_push", "aeromanip/action/airflow_push",
+        assertAbilityActions("aeromanip", "aeromanip/action/airflow_push",
                 "aeromanip/action/converging_airflow", "aeromanip/action/vortex_pull", "aeromanip/action/adiabatic_compression",
-                "aeromanip/action/place_temporary_jet_nozzle", "aeromanip/action/fire_jets",
+                "aeromanip/action/place_temporary_jet_nozzle", "core/action/compressed_air_platform", "aeromanip/action/fire_jets",
                 "aeromanip/action/structure/extract", "core/action/aeromanip_center_motion", "aeromanip/action/laminar_cut");
         assertAbilityActions("accelerator", "core/action/factor_vector_push", "accelerator/action/displace_target",
+                "core/action/throw_held_block",
                 "accelerator/action/kinetic_shockwave", "accelerator/action/redirect_projectile", "accelerator/action/rewrite_motion",
                 "accelerator/action/structure/extract", "core/action/accelerator_center_motion");
         assertAbilityActions("darkmatter", "darkmatter/action/darkmatter_cut", "darkmatter/action/darkmatter_interference",
-                "darkmatter/action/disassemble", "core/action/darkmatter_construct", "core/action/darkmatter_tune",
+                "darkmatter/action/disassemble", "core/action/darkmatter_construct", "core/action/darkmatter_contact_thrust",
+                "core/action/darkmatter_tune",
                 "core/action/darkmatter_collect", "core/query/darkmatter_entanglement", "core/action/darkmatter_settle",
                 "darkmatter/action/create_beetle");
         assertAbilityActions("electromaster", "electromaster/action/arc_discharge", "electromaster/action/chain_discharge",

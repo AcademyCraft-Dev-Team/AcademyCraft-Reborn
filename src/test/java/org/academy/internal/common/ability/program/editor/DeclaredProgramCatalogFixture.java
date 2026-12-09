@@ -1,6 +1,8 @@
 package org.academy.internal.common.ability.program.editor;
 
 import org.academy.internal.common.ability.program.ProgramFactorCatalog;
+import org.academy.internal.common.ability.program.ProgramGroupAction;
+import org.academy.api.common.ability.program.ProgramNodeType;
 
 import java.util.LinkedHashMap;
 
@@ -11,18 +13,21 @@ public final class DeclaredProgramCatalogFixture {
     public static ProgramEditorNodeCatalog from(ProgramEditorNodeCatalog live) {
         var entries = new LinkedHashMap<net.minecraft.resources.Identifier, ProgramEditorNodeCatalog.Entry>();
         for (var entry : live.entries()) {
-            if (entry.type() instanceof ProgramFactorCatalog.Adapter<?> adapter && adapter.source().equals(entry.id())) {
-                entry = original(entry, adapter);
+            var group = entry.type() instanceof ProgramGroupAction<?> grouped ? grouped : null;
+            var type = group == null ? entry.type() : group.original();
+            if (type instanceof ProgramFactorCatalog.Adapter<?> adapter && adapter.source().equals(entry.id())) {
+                type = adapter.original();
             }
+            if (type != entry.type()) entry = original(entry, type);
             entries.put(entry.id(), entry);
         }
         return new ProgramEditorNodeCatalog(live.category(), entries);
     }
 
     private static <C> ProgramEditorNodeCatalog.Entry original(
-            ProgramEditorNodeCatalog.Entry entry, ProgramFactorCatalog.Adapter<C> adapter) {
-        var type = adapter.original();
+            ProgramEditorNodeCatalog.Entry entry, ProgramNodeType<C> type) {
         var configuration = entry.defaultConfiguration();
+        configuration.getAsJsonObject().remove(ProgramGroupAction.MODE);
         var decoded = type.configurationCodec().parse(com.mojang.serialization.JsonOps.INSTANCE, configuration).getOrThrow();
         return new ProgramEditorNodeCatalog.Entry(entry.id(), type, configuration, type.resolvedSchema(decoded),
                 entry.group(), entry.displayName(), entry.translationKey(), entry.portTranslationPrefix(),

@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.teleport.skills.lv4.area;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -91,6 +94,7 @@ public final class AreaTeleportStart {
                     || !validate(level, player, source, destination, transform, swap)) return;
 
             skill.executeAreaTeleport(player, (ctx, actualCost) -> {
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_COOP_LINK, 11);
                 if (move(level, player, source, destination, transform, swap,
                         ctx.milestone() >= 2)) {
                     AreaTeleportState.clear(player.getUUID());

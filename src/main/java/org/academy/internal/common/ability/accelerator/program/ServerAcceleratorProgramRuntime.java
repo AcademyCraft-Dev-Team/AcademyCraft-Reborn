@@ -50,6 +50,7 @@ import org.academy.internal.common.ability.program.StructureProgramActions;
 import org.academy.internal.common.ability.program.SubLevelProgramControl;
 import org.academy.internal.common.ability.program.ProgramOrientationControl;
 import org.academy.internal.common.ability.program.StructureStaticizationRunner;
+import org.academy.internal.common.ability.program.ProgramReach;
 import org.academy.internal.common.ability.program.registry.AbilityProgramSpatialRanges;
 import org.academy.internal.common.ability.program.ProgramPowerScale;
 import org.academy.internal.common.ability.program.ProgramVmDiagnostic;
@@ -72,7 +73,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             AcceleratorProgramNodeCatalog.ACCELERATOR).queryRange();
     public static final double MAX_ACTION_RANGE = AbilityProgramSpatialRanges.forCategory(
             AcceleratorProgramNodeCatalog.ACCELERATOR).actionRange();
-    public static final int MAX_QUERY_RESULTS = 128;
+    public static final int MAX_QUERY_RESULTS = ProgramFactor.Collection.MAX_MEMBERS;
     private static final float STRUCTURE_EXTRACT_COST = 30.0f;
     private static final float STRUCTURE_CONTROL_COST = 10.0f;
     private static final float STRUCTURE_MOVE_COST = 5.0f;
@@ -83,6 +84,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
     private final float costMultiplier;
     private final ImpactBatch impactBatch = new ImpactBatch();
     private final ServerProgramTargetResolver targets;
+    private final ProgramReach actionReach;
     private final UUID runtimeToken = UUID.randomUUID();
     private final SubLevelProgramControl subLevelControls;
     private final ProgramOrientationControl orientationControls;
@@ -108,10 +110,11 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
     public ServerAcceleratorProgramRuntime(ServerPlayer player, float costMultiplier) {
         this.player = Objects.requireNonNull(player, "player");
         this.costMultiplier = requireCostMultiplier(costMultiplier);
-        targets = new ServerProgramTargetResolver(player, MAX_QUERY_RANGE, MAX_QUERY_RESULTS);
-        subLevelControls = new SubLevelProgramControl(player, runtimeToken, MAX_ACTION_RANGE);
-        orientationControls = new ProgramOrientationControl(player, MAX_ACTION_RANGE, this::validateOrientationControl);
-        groupControls = new org.academy.internal.common.ability.program.ServerStructureGroupControl(player, MAX_ACTION_RANGE, Skills.KINETIC_THROW.get(),
+        targets = new ServerProgramTargetResolver(player, AcceleratorProgramNodeCatalog.ACCELERATOR, MAX_QUERY_RESULTS);
+        actionReach = ProgramReach.action(player, AcceleratorProgramNodeCatalog.ACCELERATOR);
+        subLevelControls = new SubLevelProgramControl(player, runtimeToken, actionReach);
+        orientationControls = new ProgramOrientationControl(player, actionReach, this::validateOrientationControl);
+        groupControls = new org.academy.internal.common.ability.program.ServerStructureGroupControl(player, actionReach, Skills.KINETIC_THROW.get(),
                 (STRUCTURE_CONTROL_COST + STRUCTURE_MOVE_COST) * costMultiplier,
                 () -> requireCasterReady(Skills.KINETIC_THROW.get()), reference -> null, reference -> org.academy.internal.common.ability.program.ServerStructureGroupMovement.Profile.kinetic(subLevelControls.kineticTier(reference.reference())));
     }
@@ -128,9 +131,9 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
 
             @Override
             public void validate() {
-                requireCasterReady(Skills.CROSSING_THE_ABYSS.get());
+                requireCasterLearned(Skills.CROSSING_THE_ABYSS.get());
                 if (!(entityReference instanceof LivingEntity living)
-                        || !CrossingTheAbyss.Server.canSeparate(player, living)) {
+                        || !CrossingTheAbyss.Server.canSeparate(player, living, true)) {
                     throw new IllegalArgumentException("Soul separation target is unavailable");
                 }
                 target = living;
@@ -138,7 +141,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
 
             @Override
             public ProgramActionTransaction.Undo apply() {
-                var handle = CrossingTheAbyss.Server.trySeparate(player, target, costMultiplier);
+                var handle = CrossingTheAbyss.Server.tryProgramSeparation(player, target, costMultiplier);
                 if (handle == null) throw new IllegalStateException("Soul separation was rejected");
                 return handle::cancel;
             }
@@ -173,20 +176,27 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             @Override
             public void validate() {
                 requireCasterLearned(Skills.WHITE_WING.get());
+                if (targets.values().isEmpty()) return;
                 subjects = targets.values().stream()
                         .filter(ProgramFactor.Entity.class::isInstance).map(ProgramFactor.Entity.class::cast)
                         .map(reference -> player.level().getEntity(reference.id()))
                         .filter(LivingEntity.class::isInstance).map(LivingEntity.class::cast).toList();
                 var result = WhiteWingActionsRuntime.checkGuard(player, subjects, costMultiplier);
                 if (result != AbilityCastResult.ACCEPTED) {
-                    throw new IllegalStateException("White-wing guard rejected: " + result);
+                    var diagnostic = switch (result) {
+                        case INVALID_TARGET -> ProgramVmDiagnostic.TARGET_INVALID;
+                        case INSUFFICIENT_CP -> ProgramVmDiagnostic.INSUFFICIENT_CP;
+                        default -> ProgramVmDiagnostic.ACTION_UNAVAILABLE;
+                    };
+                    throw new ProgramActionFailure(diagnostic, "white_wing_guard");
                 }
             }
 
             @Override
             public ProgramActionTransaction.Undo apply() {
+                if (subjects.isEmpty()) return ProgramActionTransaction.Undo.NONE;
                 var handle = WhiteWingActionsRuntime.tryGuard(player, subjects, costMultiplier);
-                if (handle == null) throw new IllegalStateException("White-wing guard was rejected");
+                if (handle == null) throw new ProgramActionFailure(ProgramVmDiagnostic.NATIVE_CAST_REJECTED, "white_wing_guard");
                 return handle::stop;
             }
         };
@@ -217,42 +227,25 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
 
     @Override
     public Optional<Object> lookTarget() {
-        var origin = worldPosition(player.getEyePosition());
-        var look = player.getViewVector(1.0f);
-        if (!isFiniteNonZero(look)) return Optional.empty();
-        return raycastEntity(
-                origin,
-                new ProgramDirection(look.x, look.y, look.z),
-                MAX_QUERY_RANGE
-        );
+        return targets.lookTarget();
     }
 
     @Override
     public Optional<ProgramBlockPosition> lookBlockTarget() {
-        var origin = worldPosition(player.getEyePosition());
-        var look = player.getViewVector(1.0f);
-        if (!isFiniteNonZero(look)) return Optional.empty();
-        return raycastBlock(
-                origin,
-                new ProgramDirection(look.x, look.y, look.z),
-                MAX_QUERY_RANGE
-        );
+        return targets.lookBlockTarget();
     }
 
     @Override
     public List<?> incomingProjectiles() {
-        return incomingProjectiles(player, MAX_QUERY_RANGE);
+        return incomingProjectiles(player, Double.POSITIVE_INFINITY);
     }
 
     public static List<Projectile> incomingProjectiles(ServerPlayer player, double radius) {
         var center = player.getBoundingBox().getCenter();
-        return player.level().getEntitiesOfClass(
-                        Projectile.class,
-                        player.getBoundingBox().inflate(radius),
+        return ProgramReach.query(player).resolve().entities(player, Projectile.class, radius,
                         projectile -> projectile.isAlive()
                                 && !projectile.isRemoved()
                                 && projectile.getOwner() != player
-                                && ServerProgramTargetResolver.isWithinRadius(player.position(), projectile.position(), radius)
                                 && isFiniteNonZero(projectile.getDeltaMovement())
                                 && projectile.getDeltaMovement().dot(
                                 center.subtract(projectile.getBoundingBox().getCenter())) > 0.0
@@ -276,7 +269,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             public void validate() {
                 requireCasterReady(Skills.VECTOR_ACCEL.get());
                 target = requireMovableEntity(entityReference);
-                requireEntityInRange(target, MAX_ACTION_RANGE);
+                requireEntityInRange(target);
                 requireFriendlyMovement(target);
                 if (!isFiniteNonZero(impulse)) {
                     throw new IllegalArgumentException("Vector impulse is invalid");
@@ -298,11 +291,12 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
         };
     }
 
+    @Override
     public ProgramActionTransaction.ProgramAction pushVelocity(Object reference, ProgramDirection direction, double speed) {
         return () -> {
             requireCasterReady(Skills.VECTOR_ACCEL.get());
             var target = requireMovableEntity(reference);
-            requireEntityInRange(target, MAX_ACTION_RANGE);
+            requireEntityInRange(target);
             requireFriendlyMovement(target);
             if (speed == 0) return ProgramActionTransaction.Undo.NONE;
             if (!EntityMotionGuard.canApplyMotionFrom(player, target)) {
@@ -314,11 +308,12 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
         };
     }
 
+    @Override
     public ProgramActionTransaction.ProgramAction pushStructure(
             ProgramStructureReference target, ProgramDirection direction, double speed) {
         return () -> {
             requireCasterReady(Skills.VECTOR_ACCEL.get());
-            var body = VectorStructureService.pushBody(player, target.reference(), target.runtimeId(), MAX_ACTION_RANGE)
+            var body = VectorStructureService.pushBody(player, target.reference(), target.runtimeId(), actionReach.resolve().spheres())
                     .orElseThrow(() -> new IllegalArgumentException("Structure is unavailable, controlled or outside program range"));
             if (speed == 0) return ProgramActionTransaction.Undo.NONE;
             charge(Skills.VECTOR_ACCEL.get(), vectorCost(AcceleratorProgramStrength.STANDARD));
@@ -344,7 +339,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             public void validate() {
                 requireCasterReady(Skills.VECTOR_ACCEL.get());
                 target = requireMovableEntity(entityReference);
-                requireEntityInRange(target, MAX_ACTION_RANGE);
+                requireEntityInRange(target);
                 requireFriendlyMovement(target);
                 if (!Double.isFinite(requested.x)
                         || !Double.isFinite(requested.y)
@@ -380,8 +375,23 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             ProgramDirection direction,
             AcceleratorProgramStrength strength
     ) {
-        return impactAction(() -> requireMovableEntity(entityReference)
-                .getBoundingBox().getCenter(), direction, impactLevel(strength), null);
+        var velocityDirection = normalized(direction);
+        int level = impactLevel(strength);
+        return () -> {
+            var skill = Skills.KINETIC_ENERGY_APPLIED.get();
+            requireCasterReady(skill);
+            var target = requireMovableEntity(entityReference);
+            if (!(target instanceof LivingEntity living)) {
+                throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_TYPE_UNSUPPORTED, "entity");
+            }
+            requireEntityInRange(living);
+            if (!KineticEnergyApplied.Server.canStrikeTarget(player, living)) {
+                throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_PROTECTED, "entity");
+            }
+            charge(skill, level * 10.0f);
+            KineticEnergyApplied.Server.strikeTarget(player, living, velocityDirection, level);
+            return ProgramActionTransaction.Undo.NONE;
+        };
     }
 
     @Override
@@ -393,7 +403,14 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             int radius
     ) {
         return impactAction(
-                () -> requireLocalPosition(position),
+                () -> {
+                    var point = targets.requireSameDimensionPosition(position);
+                    if (!actionReach.contains(point)) {
+                        throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_OUT_OF_RANGE, "position",
+                                Double.toString(actionReach.playerRadius()));
+                    }
+                    return point;
+                },
                 direction,
                 KineticEnergyApplied.PROGRAM_IMPACT_LEVEL,
                 new ConfiguredShockwave(power, destroyBlocks, radius)
@@ -417,7 +434,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                     throw new IllegalArgumentException("Projectile target is invalid");
                 }
                 projectile = value;
-                requireEntityInRange(projectile, MAX_ACTION_RANGE);
+                requireEntityInRange(projectile);
             }
 
             @Override
@@ -466,13 +483,13 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             public void validate() {
                 requireCasterReady(Skills.VECTOR_ACCEL.get());
                 target = requireMovableEntity(level().getEntity(entityReference.id()));
-                requireEntityInRange(target, MAX_ACTION_RANGE);
+                requireEntityInRange(target);
                 requireFriendlyMovement(target);
                 if (target.isPassenger() || target.isVehicle()) {
                     throw new IllegalArgumentException("Mounted entity displacement is not supported");
                 }
                 targetPosition = target.position().add(vector(direction).scale(displacementRange(strength)));
-                requirePositionInRange(targetPosition, MAX_ACTION_RANGE);
+                requirePositionInRange(targetPosition);
                 requireEntityMovementDestination(target, targetPosition);
             }
 
@@ -506,11 +523,11 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                         player, Skills.KINETIC_ENERGY_APPLIED.get())) {
                     throw new IllegalStateException("Kinetic block operations are disabled");
                 }
-                requirePositionInRange(new Vec3(block.x(), block.y(), block.z()), MAX_ACTION_RANGE + 1);
+
                 sourcePos = BlockPos.containing(block.x(), block.y(), block.z());
-                requireBlockInRange(sourcePos, MAX_ACTION_RANGE);
+                requireBlockInRange(sourcePos);
                 destinationPos = blockDisplacementDestination(sourcePos, direction, blockDisplacementRange(strength));
-                requireBlockInRange(destinationPos, MAX_ACTION_RANGE);
+                requireBlockInRange(destinationPos);
                 requireEditableBlock(sourcePos);
                 requireEditableBlock(destinationPos);
                 sourceState = level().getBlockState(sourcePos);
@@ -678,7 +695,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
     public ProgramStructureOperationResult structureControlStatus(ProgramStructureControl control) {
         requireCasterReady(Skills.KINETIC_THROW.get());
         var rejection = validateControl(control);
-        return rejection == null ? org.academy.internal.common.ability.program.ProgramStructureControlChecks.inspect(player, control, MAX_ACTION_RANGE)
+        return rejection == null ? org.academy.internal.common.ability.program.ProgramStructureControlChecks.inspect(player, control, actionReach)
                 : ProgramStructureOperationResult.rejected(rejection);
     }
 
@@ -853,43 +870,17 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
 
     @Override
     public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
-        if (!(entityReference instanceof Entity entity)
-                || !sameUsableLevel(entity)
-                || entity.distanceToSqr(player) > MAX_QUERY_RANGE * MAX_QUERY_RANGE) {
-            return Optional.empty();
-        }
-        return Optional.of(worldPosition(entity.position()));
+        return targets.positionOf(entityReference);
     }
 
     @Override
     public Optional<ProgramDirection> lookDirectionOf(Object entityReference) {
-        if (!(entityReference instanceof Entity entity)
-                || !sameUsableLevel(entity)
-                || entity.distanceToSqr(player) > MAX_QUERY_RANGE * MAX_QUERY_RANGE) {
-            return Optional.empty();
-        }
-        var look = entity.getLookAngle();
-        if (!isFiniteNonZero(look)) return Optional.empty();
-        return Optional.of(new ProgramDirection(look.x, look.y, look.z));
+        return targets.lookDirectionOf(entityReference);
     }
 
     @Override
     public List<?> entitiesAround(ProgramWorldPosition center, double radius) {
-        var origin = requireLocalPosition(center);
-        var boundedRadius = requireQueryRange(radius);
-        return level().getEntities(
-                        player,
-                        new AABB(origin, origin).inflate(boundedRadius),
-                        entity -> entity.isAlive()
-                                && !entity.isRemoved()
-                                && !entity.isSpectator()
-                                && !PvpSetting.shouldPrevent(player, entity)
-                                && ServerProgramTargetResolver.isWithinRadius(
-                                origin, entity.position(), boundedRadius)
-                ).stream()
-                .sorted(Comparator.comparing(entity -> entity.getUUID().toString()))
-                .limit(MAX_QUERY_RESULTS)
-                .toList();
+        return targets.entitiesAround(center, radius);
     }
 
     @Override
@@ -898,15 +889,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             ProgramDirection direction,
             double maximumDistance
     ) {
-        var start = requireLocalPosition(origin);
-        var distance = requireQueryRange(maximumDistance);
-        var end = start.add(normalized(direction).scale(distance));
-        var hit = level().clip(new ClipContext(
-                start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-        if (hit.getType() != HitResult.Type.BLOCK) return Optional.empty();
-        var block = hit.getBlockPos();
-        return Optional.of(new ProgramBlockPosition(
-                level().dimension().identifier(), block.getX(), block.getY(), block.getZ()));
+        return targets.raycastBlock(origin, direction, maximumDistance);
     }
 
     @Override
@@ -915,25 +898,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             ProgramDirection direction,
             double maximumDistance
     ) {
-        var start = requireLocalPosition(origin);
-        var distance = requireQueryRange(maximumDistance);
-        var fullEnd = start.add(normalized(direction).scale(distance));
-        var end = WorldBlockTargets.clip(player, start, fullEnd, ClipContext.Block.COLLIDER).position();
-        var hit = ProjectileUtil.getEntityHitResult(
-                level(),
-                player,
-                start,
-                end,
-                new AABB(start, end).inflate(1.0),
-                entity -> entity != player
-                        && entity.isAlive()
-                        && !entity.isRemoved()
-                        && !entity.isSpectator()
-                        && !PvpSetting.shouldPrevent(player, entity)
-                        && entity.isPickable(),
-                0.3f
-        );
-        return hit == null ? Optional.empty() : Optional.of(hit.getEntity());
+        return targets.raycastEntity(origin, direction, maximumDistance);
     }
 
     private ProgramActionTransaction.ProgramAction impactAction(
@@ -959,7 +924,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                     requireCasterLearned(Skills.KINETIC_ENERGY_APPLIED.get());
                 }
                 center = Objects.requireNonNull(position.get(), "Impact position");
-                requirePositionInRange(center, MAX_ACTION_RANGE);
+                requirePositionInRange(center);
                 var block = BlockPos.containing(center);
                 if (!level().hasChunkAt(block)
                         || !level().getWorldBorder().isWithinBounds(block)) {
@@ -1024,20 +989,20 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
         }
     }
 
-    private void requireEntityInRange(Entity entity, double range) {
-        if (entity.distanceToSqr(player) > range * range) {
+    private void requireEntityInRange(Entity entity) {
+        if (!actionReach.contains(entity.position())) {
             throw new IllegalArgumentException("Entity target is outside program range");
         }
     }
 
-    private void requirePositionInRange(Vec3 position, double range) {
-        if (position.distanceToSqr(player.position()) > range * range) {
+    private void requirePositionInRange(Vec3 position) {
+        if (!actionReach.contains(position)) {
             throw new IllegalArgumentException("Position is outside program range");
         }
     }
 
-    private void requireBlockInRange(BlockPos position, double range) {
-        if (Vec3.atCenterOf(position).distanceToSqr(player.position()) > range * range) {
+    private void requireBlockInRange(BlockPos position) {
+        if (!actionReach.contains(Vec3.atCenterOf(position))) {
             throw new IllegalArgumentException("Block is outside program range");
         }
     }
@@ -1099,8 +1064,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                 || !Double.isFinite(value.z)) {
             throw new IllegalArgumentException("Position is not finite");
         }
-        requirePositionInRange(value, MAX_QUERY_RANGE);
-        return value;
+        return targets.requireLocalPosition(position);
     }
 
     private BlockPos requireLocalBlock(ProgramBlockPosition position) {
@@ -1115,9 +1079,9 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
         if (block == null) {
             throw new IllegalArgumentException("Structure host block is missing");
         }
-        var center = targets.requireLocalPosition(new ProgramWorldPosition(
+        var center = targets.requireSameDimensionPosition(new ProgramWorldPosition(
                 block.dimension(), block.x() + 0.5, block.y() + 0.5, block.z() + 0.5));
-        if (center.distanceToSqr(player.position()) > MAX_ACTION_RANGE * MAX_ACTION_RANGE) {
+        if (!actionReach.contains(center)) {
             throw new IllegalArgumentException("Structure host block is outside program range");
         }
         var position = new BlockPos(block.x(), block.y(), block.z());
@@ -1175,7 +1139,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             point = anchorWorld;
         }
         if (target != null) {
-            point = targets.requireLocalPosition(target);
+            point = targets.requireSameDimensionPosition(target);
         }
         if (point == null) return null;
         if (anchorWorld != null && target != null) {
@@ -1184,7 +1148,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             var center = state.pose().localToWorldPoint(state.localCenterOfMass());
             point = point.add(center.subtract(anchorWorld));
         }
-        if (point.distanceToSqr(player.position()) > MAX_ACTION_RANGE * MAX_ACTION_RANGE) return null;
+        if (!actionReach.contains(point)) return null;
         return point;
     }
 
@@ -1307,17 +1271,15 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
 
     private static final class ImpactBatch {
         private final ArrayList<Float> costs = new ArrayList<>();
-        private boolean reserved;
 
         private void add(float cost) {
-            if (reserved) throw new IllegalStateException("Cannot extend a reserved impact batch");
             costs.add(cost);
         }
 
         private boolean reserve(ServerPlayer player) {
-            if (reserved) return true;
+            if (costs.isEmpty()) return true;
             if (!KineticEnergyApplied.Server.tryReserveProgramImpactCosts(player, costs)) return false;
-            reserved = true;
+            costs.clear();
             return true;
         }
     }

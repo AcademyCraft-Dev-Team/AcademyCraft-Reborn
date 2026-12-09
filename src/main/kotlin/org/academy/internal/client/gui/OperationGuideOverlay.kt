@@ -4,6 +4,8 @@ import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.network.chat.Component
 import net.minecraft.util.Util
+import org.academy.internal.client.gui.chrome.SkillChromeDraw
+import org.academy.internal.client.gui.chrome.SkillGuiTokens
 
 class OperationGuideOverlay {
     private var referenceOpen = false
@@ -35,8 +37,7 @@ class OperationGuideOverlay {
         val height = textRows * lineHeight + PADDING * 2
         val x = (right - width).coerceIn(MARGIN, graphics.guiWidth() - MARGIN - width)
         graphics.nextStratum()
-        graphics.fill(x, below, x + width, below + height, BODY)
-        graphics.fill(x, below, x + width, below + 1, DIM)
+        SkillChromeDraw.drawTerminalFrame(graphics, x, below, width, height, bgColor = SkillGuiTokens.SURFACE_POPUP)
         for (index in 0 until textRows) {
             val y = below + PADDING + index * lineHeight
             if (index == textRows - 1 && textRows < lines.size) {
@@ -80,8 +81,7 @@ class OperationGuideOverlay {
         val height = kotlin.math.ceil(rows * lineStride * scale).toInt() + PADDING * 2
         val x = (right - width).coerceIn(MARGIN, graphics.guiWidth() - MARGIN - width)
         graphics.nextStratum()
-        graphics.fill(x, top, x + width, top + height, BODY)
-        graphics.fill(x, top, x + width, top + 1, DIM)
+        SkillChromeDraw.drawTerminalFrame(graphics, x, top, width, height, bgColor = SkillGuiTokens.SURFACE_POPUP)
         val divider = x + PADDING + columnWidth + PADDING / 2
         graphics.fill(divider, top + PADDING, divider + 1, top + height - PADDING, 0x40FFFFFF)
         val pose = graphics.pose()

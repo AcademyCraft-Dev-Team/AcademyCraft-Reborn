@@ -27,6 +27,15 @@ public final class ProgramExecutionFrame {
     private final @Nullable ProgramInvocationContext invocation;
     private final @Nullable LongSupplier gameTime;
     private boolean soundsMuted;
+    private final java.util.Set<java.util.UUID> pendingWorkOrders = new java.util.HashSet<>();
+
+    void markWorkPending(java.util.UUID order) {
+        pendingWorkOrders.add(order);
+    }
+
+    boolean isWorkPending(java.util.UUID order) {
+        return pendingWorkOrders.contains(order);
+    }
 
     public ProgramExecutionFrame(
             ProgramActionTransaction transaction,

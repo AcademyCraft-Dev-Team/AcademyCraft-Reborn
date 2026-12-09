@@ -4,6 +4,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.util.LevelUtil;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 
@@ -25,7 +27,12 @@ public final class StructureCutDamage {
      */
     public record Request(Vec3 start, Vec3 end, Vec3 planeDirection,
                           double halfWidth, double halfThickness, MaterialRule materials,
-                          StructureDamage.DropPolicy drops, boolean simulate) {
+                          StructureDamage.DropPolicy drops, boolean simulate, LevelUtil.@Nullable BlockDropHandler loot) {
+        public Request(Vec3 start, Vec3 end, Vec3 planeDirection, double halfWidth, double halfThickness,
+                       MaterialRule materials, StructureDamage.DropPolicy drops, boolean simulate) {
+            this(start, end, planeDirection, halfWidth, halfThickness, materials, drops, simulate, null);
+        }
+
         public Request {
             Objects.requireNonNull(start, "start");
             Objects.requireNonNull(end, "end");

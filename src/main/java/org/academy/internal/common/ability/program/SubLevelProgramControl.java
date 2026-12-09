@@ -54,14 +54,14 @@ public final class SubLevelProgramControl {
 
     private final ServerPlayer player;
     private final UUID runtimeToken;
-    private final double maximumRange;
+    private final ProgramReach reach;
     private final Map<UUID, ProgramStructureControl> controls = new HashMap<>();
     private final Map<StructureRef, Integer> kineticTiers = new HashMap<>();
 
-    public SubLevelProgramControl(ServerPlayer player, UUID runtimeToken, double maximumRange) {
+    public SubLevelProgramControl(ServerPlayer player, UUID runtimeToken, ProgramReach reach) {
         this.player = player;
         this.runtimeToken = runtimeToken;
-        this.maximumRange = maximumRange;
+        this.reach = reach;
     }
 
     public Acquisition acquire(ProgramStructureReference structure) {
@@ -169,7 +169,7 @@ public final class SubLevelProgramControl {
         var block = BlockPos.containing(destination);
         if (!player.level().hasChunkAt(block) || !player.level().isInWorldBounds(block)
                 || !player.level().getWorldBorder().isWithinBounds(block)) return rejected("target_unavailable");
-        if (destination.distanceToSqr(player.position()) > maximumRange * maximumRange) {
+        if (!reach.contains(destination)) {
             return rejected("target_out_of_range");
         }
         var nativeParticipation = magnetic ? magneticParticipation(control.reference()) : 1.0;
@@ -229,7 +229,7 @@ public final class SubLevelProgramControl {
             return rejected("target_dimension_mismatch");
         }
         var destination = target == null ? null : new Vec3(target.x(), target.y(), target.z());
-        if (destination != null && destination.distanceToSqr(player.position()) > maximumRange * maximumRange) {
+        if (destination != null && !reach.contains(destination)) {
             return rejected("target_out_of_range");
         }
         var nozzles = jetNozzles(control.reference()).stream().filter(nozzle -> anchor == null
@@ -312,7 +312,7 @@ public final class SubLevelProgramControl {
                 == StructureDirectControl.Status.ACTIVE)) return rejected("structure_controlled");
         var id = SubLevelStructureRefs.id(structure.reference()).orElseThrow();
         var position = target == null ? null : new BlockPos(target.x(), target.y(), target.z());
-        var restored = SubLevelSkillSupport.staticize(player.level().getServer(), id, position, player, maximumRange);
+        var restored = SubLevelSkillSupport.staticize(player.level().getServer(), id, position, player, reach.resolve()::contains);
         if (!restored.succeeded()) return rejected(restored.detail());
         for (var control : controls.values().stream()
                 .filter(value -> value.reference().equals(structure.reference())).toList()) release(control);
@@ -333,7 +333,7 @@ public final class SubLevelProgramControl {
         if (subLevel == null || subLevel.state() != SubLevelState.ACTIVE && subLevel.state() != SubLevelState.SLEEPING) {
             return "structure_unavailable";
         }
-        if (subLevel.worldBounds().distanceToSqr(player.position()) > maximumRange * maximumRange) {
+        if (!reach.resolve().intersects(subLevel.worldBounds())) {
             return "structure_out_of_range";
         }
         return null;
@@ -431,7 +431,7 @@ public final class SubLevelProgramControl {
             var motion = StructureDynamics.motion(player.level(), control.reference()).orElse(null);
             if (motion == null) return false;
             var origin = motion.pose().localToWorldPoint(localPoint);
-            if (origin.distanceToSqr(player.position()) > owner.maximumRange * owner.maximumRange) return false;
+            if (!owner.reach.contains(origin)) return false;
             StructurePhysicsControl command;
             if (magnetic) {
                 var participation = MagneticImbuement.active(player.level(), control.reference())
@@ -442,7 +442,7 @@ public final class SubLevelProgramControl {
                         speed, MagneticStructureService.PROGRAM_STOP_DISTANCE, participation);
                 command = new StructurePhysicsControl.Force(localPoint, force);
             } else {
-                var settings = KineticStructureControl.settings(motion.mass(), tier, 0, owner.maximumRange);
+                var settings = KineticStructureControl.settings(motion.mass(), tier, 0, owner.reach.playerRadius());
                 command = new StructurePhysicsControl.Anchor(localPoint, target, Vec3.ZERO,
                         settings.stiffness(), settings.damping(), settings.maxForce());
             }
@@ -460,8 +460,7 @@ public final class SubLevelProgramControl {
                     != StructureDirectControl.Status.ACTIVE) return false;
             var motion = StructureDynamics.motion(player.level(), control.reference()).orElse(null);
             if (motion == null) return false;
-            if (motion.pose().localToWorldPoint(motion.localCenterOfMass()).distanceToSqr(player.position())
-                    > owner.maximumRange * owner.maximumRange) return false;
+            if (!owner.reach.contains(motion.pose().localToWorldPoint(motion.localCenterOfMass()))) return false;
             var directions = new java.util.ArrayList<Vec3>();
             var localCenter = Vec3.ZERO;
             for (var nozzle : previousTicks.keySet()) {

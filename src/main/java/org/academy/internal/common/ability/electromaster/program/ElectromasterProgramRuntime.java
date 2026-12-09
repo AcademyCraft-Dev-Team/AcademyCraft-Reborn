@@ -42,6 +42,11 @@ public interface ElectromasterProgramRuntime extends ProgramTargetResolver,
         throw new UnsupportedOperationException("Magnetic transfer is unavailable");
     }
 
+    default ProgramActionTransaction.ProgramAction pushVelocity(
+            Object entity, ProgramDirection direction, double speed, boolean forceMagnetize) {
+        throw new UnsupportedOperationException("Magnetic impulses are unavailable in this runtime");
+    }
+
     ProgramActionTransaction.ProgramAction magneticMove(
             Object target,
             ProgramWorldPosition destination,

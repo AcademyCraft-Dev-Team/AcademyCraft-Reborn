@@ -96,6 +96,7 @@ public final class WorkOrderData extends SavedData {
             AcademyCraft.academy("mental_work_orders"), WorkOrderData::new, CODEC);
     private final LinkedHashMap<String, Entry> orders = new LinkedHashMap<>();
     private final Map<String, Map<UUID, LinkedHashSet<String>>> byController = new HashMap<>();
+    private final Map<String, Set<String>> byOrder = new HashMap<>();
     public WorkOrderData() {}
     private WorkOrderData(List<Entry> entries) { entries.forEach(this::put); }
     public static WorkOrderData get(MinecraftServer server) {
@@ -103,6 +104,12 @@ public final class WorkOrderData extends SavedData {
     }
     public List<Entry> entries() { return List.copyOf(orders.values()); }
     public int size() { return orders.size(); }
+    public List<Entry> order(UUID controller, UUID orderId) {
+        var owner = controller.toString();
+        return byOrder.getOrDefault(orderId.toString(), Set.of()).stream().map(orders::get)
+                .filter(entry -> entry.controller().equals(owner)).toList();
+    }
+
     public List<Entry> selected(UUID controller, Collection<UUID> subjects) {
         var indexed = byController.get(controller.toString());
         if (indexed == null) return List.of();
@@ -126,7 +133,9 @@ public final class WorkOrderData extends SavedData {
     public void put(Entry entry) {
         var old = orders.get(entry.key());
         if (old != null && same(old, entry)) return;
+        if (old != null && !old.orderId().equals(entry.orderId())) removeOrderIndex(old);
         orders.put(entry.key(), entry);
+        byOrder.computeIfAbsent(entry.orderId(), ignored -> new HashSet<>()).add(entry.key());
         byController.computeIfAbsent(entry.controller(), ignored -> new HashMap<>())
                 .computeIfAbsent(UUID.fromString(entry.subject()), ignored -> new LinkedHashSet<>()).add(entry.key());
         setDirty();
@@ -145,6 +154,7 @@ public final class WorkOrderData extends SavedData {
     public void remove(String key) {
         var old = orders.remove(key);
         if (old == null) return;
+        removeOrderIndex(old);
         var indexed = byController.get(old.controller());
         var subject = UUID.fromString(old.subject());
         var keys = indexed.get(subject);
@@ -152,5 +162,11 @@ public final class WorkOrderData extends SavedData {
         if (keys.isEmpty()) indexed.remove(subject);
         if (indexed.isEmpty()) byController.remove(old.controller());
         setDirty();
+    }
+
+    private void removeOrderIndex(Entry old) {
+        var keys = byOrder.get(old.orderId());
+        keys.remove(old.key());
+        if (keys.isEmpty()) byOrder.remove(old.orderId());
     }
 }

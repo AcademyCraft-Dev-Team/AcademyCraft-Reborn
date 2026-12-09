@@ -1,0 +1,7 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="GPL-3.0-only"
+[[mods]]
+modId="aggro_probe"
+version="1"
+displayName="Accelerator retaliation regression"

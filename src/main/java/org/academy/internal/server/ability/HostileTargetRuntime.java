@@ -74,12 +74,16 @@ public final class HostileTargetRuntime {
     @SubscribeEvent
     public static void onDamage(LivingDamageEvent.Post event) {
         if (!(event.getInflictedDamage() > 0.0f) || !Float.isFinite(event.getInflictedDamage())) return;
-        var attacker = PvpSetting.resolveAttacker(event.getSource());
+        recordPlayerAttack(event.getSource(), event.getEntity());
+    }
+
+    public static void recordPlayerAttack(DamageSource source, LivingEntity target) {
+        var attacker = PvpSetting.resolveAttacker(source);
         if (attacker == null || MagneticWeaponAttackContext.shouldSuppressExhaustion(attacker)
-                || !isIntentional(event.getSource())) return;
+                || !isIntentional(source)) return;
         // Pet and summoned-creature hits can resolve to an owner without being that owner's action.
-        if (event.getSource().getDirectEntity() instanceof LivingEntity direct && direct != attacker) return;
-        mark(attacker, event.getEntity());
+        if (source.getDirectEntity() instanceof LivingEntity direct && direct != attacker) return;
+        mark(attacker, target);
     }
 
     private static boolean isIntentional(DamageSource source) {

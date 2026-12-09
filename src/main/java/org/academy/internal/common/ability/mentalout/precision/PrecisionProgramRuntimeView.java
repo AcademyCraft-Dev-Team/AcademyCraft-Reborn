@@ -8,7 +8,6 @@ import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.phys.AABB;
 import org.academy.api.server.team.TeamRelations;
 import org.academy.internal.common.ability.mentalout.control.MentalControlRuntime;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
@@ -73,21 +72,15 @@ interface PrecisionProgramRuntimeView {
 
         @Override
         public List<?> nearbyLiving(double range) {
-            return entitySet(player.level().getEntitiesOfClass(
-                    LivingEntity.class,
-                    bounds(range),
-                    entity -> entity != player && entity.isAlive() && !entity.isRemoved()
-                            && !PvpSetting.shouldPrevent(player, entity)
+            return entitySet(queryArea().entities(player, LivingEntity.class, requireRange(range),
+                    entity -> entity.isAlive() && !entity.isRemoved() && !PvpSetting.shouldPrevent(player, entity)
             ));
         }
 
         @Override
         public List<?> nearbyEntities(double range) {
-            return entitySet(player.level().getEntities(
-                    player,
-                    bounds(range),
-                    entity -> entity.isAlive() && !entity.isRemoved()
-                            && !PvpSetting.shouldPrevent(player, entity)
+            return entitySet(queryArea().entities(player, Entity.class, requireRange(range),
+                    entity -> entity.isAlive() && !entity.isRemoved() && !PvpSetting.shouldPrevent(player, entity)
             ));
         }
 
@@ -115,7 +108,7 @@ interface PrecisionProgramRuntimeView {
         @Override
         public boolean withinDistance(Object value, double range) {
             return value instanceof Entity entity && entity.level() == player.level()
-                    && entity.distanceToSqr(player) <= range * range;
+                    && queryArea().contains(entity.position(), requireRange(range));
         }
 
         @Override
@@ -183,9 +176,9 @@ interface PrecisionProgramRuntimeView {
             return player.getRandom().nextInt(bound);
         }
 
-        private AABB bounds(double range) {
-            return new AABB(player.position(), player.position()).inflate(
-                    requireRange(range));
+        private org.academy.internal.common.ability.program.ProgramReach.Area queryArea() {
+            return org.academy.internal.common.ability.program.ProgramReach.query(player,
+                    org.academy.internal.common.ability.program.registry.PrecisionProgramNodeCatalog.MENTALOUT).resolve();
         }
 
         private static double requireRange(double range) {

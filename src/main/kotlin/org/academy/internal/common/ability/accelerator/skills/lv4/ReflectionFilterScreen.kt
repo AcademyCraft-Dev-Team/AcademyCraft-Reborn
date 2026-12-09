@@ -10,10 +10,12 @@ import net.minecraft.resources.Identifier
 import net.minecraft.world.effect.MobEffectCategory
 import org.academy.api.client.gui.imgui.ImGuiUtilApi
 import org.academy.api.client.gui.screen.UiScreen
-import org.academy.api.client.gui.util.border
 import org.academy.api.server.ability.accelerator.ExternalStatusFilter
 import org.academy.internal.client.gui.AcademyGuiFont
 import org.academy.internal.client.gui.OperationGuideOverlay
+import org.academy.internal.client.gui.chrome.SkillChromeDraw
+import org.academy.internal.client.gui.chrome.SkillGuiTokens
+import org.academy.internal.client.gui.chrome.SkillTypography
 import org.academy.internal.client.gui.layout.ReflectionFilterLayout
 import org.academy.internal.client.gui.layout.ReflectionFilterLayout.Body
 import org.academy.internal.client.gui.layout.ReflectionFilterLayout.ListBounds
@@ -83,9 +85,9 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
         searchBox.visible = frame != null
         searchBox.active = searchBox.visible
         if (frame != null) {
-            searchBox.x = frame.x + 4
-            searchBox.y = frame.y + (frame.height - font.lineHeight) / 2
-            searchBox.width = frame.width - 8
+            searchBox.x = frame.x + 5
+            searchBox.y = SkillTypography.centerY(frame.y, frame.height, font)
+            searchBox.width = frame.width - 10
         } else if (focused === searchBox) {
             clearFocus()
         }
@@ -107,12 +109,12 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
         super.extractRenderState(graphics, mouseX, mouseY, a)
         if (!::layout.isInitialized || layout.panel.height < 48 || layout.title.width <= 0) return
         val panel = layout.panel
-        fill(graphics, panel, PANEL)
-        fill(graphics, panel.copy(height = 1), TEXT)
-        fill(graphics, panel.copy(y = panel.bottom - 1, height = 1), RULE)
-        fill(graphics, layout.headerRule, RULE)
+        SkillChromeDraw.drawTerminalFrame(graphics, panel.x, panel.y, panel.width, panel.height)
+        SkillChromeDraw.drawTitleAccentTick(graphics, panel.x + 6, panel.y + 6, 10, ACCENT)
+        fill(graphics, layout.headerRule, HEADER_RULE)
         fill(graphics, layout.footerRule, RULE)
-        drawLabel(graphics, layout.title, title, TEXT, centerY = false)
+        val titleRect = layout.title.copy(x = layout.title.x + 5, width = (layout.title.width - 5).coerceAtLeast(0))
+        drawLabel(graphics, titleRect, title, TEXT, centerY = false)
         drawButton(graphics, layout.done, Component.translatable("gui.done"), mouseX, mouseY, primary = true)
         val body = layout.body
         if (body == null) {
@@ -134,10 +136,9 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
             }
         }
         val frame = body.search
-        fill(graphics, frame, if (searchBox.isFocused) HOVER else ROW)
-        if (searchBox.isFocused) fill(graphics, frame.copy(y = frame.bottom - 1, height = 1), TEXT)
+        SkillChromeDraw.drawUnderlineInput(graphics, frame.x, frame.y, frame.width, frame.height, searchBox.isFocused)
         searchBox.extractRenderState(graphics, mouseX, mouseY, a)
-        renderRows(graphics, body.effects, libraryState, filteredEffects, EffectEntry::id, mouseX, mouseY, "no_matches")
+        renderRows(graphics, body.effects, libraryState, filteredEffects, EffectEntry::id, mouseX, mouseY, "no_matches", null)
         for (list in RuleList.entries) {
             val add = body.addButtons[list.ordinal]
             val target = ids(list)
@@ -162,7 +163,7 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
             val state = ruleStates.getValue(list)
             if (!body.narrow) drawLabel(graphics, pane.heading, label(list.headingKey), TEXT)
             drawLabel(graphics, pane.policy, label(list.policyKey), DIM)
-            renderRows(graphics, pane.list, state, target, { it }, mouseX, mouseY, "empty")
+            renderRows(graphics, pane.list, state, target, { it }, mouseX, mouseY, "empty", list)
             if (state.selected in target) drawButton(graphics, pane.remove, label("remove"), mouseX, mouseY)
         }
         guide.render(graphics, font, mouseX, mouseY, panel.right, layout.title.y, label("guide"))
@@ -178,8 +179,22 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
         for ((row, line) in lines.take(description.height / font.lineHeight).withIndex()) {
             graphics.text(font, line, description.x, description.y + row * font.lineHeight, DIM, false)
         }
-        val protectionKey = if (data.forcedMovementProtectionValue()) "forced_movement.on" else "forced_movement.off"
-        drawButton(graphics, body.forcedMovement, label(protectionKey), mouseX, mouseY, leftAligned = true)
+        val fm = body.forcedMovement
+        val fmEnabled = data.forcedMovementProtectionValue()
+        val fmHover = fm.contains(mouseX.toDouble(), mouseY.toDouble())
+        if (fmHover) fill(graphics, fm, HOVER)
+        val toggleW = 18
+        val toggleH = 9
+        val toggleX = fm.x
+        val toggleY = fm.y + (fm.height - toggleH) / 2
+        SkillChromeDraw.drawToggleSwitch(graphics, toggleX, toggleY, toggleW, toggleH, fmEnabled, fmHover)
+        val protectionKey = if (fmEnabled) "forced_movement.on" else "forced_movement.off"
+        drawLabel(
+            graphics,
+            Rect(toggleX + toggleW + 5, fm.y, (fm.width - toggleW - 5).coerceAtLeast(0), fm.height),
+            label(protectionKey),
+            if (fmEnabled || fmHover) TEXT else DIM
+        )
     }
 
     private fun <T> renderRows(
@@ -190,10 +205,12 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
         idOf: (T) -> String,
         mouseX: Int,
         mouseY: Int,
-        emptyKey: String
+        emptyKey: String,
+        ruleList: RuleList?
     ) {
         val viewport = bounds.viewport
         if (!viewport.hasArea) return
+        val inViewport = viewport.contains(mouseX.toDouble(), mouseY.toDouble())
         var tooltip: Component? = null
         graphics.enableScissor(viewport.x, viewport.y, viewport.right, viewport.bottom)
         if (items.isEmpty()) {
@@ -205,22 +222,157 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
             val effect = effectsById[id]
             val name = effect?.name ?: id
             val selected = id == state.selected
-            val hover = row.contains(mouseX.toDouble(), mouseY.toDouble())
-            fill(graphics, row, if (hover) HOVER else ROW)
-            if (selected) fill(graphics, row.copy(width = 1), TEXT)
-            val display = row.insetX(4)
+            val hover = inViewport && row.contains(mouseX.toDouble(), mouseY.toDouble())
+            fill(graphics, row, when {
+                selected -> SELECTED
+                hover -> HOVER
+                else -> ROW
+            })
+            if (selected) fill(graphics, row.copy(width = 2), ACCENT)
+
+            var rightEdge = row.right - 3
+            var buttonHovered = false
+            if (ruleList == null && (hover || selected)) {
+                val (acceptRect, blockRect) = inlineLibraryButtons(row, viewport)
+                if (blockRect != null) {
+                    val inBlock = id in data.mutableBlacklist()
+                    val blockFull = data.mutableBlacklist().size >= ReflectionFilter.MAX_EFFECT_LIST_SIZE
+                    val canBlock = canBlockEffect(id)
+                    val overBlock = inViewport && blockRect.contains(mouseX.toDouble(), mouseY.toDouble())
+                    val bHover = canBlock && overBlock
+                    fill(graphics, blockRect, when {
+                        inBlock -> SkillGuiTokens.SEMANTIC_DANGER_BG
+                        bHover -> 0x55E16F68
+                        canBlock -> 0x26E16F68
+                        else -> SkillGuiTokens.CONTROL_DISABLED
+                    })
+                    drawLabel(graphics, blockRect, Component.literal(if (inBlock) "✓" else "−"),
+                        if (canBlock || inBlock) SkillGuiTokens.SEMANTIC_DANGER else DISABLED, centered = true)
+                    if (overBlock) {
+                        buttonHovered = true
+                        tooltip = when {
+                            inBlock -> label(RuleList.BLOCK.headingKey)
+                            blockFull -> label("list_full", label(RuleList.BLOCK.headingKey))
+                            else -> label(RuleList.BLOCK.addKey)
+                        }
+                    }
+                    rightEdge = blockRect.x - 2
+                }
+                if (acceptRect != null) {
+                    val inAccept = id in data.mutableWhitelist()
+                    val acceptFull = data.mutableWhitelist().size >= ReflectionFilter.MAX_EFFECT_LIST_SIZE
+                    val canAccept = canAcceptEffect(id)
+                    val overAccept = inViewport && acceptRect.contains(mouseX.toDouble(), mouseY.toDouble())
+                    val aHover = canAccept && overAccept
+                    fill(graphics, acceptRect, when {
+                        inAccept -> SkillGuiTokens.SEMANTIC_OK_BG
+                        aHover -> 0x5579C58D
+                        canAccept -> 0x2679C58D
+                        else -> SkillGuiTokens.CONTROL_DISABLED
+                    })
+                    drawLabel(graphics, acceptRect, Component.literal(if (inAccept) "✓" else "+"),
+                        if (canAccept || inAccept) SkillGuiTokens.SEMANTIC_OK else DISABLED, centered = true)
+                    if (overAccept) {
+                        buttonHovered = true
+                        tooltip = when {
+                            inAccept -> label(RuleList.ACCEPT.headingKey)
+                            acceptFull -> label("list_full", label(RuleList.ACCEPT.headingKey))
+                            effect?.category == null -> label("category.unknown")
+                            else -> label(RuleList.ACCEPT.addKey)
+                        }
+                    }
+                    rightEdge = acceptRect.x - 3
+                }
+            } else if (ruleList != null && (hover || selected)) {
+                val removeRect = inlineRemoveButton(row, viewport)
+                if (removeRect != null) {
+                    val rHover = inViewport && removeRect.contains(mouseX.toDouble(), mouseY.toDouble())
+                    fill(graphics, removeRect, if (rHover) SkillGuiTokens.SEMANTIC_DANGER_BG else SkillGuiTokens.CONTROL_REST)
+                    drawLabel(graphics, removeRect, Component.literal("×"),
+                        if (rHover) SkillGuiTokens.SEMANTIC_DANGER else TEXT, centered = true)
+                    if (rHover) {
+                        buttonHovered = true
+                        tooltip = label("remove")
+                    }
+                    rightEdge = removeRect.x - 2
+                }
+            }
+
+            val textX = row.x + 5
+            val textW = (rightEdge - textX).coerceAtLeast(0)
             val category = effect?.takeIf { state === libraryState }
                 ?.let { label(it.category?.categoryKey() ?: "category.unknown") }
             val suffix = category?.let { " · ${it.string}" }.orEmpty()
-            val shownName = clipped(name, display.width - font.width(suffix))
-            val y = row.y + (row.height - font.lineHeight) / 2
-            graphics.text(font, shownName, display.x, y, TEXT, false)
-            if (category != null) graphics.text(font, suffix, display.x + font.width(shownName), y, DIM, false)
-            if (hover) tooltip = Component.literal("$name\n$id")
+            val y = SkillTypography.centerY(row.y, row.height, font)
+            if (textW > 0) {
+                val fullNameW = font.width(name)
+                val fullSuffixW = if (suffix.isEmpty()) 0 else font.width(suffix)
+                if (suffix.isEmpty() || fullNameW + fullSuffixW <= textW) {
+                    val shownName = clipped(name, textW)
+                    graphics.text(font, shownName, textX, y, TEXT, false)
+                    if (suffix.isNotEmpty() && fullNameW + fullSuffixW <= textW) {
+                        graphics.text(font, suffix, textX + font.width(shownName), y, DIM, false)
+                    }
+                } else {
+                    val minSuffixW = font.width(" · ") + font.width("…")
+                    val suffixCap = minOf(fullSuffixW, (textW * 38) / 100)
+                    val reserveSuffix = if (suffixCap >= minSuffixW && textW - suffixCap >= 20) suffixCap else 0
+                    val shownName = clipped(name, (textW - reserveSuffix).coerceAtLeast(0))
+                    val drawnNameW = font.width(shownName)
+                    if (shownName.isNotEmpty()) {
+                        graphics.text(font, shownName, textX, y, TEXT, false)
+                    }
+                    val remaining = (textW - drawnNameW).coerceAtLeast(0)
+                    if (reserveSuffix > 0 && remaining >= minSuffixW) {
+                        val shownSuffix = clipped(suffix, remaining)
+                        if (shownSuffix.isNotEmpty()) {
+                            graphics.text(font, shownSuffix, textX + drawnNameW, y, DIM, false)
+                        }
+                    }
+                }
+            }
+            if (hover && !buttonHovered) tooltip = Component.literal("$name\n$id")
         }
         graphics.disableScissor()
         tooltip?.let { graphics.setTooltipForNextFrame(font, it, mouseX, mouseY) }
-        drawScrollBar(graphics, bounds.scrollbar, state.scroll, bounds.maxScroll(items.size))
+        drawScrollBar(graphics, bounds.scrollbar, state.scroll, bounds.maxScroll(items.size),
+            bounds.visibleRows.toFloat() / items.size.coerceAtLeast(1))
+    }
+
+    private fun canAcceptEffect(id: String): Boolean =
+        id !in data.mutableWhitelist()
+            && effectsById[id]?.category != null
+            && data.mutableWhitelist().size < ReflectionFilter.MAX_EFFECT_LIST_SIZE
+
+    private fun canBlockEffect(id: String): Boolean =
+        id !in data.mutableBlacklist()
+            && data.mutableBlacklist().size < ReflectionFilter.MAX_EFFECT_LIST_SIZE
+
+    private fun clipToViewport(rect: Rect, viewport: Rect): Rect? {
+        val left = maxOf(rect.x, viewport.x)
+        val top = maxOf(rect.y, viewport.y)
+        val right = minOf(rect.right, viewport.right)
+        val bottom = minOf(rect.bottom, viewport.bottom)
+        if (right - left < 8 || bottom - top < 8) return null
+        return Rect(left, top, right - left, bottom - top)
+    }
+
+    private fun inlineLibraryButtons(row: Rect, viewport: Rect): Pair<Rect?, Rect?> {
+        if (row.width < 76 || row.height < 10) return null to null
+        val btnW = 14
+        val btnH = (row.height - 4).coerceIn(8, row.height - 2)
+        val btnY = row.y + (row.height - btnH) / 2
+        val block = clipToViewport(Rect(row.right - btnW - 2, btnY, btnW, btnH), viewport)
+        val accept = clipToViewport(Rect(row.right - btnW * 2 - 4, btnY, btnW, btnH), viewport)
+        return accept to block
+    }
+
+    private fun inlineRemoveButton(row: Rect, viewport: Rect): Rect? {
+        if (row.width < 46 || row.height < 10) return null
+        val btnW = 13
+        val btnH = (row.height - 4).coerceIn(8, row.height - 2)
+        val btnY = row.y + (row.height - btnH) / 2
+        return clipToViewport(Rect(row.right - btnW - 2, btnY, btnW, btnH), viewport)
     }
 
     override fun mouseClicked(e: MouseButtonEvent, isDoubleClick: Boolean): Boolean {
@@ -257,8 +409,25 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
             return true
         }
         if (body.effects.viewport.contains(x, y)) {
-            val row = body.effects.rowAt(x, y)
-            if (row != null) filteredEffects.getOrNull(libraryState.scroll + row)?.let { libraryState.selected = it.id }
+            val rowIndex = body.effects.rowAt(x, y)
+            if (rowIndex != null) {
+                val entry = filteredEffects.getOrNull(libraryState.scroll + rowIndex)
+                if (entry != null) {
+                    libraryState.selected = entry.id
+                    val rowRect = body.effects.row(rowIndex)
+                    if (rowRect != null) {
+                        val (acceptRect, blockRect) = inlineLibraryButtons(rowRect, body.effects.viewport)
+                        if (acceptRect != null && acceptRect.contains(x, y)) {
+                            if (canAcceptEffect(entry.id)) assignSelectedEffect(body, RuleList.ACCEPT)
+                            return true
+                        }
+                        if (blockRect != null && blockRect.contains(x, y)) {
+                            if (canBlockEffect(entry.id)) assignSelectedEffect(body, RuleList.BLOCK)
+                            return true
+                        }
+                    }
+                }
+            }
             return true
         }
         for (category in Library.entries) {
@@ -292,8 +461,22 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
                 return true
             }
             if (pane.list.viewport.contains(x, y)) {
-                val row = pane.list.rowAt(x, y)
-                if (row != null) ids.getOrNull(state.scroll + row)?.let { state.selected = it }
+                val rowIndex = pane.list.rowAt(x, y)
+                if (rowIndex != null) {
+                    val itemId = ids.getOrNull(state.scroll + rowIndex)
+                    if (itemId != null) {
+                        val rowRect = pane.list.row(rowIndex)
+                        val removeRect = rowRect?.let { inlineRemoveButton(it, pane.list.viewport) }
+                        if (removeRect != null && removeRect.contains(x, y)) {
+                            if (ids.remove(itemId)) {
+                                if (state.selected == itemId) state.selected = null
+                                sendUpdate()
+                            }
+                            return true
+                        }
+                        state.selected = itemId
+                    }
+                }
                 return true
             }
         }
@@ -409,7 +592,7 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
             alignRight -> rect.right - font.width(text)
             else -> rect.x
         }
-        val y = rect.y + if (centerY) (rect.height - font.lineHeight) / 2 else 0
+        val y = if (centerY) SkillTypography.centerY(rect.y, rect.height, font) else rect.y
         graphics.text(font, text, x, y, color, false)
     }
 
@@ -427,8 +610,10 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
     ) {
         if (!rect.hasArea) return
         val hover = enabled && rect.contains(mouseX.toDouble(), mouseY.toDouble())
-        if (selected || hover) fill(graphics, rect, if (selected) SELECTED else HOVER)
-        if (primary) border(graphics, rect.x, rect.y, rect.width, rect.height, if (hover) TEXT else DIM)
+        SkillChromeDraw.drawPlaneControl(
+            graphics, rect.x, rect.y, rect.width, rect.height,
+            enabled = enabled, selected = selected, hovered = hover, primary = primary, accentColor = ACCENT
+        )
         val content = rect.insetX(horizontalPadding)
         drawLabel(graphics, content, value, when {
             !enabled -> DISABLED
@@ -455,14 +640,15 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
     }
 
     private companion object {
-        const val PANEL = 0x80000000.toInt()
-        const val ROW = 0x40000000
-        const val HOVER = 0x18FFFFFF
-        const val SELECTED = 0x38FFFFFF
-        const val RULE = 0x5EFFFFFF
-        const val TEXT = 0xFFFFFFFF.toInt()
-        const val DIM = 0xC4FFFFFF.toInt()
-        const val DISABLED = 0x66FFFFFF
+        const val ROW = SkillGuiTokens.SURFACE_ROW
+        const val HOVER = SkillGuiTokens.CONTROL_HOVER
+        const val SELECTED = SkillGuiTokens.CONTROL_SELECTED
+        const val HEADER_RULE = SkillGuiTokens.DIVIDER_STRONG
+        const val RULE = SkillGuiTokens.DIVIDER_INNER
+        const val ACCENT = SkillGuiTokens.ACCENT_ACCELERATOR
+        const val TEXT = SkillGuiTokens.TEXT_PRIMARY
+        const val DIM = SkillGuiTokens.TEXT_SECONDARY
+        const val DISABLED = SkillGuiTokens.TEXT_DISABLED
 
         fun label(key: String, vararg args: Any): Component =
             Component.translatable("screen.academy.reflection_filter.$key", *args)
@@ -483,12 +669,9 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
             if (rect.hasArea) graphics.fill(rect.x, rect.y, rect.right, rect.bottom, color)
         }
 
-        fun drawScrollBar(graphics: GuiGraphicsExtractor, rect: Rect, scroll: Int, maxScroll: Int) {
+        fun drawScrollBar(graphics: GuiGraphicsExtractor, rect: Rect, scroll: Int, maxScroll: Int, fraction: Float) {
             if (!rect.hasArea || maxScroll <= 0) return
-            fill(graphics, rect, ROW)
-            val thumbHeight = minOf(rect.height, maxOf(8, rect.height / 4))
-            val thumbY = rect.y + (rect.height - thumbHeight) * scroll / maxScroll
-            graphics.fill(rect.x, thumbY, rect.right, thumbY + thumbHeight, DIM)
+            SkillChromeDraw.drawScrollBar(graphics, rect.x, rect.y, rect.width, rect.height, scroll, maxScroll, fraction)
         }
     }
 }

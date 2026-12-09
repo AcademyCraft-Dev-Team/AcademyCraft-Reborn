@@ -20,6 +20,7 @@ import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
@@ -32,12 +33,17 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.ability.SkillProficiencyProfile;
 import org.academy.api.common.entitycontrol.*;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.client.ability.mentalout.PlayerControlClientState;
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.mentalout.skills.lv4.MentalTakeover;
 import org.academy.internal.common.ability.mentalout.control.ImpressionRidingManager;
 import org.academy.internal.common.ability.mentalout.control.MentalControlRuntime;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
@@ -171,6 +177,7 @@ public final class PlayerControlSessionManager {
         BY_SUBJECT.put(subject.getUUID(), session);
         sendBegin(session, controller, Role.CONTROLLER);
         sendBegin(session, subject, Role.SUBJECT);
+        playTakeoverSound(controller);
         return StartResult.STARTED;
     }
 
@@ -225,7 +232,12 @@ public final class PlayerControlSessionManager {
         MOB_BY_CONTROLLER.put(controller.getUUID(), session);
         MOB_BY_SUBJECT.put(subject.getUUID(), session);
         sendBegin(session, controller);
+        playTakeoverSound(controller);
         return StartResult.STARTED;
+    }
+
+    private static void playTakeoverSound(ServerPlayer controller) {
+        AbilitySoundFeedback.play(controller, SoundEvents.MENTAL_INTRUSION.get(), SoundSource.PLAYERS, 0.7f, 1.1f);
     }
 
     public static PathSessionToken beginPath(ControlContext context, ServerPlayer subject) {
@@ -591,6 +603,7 @@ public final class PlayerControlSessionManager {
         session.lastAppliedTick = now;
         authorize(session, session.authorizedFrame, ++session.authorizedSequence);
         if (newlyActive && session.kind == Kind.DIRECT) {
+            setTakeoverPose(session.controller, true);
             sendStatus(session);
             sendTargetViewState(session, now);
         }
@@ -605,6 +618,7 @@ public final class PlayerControlSessionManager {
         }
         session.state = State.ACTIVE;
         session.lastIntentTick = sender.level().getGameTime();
+        setTakeoverPose(session.controller, true);
         sendStatus(session);
     }
 
@@ -925,7 +939,10 @@ public final class PlayerControlSessionManager {
         var wasActive = session.state == State.ACTIVE;
         session.state = State.CLOSED;
         if (session.kind == Kind.PATH) CLOSED_PATH_REASONS.put(session.id, reason);
-        if (session.kind == Kind.DIRECT) BY_CONTROLLER.remove(session.controller.getUUID(), session);
+        if (session.kind == Kind.DIRECT) {
+            BY_CONTROLLER.remove(session.controller.getUUID(), session);
+            if (wasActive) setTakeoverPose(session.controller, false);
+        }
         BY_SUBJECT.remove(session.subject.getUUID(), session);
         if (session.handle != null) session.handle.close();
         if (session.kind == Kind.DIRECT) {
@@ -947,6 +964,7 @@ public final class PlayerControlSessionManager {
         var wasActive = session.state == State.ACTIVE;
         session.state = State.CLOSED;
         MOB_BY_CONTROLLER.remove(session.controller.getUUID(), session);
+        if (wasActive) setTakeoverPose(session.controller, false);
         MOB_BY_SUBJECT.remove(session.subject.getUUID(), session);
         session.handle.close();
         AbilitySystemServer.getSystem(session.controller).releaseMaintenanceOccupation(
@@ -957,6 +975,11 @@ public final class PlayerControlSessionManager {
             feedbackControlEnd(session.controller, reason);
         }
         if (wasActive) MentalIntrusionManager.stopAny(session.controller);
+    }
+
+    private static void setTakeoverPose(ServerPlayer controller, boolean active) {
+        AbilityCastPresentation.setLoopPose(controller, SkillCastPoseId.MENTAL_TEMPLE_FOCUS,
+                MentalTakeover.class, active);
     }
 
     private static void sendBegin(Session session, ServerPlayer recipient, Role role) {

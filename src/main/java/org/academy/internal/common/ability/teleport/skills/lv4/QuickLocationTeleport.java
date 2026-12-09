@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.teleport.skills.lv4;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -154,12 +157,16 @@ public final class QuickLocationTeleport extends Skill {
             var finalTarget = target;
             var finalDestination = destination;
             skill.executeActive(player, (ctx, actualCost) -> {
+                boolean teleported;
                 if (finalTarget == player) {
-                    TeleportSync.teleportInstantly(player, level, finalDestination);
+                    teleported = TeleportSync.teleportInstantly(player, level, finalDestination);
                 } else {
                     var hierarchyRoot = ctx.milestone() >= 3 ? finalTarget.getRootVehicle() : finalTarget;
                     var offset = finalDestination.subtract(finalTarget.position());
-                    TeleportSync.teleportInstantly(hierarchyRoot, hierarchyRoot.position().add(offset));
+                    teleported = TeleportSync.teleportInstantly(hierarchyRoot, hierarchyRoot.position().add(offset));
+                }
+                if (teleported) {
+                    AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 9);
                 }
                 finalTarget.resetFallDistance();
             });
@@ -201,6 +208,7 @@ public final class QuickLocationTeleport extends Skill {
             var moved = new boolean[1];
             skill.executeActive(player, (ctx, actualCost) -> moved[0] =
                     StructureTeleports.teleport(player.level(), player, request) == StructureTeleports.Result.TELEPORTED);
+            if (moved[0]) AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 9);
             return moved[0];
         }
     }

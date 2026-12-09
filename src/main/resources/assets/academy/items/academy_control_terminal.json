@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "academy:item/academy_control_terminal"
+  }
+}

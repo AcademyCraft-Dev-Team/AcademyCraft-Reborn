@@ -8,6 +8,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.academy.api.client.hud.HudManager;
 import org.academy.internal.client.gui.AcademyGuiFont;
+import org.academy.internal.client.gui.chrome.SkillChromeDraw;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -47,12 +48,7 @@ public final class HudLayoutEditorScreen extends Screen {
     }
 
     private static void border(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int color) {
-        var safeWidth = Math.max(1, width);
-        var safeHeight = Math.max(1, height);
-        graphics.fill(x, y, x + safeWidth, y + 1, color);
-        graphics.fill(x, y + safeHeight - 1, x + safeWidth, y + safeHeight, color);
-        graphics.fill(x, y, x + 1, y + safeHeight, color);
-        graphics.fill(x + safeWidth - 1, y, x + safeWidth, y + safeHeight, color);
+        SkillChromeDraw.strokeRectExact(graphics, x, y, Math.max(1, width), Math.max(1, height), color);
     }
 
     @Override

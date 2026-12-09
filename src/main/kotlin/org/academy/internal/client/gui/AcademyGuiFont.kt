@@ -22,7 +22,8 @@ import org.academy.internal.common.gui.AcademyTextStyle
 /** Gives native GUI widgets the same font faces and rasterizer as Academy widgets. */
 object AcademyGuiFont {
     private const val SIZE = 8f
-    private const val BASELINE = 8f
+    // Align Academy's glyph baseline with Minecraft's 9px lineHeight optical center (vanilla baseline = 7.0).
+    private const val BASELINE = 7.25f
     private val renderTypes by lazy { GlyphRenderTypes.createForGrayscaleTexture(AcademyTextStyle.FONT.id()) }
     private val font by lazy {
         val provider = (Minecraft.getInstance().font as ProviderAccess).`academy$getProvider`()

@@ -337,7 +337,7 @@ public final class TemporalClientRuntime {
         if (minecraft.isPaused()) return;
         frameNanos = now;
 
-        var tracker = minecraft.getDeltaTracker();
+        var tracker = TemporalClientClocks.simulationTracker(minecraft.getDeltaTracker());
         var elapsed = Math.clamp(tracker.getGameTimeDeltaTicks(), 0.0F, MAX_BASE_TICKS_PER_FRAME);
         var scale = effectiveScale(player);
         if (usesLocalPlayerClock(player)) {

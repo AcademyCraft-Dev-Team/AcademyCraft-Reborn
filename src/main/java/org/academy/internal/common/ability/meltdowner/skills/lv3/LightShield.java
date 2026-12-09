@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.meltdowner.skills.lv3;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -211,6 +214,7 @@ public final class LightShield extends Skill {
             CONTEXT_MAP.put(player, context);
             AbilitySystemServer.registerContext(context);
             skill.reportTrigger(player);
+            AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.MELT_SHIELD_WALL, LightShield.class, true);
         }
 
         @SubscribePacket
@@ -397,6 +401,7 @@ public final class LightShield extends Skill {
         @Override
         protected void onUnregistered() {
             ended = true;
+            AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.MELT_SHIELD_WALL, LightShield.class, false);
             player.setData(AttachmentTypes.LIGHT_SHIELD_ACTIVE.get(), false);
             player.syncData(AttachmentTypes.LIGHT_SHIELD_ACTIVE.get());
             PlayerAttributeRuntime.syncTrueResistanceModifier(

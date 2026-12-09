@@ -47,6 +47,7 @@ public final class AcceleratorProgramDefinition {
                 configuration.addProperty("power", 1.0f);
                 configuration.addProperty("destroy_blocks", false);
                 configuration.addProperty("radius", KineticEnergyApplied.DEFAULT_PROGRAM_RADIUS);
+                configuration.addProperty("directed", false);
             } else if (id.equals(AcceleratorProgramNodeIds.STRUCTURE_EXTRACT)) {
                 configuration.addProperty("tier", 1);
                 configuration.addProperty("budget", 0);

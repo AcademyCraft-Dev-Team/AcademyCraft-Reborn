@@ -68,6 +68,26 @@ public class SoundEvents {
     public static final DeferredHolder<SoundEvent, SoundEvent> PRECISION_OPERATION = SOUND_EVENTS.register("precision_operation",
             () -> SoundEvent.createVariableRangeEvent(AcademyCraft.academy("precision_operation")));
 
+    public static final DeferredHolder<SoundEvent, SoundEvent> MENTAL_REMOTE_CLICK = register("mental_remote_click");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MENTAL_PAIN_BLOCK = register("mental_pain_block");
+    public static final DeferredHolder<SoundEvent, SoundEvent> MENTAL_MIND_DESTRUCTION = register("mental_mind_destruction");
+
+    public static final DeferredHolder<SoundEvent, SoundEvent> DARKMATTER_GENERATE = register("darkmatter_generate");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DARKMATTER_PHASE_TUNE = register("darkmatter_phase_tune");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DARKMATTER_DISASSEMBLE = register("darkmatter_disassemble");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DARKMATTER_CUT = register("darkmatter_cut");
+    public static final DeferredHolder<SoundEvent, SoundEvent> DARKMATTER_WINGS = register("darkmatter_wings");
+
+    public static final DeferredHolder<SoundEvent, SoundEvent> VECTOR_BLAST = register("vector_blast");
+    public static final DeferredHolder<SoundEvent, SoundEvent> VECTOR_DEVIATION = register("vector_deviation");
+    public static final DeferredHolder<SoundEvent, SoundEvent> KINETIC_THROW_LIFT = register("kinetic_throw_lift");
+    public static final DeferredHolder<SoundEvent, SoundEvent> WING_SLASH = register("wing_slash");
+    public static final DeferredHolder<SoundEvent, SoundEvent> CROSSING_THE_ABYSS = register("crossing_the_abyss");
+
+    private static DeferredHolder<SoundEvent, SoundEvent> register(String path) {
+        return SOUND_EVENTS.register(path, () -> SoundEvent.createVariableRangeEvent(AcademyCraft.academy(path)));
+    }
+
     private SoundEvents() {
     }
 }

@@ -7,6 +7,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
@@ -19,6 +20,8 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
@@ -32,7 +35,10 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.structure.StructureQueries;
+import org.academy.api.server.ability.AbilitySoundFeedback;
+import org.academy.api.server.ability.AcceleratorVisualEffects;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.api.server.ability.AbilityActorContext;
 import org.academy.api.server.ability.AbilityCastRequest;
 import org.academy.api.server.ability.AbilityExecutionHandle;
@@ -40,6 +46,7 @@ import org.academy.api.server.ability.AbilitySkillExecutor;
 import org.academy.api.server.ability.EntityAbilityService;
 import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.api.server.entity.EntityExecutionHandle;
+import org.academy.api.server.entity.EntityExecutionState;
 import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.api.server.entity.VitalSuppressionLease;
 import org.academy.api.server.entity.VitalSuppressionService;
@@ -63,6 +70,7 @@ import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -127,7 +135,7 @@ public final class CrossingTheAbyss extends Skill {
                                                 Predicate<LivingEntity> permittedTarget) {
                 var target = request.target();
                 if (target == null || !permittedTarget.test(target)) return null;
-                return EntityExecutionService.authorize(actor.subject(), target,
+                var handle = EntityExecutionService.authorize(actor.subject(), target,
                         SkillDamageSource.of(actor.subject(), skill(), DamageTypes.CTA),
                         skill().getKey(), SEPARATION_DELAY_TICKS,
                         () -> permittedTarget.test(target) && EntityAbilityService.canAct(actor.subject())
@@ -135,6 +143,8 @@ public final class CrossingTheAbyss extends Skill {
                                 * org.academy.api.server.ability.SkillTuning.rangeMultiplier(actor.subject().level(), skill()), 2)
                                 && StructureQueries.clearSightline((ServerLevel) actor.subject().level(),
                                 actor.subject().getEyePosition(), target.getBoundingBox().getCenter()));
+                if (handle != null) Server.playSeparationLock(actor.subject(), target, handle);
+                return handle;
             }
         });
     }
@@ -174,6 +184,9 @@ public final class CrossingTheAbyss extends Skill {
 
     public static final class Server {
         private static final int MAX_SUPPRESSIONS = 4096;
+        private static final List<SeparationPresentation> SEPARATION_POSES = new ArrayList<>();
+
+        private record SeparationPresentation(LivingEntity actor, ServerLevel level, EntityExecutionHandle handle) {}
         private static final Map<SuppressionKey, Suppression> SUPPRESSIONS = new HashMap<>();
         private static final Map<ShieldKey, ShieldSuppression> SHIELD_SUPPRESSIONS = new HashMap<>();
 
@@ -183,7 +196,11 @@ public final class CrossingTheAbyss extends Skill {
         public static void handleToggle(TogglePacket packet) {
             var player = packet.getPacketListener().getPlayer();
             var skill = Skills.CROSSING_THE_ABYSS.get();
+            var wasEnabled = skill.isEnabled(player);
             skill.toggle(player);
+            if (!wasEnabled && skill.isEnabled(player)) {
+                AbilitySoundFeedback.play(player, SoundEvents.CROSSING_THE_ABYSS.get(), SoundSource.PLAYERS, 0.8f, 0.95f);
+            }
             sync(player, skill.isEnabled(player));
             if (!skill.isEnabled(player)) clearForAttacker(player);
         }
@@ -203,26 +220,53 @@ public final class CrossingTheAbyss extends Skill {
 
         /** Player and precision-operation entry point. The common execution service owns no CP. */
         public static EntityExecutionHandle trySeparate(ServerPlayer player, LivingEntity target, float costMultiplier) {
+            return trySeparate(player, target, costMultiplier, false);
+        }
+
+        public static EntityExecutionHandle tryProgramSeparation(ServerPlayer player, LivingEntity target, float costMultiplier) {
+            return trySeparate(player, target, costMultiplier, true);
+        }
+
+        private static EntityExecutionHandle trySeparate(ServerPlayer player, LivingEntity target,
+                float costMultiplier, boolean precision) {
             var skill = Skills.CROSSING_THE_ABYSS.get();
-            if (!Float.isFinite(costMultiplier) || costMultiplier <= 0 || !canSeparate(player, target)) return null;
+            if (!Float.isFinite(costMultiplier) || costMultiplier <= 0 || !canSeparate(player, target, precision)) return null;
             var accepted = new EntityExecutionHandle[1];
-            skill.executeActive(player, context -> SEPARATION_CP * costMultiplier, (context, actualCost) -> {
-                if (!canSeparate(player, target)) return;
+            SkillAction action = (context, actualCost) -> {
+                if (!canSeparate(player, target, precision)) return;
                 var source = SkillDamageSource.of(player, skill, DamageTypes.CTA);
                 accepted[0] = EntityExecutionService.authorize(
                         player, target, source, skill.getKey(), SEPARATION_DELAY_TICKS,
-                        () -> permittedSeparation(player, target));
-            });
+                        () -> permittedSeparation(player, target, precision));
+            };
+            if (precision) skill.executeLearnedProgramActive(player, context -> SEPARATION_CP * costMultiplier, action);
+            else skill.executeActive(player, context -> SEPARATION_CP * costMultiplier, action);
+            if (accepted[0] != null) playSeparationLock(player, target, accepted[0]);
             return accepted[0];
         }
 
+        private static void playSeparationLock(LivingEntity actor, LivingEntity target, EntityExecutionHandle handle) {
+            if (actor.level() instanceof ServerLevel level) {
+                SEPARATION_POSES.add(new SeparationPresentation(actor, level, handle));
+                AbilityCastPresentation.triggerPose(actor, SkillCastPoseId.VECTOR_CHARGE_BRACE, SEPARATION_DELAY_TICKS);
+            }
+            AbilitySoundFeedback.play(target, SoundEvents.CROSSING_THE_ABYSS.get(), SoundSource.PLAYERS, 0.8f, 1.0f);
+            AcceleratorVisualEffects.abyssSeparateLock(actor, target);
+        }
+
         public static boolean canSeparate(ServerPlayer player, LivingEntity target) {
-            return permittedSeparation(player, target)
+            return canSeparate(player, target, false);
+        }
+
+        public static boolean canSeparate(ServerPlayer player, LivingEntity target, boolean precision) {
+            return permittedSeparation(player, target, precision)
                     && !EntityExecutionService.isPreparing(target) && !EntityExecutionService.isTerminal(target);
         }
 
-        private static boolean permittedSeparation(ServerPlayer player, LivingEntity target) {
-            if (!isActive(player) || player.isSpectator() || target == null || target == player
+        private static boolean permittedSeparation(ServerPlayer player, LivingEntity target, boolean precision) {
+            if (player == null || !player.isAlive() || player.hasDisconnected()
+                    || (precision ? Skills.CROSSING_THE_ABYSS.get().getRuntimeData(player).isEmpty() : !isActive(player))
+                    || player.isSpectator() || target == null || target == player
                     || target.level() != player.level() || target.isRemoved() || !target.isAlive()
                     || target.isSpectator() || CtaFriendlyFireWhitelist.shouldProtect(player, target)
                     || PvpSetting.shouldPrevent(player, target)) return false;
@@ -400,6 +444,18 @@ public final class CrossingTheAbyss extends Skill {
         }
 
         private static void cleanup() {
+            SEPARATION_POSES.removeIf(presentation -> {
+                var actor = presentation.actor();
+                var handle = presentation.handle();
+                if (actor.level() != presentation.level() || !actor.isAlive() || actor.isRemoved()
+                        || actor instanceof ServerPlayer player && player.hasDisconnected()) return true;
+                if (handle.state() == EntityExecutionState.PREPARING) return false;
+                var receipt = handle.receipt();
+                if (receipt != null && receipt.deathSettled()) {
+                    AbilityCastPresentation.triggerPose(actor, SkillCastPoseId.VECTOR_ABYSS_SEVER, 11);
+                }
+                return true;
+            });
             SHIELD_SUPPRESSIONS.entrySet().removeIf(entry -> {
                 var state = entry.getValue();
                 if (isActive(state.attacker)
@@ -417,6 +473,7 @@ public final class CrossingTheAbyss extends Skill {
         }
 
         private static void clearAll() {
+            SEPARATION_POSES.clear();
             SHIELD_SUPPRESSIONS.values().forEach(state -> state.lease.close());
             SHIELD_SUPPRESSIONS.clear();
             SUPPRESSIONS.values().forEach(state -> state.lease.close());

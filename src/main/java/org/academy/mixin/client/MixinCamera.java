@@ -6,6 +6,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.client.animation.AbilityDeveloperSleepClient;
+import org.academy.internal.client.animation.SkillCastCameraImpulse;
 import org.academy.internal.client.ability.mentalout.CameraSmoothingBridge;
 import org.academy.internal.client.ability.teleport.ChunkLeapGodView;
 import org.academy.internal.client.ability.mentalout.PlayerControlClientState;
@@ -83,9 +84,13 @@ public abstract class MixinCamera implements CameraSmoothingBridge {
     @Inject(method = "update", at = @At("TAIL"))
     private void academy$applySkyStrikeShake(DeltaTracker deltaTracker, CallbackInfo ci) {
         var offset = CameraShakeManager.sample();
-        if (offset.isZero()) return;
+        var castImpulse = SkillCastCameraImpulse.sample();
+        if (offset.isZero() && castImpulse.isZero()) return;
         var camera = (Camera) (Object) this;
-        academy$setRotation(camera.yRot() + offset.yaw(), camera.xRot() + offset.pitch());
+        float yaw = camera.yRot() + offset.yaw() + castImpulse.rollDeg() * 0.35f;
+        float pitch = net.minecraft.util.Mth.clamp(
+                camera.xRot() + offset.pitch() + castImpulse.pitchDeg(), -90.0f, 90.0f);
+        academy$setRotation(yaw, pitch);
     }
 
     @Inject(method = "update", at = @At("TAIL"))

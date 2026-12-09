@@ -3,8 +3,12 @@ allprojects {
         sourceSets.gametest.java.srcDir(file('validation/control_terminal/java'))
         neoForge.runs.named('clientDev') {
             gameDirectory.set(file('run/control-terminal-smoke'))
+            def language = providers.gradleProperty('academyControlTerminalLanguage').getOrElse('en_us')
+            systemProperty 'academy.controlTerminal.language', language
             systemProperty 'academy.controlTerminal.headOnly',
                     providers.gradleProperty('academyControlTerminalHeadOnly').getOrElse('false')
+            programArguments.addAll('--width', language == 'zh_cn' ? '960' : '1280',
+                    '--height', language == 'zh_cn' ? '540' : '720')
         }
     }
 }

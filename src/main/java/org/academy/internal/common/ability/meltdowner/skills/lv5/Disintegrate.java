@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.meltdowner.skills.lv5;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -152,6 +155,7 @@ public class Disintegrate extends Skill {
                         spawnBeam(player, start, end, 0,
                                 DestroyBlocksSetting.canDestroyBlocks(player, Skills.DISINTEGRATE.get()),
                                 context.milestone());
+                        AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MELT_PALM_BEAM, 10);
                     }
             );
         }

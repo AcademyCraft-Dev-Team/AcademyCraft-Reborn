@@ -168,6 +168,12 @@ class PlayerCPManagerTest {
     }
 
     @Test
+    void maximumCpDoesNotDiscountCpCosts() {
+        assertEquals(1.0f, PlayerCPManager.calculationIntensity(100.0f));
+        assertEquals(1.0f, PlayerCPManager.calculationIntensity(1000.0f));
+    }
+
+    @Test
     void foodSpRecoveryLastsTenSecondsPerNutritionPoint() {
         assertEquals(0, PlayerCPManager.foodSpRecoveryDurationTicks(0));
         assertEquals(1_000, PlayerCPManager.foodSpRecoveryDurationTicks(5));

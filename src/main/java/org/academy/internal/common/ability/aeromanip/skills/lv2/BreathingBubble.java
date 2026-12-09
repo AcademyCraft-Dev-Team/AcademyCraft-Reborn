@@ -24,8 +24,10 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.team.TeamRelations;
 import org.academy.api.server.vanilla.MinecraftServerContext;
@@ -222,6 +224,7 @@ public final class BreathingBubble extends Skill {
                 system.releaseMaintenanceOccupation(player.getUUID(), skill.getKeyString());
                 return;
             }
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_DOME_HOLD, 10);
             player.sendSystemMessage(Component.translatable("message.academy.breathing_bubble.on"));
         }
 

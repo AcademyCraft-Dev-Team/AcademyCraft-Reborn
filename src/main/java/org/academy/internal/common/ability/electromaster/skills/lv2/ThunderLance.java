@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.electromaster.skills.lv2;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import org.academy.api.server.ability.electromaster.ElectromasterActions;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
@@ -172,6 +175,7 @@ public class ThunderLance extends Skill {
                     milestone >= 2 ? QUICK_RADIUS * 1.2f : QUICK_RADIUS, damage,
                     target -> true, ElectromasterGraphEffects.BoltStyle.LANCE);
             if (milestone >= 3) branchDoubleHit(player, level, result, source, damage);
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_SPEAR_THRUST, 10);
         }
 
         private static void branchDoubleHit(ServerPlayer player, ServerLevel level,

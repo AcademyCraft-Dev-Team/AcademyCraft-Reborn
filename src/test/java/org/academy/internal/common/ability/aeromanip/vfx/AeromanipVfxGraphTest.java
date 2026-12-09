@@ -9,6 +9,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -77,6 +78,18 @@ class AeromanipVfxGraphTest {
             for (var key : mist.getAsJsonObject("default").getAsJsonArray("curve")) {
                 assertTrue(key.getAsJsonObject().get("v").getAsFloat() <= 0.36f, graph);
             }
+        }
+    }
+
+    @Test
+    void burstGraphsStayWithinTheirParticleBudgets() throws Exception {
+        var budgets = Map.of("burst", 42, "field", 54, "ring", 36, "stream", 45, "vortex", 58);
+        for (var entry : budgets.entrySet()) {
+            var graph = load("aeromanip_mist_" + entry.getKey());
+            int particles = spawnBlocks(graph).stream()
+                    .filter(block -> "vfx.block.spawn_burst".equals(block.get("type").getAsString()))
+                    .mapToInt(block -> properties(block).get("count").getAsInt()).sum();
+            assertTrue(particles > 0 && particles <= entry.getValue(), entry.getKey());
         }
     }
 

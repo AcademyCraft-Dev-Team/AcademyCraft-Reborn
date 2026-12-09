@@ -2,6 +2,7 @@ package org.academy.internal.common.ability.aeromanip.program;
 
 import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramDirection;
+import org.academy.internal.common.ability.program.ProgramPowerScale;
 import org.academy.api.common.ability.program.ProgramStructureAnchor;
 import org.academy.api.common.ability.program.ProgramStructureControl;
 import org.academy.api.common.ability.program.ProgramStructureOperationResult;
@@ -34,6 +35,11 @@ public interface AeromanipProgramRuntime extends ProgramTargetResolver,
     );
 
     default ProgramActionTransaction.ProgramAction pushVelocity(Object entity, ProgramDirection direction, double speed) {
+        return pushVelocity(entity, direction, speed, ProgramPowerScale.DEFAULT);
+    }
+
+    default ProgramActionTransaction.ProgramAction pushVelocity(
+            Object entity, ProgramDirection direction, double speed, float power) {
         throw new UnsupportedOperationException("Factor airflow push is unavailable");
     }
 

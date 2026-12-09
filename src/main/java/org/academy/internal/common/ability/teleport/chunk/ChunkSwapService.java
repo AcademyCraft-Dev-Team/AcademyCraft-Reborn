@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.teleport.chunk;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import org.academy.internal.common.ability.teleport.map.ChunkMapViewService;
 import org.academy.internal.common.ability.teleport.map.MapTileBuilder;
 import org.academy.internal.common.ability.teleport.targeting.TeleportEntityLookup;
@@ -168,6 +171,7 @@ public final class ChunkSwapService {
         if (charged) {
             ACTIVE_SWAPS.add(new ActiveSwap(player, packet.opId(), levelA, levelB,
                     source, target, movePlayers));
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 9);
         } else {
             MisakaNetworkServer.send(player, new ChunkLeapPackets.SwapResultPacket(
                     packet.opId(), false, "chunk_leap.reason.cost", List.of()));
@@ -550,7 +554,10 @@ public final class ChunkSwapService {
                     }
                     var charged = skill.executeEntityTeleport(player, () -> {
                         var arrived = TeleportSync.teleportInstantlyAndResolve(subject, target, safe);
-                        if (arrived != null) arrived.resetFallDistance();
+                        if (arrived != null) {
+                            arrived.resetFallDistance();
+                            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 9);
+                        }
                         sendEntityResult(player, op, arrived == null ? "chunk_leap.reason.blocked" : "");
                     });
                     if (!charged) sendEntityResult(player, op, "chunk_leap.reason.cost");
@@ -646,6 +653,7 @@ public final class ChunkSwapService {
         var moved = new boolean[1];
         Skills.CHUNK_LEAP.get().executeEntityTeleport(player, () -> moved[0] =
                 StructureTeleports.teleport(player.level(), player, request) == StructureTeleports.Result.TELEPORTED);
+        if (moved[0]) AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 9);
         return moved[0];
     }
 
@@ -700,7 +708,10 @@ public final class ChunkSwapService {
         var charged = skill.executeEntityTeleport(player, () -> {
             var ok = TeleportSync.teleportInstantly(player, level, safe,
                     player.getYRot(), player.getXRot());
-            if (ok) player.resetFallDistance();
+            if (ok) {
+                player.resetFallDistance();
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 9);
+            }
             MisakaNetworkServer.send(player, new ChunkLeapPackets.TeleportResultPacket(
                     ok, ok ? "" : "chunk_leap.reason.blocked"));
         });

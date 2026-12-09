@@ -28,6 +28,9 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.AcceleratorVisualEffects;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
@@ -462,30 +465,45 @@ public final class VectorAccel extends Skill {
             var player = packet.getPacketListener().getPlayer();
             if (!Skills.VECTOR_ACCEL.get().isEnabled(player)) return;
             CHARGES.put(player, new Charge(player.level()));
+            AbilityCastPresentation.beginChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE, VectorAccel.class, 0.0f);
         }
 
         @SubscribePacket
         public static void handleDash(DashPacket packet) {
             var player = packet.getPacketListener().getPlayer();
             var charge = CHARGES.remove(player);
-            if (charge == null || charge.level != player.level()) return;
+            if (charge == null) return;
+            if (charge.level != player.level() || !player.isAlive() || player.hasDisconnected()) {
+                endChargePose(player);
+                return;
+            }
             var skill = Skills.VECTOR_ACCEL.get();
             var maxChargeTicks = skill.hasProficiencyMilestone(player, 2) ? 30L : MAX_CHARGE_TICKS;
             var chargeRatio = getChargeRatio(0, charge.ticks, maxChargeTicks);
-            skill.executeActive(player, (_, _) -> {
-                var direction = normalizeDashDirection(player.getLookAngle());
-                EntityMotionGuard.runWithMotionSource(
-                        player,
-                        () -> player.setDeltaMovement(direction.scale(getSpeed(chargeRatio)))
-                );
-                player.resetFallDistance();
-                player.level().playSound(null, player.blockPosition(), SoundEvents.VECTOR_ACCEL.get(),
-                        SoundSource.PLAYERS, 1.0f, 1.0f);
-                player.connection.send(new ClientboundSetEntityMotionPacket(player));
-                if (skill.hasProficiencyMilestone(player, 3)) {
-                    armDashImpact(player);
-                }
-            });
+            var launchPose = player.onGround()
+                    ? SkillCastPoseId.VECTOR_GROUND_STOMP : SkillCastPoseId.VECTOR_PALM_SNAP;
+            try {
+                skill.executeActive(player, (_, _) -> {
+                    var origin = player.position().add(0.0, player.getBbHeight() * 0.5, 0.0);
+                    var direction = normalizeDashDirection(player.getLookAngle());
+                    EntityMotionGuard.runWithMotionSource(
+                            player,
+                            () -> player.setDeltaMovement(direction.scale(getSpeed(chargeRatio)))
+                    );
+                    player.resetFallDistance();
+                    player.level().playSound(null, player.blockPosition(), SoundEvents.VECTOR_ACCEL.get(),
+                            SoundSource.PLAYERS, 1.0f, 1.0f);
+                    player.connection.send(new ClientboundSetEntityMotionPacket(player));
+                    AcceleratorVisualEffects.vectorAccelBurst(player, origin, direction);
+                    if (skill.hasProficiencyMilestone(player, 3)) {
+                        armDashImpact(player);
+                    }
+                    AbilityCastPresentation.releaseChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE,
+                            VectorAccel.class, launchPose, 11);
+                });
+            } finally {
+                endChargePose(player);
+            }
         }
 
         public static void armDashImpact(LivingEntity subject) {
@@ -495,16 +513,36 @@ public final class VectorAccel extends Skill {
         private static void tickCharge(ServerPlayer player) {
             var charge = CHARGES.get(player);
             if (charge == null) return;
+            var skill = Skills.VECTOR_ACCEL.get();
             if (charge.level != player.level() || !player.isAlive() || player.hasDisconnected()) {
-                CHARGES.remove(player);
-            } else if (charge.ticks < MAX_CHARGE_TICKS) {
-                charge.ticks++;
+                clearCharge(player);
+                return;
             }
+            if (charge.ticks < MAX_CHARGE_TICKS) charge.ticks++;
+            if (!skill.isEnabled(player)) {
+                charge.poseActive = false;
+                endChargePose(player);
+                return;
+            }
+            if (charge.poseActive) {
+                var maxTicks = skill.hasProficiencyMilestone(player, 2) ? 30L : MAX_CHARGE_TICKS;
+                AbilityCastPresentation.updateChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE,
+                        VectorAccel.class, getChargeRatio(0, charge.ticks, maxTicks));
+            }
+        }
+
+        private static void clearCharge(ServerPlayer player) {
+            if (CHARGES.remove(player) != null) endChargePose(player);
+        }
+
+        private static void endChargePose(ServerPlayer player) {
+            AbilityCastPresentation.endChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE, VectorAccel.class);
         }
 
         private static final class Charge {
             private final ServerLevel level;
             private int ticks;
+            private boolean poseActive = true;
 
             private Charge(ServerLevel level) {
                 this.level = level;
@@ -524,6 +562,16 @@ public final class VectorAccel extends Skill {
             var system = AbilitySystemServer.getSystem(player);
             tickDashImpact(player, entity -> !TeamRelations.areAllied(player, entity) && !PvpSetting.shouldPrevent(player, entity),
                     system.getPlayerAbilityPowerMultiplier(player.getUUID()) * system.getPlayerDamageMultiplier(player.getUUID()));
+        }
+
+        @SubscribeEvent
+        public static void onLogout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+            if (event.getEntity() instanceof ServerPlayer player) Server.clearCharge(player);
+        }
+
+        @SubscribeEvent
+        public static void onDimensionChange(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent event) {
+            if (event.getEntity() instanceof ServerPlayer player) Server.clearCharge(player);
         }
 
         public static void tickDashImpact(LivingEntity player, java.util.function.Predicate<LivingEntity> permitted, float multiplier) {

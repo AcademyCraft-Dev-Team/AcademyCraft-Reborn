@@ -12,9 +12,11 @@ import net.minecraft.resources.Identifier;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.gui.screen.UiScreen;
 import org.academy.internal.client.gui.AcademyGuiFont;
+import org.academy.internal.client.gui.chrome.SkillChromeDraw;
+import org.academy.internal.client.gui.chrome.SkillGuiTokens;
+import org.academy.internal.client.gui.chrome.SkillPanelScaffold;
+import org.academy.internal.client.gui.chrome.SkillTypography;
 import org.academy.internal.common.gui.AcademyTextStyle;
-import org.academy.api.client.gui.widget.BlendQuadWidget;
-import org.academy.api.client.gui.widget.FrameLayoutWidget;
 import org.academy.api.server.ability.spatial.SpatialTransferOperations.Status;
 import org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint;
 
@@ -33,7 +35,9 @@ import static org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensi
 public final class ZeroDimensionTransferScreen extends UiScreen {
     private enum Page { HOME, DIMENSIONS, MARKS, SELECTION, CONSENT, REVIEW }
     private enum Style { ACTION, SELECTED, PRIMARY }
-    private static final int ROW = 22;
+    private static final int ROW_COMPACT = 22;
+    private static final int ROW_STANDARD = 24;
+    private static final int SIDEBAR_WIDTH = 96;
     private State state;
     private Settings draft;
     private Page page;
@@ -44,7 +48,8 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
     private final List<Label> labels = new ArrayList<>();
     private Component error;
     private int confirmDelete = -1;
-    private int left, top, panelWidth, panelHeight, bodyTop, bodyBottom, rows, scroll;
+    private int left, top, panelWidth, panelHeight, contentLeft, contentWidth, bodyTop, bodyBottom, rowHeight, rows, scroll;
+    private boolean useSidebar;
 
     public ZeroDimensionTransferScreen(State state) {
         super(text("title"), AcademyGuiFont.get());
@@ -106,6 +111,16 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
 
     @Override protected void onInit() { rebuild(); }
 
+    record FrameLayout(int panelWidth, int panelHeight, boolean useSidebar) {}
+
+    static FrameLayout computeFrameLayout(int screenWidth, int screenHeight, boolean reviewPage) {
+        var bounds = SkillPanelScaffold.standardPanelBounds(screenWidth, screenHeight, 480, 268, 256, 152);
+        int w = bounds.getWidth();
+        int h = bounds.getHeight();
+        boolean sidebar = w >= 384 && h >= 204 && !reviewPage;
+        return new FrameLayout(w, h, sidebar);
+    }
+
     private void rebuild() {
         setFocused(null);
         clearWidgets();
@@ -114,21 +129,27 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
         inputs.clear();
         labels.clear();
         rows = 0;
-        panelWidth = Math.min(432, width - 12);
-        panelHeight = Math.min(height - 12, page == Page.HOME && draft.mode() == Mode.CUT ? 146 : 256);
+        var frame = computeFrameLayout(width, height, page == Page.REVIEW);
+        panelWidth = frame.panelWidth();
+        panelHeight = frame.panelHeight();
         left = (width - panelWidth) / 2;
         top = (height - panelHeight) / 2;
-        bodyTop = top + (page == Page.HOME ? 53 : 30);
-        bodyBottom = top + panelHeight - 43;
-        var background = new BlendQuadWidget();
-        background.setDrawLine(false);
-        background.setAlpha(.50f);
-        background.setLayoutParams(new FrameLayoutWidget.LayoutParams().width(panelWidth).height(panelHeight).marginLeft(left).marginTop(top));
-        getRoot().addChild("zero_transfer_panel", background);
+        useSidebar = frame.useSidebar();
+        rowHeight = panelHeight >= 220 ? ROW_STANDARD : ROW_COMPACT;
+        contentLeft = useSidebar ? left + SIDEBAR_WIDTH + 16 : left + 10;
+        contentWidth = (left + panelWidth - 10) - contentLeft;
+        bodyTop = top + (useSidebar ? 30 : (page == Page.HOME ? 52 : 30));
+        bodyBottom = top + panelHeight - 44;
 
+        if (useSidebar) {
+            buildSidebar();
+        }
         if (page == Page.HOME) {
-            for (var mode : Mode.values()) {
-                fixed(mode.ordinal(), 3, top + 27, name("mode", mode), mode == draft.mode() ? Style.SELECTED : Style.ACTION, () -> chooseMode(mode));
+            if (!useSidebar) {
+                for (var mode : Mode.values()) {
+                    fixed(mode.ordinal(), 3, top + 28, name("mode", mode),
+                            mode == draft.mode() ? Style.SELECTED : Style.ACTION, () -> chooseMode(mode));
+                }
             }
             home();
         } else {
@@ -147,6 +168,35 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
             scrollButton(true);
         }
         layout();
+    }
+
+    private void buildSidebar() {
+        int sx = left + 8;
+        int sy = top + 30;
+        for (var mode : Mode.values()) {
+            boolean selected = page == Page.HOME && mode == draft.mode();
+            var btn = addControl(-1, sx, SIDEBAR_WIDTH, name("mode", mode),
+                    selected ? Style.SELECTED : Style.ACTION, () -> chooseMode(mode));
+            btn.setY(sy);
+            sy += 20;
+        }
+        sy += 8;
+        if (draft.mode() != Mode.CUT) {
+            var marksBtn = addControl(-1, sx, SIDEBAR_WIDTH, text("page.marks"),
+                    page == Page.MARKS ? Style.SELECTED : Style.ACTION, () -> go(Page.MARKS));
+            marksBtn.setY(sy);
+            sy += 20;
+            boolean geometry = draft.mode() == Mode.FETCH || draft.target() == Target.BLOCKS;
+            if (geometry) {
+                var selBtn = addControl(-1, sx, SIDEBAR_WIDTH, text("page.selection"),
+                        page == Page.SELECTION ? Style.SELECTED : Style.ACTION, () -> go(Page.SELECTION));
+                selBtn.setY(sy);
+                sy += 20;
+            }
+        }
+        var consentBtn = addControl(-1, sx, SIDEBAR_WIDTH, text("page.consent"),
+                page == Page.CONSENT ? Style.SELECTED : Style.ACTION, () -> go(Page.CONSENT));
+        consentBtn.setY(sy);
     }
 
     private void go(Page next) {
@@ -170,7 +220,9 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
     private void home() {
         if (draft.mode() == Mode.CUT) {
             label(0, text("cut_hint", InputSystem.formatKeyBinding(ZeroDimensionPoint.Client.KEY)));
-            action(1, 0, 1, text("page.consent"), () -> go(Page.CONSENT));
+            if (!useSidebar) {
+                action(1, 0, 1, text("page.consent"), () -> go(Page.CONSENT));
+            }
             return;
         }
         boolean fetch = draft.mode() == Mode.FETCH;
@@ -185,12 +237,17 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
         input("x", 3, 0, 3, number(draft.remote().x()), 24);
         input("y", 3, 1, 3, number(draft.remote().y()), 24);
         input("z", 3, 2, 3, number(draft.remote().z()), 24);
-        action(4, 0, 3, text("page.marks"), () -> go(Page.MARKS));
-        action(4, 1, 3, text("record_current"), () -> send(Action.RECORD_CURRENT, "", -1, null));
-        action(4, 2, 3, text("record_aim"), () -> pick(Action.RECORD_AIM));
-        boolean geometry = fetch || draft.target() == Target.BLOCKS;
-        if (geometry) action(5, 0, 2, text("page.selection"), () -> go(Page.SELECTION));
-        action(5, geometry ? 1 : 0, geometry ? 2 : 1, text("page.consent"), () -> go(Page.CONSENT));
+        if (useSidebar) {
+            action(4, 0, 2, text("record_current"), () -> send(Action.RECORD_CURRENT, "", -1, null));
+            action(4, 1, 2, text("record_aim"), () -> pick(Action.RECORD_AIM));
+        } else {
+            action(4, 0, 3, text("page.marks"), () -> go(Page.MARKS));
+            action(4, 1, 3, text("record_current"), () -> send(Action.RECORD_CURRENT, "", -1, null));
+            action(4, 2, 3, text("record_aim"), () -> pick(Action.RECORD_AIM));
+            boolean geometry = fetch || draft.target() == Target.BLOCKS;
+            if (geometry) action(5, 0, 2, text("page.selection"), () -> go(Page.SELECTION));
+            action(5, geometry ? 1 : 0, geometry ? 2 : 1, text("page.consent"), () -> go(Page.CONSENT));
+        }
     }
 
     private Component routeHint() {
@@ -371,9 +428,9 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
     private static Component name(String key, Enum<?> value) { return text(key + "." + value.name().toLowerCase(Locale.ROOT)); }
     private static String coordinate(Point p) { return p == null ? "—" : p.dimension() + "  " + number(p.x()) + ", " + number(p.y()) + ", " + number(p.z()); }
 
-    private int cell(int columns) { return (panelWidth - 32) / columns; }
-    private int x(int column, int columns) { return left + 11 + column * cell(columns); }
-    private int visibleRows() { return Math.max(1, (bodyBottom - bodyTop) / ROW); }
+    private int cell(int columns) { return Math.max(12, (contentWidth - 16) / columns); }
+    private int x(int column, int columns) { return contentLeft + column * cell(columns); }
+    private int visibleRows() { return Math.max(1, (bodyBottom - bodyTop) / rowHeight); }
     private int maxScroll() { return Math.max(0, rows - visibleRows()); }
 
     private void label(int row, Component text) {
@@ -434,13 +491,13 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
     private void layout() {
         for (var field : inputs) {
             var input = field.input;
-            input.setY(bodyTop + (field.row - scroll) * ROW + 10);
+            input.setY(bodyTop + (field.row - scroll) * rowHeight + 11);
             input.visible = visible(field.row);
             input.active = input.visible && pending == null;
         }
         for (var control : controls) {
             if (control.row >= 0) {
-                control.setY(bodyTop + (control.row - scroll) * ROW + 2);
+                control.setY(bodyTop + (control.row - scroll) * rowHeight + (rowHeight - 17) / 2);
                 control.visible = visible(control.row);
             }
             control.active = control.visible && control.available && pending == null;
@@ -452,6 +509,19 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
     private boolean visible(int row) { return row >= scroll && row < scroll + visibleRows(); }
 
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() == 0 && maxScroll() > 0) {
+            int trackTop = bodyTop + 19;
+            int trackBottom = bodyBottom - 19;
+            int trackH = trackBottom - trackTop;
+            int trackX = left + panelWidth - 14;
+            if (trackH >= 12 && event.x() >= trackX - 2 && event.x() < trackX + 6
+                    && event.y() >= trackTop && event.y() < trackBottom) {
+                double ratio = (event.y() - trackTop) / (double) trackH;
+                scroll = Math.clamp((int) Math.round(ratio * maxScroll()), 0, maxScroll());
+                layout();
+                return true;
+            }
+        }
         boolean handled = super.mouseClicked(event, doubleClick);
         // Vanilla focuses the clicked widget after its callback, which may have rebuilt the page.
         if (getFocused() != null && !children().contains(getFocused())) {
@@ -500,33 +570,57 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
 
     @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(g, mouseX, mouseY, partialTick);
-        int contentX = x(0, 1);
-        int right = left + panelWidth - 12;
-        g.text(font, heading(), contentX, top + 9, 0xFFFFFFFF, false);
+        SkillChromeDraw.drawTerminalFrame(g, left, top, panelWidth, panelHeight);
+        SkillChromeDraw.drawTitleAccentTick(g, left + 8, top + 7, 10, SkillGuiTokens.ACCENT_MELTDOWNER);
+        int headerLeft = left + 14;
+        int right = left + panelWidth - 10;
+        int titleY = SkillTypography.centerY(top + 2, 20, font);
         String meter = number(Math.floor(state.availableCp())) + " CP";
-        g.text(font, meter, right - font.width(meter), top + 9, 0xCCFFFFFF, false);
-        g.fill(contentX, top + 21, right, top + 22, 0x88FFFFFF);
+        int meterWidth = font.width(meter);
+        int titleBudget = Math.max(0, (right - meterWidth - 6) - headerLeft);
+        SkillTypography.drawLabel(g, font, heading(), headerLeft, top + 2, titleBudget, 20,
+                SkillGuiTokens.TEXT_PRIMARY, mouseX, mouseY);
+        g.text(font, meter, right - meterWidth, titleY, SkillGuiTokens.ACCENT_MELTDOWNER, false);
+        g.fill(left + 8, top + 24, right, top + 25, SkillGuiTokens.DIVIDER_STRONG);
+        if (useSidebar) {
+            int dividerX = left + SIDEBAR_WIDTH + 12;
+            g.fill(dividerX, top + 28, dividerX + 1, bodyBottom, SkillGuiTokens.DIVIDER_INNER);
+            g.fill(left + 8, top + 93, left + 8 + SIDEBAR_WIDTH, top + 94, SkillGuiTokens.DIVIDER_INNER);
+        }
         for (var label : labels) if (visible(label.row)) {
-            g.text(font, font.plainSubstrByWidth(label.text.get().getString(), cell(1) - 4), contentX,
-                    bodyTop + (label.row - scroll) * ROW + 6, 0xE0FFFFFF, false);
+            int rowY = bodyTop + (label.row - scroll) * rowHeight;
+            SkillTypography.drawLabel(g, font, label.text.get(), contentLeft, rowY,
+                    cell(1) - 4, rowHeight, SkillGuiTokens.TEXT_SECONDARY, mouseX, mouseY);
         }
         for (var field : inputs) if (field.input.visible) {
             var input = field.input;
-            g.text(font, field.label, input.getX(), input.getY() - 10, 0xCCFFFFFF, false);
-            g.fill(input.getX() - 1, input.getY() - 1, input.getX() + input.getWidth(), input.getY() + 10, 0x42000000);
-            g.fill(input.getX() - 1, input.getY() + 10, input.getX() + input.getWidth(), input.getY() + 11,
-                    input.isFocused() ? 0xFFFFFFFF : 0x80FFFFFF);
+            String fieldLabel = SkillTypography.ellipsize(font, field.label.getString(), input.getWidth() + 4);
+            g.text(font, fieldLabel, input.getX(), input.getY() - 10, SkillGuiTokens.TEXT_SECONDARY, false);
+            SkillChromeDraw.drawUnderlineInput(g, input.getX() - 2, input.getY() - 1,
+                    input.getWidth() + 3, 12, input.isFocused(), false, SkillGuiTokens.ACCENT_MELTDOWNER);
             input.extractRenderState(g, mouseX, mouseY, partialTick);
         }
         for (var control : controls) if (control.visible) control.extractRenderState(g, mouseX, mouseY, partialTick);
-        g.fill(contentX, bodyBottom + 1, right, bodyBottom + 2, 0x50FFFFFF);
+        if (maxScroll() > 0) {
+            int trackTop = bodyTop + 19;
+            int trackBottom = bodyBottom - 19;
+            if (trackBottom - trackTop >= 12) {
+                float frac = visibleRows() / (float) Math.max(1, rows);
+                SkillChromeDraw.drawScrollBar(g, left + panelWidth - 14, trackTop, 4, trackBottom - trackTop, scroll, maxScroll(), frac);
+            }
+        }
+        g.fill(left + 8, bodyBottom + 1, right, bodyBottom + 2, SkillGuiTokens.DIVIDER_INNER);
         Component status = error;
         if (status == null && !state.message().isEmpty()) status = Component.translatable("message.academy.zero_transfer." + state.message());
         if (page == Page.REVIEW && status == null) status = Component.translatable("message.academy.zero_transfer." + state.session().detail());
         if (page == Page.REVIEW && state.session().status() == Status.CHARGING)
             status = text("review_progress", ZeroDimensionTransferClient.remaining());
         if (status == null && page == Page.HOME && draft.mode() != Mode.CUT) status = text("prepare_fee");
-        if (status != null) g.text(font, font.plainSubstrByWidth(status.getString(), panelWidth - 24), contentX, bodyBottom + 5, 0xFFFFFFFF, false);
+        if (status != null) {
+            int statusColor = error != null ? SkillGuiTokens.SEMANTIC_DANGER : SkillGuiTokens.TEXT_SECONDARY;
+            SkillTypography.drawLabel(g, font, status, left + 10, bodyBottom + 4,
+                    panelWidth - 20, 12, statusColor, mouseX, mouseY);
+        }
     }
 
     private record Field(EditBox input, int row, Component label) {}
@@ -545,16 +639,18 @@ public final class ZeroDimensionTransferScreen extends UiScreen {
         }
         @Override protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
             boolean focus = isHoveredOrFocused();
-            boolean selected = style != Style.ACTION;
-            int color = !active ? 0x66FFFFFF : selected || focus ? 0xFFFFFFFF : 0xD0FFFFFF;
-            g.fill(getX(), getY(), getRight(), getBottom(), selected ? 0x50FFFFFF : focus ? 0x38FFFFFF : 0x38000000);
-            if (selected || focus) g.fill(getX(), getBottom() - 1, getRight(), getBottom(),
-                    selected && active ? 0xFFABEFCA : color);
+            boolean selected = style == Style.SELECTED;
+            boolean primary = style == Style.PRIMARY;
+            SkillChromeDraw.drawPlaneControl(g, getX(), getY(), getWidth(), getHeight(),
+                    active, selected, focus, primary, SkillGuiTokens.ACCENT_MELTDOWNER);
+            int color = !active ? SkillGuiTokens.TEXT_DISABLED
+                    : selected || focus || primary ? SkillGuiTokens.TEXT_PRIMARY : SkillGuiTokens.TEXT_SECONDARY;
             var font = AcademyGuiFont.get();
             String value = symbol == null ? getMessage().getString() : symbol;
-            int limit = getWidth() - 6;
-            if (font.width(value) > limit) value = font.plainSubstrByWidth(value, Math.max(0, limit - font.width("…"))) + "…";
-            g.centeredText(font, Component.literal(value), getX() + getWidth() / 2, getY() + 5, color);
+            int limit = Math.max(0, getWidth() - 8);
+            String shown = SkillTypography.ellipsize(font, value, limit);
+            int textY = SkillTypography.centerY(getY(), getHeight(), font);
+            g.text(font, shown, getX() + (getWidth() - font.width(shown)) / 2, textY, color, false);
         }
     }
 }

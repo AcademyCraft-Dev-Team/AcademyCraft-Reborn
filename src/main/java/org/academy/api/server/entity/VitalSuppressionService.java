@@ -37,7 +37,7 @@ public final class VitalSuppressionService {
         if (!(loss > 0) || !Float.isFinite(loss) || !Float.isFinite(before) || !(before > 0)) return null;
         var lease = acquireExpected(event.getEntity(), source, durationTicks, Math.max(0, before - loss));
         if (lease.isActive()) {
-            event.markProjectionApplied();
+            event.markProjectionApplied(source);
             HealthDamageObservations.deferLethalCompletion(event, actor,
                     Identifier.fromNamespaceAndPath(source.getNamespace(), source.getPath() + "/lethal_damage"),
                     () -> lease.isActive() && stillAuthorized.getAsBoolean());

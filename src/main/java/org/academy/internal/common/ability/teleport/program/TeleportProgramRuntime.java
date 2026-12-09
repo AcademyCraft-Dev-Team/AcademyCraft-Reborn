@@ -33,6 +33,10 @@ public interface TeleportProgramRuntime extends ProgramTargetResolver {
 
     boolean isSpaceSafe(Object entity, ProgramWorldPosition position);
 
+    default ProgramActionTransaction.ProgramAction spatialImpact(Object target, float power, boolean damage, int durationTicks) {
+        throw new UnsupportedOperationException("Spatial impact is unavailable");
+    }
+
     default ProgramActionTransaction.ProgramAction teleportRelative(
             Object target, ProgramVector offset, int dimensions, TeleportProgramNodeCatalog.TargetType type) {
         throw new UnsupportedOperationException("Relative teleport is unavailable");

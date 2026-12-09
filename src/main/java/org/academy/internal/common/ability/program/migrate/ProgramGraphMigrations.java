@@ -37,7 +37,13 @@ public final class ProgramGraphMigrations {
             AbilityProgram program,
             ProgramNodeLookup lookup
     ) {
-        var result = forCategory(program.category()).migrate(program, lookup);
+        var repaired = program.schemaVersion() == AbilityProgram.CURRENT_SCHEMA_VERSION
+                && program.category().equals(AeromanipProgramNodeCatalog.AEROMANIP)
+                ? AeromanipProgramGraphMigrations.repairSplitLaunch(program, lookup) : program;
+        var result = forCategory(program.category()).migrate(repaired, lookup);
+        if (repaired != program && !result.changed()) {
+            result = new ProgramGraphMigrator.Result(result.program(), true, result.diagnostics());
+        }
         result.diagnostics().forEach(diagnostic -> AcademyCraft.LOGGER.info(
                 "Program migration [{}] node {} {}: {}",
                 program.category(), diagnostic.nodeId(), diagnostic.code(), diagnostic.detail()));

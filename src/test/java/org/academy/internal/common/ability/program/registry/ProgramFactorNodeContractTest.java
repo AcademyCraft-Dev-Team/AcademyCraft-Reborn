@@ -4,14 +4,20 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.program.*;
 import org.academy.internal.client.ability.program.ProgramConfigurationOptions;
-import org.academy.api.common.ability.program.ProgramValueTypes;
+import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
+import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestFactory;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -32,12 +38,15 @@ class ProgramFactorNodeContractTest {
             "action/cast_skill", "flow/resource_threshold", "flow/skill_trigger",
             "query/package_arguments", "flow/package_route", "flow/package_return", "action/package_call", "query/package_call",
             "action/relative_teleport",
+            "action/throw_held_block", "action/vector_kinetic_strike", "action/darkmatter_contact_thrust", "action/spatial_impact",
+            "action/compressed_air_platform",
             "action/factor_airflow_push", "action/destroy_projectile", "action/factor_current_recharge",
             "action/darkmatter_construct", "action/darkmatter_tune", "action/darkmatter_collect",
             "action/darkmatter_settle", "query/darkmatter_entanglement",
             "action/offset_attention", "action/mental_attack", "action/disarm", "action/mental_enroll",
             "action/mental_stupor", "action/mental_impression", "action/mental_filter", "action/mental_release",
-            "action/mental_mining", "action/mental_farming",
+            "action/mental_mining", "action/mental_farming", "action/mental_equip", "action/mental_build", "action/mental_area_attack",
+            "query/crosshair_region", "query/mental_work_order", "query/mental_role_rosters",
             "flow/jump", "flow/end_run", "action/accelerator_center_motion", "action/aeromanip_center_motion",
             "action/electromaster_center_motion", "query/factor_look_target", "query/factor_raycast",
             "query/factor_nearby", "query/factor_darkmatter_nearby", "filter/darkmatter_factor",
@@ -67,7 +76,8 @@ class ProgramFactorNodeContractTest {
                     assertNotNull(entry, id.toString());
                     var packageNode = org.academy.internal.common.ability.program.ProgramPackageNodes.isBoundary(id)
                             || org.academy.internal.common.ability.program.ProgramPackageNodes.isCall(id);
-                    assertEquals(!packageNode && entry.type().scope().allowsCategory(definition.category()),
+                    var retired = Set.of(id("action/vector_kinetic_strike"), id("action/factor_airflow_push")).contains(id);
+                    assertEquals(!packageNode && !retired && entry.type().scope().allowsCategory(definition.category()),
                             entry.visible(), id.toString());
                     assertSame(entry.type(), definition.nodeLookup().find(id), id.toString());
                     assertNotNull(definition.executors().find(id), id.toString());
@@ -99,6 +109,8 @@ class ProgramFactorNodeContractTest {
         assertEquals(ProgramValueTypes.VECTOR, ray.input("direction").orElseThrow().type());
         assertTrue(ray.input("distance").orElseThrow().required());
         assertEquals(ProgramValueTypes.FLOAT, ray.input("distance").orElseThrow().type());
+        json.addProperty("group_mode", true);
+        assertEquals(ProgramValueTypes.FACTOR_COLLECTION, catalog.schema(id, json).input("direction").orElseThrow().type());
     }
 
     @Test
@@ -147,6 +159,90 @@ class ProgramFactorNodeContractTest {
         assertTrue(ProgramValueTypes.canConnect(ProgramValueTypes.FACTOR, ProgramValueTypes.VECTOR));
         assertFalse(ProgramValueTypes.canConnect(ProgramValueTypes.FACTOR, ProgramValueTypes.WORLD_POSITION));
         assertFalse(ProgramValueTypes.canConnect(ProgramValueTypes.ENTITY_REFERENCE, ProgramValueTypes.FACTOR));
+    }
+
+    @TestFactory
+    List<DynamicTest> everyAuthorableActionCompilesWithFactorPortsInItsOfferedModes() {
+        var tests = new ArrayList<DynamicTest>();
+        for (var definition : AbilityProgramDefinitions.all()) {
+            var catalog = definition.editorCatalog();
+            var actions = catalog.entries().stream().filter(entry -> entry.type().role() == ProgramNodeRole.ACTION
+                    && entry.presentationStatus() == ProgramEditorNodeCatalog.PresentationStatus.AVAILABLE).toList();
+            assertFalse(actions.isEmpty(), definition.category().toString());
+            for (var action : actions) {
+                var defaults = action.defaultConfiguration().getAsJsonObject();
+                var modes = new LinkedHashSet<JsonObject>();
+                modes.add(defaults);
+                for (var field : defaults.entrySet()) {
+                    for (var option : ProgramConfigurationOptions.options(action, field.getKey(), field.getValue())) {
+                        var mode = defaults.deepCopy();
+                        mode.add(field.getKey(), option.value());
+                        modes.add(mode);
+                    }
+                }
+                for (var mode : modes) {
+                    tests.add(DynamicTest.dynamicTest(definition.category() + " / " + action.id() + " " + mode,
+                            () -> assertActionWiring(definition, action, mode)));
+                }
+            }
+        }
+        return tests;
+    }
+
+    private static void assertActionWiring(AbilityProgramDefinition definition,
+                                           ProgramEditorNodeCatalog.Entry action, JsonObject mode) {
+        var catalog = definition.editorCatalog();
+        var schema = catalog.schema(action.id(), mode);
+        assertNotNull(schema, "Invalid offered action configuration");
+        assertSame(action.type(), definition.nodeLookup().find(action.id()));
+        assertNotNull(definition.executors().find(action.id()));
+        var sources = Map.of(
+                ProgramValueTypes.VECTOR, CommonProgramNodeIds.VECTOR_CONSTRUCT,
+                ProgramValueTypes.FLOAT, CommonProgramNodeIds.FLOAT_CONSTANT,
+                ProgramValueTypes.BOOLEAN, CommonProgramNodeIds.BOOLEAN_CONSTANT,
+                ProgramValueTypes.TEXT, CommonProgramNodeIds.TEXT_CONSTANT,
+                ProgramValueTypes.FACTOR, id("value/empty_factor"),
+                ProgramValueTypes.FACTOR_COLLECTION, id("collection/factor_empty"));
+        var entry = catalog.entries().stream().filter(node -> node.type().role() == ProgramNodeRole.ENTRY)
+                .findFirst().orElseThrow();
+        var nodes = new ArrayList<ProgramGraph.Node>();
+        var edges = new ArrayList<ProgramGraph.Edge>();
+        nodes.add(new ProgramGraph.Node(0, entry.id(), entry.type().schemaVersion(), entry.defaultConfiguration()));
+        nodes.add(new ProgramGraph.Node(1, action.id(), action.type().schemaVersion(), mode));
+        for (var port : schema.inputs()) {
+            ProgramGraph.Endpoint from;
+            if (port.type().equals(ProgramValueTypes.FLOW)) {
+                from = new ProgramGraph.Endpoint(0, "flow");
+            } else {
+                var sourceId = sources.get(port.type());
+                assertNotNull(sourceId, "Legacy input type on " + port.name());
+                var source = catalog.entry(sourceId);
+                var output = source.defaultSchema().outputs().stream().filter(p -> p.type().equals(port.type()))
+                        .findFirst().orElseThrow();
+                from = new ProgramGraph.Endpoint(nodes.size(), output.name());
+                nodes.add(new ProgramGraph.Node(nodes.size(), sourceId, source.type().schemaVersion(),
+                        source.defaultConfiguration()));
+            }
+            edges.add(new ProgramGraph.Edge(from, new ProgramGraph.Endpoint(1, port.name())));
+        }
+        for (var port : schema.outputs()) {
+            assertTrue(port.type().equals(ProgramValueTypes.FLOW) || sources.containsKey(port.type()),
+                    "Legacy output type on " + port.name());
+        }
+        var result = definition.compile(new ProgramGraph(nodes, edges), action.type().scope().requiredCapabilities());
+        assertTrue(result.valid(), () -> result.diagnostics().toString());
+    }
+
+    @Test
+    void compatibleLegacyScalarsAndCollectionsArriveAsTheirAdvertisedType() {
+        var tag = new ProgramTag(Identifier.withDefaultNamespace("logs"));
+        assertEquals(new ProgramValue<>(ProgramValueTypes.TEXT, "#minecraft:logs"), ProgramValueTypes.bindFactor(
+                new ProgramValue<>(ProgramValueTypes.TAG, tag), ProgramValueTypes.TEXT));
+        assertEquals(new ProgramValue<>(ProgramValueTypes.FLOAT, -7.0), ProgramValueTypes.bindFactor(
+                new ProgramValue<>(ProgramValueTypes.INTEGER, -7), ProgramValueTypes.FLOAT));
+        var collection = new ProgramFactor.Collection(List.of(new ProgramFactor.Numeric(1)));
+        assertEquals(new ProgramValue<>(ProgramValueTypes.FACTOR, collection), ProgramValueTypes.bindFactor(
+                new ProgramValue<>(ProgramValueTypes.FACTOR_COLLECTION, collection), ProgramValueTypes.FACTOR));
     }
 
     private static Identifier id(String path) {

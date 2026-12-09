@@ -32,7 +32,7 @@ public final class ServerStructureGroupMovement implements AutoCloseable {
     private final ProgramStructureGroupControl.Member member;
     private final ProgramStructureMoveRequest request;
     private final Supplier<Profile> profile;
-    private final double maximumRange;
+    private final ProgramReach reach;
     private final UUID receipt = UUID.randomUUID();
     private final Vec3 target;
     private final List<HighSpeedJetNozzle> nozzles;
@@ -53,13 +53,14 @@ public final class ServerStructureGroupMovement implements AutoCloseable {
     }
 
     ServerStructureGroupMovement(ServerPlayer player, ServerLevel host, ProgramStructureGroupControl.Member member,
-                                 ProgramStructureMoveRequest request, double maximumRange, Supplier<Profile> profile) {
+                                 ProgramStructureMoveRequest request, ProgramReach reach, Supplier<Profile> profile) {
         this.player = player; this.host = host; this.member = member; this.request = request;
-        this.maximumRange = maximumRange; this.profile = profile;
+        this.reach = reach; this.profile = profile;
         var motion = StructureDynamics.motion(host, member.target().reference()).orElseThrow();
         var offset = request.displacement();
         target = motion.pose().localToWorldPoint(motion.localCenterOfMass()).add(offset.x(), offset.y(), offset.z());
-        nozzles = profile.get().mode() == Mode.JET ? HighSpeedJet.Server.ownedNozzles(host, player).stream()
+        nozzles = profile.get().mode() == Mode.JET ? reach.resolve().entities(player, HighSpeedJetNozzle.class,
+                Double.POSITIVE_INFINITY, nozzle -> nozzle.isOwnedBy(player)).stream()
                 .filter(nozzle -> nozzle.structureMount().filter(mount -> mount.reference().equals(member.target().reference())).isPresent())
                 .toList() : List.of();
     }
@@ -67,7 +68,7 @@ public final class ServerStructureGroupMovement implements AutoCloseable {
     @Nullable String rejection() {
         var block = BlockPos.containing(target);
         if (!host.isInWorldBounds(block) || !host.hasChunkAt(block) || !host.getWorldBorder().isWithinBounds(block)) return "group_target_unavailable";
-        if (target.distanceToSqr(player.position()) > maximumRange * maximumRange) return "group_target_out_of_range";
+        if (!reach.contains(target)) return "group_target_out_of_range";
         var settings = profile.get();
         if (settings.mode() == Mode.MAGNETIC && settings.participation() <= 0) return "no_magnetic_participation";
         if (settings.mode() == Mode.JET && (nozzles.isEmpty() || nozzles.size() > 64 || nozzles.stream().anyMatch(nozzle -> nozzle.isRemoved()
@@ -99,7 +100,7 @@ public final class ServerStructureGroupMovement implements AutoCloseable {
         StructurePhysicsControl command;
         switch (settings.mode()) {
             case KINETIC -> {
-                var gains = KineticStructureControl.settings(motion.mass(), settings.tier(), 0, maximumRange);
+                var gains = KineticStructureControl.settings(motion.mass(), settings.tier(), 0, reach.playerRadius());
                 var compensated = KineticStructureControl.gravityCompensatedTarget(target, motion.mass(), gains.stiffness());
                 command = new StructurePhysicsControl.Anchor(local, compensated, Vec3.ZERO,
                         gains.stiffness(), gains.damping(), Math.min(FORCE_SHARE, gains.maxForce()));

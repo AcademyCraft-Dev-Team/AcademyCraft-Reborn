@@ -8,6 +8,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.common.entitycontrol.MentalControlTags;
 import org.academy.api.common.entitycontrol.ControlRejectionReason;
+import org.academy.api.server.ability.MentaloutVisualEffects;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.ability.darkmatter.skills.lv5.DarkmatterSixWings;
@@ -64,6 +65,7 @@ final class MentalControlProtection {
         if (controller == null || subject == null || kind == null) return;
         controller.sendOverlayMessage(MentalControlFeedbackRegistry.resolve(
                 controller, subject, Component.translatable(kind.feedbackKey)));
+        MentaloutVisualEffects.starShatter(subject);
         if (!(subject instanceof ServerPlayer player)) return;
         var direction = controller.getBoundingBox().getCenter()
                 .subtract(player.getBoundingBox().getCenter());

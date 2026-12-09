@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /** Transactional staticization of a plot-backed SubLevel back into host blocks. */
 public final class SubLevelRestoreService {
@@ -36,12 +37,19 @@ public final class SubLevelRestoreService {
     public static Result staticize(ServerLevel host, SubLevelRuntime runtime, SubLevelId id,
                                    @Nullable BlockPos target, @Nullable ServerPlayer actor,
                                    double maximumDistance) {
-        Objects.requireNonNull(host, "host");
-        Objects.requireNonNull(runtime, "runtime");
-        Objects.requireNonNull(id, "id");
         if (maximumDistance < 0.0 || !Double.isFinite(maximumDistance)) {
             throw new IllegalArgumentException("maximumDistance must be finite and non-negative");
         }
+        return staticize(host, runtime, id, target, actor,
+                point -> actor == null || actor.position().distanceToSqr(point) <= maximumDistance * maximumDistance);
+    }
+
+    public static Result staticize(ServerLevel host, SubLevelRuntime runtime, SubLevelId id,
+                                   @Nullable BlockPos target, @Nullable ServerPlayer actor,
+                                   Predicate<Vec3> reachable) {
+        Objects.requireNonNull(host, "host");
+        Objects.requireNonNull(runtime, "runtime");
+        Objects.requireNonNull(id, "id");
         if (!host.getServer().isSameThread()) throw new IllegalStateException("Staticize requires the server thread");
         if (host != runtime.host()) return new Result(0, "host_dimension_mismatch");
         var subLevel = runtime.get(id).orElse(null);
@@ -63,7 +71,7 @@ public final class SubLevelRestoreService {
             if (!host.hasChunkAt(world) || !host.isInWorldBounds(world)) return new Result(0, "out_of_world");
             if (actor != null) {
                 if (actor.level() != host) return new Result(0, "actor_dimension_mismatch");
-                if (actor.position().distanceToSqr(Vec3.atCenterOf(world)) > maximumDistance * maximumDistance) {
+                if (!reachable.test(Vec3.atCenterOf(world))) {
                     return new Result(0, "target_out_of_range:" + world);
                 }
                 if (!host.mayInteract(actor, world)) return new Result(0, "permission_denied:" + world);

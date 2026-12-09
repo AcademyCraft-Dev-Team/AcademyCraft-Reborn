@@ -5,12 +5,15 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
@@ -23,6 +26,8 @@ import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.AbilitySoundFeedback;
+import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.api.server.ability.DarkmatterGraphEffects;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -178,7 +183,7 @@ public final class DarkmatterGeneration extends Skill {
                 new AbilitySystemClient.SkillInfo(
                         Skills.DARKMATTER_GENERATION.get(),
                         List.of(),
-                        R.textures.darkmatter_shaping_icon,
+                        R.textures.darkmatter_generation_icon,
                         20,
                         72
                 )
@@ -255,6 +260,9 @@ public final class DarkmatterGeneration extends Skill {
                     return existing;
                 }
                 if (existing != null) DarkmatterGraphEffects.stopGeneration(player, existing.mode == Mode.ERASE);
+                if (existing != null) {
+                    AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.DARKMATTER_MATTER_WEAVE, DarkmatterGeneration.class, false);
+                }
                 return new HoldState(mode, now, player.level());
             });
             return true;
@@ -264,7 +272,10 @@ public final class DarkmatterGeneration extends Skill {
             var state = HOLDING.remove(player.getUUID());
             if (state != null && state.mode != mode) {
                 HOLDING.putIfAbsent(player.getUUID(), state);
-            } else if (state != null) DarkmatterGraphEffects.stopGeneration(player, state.mode == Mode.ERASE);
+            } else if (state != null) {
+                DarkmatterGraphEffects.stopGeneration(player, state.mode == Mode.ERASE);
+                AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.DARKMATTER_MATTER_WEAVE, DarkmatterGeneration.class, false);
+            }
         }
 
         static void tick(ServerPlayer player) {
@@ -300,9 +311,13 @@ public final class DarkmatterGeneration extends Skill {
                     ? Math.max(1, Math.round(skill.getIterationTicks(player) * 0.8f))
                     : skill.getIterationTicks(player));
             if (changed) {
+                AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.DARKMATTER_MATTER_WEAVE, DarkmatterGeneration.class, true);
                 if (!state.triggered) {
                     skill.reportTrigger(player);
                     state.triggered = true;
+                    AbilitySoundFeedback.playThrottled(player, "academy:darkmatter_generation", 16,
+                            SoundEvents.DARKMATTER_GENERATE.get(), SoundSource.PLAYERS,
+                            1.0f, state.mode == Mode.ERASE ? 0.78f : 1.0f);
                 }
                 skill.reportActivity(player, true);
                 if (!state.visualActive || now - state.lastVisualTick >= 4) {
@@ -313,12 +328,16 @@ public final class DarkmatterGeneration extends Skill {
             } else if (state.visualActive) {
                 DarkmatterGraphEffects.stopGeneration(player, state.mode == Mode.ERASE);
                 state.visualActive = false;
+                AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.DARKMATTER_MATTER_WEAVE, DarkmatterGeneration.class, false);
             }
         }
 
         static void clear(ServerPlayer player) {
             var state = HOLDING.remove(player.getUUID());
-            if (state != null) DarkmatterGraphEffects.stopGeneration(player, state.mode == Mode.ERASE);
+            if (state != null) {
+                DarkmatterGraphEffects.stopGeneration(player, state.mode == Mode.ERASE);
+                AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.DARKMATTER_MATTER_WEAVE, DarkmatterGeneration.class, false);
+            }
         }
 
         private static final class HoldState {

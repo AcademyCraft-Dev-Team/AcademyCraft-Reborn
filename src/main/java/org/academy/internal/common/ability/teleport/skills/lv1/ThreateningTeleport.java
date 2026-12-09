@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.teleport.skills.lv1;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -244,6 +247,7 @@ public final class ThreateningTeleport extends Skill {
                         : new Vec3(lockedTarget.getX(),
                         lockedTarget.getY() + lockedTarget.getBbHeight() * 0.5, lockedTarget.getZ());
                 if (!player.isCreative()) mainHand.shrink(1);
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_DART_FLICK, 9);
 
                 if (lockedTarget == null) {
                     if (shouldDropTeleportedItem(false, false)) {

@@ -27,7 +27,7 @@ public final class ServerStructureGroupControl implements ProgramStructureGroupR
     private static final int MAX_SERVER_MEMBERS = 256;
     private static final Set<ServerStructureGroupControl> ACTIVE = new HashSet<>();
     private final ServerPlayer player;
-    private final double maximumRange;
+    private final ProgramReach reach;
     private final Skill skill;
     private final float costPerMember;
     private final Runnable requireReady;
@@ -38,13 +38,13 @@ public final class ServerStructureGroupControl implements ProgramStructureGroupR
     private @Nullable Operation lastResult;
     private long deadline;
 
-    public ServerStructureGroupControl(ServerPlayer player, double maximumRange, Skill skill, float costPerMember,
+    public ServerStructureGroupControl(ServerPlayer player, ProgramReach reach, Skill skill, float costPerMember,
                                        Runnable requireReady, Function<ProgramStructureReference, @Nullable String> eligibility,
                                        Function<ProgramStructureReference, ServerStructureGroupMovement.Profile> movementProfile) {
         this.player = Objects.requireNonNull(player);
-        this.maximumRange = maximumRange;
+        this.reach = reach;
         this.skill = Objects.requireNonNull(skill);
-        if (!Float.isFinite(costPerMember) || costPerMember < 0 || !Double.isFinite(maximumRange) || maximumRange <= 0) {
+        if (!Float.isFinite(costPerMember) || costPerMember < 0) {
             throw new IllegalArgumentException("Invalid group resource limits");
         }
         this.costPerMember = costPerMember;
@@ -209,7 +209,7 @@ public final class ServerStructureGroupControl implements ProgramStructureGroupR
             if (!target.reference().dimension().equals(level.dimension().identifier()) || !target.matches(handle)
                     || handle.lifecycle() != StructureLifecycle.ACTIVE) return "structure_unavailable";
             var motion = StructureDynamics.motion(level, target.reference()).orElse(null);
-            if (motion == null || motion.pose().localToWorldPoint(motion.localCenterOfMass()).distanceToSqr(player.position()) > maximumRange * maximumRange) {
+            if (motion == null || !reach.contains(motion.pose().localToWorldPoint(motion.localCenterOfMass()))) {
                 return "structure_out_of_range_or_unavailable";
             }
             if (acquired && StructureDirectControl.validate(level, target.reference(), player, member.controlId())
@@ -222,7 +222,7 @@ public final class ServerStructureGroupControl implements ProgramStructureGroupR
             if (previous != null && previous.expectedContentRevision() != context.expectedContentRevision()) return "structure_content_changed";
             if (movement != null) {
                 var move = moves.computeIfAbsent(member, key -> new ServerStructureGroupMovement(player, level, key,
-                        movement, maximumRange, () -> movementProfile.apply(key.target())));
+                        movement, reach, () -> movementProfile.apply(key.target())));
                 return move.rejection();
             }
             return null;

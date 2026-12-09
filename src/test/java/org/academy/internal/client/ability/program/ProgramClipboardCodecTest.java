@@ -91,7 +91,7 @@ class ProgramClipboardCodecTest {
         assertEquals(1, decoded.schemaVersion(),
                 "the clipboard envelope version must stay compatible");
         assertNull(find(decoded, AeromanipProgramNodeIds.LAUNCH_BLOCK_STRUCTURE));
-        var extract = find(decoded, AeromanipProgramNodeIds.STRUCTURE_EXTRACT);
+        var extract = find(decoded, AeromanipProgramNodeIds.STRUCTURE_EXTRACT_LEGACY);
         var control = find(decoded, AeromanipProgramNodeIds.STRUCTURE_CONTROL);
         var launch = find(decoded, AeromanipProgramNodeIds.STRUCTURE_LAUNCH);
         assertNotNull(extract);

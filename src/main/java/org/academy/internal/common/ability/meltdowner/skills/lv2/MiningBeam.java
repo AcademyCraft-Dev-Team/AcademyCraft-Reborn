@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.meltdowner.skills.lv2;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
@@ -184,6 +187,7 @@ public final class MiningBeam extends Skill {
             CONTEXT_MAP.put(player, context);
             AbilitySystemServer.registerContext(context);
             skill.reportTrigger(player);
+            AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.MELT_CANNON_CHARGE, MiningBeam.class, true);
         }
 
         @SubscribePacket
@@ -279,6 +283,8 @@ public final class MiningBeam extends Skill {
                                     proficiencyMilestone >= 2 ? DAMAGE_RADIUS * 1.2f : DAMAGE_RADIUS)
                     )
                     .targetFilter(MiningBeam::canDamageEntity)
+                    .onSegmentHurt((target, segment) -> org.academy.api.server.ability.meltdowner.BeamMeltEffects.hit(
+                            initialLevel, target, segment.start(), segment.end()))
                     .damage(_ -> damage)
                     .build();
             var attack = ContinuousBeamReflection.resolve(
@@ -332,6 +338,7 @@ public final class MiningBeam extends Skill {
         protected void onUnregistered() {
             ended = true;
             Server.CONTEXT_MAP.remove(player, this);
+            AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.MELT_CANNON_CHARGE, MiningBeam.class, false);
             ContinuousBeam.kill(visual);
         }
     }

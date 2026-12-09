@@ -9,6 +9,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -22,6 +23,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.DarkmatterGraphEffects;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
@@ -38,6 +41,8 @@ import org.academy.api.common.damage.LawDetonationDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.util.ViewTargetScanner;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.AbilitySoundFeedback;
+import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
@@ -137,7 +142,7 @@ public final class DarkmatterRadiation extends Skill {
                 new AbilitySystemClient.SkillInfo(
                         Skills.DARKMATTER_RADIATION.get(),
                         List.of(DarkmatterPhaseTuning.Client.SKILL_INFO),
-                        R.textures.darkmatter_radiation_icon,
+                        R.textures.darkmatter_interference_icon,
                         140,
                         40
                 )
@@ -278,6 +283,7 @@ public final class DarkmatterRadiation extends Skill {
                 return null;
             }
             state.nextCostTick = now + 20;
+            AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.DARKMATTER_MATTER_WEAVE, DarkmatterRadiation.class, true);
             skill.reportTrigger(player);
             return () -> endChannel(player, state);
         }
@@ -291,6 +297,7 @@ public final class DarkmatterRadiation extends Skill {
 
         private static void endChannel(ServerPlayer player, RadiationState state) {
             if (ACTIVE.remove(player.getUUID(), state)) {
+                AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.DARKMATTER_MATTER_WEAVE, DarkmatterRadiation.class, false);
                 DarkmatterGraphEffects.stopInterference(player);
                 if (!player.hasDisconnected()) updateExposure(player, state, INACTIVE_EXPOSURE);
             }
@@ -374,6 +381,7 @@ public final class DarkmatterRadiation extends Skill {
                     new org.academy.api.common.vfx.DirectionalArea.Cone(alphaRange, alphaMinimumDot),
                     new org.academy.api.common.vfx.DirectionalArea.Cone(betaRange, betaMinimumDot));
             DarkmatterGraphEffects.interference(player, volume);
+            playRadiationSound(player);
             var alphaArea = volume.first().shape();
             var betaArea = volume.second().shape();
             var phaseArea = volume.shape();
@@ -604,6 +612,7 @@ public final class DarkmatterRadiation extends Skill {
                     .sorted(Comparator.comparingDouble(
                             target -> target.distanceToSqr(player)))
                     .toList();
+            var spawned = false;
             for (var index = 0; index < count; index++) {
                 var target = targets.isEmpty() ? null : targets.get(index % targets.size());
                 var angle = Math.PI * 2.0 * index / Math.max(1, count);
@@ -613,8 +622,14 @@ public final class DarkmatterRadiation extends Skill {
                 var feather = new DarkmatterFeatherProjectile(
                         EntityTypes.DARKMATTER_FEATHER_PROJECTILE.get(), level);
                 feather.configure(player, target, direction, damage, exposureBurstDamage);
-                level.addFreshEntity(feather);
+                spawned |= level.addFreshEntity(feather);
             }
+            if (spawned) playRadiationSound(player);
+        }
+
+        private static void playRadiationSound(ServerPlayer player) {
+            AbilitySoundFeedback.playThrottled(player, "academy:darkmatter_radiation", 12,
+                    SoundEvents.DARKMATTER_WINGS.get(), SoundSource.PLAYERS, 0.55f, 1.25f);
         }
 
         public static void tick(ServerPlayer player) {
@@ -639,6 +654,7 @@ public final class DarkmatterRadiation extends Skill {
                 }
                 skill.reportActivity(player, true);
                 state.nextCostTick = now + 20;
+                AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.DARKMATTER_MATTER_WEAVE, DarkmatterRadiation.class, true);
             }
             if (now < state.nextDamageTick) return;
             var interval = pulseInterval(state.milestone);
