@@ -97,8 +97,9 @@ public final class MisakaRelayEntry {
             MisakaSavedDataCodecs.DIMENSION_CODEC.optionalFieldOf("cabin_dimension", MisakaSavedDataCodecs.DEFAULT_OVERWORLD).forGetter(e -> e.cabinDimension),
             MisakaSavedDataCodecs.UUID_STRING_CODEC.optionalFieldOf("entity_uuid").forGetter(e -> Optional.ofNullable(e.entityUuid)),
             Phase.CODEC.fieldOf("phase").orElse(Phase.ORBIT).forGetter(e -> e.phase),
-            Codec.BOOL.fieldOf("laser_bound").orElse(true).forGetter(e -> e.laserBound)
-    ).apply(instance, (id, networkIdLoad, networkIdPos, dimension, hyper, laserPos, laserDimension, cabinPos, cabinDimension, entityUuid, phase, laserBound) -> {
+            Codec.BOOL.fieldOf("laser_bound").orElse(true).forGetter(e -> e.laserBound),
+            Codec.BOOL.optionalFieldOf("last_laser_feed").forGetter(e -> Optional.ofNullable(e.lastLaserFeed))
+    ).apply(instance, (id, networkIdLoad, networkIdPos, dimension, hyper, laserPos, laserDimension, cabinPos, cabinDimension, entityUuid, phase, laserBound, lastLaserFeed) -> {
         BlockPos legacy = networkIdLoad.legacyPos();
         if (legacy == null) {
             legacy = networkIdPos.orElse(null);
@@ -113,6 +114,7 @@ public final class MisakaRelayEntry {
                 entityUuid.orElse(null), phase, laserBound
         );
         entry.legacyNetworkIdPos = legacy;
+        entry.lastLaserFeed = lastLaserFeed.orElse(null);
         return entry;
     }));
 
@@ -138,8 +140,11 @@ public final class MisakaRelayEntry {
     public Phase phase = Phase.ORBIT;
     /** False after the bound energy laser tower is destroyed until a new unused tower is rebound. */
     public boolean laserBound = true;
-    /** Runtime: fed this server tick. */
+    /** Null only for old saves that have not yet observed their bound tower. */
+    @Nullable Boolean lastLaserFeed = false;
+    /** Runtime: orbital maintenance is supplied by a live or remembered feed. */
     public transient boolean powered;
+    transient boolean maintenanceOnly;
     /**
      * Runtime crash-debt ticks: increments while unfed, decreases only when a laser pays
      * recovery energy ({@link MisakaRelayRegistry#feed(UUID, boolean)} with recover). Does not reset instantly on power restore.

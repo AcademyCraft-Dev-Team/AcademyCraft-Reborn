@@ -117,6 +117,7 @@ public final class EnergyLaserTowerBlockEntity extends MultiBlockEntity
                 be.setChanged();
             }
         }
+        registry.recordLaserFeed(bound, supplying);
         // Sky orbit marker may stay; laser beam only while actually supplying (see beamActive).
         if (entry != null
                 && entry.phase == MisakaRelayEntry.Phase.ORBIT
@@ -433,6 +434,15 @@ public final class EnergyLaserTowerBlockEntity extends MultiBlockEntity
     public void setOwnerUuid(@Nullable UUID ownerUuid) {
         this.ownerUuid = ownerUuid;
         setChanged();
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        if (isMain() && level instanceof ServerLevel serverLevel) {
+            var server = serverLevel.getServer();
+            MisakaRelayRegistry.get(server).onLaserRemoved(server, serverLevel.dimension(), pos);
+        }
     }
 
     @Override

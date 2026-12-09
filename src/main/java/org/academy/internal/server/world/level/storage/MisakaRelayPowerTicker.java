@@ -1,6 +1,8 @@
 package org.academy.internal.server.world.level.storage;
 
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.ChunkPos;
+import org.academy.internal.common.world.level.block.Blocks;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -108,8 +110,10 @@ final class MisakaRelayPowerTicker {
                 }
                 continue;
             }
-            boolean fed = registry.fedThisTick.contains(entry.satelliteId);
-            if (fed) {
+            boolean liveFeed = registry.fedThisTick.contains(entry.satelliteId);
+            boolean towerSleeping = !liveFeed && isTowerSleeping(server, entry);
+            entry.maintenanceOnly = towerSleeping && Boolean.TRUE.equals(entry.lastLaserFeed);
+            if (liveFeed || entry.maintenanceOnly) {
                 if (!entry.powered) {
                     entry.powered = true;
                     bumpPoweredCount(entry, +1);
@@ -126,7 +130,7 @@ final class MisakaRelayPowerTicker {
                     registry.markPersistentDirty();
                 }
                 // Force countdown owns the crash trigger — do not race an unpowered timeout crash.
-                if (forceArmed || forceExpiring) {
+                if (forceArmed || forceExpiring || (towerSleeping && entry.lastLaserFeed == null)) {
                     continue;
                 }
                 entry.unpoweredTicks++;
@@ -147,6 +151,26 @@ final class MisakaRelayPowerTicker {
             registry.respawnCheckTick = 0;
             registry.lifecycle.tryRespawnMissing(server);
         }
+    }
+
+    private boolean isTowerSleeping(@Nullable MinecraftServer server, MisakaRelayEntry entry) {
+        if (server == null || !entry.laserBound || Boolean.FALSE.equals(entry.lastLaserFeed)) {
+            return false;
+        }
+        var level = server.getLevel(entry.laserDimension);
+        if (level == null) {
+            return false;
+        }
+        var pos = entry.laserPos;
+        var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        if (chunk == null) {
+            return true;
+        }
+        if (!chunk.getBlockState(pos).is(Blocks.ENERGY_LASER_TOWER.get())) {
+            registry.recordLaserFeed(entry.satelliteId, false);
+            return false;
+        }
+        return !level.getChunkSource().isPositionTicking(ChunkPos.pack(pos));
     }
 
     /**

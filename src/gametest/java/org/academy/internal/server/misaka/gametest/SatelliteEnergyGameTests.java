@@ -3,6 +3,7 @@ package org.academy.internal.server.misaka.gametest;
 import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.*;
@@ -15,29 +16,53 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
+import net.neoforged.neoforge.transfer.energy.ItemAccessEnergyHandler;
+import net.neoforged.neoforge.transfer.energy.SimpleEnergyHandler;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.academy.AcademyCraft;
 import org.academy.api.server.wireless.EquipmentEnergy;
 import org.academy.api.server.wireless.SatelliteEnergyService;
 import org.academy.internal.common.misaka.MisakaNetworkPermission;
 import org.academy.internal.common.world.item.AbilityControlTabletItem;
+import org.academy.internal.common.world.item.ItemDataComponents;
 import org.academy.internal.common.world.item.Items;
 import org.academy.internal.common.world.level.block.Blocks;
 import org.academy.internal.common.world.level.block.entity.EnergyLaserTowerBlockEntity;
+import org.academy.internal.common.world.level.block.entity.WirelessNodeBlockEntity;
+import org.academy.internal.server.misaka.MisakaOrbitalStrikeSupport;
 import org.academy.internal.server.world.level.storage.MisakaNetworkGovernance;
 import org.academy.internal.server.world.level.storage.MisakaRelayEntry;
 import org.academy.internal.server.world.level.storage.MisakaRelayRegistry;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.WeakHashMap;
 
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class SatelliteEnergyGameTests {
     private static final Identifier TYPE = AcademyCraft.academy("satellite_energy_function");
+    private static final Map<BlockEntity, SimpleEnergyHandler> FE_RECEIVERS = new WeakHashMap<>();
+
+    @SubscribeEvent
+    private static void registerCapabilities(RegisterCapabilitiesEvent event) {
+        event.registerItem(Capabilities.Energy.ITEM,
+                (_, access) -> new ItemAccessEnergyHandler(access, ItemDataComponents.ENERGY.get(), 150, 150, 150),
+                net.minecraft.world.item.Items.SNOWBALL);
+        event.registerBlock(Capabilities.Energy.BLOCK, (level, pos, state, furnace, side) ->
+                        furnace != null && side == Direction.WEST
+                                ? FE_RECEIVERS.computeIfAbsent(furnace, key -> new SimpleEnergyHandler(4000)) : null,
+                net.minecraft.world.level.block.Blocks.FURNACE);
+    }
 
     @SubscribeEvent
     private static void registerType(RegisterEvent event) {
@@ -48,7 +73,7 @@ public final class SatelliteEnergyGameTests {
     private static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
         event.registerTest(AcademyCraft.academy("satellite_energy"), new Instance(new TestData<>(
-                environment, Identifier.withDefaultNamespace("empty"), 100, 0, true,
+                environment, Identifier.withDefaultNamespace("empty"), 200, 0, true,
                 Rotation.NONE, false, 1, 1, false, 16)));
     }
 
@@ -126,6 +151,16 @@ public final class SatelliteEnergyGameTests {
                 helper.assertTrue(SatelliteEnergyService.chargeEquipment(receiver, receiver, fixture.network(), 1000) == 7,
                         "Partially full equipment requests only its remaining capacity");
                 helper.assertTrue(before - fixture.tower().getEnergyStored() == 7, "Only inserted energy is deducted");
+                receiver.getInventory().setItem(21, new ItemStack(net.minecraft.world.item.Items.SNOWBALL, 2));
+                before = fixture.tower().getEnergyStored();
+                helper.assertTrue(SatelliteEnergyService.chargeEquipment(receiver, receiver, fixture.network(), 1000) == 300,
+                        "A stack exposing only FE can receive paid satellite energy");
+                var chargedStack = receiver.getInventory().getItem(21);
+                var fe = ItemAccess.forStack(chargedStack).getCapability(Capabilities.Energy.ITEM);
+                helper.assertTrue(chargedStack.getCount() == 2 && fe != null && fe.getAmountAsInt() == 300
+                                && before - fixture.tower().getEnergyStored() == 300,
+                        "FE is written back to the inventory slot without losing items or energy");
+                receiver.getInventory().setItem(21, ItemStack.EMPTY);
                 item.setStoredEnergy(tablet, 0);
                 var governance = MisakaNetworkGovernance.get(server);
                 governance.revoke(fixture.network(), receiver.getUUID(), MisakaNetworkPermission.ENERGY_USE);
@@ -155,9 +190,11 @@ public final class SatelliteEnergyGameTests {
                             "Unpowered satellites cannot use remembered powered state");
                     helper.assertTrue(stored(tablet) == 0, "Power loss leaves the equipment battery unchanged");
                     sourceLevel.removeBlock(fixture.tower().getBlockPos(), false);
+                    helper.assertTrue(!entry.laserBound, "Replacing the tower clears its binding immediately");
                     helper.assertTrue(SatelliteEnergyService.chargeEquipment(receiver, receiver, fixture.network(), 1000) == 0,
                             "Removed source towers cannot route energy");
-                    helper.succeed();
+                    verifyWirelessFe(helper);
+                    verifyUnloadedTower(helper, receiver);
                 });
             });
         }
@@ -171,6 +208,62 @@ public final class SatelliteEnergyGameTests {
         protected MutableComponent typeDescription() {
             return Component.literal("Satellite energy routing and equipment charging");
         }
+    }
+
+    private static void verifyWirelessFe(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(5, 3, 2));
+        level.setBlockAndUpdate(pos, Blocks.WIRELESS_NODE.get().defaultBlockState());
+        level.setBlockAndUpdate(pos.east(), net.minecraft.world.level.block.Blocks.FURNACE.defaultBlockState());
+        var node = (WirelessNodeBlockEntity) level.getBlockEntity(pos);
+        node.setEnergyStored(30_000);
+        var top = level.getCapability(Capabilities.Energy.BLOCK, pos, Direction.UP);
+        var bottom = level.getCapability(Capabilities.Energy.BLOCK, pos, Direction.DOWN);
+        helper.assertTrue(top != null && top == bottom, "All node faces expose the same FE output");
+        try (var transaction = Transaction.openRoot()) {
+            helper.assertTrue(top.extract(20_000, transaction) == 20_000, "Pipes can extract through a face");
+        }
+        helper.assertTrue(node.getEnergyStored() == 30_000, "Aborted pipe extraction restores energy");
+        try (var transaction = Transaction.openRoot()) {
+            helper.assertTrue(top.extract(6000, transaction) == 6000, "Aborted extraction also restores the output budget");
+            transaction.commit();
+        }
+        node.serverTick(level, pos);
+        var receiver = level.getCapability(Capabilities.Energy.BLOCK, pos.east(), Direction.WEST);
+        helper.assertTrue(receiver != null && receiver.getAmountAsInt() == 4000,
+                "The node pushes FE through the adjacent receiver's touching face");
+        try (var transaction = Transaction.openRoot()) {
+            helper.assertTrue(bottom.extract(20_000, transaction) == 10_000, "Push and pull share one per-tick cap");
+            transaction.commit();
+        }
+        helper.assertTrue(node.getEnergyStored() == 10_000, "All committed FE output is deducted exactly once");
+    }
+
+    private static void verifyUnloadedTower(GameTestHelper helper, ServerPlayer receiver) {
+        var level = helper.getLevel();
+        var server = level.getServer();
+        var registry = MisakaRelayRegistry.get(server);
+        var pos = new BlockPos(100_000, 80, 100_000);
+        var fixture = prepare(level, pos, receiver);
+        fixture.feed();
+        var entry = registry.get(fixture.satellite());
+        helper.assertTrue(registry.isReceivingLivePower(entry.satelliteId), "The tower paid a real maintenance pulse");
+        entry.unpoweredTicks = server.getAcademyCraftServer().getGenericConfig().misakaRelayCrashTicks - 1;
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(
+                level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) == null,
+                "The distant tower chunk should unload")).thenExecute(() -> {
+                    registry.endTick(server);
+                    helper.assertTrue(entry.phase == MisakaRelayEntry.Phase.ORBIT && entry.powered,
+                            "An unloaded, previously powered tower keeps its satellite in orbit");
+                    helper.assertTrue(!registry.isReceivingLivePower(entry.satelliteId)
+                                    && MisakaOrbitalStrikeSupport.validateBegin(server, entry.satelliteId, null)
+                                    == MisakaOrbitalStrikeSupport.BeginResult.NO_POWER,
+                            "Unloaded maintenance has no live output");
+                    helper.assertTrue(!SatelliteEnergyService.hasOnlineSource(receiver, fixture.network()),
+                            "Unloaded maintenance is not a free FE source");
+                    helper.assertTrue(level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) == null,
+                            "Maintenance never reloads the tower chunk");
+                }).thenSucceed();
     }
 
     public static int stored(ItemStack stack) {

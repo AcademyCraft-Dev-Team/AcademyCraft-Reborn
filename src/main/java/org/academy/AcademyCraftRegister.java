@@ -202,6 +202,8 @@ public final class AcademyCraftRegister {
     }
 
     private static void onRegisterCapabilities(RegisterCapabilitiesEvent event) {
+        event.registerBlockEntity(Capabilities.Energy.BLOCK, BlockEntityTypes.WIRELESS_NODE.get(),
+                (node, side) -> node.feOutput());
         event.registerItem(
                 Capabilities.Energy.ITEM,
                 (_, access) -> new ItemAccessEnergyHandler(

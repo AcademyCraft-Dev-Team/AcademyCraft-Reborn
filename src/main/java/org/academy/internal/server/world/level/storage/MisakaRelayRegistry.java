@@ -242,6 +242,23 @@ public final class MisakaRelayRegistry {
         return power.isReceivingPower(satelliteId);
     }
 
+    public boolean isReceivingLivePower(UUID satelliteId) {
+        var entry = get(satelliteId);
+        return entry != null && entry.laserBound && power.isReceivingPower(satelliteId)
+                && (fedThisTick.contains(satelliteId)
+                || (!entry.maintenanceOnly && Boolean.TRUE.equals(entry.lastLaserFeed)));
+    }
+
+    /** Records the result of an actual tower tick for this binding. */
+    public void recordLaserFeed(UUID satelliteId, boolean supplying) {
+        var entry = get(satelliteId);
+        if (entry != null && entry.laserBound && entry.phase == MisakaRelayEntry.Phase.ORBIT
+                && !Boolean.valueOf(supplying).equals(entry.lastLaserFeed)) {
+            entry.lastLaserFeed = supplying;
+            markPersistentDirty();
+        }
+    }
+
     /**
      * Lasers may drain and call {@link #feed} only while the satellite still accepts power.
      * Launch ascent and non-orbit phases refuse feed. Armed force-crash countdown still accepts power.

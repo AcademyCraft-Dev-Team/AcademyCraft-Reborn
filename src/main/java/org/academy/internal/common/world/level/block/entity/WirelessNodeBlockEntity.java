@@ -1,6 +1,7 @@
 package org.academy.internal.common.world.level.block.entity;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
@@ -19,6 +20,10 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.academy.AcademyCraft;
 import org.academy.api.common.wireless.WirelessNode;
 import org.academy.api.common.wireless.WirelessUser;
@@ -49,6 +54,8 @@ public final class WirelessNodeBlockEntity extends BlockEntity
     public int radius;
     public int ticks;
     private int energyStored = 5000;
+    private final WirelessNodeFeOutput feOutput = new WirelessNodeFeOutput(this);
+    private @Nullable List<BlockCapabilityCache<EnergyHandler, @Nullable Direction>> feNeighbors;
     private long nextMissingConfigRetryTick = Long.MIN_VALUE;
     @Nullable
     private BlockPos connectedNodePos = null;
@@ -66,6 +73,12 @@ public final class WirelessNodeBlockEntity extends BlockEntity
         if (level instanceof ServerLevel serverLevel) {
             WirelessNetworkData.get(serverLevel).unregisterNode(pos, serverLevel);
         }
+    }
+
+    @Override
+    public void setRemoved() {
+        feNeighbors = null;
+        super.setRemoved();
     }
 
     public void serverTick(ServerLevel serverLevel, BlockPos pos) {
@@ -126,10 +139,40 @@ public final class WirelessNodeBlockEntity extends BlockEntity
         }
 
         WirelessManager.balanceEnergy(this, userMap);
+        pushFeToNeighbors(serverLevel);
 
         if (networkInfoChanged) {
             setChanged();
             serverLevel.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), Block.UPDATE_ALL);
+        }
+    }
+
+    public EnergyHandler feOutput() {
+        return feOutput;
+    }
+
+    private void pushFeToNeighbors(ServerLevel level) {
+        if (feOutput.available() == 0) return;
+        if (feNeighbors == null) {
+            feNeighbors = new ArrayList<>(Direction.values().length);
+            for (var side : Direction.values()) {
+                feNeighbors.add(BlockCapabilityCache.create(
+                        Capabilities.Energy.BLOCK, level, worldPosition.relative(side), side.getOpposite(),
+                        () -> !isRemoved(), () -> {}));
+            }
+        }
+        int start = Math.floorMod(level.getServer().getTickCount(), feNeighbors.size());
+        for (int index = 0; index < feNeighbors.size(); index++) {
+            int available = feOutput.available();
+            if (available <= 0) return;
+            var target = feNeighbors.get((start + index) % feNeighbors.size()).getCapability();
+            if (target == null || target instanceof WirelessNodeFeOutput) continue;
+            try (var transaction = Transaction.openRoot()) {
+                int inserted = target.insert(available, transaction);
+                if (inserted > 0 && feOutput.extract(inserted, transaction) == inserted) {
+                    transaction.commit();
+                }
+            }
         }
     }
 
@@ -165,10 +208,18 @@ public final class WirelessNodeBlockEntity extends BlockEntity
         var oldEnergy = energyStored;
         energyStored = Mth.clamp(energy, 0, getMaxEnergyStorage());
         if (oldEnergy != energyStored) {
-            setChanged();
-            if (level != null && !level.isClientSide()) {
-                energyUpdates.markChanged();
-            }
+            markEnergyChanged();
+        }
+    }
+
+    void setEnergyDuringTransaction(int energy) {
+        energyStored = energy;
+    }
+
+    void markEnergyChanged() {
+        setChanged();
+        if (level != null && !level.isClientSide()) {
+            energyUpdates.markChanged();
         }
     }
 

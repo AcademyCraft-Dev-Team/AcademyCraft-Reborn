@@ -3,6 +3,7 @@ package org.academy.internal.common.util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -80,7 +81,7 @@ public final class EnergyChargeHelper {
             if (transferred > 0) container.setChanged();
             return transferred;
         }
-        var access = ItemAccess.forHandlerIndex(VanillaContainerWrapper.of(container), slot);
+        var access = ItemAccess.forHandlerIndexStrict(VanillaContainerWrapper.of(container), slot);
         return transferToEnergyHandler(
                 source,
                 access.getCapability(Capabilities.Energy.ITEM),
@@ -131,10 +132,13 @@ public final class EnergyChargeHelper {
         if (stack.getItem() instanceof AcademyEnergyItem energyItem) {
             return energyItem.receiveEnergy(stack, 1, true) <= 0;
         }
-        var handler = ItemAccess.forStack(stack).getCapability(Capabilities.Energy.ITEM);
+        // Probe a writable slot so handlers can replace the item, even during simulation.
+        var container = new SimpleContainer(stack.copy());
+        var access = ItemAccess.forHandlerIndexStrict(VanillaContainerWrapper.of(container), 0);
+        var handler = access.getCapability(Capabilities.Energy.ITEM);
         if (handler == null) return true;
         try (var transaction = Transaction.openRoot()) {
-            return handler.insert(1, transaction) <= 0;
+            return handler.insert(stack.getCount(), transaction) <= 0;
         }
     }
 

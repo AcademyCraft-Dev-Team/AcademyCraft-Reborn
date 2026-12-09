@@ -113,6 +113,7 @@ final class MisakaRelayLifecycle {
         entry.laserPos = newLaserPos.immutable();
         entry.laserDimension = newLaserDimension;
         entry.laserBound = true;
+        clearLaserFeed(entry);
         registry.laserOwner.put(newKey, satelliteId);
         registry.markPersistentDirty();
         registry.markComputeDirty(server);
@@ -149,6 +150,7 @@ final class MisakaRelayLifecycle {
         }
         registry.laserOwner.remove(MisakaRelayRegistry.laserKey(entry.laserDimension, entry.laserPos));
         entry.laserBound = false;
+        clearLaserFeed(entry);
         if (entry.powered) {
             entry.powered = false;
             registry.power.bumpPoweredCount(entry, -1);
@@ -157,6 +159,12 @@ final class MisakaRelayLifecycle {
         // Enter / continue the same unpowered countdown used when a laser stops feeding.
         registry.markPersistentDirty();
         registry.markComputeDirty(server);
+    }
+
+    private void clearLaserFeed(MisakaRelayEntry entry) {
+        entry.lastLaserFeed = false;
+        registry.fedThisTick.remove(entry.satelliteId);
+        registry.recoveryFedThisTick.remove(entry.satelliteId);
     }
 
     /**
@@ -178,6 +186,7 @@ final class MisakaRelayLifecycle {
         if (entry.laserBound) {
             registry.laserOwner.remove(MisakaRelayRegistry.laserKey(entry.laserDimension, entry.laserPos));
             entry.laserBound = false;
+            clearLaserFeed(entry);
         }
         entry.phase = MisakaRelayEntry.Phase.CRASHING;
         registry.markPersistentDirty();

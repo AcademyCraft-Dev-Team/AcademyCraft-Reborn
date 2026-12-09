@@ -90,7 +90,7 @@ public final class MisakaOrbitalStrikeSupport {
         if (entry.strikeCooldownTicks > 0) {
             return BeginResult.COOLDOWN;
         }
-        if (!registry.isReceivingPower(satelliteId)) {
+        if (!registry.isReceivingLivePower(satelliteId)) {
             return BeginResult.NO_POWER;
         }
         if (designator != null && !designator.level().dimension().equals(entry.dimension)) {
@@ -163,7 +163,7 @@ public final class MisakaOrbitalStrikeSupport {
         if (entry.strikeCooldownTicks > 0) {
             return BeginResult.COOLDOWN;
         }
-        if (!registry.isReceivingPower(satelliteId)) {
+        if (!registry.isReceivingLivePower(satelliteId)) {
             return BeginResult.NO_POWER;
         }
         if (designator != null && !designator.level().dimension().equals(entry.dimension)) {
