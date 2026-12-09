@@ -14,6 +14,8 @@ The project is currently in the early development stage and is not playable. Dev
 ## For Developers
 We recommend IntelliJ IDEA, and it requires JetBrains Runtime 25.
 
+On Windows, Gradle-launched game clients use ZGC by default to avoid a native G1 crash observed with JBR 25.0.3. Pass `-PacademyClientZgc=false` to use the JVM's default collector.
+
 Enhanced class redefinition is disabled by default for Gradle runs. Enable structural IDE HotSwap explicitly when needed:
 
 ```bash

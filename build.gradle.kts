@@ -22,6 +22,8 @@ val isDev = (System.getProperty("isDev") ?: System.getenv("IS_DEV") ?: "false").
 val isCompat = (System.getProperty("isCompat") ?: System.getenv("IS_COMPAT") ?: "false").toBoolean()
 val enhancedHotSwap = providers.gradleProperty("academyEnhancedHotSwap")
     .map { it.toBooleanStrict() }.getOrElse(false)
+val clientZgc = providers.gradleProperty("academyClientZgc").map { it.toBooleanStrict() }
+    .getOrElse(System.getProperty("os.name").startsWith("Windows", ignoreCase = true))
 val modId = project.property("mod_id").toString()
 
 val renderDocVersion = libs.versions.renderdoc.get()
@@ -371,6 +373,11 @@ neoForge {
             // JBR's default mode after intermittent VM crashes with enhanced redefinition.
             jvmArgument("-XX:${if (enhancedHotSwap) "+" else "-"}AllowEnhancedClassRedefinition")
             jvmArgument("-Xverify:none")
+
+            // Avoid the G1 crash path observed on Windows with JBR 25.0.3.
+            if (clientZgc) {
+                jvmArguments.addAll(type.map { if (it == "client") listOf("-XX:+UseZGC") else emptyList() })
+            }
         }
     }
 

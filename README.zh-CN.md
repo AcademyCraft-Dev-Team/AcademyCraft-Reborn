@@ -14,6 +14,8 @@
 ## 开发者指南
 推荐 IntelliJ IDEA，并且需要 JetBrains Runtime 25。
 
+Windows 上由 Gradle 启动的游戏客户端默认使用 ZGC，规避本机 JBR 25.0.3 出现过的 G1 原生崩溃。可用 `-PacademyClientZgc=false` 恢复 JVM 默认的垃圾回收器。
+
 Gradle 启动默认关闭增强类重定义。需要 IDE 的结构性热替换时，显式使用：
 
 ```bash
