@@ -1,22 +1,15 @@
 package org.academy.internal.coremod.transform;
 
-import net.neoforged.fml.loading.FMLLoader;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.*;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.util.HashSet;
 import java.util.Set;
 
 import static org.objectweb.asm.Opcodes.*;
 
 /** Finds listener loops whose early return publishes a callback's result instead of continuing. */
 final class DeathCallbackDispatcherTransformer {
-    private static final Logger LOGGER = LoggerFactory.getLogger(DeathCallbackDispatcherTransformer.class);
     private static final String ENTITY = "Lnet/minecraft/world/entity/Entity;";
     private static final String LIVING_ENTITY = "Lnet/minecraft/world/entity/LivingEntity;";
     private static final String DAMAGE_SOURCE = "Lnet/minecraft/world/damagesource/DamageSource;";
@@ -27,26 +20,13 @@ final class DeathCallbackDispatcherTransformer {
     private DeathCallbackDispatcherTransformer() {
     }
 
-    static Set<String> loadTargets() {
-        var targets = new HashSet<String>();
-        for (var file : FMLLoader.getCurrent().getLoadingModList().getModFiles()) {
-            file.getFile().getContents().visitContent((path, resource) -> {
-                if (!path.endsWith(".class")) return;
-                try {
-                    byte[] bytes = resource.readAllBytes();
-                    var constants = new String(bytes, StandardCharsets.ISO_8859_1);
-                    if (!constants.contains("java/util/Iterator")
-                            || !(constants.contains(DAMAGE_SOURCE)
-                            || constants.contains(CALLBACK_METHOD) && constants.contains(ARGUMENTS))) return;
-                    var node = new ClassNode();
-                    new ClassReader(bytes).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
-                    if (inspect(node, false) != 0) targets.add(node.name);
-                } catch (IOException | IllegalArgumentException error) {
-                    LOGGER.debug("Could not index callback dispatch in {}", path, error);
-                }
-            });
-        }
-        return Set.copyOf(targets);
+    static void indexTarget(byte[] bytes, String constants, Set<String> targets) {
+        if (!constants.contains("java/util/Iterator")
+                || !(constants.contains(DAMAGE_SOURCE)
+                || constants.contains(CALLBACK_METHOD) && constants.contains(ARGUMENTS))) return;
+        var node = new ClassNode();
+        new ClassReader(bytes).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        if (inspect(node, false) != 0) targets.add(node.name);
     }
 
     static int apply(ClassNode node) {

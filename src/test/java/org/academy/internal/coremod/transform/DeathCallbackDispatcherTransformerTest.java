@@ -9,7 +9,10 @@ import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -18,9 +21,14 @@ class DeathCallbackDispatcherTransformerTest {
     void onlyRewritesCallbacksOnTheListenerTakenFromTheLoop() throws IOException {
         var node = new ClassNode();
         var name = Type.getInternalName(DispatchLoops.class);
-        try (var bytes = DispatchLoops.class.getResourceAsStream("/" + name + ".class")) {
-            new ClassReader(bytes).accept(node, 0);
+        byte[] bytes;
+        try (var input = DispatchLoops.class.getResourceAsStream("/" + name + ".class")) {
+            bytes = input.readAllBytes();
         }
+        var targets = new HashSet<String>();
+        DeathCallbackDispatcherTransformer.indexTarget(bytes, new String(bytes, StandardCharsets.ISO_8859_1), targets);
+        assertEquals(Set.of(name), targets);
+        new ClassReader(bytes).accept(node, 0);
         assertEquals(1, DeathCallbackDispatcherTransformer.apply(node));
         var guards = node.methods.stream().filter(method -> {
             for (var instruction : method.instructions) {

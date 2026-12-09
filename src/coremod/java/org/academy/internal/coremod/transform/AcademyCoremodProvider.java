@@ -17,16 +17,17 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
 
     @Override
     public void createProcessors(Context context, Collector collector) {
+        var startupIndexes = new StartupClassIndexes();
         var integrity = new VectorMixinIntegrity();
         collector.add(integrity.captureProcessor());
         collector.add(integrity.restoreProcessor());
-        collector.add(new InputMutationProcessor());
+        collector.add(new InputMutationProcessor(startupIndexes));
         collector.add(new TemporalBoundaryProcessor());
         collector.add(new WorldWeaverConfigProcessor());
         collector.add(new HealthReadProcessor());
         collector.add(new MisakaEntityProcessor());
-        collector.add(new AuxiliaryHealthProcessor());
-        collector.add(new DeathCallbackProcessor());
+        collector.add(new AuxiliaryHealthProcessor(startupIndexes));
+        collector.add(new DeathCallbackProcessor(startupIndexes));
         collector.add(new ExternalAttachmentProcessor());
     }
 
@@ -55,9 +56,14 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
     }
 
     private static final class DeathCallbackProcessor implements net.neoforged.neoforgespi.transformation.ClassProcessor {
+        private final StartupClassIndexes startupIndexes;
         private Set<String> targets = Set.of();
 
-        @Override public void link(LinkContext context) { targets = DeathCallbackDispatcherTransformer.loadTargets(); }
+        private DeathCallbackProcessor(StartupClassIndexes startupIndexes) {
+            this.startupIndexes = startupIndexes;
+        }
+
+        @Override public void link(LinkContext context) { targets = startupIndexes.get().deathCallbacks(); }
         @Override public ProcessorName name() { return new ProcessorName("academy", "committed_death_callbacks"); }
         @Override public Set<ProcessorName> runsAfter() {
             return Set.of(ClassProcessorIds.MIXIN, ClassProcessorIds.COMPUTING_FRAMES, VectorMixinIntegrity.RESTORE);
@@ -74,10 +80,17 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
     }
 
     private static final class AuxiliaryHealthProcessor implements net.neoforged.neoforgespi.transformation.ClassProcessor {
+        private final StartupClassIndexes startupIndexes;
         private VectorHealthFieldIndex index;
         private Set<String> targets = Set.of();
+
+        private AuxiliaryHealthProcessor(StartupClassIndexes startupIndexes) {
+            this.startupIndexes = startupIndexes;
+        }
+
         @Override public void link(LinkContext context) {
-            index = VectorHealthFieldIndex.load();
+            index = startupIndexes.get().vitality();
+            index.finishStartup();
             targets = index.targets();
         }
         @Override public ProcessorName name() { return new ProcessorName("academy", "auxiliary_health_fields"); }
@@ -104,11 +117,17 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
     }
 
     private static final class InputMutationProcessor implements net.neoforged.neoforgespi.transformation.ClassProcessor {
+        private final StartupClassIndexes startupIndexes;
         private InputFieldOwnership inputFields;
         private Set<String> targets = Set.of();
+
+        private InputMutationProcessor(StartupClassIndexes startupIndexes) {
+            this.startupIndexes = startupIndexes;
+        }
+
         @Override public void link(LinkContext context) {
             inputFields = new InputFieldOwnership(context.bytecodeProvider());
-            targets = InputMutationIndex.load();
+            targets = startupIndexes.get().inputMutations();
         }
         @Override public ProcessorName name() { return new ProcessorName("academy", "input_mutation_boundary"); }
         @Override public Set<ProcessorName> runsAfter() {

@@ -3,6 +3,8 @@ package org.academy.internal.coremod.transform;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import org.junit.jupiter.api.Test;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Label;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.FieldInsnNode;
@@ -68,6 +70,52 @@ class VectorHealthFieldIndexTest {
     }
 
     @Test
+    void excludesOnlyTheVanillaClientLoadTimeoutFromDeathDependencies() {
+        var listener = "net/minecraft/server/network/ServerGamePacketListenerImpl";
+        var timer = "clientLoadedTimeoutTimer";
+        var pool = "auxiliaryPool";
+        var living = Type.getInternalName(LivingEntity.class);
+        var listenerClass = new ClassWriter(0);
+        listenerClass.visit(Opcodes.V25, Opcodes.ACC_PUBLIC, listener, null, "java/lang/Object", null);
+        listenerClass.visitField(Opcodes.ACC_PRIVATE, timer, "I", null, null).visitEnd();
+        listenerClass.visitField(Opcodes.ACC_PRIVATE, pool, "I", null, null).visitEnd();
+        var ready = listenerClass.visitMethod(Opcodes.ACC_PUBLIC, "hasClientLoaded", "()Z", null, null);
+        var pending = new Label();
+        ready.visitVarInsn(Opcodes.ALOAD, 0);
+        ready.visitFieldInsn(Opcodes.GETFIELD, listener, timer, "I");
+        ready.visitJumpInsn(Opcodes.IFNE, pending);
+        ready.visitInsn(Opcodes.ICONST_1);
+        ready.visitInsn(Opcodes.IRETURN);
+        ready.visitLabel(pending);
+        ready.visitInsn(Opcodes.ICONST_0);
+        ready.visitInsn(Opcodes.IRETURN);
+        ready.visitMaxs(1, 1);
+        ready.visitEnd();
+        var check = listenerClass.visitMethod(Opcodes.ACC_PUBLIC, "apply", "(L" + living + ";)V", null, null);
+        var done = new Label();
+        check.visitVarInsn(Opcodes.ALOAD, 0);
+        check.visitMethodInsn(Opcodes.INVOKEVIRTUAL, listener, "hasClientLoaded", "()Z", false);
+        check.visitJumpInsn(Opcodes.IFEQ, done);
+        check.visitVarInsn(Opcodes.ALOAD, 0);
+        check.visitFieldInsn(Opcodes.GETFIELD, listener, pool, "I");
+        check.visitJumpInsn(Opcodes.IFGT, done);
+        check.visitVarInsn(Opcodes.ALOAD, 1);
+        check.visitInsn(Opcodes.ACONST_NULL);
+        check.visitMethodInsn(Opcodes.INVOKEVIRTUAL, living, "die", "(Lnet/minecraft/world/damagesource/DamageSource;)V", false);
+        check.visitLabel(done);
+        check.visitInsn(Opcodes.RETURN);
+        check.visitMaxs(2, 2);
+        check.visitEnd();
+        listenerClass.visitEnd();
+
+        var index = new VectorHealthFieldIndex();
+        index.inspect(listenerClass.toByteArray());
+        index.finish();
+        assertFalse(index.protects(new FieldInsnNode(Opcodes.PUTFIELD, listener, timer, "I")));
+        assertTrue(index.protects(new FieldInsnNode(Opcodes.PUTFIELD, listener, pool, "I")));
+    }
+
+    @Test
     void followsNumericArgumentsThroughBooleanPredicates() throws Exception {
         var index = index(Pools.class, ParameterizedDeath.class);
         assertTrue(selected(index, "increasing", "I"));
@@ -96,6 +144,26 @@ class VectorHealthFieldIndexTest {
         session.finish();
         assertTrue(selected(session, "displayHealth", "D"));
         assertFalse(selected(original, "displayHealth", "D"));
+    }
+
+    @Test
+    void replacesAllMetadataForARecapturedClass() throws Exception {
+        var original = index(Pools.class, Pool.class, Attacks.class);
+        var session = original.copy();
+        session.inspect(emptyClass(Pools.class));
+        session.finish();
+
+        assertFalse(selected(session, "reserve", "D"));
+        assertTrue(selected(session, "integerPool", "I"));
+        assertFalse(session.targets().contains(Type.getInternalName(Pools.class)));
+
+        session.inspect(emptyClass(Attacks.class));
+        session.finish();
+
+        assertFalse(selected(session, "integerPool", "I"));
+        assertTrue(selected(original, "reserve", "D"));
+        assertTrue(selected(original, "integerPool", "I"));
+        assertTrue(original.targets().contains(Type.getInternalName(Pools.class)));
     }
 
     @Test
@@ -153,6 +221,13 @@ class VectorHealthFieldIndexTest {
         }
         index.finish();
         return index;
+    }
+
+    private static byte[] emptyClass(Class<?> original) {
+        var writer = new ClassWriter(0);
+        writer.visit(Opcodes.V25, Opcodes.ACC_PUBLIC, Type.getInternalName(original), null, "java/lang/Object", null);
+        writer.visitEnd();
+        return writer.toByteArray();
     }
 
     private static boolean selected(VectorHealthFieldIndex index, String field, String descriptor) {

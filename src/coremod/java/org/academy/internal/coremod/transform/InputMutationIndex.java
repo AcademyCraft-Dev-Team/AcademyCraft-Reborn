@@ -1,17 +1,12 @@
 package org.academy.internal.coremod.transform;
 
-import net.neoforged.fml.loading.FMLLoader;
 import org.objectweb.asm.*;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Set;
 
 /** One startup resource index; unrelated classes never enter the input transformer. */
 final class InputMutationIndex {
-    private static final Logger LOGGER = LoggerFactory.getLogger(InputMutationIndex.class);
     private static final Set<String> BOUNDARIES = Set.of("net/minecraft/client/KeyboardHandler",
             "net/minecraft/client/MouseHandler", "net/minecraft/client/Camera", "net/minecraft/client/Minecraft",
             "net/minecraft/client/KeyMapping",
@@ -19,26 +14,12 @@ final class InputMutationIndex {
 
     private InputMutationIndex() {}
 
-    static Set<String> load() {
-        var targets = new HashSet<>(BOUNDARIES);
-        long started = System.nanoTime();
-        for (var file : FMLLoader.getCurrent().getLoadingModList().getModFiles()) {
-            file.getFile().getContents().visitContent((path, resource) -> {
-                if (!path.endsWith(".class") || !TemporalInputTransformer.candidate(path)) return;
-                try { inspect(resource.readAllBytes(), targets); }
-                catch (java.io.IOException | IllegalArgumentException unavailable) {
-                    LOGGER.warn("Could not index input operations in {}", path, unavailable);
-                }
-            });
-        }
-        LOGGER.info("Indexed {} input mutation classes at startup in {} ms", targets.size(),
-                (System.nanoTime() - started) / 1_000_000L);
-        return Set.copyOf(targets);
+    static Set<String> initialTargets() {
+        return new HashSet<>(BOUNDARIES);
     }
 
-    static void inspect(byte[] bytes, Set<String> targets) {
-        // Avoid visiting method bodies when their constant pool cannot contain a relevant field.
-        var constants = new String(bytes, StandardCharsets.ISO_8859_1);
+    static void inspect(byte[] bytes, String constants, Set<String> targets) {
+        // Avoid visiting method bodies when the class cannot contain a relevant member name.
         if (!constants.contains("keyPresses") && !constants.contains("moveVector") && !constants.contains("detached")
                 && !constants.contains("setKeyPresses") && !constants.contains("setMoveVector") && !constants.contains("setDetached")) return;
         var reader = new ClassReader(bytes);

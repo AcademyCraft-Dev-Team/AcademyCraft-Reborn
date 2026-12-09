@@ -1,6 +1,5 @@
 package org.academy.internal.coremod.transform;
 
-import net.neoforged.fml.loading.FMLLoader;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
@@ -21,48 +20,39 @@ final class VectorHealthFieldIndex {
     private static final Set<String> ENTITIES = Set.of("net/minecraft/world/entity/Entity",
             "net/minecraft/world/entity/LivingEntity", "net/minecraft/world/entity/player/Player",
             "net/minecraft/server/level/ServerPlayer");
+    private static final FieldKey CLIENT_LOAD_TIMEOUT = new FieldKey(
+            "net/minecraft/server/network/ServerGamePacketListenerImpl", "clientLoadedTimeoutTimer", "I");
     record FieldKey(String owner, String name, String descriptor) {}
     private record MethodKey(String owner, String name, String descriptor) {}
     private record Candidate(String owner, MethodNode method) {}
+    private record ClassMethods(List<Candidate> deathCandidates, List<Candidate> queries) {}
     private record Analysis(DeathControlFlow flow, Frame<SourceValue>[] frames) {}
     private record OriginVisit(AbstractInsnNode instruction, int direction) {}
     private final Map<String, List<String>> parents = new HashMap<>();
     private final Map<MethodKey, Map<FieldKey, Integer>> readers = new HashMap<>();
     private final Map<MethodKey, Set<MethodKey>> virtualReaders = new HashMap<>();
     private final Map<String, Set<FieldKey>> fieldWrites = new HashMap<>();
-    private final List<Candidate> candidates = new ArrayList<>();
-    private final List<Candidate> queries = new ArrayList<>();
+    private final LinkedHashMap<String, ClassMethods> methodsByClass = new LinkedHashMap<>();
     private volatile Map<FieldKey, Integer> protectedFields = Map.of();
 
-    static VectorHealthFieldIndex load() {
-        var index = new VectorHealthFieldIndex();
-        for (var file : FMLLoader.getCurrent().getLoadingModList().getModFiles()) {
-            file.getFile().getContents().visitContent((path, resource) -> {
-                if (!path.endsWith(".class")) return;
-                try { index.inspect(resource.readAllBytes()); }
-                catch (java.io.IOException | IllegalArgumentException error) {
-                    LOGGER.warn("Could not inspect auxiliary vitality dataflow in {}", path, error);
-                }
-            });
-        }
-        index.finish();
-        VectorVitalityInstrumentation.publish(index);
+    void finishStartup() {
+        finish();
+        VectorVitalityInstrumentation.publish(this);
         LOGGER.info("Indexed {} auxiliary vitality fields in {} writer classes",
-                index.protectedFields.size(), index.targets().size());
-        LOGGER.debug("Auxiliary vitality field policies {}", index.protectedFields);
-        return index;
+                protectedFields.size(), targets().size());
+        LOGGER.debug("Auxiliary vitality field policies {}", protectedFields);
     }
 
     void inspect(byte[] bytes) {
         var node = new ClassNode();
         new ClassReader(bytes).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
-        candidates.removeIf(candidate -> candidate.owner.equals(node.name));
-        queries.removeIf(candidate -> candidate.owner.equals(node.name));
         fieldWrites.remove(node.name);
         var ancestry = new ArrayList<>(node.interfaces);
         if (node.superName != null) ancestry.add(node.superName);
         parents.put(node.name, ancestry);
         if (attributeStorage(node.name)) return;
+        var deathCandidates = new ArrayList<Candidate>();
+        var queries = new ArrayList<Candidate>();
         for (var method : node.methods) {
             boolean death = false;
             for (var instruction : method.instructions) {
@@ -70,17 +60,27 @@ final class VectorHealthFieldIndex {
                         && numeric(field.desc)) fieldWrites.computeIfAbsent(node.name, ignored -> new HashSet<>()).add(key(field));
                 if (isDeath(instruction)) death = true;
             }
-            if (death) candidates.add(new Candidate(node.name, method));
             var returnType = Type.getReturnType(method.desc).getDescriptor();
-            if (numeric(returnType) || returnType.equals("Z"))
-                queries.add(new Candidate(node.name, method));
+            boolean query = numeric(returnType) || returnType.equals("Z");
+            if (death || query) {
+                var candidate = new Candidate(node.name, method);
+                if (death) deathCandidates.add(candidate);
+                if (query) queries.add(candidate);
+            }
+        }
+        if (deathCandidates.isEmpty() && queries.isEmpty()) {
+            methodsByClass.remove(node.name);
+        } else {
+            // A replacement moves to its latest scan position, matching the original analysis order.
+            methodsByClass.putLast(node.name, new ClassMethods(List.copyOf(deathCandidates), List.copyOf(queries)));
         }
     }
 
     void finish() {
         var analyses = new HashMap<Candidate, Analysis>();
         readers.clear();
-        indexVirtualReaders();
+        var queries = methodsByClass.values().stream().flatMap(methods -> methods.queries.stream()).toList();
+        indexVirtualReaders(queries);
         boolean changed;
         do {
             changed = false;
@@ -89,18 +89,22 @@ final class VectorHealthFieldIndex {
             }
         } while (changed);
         var policies = new HashMap<FieldKey, Integer>();
-        for (var candidate : candidates) analyze(candidate, policies, analyses);
+        for (var methods : methodsByClass.values()) {
+            for (var candidate : methods.deathCandidates) analyze(candidate, policies, analyses);
+        }
         for (var query : queries) {
             if (query.method.instructions.size() > 0 && query.method.desc.equals("()Z")
-                    && entityType(query.owner, new HashSet<>())
-                    && (query.method.name.equals("isAlive") || query.method.name.equals("isDeadOrDying")))
+                    && (query.method.name.equals("isAlive") || query.method.name.equals("isDeadOrDying"))
+                    && entityType(query.owner, new HashSet<>()))
                 analyze(query, policies, analyses);
         }
         policies.keySet().removeIf(field -> field.owner.equals("@argument"));
+        // Client readiness participates in invulnerability checks but must progress during reflection.
+        policies.remove(CLIENT_LOAD_TIMEOUT);
         protectedFields = Map.copyOf(policies);
     }
 
-    private void indexVirtualReaders() {
+    private void indexVirtualReaders(List<Candidate> queries) {
         virtualReaders.clear();
         for (var query : queries) {
             var method = query.method;
@@ -140,8 +144,7 @@ final class VectorHealthFieldIndex {
     VectorHealthFieldIndex copy() {
         var result = new VectorHealthFieldIndex();
         result.parents.putAll(parents);
-        result.candidates.addAll(candidates);
-        result.queries.addAll(queries);
+        result.methodsByClass.putAll(methodsByClass);
         fieldWrites.forEach((owner, fields) -> result.fieldWrites.put(owner, new HashSet<>(fields)));
         result.protectedFields = protectedFields;
         return result;
@@ -387,5 +390,10 @@ final class VectorHealthFieldIndex {
         // Attribute slots share the same backing fields across registry keys, including computed caches.
         return owner.startsWith("net/minecraft/world/entity/ai/attributes/");
     }
-    private static boolean numeric(String descriptor) { return Set.of("B", "S", "C", "F", "D", "I", "J").contains(descriptor); }
+    private static boolean numeric(String descriptor) {
+        return switch (descriptor) {
+            case "B", "S", "C", "F", "D", "I", "J" -> true;
+            default -> false;
+        };
+    }
 }

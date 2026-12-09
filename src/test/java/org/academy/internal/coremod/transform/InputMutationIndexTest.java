@@ -1,36 +1,63 @@
 package org.academy.internal.coremod.transform;
 
+import net.neoforged.fml.jarcontents.JarResource;
+import net.neoforged.fml.jarcontents.JarResourceAttributes;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.*;
 
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class InputMutationIndexTest {
+    @Test void sharesOneClassReadWithTheVitalityIndexAndKeepsInputPathFiltering() {
+        var writer = new CountingResource(fixture(null, Opcodes.PUTFIELD,
+                "Lnet/minecraft/world/entity/player/Input;"));
+        var excluded = new CountingResource(fixture("fixture.ExcludedTarget", Opcodes.PUTFIELD,
+                "Lnet/minecraft/world/entity/player/Input;"));
+        var text = new CountingResource(new byte[0]);
+
+        var indexes = StartupClassIndexes.scan(visitor -> {
+            visitor.visit("fixture/Writer.class", writer);
+            visitor.visit("kotlin/Excluded.class", excluded);
+            visitor.visit("readme.txt", text);
+        });
+
+        assertEquals(1, writer.opens);
+        assertEquals(1, excluded.opens);
+        assertEquals(0, text.opens);
+        assertTrue(indexes.vitality().knownTypes().contains("fixture/Writer"));
+        assertTrue(indexes.inputMutations().contains("fixture/Writer"));
+        assertTrue(indexes.inputMutations().contains("net/minecraft/client/KeyboardHandler"));
+        assertFalse(indexes.inputMutations().contains("fixture/ExcludedTarget"));
+    }
+
     @Test void selectsActualWritesButNotSameNamedReadsOrUnrelatedFields() {
         var selected = new HashSet<String>();
-        InputMutationIndex.inspect(fixture(null, Opcodes.PUTFIELD,
+        inspect(fixture(null, Opcodes.PUTFIELD,
                 "Lnet/minecraft/world/entity/player/Input;"), selected);
         assertEquals(Set.of("fixture/Writer"), selected);
         selected.clear();
-        InputMutationIndex.inspect(fixture(null, Opcodes.GETFIELD,
+        inspect(fixture(null, Opcodes.GETFIELD,
                 "Lnet/minecraft/world/entity/player/Input;"), selected);
-        InputMutationIndex.inspect(fixture(null, Opcodes.PUTFIELD, "Ljava/lang/Object;"), selected);
+        inspect(fixture(null, Opcodes.PUTFIELD, "Ljava/lang/Object;"), selected);
         assertTrue(selected.isEmpty());
     }
 
     @Test void indexesWovenTargetInsteadOfTryingToLoadMixinClasses() {
         var selected = new HashSet<String>();
-        InputMutationIndex.inspect(fixture("fixture.Target", Opcodes.PUTFIELD,
+        inspect(fixture("fixture.Target", Opcodes.PUTFIELD,
                 "Lnet/minecraft/world/entity/player/Input;"), selected);
         assertEquals(Set.of("fixture/Target"), selected);
     }
 
     @Test void handlesClassLiteralMixinTargets() {
         var selected = new HashSet<String>();
-        InputMutationIndex.inspect(fixture(Type.getObjectType("fixture/LiteralTarget"), Opcodes.PUTFIELD,
+        inspect(fixture(Type.getObjectType("fixture/LiteralTarget"), Opcodes.PUTFIELD,
                 "Lnet/minecraft/world/entity/player/Input;"), selected);
         assertEquals(Set.of("fixture/LiteralTarget"), selected);
     }
@@ -50,8 +77,12 @@ class InputMutationIndexTest {
         setter.visitEnd();
         writer.visitEnd();
         var selected = new HashSet<String>();
-        InputMutationIndex.inspect(writer.toByteArray(), selected);
+        inspect(writer.toByteArray(), selected);
         assertEquals(Set.of("fixture/CustomInput"), selected);
+    }
+
+    private static void inspect(byte[] bytes, Set<String> targets) {
+        InputMutationIndex.inspect(bytes, new String(bytes, StandardCharsets.ISO_8859_1), targets);
     }
 
     private static byte[] fixture(Object target, int opcode, String descriptor) {
@@ -75,5 +106,22 @@ class InputMutationIndexTest {
         method.visitEnd();
         writer.visitEnd();
         return writer.toByteArray();
+    }
+
+    private static final class CountingResource implements JarResource {
+        private final byte[] bytes;
+        private int opens;
+
+        private CountingResource(byte[] bytes) {
+            this.bytes = bytes;
+        }
+
+        @Override public InputStream open() {
+            opens++;
+            return new ByteArrayInputStream(bytes);
+        }
+
+        @Override public JarResourceAttributes attributes() { throw new UnsupportedOperationException(); }
+        @Override public JarResource retain() { return this; }
     }
 }
