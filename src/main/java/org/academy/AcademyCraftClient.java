@@ -614,6 +614,10 @@ public final class AcademyCraftClient {
 
     private static BiConsumer<LivingEntity, LivingEntityRenderState> living() {
         return (livingEntity, livingEntityRenderState) -> {
+            if (livingEntityRenderState instanceof net.minecraft.client.renderer.entity.state.ZombieRenderState) {
+                livingEntityRenderState.setRenderData(org.academy.internal.client.render.erosion.ErodedZombieModel.WOUNDS,
+                        livingEntity.getExistingDataOrNull(AttachmentTypes.ZOMBIE_EROSION.get()));
+            }
             livingEntityRenderState.setRenderData(
                     QuantumInterferenceLayer.CONTEXT_KEY,
                     livingEntity.getExistingDataOrNull(AttachmentTypes.QUANTUM_DATA.get())

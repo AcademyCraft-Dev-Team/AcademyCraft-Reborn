@@ -20,6 +20,9 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.*;
 import org.academy.api.common.structure.upgrade.*;
+import org.academy.api.common.geometry.MaterialGrid;
+import org.academy.internal.common.erosion.BeamErosion;
+import org.academy.internal.common.erosion.ErodedBlocks;
 import org.academy.api.common.util.LevelUtil;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.space.NativeStructureBreakDrops;
@@ -40,6 +43,10 @@ public final class LiveStructureDamage implements StructureDamage {
     public static final LiveStructureDamage INSTANCE = new LiveStructureDamage();
     private static final Map<MinecraftServer, LinkedHashMap<UUID, Operation>> SERVERS = new IdentityHashMap<>();
     private static final Map<DamageAuthorization.BudgetOwner, PathBudget> PATH_BUDGETS = new HashMap<>();
+    private static final Map<MinecraftServer, ErosionBudget> EROSION_BUDGETS = new WeakHashMap<>();
+    private static final boolean SMALL_CPU = Runtime.getRuntime().availableProcessors() <= 4;
+    private static final long EROSION_SLICE_NS = SMALL_CPU ? 1_500_000 : 3_000_000;
+    private static final StructurePose HOST_POSE = new StructurePose(Vec3.ZERO, new org.joml.Quaterniond());
     // Vanilla shapes such as fences extend outside their owning unit cell. This margin is
     // only broad phase; the exact shape still uses the skill's unmodified radius.
     private static final double PATH_SHAPE_MARGIN = 1;
@@ -136,9 +143,20 @@ public final class LiveStructureDamage implements StructureDamage {
         op.cutRegion = cut == null ? null : new DamageCutRegion(cut);
         if (!sourceCurrent(op)) return pathFailure(StructureOperation.Status.STALE, "damage_sweep_source_changed");
         if (!path.simulate() && !context.claim(op.id)) return pathFailure(StructureOperation.Status.DENIED, "damage_launch_already_claimed_or_unavailable");
+        // Short contact probes already have a small spatial bound. Share the larger sweeps' time across casters.
+        var extensive = path.perforate() && !path.simulate() && (path.radius() >= .5 || path.start().distanceToSqr(path.end()) >= 64);
+        var erosionBudget = extensive ? EROSION_BUDGETS.computeIfAbsent(host.getServer(), ignored -> new ErosionBudget()) : null;
+        long started = extensive ? System.nanoTime() : 0;
+        long deadline = Long.MAX_VALUE;
+        if (erosionBudget != null) {
+            long slice = erosionBudget.slice(host.getServer().getTickCount());
+            if (slice <= 0) return pathFailure(StructureOperation.Status.BLOCKED, "erosion_tick_budget");
+            deadline = started + slice;
+        }
         int scans = op.scansLeft = Math.min(32768, budget.scans);
         int changes = op.changesLeft = Math.min(1024, budget.changes);
         var touched = new LinkedHashSet<DamageDomain>();
+        var reheated = extensive ? new ErodedBlocks.Reheated() : null;
         List<BlockPos> removedWorldCells = path.reportRemovedCells() && !path.simulate() ? new ArrayList<>() : List.of();
         double limit = 1;
         Cell obstruction = null;
@@ -158,12 +176,13 @@ public final class LiveStructureDamage implements StructureDamage {
             if (path.targets().host()) addPathCursor(cursors, null, path.start(), path.end(), path.radius(),
                     new AABB(-30_000_000, host.getMinY(), -30_000_000, 30_000_000, host.getMaxY(), 30_000_000));
             var selected = new ArrayList<PathTarget>();
+            int pendingGeometry = 0;
             while (!cursors.isEmpty() && cursors.peek().cells.frontier() < limit) {
                 if (!sourceCurrent(op)) {
                     limit = Math.min(limit, cursors.peek().cells.frontier());
                     detail = "damage_sweep_source_changed"; status = StructureOperation.Status.STALE; break;
                 }
-                if (op.scansLeft <= 0) {
+                if (op.scansLeft <= 0 || extensive && pendingGeometry >= 16 && (op.scansLeft & 63) == 0 && System.nanoTime() >= deadline) {
                     limit = Math.min(limit, cursors.peek().cells.frontier());
                     detail = "damage_path_scan_budget"; status = StructureOperation.Status.BLOCKED; break;
                 }
@@ -181,15 +200,42 @@ public final class LiveStructureDamage implements StructureDamage {
                             || (domain == null ? !loaded(level, position) : !domain.current() || domain.chunk(position) == null)) {
                         throw new IllegalStateException("damage_path_unavailable_cell");
                     }
-                    int deferred = op.deferred;
-                    var target = Observation.read(op, domain, cell.position());
-                    if (op.deferred != deferred) throw new IllegalStateException("damage_path_observation_changed");
-                    if (target == null) continue;
-                    double entry = target.pathEntry(op);
+                    boolean repeat = false;
+                    Observation target = null;
+                    double entry = Double.POSITIVE_INFINITY;
+                    if (extensive && domain == null && transmission == null && op.sweep == null && op.cut == null) {
+                        var state = host.getBlockState(position);
+                        if (state.isAir() && state.getFluidState().isEmpty()) continue;
+                        if (BeamErosion.supports(host, position, state)
+                                && LevelUtil.canBreakBlock(state, new DamageShapeView(host, null), position, path.miningLevel())) {
+                            var origin = Vec3.atLowerCornerOf(position);
+                            var start = path.start().subtract(origin);
+                            var end = path.end().subtract(origin);
+                            var original = BeamErosion.original(state);
+                            entry = DamagePathRegion.entry(start, end, MaterialGrid.UNIT.inflate(path.radius()));
+                            if (!Double.isFinite(entry)
+                                    || !original.touchesBeam(start, end, path.radius(), MaterialGrid.UNIT)) continue;
+                            var old = ErodedBlocks.at(host, position);
+                            repeat = old != null && (old.solid().repeatsBore(start, end, path.radius(), MaterialGrid.UNIT, original)
+                                    || !old.solid().touchesBeam(start, end, path.radius(), MaterialGrid.UNIT));
+                            if (original == MaterialGrid.FULL && host.getBlockEntity(position) == null)
+                                target = new Observation(null, position, HOST_POSE, 0, new StructureBlockData(state, null), null);
+                        }
+                    }
+                    if (target == null) {
+                        int deferred = op.deferred;
+                        target = Observation.read(op, domain, cell.position());
+                        if (op.deferred != deferred) throw new IllegalStateException("damage_path_observation_changed");
+                        if (target == null) continue;
+                        entry = target.pathEntry(op);
+                    }
                     boolean fluid = path.includeFluids() && target.payload.state().getBlock() instanceof LiquidBlock;
                     if (!fluid && !LevelUtil.canBreakBlock(target.payload.state(), new DamageShapeView(level, domain), position, path.miningLevel())) {
                         if (path.canBlock() && entry < limit) { limit = entry; obstruction = target.cell(); }
-                    } else selected.add(new PathTarget(target, entry));
+                    } else {
+                        selected.add(new PathTarget(target, entry));
+                        if (!repeat) pendingGeometry++;
+                    }
                 } catch (RuntimeException unavailable) {
                     op.deferred++; limit = Math.min(limit, cell.entry());
                     detail = "damage_path_coverage_unavailable"; status = StructureOperation.Status.BLOCKED;
@@ -217,9 +263,10 @@ public final class LiveStructureDamage implements StructureDamage {
                     var target = selection.target;
                     if (target.domain != null) revisions.putIfAbsent(target.domain, target.revision);
                 }
+                int geometryChanges = 0;
                 for (var selection : selected) {
                     if (selection.entry >= limit) break;
-                    if (op.changesLeft <= 0) {
+                    if (op.changesLeft <= 0 || extensive && geometryChanges >= (SMALL_CPU ? 2 : 4) && System.nanoTime() >= deadline) {
                         limit = selection.entry; detail = "damage_path_change_budget"; status = StructureOperation.Status.BLOCKED; break;
                     }
                     var target = selection.target;
@@ -232,8 +279,25 @@ public final class LiveStructureDamage implements StructureDamage {
                     int rejectionsBefore = op.rejected;
                     int brokenBefore = op.broken;
                     try {
-                        if (target.domain == null) mutate(op, target, revisions);
+                        if (target.domain == null && path.perforate()
+                                && org.academy.internal.common.erosion.BeamErosion.supports(host, target.position(), target.payload.state())) {
+                            var pos = target.position();
+                            var erosion = org.academy.internal.common.erosion.BeamErosion.plan(host, pos, target.payload.state(),
+                                    path.start(), path.start().lerp(path.end(), limit), path.radius());
+                            if (erosion != null) {
+                                if (erosion.collapses()) {
+                                    mutate(op, target, revisions, true);
+                                } else if (admit(op, target, pos, target.payload.state()) && target.current(op, revisions)
+                                        && allowed(context) && org.academy.internal.common.erosion.ErodedBlocks.at(host, pos) == erosion.previous()) {
+                                    if (reheated == null || !reheated.collect(host, pos, erosion))
+                                        BeamErosion.apply(host, pos, erosion);
+                                } else op.rejected++;
+                                if (erosion.previous() == null || erosion.previous().solid().count() != erosion.next().solid().count())
+                                    geometryChanges++;
+                            }
+                        } else if (target.domain == null) { mutate(op, target, revisions); geometryChanges++; }
                         else {
+                            geometryChanges++;
                             touched.add(target.domain);
                             StructureContexts.run(target.domain.handle(), ignored -> mutate(op, target, revisions));
                         }
@@ -259,6 +323,7 @@ public final class LiveStructureDamage implements StructureDamage {
             AcademyCraft.LOGGER.error("Structure path damage {} stopped; never replay this call", op.id, failure);
         } finally {
             try {
+                if (reheated != null) reheated.flush(host);
                 for (var domain : touched) domain.flush();
             } catch (RuntimeException failure) {
                 limit = 0; detail = "damage_path_geometry_recovery"; status = StructureOperation.Status.BLOCKED;
@@ -266,6 +331,7 @@ public final class LiveStructureDamage implements StructureDamage {
             } finally {
                 budget.scans -= scans - op.scansLeft;
                 budget.changes -= changes - op.changesLeft;
+                if (erosionBudget != null) erosionBudget.spent += System.nanoTime() - started;
                 mutating = false;
             }
         }
@@ -453,6 +519,10 @@ public final class LiveStructureDamage implements StructureDamage {
     }
 
     private static void mutate(Operation op, Observation target, Map<DamageDomain, Long> revisions) {
+        mutate(op, target, revisions, false);
+    }
+
+    private static void mutate(Operation op, Observation target, Map<DamageDomain, Long> revisions, boolean erosionLoot) {
         var level = target.level(op);
         var position = target.position();
         var actor = op.context.actor();
@@ -476,7 +546,7 @@ public final class LiveStructureDamage implements StructureDamage {
                 if (changed) op.broken++;
             } else {
                 changed = LevelUtil.destroyBlockForAuthorizedAbility(level, position,
-                        op.request.drops() == DropPolicy.EXISTING_SKILL_RULES, actor,
+                        erosionLoot || op.request.drops() == DropPolicy.EXISTING_SKILL_RULES, actor,
                         new LevelUtil.BreakGuard(() -> target.current(op, revisions) && allowed(op.context), (pos, state) -> admit(op, target, pos, state),
                         pos -> scanNeighbor(op, target, pos),
                         () -> allowed(op.context) && sourceCurrent(op) && (target.domain == null
@@ -484,11 +554,12 @@ public final class LiveStructureDamage implements StructureDamage {
                         pos -> {
                             op.broken++;
                             if (target.domain != null && target.domain.current()) target.domain.changed();
-                        }), op.path == null ? null : op.path.loot(), op.path == null || op.path.silentNeighbors());
+                        }), op.path == null ? null : op.path.loot(), op.path == null || op.path.silentNeighbors(), erosionLoot);
             }
             if (!changed) op.rejected++;
             if (scope != null) scope.publish();
-            if (changed && op.path != null && op.path.spawnParticles() && (op.cut == null || op.broken <= 8)) {
+            if (changed && op.path != null && op.path.spawnParticles()
+                    && (op.cut == null && !op.path.perforate() || op.broken <= 8)) {
                 var world = target.domain == null ? position : BlockPos.containing(target.pose.localToWorldPoint(Vec3.atCenterOf(target.local)));
                 if (op.path.reportRemovedCells() && target.domain == null) {
                     var state = target.payload.state();
@@ -592,11 +663,35 @@ public final class LiveStructureDamage implements StructureDamage {
     }
     @SubscribeEvent public static void stopped(ServerStoppedEvent event) {
         SERVERS.remove(event.getServer());
+        EROSION_BUDGETS.remove(event.getServer());
         PATH_BUDGETS.keySet().removeIf(owner -> owner.server() == event.getServer());
+    }
+
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
+    public static void beginTick(ServerTickEvent.Pre event) {
+        var server = event.getServer();
+        var budget = EROSION_BUDGETS.computeIfAbsent(server, ignored -> new ErosionBudget());
+        budget.begin(server.getTickCount(), System.nanoTime());
     }
 
     private record PathCursor(@Nullable DamageDomain domain, DamagePathRegion.Cursor cells) {}
     private record PathTarget(Observation target, double entry) {}
+    private static final class ErosionBudget {
+        int tick = Integer.MIN_VALUE;
+        long spent, tickStart;
+        void begin(int now, long nanos) {
+            tick = now;
+            spent = 0;
+            tickStart = nanos;
+        }
+        long slice(int now) {
+            long nanos = System.nanoTime();
+            if (tick != now) begin(now, nanos);
+            // Leave time for packet sync, physics and the remaining tick subscribers.
+            return Math.min(32_000_000 - (nanos - tickStart),
+                    Math.min(EROSION_SLICE_NS, 3 * EROSION_SLICE_NS - spent));
+        }
+    }
     private static final class PathBudget {
         long tick = Long.MIN_VALUE;
         int scans, changes;
@@ -706,12 +801,12 @@ public final class LiveStructureDamage implements StructureDamage {
             if (level.isOutsideBuildHeight(position) || (domain == null ? !loaded(level, position) : domain.chunk(position) == null)) {
                 op.deferred++; return null;
             }
+            var state = level.getBlockState(position);
+            if (state.isAir() && state.getFluidState().isEmpty()) return null;
             var pose = domain == null ? new StructurePose(Vec3.ZERO, new org.joml.Quaterniond()) : domain.handle().pose();
             long revision = domain == null ? 0 : domain.contentRevision();
             var payload = StructureCellPayload.read(level, position);
             var entity = level.getBlockEntity(position);
-            var state = level.getBlockState(position);
-            if (state.isAir() && state.getFluidState().isEmpty()) return null;
             var observed = new Observation(domain, local, pose, revision, payload, entity);
             if (op.path != null) {
                 if (!Double.isFinite(observed.pathEntry(op))) return null;
@@ -731,6 +826,11 @@ public final class LiveStructureDamage implements StructureDamage {
                     || !pose.equals(domain.handle().pose()))) return false;
             var level = level(op); var position = position();
             if (org.academy.internal.common.structure.transaction.PayloadIsolation.locked(level, position)) return false;
+            if (domain == null && pose == HOST_POSE) {
+                // This witness is issued only for a static, full host block with no block entity.
+                return loaded(level, position) && level.getBlockState(position) == payload.state()
+                        && level.getBlockEntity(position) == null;
+            }
             if (!(domain == null ? loaded(level, position) : domain.chunk(position) != null)
                     || level.getBlockEntity(position) != entity || !StructureCellPayload.read(level, position).equals(payload)) return false;
             if (op.path != null) {

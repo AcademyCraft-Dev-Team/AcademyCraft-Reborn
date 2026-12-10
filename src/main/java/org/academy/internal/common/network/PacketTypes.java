@@ -165,6 +165,8 @@ public final class PacketTypes {
             "entity_execution_state", () -> new PacketType<>(EntityExecutionStatePacket.class, EntityExecutionStatePacket.CODEC));
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, EntityCutEffectPacket>> ENTITY_CUT_EFFECT = PACKET_TYPES.register(
             "entity_cut_effect", () -> new PacketType<>(EntityCutEffectPacket.class, EntityCutEffectPacket.CODEC));
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, BlockDebrisPacket>> BLOCK_DEBRIS = PACKET_TYPES.register(
+            "block_debris", () -> new PacketType<>(BlockDebrisPacket.class, BlockDebrisPacket.CODEC));
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, BeamMeltPacket>> BEAM_MELT = PACKET_TYPES.register(
             "beam_melt", () -> new PacketType<>(BeamMeltPacket.class, BeamMeltPacket.CODEC));
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, SkillCastPosePacket>> SKILL_CAST_POSE = PACKET_TYPES.register(

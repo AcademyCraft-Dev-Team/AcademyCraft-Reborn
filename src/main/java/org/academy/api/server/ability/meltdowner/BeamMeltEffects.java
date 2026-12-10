@@ -16,6 +16,10 @@ import java.util.Optional;
 public final class BeamMeltEffects {
     private BeamMeltEffects() {}
 
+    public static double perforate(ServerLevel level, ServerPlayer actor, Vec3 start, Vec3 end, float radius, int tier) {
+        return breakPath(level, actor, start, end, radius, tier, false, true, true, false, null);
+    }
+
     public static double breakPath(ServerLevel level, ServerPlayer breaker, Vec3 start, Vec3 end, float radius,
                                    int tier, boolean drops, boolean particles, boolean canBlock, boolean simulate,
                                    LevelUtil.BlockDropHandler loot) {
@@ -23,7 +27,7 @@ public final class BeamMeltEffects {
         StructurePathDamage.Result result;
         try {
             var request = new StructurePathDamage.Request(start, end, radius, tier, policy, particles, canBlock, simulate,
-                    false, false, loot, StructureDamage.Targets.ALL, Optional.empty(), !simulate);
+                    false, false, loot, StructureDamage.Targets.ALL, Optional.empty(), !simulate, true);
             result = StructureDamages.service().path(new StructureDamage.ActiveActor(
                     new StructureOperation.ActorContext(level, breaker)), request);
         } catch (IllegalArgumentException invalidPath) {
@@ -55,7 +59,18 @@ public final class BeamMeltEffects {
         return result.distance();
     }
 
-    /** Pure presentation after a confirmed damage result, including reflected segments. */
+    /** Apply the thermal cut only after the damage pipeline has accepted this segment. */
+    public static void meltHit(ServerLevel level, LivingEntity target, Vec3 start, Vec3 end, float radius) {
+        org.academy.internal.common.erosion.LivingErosion.hit(level, target, start, end, radius);
+        hit(level, target, start, end);
+    }
+
+    public static boolean contacts(net.minecraft.world.entity.Entity target, Vec3 start, Vec3 end, float radius) {
+        return !(target instanceof LivingEntity living)
+                || org.academy.internal.common.erosion.LivingErosion.contacts(living, start, end, radius);
+    }
+
+    /** Presentation for a confirmed beam contact. */
     public static void hit(ServerLevel level, LivingEntity target, Vec3 start, Vec3 end) {
         var delta = end.subtract(start);
         if (delta.lengthSqr() < 1e-9) return;

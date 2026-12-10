@@ -53,7 +53,6 @@ import org.academy.internal.common.ability.shared.linear.LinearSegment;
 import org.academy.internal.common.ability.shared.linear.ResolvedLinearAttack;
 import org.academy.internal.common.ability.meltdowner.beam.ContinuousBeamReflection;
 import org.academy.internal.common.ability.meltdowner.beam.ContinuousReflectionSession;
-import org.academy.internal.common.ability.meltdowner.beam.MeltdownerBeamActions;
 import org.academy.internal.common.ability.meltdowner.beam.MeltdownerBeamDamage;
 import org.academy.internal.common.ability.meltdowner.beam.ContinuousBeam;
 import org.academy.internal.common.ability.meltdowner.skills.lv1.SingleHighSpeedElectronBeam;
@@ -283,8 +282,6 @@ public final class MiningBeam extends Skill {
                                     proficiencyMilestone >= 2 ? DAMAGE_RADIUS * 1.2f : DAMAGE_RADIUS)
                     )
                     .targetFilter(MiningBeam::canDamageEntity)
-                    .onSegmentHurt((target, segment) -> org.academy.api.server.ability.meltdowner.BeamMeltEffects.hit(
-                            initialLevel, target, segment.start(), segment.end()))
                     .damage(_ -> damage)
                     .build();
             var attack = ContinuousBeamReflection.resolve(
@@ -367,11 +364,11 @@ public final class MiningBeam extends Skill {
             ServerPlayer breaker,
             ServerPlayer harvester
     ) {
-        return MeltdownerBeamActions.executeBlocksAlongSegment(
-                level, segment, radius, MINING_TIER, true, true, true, simulate, breaker,
+        return LevelUtil.destroyBlocksAlongPath(
+                level, segment.start(), segment.end(), radius, MINING_TIER, true, true, true, simulate, breaker,
                 (world, pos, state, blockEntity, _) ->
                         dropConfiguredResources(world, pos, state, blockEntity, harvester)
-        );
+        ).getRight();
     }
 
     public static boolean dropRefinedResources(

@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_25",
   "plugin": "org.academy.mixin.plugin.MixinPlugin",
   "mixins": [
+    "common.MixinErodedBlockShape",
     "common.MixinImaginaryDistrictBlockDestruction",
     "common.MixinImaginaryDistrictBlockState",
     "common.MixinImaginaryDistrictBlockUpdates",
@@ -184,6 +185,7 @@
     "client.MisakaClientEntityManagerAccess",
     "client.MisakaClientLookupAccess",
     "client.MisakaClientSectionCallbackAccess",
+    "client.MixinErodedSectionVisibility",
     "client.MixinRenderTypeSurfaceMask",
     "client.MixinChunkSectionsSurfaceMask",
     "client.AbstractContainerScreenAccessor",

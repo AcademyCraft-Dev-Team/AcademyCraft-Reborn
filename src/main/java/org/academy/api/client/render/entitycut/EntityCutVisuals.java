@@ -6,7 +6,8 @@ import org.academy.internal.client.render.entitycut.EntityCutClient;
 public final class EntityCutVisuals {
     private EntityCutVisuals() {}
 
-    /** Register during client initialization. Custom adapters are tried before the vanilla model adapter. */
+    /** Registers the original posed surfaces for death cuts, live perforation and detached fragments.
+     * Call during client initialization; the provider must capture the uncut mesh without calling capture again. */
     public static void registerSnapshotProvider(EntityVisualSnapshotProvider provider) {
         EntityCutClient.registerProvider(provider);
     }

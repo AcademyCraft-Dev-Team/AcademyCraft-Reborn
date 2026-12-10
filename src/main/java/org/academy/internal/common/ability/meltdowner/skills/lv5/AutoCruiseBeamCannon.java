@@ -237,12 +237,15 @@ public final class AutoCruiseBeamCannon extends Skill {
             ) * damageScale;
             var maxHealthPart = target.getMaxHealth() * MAX_HEALTH_DAMAGE_RATIO * damageScale;
             var source = SkillDamageSource.of(owner, Skills.AUTO_CRUISE_BEAM_CANNON.get());
+            var center = target.getBoundingBox().getCenter();
+            var axis = direction.scale(Math.max(target.getBbWidth(), target.getBbHeight()) + 1);
+            var start = center.subtract(axis);
+            var end = center.add(axis);
+            if (!org.academy.api.server.ability.meltdowner.BeamMeltEffects.contacts(target, start, end, 2f / 16)) return;
             // Declare the max-health portion so the pipeline's plain damage multiplier skips it.
             var hurt = DamageComposition.hurt(target, level, source, damage, maxHealthPart);
             if (hurt) {
-                var center = target.getBoundingBox().getCenter();
-                var reach = Math.max(target.getBbWidth(), target.getBbHeight()) + 1;
-                org.academy.api.server.ability.meltdowner.BeamMeltEffects.hit(level, target, center.subtract(direction.scale(reach)), center);
+                org.academy.api.server.ability.meltdowner.BeamMeltEffects.meltHit(level, target, start, end, 2f / 16);
             }
             if (hurt && Skills.RADIATION_INTENSIFY.get().isEnabled(owner)) {
                 RadiationIntensify.mark(owner, target, level.getGameTime());

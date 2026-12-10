@@ -11,9 +11,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ModelPart.Cube.class)
 public abstract class MixinModelCubeCutCapture {
-    @Inject(method = "compile", at = @At("HEAD"))
+    @Inject(method = "compile", at = @At("HEAD"), cancellable = true)
     private void academy$beginCutComponent(PoseStack.Pose pose, VertexConsumer consumer, int light, int overlay,
                                            int color, CallbackInfo ci) {
         CutVertexCapture.beginComponent(consumer);
+        if (org.academy.internal.client.render.erosion.ErodedZombieModel.replace((ModelPart.Cube)(Object)this,
+                pose, consumer, light, overlay, color)) ci.cancel();
     }
 }

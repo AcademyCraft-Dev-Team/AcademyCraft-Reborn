@@ -61,7 +61,15 @@ public final class ParticleWaveCannon extends Skill {
     static final float DAMAGE_RADIUS = 1.2f;
     static final float BASE_DAMAGE = 40.0f;
     static final float MAX_HEALTH_DAMAGE_RATIO = 0.01f;
-    static final float BREAK_RADIUS = 0.6f;
+    static final float BREAK_RADIUS = MeltdownerBeamActions.CANNON_TERRAIN_RADIUS;
+
+    public static float terrainRadius(int milestone) {
+        return milestone >= 2 ? BREAK_RADIUS * 1.15f : BREAK_RADIUS;
+    }
+
+    public static float beamRange(ServerPlayer player, int milestone) {
+        return Skills.PARTICLE_WAVE_CANNON.get().scaledRange(player, milestone >= 2 ? 96.0f : MAX_LENGTH);
+    }
     static final int MINING_TIER = 4;
 
     public ParticleWaveCannon() {
@@ -187,10 +195,10 @@ public final class ParticleWaveCannon extends Skill {
             initialLevel = player.level();
             proficiencyMilestone = Skills.PARTICLE_WAVE_CANNON.get().getEffectiveProficiencyMilestone(player);
             var cannon = Skills.PARTICLE_WAVE_CANNON.get();
-            maximumLength = cannon.scaledRange(player, proficiencyMilestone >= 2 ? 96.0f : MAX_LENGTH);
+            maximumLength = beamRange(player, proficiencyMilestone);
             damageRadius = cannon.scaledRange(player,
                     proficiencyMilestone >= 2 ? DAMAGE_RADIUS * 1.15f : DAMAGE_RADIUS);
-            breakRadius = proficiencyMilestone >= 2 ? BREAK_RADIUS * 1.15f : BREAK_RADIUS;
+            breakRadius = terrainRadius(proficiencyMilestone);
         }
 
         @SubscribeEvent
@@ -232,7 +240,7 @@ public final class ParticleWaveCannon extends Skill {
             }
 
             var start = visual.position();
-            var end = start.add(player.getLookAngle().scale(maximumLength));
+            var end = start.add(visual.getLookAngle().scale(visual.getBeamLength()));
             var damageTick = ticks % DAMAGE_INTERVAL_TICKS == 0;
             var system = AbilitySystemServer.getSystem(player);
             var payload = MeltdownerBeamActions.createPayload(
@@ -258,34 +266,19 @@ public final class ParticleWaveCannon extends Skill {
 
             if (DestroyBlocksSetting.canDestroyBlocks(player, Skills.PARTICLE_WAVE_CANNON.get())) {
                 skill.reportActivity(player, true);
-                attack = attack.limitOutboundLength(MeltdownerBeamActions.executeBlocksAlongSegment(
-                        initialLevel,
-                        attack.outbound(),
-                        breakRadius,
-                        MINING_TIER,
-                        false,
-                        true,
-                        true,
-                        false,
-                        player
-                ));
+                var segment = attack.outbound();
+                attack = attack.limitOutboundLength(org.academy.api.server.ability.meltdowner.BeamMeltEffects.perforate(
+                        initialLevel, player, segment.start(), segment.end(), breakRadius, MINING_TIER));
             }
             LinearAttackExecutor.SegmentExecutionResult outboundResult = null;
             if (damageTick) {
                 outboundResult = LinearAttackExecutor.executeOutbound(initialLevel, attack, payload);
             }
             if (attack.isReflected() && DestroyBlocksSetting.canDestroyBlocks(player, Skills.PARTICLE_WAVE_CANNON.get())) {
-                attack = attack.limitReturnLength(MeltdownerBeamActions.executeBlocksAlongSegment(
-                        initialLevel,
-                        attack.returnSegment().orElseThrow(),
-                        breakRadius,
-                        MINING_TIER,
-                        false,
-                        true,
-                        true,
-                        false,
-                        attack.reflectionCandidate().orElseThrow().terrainActor(player)
-                ));
+                var segment = attack.returnSegment().orElseThrow();
+                attack = attack.limitReturnLength(org.academy.api.server.ability.meltdowner.BeamMeltEffects.perforate(
+                        initialLevel, attack.reflectionCandidate().orElseThrow().terrainActor(player),
+                        segment.start(), segment.end(), breakRadius, MINING_TIER));
             }
             updateVisual(attack);
             if (damageTick) {
@@ -331,6 +324,7 @@ public final class ParticleWaveCannon extends Skill {
         }
 
         private void updateVisual(ResolvedLinearAttack attack) {
+            visual.setBeamLength((float)attack.outbound().length());
             if (attack.isReflected()) {
                 var returnSegment = attack.returnSegment().orElseThrow();
                 visual.setReflection(

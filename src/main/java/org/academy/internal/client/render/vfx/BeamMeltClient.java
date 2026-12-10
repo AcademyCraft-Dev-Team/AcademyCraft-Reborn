@@ -23,6 +23,8 @@ import org.academy.api.client.render.entitycut.EntityVisualSnapshot;
 import org.academy.api.client.render.entitycut.EntityVisualSnapshots;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.internal.common.network.BeamMeltPacket;
+import org.academy.internal.common.network.BlockDebrisPacket;
+import org.academy.internal.client.render.erosion.BlockDebrisVisual;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.annotation.SubscribePacket;
 
@@ -68,7 +70,12 @@ public final class BeamMeltClient {
 
     private static void updateScene() {
         var level = Minecraft.getInstance().level;
-        if (scene != level) { holes.clear(); wounds.clear(); contacts.clear(); BeamFracture.clear(); scene = level; }
+        if (scene != level) { holes.clear(); wounds.clear(); contacts.clear(); BeamFracture.clear(); BlockDebrisVisual.clear(); scene = level; }
+    }
+
+    @SubscribePacket public static void debris(BlockDebrisPacket packet) {
+        updateScene();
+        if (scene != null && scene.dimension().identifier().equals(packet.dimension)) BlockDebrisVisual.add(scene, packet);
     }
 
     @SubscribePacket public static void handle(BeamMeltPacket packet) {
@@ -80,8 +87,12 @@ public final class BeamMeltClient {
             if (contacts.size() >= 32) contacts.pollFirstEntry();
             contacts.put(pos, new Contact(scene.getBlockState(pos), packet.contact, packet.direction, now));
         } else if (packet.entityId == BeamMeltPacket.OPENED_CELLS) {
+            var mc = Minecraft.getInstance();
+            boolean reduced = Runtime.getRuntime().availableProcessors() <= 4
+                    || mc.options.particles().get() == net.minecraft.server.level.ParticleStatus.MINIMAL;
             for (var cell : packet.cells) {
-                if (holes.size() >= 96) holes.pollFirstEntry();
+                if (reduced && (mc.player == null || mc.player.distanceToSqr(Vec3.atCenterOf(cell)) > 16 * 16)) continue;
+                if (holes.size() >= (reduced ? 12 : 96)) holes.pollFirstEntry();
                 holes.put(cell, new Hole(now, packet.direction));
             }
         } else if (scene.getEntity(packet.entityId) instanceof LivingEntity entity) {
@@ -89,6 +100,7 @@ public final class BeamMeltClient {
             if (old != null && now-old.born < 3) return;
             var entry = entity.position().add(packet.contact);
             drop(entry);
+            if (hasPhysicalWound(entity)) return;
             EntityVisualSnapshots.capture(entity, 1).ifPresent(snap -> {
                 var patch = BeamMeltPatch.select(snap, entry.subtract(snap.origin()), packet.direction);
                 if (patch.faces().isEmpty()) return;
@@ -97,6 +109,11 @@ public final class BeamMeltClient {
                 wounds.put(entity.getId(), new Wound(entity, now, patch, snap));
             });
         }
+    }
+
+    private static boolean hasPhysicalWound(LivingEntity living) {
+        return living.hasData(org.academy.internal.common.attachment.AttachmentTypes.ZOMBIE_EROSION)
+                || living.hasData(org.academy.internal.common.attachment.AttachmentTypes.LIVING_EROSION);
     }
 
     private static void drop(Vec3 position) {
@@ -110,6 +127,7 @@ public final class BeamMeltClient {
         updateScene();
         if (scene == null || Minecraft.getInstance().isPaused()) return;
         long now = scene.getGameTime();
+        BlockDebrisVisual.tick(now);
         contacts.values().removeIf(c -> now-c.born >= 76);
         holes.entrySet().removeIf(e -> now-e.getValue().born >= 76);
         BeamFracture.step(scene);
@@ -118,7 +136,7 @@ public final class BeamMeltClient {
             var cell = entry.getKey();
             if (now-hole.born <= 3 && scene.getBlockState(cell).isAir()) rebuild(cell, hole);
         }
-        wounds.values().removeIf(w -> now-w.born >= 32 || w.entity.isRemoved());
+        wounds.values().removeIf(w -> now-w.born >= 32 || w.entity.isRemoved() || hasPhysicalWound(w.entity));
         if (!wounds.isEmpty()) {
             var active = List.copyOf(wounds.values());
             for (int i = 0; i < Math.min(3, active.size()); i++) {
@@ -178,6 +196,7 @@ public final class BeamMeltClient {
         var material = RenderTypes.entityTranslucent(LIP);
         var scar = RenderTypes.entityTranslucent(SCAR);
         BeamFracture.draw(event,time);
+        BlockDebrisVisual.draw(event,time);
         for (var entry : contacts.entrySet()) {
             var c = entry.getValue();
             if (scene.getBlockState(entry.getKey()) != c.state || c.state.isAir()) continue;

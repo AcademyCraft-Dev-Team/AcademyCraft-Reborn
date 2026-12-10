@@ -38,7 +38,14 @@ public final class StructurePathDamage {
                           StructureDamage.DropPolicy drops, boolean spawnParticles,
                           boolean canBlock, boolean simulate, boolean silentNeighbors,
                           boolean includeFluids, LevelUtil.@Nullable BlockDropHandler loot,
-                          StructureDamage.Targets targets, Optional<Sweep> sweep, boolean reportRemovedCells) {
+                          StructureDamage.Targets targets, Optional<Sweep> sweep, boolean reportRemovedCells, boolean perforate) {
+        public Request(Vec3 start, Vec3 end, float radius, int miningLevel,
+                       StructureDamage.DropPolicy drops, boolean spawnParticles, boolean canBlock, boolean simulate,
+                       boolean silentNeighbors, boolean includeFluids, LevelUtil.@Nullable BlockDropHandler loot,
+                       StructureDamage.Targets targets, Optional<Sweep> sweep, boolean reportRemovedCells) {
+            this(start, end, radius, miningLevel, drops, spawnParticles, canBlock, simulate, silentNeighbors,
+                    includeFluids, loot, targets, sweep, reportRemovedCells, false);
+        }
         public Request(Vec3 start, Vec3 end, float radius, int miningLevel,
                        StructureDamage.DropPolicy drops, boolean spawnParticles, boolean canBlock,
                        boolean simulate, boolean silentNeighbors, boolean includeFluids, LevelUtil.@Nullable BlockDropHandler loot,

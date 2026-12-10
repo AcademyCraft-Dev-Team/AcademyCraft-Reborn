@@ -45,7 +45,17 @@ public final class ContinuousBeam {
 
     public static boolean followFromMainHand(ServerPlayer player, HighSpeedElectronBeam beam,
                                              float length, float forwardOffset) {
-        return follow(player, beam, length, Math.max(0.0f, forwardOffset));
+        if (!follow(player, beam, length, Math.max(0.0f, forwardOffset))) return false;
+        var origin = beam.position();
+        var right = Vec3.directionFromRotation(0, player.getYRot()).cross(new Vec3(0, 1, 0));
+        var muzzle = origin.add(right.scale(mainHandVisualSideOffset(player)));
+        var axis = origin.add(player.getLookAngle().scale(length)).subtract(muzzle);
+        beam.setVisualSideOffset(0);
+        beam.setPos(muzzle);
+        beam.setYRot((float)Math.toDegrees(Math.atan2(-axis.x, axis.z)));
+        beam.setXRot((float)Math.toDegrees(-Math.atan2(axis.y, axis.horizontalDistance())));
+        beam.setBeamLength((float)axis.length());
+        return true;
     }
 
     public static Vec3 mainHandOrigin(ServerPlayer player, float forwardOffset) {

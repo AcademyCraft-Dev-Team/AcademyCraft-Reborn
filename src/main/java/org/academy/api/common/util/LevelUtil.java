@@ -234,6 +234,12 @@ public class LevelUtil {
     /** Caller must authorize every cell; a missing entity never grants permission. Keeps real loot attribution. */
     public static boolean destroyBlockForAuthorizedAbility(Level level, BlockPos pos, boolean dropBlock,
             @Nullable Entity source, BreakGuard guard, @Nullable BlockDropHandler loot, boolean silentNeighbors) {
+        return destroyBlockForAuthorizedAbility(level, pos, dropBlock, source, guard, loot, silentNeighbors, false);
+    }
+
+    public static boolean destroyBlockForAuthorizedAbility(Level level, BlockPos pos, boolean dropBlock,
+            @Nullable Entity source, BreakGuard guard, @Nullable BlockDropHandler loot, boolean silentNeighbors,
+            boolean retainFluid) {
         var breaker = source instanceof ServerPlayer player ? player : null;
         var state = level.getBlockState(pos);
         if (state.isAir() || !guard.stillCurrent.getAsBoolean()
@@ -250,10 +256,11 @@ public class LevelUtil {
                 // pretend this is a rollback; projected callers retain the real output receipt.
                 throw new IllegalStateException("Ability target changed during loot callbacks");
             }
+            var replacement = retainFluid ? state.getFluidState().createLegacyBlock() : Blocks.AIR.defaultBlockState();
             if (silentNeighbors) {
-                removeBlockAndUnsupportedNeighbors(level, pos, state, Blocks.AIR.defaultBlockState(), source, dropBlock,
+                removeBlockAndUnsupportedNeighbors(level, pos, state, replacement, source, dropBlock,
                         guard.admission, guard.scanNeighbor, guard.spaceCurrent, guard.removed);
-            } else if (level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS)) {
+            } else if (level.setBlock(pos, replacement, Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS)) {
                 guard.removed.accept(pos);
             }
         }
@@ -503,7 +510,7 @@ public class LevelUtil {
     }
 
     private static void removeBlockAndUnsupportedNeighbors(Level level, BlockPos pos, BlockState state,
-            BlockState air, @Nullable Entity source, boolean dropNeighbors,
+            BlockState replacement, @Nullable Entity source, boolean dropNeighbors,
             java.util.function.BiPredicate<BlockPos, BlockState> admission,
             java.util.function.Predicate<BlockPos> scanNeighbor, java.util.function.BooleanSupplier spaceCurrent,
             java.util.function.Consumer<BlockPos> onRemoved) {
@@ -514,7 +521,7 @@ public class LevelUtil {
 
         // Suppress automatic shape propagation here. Otherwise an unsupported plant is routed
         // through Block.updateOrDestroy -> Level.destroyBlock, which emits event 2001.
-        if (level.setBlock(pos, air, SILENT_BLOCK_UPDATE_FLAGS)) {
+        if (level.setBlock(pos, replacement, SILENT_BLOCK_UPDATE_FLAGS)) {
             onRemoved.accept(pos);
             removedBlocks.add(new RemovedBlock(pos, state.getBlock()));
             enqueueNeighbors(pos, pending, visited);
@@ -534,7 +541,7 @@ public class LevelUtil {
             if (!spaceCurrent.getAsBoolean() || level.getBlockState(candidate) != candidateState || level.getBlockEntity(candidate) != candidateEntity) {
                 throw new IllegalStateException("Ability neighbour changed during loot callbacks");
             }
-            if (!level.setBlock(candidate, air, SILENT_BLOCK_UPDATE_FLAGS)) continue;
+            if (!level.setBlock(candidate, Blocks.AIR.defaultBlockState(), SILENT_BLOCK_UPDATE_FLAGS)) continue;
             onRemoved.accept(candidate);
 
             removedBlocks.add(new RemovedBlock(candidate, candidateState.getBlock()));

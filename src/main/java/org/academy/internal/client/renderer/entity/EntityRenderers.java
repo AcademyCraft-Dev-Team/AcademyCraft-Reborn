@@ -15,6 +15,7 @@ public final class EntityRenderers {
     @SubscribeEvent
     public static void onRegister(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(EntityTypes.THROWN_COIN.get(), ThrownCoinRenderer::new);
+        event.registerEntityRenderer(EntityTypes.EROSION_FRAGMENT.get(), org.academy.internal.client.render.erosion.ErosionFragmentRenderer::new);
         event.registerEntityRenderer(EntityTypes.PAPER_AIRPLANE.get(),
                 context -> new ThrownItemRenderer<>(context, 0.75f, true));
         event.registerEntityRenderer(EntityTypes.MAGNETIC_HOOK.get(),

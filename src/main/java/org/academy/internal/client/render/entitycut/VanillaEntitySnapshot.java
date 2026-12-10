@@ -1,6 +1,7 @@
 package org.academy.internal.client.render.entitycut;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.QuadInstance;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.model.Model;
@@ -28,6 +29,10 @@ import org.academy.api.client.render.cut.CutTriangle;
 import org.academy.AcademyCraft;
 import org.academy.api.client.render.entitycut.EntityVisualSnapshot;
 import org.academy.api.client.render.entitycut.EntityVisualSnapshotProvider;
+import org.academy.internal.client.render.erosion.MaterialSurface;
+import org.academy.internal.common.erosion.LivingErosion.Frame;
+import org.academy.api.common.geometry.MaterialGrid;
+import org.academy.internal.common.attachment.AttachmentTypes;
 import org.joml.Quaternionf;
 import org.jspecify.annotations.Nullable;
 
@@ -42,6 +47,10 @@ import java.util.function.Consumer;
 public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider {
     @Override
     public Optional<EntityVisualSnapshot> capture(LivingEntity entity, float partialTick) {
+        return capture(entity, partialTick, true);
+    }
+
+    public Optional<EntityVisualSnapshot> capture(net.minecraft.world.entity.Entity entity, float partialTick, boolean wounds) {
         var mc = Minecraft.getInstance();
         var dispatcher = mc.getEntityRenderDispatcher();
         var state = dispatcher.extractEntity(entity, partialTick);
@@ -50,11 +59,44 @@ public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider
         var collector = new Collector();
         var pose = new PoseStack();
         var offset = renderer.getRenderOffset(state);
-        pose.translate(offset.x, offset.y, offset.z);
-        renderer.submit(state, pose, collector, mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState);
+        var camera = mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
+        if (wounds && entity.hasData(AttachmentTypes.LIVING_EROSION)) {
+            dispatcher.submit(state,camera,0,0,0,pose,collector);
+        } else {
+            pose.translate(offset.x, offset.y, offset.z);
+            renderer.submit(state, pose, collector, camera);
+        }
         if (collector.triangles.isEmpty()) return Optional.empty();
-        return Optional.of(new EntityVisualSnapshot(new CutMesh(collector.triangles), collector.materials,
+        var mesh = new CutMesh(collector.triangles);
+        return Optional.of(new EntityVisualSnapshot(mesh, collector.materials,
                 new Vec3(state.x, state.y, state.z), entity.getDeltaMovement().scale(20), collector.omitted));
+    }
+
+    public record Damage(Frame frame, MaterialGrid solid, MaterialGrid original, int entityId, float partialTick) {}
+
+    public static boolean submitDamaged(Damage damage, PoseStack root, SubmitNodeCollector out,
+                                         Consumer<SubmitNodeCollector> submitLocal) {
+        var level = Minecraft.getInstance().level;
+        double now = level == null ? 0 : (double)level.getGameTime() + damage.partialTick;
+        var entity = level == null ? null : level.getEntity(damage.entityId);
+        if (entity instanceof LivingEntity actor) {
+            var provided = EntitySnapshotCapture.custom(actor, damage.partialTick);
+            if (provided.isPresent()) {
+                var raw = provided.get();
+                var surface = org.academy.internal.client.render.erosion.AnimatedMaterialSurface.animate(
+                        actor, raw.mesh(), damage.frame,damage.solid,damage.original, now);
+                MaterialSurface.submit(new EntityVisualSnapshot(surface,raw.materials(),raw.origin(),raw.velocity(),raw.omittedSubmissions()),root,out);
+                return true;
+            }
+        }
+        var collector = new Collector();
+        submitLocal.accept(collector);
+        if (collector.omitted != 0 || collector.triangles.isEmpty()) return false;
+        var mesh = org.academy.internal.client.render.erosion.AnimatedMaterialSurface.animate(
+                entity == null ? damage : entity, new CutMesh(collector.triangles),damage.frame,damage.solid,damage.original, now);
+        MaterialSurface.submit(new EntityVisualSnapshot(mesh,collector.materials,Vec3.ZERO,0),root,out);
+        for (var command : collector.auxiliary) command.accept(root,out);
+        return true;
     }
 
     private static final class Collector implements SubmitNodeCollector {
@@ -63,6 +105,7 @@ public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider
         private final Map<RenderType, Integer> materialIds = new HashMap<>();
         private int nextComponent;
         private int omitted;
+        private final List<java.util.function.BiConsumer<PoseStack,SubmitNodeCollector>> auxiliary = new ArrayList<>();
 
         @Override public OrderedSubmitNodeCollector order(int order) { return this; }
 
@@ -112,22 +155,62 @@ public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider
             return isolated;
         }
 
-        // Non-model submissions are explicitly counted; the prototype never pretends they were captured.
         @Override public void submitItem(PoseStack pose, ItemDisplayContext context, int light, int overlay, int outline,
-                                         int[] tints, List<BakedQuad> quads, ItemStackRenderState.FoilType foil) { omitted++; }
+                                         int[] tints, List<BakedQuad> quads, ItemStackRenderState.FoilType foil) {
+            var instance = new QuadInstance();
+            instance.setLightCoords(light);
+            instance.setOverlayCoords(overlay);
+            for (var quad : quads) {
+                var material = quad.materialInfo();
+                instance.setColor(material.isTinted() && material.tintIndex() >= 0 && material.tintIndex() < tints.length
+                        ? tints[material.tintIndex()] : -1);
+                captureBatch(material.itemRenderType(), null, vertices -> vertices.putBakedQuad(pose.last(),quad,instance));
+            }
+        }
         @Override public void submitCustomGeometry(PoseStack pose, RenderType type, CustomGeometryRenderer renderer) {
             captureBatch(type, null, vertices -> renderer.render(copyPose(pose).last(), vertices));
         }
         @Override public void submitMovingBlock(PoseStack pose, MovingBlockRenderState state, int outline) { omitted++; }
         @Override public void submitBlockModel(PoseStack pose, RenderType type, List<BlockStateModelPart> parts,
-                                               int[] tints, int light, int overlay, int outline) { omitted++; }
+                                               int[] tints, int light, int overlay, int outline) {
+            var instance = new QuadInstance();
+            instance.setLightCoords(light);
+            instance.setOverlayCoords(overlay);
+            captureBatch(type,null, vertices -> {
+                for (var part : parts) {
+                    var surfaces = new ArrayList<>(part.getQuads(null));
+                    for (var face : net.minecraft.core.Direction.values()) surfaces.addAll(part.getQuads(face));
+                    for (var quad : surfaces) {
+                        int tint = quad.materialInfo().tintIndex();
+                        instance.setColor(tint >= 0 && tint < tints.length ? tints[tint] : -1);
+                        vertices.putBakedQuad(pose.last(),quad,instance);
+                    }
+                }
+            });
+        }
         @Override public void submitBreakingBlockModel(PoseStack pose, List<BlockStateModelPart> parts, int progress) { omitted++; }
         @Override public void submitShadow(PoseStack pose, float radius, List<EntityRenderState.ShadowPiece> pieces) {}
-        @Override public void submitNameTag(PoseStack pose, Vec3 attachment, int offset, Component name, boolean seeThrough, int light, CameraRenderState camera) {}
+        @Override public void submitNameTag(PoseStack pose, Vec3 attachment, int offset, Component name, boolean seeThrough, int light, CameraRenderState camera) {
+            var matrix = new org.joml.Matrix4f(pose.last().pose());
+            auxiliary.add((root, out) -> {
+                root.pushPose();
+                try {
+                    root.mulPose(matrix);
+                    out.submitNameTag(root,attachment,offset,name,seeThrough,light,camera);
+                } finally { root.popPose(); }
+            });
+        }
         @Override public void submitText(PoseStack pose, float x, float y, FormattedCharSequence text, boolean shadow,
-                                         Font.DisplayMode mode, int light, int color, int background, int outline) {}
+                                         Font.DisplayMode mode, int light, int color, int background, int outline) { omitted++; }
         @Override public void submitFlame(PoseStack pose, EntityRenderState state, Quaternionf rotation) {}
-        @Override public void submitLeash(PoseStack pose, EntityRenderState.LeashState state) { omitted++; }
+        @Override public void submitLeash(PoseStack pose, EntityRenderState.LeashState state) {
+            var matrix = new org.joml.Matrix4f(pose.last().pose());
+            auxiliary.add((root,out) -> {
+                root.pushPose();
+                try { root.mulPose(matrix); out.submitLeash(root,state); }
+                finally { root.popPose(); }
+            });
+        }
         @Override public void submitShapeOutline(PoseStack pose, VoxelShape shape, RenderType type, int color, float width, boolean afterTerrain) {}
         @Override public void submitQuadParticleGroup(QuadParticleRenderState particles) { omitted++; }
         @Override public void submitGizmoPrimitives(DrawableGizmoPrimitives.Group group, CameraRenderState camera, boolean onTop) {}

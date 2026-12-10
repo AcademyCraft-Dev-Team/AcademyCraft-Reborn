@@ -19,6 +19,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.shared.linear.*;
 import org.academy.internal.common.ability.meltdowner.skills.lv1.RadiationIntensify;
 import org.academy.internal.common.ability.meltdowner.skills.lv2.MiningBeam;
+import org.academy.internal.common.ability.meltdowner.skills.lv4.ParticleWaveCannon;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.jspecify.annotations.Nullable;
 
@@ -28,12 +29,15 @@ import java.util.function.Predicate;
 
 public final class MeltdownerBeamActions {
     private static final int BLOCK_MINING_TIER = 3;
+    private static final float PULSE_CORE_RADIUS = 2f / 16;
+    public static final float CANNON_CORE_RADIUS = 3f / 16;
+    public static final float CANNON_TERRAIN_RADIUS = 10f / 16;
 
     private MeltdownerBeamActions() {
     }
 
     public static boolean hasMeltingSurface(Skill skill) {
-        return skill == Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get() || skill == Skills.MINING_BEAM.get()
+        return skill == Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get()
                 || skill == Skills.SCATTER_BOMB.get() || skill == Skills.PARTICLE_WAVE_CANNON.get()
                 || skill == Skills.DISINTEGRATE.get() || skill == Skills.JET_STRIKE.get();
     }
@@ -56,6 +60,8 @@ public final class MeltdownerBeamActions {
                         ? living.getMaxHealth() * pulse.maxHealthRatio() : 0.0f)
                 .targetFilter(target -> target.getType() != EntityTypes.HIGH_SPEED_ELECTRON_BEAM.get()
                         && (skill != Skills.MINING_BEAM.get() || MiningBeam.canDamageEntity(target)))
+                .segmentContact((target, segment) -> !hasMeltingSurface(skill) || BeamMeltEffects.contacts(target,
+                        segment.start(), segment.end(), coreRadius(skill)))
                 .outboundTargetFilter(target -> !target.getUUID().equals(pulse.ignoredTarget())
                         && MeltdownerTargeting.canAffectNegatively(owner, target))
                 .damage(target -> {
@@ -81,11 +87,12 @@ public final class MeltdownerBeamActions {
                     }
                 })
                 .onSegmentHurt((target, segment) -> {
-                    if (hasMeltingSurface(skill)) BeamMeltEffects.hit(level, target, segment.start(), segment.end());
+                    if (hasMeltingSurface(skill))
+                        BeamMeltEffects.meltHit(level, target, segment.start(), segment.end(), coreRadius(skill));
                 }).build();
         var attack = LinearReflectionResolver.resolve(level, path, payload);
         if (pulse.destroysBlocks()) {
-            attack = attack.limitOutboundLength(destroyPulseBlocks(level, owner, owner, attack.outbound(), skill));
+            attack = attack.limitOutboundLength(destroyPulseBlocks(level, owner, owner, attack.outbound(), pulse));
         }
         if (pulse.destroysProjectiles()) destroyProjectiles(level, owner, attack.outbound());
         var outbound = LinearAttackExecutor.executeOutbound(level, attack, payload);
@@ -93,7 +100,7 @@ public final class MeltdownerBeamActions {
             var reflector = attack.reflectionCandidate().orElseThrow().reflector();
             if (pulse.destroysBlocks()) {
                 attack = attack.limitReturnLength(destroyPulseBlocks(level, attack.reflectionCandidate().orElseThrow().terrainActor(owner), owner,
-                        attack.returnSegment().orElseThrow(), skill));
+                        attack.returnSegment().orElseThrow(), pulse));
             }
             if (pulse.destroysProjectiles()) destroyProjectiles(level, reflector, attack.returnSegment().orElseThrow());
         }
@@ -102,16 +109,22 @@ public final class MeltdownerBeamActions {
     }
 
     private static double destroyPulseBlocks(ServerLevel level, ServerPlayer breaker, ServerPlayer owner,
-                                             LinearSegment segment, Skill skill) {
+                                             LinearSegment segment, Pulse pulse) {
+        var skill = pulse.skill();
         if (skill == Skills.MINING_BEAM.get()) {
             return MiningBeam.executeMiningSegment(level, segment, 0.25f, false, breaker, owner);
         }
         if (hasMeltingSurface(skill)) {
-            return BeamMeltEffects.breakPath(level, breaker, segment.start(), segment.end(), 0.25f,
+            float radius = skill == Skills.PARTICLE_WAVE_CANNON.get() ? ParticleWaveCannon.terrainRadius(pulse.proficiencyMilestone()) : coreRadius(skill);
+            return BeamMeltEffects.breakPath(level, breaker, segment.start(), segment.end(), radius,
                     BLOCK_MINING_TIER, false, true, true, false, null);
         }
         return LevelUtil.destroyBlocksAlongPath(level, segment.start(), segment.end(), 0.25f,
                 BLOCK_MINING_TIER, false, true, true, false, breaker).getRight();
+    }
+
+    private static float coreRadius(Skill skill) {
+        return skill == Skills.PARTICLE_WAVE_CANNON.get() ? CANNON_CORE_RADIUS : PULSE_CORE_RADIUS;
     }
 
     private static void destroyProjectiles(ServerLevel level, LivingEntity owner, LinearSegment segment) {
@@ -197,8 +210,11 @@ public final class MeltdownerBeamActions {
                 .maximumHealthDamage(target -> target instanceof LivingEntity living
                         ? living.getMaxHealth() * Math.max(0.0f, maxHealthRatio) : 0.0f)
                 .targetFilter(targetFilter)
+                .segmentContact((target, segment) -> !hasMeltingSurface(skill) || BeamMeltEffects.contacts(target,
+                        segment.start(), segment.end(), coreRadius(skill)))
                 .onSegmentHurt((target, segment) -> {
-                    if (hasMeltingSurface(skill)) BeamMeltEffects.hit(level, target, segment.start(), segment.end());
+                    if (hasMeltingSurface(skill))
+                        BeamMeltEffects.meltHit(level, target, segment.start(), segment.end(), coreRadius(skill));
                 })
                 .outboundTargetFilter(target -> MeltdownerTargeting.canAffectNegatively(player, target))
                 .damage(target -> {

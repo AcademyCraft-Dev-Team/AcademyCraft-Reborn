@@ -32,6 +32,11 @@ public abstract class MixinHumanoidModel {
     )
     private void academy$clearCurvedJointBends(HumanoidRenderState state, CallbackInfo ci) {
         KinematicPlayerRig.clearBends((HumanoidModel<?>) (Object) this);
+        if (state instanceof net.minecraft.client.renderer.entity.state.ZombieRenderState) {
+            var wounds = state.getRenderData(org.academy.internal.client.render.erosion.ErodedZombieModel.WOUNDS);
+            org.academy.internal.client.render.erosion.ErodedZombieModel.apply((HumanoidModel<?>)(Object)this,
+                    wounds == null ? java.util.Map.of() : wounds);
+        }
     }
 
     @Inject(

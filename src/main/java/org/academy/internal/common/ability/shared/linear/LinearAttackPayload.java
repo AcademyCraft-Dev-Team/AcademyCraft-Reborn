@@ -11,6 +11,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.function.Predicate;
+import java.util.function.BiPredicate;
 
 public final class LinearAttackPayload {
     private final LivingEntity attacker;
@@ -24,6 +25,7 @@ public final class LinearAttackPayload {
     private final Predicate<Entity> returnTargetFilter;
     private final HitEffect hitEffect;
     private final SegmentHitEffect segmentHitEffect;
+    private final BiPredicate<Entity, LinearSegment> segmentContact;
 
     private LinearAttackPayload(Builder builder) {
         attacker = builder.attacker;
@@ -37,6 +39,7 @@ public final class LinearAttackPayload {
         returnTargetFilter = builder.returnTargetFilter;
         hitEffect = builder.hitEffect;
         segmentHitEffect = builder.segmentHitEffect;
+        segmentContact = builder.segmentContact;
     }
 
     public static Builder builder(
@@ -100,6 +103,8 @@ public final class LinearAttackPayload {
         if (hurt && segmentHitEffect != null && target instanceof LivingEntity living) segmentHitEffect.hit(living, segment);
     }
 
+    boolean contacts(Entity entity, LinearSegment segment) { return segmentContact.test(entity, segment); }
+
     @FunctionalInterface
     public interface SegmentHitEffect {
         void hit(LivingEntity target, LinearSegment segment);
@@ -128,6 +133,12 @@ public final class LinearAttackPayload {
         private HitEffect hitEffect = (_, _, _) -> {
         };
         private SegmentHitEffect segmentHitEffect;
+        private BiPredicate<Entity, LinearSegment> segmentContact = (entity, segment) -> true;
+
+        public Builder segmentContact(BiPredicate<Entity, LinearSegment> contact) {
+            segmentContact = Objects.requireNonNull(contact);
+            return this;
+        }
 
         public Builder onSegmentHurt(SegmentHitEffect effect) {
             segmentHitEffect = Objects.requireNonNull(effect);

@@ -26,6 +26,22 @@ import static org.academy.AcademyCraft.MOD_ID;
 
 public final class AttachmentTypes {
     public static final DeferredRegister<AttachmentType<?>> REGISTER = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, MOD_ID);
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<org.academy.api.common.geometry.MaterialGrid>> LIVING_EROSION =
+            REGISTER.register("living_erosion", () -> AttachmentType.builder(() -> org.academy.api.common.geometry.MaterialGrid.FULL)
+                    .serialize(org.academy.api.common.geometry.MaterialGrid.CODEC.fieldOf("solid"))
+                    .sync(ByteBufCodecs.fromCodec(org.academy.api.common.geometry.MaterialGrid.CODEC)).build());
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Map<org.academy.internal.common.erosion.ZombieErosion.Part, org.academy.api.common.geometry.MaterialGrid>>> ZOMBIE_EROSION =
+            REGISTER.register("zombie_erosion", () -> AttachmentType.<Map<org.academy.internal.common.erosion.ZombieErosion.Part, org.academy.api.common.geometry.MaterialGrid>>builder(Map::of)
+                    .serialize(org.academy.internal.common.erosion.ZombieErosion.CODEC.fieldOf("parts"))
+                    .sync(ByteBufCodecs.fromCodec(org.academy.internal.common.erosion.ZombieErosion.CODEC)).build());
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<java.util.List<org.academy.internal.common.erosion.ErosionFragment.Piece>>> FRAGMENT_PIECES =
+            REGISTER.register("erosion_fragment_pieces", () -> AttachmentType.<java.util.List<org.academy.internal.common.erosion.ErosionFragment.Piece>>builder(() -> java.util.List.of())
+                    .serialize(org.academy.internal.common.erosion.ErosionFragment.Piece.CODEC.listOf(0, 64).fieldOf("pieces"))
+                    .sync(ByteBufCodecs.fromCodecWithRegistries(org.academy.internal.common.erosion.ErosionFragment.Piece.CODEC.listOf(0, 64))).build());
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<org.academy.internal.common.erosion.ErodedBlocks.ChunkData>> ERODED_CELLS =
+            REGISTER.register("eroded_cells", () -> AttachmentType.builder(() -> org.academy.internal.common.erosion.ErodedBlocks.ChunkData.EMPTY)
+                    .serialize(org.academy.internal.common.erosion.ErodedBlocks.ChunkData.CODEC.fieldOf("cells"))
+                    .sync(org.academy.internal.common.erosion.ErodedBlocks.SYNC).build());
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Map<Long, org.academy.internal.common.world.level.block.entity.RealShapingOrigins.Origin>>> REAL_SHAPES =
             REGISTER.register("real_shapes", () -> AttachmentType.<Map<Long, org.academy.internal.common.world.level.block.entity.RealShapingOrigins.Origin>>builder(Map::of)
                     .serialize(org.academy.internal.common.world.level.block.entity.RealShapingOrigins.CODEC.fieldOf("origins"))

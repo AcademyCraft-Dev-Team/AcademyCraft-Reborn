@@ -18,6 +18,24 @@ public final class EntitySnapshotCapture {
     public static void register(EntityVisualSnapshotProvider provider) { PROVIDERS.add(Objects.requireNonNull(provider)); }
 
     public static Optional<EntityVisualSnapshot> capture(LivingEntity entity, float partialTick) {
+        var custom = custom(entity,partialTick);
+        if (custom.isPresent()) {
+            var grid = entity.getExistingDataOrNull(org.academy.internal.common.attachment.AttachmentTypes.LIVING_EROSION.get());
+            if (grid == null) return custom;
+            var raw = custom.get();
+            var mesh = org.academy.internal.client.render.erosion.AnimatedMaterialSurface.animate(entity, raw.mesh(),
+                    org.academy.internal.common.erosion.LivingErosion.Frame.of(entity,partialTick),grid,
+                    org.academy.api.common.geometry.EntityMaterialProfiles.original(entity), (double)entity.level().getGameTime() + partialTick);
+            return Optional.of(new EntityVisualSnapshot(mesh,raw.materials(),raw.origin(),raw.velocity(),raw.omittedSubmissions()));
+        }
+        try { return VANILLA.capture(entity, partialTick); }
+        catch (RuntimeException | LinkageError failure) {
+            AcademyCraft.LOGGER.debug("Entity visual capture unavailable for {}", entity.getType(), failure);
+            return Optional.empty();
+        }
+    }
+
+    public static Optional<EntityVisualSnapshot> custom(LivingEntity entity, float partialTick) {
         for (var provider : PROVIDERS) {
             try {
                 var snapshot = provider.capture(entity, partialTick);
@@ -26,10 +44,6 @@ public final class EntitySnapshotCapture {
                 AcademyCraft.LOGGER.debug("Entity visual provider declined {}", entity.getType(), failure);
             }
         }
-        try { return VANILLA.capture(entity, partialTick); }
-        catch (RuntimeException | LinkageError failure) {
-            AcademyCraft.LOGGER.debug("Entity visual capture unavailable for {}", entity.getType(), failure);
-            return Optional.empty();
-        }
+        return Optional.empty();
     }
 }

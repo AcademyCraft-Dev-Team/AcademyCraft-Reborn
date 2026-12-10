@@ -17,15 +17,34 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(EntityRenderDispatcher.class)
 public abstract class MixinEntityRenderDispatcher {
+    @org.spongepowered.asm.mixin.Unique
+    private static final net.minecraft.util.context.ContextKey<org.academy.internal.client.render.entitycut.VanillaEntitySnapshot.Damage> academy$wounds =
+            new net.minecraft.util.context.ContextKey<>(org.academy.AcademyCraft.academy("material_surface"));
     @WrapOperation(method = "extractEntity", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/entity/EntityRenderer;createRenderState(Lnet/minecraft/world/entity/Entity;F)Lnet/minecraft/client/renderer/entity/state/EntityRenderState;"))
     private EntityRenderState academy$sampleTemporalPose(EntityRenderer<?, ?> renderer, Entity entity,
             float partialTick, Operation<EntityRenderState> original) {
         var state = original.call(renderer, entity, TemporalEntityPresentation.samplePhase(entity, partialTick));
         TemporalEntityPresentation.applyRenderState(entity, state, partialTick);
+        if (entity instanceof net.minecraft.world.entity.LivingEntity living) {
+            var grid = entity.getExistingDataOrNull(org.academy.internal.common.attachment.AttachmentTypes.LIVING_EROSION.get());
+            state.setRenderData(academy$wounds, grid == null ? null : new org.academy.internal.client.render.entitycut.VanillaEntitySnapshot.Damage(
+                    org.academy.internal.common.erosion.LivingErosion.Frame.of(living, partialTick), grid,
+                    org.academy.api.common.geometry.EntityMaterialProfiles.original(living),entity.getId(),partialTick));
+        }
         return state;
     }
 
+    @WrapOperation(method = "submit", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/entity/EntityRenderer;submit(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V"))
+    private void academy$submitMaterial(EntityRenderer<?,?> renderer, EntityRenderState state,
+            com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.renderer.SubmitNodeCollector output,
+            net.minecraft.client.renderer.state.level.CameraRenderState camera, Operation<Void> original) {
+        var damage = state.getRenderData(academy$wounds);
+        if (damage != null && !state.isInvisible && org.academy.internal.client.render.entitycut.VanillaEntitySnapshot.submitDamaged(
+                damage, pose, output, collector -> original.call(renderer,state,new com.mojang.blaze3d.vertex.PoseStack(),collector,camera))) return;
+        original.call(renderer,state,pose,output,camera);
+    }
     @Inject(method = "submit", at = @At("HEAD"))
     private void academy$captureSurfaceEntity(net.minecraft.client.renderer.entity.state.EntityRenderState state,
             net.minecraft.client.renderer.state.level.CameraRenderState camera, double x, double y, double z,
