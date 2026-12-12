@@ -29,7 +29,7 @@
 
 功能失败样本仍保留 CPU 时间，但不得宣称为完成同一任务的吞吐优势。历史 r1/r2 中参数越界、飞出已加载观测范围的失败样本，r3 的初始错位样本，以及 r4 中 4 格高结构抬升 3 格后仍受到台壁阻挡的样本，都不进入最终比例。最终采用 r5/r6 的 2 格厚结构，已对齐且抬升后可以水平离开。小样本仅用于确定修复顺序；跨运行噪声、热缓存、渲染、GC、网络和复杂存档仍需后续矩阵。
 
-实测数值与当前局限由同目录 `structure_parity_baseline.zh-CN.md` 记录。
+实测数值与当前局限由[历史对照报告](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/docs/structure_parity_baseline.zh-CN.md) 记录。
 
 ## 3. 设计决策
 

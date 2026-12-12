@@ -30,7 +30,7 @@
 
 相对于每条姿态各一包，两个客户端的姿态消息数量均减少 87.5%。该比例只比较姿态消息数，不能解释为字节量、CPU、延迟或 FPS 同比例提升；tick 间隔也是此本机夹具的观察结果，不是隔离的性能对照基准。双端截图均目视确认 8 个结构可见，系统通知位于上部，未遮挡结构。
 
-机器报告：[`sublevel_batch_multiplayer_validation_2026_10_29.json`](../validation/native_structure/sublevel_batch_multiplayer_validation_2026_10_29.json)。其中记录三端结果、Java 启动参数文件、进程日志、截图、源文件及原生库 SHA-256。实际使用由当前随包 Base64 解码并验证的 Windows 库 `F68C901911B18BE6F92A9EA9E44B1E09CEA8D34DD75FF08AF50F035F6DCF4A06`，未使用可能含既有 Rust 改动的 build/native-physics/artifacts 库。
+机器报告：[`sublevel_batch_multiplayer_validation_2026_10_29.json`](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/native_structure/sublevel_batch_multiplayer_validation_2026_10_29.json)。其中记录三端结果、Java 启动参数文件、进程日志、截图、源文件及原生库 SHA-256。实际使用由当前随包 Base64 解码并验证的 Windows 库 `F68C901911B18BE6F92A9EA9E44B1E09CEA8D34DD75FF08AF50F035F6DCF4A06`，未使用可能含既有 Rust 改动的 build/native-physics/artifacts 库。
 
 ## 准备与复跑
 

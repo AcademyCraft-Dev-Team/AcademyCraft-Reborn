@@ -29,7 +29,7 @@ C 续批已完成注册模拟玩家的自动触发和真实协议测量及纯程
 
 批次 A 没有实施目录分层、家族卡、模板或编译缓存；随后批次 B 的查找与学习路径见[专项记录](precision_learning_path_2026_10_30.zh-CN.md)。旧十节点图漏绘应以原图 30/140/1200 tick 及缩放、滚动、失焦恢复复现，新夹具仅有两节点的 140 tick 显示不能关闭原缺陷。完整构建和实机证据见接续记录及本批机器报告。
 
-批次 A 最终主测试 3,373 / Sable 专项 49 / 编辑器 104 均通过，开发与发布构建通过；中英文各五个真实界面场景的编译、原图保持、状态与换行检查通过，关键文本已检查截图。两次目录导出哈希一致，342 个 ID / 353 个有限选项的原契约保持不变。**不宣称全界面无缺陷**：英文后段截图仍出现部分旧目录/标题字形缺失；最终两客户端首轮资源加载也记录 `Missing uniform Globals`，自动重载后进入编辑器，根因与本批归属尚未确定。上述项目保留后续定位；本批不改初始图集上传和全局 UBO 时序。详见[接续记录](structure_skill_migration_handoff.zh-CN.md)和[机器报告](../validation/precision_nodes/precision_batch_a_validation_2026_10_30.json)。
+批次 A 最终主测试 3,373 / Sable 专项 49 / 编辑器 104 均通过，开发与发布构建通过；中英文各五个真实界面场景的编译、原图保持、状态与换行检查通过，关键文本已检查截图。两次目录导出哈希一致，342 个 ID / 353 个有限选项的原契约保持不变。**不宣称全界面无缺陷**：英文后段截图仍出现部分旧目录/标题字形缺失；最终两客户端首轮资源加载也记录 `Missing uniform Globals`，自动重载后进入编辑器，根因与本批归属尚未确定。上述项目保留后续定位；本批不改初始图集上传和全局 UBO 时序。详见[接续记录](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/docs/structure_skill_migration_handoff.zh-CN.md)和[机器报告](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/precision_nodes/precision_batch_a_validation_2026_10_30.json)。
 
 ## 首轮实际修改（`929592f8`）
 
@@ -148,7 +148,7 @@ C 续批已完成注册模拟玩家的自动触发和真实协议测量及纯程
 
 冻结源码后，主测试 **3361**、Sable 专项 **49**、编辑器测试 **104** 全部通过，失败/错误/跳过均为 0；开发与发布两种构建通过。独立物理后端的真实 H 网络流程以 127 格异形结构穿过 10 格石墙，标准/精熟速度实测分别为 52.5 / 63 格/秒，8 tick 前进 21 / 25.2 格，无结构辅助。没有将这两项测试写成全部混装场景的新验收。
 
-完整机器报告：[`kinetic_speed30_and_node_design_validation_2026_10_30.json`](../validation/precision_nodes/kinetic_speed30_and_node_design_validation_2026_10_30.json)。其中保留两份实机报告、真实目录来源、清单一致性、源文件及产物 SHA。两个隔离存档的源测试世界共 148 个文件哈希不变；既有 Rust 改动保持原哈希并排除。
+完整机器报告：[`kinetic_speed30_and_node_design_validation_2026_10_30.json`](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/precision_nodes/kinetic_speed30_and_node_design_validation_2026_10_30.json)。其中保留两份实机报告、真实目录来源、清单一致性、源文件及产物 SHA。两个隔离存档的源测试世界共 148 个文件哈希不变；既有 Rust 改动保持原哈希并排除。
 
 | 产物 | SHA-256 |
 | --- | --- |

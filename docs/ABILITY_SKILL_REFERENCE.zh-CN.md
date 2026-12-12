@@ -228,7 +228,7 @@
 | P0 | 电击使：`electrical_contact` 与 `current_recharge` 都以 `H↓` 启动 | 同一按下动作可能切换接触电击并开始电流充能 | 为其中一个技能更换默认绑定，并在客户端验收按下/松开事件 |
 | P1 | 电击使：`ball_lightning` 为 `Y↓`，`current_symbiosis` 为 `Y↑` | 一次完整按键可能施放球状闪电并切换电流共生 | 为其中一个技能换键，或明确消费输入事件 |
 | P1 | 新增和重命名技能仍有“见源码”按键项 | 表格不能独立用于默认键冲突审计 | 后续从统一输入注册表导出默认键，避免手工维护 |
-| P1 | 高伤害、方块修改、区域传送和玩家控制技能 | 数值统一前仍需服务端权威、权限与多人生命周期验收 | 按 `docs/structure_skill_migration_handoff.zh-CN.md` 的验收门禁完成客户端和双玩家专服验证 |
+| P1 | 高伤害、方块修改、区域传送和玩家控制技能 | 数值统一前仍需服务端权威、权限与多人生命周期验收 | 按 [结构技能历史接续记录](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/docs/structure_skill_migration_handoff.zh-CN.md) 的验收门禁完成客户端和双玩家专服验证 |
 
 ## 13. 维护约定
 
@@ -260,4 +260,4 @@
 
 ### 13.4 验收边界
 
-高伤害、方块修改、区域传送和玩家控制类技能在数值统一前仍需服务端权威、权限与多人生命周期验收；按 `docs/structure_skill_migration_handoff.zh-CN.md` 的验收门禁完成客户端和双玩家专服验证。本文只负责静态事实汇总，不替代运行时验收记录。
+高伤害、方块修改、区域传送和玩家控制类技能在数值统一前仍需服务端权威、权限与多人生命周期验收；按 [结构技能历史接续记录](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/docs/structure_skill_migration_handoff.zh-CN.md) 的验收门禁完成客户端和双玩家专服验证。本文只负责静态事实汇总，不替代运行时验收记录。

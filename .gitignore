@@ -1,8 +1,8 @@
-# User-specific stuff
-.idea/*
-!.idea/icon.svg
-!.idea/dictionaries
-!.idea/inspectionProfiles
+# Share only the project icon, dictionary and inspection profiles.
+/.idea/*
+!/.idea/icon.svg
+!/.idea/dictionaries/
+!/.idea/inspectionProfiles/
 
 *.iml
 *.ipr
@@ -37,6 +37,8 @@ logs
 
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
+*.hprof
+*.jfr
 
 *~
 
@@ -63,8 +65,8 @@ hs_err_pid*
 .AppleDouble
 .LSOverride
 
-# Icon must end with two \r
-Icon
+# Keep the Finder icon rule away from Minecraft's gui/icon/ textures on Windows.
+/Icon
 
 # Thumbnails
 ._*
@@ -125,19 +127,41 @@ gradle-app.setting
 # Cargo outputs are directed to build/native-physics by Gradle; also ignore manual builds.
 /native/**/target/
 
-# Common working directory
+# Local game directories. A run from the repository root can also write these.
 run/
 runs/
+/cache/
+/config/
+/.mixin.out/
+/patchouli_books/
+/patchouli_data.json
+/tlm_custom_pack/
+/crash-reports/
+/screenshots/
+/saves/
 
 # Avoid ignoring Gradle wrapper jar file (.jar files are usually ignored)
-!gradle-wrapper.jar
-# The embedded Vector Reflection javaagent is a release build input.
-!libs/academy-agent.jar
+!/gradle/wrapper/gradle-wrapper.jar
+# Retired standalone Java agent and integration backup.
+/libs/academy-agent-source/
 
-# Local scratch scripts and notes: ignored only under local-only trees, so new tracked
-# files under validation/, tools/ and docs/ stay visible to git status.
-/validation/**/*.py
-!validation/precision_nodes/verify_catalog_contract.py
+# Track reusable validation drivers and fixtures. Keep run evidence in build/ or run/.
+/validation/**/reports/
+/validation/**/results/
+/validation/**/image_prompts.json
+/validation/**/*_validation_20??_??_??.json
+/validation/native_structure/client-*-20??-??-??.json
+/validation/native_structure/structure_sable_suite_capture_20??_??_??.json
+/validation/native_structure/structure_upgrade_*_20??_??_??.json
+/validation/structure_parity/*-20??-??-??*.json
+/validation/precision_nodes/*_final_20??_??_??.json
+/validation/precision_nodes/precision_*_baseline*_20??_??_??.json
+/validation/precision_nodes/precision_*_optimized*_20??_??_??.json
+/validation/precision_nodes/verify_*_reports.py
+/validation/native_structure/run_batch_multiplayer.py
+__pycache__/
+
+# Local scratch scripts and notes.
 /tools/**/*.py
 /docs/**/*.py
 /validation/**/*.txt
@@ -158,7 +182,7 @@ node_modules/
 /docs/AcademyCraft_Reborn_能力技能效果手册.docx
 /docs/~$ademyCraft_Reborn_能力技能效果手册.docx
 
-# docs/: only hand-written specifications are tracked.
+# docs/: specifications, editable model sources and build inputs are tracked.
 # Screenshots, capture videos, the HTML galleries, test/reproduction harnesses and
 # acceptance evidence all stay local; each document names the script that produces them.
 /docs/**/*.png
@@ -176,6 +200,7 @@ node_modules/
 /docs/**/*.kt
 /docs/**/performance.txt
 /docs/models/darkmatter_creature/performance/
+/docs/models/darkmatter_creature/blockbench_saved_project.bbmodel
 /docs/vfx/darkmatter_concept_v2/runtime/
 
 # Acceptance records (验收记录) are local evidence, not specifications.
@@ -192,6 +217,17 @@ node_modules/
 
 # Dated incident / audit / superseded design records kept locally only.
 # Index and policy: docs/README.md
+/docs/reports/
+/docs/structure_parity_baseline.zh-CN.md
+/docs/structure_skill_migration_handoff.zh-CN.md
+/docs/structure_look_crash_audit_2026_10_20.zh-CN.md
+/docs/reflection_world_switch_crash_2026_10_20.zh-CN.md
+/docs/native_physical_structure_repair_20261018.zh-CN.md
+/docs/structure_upgrade_line_b_capture_validation_2026_10_23.zh-CN.md
+/docs/sublevel_continuation_2026_10_24.zh-CN.md
+/docs/sublevel_p0_test_report_2026_10_23.zh-CN.md
+/docs/sublevel_phase2_status.zh-CN.md
+/docs/sublevel_uneven_lift_validation_2026_10_21.zh-CN.md
 /docs/server_damage_log_analysis_2026_09_12.md
 /docs/server_watchdog_refresh_audit_2026_09_12.md
 /docs/worldgen_c2me_hang_fix_2026_09_12.md

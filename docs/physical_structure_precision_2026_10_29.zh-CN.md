@@ -35,4 +35,4 @@
 - 单体实机：`structure_filters.init.gradle` 增加 `-PacademyStructureSingleMovementSmoke=true`，执行真实提取 → 取得控制 → 限时移动 → 转向 → 回正 → 自转 → 释放，检查移动窗口与轮询不重复扣费。此既有姿态夹具有线性保持辅助，不能当作无辅助精确到点证据。
 - 原群组姿态实机图改用上一个动作的集合输出串接后一个动作；所有旧拒绝、继任控制、删除与取消检查继续保留。
 
-最终验证已完成：3344 项主测试、49 项 Sable 兼容、104 项编辑器测试均通过；独立与混装各三系的默认两节点、单体移动连续链、原群组姿态共 18 个真实 VM 能力场景通过并正常退出。两后端基本图截图已目视核对“触发 → 移动结构”、1 秒配置和图校验通过。高级编辑器久置漏绘仍未关闭。完整证据与两种构建见[总记录](physical_structure_enhancement_2026_10_29.zh-CN.md)及[机器报告](../validation/native_structure/physical_structure_enhancement_validation_2026_10_29.json)。
+最终验证已完成：3344 项主测试、49 项 Sable 兼容、104 项编辑器测试均通过；独立与混装各三系的默认两节点、单体移动连续链、原群组姿态共 18 个真实 VM 能力场景通过并正常退出。两后端基本图截图已目视核对“触发 → 移动结构”、1 秒配置和图校验通过。高级编辑器久置漏绘仍未关闭。完整证据与两种构建见[总记录](physical_structure_enhancement_2026_10_29.zh-CN.md)及[机器报告](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/native_structure/physical_structure_enhancement_validation_2026_10_29.json)。

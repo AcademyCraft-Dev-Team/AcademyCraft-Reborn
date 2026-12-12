@@ -12,6 +12,9 @@ The project is currently in the early development stage and is not playable. Dev
 * **Community (QQ Group)**: `217327418`
 
 ## For Developers
+
+See the [Git workflow (Chinese)](CONTRIBUTING.md) for contributions, Minecraft version ports and releases.
+
 We recommend IntelliJ IDEA, and it requires JetBrains Runtime 25.
 
 On Windows, Gradle-launched game clients use ZGC by default to avoid a native G1 crash observed with JBR 25.0.3. Pass `-PacademyClientZgc=false` to use the JVM's default collector.

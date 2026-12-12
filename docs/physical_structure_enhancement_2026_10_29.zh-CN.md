@@ -1,6 +1,6 @@
 # 物理结构效果、传送与多人同步更新
 
-本批基线 `741e9b54 新增精密结构群组平移与有限力预算`，承接用户提出的传送使、结构断裂、多人表现、动能投掷和精密操作五项更新。用户随后明确：**64 格无碰撞到期不爆炸**；精密操作在保留原功能的同时，应让最简图足够短；本轮完成同维度传送，跨维结构迁移留待后续。实现与本批必要验证已完成，总报告见 [`physical_structure_enhancement_validation_2026_10_29.json`](../validation/native_structure/physical_structure_enhancement_validation_2026_10_29.json)。
+本批基线 `741e9b54 新增精密结构群组平移与有限力预算`，承接用户提出的传送使、结构断裂、多人表现、动能投掷和精密操作五项更新。用户随后明确：**64 格无碰撞到期不爆炸**；精密操作在保留原功能的同时，应让最简图足够短；本轮完成同维度传送，跨维结构迁移留待后续。实现与本批必要验证已完成，总报告见 [`physical_structure_enhancement_validation_2026_10_29.json`](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/native_structure/physical_structure_enhancement_validation_2026_10_29.json)。
 
 ## 传送与方向
 

@@ -1,6 +1,6 @@
 # 精密操作 C 阶段续批：多人自动触发与网络
 
-从 `c701bd9a` 接续。用户要求先测量多人自动触发和网络开销，再按瓶颈优化。本轮已完成测量、优化与必要验证，用户已明确确认本批 34 个相关文件的本地提交，提交信息为“优化精密自动触发解码并完善网络测量”，以包含本记录的提交为准。[机器报告](../validation/precision_nodes/precision_batch_c2_validation_2026_10_30.json)保存检查结果、文件清单与哈希。
+从 `c701bd9a` 接续。用户要求先测量多人自动触发和网络开销，再按瓶颈优化。本轮已完成测量、优化与必要验证，用户已明确确认本批 34 个相关文件的本地提交，提交信息为“优化精密自动触发解码并完善网络测量”，以包含本记录的提交为准。[机器报告](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/precision_nodes/precision_batch_c2_validation_2026_10_30.json)保存检查结果、文件清单与哈希。
 
 ## 测量边界
 
@@ -18,7 +18,7 @@
 
 ## 基线与优化决策
 
-有效自动基线为 `r4`，13 场全部通过，见 [原始报告](../validation/precision_nodes/precision_c2_automatic_baseline_2026_10_30.json)。前几轮只修测试初始化与观测假设，没有把失败轮当作基线。GameTest 服会加速推进 tick，这里的“每 tick”不是实时 20 TPS 的吞吐证明。每场不同玩家安装相同的程序书，后续缓存收益包含相同内容的复用；不能外推任意不同大图的缓存命中率。
+有效自动基线为 `r4`，13 场全部通过，见 [原始报告](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/precision_nodes/precision_c2_automatic_baseline_2026_10_30.json)。前几轮只修测试初始化与观测假设，没有把失败轮当作基线。GameTest 服会加速推进 tick，这里的“每 tick”不是实时 20 TPS 的吞吐证明。每场不同玩家安装相同的程序书，后续缓存收益包含相同内容的复用；不能外推任意不同大图的缓存命中率。
 
 32 玩家 × 每人 4 图的基线：
 
@@ -29,7 +29,7 @@
 
 WAIT 的自动分派区段不包含另计的 scheduler 续跑区段；不能凭这两行宣称等待图的总执行成本更低。即时场程序书读取总分配为 1,556,480,000 B / 128 tick，约占分派路径 45%；其中 CODEC 解码占 1,447,165,952 B，迁移只有 9,371,648 B。因此优先缓存纯解码结果，保留每次类别、版本、槽位检查及图迁移。
 
-网络 [独立基线](../validation/precision_nodes/precision_c2_network_baseline_2026_10_30.json)覆盖 9 类消息 × 应用 CODEC / Misaka 封装两层。代表图有 128 节点、256 边，编码 21,360 B；十槽程序书 213,465 B。这是节点和边数量边界，不是所有可能配置下的字节上限。等待反馈为 56 B，应用 CODEC 往返 P50 为 1.8 μs；十槽同步应用负载为 213,554 B，Misaka 封装往返 P50 为 95.4 μs，分配 P50 为 1,166,928 B。微基准包含编码、解码与夹具调用，不是单向真实网络时延。
+网络 [独立基线](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/precision_nodes/precision_c2_network_baseline_2026_10_30.json)覆盖 9 类消息 × 应用 CODEC / Misaka 封装两层。代表图有 128 节点、256 边，编码 21,360 B；十槽程序书 213,465 B。这是节点和边数量边界，不是所有可能配置下的字节上限。等待反馈为 56 B，应用 CODEC 往返 P50 为 1.8 μs；十槽同步应用负载为 213,554 B，Misaka 封装往返 P50 为 95.4 μs，分配 P50 为 1,166,928 B。微基准包含编码、解码与夹具调用，不是单向真实网络时延。
 
 本轮不改变轨迹发送、节流、协议或完整书同步：变化中的 WAIT 图每次都有新的计数输入，严格去重应保留全部结果；大书同步发生在请求/保存时，没有证据表明它是本轮每 tick 的主瓶颈。稳定且完全相同的自动成功轨迹去重留作后续单独自然负载测试，不能拿本次动态轨迹的数据替它宣称收益。
 
@@ -43,7 +43,7 @@ WAIT 的自动分派区段不包含另计的 scheduler 续跑区段；不能凭�
 
 固定区段与计数默认关闭。自动计量正确恢复嵌套触发上下文；采样不可用时保留业务结果。网络计量包装原 CODEC，一次真实编码计一次字节，观察解码明确排除；同一嵌套 send / encode 耗时不相加。
 
-[优化第一轮](../validation/precision_nodes/precision_c2_automatic_optimized_2026_10_30.json)与[第二轮](../validation/precision_nodes/precision_c2_automatic_optimized_r2_2026_10_30.json)均通过全部 13 场。追加第二轮是因为第一轮单人小图 P95 出现反向波动，没有选择性覆盖第一轮报告。
+[优化第一轮](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/precision_nodes/precision_c2_automatic_optimized_2026_10_30.json)与[第二轮](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/precision_nodes/precision_c2_automatic_optimized_r2_2026_10_30.json)均通过全部 13 场。追加第二轮是因为第一轮单人小图 P95 出现反向波动，没有选择性覆盖第一轮报告。
 
 | 32 玩家 × 4 图 | 基线 | 优化第一轮 | 优化第二轮 |
 | --- | ---: | ---: | ---: |
@@ -55,13 +55,13 @@ WAIT 的自动分派区段不包含另计的 scheduler 续跑区段；不能凭�
 
 即时分派分配量下降约 44–45%，WAIT 分派下降约 94%；实时执行和 scheduler 的开销仍然存在。单人单图即时 P95 为基线 0.7102 ms、优化 0.8823 / 0.5713 ms，说明小负载尾延迟存在 JIT / 系统噪声，不能承诺所有场景延迟均下降，也不能把区段耗时换算成 FPS / TPS 增幅。全部普通场景的准入、挂起、完成次数、事务结果与查询结果签名保持一致；网络包数和字节保持一致。
 
-网络[复测](../validation/precision_nodes/precision_c2_network_optimized_2026_10_30.json)的 18 个样本保持原 wire 字节合同；这轮没有网络编码优化，不能将重复测量的时延变化记作收益。自动/网络/客户端报告的对照脚本为 `validation/precision_nodes/verify_automatic_network_reports.py`，不使用不稳定的性能数值作为正确性断言。
+网络[复测](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/precision_nodes/precision_c2_network_optimized_2026_10_30.json)的 18 个样本保持原 wire 字节合同；这轮没有网络编码优化，不能将重复测量的时延变化记作收益。自动/网络/客户端报告的对照脚本为 `validation/precision_nodes/verify_automatic_network_reports.py`，不使用不稳定的性能数值作为正确性断言。
 
 ## 验证与接续
 
 主测试 3428、Sable 专项 49、编辑器专项 104 项，均无失败/错误/跳过；开发、发布两种构建通过。独立服务端语义测试通过十槽轮转、四次共享预算、健康锁存、100 tick 即时失败冷却及退出清理。最初的即时收包断言失败来自 Minecraft 本 tick 的 suspendFlushing；改用正常下一 tick 观察，没有强制改变业务发送时序。
 
-真实客户端基线与最终轮均通过请求同步、保存、旧版本冲突、手动等待续跑、重复序号拦截、自动循环启停和打开真实编辑器九项检查，最终版本为 5；分别见 [基线](../validation/precision_nodes/precision_c2_client_baseline_2026_10_30.json)和[最终轮](../validation/precision_nodes/precision_c2_client_optimized_2026_10_30.json)。两张实际截图中的四节点、连线和文字已审查。本轮未再次验证十分钟大图或原存档漏绘，也未修改可见文本/节点目录。
+真实客户端基线与最终轮均通过请求同步、保存、旧版本冲突、手动等待续跑、重复序号拦截、自动循环启停和打开真实编辑器九项检查，最终版本为 5；分别见 [基线](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/precision_nodes/precision_c2_client_baseline_2026_10_30.json)和[最终轮](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/precision_nodes/precision_c2_client_optimized_2026_10_30.json)。两张实际截图中的四节点、连线和文字已审查。本轮未再次验证十分钟大图或原存档漏绘，也未修改可见文本/节点目录。
 
 复跑入口如下，使用 JBR 25，在仓库根目录运行；每次替换 `run_id`，禁止复用非空 GameTest 目录。机器报告保留本轮实际命令/日志。网络复测的 `optimized` 仅表示整批源码版本，不代表编码协议有优化。
 
@@ -74,8 +74,9 @@ WAIT 的自动分派区段不包含另计的 scheduler 续跑区段；不能凭�
 ./gradlew.bat runGameTestServer -DisDev=true -I validation/precision_nodes/precision_automatic_semantics.init.gradle -PacademyGameTests=academy:precision_automatic_semantics -PacademyAutomaticSemanticsRun=run_id
 ./validation/native_structure/prepare_default_skill_smoke.ps1 -Name precision-automatic-network-run_id -Fresh
 ./gradlew.bat runClientDev -DisDev=true -I validation/precision_nodes/precision_automatic_network_client.init.gradle -PacademySubLevelSmokeDirectory=run/native-sublevel-direct-smoke-precision-automatic-network-run_id -PacademyPrecisionAutomaticNetworkStage=optimized
-python -B validation/precision_nodes/verify_automatic_network_reports.py
 ```
+
+历史报告与专用脚本保存在 `fbac8bef4`，可在该版本中运行 `python -B validation/precision_nodes/verify_automatic_network_reports.py`。
 
 本机 Gradle 进程沿用 `-Dorg.gradle.jvmargs=-Xmx768m -XX:MaxMetaspaceSize=512m -XX:TieredStopAtLevel=1`、`-Pkotlin.compiler.execution.strategy=in-process` 避免此前 JBR 构建进程问题；这不是修改游戏默认 JVM 配置。语义 `baseline-r3` 目录命名早于缓存集成通知，实际上已包含缓存，应归为首次优化后回归，不能作为未优化源码的性能基线。
 

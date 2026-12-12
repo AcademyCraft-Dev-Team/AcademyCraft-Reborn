@@ -1,6 +1,6 @@
 # 开发线 B：捕获前规划与来源绑定
 
-**阶段历史记录（提交 `8dec409b`）。** 以下保留当时 2,992 项 JVM 验证与未跑活路径的状态；随后在真实捕获中发现并修复坐标、摘要、来源证据与重复绑定复核问题，当前实现和双后端结果见[捕获预演活路径修复与验证](structure_upgrade_line_b_capture_validation_2026_10_23.zh-CN.md)。新提取动作仍未启用。
+**阶段历史记录（提交 `8dec409b`）。** 以下保留当时 2,992 项 JVM 验证与未跑活路径的状态；随后在真实捕获中发现并修复坐标、摘要、来源证据与重复绑定复核问题，当前实现和双后端结果见[捕获预演活路径修复与验证](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/docs/structure_upgrade_line_b_capture_validation_2026_10_23.zh-CN.md)。新提取动作仍未启用。
 
 基于已提交的 [B 线真实角控制接线](structure_upgrade_line_b_live_2026_10_23.zh-CN.md)（`edea3a45`），本轮填 `UPG-CTRL-10/11`：捕获前的服务端预演与服务端来源绑定。`UPG-CTRL-01..04`（真实子步提取、状态与取消）仍是骨架，未改任何玩法入口。
 
@@ -39,7 +39,7 @@
 ./gradlew.bat build -DisDev=false @physicsNativeArgs --console=plain
 ```
 
-本轮新增 JVM 测试 14 项（`CaptureSourceSnapshotTest` 3、`CapturePlanRegistryTest` 5、`ExtractionPlanBuilderTest` 6），覆盖摘要稳定性与敏感性、原点重定基、越界/重复/超限拒绝、预演归属与过期、单次绑定与重复回执、容量拒绝、摘要不匹配拒绝，以及 CLEAR/软障碍/硬阻挡/覆盖未知/版本变化/截断预算到公开状态的映射。全量 JVM 由 2,978 增至 **2,992 项，0 失败 0 错误**，`verifyStructureUpgradeScaffold`、开发与发布两种 `build` 均通过。机器可读证据见 [本轮验证摘要](../validation/native_structure/structure_upgrade_line_b_capture_preview_2026_10_23.json)。
+本轮新增 JVM 测试 14 项（`CaptureSourceSnapshotTest` 3、`CapturePlanRegistryTest` 5、`ExtractionPlanBuilderTest` 6），覆盖摘要稳定性与敏感性、原点重定基、越界/重复/超限拒绝、预演归属与过期、单次绑定与重复回执、容量拒绝、摘要不匹配拒绝，以及 CLEAR/软障碍/硬阻挡/覆盖未知/版本变化/截断预算到公开状态的映射。全量 JVM 由 2,978 增至 **2,992 项，0 失败 0 错误**，`verifyStructureUpgradeScaffold`、开发与发布两种 `build` 均通过。机器可读证据见 [本轮验证摘要](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/native_structure/structure_upgrade_line_b_capture_preview_2026_10_23.json)。
 
 ## UNVERIFIED 与后续
 

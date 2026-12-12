@@ -1,6 +1,6 @@
 # 精密操作 C 阶段：测量与性能优化
 
-基线提交 `0ad66ef7`（批次 B）。本批先增加观测和可复跑夹具，采集基线后再修改热点。本轮编译、查询及大图热点优化已验证，用户已确认本批 41 个相关文件的本地提交，提交信息为“优化精密操作编译查询与大图性能”，以包含本记录的提交为准；总方案 C 的多人/网络等完整矩阵仍待后续。完整证据见[机器报告](../validation/precision_nodes/precision_batch_c_validation_2026_10_30.json)。
+基线提交 `0ad66ef7`（批次 B）。本批先增加观测和可复跑夹具，采集基线后再修改热点。本轮编译、查询及大图热点优化已验证，用户已确认本批 41 个相关文件的本地提交，提交信息为“优化精密操作编译查询与大图性能”，以包含本记录的提交为准；总方案 C 的多人/网络等完整矩阵仍待后续。完整证据见[机器报告](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/precision_nodes/precision_batch_c_validation_2026_10_30.json)。
 
 ## 测量范围与方法
 
@@ -14,7 +14,7 @@
 
 ## 优化前证据
 
-原始报告：[UI 与编译基线](../validation/precision_nodes/precision_c_ui_compile_baseline_2026_10_30.json)，[观测源码摘要](../validation/precision_nodes/precision_c_baseline_source_hashes_2026_10_30.json)。后续不会把旧报告改写成优化后的结果。
+原始报告：[UI 与编译基线](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/precision_nodes/precision_c_ui_compile_baseline_2026_10_30.json)，[观测源码摘要](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/precision_nodes/precision_c_baseline_source_hashes_2026_10_30.json)。后续不会把旧报告改写成优化后的结果。
 
 | 编辑器图 | 表面 P50 / ms | 表面 P95 / ms | 每帧被计数的全图校验 |
 | --- | ---: | ---: | ---: |
@@ -42,7 +42,7 @@ Java 调用者还可能把 `AtomicInteger` 等可变 Number 放进 Gson；`JsonP
 
 ## 编译与大图复测结果
 
-[优化原始报告](../validation/precision_nodes/precision_c_ui_compile_optimized_2026_10_30.json)的 12 个编译场景及四个编辑器场景全部通过，四图 codec SHA 与基线逐一相同。下表为关闭 profiler 的预热稳态窗口，不代表打开屏幕后从未重建，也不代表完整帧/GPU 时间。
+[优化原始报告](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/precision_nodes/precision_c_ui_compile_optimized_2026_10_30.json)的 12 个编译场景及四个编辑器场景全部通过，四图 codec SHA 与基线逐一相同。下表为关闭 profiler 的预热稳态窗口，不代表打开屏幕后从未重建，也不代表完整帧/GPU 时间。
 
 | 编辑器图 | 表面 P50：前 → 后 / ms | 表面 P95：前 → 后 / ms |
 | --- | ---: | ---: |
@@ -60,7 +60,7 @@ Java 调用者还可能把 `AtomicInteger` 等可变 Number 放进 Gson；`JsonP
 
 ## 查询复测结果
 
-[原始基线](../validation/precision_nodes/precision_c_query_baseline_2026_10_30.json)与[优化结果](../validation/precision_nodes/precision_c_query_optimized_2026_10_30.json)各 10 场全部通过，每场 32 次预热、128 次墙钟/分配采样及独立 16 次 profiler 查询。1024 密度每次仍检查 1032 候选、接受 1024、按旧序返回前 128；4096 摘要每次仍完整读取 4096 格。同 tick 实体移动/删除、结构内容变化、范围及过期引用检查保持通过。
+[原始基线](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/precision_nodes/precision_c_query_baseline_2026_10_30.json)与[优化结果](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/precision_nodes/precision_c_query_optimized_2026_10_30.json)各 10 场全部通过，每场 32 次预热、128 次墙钟/分配采样及独立 16 次 profiler 查询。1024 密度每次仍检查 1032 候选、接受 1024、按旧序返回前 128；4096 摘要每次仍完整读取 4096 格。同 tick 实体移动/删除、结构内容变化、范围及过期引用检查保持通过。
 
 | 实体数 | P50：前 → 后 / µs | P95：前 → 后 / µs | P50 分配：前 → 后 / 字节 |
 | --- | ---: | ---: | ---: |
@@ -70,7 +70,7 @@ Java 调用者还可能把 `AtomicInteger` 等可变 Number 放进 Gson；`JsonP
 
 1024 场景 P95 降约 22.7%，每查询分配降约 91.0%。这是本机本夹具单轮前后对比，不推算多人 TPS。未改算法的结构场也有波动，例如 4096 摘要 P95 303.0 → 241.8 µs；可能受 JIT/GC 或系统调度影响，本轮未做独立归因，不将其归功于实体排序优化。也没有隐藏尾部退步：64 实体 P99 123.4 → 326.5 µs；未改算法的结构距离 P99 52.2 → 61.8 µs、过期引用 8.5 → 10.7 µs、预算拒绝 8.3 → 23.3 µs。P99 样本仅 128 次，对少量异常值敏感；不能承诺所有尾延迟均改善，完整数据保留在原始报告。
 
-为核对尾部波动，客户端退出后又做了一次独立新世界[优化复测 r2](../validation/precision_nodes/precision_c_query_optimized_repeat_2026_10_30.json)，仍全部通过、签名与全部扫描计数相同。1024 场景 P50/P95/P99 为 162.2/298.0/510.9 µs，P95/P99 高于基线；64 场为 15.8/84.1/122.6 µs。两轮三个非空实体密度的 P50 分配分别稳定为 9,936/34,944/131,184 字节。4096 摘要分配则回到基线的 166,648 字节。结论限定为重复格式化被消除、实体分配明显下降与当前两轮中位数改善，不承诺尾延迟普遍降低，也不挑选较好的一轮覆盖另一轮。
+为核对尾部波动，客户端退出后又做了一次独立新世界[优化复测 r2](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/precision_nodes/precision_c_query_optimized_repeat_2026_10_30.json)，仍全部通过、签名与全部扫描计数相同。1024 场景 P50/P95/P99 为 162.2/298.0/510.9 µs，P95/P99 高于基线；64 场为 15.8/84.1/122.6 µs。两轮三个非空实体密度的 P50 分配分别稳定为 9,936/34,944/131,184 字节。4096 摘要分配则回到基线的 166,648 字节。结论限定为重复格式化被消除、实体分配明显下降与当前两轮中位数改善，不承诺尾延迟普遍降低，也不挑选较好的一轮覆盖另一轮。
 
 VM 的每动作数据缓存、权限检查、查询半径与结果上限、自动触发预算、物理控制频率不变。不因 DATA 标签把随机数、玩家位置、共享变量或世界查询跨动作复用。未测得瓶颈的局部增量更新、长边裁剪、调度 continuation、网络增量与 trace 压缩留待后续。
 

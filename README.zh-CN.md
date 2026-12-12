@@ -12,6 +12,9 @@
 * **社区 (QQ 群)**: `217327418`
 
 ## 开发者指南
+
+提交改动、跨 MC 版本移植和发布请参阅 [Git 工作流](CONTRIBUTING.md)。
+
 推荐 IntelliJ IDEA，并且需要 JetBrains Runtime 25。
 
 Windows 上由 Gradle 启动的游戏客户端默认使用 ZGC，规避本机 JBR 25.0.3 出现过的 G1 原生崩溃。可用 `-PacademyClientZgc=false` 恢复 JVM 默认的垃圾回收器。

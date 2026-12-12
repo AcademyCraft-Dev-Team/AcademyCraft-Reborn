@@ -10,7 +10,7 @@
 - r9 验证受保护 WHEAT 随结构完整转移，tier0 保留 36 格、tier1/2 各保留 30 格作物，短草按规则清理。默认 `MOTION_PROTECTED` 包含作物和树苗，不能将此结果表述为“所有植物已清除”。
 - 单独九场景准备夹具已将用于清理断言的作物替换为 POPPY/短草，并要求源格加载稳定 10 ticks 后才发起；`native-r3` 和 suite 均已通过九场景。
 - r1/r2 是夹具站位、瞄准高度导致的选区拒绝；r3 排障进一步发现并修正新增 guard 与提取预览之间的请求对象身份问题；r4 已观察首案实际到位，但随后出现 JBR GC 原生崩溃。各轮的失败、未完成报告均保留，不能改写为通过。
-- 最终机器报告为 [`kinetic_throw_h_validation_2026_10_29.json`](../validation/native_structure/kinetic_throw_h_validation_2026_10_29.json)，记录 34 个本批文件、源码哈希、八份实机报告、两种 JAR 校验及 148 文件源测试存档哈希。源测试存档未改，既有 Rust 哈希保持不变。
+- 最终机器报告为 [`kinetic_throw_h_validation_2026_10_29.json`](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/native_structure/kinetic_throw_h_validation_2026_10_29.json)，记录 34 个本批文件、源码哈希、八份实机报告、两种 JAR 校验及 148 文件源测试存档哈希。源测试存档未改，既有 Rust 哈希保持不变。
 - 用户已确认本批 34 个相关文件的本地提交，提交信息为“修复动能投掷捕获发射与悬停计时”，以包含本记录的提交为准。既有 `native/academy_physics/src/lib.rs` 改动属于前置工作，不能混入本批提交。
 
 ## 用户报告及诊断链

@@ -4,7 +4,7 @@
 
 最新进展见[卡位修复与三系提取动作接续](docs/structure_extraction_wedge_repair_2026_10_23.zh-CN.md)：前一阶段已提交 `6383946a`，新提取控制已接入本地/Sable 真实子步，三系技能及提取节点共用捕获预演→绑定→实际到位交接。提取单独默认启用，其他草稿能力仍关闭；具体实机矩阵、构建结果与未完成项以该文档为准。S0 的通用原生红测不因技能控制器修复自动关闭。
 
-上一阶段的[捕获预演活路径修复与验证](docs/structure_upgrade_line_b_capture_validation_2026_10_23.zh-CN.md)记录了真实坐标/摘要、完成事务来源证据、重复绑定复核与有界形状读取；当时本地/Sable 连通组合各 34 项、Sable 拆分失效 7 项通过，提取控制尚未启用。
+上一阶段的[捕获预演活路径修复与验证](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/docs/structure_upgrade_line_b_capture_validation_2026_10_23.zh-CN.md)记录了真实坐标/摘要、完成事务来源证据、重复绑定复核与有界形状读取；当时本地/Sable 连通组合各 34 项、Sable 拆分失效 7 项通过，提取控制尚未启用。
 
 新一轮六项技能结构完善和 MPS/流体/软体采用的接口、分工、TODO 标记、构建命令与未验证项见 [可替换物理骨架 FILL-SPEC](docs/structure_upgrade_fill_spec.zh-CN.md)。骨架已本地提交为 `26635388`。[B 线独立算法与节点契约](docs/structure_upgrade_line_b_2026_10_23.zh-CN.md)之后，已接入本地/Sable 真实子步角控制与三系 rotate/reset_orientation/spin 节点，见 [B 线接线与验证](docs/structure_upgrade_line_b_live_2026_10_23.zh-CN.md)。捕获前预演与来源绑定（UPG-CTRL-10/11）的历史阶段见 [B 线捕获前规划](docs/structure_upgrade_line_b_capture_preview_2026_10_23.zh-CN.md)。自动归块、碎裂、MPS 替换与流体软体仍未实现；本轮未替换分发 DLL。
 
@@ -28,7 +28,7 @@
 - 空碰撞植被不再裁掉 H 选取；前置软障碍清理修复候选范围导致的预算饥饿。真实技能入口验证 3/5/7 格、各完整 200 tick、清理叶盖及发射；旧后端新增植物准入全状态检查通过。详见 [植被回归](docs/sublevel_vegetation_lift_2026_10_20.zh-CN.md)。
 - 左键反馈、铁块挖掘会话终止、原版工具消耗及全局 `BlockDropsEvent` 已接入 live 路径。真实铁块输入烟测及默认/取消/替换掉落/经验/余草保护 GameTest 通过。详见 [挖掘回归](docs/sublevel_mining_regression_2026_10_20.zh-CN.md)。
 
-仍未覆盖新的同场景 Sable 客户端配对、大规模碰撞吞吐、全部精密节点组合、所有模组方块实体/含水格投影与掉落异常故障注入。不要由上述局部验证关闭下方整个草案的 UNVERIFIED 清单。最终构建记录统一见 [接续记录](docs/structure_skill_migration_handoff.zh-CN.md)。
+仍未覆盖新的同场景 Sable 客户端配对、大规模碰撞吞吐、全部精密节点组合、所有模组方块实体/含水格投影与掉落异常故障注入。不要由上述局部验证关闭下方整个草案的 UNVERIFIED 清单。最终构建记录统一见 [接续记录](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/docs/structure_skill_migration_handoff.zh-CN.md)。
 
 ## 2026-10-20 新增：Sable 对照后的 v2 方案骨架
 
@@ -98,11 +98,11 @@
 
 PIPE 端口实现第二轮产物 SHA-256：dev `F30A2AF1C40BF0B3874FE9323E503A6911068643C9EA7A411B142A9D456D0CA4`；release `A665ADED24AADFFAEAE5C21FEE95C92E5572ADF688A8F44C2903AAE21BC6CAD7`（2026-10-20 09:04 +08:00）。开发/发布构建均通过。工作区仍包含此前开发改动，这些构建不是“只有本轮草案端口”的独立补丁包。第一轮骨架哈希（历史，已被本轮构建替换）：dev `8F6D0AA7231F3703020AA42DB657D0AA881E949F1AE9BE1FAFDC711D51CEA96B`、release `FC36D9D0DAC38D8C8F0B33D7A494B9B73252F60D3F365B29F36E34A30ED5A9F1`。
 
-下方为此前修复与验证的历史记录；本轮新增的配对基线和草案状态以本节及 [对照报告](docs/structure_parity_baseline.zh-CN.md) 为准。
+下方为此前修复与验证的历史记录；本轮新增的配对基线和草案状态以本节及 [对照报告](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/docs/structure_parity_baseline.zh-CN.md) 为准。
 
 日期：2026-10-20。状态：**碰撞专项实机、最终测试与双构建通过；五项整体实机验收 UNVERIFIED**。
 
-**后续诊断更新：真实 H 地面提取与性能仍不合格，修复待实施。** 128 格密合地面提取的三档抬升都可复现卡死；等质量原生对照确认逐块接触/容差问题。JFR 的服务器执行样本约82.6%落在地形盒合并，真实 H 捕获约244–658ms；批量渲染门槛512使本地H最多128格无法使用该路径。当前仅完成分析，生产代码未修；完整证据与修复顺序见[接续记录最新一节](docs/structure_skill_migration_handoff.zh-CN.md)。此前 r8 落地/撞墙/F3+B 通过不能替代 H 抬升和性能验收。
+**后续诊断更新：真实 H 地面提取与性能仍不合格，修复待实施。** 128 格密合地面提取的三档抬升都可复现卡死；等质量原生对照确认逐块接触/容差问题。JFR 的服务器执行样本约82.6%落在地形盒合并，真实 H 捕获约244–658ms；批量渲染门槛512使本地H最多128格无法使用该路径。当前仅完成分析，生产代码未修；完整证据与修复顺序见[接续记录最新一节](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/docs/structure_skill_migration_handoff.zh-CN.md)。此前 r8 落地/撞墙/F3+B 通过不能替代 H 抬升和性能验收。
 
 此前的骨架已补齐并接入运行路径；随后用户反馈 F3+B 仍显示结构外层大框、运动卡顿及穿透宿主方块，本轮继续修复这些回归。最终碰撞专项 r8 已在原 test 的隔离副本中通过并检查截图，具体数值与边界见第 3 节。没有五项完整实机证据或 Sable 对照性能数据，不得把碰撞专项通过写成五项问题已全部验收。
 

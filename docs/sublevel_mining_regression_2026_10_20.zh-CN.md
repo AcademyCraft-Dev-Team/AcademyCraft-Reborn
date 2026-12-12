@@ -82,7 +82,7 @@
 - `academy:sublevel_mining_drops` GameTest 通过，日志为 `build/sublevel-mining-gametests-r2.log`。覆盖普通材料挖掘规则、生存与创造负硬度区别、真实 plot 中铁块的默认/取消/替换实体/修改经验事件、输出坐标及没有存储维度遗留物品，以及最后实心格消失后远处草的掉落、保护取消保留及再次清理。首次运行只因测试预设未声明 plot 维度失败，补齐 `src/test/gametest_packs` 的真实维度 fixture 后通过。
 - `academy:native_structure_mining_policy` GameTest 单独运行通过，日志为 `build/native-mining-policy-r2.log`。legacy 路径取消材料与工具白名单后，原版采集资格检查仍成立。
 
-最终开发与发布 `build` 均通过（各 37 秒），日志 `build/structure-fixes-build-dev.log` 与 `build/structure-fixes-build-release.log`。其余场景与测试计数统一记录于 [接续记录](structure_skill_migration_handoff.zh-CN.md)。
+最终开发与发布 `build` 均通过（各 37 秒），日志 `build/structure-fixes-build-dev.log` 与 `build/structure-fixes-build-release.log`。其余场景与测试计数统一记录于 [接续记录](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/docs/structure_skill_migration_handoff.zh-CN.md)。
 
 验证边界：异常收据的磁盘写入失败、序列化超限与第三方方块回调抛异常尚未做故障注入；本次也没有扩大任意模组方块实体或含水格的客户端投影支持范围。上述挖掘结论适用于当前已支持捕获与呈现的内容。
 

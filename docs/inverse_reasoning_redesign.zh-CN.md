@@ -183,7 +183,7 @@ flowchart LR
 
 加载期和运行期共用变换模板与验证器，入口分开。拟采用正常启动 Agent（可提供可选启动配置）和受支持的 Attach API 两条部署路径；动态挂载可用时仍可保持现有单 mod JAR 的便利，不把它作为所有平台的必达条件。检测到 JVM 禁止挂载时降级并说明缺少的能力，不把 JNA/Unsafe 内部绕行当成正式跨平台保证。
 
-现有本体 `libs/academy-agent-source/` 是归档，未编译、加载或打包；其旧对象头 klass 指针改写不进入新架构。正式功能不要求打开增强结构 HotSwap。项目已有增强类重定义相关的稳定性线索，但根因未确定，不能把历史 JVM 崩溃直接归因于某条归档代码。
+旧代理源码保存在[历史归档](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/tree/fbac8bef481b89d327a5a3889b696f21e39019ee/libs/academy-agent-source)，其旧对象头 klass 指针改写不进入新架构。正式功能不要求打开增强结构 HotSwap。项目已有增强类重定义相关的稳定性线索，但根因未确定，不能把历史 JVM 崩溃直接归因于某条归档代码。
 
 标准 retransform/redefine 可改方法体，不能增删或重命名字段/方法、改方法签名、修饰符或继承。新增状态放在附属的 side table/会话服务中，新增实现放在自己的类中，不修改第三方类结构。活动栈帧继续旧方法，已有实例与静态状态保留；必须设计新旧代次共存与切换时机。[JDK 25 JVM TI](https://docs.oracle.com/en/java/javase/25/docs/specs/jvmti.html#RetransformClasses)
 

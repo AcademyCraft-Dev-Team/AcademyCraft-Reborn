@@ -51,7 +51,7 @@
 
 早期失败保留于构建日志：首轮 Java 类型注解、心理 int 端口到 String、GameTest API 两处不匹配；首轮主测试揭示采样配置未列入严格编译缓存白名单、Unicode 夹具超出真实文本配置上限。随后真实 `advanced r1/r2` 分别揭示心理空操作与未元一基索引问题，已修复并用 `r3` 实际通过。没有删除成功断言或放宽旧配置白名单换取通过。
 
-原始报告已复制到 `validation/precision_nodes/{advanced_tasks,run_status,query_play_zh_cn,query_play_en_us}_final_2026_10_31.json`；[机器报告](../validation/precision_nodes/precision_batch_d_validation_2026_10_31.json)记录本批清单、源码、产物及截图哈希。可用 `python -B validation/precision_nodes/verify_query_play_reports.py` 重验；该脚本被既有 validation Python 忽略规则覆盖，本批提交须显式包含。
+[机器报告](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/precision_nodes/precision_batch_d_validation_2026_10_31.json)记录本批清单、源码、产物及截图哈希。在历史版本 `fbac8bef4` 中运行 `python -B validation/precision_nodes/verify_query_play_reports.py` 可复核当时的四份原始报告。
 
 | 产物 | SHA-256 |
 | --- | --- |

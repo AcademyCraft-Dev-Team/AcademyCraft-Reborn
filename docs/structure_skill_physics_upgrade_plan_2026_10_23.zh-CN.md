@@ -19,7 +19,7 @@
 | 高速投掷、首撞增强、散落 | H 当前为 50/60 格每秒；只有部分实体扫掠伤害，没有统一物理接触流 | 75/90 起测；一次性首撞预算；有界碎裂及落地归块 |
 | 冲击波破坏本地结构 | BreakTask 只查询宿主 BlockPos；本地结构内容位于独立 plot | 宿主和结构局部格统一查询、授权、破坏与掉落 |
 
-当前状态以[最新接续](sublevel_continuation_2026_10_24.zh-CN.md)及 [P0 报告](sublevel_p0_test_report_2026_10_23.zh-CN.md)的最新补充为准。原生 `disturbed_step_socket_lifts_with_com_force` 仍失败；通过产品层防护不等于消除了底层接触问题。旧[扩容方案](sublevel_scaling_optimization_plan.zh-CN.md)中“未提交原型”的描述已成为历史，不能重复实现现有隔离。
+当前状态以[最新接续](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/docs/sublevel_continuation_2026_10_24.zh-CN.md)及 [P0 报告](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/docs/sublevel_p0_test_report_2026_10_23.zh-CN.md)的最新补充为准。原生 `disturbed_step_socket_lifts_with_com_force` 仍失败；通过产品层防护不等于消除了底层接触问题。旧[扩容方案](sublevel_scaling_optimization_plan.zh-CN.md)中“未提交原型”的描述已成为历史，不能重复实现现有隔离。
 
 ## 2. 共用接口和行为边界
 

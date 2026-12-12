@@ -1,6 +1,6 @@
 # 物理结构卡位修复与三系提取动作接续
 
-> 本文记录从 2026-10-23 延续至 2026-10-24 的实际提取服务、卡位修复与三系接线。新提取路线已默认启用，仍标为 EXPERIMENTAL。最终结果以本节新增验证及[机器汇总](../validation/native_structure/structure_extraction_wedge_validation_2026_10_23.json)为准；单项通过不代表整个物理系统已验收。
+> 本文记录从 2026-10-23 延续至 2026-10-24 的实际提取服务、卡位修复与三系接线。新提取路线已默认启用，仍标为 EXPERIMENTAL。最终结果以本节新增验证及[机器汇总](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/native_structure/structure_extraction_wedge_validation_2026_10_23.json)为准；单项通过不代表整个物理系统已验收。
 
 ## 2026-10-24 补充：Sable 数值接触与控制归属
 
@@ -254,7 +254,7 @@ cargo test --manifest-path native/academy_physics/Cargo.toml --locked --offline 
 
 两份 JAR 内 Windows 原生资源解码后均为 **2,735,616 字节、ABI 2**，SHA-256 均为 `f68c901911b18be6f92a9ea9e44b1e09cea8d34dd75ff08af50f035f6dcf4a06`，与随包清单及已跟踪资源一致。这是完整性校验，不是数字签名。工作区源码指纹因原有 `cfg(test)` 诊断及新增重放器而不同于分发清单，不能把这种差异解释为生产解算器已经更新。
 
-原始日志、隔离副本 JSON 和 JAR 位于 Git 忽略的 `build/`、`run/` 下；可提交的[机器汇总](../validation/native_structure/structure_extraction_wedge_validation_2026_10_23.json)保留命令、结果、产物校验值、失败历史与未完成项。
+原始日志、隔离副本 JSON 和 JAR 位于 Git 忽略的 `build/`、`run/` 下；可提交的[机器汇总](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/native_structure/structure_extraction_wedge_validation_2026_10_23.json)保留命令、结果、产物校验值、失败历史与未完成项。
 
 ## UNVERIFIED 与完成判据
 

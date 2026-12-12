@@ -30,7 +30,7 @@
 - **TerrainColliderCache**：从单一全局 plan 改为对每个 active bounds 分别 `requiredPlan`/admission；新增 `covers(bounds)`、`AdmissionBudget`、`sectionEstimates`、`requiredPlans` LRU、`prepare/install` 分离；每个请求必须完整装下才 reserve；失败请求不保留半覆盖。
 - **SubLevelRuntime**：`terrainRequests` 生成每结构 swept bounds，按玩家距离/已覆盖优先排序；每结构独立 `covers`，失败的加入 `blocked`；`stepCovered(..., blocked)` 只暂停缺覆盖结构，其他结构继续。
 - **SubLevelPhysicsUniverse / NativePhysicsWorld / ABI v2**：新增 per-body `set_simulation_paused`；缺地形结构变成不可控但可碰撞的静止体；其他 body 继续使用同一 solver。ABI 升到 v2，新增 paused 快照语义；旧 ABI 1 被拒绝。
-- **测试/夹具**：`SubLevelTerrainIsolationSmoke` 验证“暂停结构不动且拒绝控制、附近 body 仍动”；`SubLevelLiftTiersSmoke` 增加 embedded/slope/step/corner/roof/disturbance、3/5/7 和 200 tick 检查；`docs/sublevel_uneven_lift_validation_2026_10_21.zh-CN.md` 记录已通过/未验证项。
+- **测试/夹具**：`SubLevelTerrainIsolationSmoke` 验证“暂停结构不动且拒绝控制、附近 body 仍动”；`SubLevelLiftTiersSmoke` 增加 embedded/slope/step/corner/roof/disturbance、3/5/7 和 200 tick 检查；[历史验证记录](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/docs/sublevel_uneven_lift_validation_2026_10_21.zh-CN.md) 记录已通过/未验证项。
 - **native**：`contact_surface.rs`/Rust 库/Windows DLL 也已改动，需与 ABI v2 一起验收。
 
 **这组原型修复的是“一个结构缺地形时不再冻结全部结构”**，不是容量/性能的最终方案；它仍有 64 active、64 section/28k 盒、单一 world/256 body/32k 盒、paused 结构占 active、没有捕获前容量 admission、没有真正生效的 tick 预算、O(N) 编排和客户端每结构渲染。

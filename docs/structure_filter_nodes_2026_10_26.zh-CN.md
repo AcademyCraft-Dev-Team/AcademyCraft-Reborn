@@ -60,7 +60,7 @@ $env:Path="$env:JAVA_HOME/bin;$env:Path"
 
 ## 最终验收与产物
 
-机器可核对的报告为 [structure_filter_validation_2026_10_26.json](../validation/native_structure/structure_filter_validation_2026_10_26.json)，包含 23 个源文件/夹具/启动脚本的 SHA、客户端报告与截图 SHA、构建日志及产物哈希。
+机器可核对的报告为 [structure_filter_validation_2026_10_26.json](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/native_structure/structure_filter_validation_2026_10_26.json)，包含 23 个源文件/夹具/启动脚本的 SHA、客户端报告与截图 SHA、构建日志及产物哈希。
 
 | 检查 | 结果 | 证据 |
 | --- | --- | --- |

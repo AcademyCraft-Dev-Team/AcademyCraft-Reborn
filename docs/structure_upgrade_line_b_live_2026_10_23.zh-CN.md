@@ -61,7 +61,7 @@ Sable 使用另一个目录和 `runClientSable`，增加 `-PacademySableRuntime=
 
 JBR25 最终全量 JVM **2,978 项**、Sable 专项 **23 项**、Java/FFM **36 项**全部通过，开发与发布 build 均通过。日志为 `build/line-b-live-build-dev.log`、`build/line-b-live-build-release.log`。FFM 仍按上文显式跳过 Rust 已知失败前置，不能称原生全绿。
 
-双后端 API 各 **10 项**通过，双后端三系真实 VM 共 **6 条节点链**通过；每条 spin 请求 250 tick，200 tick 后均采到 44 个转动样本，本地约 0.8000、Sable 约 0.7982 rad/s，最后制动并释放。所有客户端正常保存退出。结果目录分别为 `run/native-sublevel-direct-smoke-orientation-{native,sable}-live-final-20261023`、`run/native-sublevel-direct-smoke-program-orientation-{native,sable}-ack-20261023`。机器可读证据见 [本轮验证摘要](../validation/native_structure/structure_upgrade_line_b_live_2026_10_23.json)。
+双后端 API 各 **10 项**通过，双后端三系真实 VM 共 **6 条节点链**通过；每条 spin 请求 250 tick，200 tick 后均采到 44 个转动样本，本地约 0.8000、Sable 约 0.7982 rad/s，最后制动并释放。所有客户端正常保存退出。结果目录分别为 `run/native-sublevel-direct-smoke-orientation-{native,sable}-live-final-20261023`、`run/native-sublevel-direct-smoke-program-orientation-{native,sable}-ack-20261023`。机器可读证据见 [本轮验证摘要](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/native_structure/structure_upgrade_line_b_live_2026_10_23.json)。
 
 真实 Sable VM 首轮暴露了“solver 完成 → 技能超时释放 → VM 读取回执”的时序缺陷，现用每会话精确 controlId 的 **20 tick 有界交接窗口**修复。只在曾见活动角操作且原租约仍有效时保留，终态轮询不续期，不延长平移/喷口工作和手动 H；复测三系均通过。
 

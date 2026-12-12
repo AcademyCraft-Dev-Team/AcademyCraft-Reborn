@@ -35,7 +35,7 @@
 
 混装使用 `runClientSable -PacademySableRuntime=suite -PacademyLaunchRun=clientSable`。中断恢复另建 fresh 目录，先以 `-PacademyLaunchMode=crash` 运行，预期 halt(86)；再以同目录 `-PacademyLaunchMode=verify` 重启，不重新复制。结果在运行目录的 `structure-launch-<mode>-result.json`。原有球形/路径/刀面技能和精密节点回归沿用各自专项 init 脚本。
 
-最终结果见[结构化验证汇总](../validation/native_structure/structure_launch_validation_2026_10_26.json)。该文件同时记录 8 个生产源文件的 SHA，便于核对复跑版本。
+最终结果见[结构化验证汇总](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/native_structure/structure_launch_validation_2026_10_26.json)。该文件同时记录 8 个生产源文件的 SHA，便于核对复跑版本。
 
 | 检查 | 结果 | 日志 |
 | --- | --- | --- |

@@ -16,7 +16,7 @@
 | Simplified，暖启动 0.8 | 20 / 22 | 一个生产控制场景和一个静置场景失败，未采用 |
 | Simplified，暖启动 0.5 | 22 / 22 | 抬升通过，但后续堆叠倒塌，否决全局修改 |
 
-逐例高度、最大漂移、角误差与原始日志摘要保存在 [S0 数据](../validation/native_structure/structure_upgrade_s0_2026_10_23.json)。运行时长包含诊断输出、不同接触驻留时间和其他构建负载，**不是性能基准，也不能用于宣称比 Sable 快多少**。
+逐例高度、最大漂移、角误差与原始日志摘要保存在 [S0 数据](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/native_structure/structure_upgrade_s0_2026_10_23.json)。运行时长包含诊断输出、不同接触驻留时间和其他构建负载，**不是性能基准，也不能用于宣称比 Sable 快多少**。
 
 原诊断另有两个读取错误已修正：默认 Simplified 不写 Coulomb 的 `tangent_impulse` 字段；同一 patch 的暖启动摩擦会重复写入各接触点。现在按真实 solver contact indices 读取活动点，单独记录被过滤点旧值，patch 摩擦只计一次；缓存穿入距离与当前姿态重算穿入量分列。旧日志里 tangent=0 不能说明无摩擦，旧全部点法向总和也不能直接视作本步真实冲量。
 

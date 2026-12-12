@@ -2,7 +2,11 @@ name: Build
 
 on:
   push:
+  pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -11,6 +15,34 @@ jobs:
     steps:
       - name: Check out code
         uses: actions/checkout@v7
+
+      - name: Check tracked files against project ignore rules
+        run: |
+          ignored=$(git -c core.ignoreCase=true ls-files -ci --exclude-per-directory=.gitignore)
+          if [[ -n "$ignored" ]]; then
+            echo "Tracked files match .gitignore. Review the paths or narrow the rules."
+            printf '%s\n' "$ignored"
+            exit 1
+          fi
+
+      - name: Check Minecraft release tag
+        if: startsWith(github.ref, 'refs/tags/mc')
+        id: release
+        run: |
+          python3 - <<'PY'
+          import os
+          import tomllib
+
+          with open("gradle/libs.versions.toml", "rb") as catalog:
+              versions = tomllib.load(catalog)["versions"]
+          minecraft = versions["minecraft"]
+          mod = versions["academy"]
+          expected = f"mc{minecraft.removesuffix('.0')}/v{mod}"
+          if os.environ["GITHUB_REF_NAME"] != expected:
+              raise SystemExit(f"Release tag must match the version catalog: {expected}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"jar=build/libs/academy-{minecraft}-{mod}-release.jar", file=output)
+          PY
 
       - name: Cache JBR
         id: cache-jbr
@@ -42,8 +74,9 @@ jobs:
           ./gradlew build -DisDev=true
           ./gradlew build -DisDev=false
 
-      - name: Upload
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
           name: AcademyCraft
-          path: 'build/libs/*.jar'
+          path: ${{ steps.release.outputs.jar || 'build/libs/*.jar' }}
+          if-no-files-found: error

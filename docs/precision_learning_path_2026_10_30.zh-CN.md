@@ -36,7 +36,7 @@
 
 最终主测试 3,385 / Sable 49 / 编辑器 104 全通过，开发和发布构建通过。中英文隔离客户端各 11 个实际 screen 场景通过，另各校验 10 个模板、59 组新增双语键。检查包含三层/家族浏览原图不变、跨进阶搜索、兼容节点可达、真实默认值、一键模板的单步撤销/重做/编辑/非空保护，以及真实窗口 520×340 GUI 的抽屉与弹窗。长搜索越界在初轮截图中发现并修复，最终 r2 截图已确认裁剪到输入区域；完整查询保留且可悬浮查看。
 
-真实目录和冻结基线保持 342 ID / 353 个有限单字段模式契约；原始基线未改。目录导出仅比 A 增加语言资源总键数，未改节点定义。完整命令结果、文件/源码/产物哈希及截图路径见[机器报告](../validation/precision_nodes/precision_batch_b_validation_2026_10_30.json)。开发 JAR SHA `5F9F6E3DD07B5B15F92BC4DDF623A191C7BEDDDE7A75BBEC0C9428A89895680B`，发布 JAR SHA `D799A0F9CA0C070127B4D4901A48C22A00E9820D00AA78B2395EB91A29BF20BA`。
+真实目录和冻结基线保持 342 ID / 353 个有限单字段模式契约；原始基线未改。目录导出仅比 A 增加语言资源总键数，未改节点定义。完整命令结果、文件/源码/产物哈希及截图路径见[机器报告](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/precision_nodes/precision_batch_b_validation_2026_10_30.json)。开发 JAR SHA `5F9F6E3DD07B5B15F92BC4DDF623A191C7BEDDDE7A75BBEC0C9428A89895680B`，发布 JAR SHA `D799A0F9CA0C070127B4D4901A48C22A00E9820D00AA78B2395EB91A29BF20BA`。
 
 复跑使用 JBR 25，临时 Gradle JVM 参数 `-Dorg.gradle.jvmargs=-Xmx768m -XX:MaxMetaspaceSize=512m -XX:TieredStopAtLevel=1` 与 `-Pkotlin.compiler.execution.strategy=in-process`，没有改产品 JVM：
 

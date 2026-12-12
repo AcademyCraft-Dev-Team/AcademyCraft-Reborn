@@ -27,7 +27,7 @@
 
 ## 测量与验证
 
-主测试 **3494**、Sable 专项 **49**、编辑器专项 **104**，合计 **3647**，全部无失败/错误/跳过。最终双语客户端与付费动作服务端专项通过；双构建产物和最终完整性证据见[机器报告](../validation/precision_nodes/precision_batch_e_validation_2026_10_31.json)。
+主测试 **3494**、Sable 专项 **49**、编辑器专项 **104**，合计 **3647**，全部无失败/错误/跳过。最终双语客户端与付费动作服务端专项通过；双构建产物和最终完整性证据见[机器报告](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/precision_nodes/precision_batch_e_validation_2026_10_31.json)。
 
 基线揭示统一算术/比较的配置只有两个不可变枚举、实际配置输入为空，但每次求值仍编码配置、反射记录字段并重建同一 schema。本批仅为这两个精确类型显式声明固定配置，编译照常校验，执行直接使用已解码配置；其他类型、插件及动态配置端口保留原路径。29 个旧别名的运行注册委托同一数值实现，绑定配置只在注册时构造；旧整数除法仍独立。
 
@@ -55,7 +55,7 @@
 - VM 测量：`test -DisDev=true --tests org.academy.internal.common.ability.program.ProgramNumericUpgradeBenchmark -I validation/precision_nodes/precision_numeric_vm_benchmark.init.gradle -PacademyNumericUpgradeStage=optimized -PacademyNumericUpgradeReport=build/<新文件名>.json`。重跑当前代码不能伪标为旧基线。
 - 真实付费动作：`runGameTestServer -DisDev=true -I validation/precision_nodes/precision_numeric_upgrade_gametest.init.gradle -PacademyGameTests=academy:precision_numeric_upgrade_equivalence -PacademyNumericUpgradeRun=<唯一名>`。
 - 真实客户端：先 `validation/native_structure/prepare_default_skill_smoke.ps1 -Name precision-numeric-upgrade-<唯一名> -Fresh`；仅改副本 options 的 `lang:zh_cn` 或 `lang:en_us`、`guiScale:2`、`tutorialStep:none`。再 `runClientDev -DisDev=true -I validation/precision_nodes/precision_numeric_upgrade_client.init.gradle -PacademySubLevelSmokeDirectory=run/native-sublevel-direct-smoke-precision-numeric-upgrade-<唯一名>`。
-- 证据复验：`python -B validation/precision_nodes/verify_numeric_upgrade_reports.py`。该脚本受既有 validation Python 忽略规则覆盖，提交必须显式包含；构建、运行目录和截图不提交。
+- 在历史版本 `fbac8bef4` 中运行 `python -B validation/precision_nodes/verify_numeric_upgrade_reports.py` 可复核当时的报告。
 
 开发/发布两种构建均成功；最终 JAR 为 `build/libs/academy-26.2.0-0.0.4-alpha-{dev,release}.jar`。开发包 SHA-256 为 `39223A4F9D77985C4A4F54B27F32DFFC4123C137D9A27E4F73A8F368C2D3658C`，发布包为 `EF85FC2D30AD7412DD04E0A79C42F79201F2ED48349AC495AAECC4BA0B6A26E8`；包内关键类/语言与冻结输出一致、实机夹具未入包的检查记录在机器报告中。
 

@@ -57,7 +57,7 @@ $env:JAVA_HOME='C:/Users/Dusk/.gradle/jdks/jetbrains_s_r_o_-25-amd64-windows.2'
 
 喷流在独立夹具中越过了目标位置，符合本动作沿原喷口推力逻辑、没有到达制动的时间窗口语义；不能据此宣称精确到点或双后端相同轨迹。电击使在两种环境中也有自然下落。数据只描述这一双铁块夹具，其他质量、碰撞或配置需人工验收；若后续需求为精确到点，应另设计减速/到达状态，而不能扩大成功判定掩盖误差。
 
-最终机器报告：[`structure_group_movement_validation_2026_10_28.json`](../validation/native_structure/structure_group_movement_validation_2026_10_28.json)。主测试 3310、Sable 兼容 49、编辑器 104 全部通过，失败、错误和跳过均为 0。最终双后端各完成三系群组平移、原群组姿态、原单体/筛选链，共 18 个实机能力场景，均通过并正常退出；首轮独立平移另有 3 个通过场景，不重复计入最终矩阵。
+最终机器报告：[`structure_group_movement_validation_2026_10_28.json`](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/native_structure/structure_group_movement_validation_2026_10_28.json)。主测试 3310、Sable 兼容 49、编辑器 104 全部通过，失败、错误和跳过均为 0。最终双后端各完成三系群组平移、原群组姿态、原单体/筛选链，共 18 个实机能力场景，均通过并正常退出；首轮独立平移另有 3 个通过场景，不重复计入最终矩阵。
 
 开发构建 `build -DisDev=true`（54 秒）与发布构建 `build -DisDev=false`（89 秒）成功。两包均包含新增移动 API、节点和实现，不包含测试夹具。日志、每轮隔离存档、结果文件与截图路径及 SHA-256 见机器报告。
 

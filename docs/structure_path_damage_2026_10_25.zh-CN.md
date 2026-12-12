@@ -76,7 +76,7 @@ $env:Path="$env:JAVA_HOME/bin;$env:Path"
 
 随后混装的球形回归 `path-regression-suite` 在前 5 项通过、尚未结束时也发生 G1 原生访问冲突：`GC Thread#5`，帧为 `OopOopIterateBackwardsDispatch<G1ScanEvacuatedObjClosure>`。报告 `run/native-sublevel-direct-smoke-path-regression-suite/hs_err_pid56780.log` 和日志 `build/structure-path-regression-suite.log` 保留；该次没有最终通过回执。该报告未检出 Academy 物理 DLL 的加载/卸载记录，现有证据不能将两次崩溃唯一归因于独立物理后端，也不能证明它们与本轮 Java 修改无关。继续使用原配置 fresh 复跑，失败不能从稳定性记录中抹掉。
 
-第二次混装球形复跑 `path-regression-suite2` 在夹具执行之前退出，帧为 `jvm.dll!ReceiverTypeData::clean_weak_klass_links`，报告 `run/native-sublevel-direct-smoke-path-regression-suite2/hs_err_pid35276.log`，日志 `build/structure-path-regression-suite2.log`。该次同样不是功能通过。历史上已有 G1/C2 原生崩溃记录，见[旧崩溃审阅](structure_look_crash_audit_2026_10_20.zh-CN.md)，不能仅靠相似栈判定同源。只读检查最近两小时未返回 WHEA 事件，既不能确定也不能排除硬件问题。
+第二次混装球形复跑 `path-regression-suite2` 在夹具执行之前退出，帧为 `jvm.dll!ReceiverTypeData::clean_weak_klass_links`，报告 `run/native-sublevel-direct-smoke-path-regression-suite2/hs_err_pid35276.log`，日志 `build/structure-path-regression-suite2.log`。该次同样不是功能通过。历史上已有 G1/C2 原生崩溃记录，见[旧崩溃审阅](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/docs/structure_look_crash_audit_2026_10_20.zh-CN.md)，不能仅靠相似栈判定同源。只读检查最近两小时未返回 WHEA 事件，既不能确定也不能排除硬件问题。
 
 第三次原配置复跑 `path-regression-suite3` 前 3 项通过后在 `C1 CompilerThread1` 崩溃，帧为 `ciReceiverTypeData::translate_receiver_data_from`；报告 `run/native-sublevel-direct-smoke-path-regression-suite3/hs_err_pid1316.log`。因此停止普通重试。单变量对照 `path-regression-no-hotswap` 保持 JBR 25.0.3、G1、`-Xverify:none`、模组 pin、夹具与源码不变，只在原参数后追加 `-XX:-AllowEnhancedClassRedefinition`，完整 22 项通过并正常退出。实际参数保存在 `build/structure-path-no-hotswap-vmargs.txt`。这只是增强热替换相关的诊断线索，不能由一次成功证明根因或宣称原配置已修复；本轮没有改 `build.gradle.kts` 的默认启动选项。
 

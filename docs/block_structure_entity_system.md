@@ -1143,7 +1143,7 @@ $physicsManifest = Join-Path (Get-Location) 'build/native-physics/artifacts/acad
 
 范围限于已加载、已有物理区域的结构；不会捕获宿主方块、创建或恢复求解区域、加载区块或替换旧结构结算。已有普通实体与旧快照结构继续走原有牵引路径。目标超出固定区域时明确拒绝并释放，不扩大区域、不传送或直接赋速。材料密度与方向锁定仍属后续工作；本段列出的动能投掷、高速喷流、程序节点事务迁移与 Sable 桥已于 P25/P27/P30–P32 完成。
 
-> 状态更新（2026-10-18，HEAD 782d935b）：以下批次的“后续工作”多数已完成，详见结构技能接续记录 docs/structure_skill_migration_handoff.zh-CN.md。
+> 状态更新（2026-10-18，HEAD 782d935b）：以下批次的“后续工作”多数已完成，详见[结构技能历史接续记录](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/docs/structure_skill_migration_handoff.zh-CN.md)。
 
 验收将分别记录公共非玩家入口、服务端技能与资源路径、真实客户端输入。本批测试副本可通过现有内存按键配置临时将停止键设为 H 松开，以便输入工具执行真实 G 启动、滚轮调距、H 释放；完成与失败均还原原绑定，不写磁盘配置。该路径不等于默认 G 持续按住实测，默认 G 的按下/松开另验证一次点击，不伪造持续按键证据。
 
@@ -1181,7 +1181,7 @@ $physicsManifest = Join-Path (Get-Location) 'build/native-physics/artifacts/acad
 
 当前 Sable 后端支持已有结构的解析、姿态、逐格只读状态与完整分离 BE 数据、旋转射线、有限力牵引，以及 P24 的生产捕获（`SableStructureTransactions.java:47`，路由 `StructureBackendRouter.java:94`）。`createEmpty` 返回空，`load` 仅解析已经加载的对象，`unload` 返回 false，写入及直接设置姿态拒绝。静态化成功路径、拆分映射、接触归属、跨后端迁移仍未实现；不能把此桥写成完整 Sable 生命周期后端。既有动能投掷、高速喷流、磁场操作已迁移；三类能力各注册 7 个 `action/structure/*` 节点（`AcceleratorProgramNodeIds.java:22-28`、`ElectromasterProgramNodeIds.java:21-27`、`AeromanipProgramNodeIds.java:22-28`），extract/control/move/launch/release 已接入，rotate/staticize 的成功路径仍返回 unavailable。其公共服务与事务设计见[后续计划](D:/mcmodtest/AcademyCraft-Reborn-26.2/docs/block_structure_physics_and_sable_compat_plan.zh-CN.md)。用户已确定“终止”只释放控制，另设安全静态化。
 
-> 状态更新（2026-10-18，HEAD 782d935b）：以下批次的“后续工作”多数已完成，详见结构技能接续记录 docs/structure_skill_migration_handoff.zh-CN.md。
+> 状态更新（2026-10-18，HEAD 782d935b）：以下批次的“后续工作”多数已完成，详见[结构技能历史接续记录](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/docs/structure_skill_migration_handoff.zh-CN.md)。
 
 安装门禁使用 `NATIVE`、`SABLE`、`MIGRATION_REQUIRED`、`INCOMPATIBLE` 四种状态。只要检测到 Sable，独立结构就不激活，也不能打开独立求解区域。只读预检发现旧 native 索引、永久槽占用、恢复文件或损坏索引时保留原文件并报告迁移要求；兼容 Sable 的既有结构仍可查询和控制。旧内部调用可以创建一个被禁用的 native Java 对象，但不能创建/加载结构、开启区域或覆写索引。这不等于已经把旧结构迁移到 Sable。
 
@@ -1232,16 +1232,16 @@ Suite 兼容限于固定版本的物理手杖锁定与拖拽。早期门禁同�
 
 开发/发布构建及真实旧存档安装门禁的最终记录已由后续批次补齐。完整 Sable 生命周期、安全静态化成功路径（当前只有预检/拒绝，`StructureStaticizationRunner.java:101` 在预检通过后仍返回 unavailable）、跨后端迁移、一般外部约束、真实多人和完整异常/网络矩阵仍待后续实现与验收；Sable 生产捕获（P24）与动能投掷/高速喷流/磁场操作、三类行动节点迁移（P25–P33）已完成。
 
-> 状态更新（2026-10-18，HEAD 782d935b）：以下批次的“后续工作”多数已完成，详见结构技能接续记录 docs/structure_skill_migration_handoff.zh-CN.md。
+> 状态更新（2026-10-18，HEAD 782d935b）：以下批次的“后续工作”多数已完成，详见[结构技能历史接续记录](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/docs/structure_skill_migration_handoff.zh-CN.md)。
 
 ## 第十八批：整结构质量预算与精密查询入口（2026-10-13）
 
-用户补充要求：未安装 Sable 的动能搬运也须创建新独立后端物理方块，不得继续默认创建旧结构实体。HEAD 已无 `KineticThrow.captureAndLift`；生产捕获改由 `VectorStructureService` 经 `StructureTransactions.capture/poll` 执行，承载代码在 `NativeStructureRuntime.java:980,992,1013`，按脚底接触点经旧/新姿态映射搬运站立实体。站立抖动是否完全解决仍须真实客户端运行验证，合成专服夹具不能单独证明。后端生产捕获、容量/恢复和承载的依赖顺序及后续工作见 [接续记录](D:/mcmodtest/AcademyCraft-Reborn-26.2/docs/structure_skill_migration_handoff.zh-CN.md)。
+用户补充要求：未安装 Sable 的动能搬运也须创建新独立后端物理方块，不得继续默认创建旧结构实体。HEAD 已无 `KineticThrow.captureAndLift`；生产捕获改由 `VectorStructureService` 经 `StructureTransactions.capture/poll` 执行，承载代码在 `NativeStructureRuntime.java:980,992,1013`，按脚底接触点经旧/新姿态映射搬运站立实体。站立抖动是否完全解决仍须真实客户端运行验证，合成专服夹具不能单独证明。后端生产捕获、容量/恢复和承载的依赖顺序及后续工作见 [接续记录](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/docs/structure_skill_migration_handoff.zh-CN.md)。
 
 新增 `StructureDynamics` 后端中立整刚体观测和公共 `PneumaticStructureControl`。气流牵引不再固定拒绝质量超过 32 的结构：总质量上限按等级为 128/256/512，单体力上限 2000/4000/8000；质量不超过 2.25 时保持既有轻型响应，较重结构扩展 PD 增益并遵守全局上限，资源按整质量计费。每个结构只有一份控制预算，命中格子只决定受力锚点。
 
 精密系统新增强类型 `STRUCTURE_REFERENCE` 与 `query/look_structure`、`query/structure_motion` 公共查询节点，输出世界质心、格/秒线速度、弧度/秒角速度和整质量。引用绑定运行期 activation，卸载重载不能恢复旧引用；现有图的实体/世界方块端口不变。三类能力各注册 7 个 `action/structure/*` 节点，其中 extract/control/move/launch/release 已接入（P30–P32），rotate 与 staticize 的成功路径未实现，三系 runtime 均返回 unavailable；不能将查询节点或显式拒绝计为行动迁移完成。
 
-> 状态更新（2026-10-18，HEAD 782d935b）：以下批次的“后续工作”多数已完成，详见结构技能接续记录 docs/structure_skill_migration_handoff.zh-CN.md。
+> 状态更新（2026-10-18，HEAD 782d935b）：以下批次的“后续工作”多数已完成，详见[结构技能历史接续记录](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/docs/structure_skill_migration_handoff.zh-CN.md)。
 
 本批全量测试 2530 + Sable 11 通过；独立专服 r3 572 tick/退出 0，最终完整混装客户端 r3 的 25 格石头（总质量 50）通过真实牵引、手杖互斥、释放及程序查询，55 tick/退出 0，客户端观察 47 个运动样本。失败轨迹、命令、截图、构建和待验项统一记录在上述接续文档。用户以 Esc 停止界面自动化后，未继续窗口操作；本轮独立 `runClientDev` 和节点编辑器人工验证仍待进行。

@@ -88,7 +88,7 @@
 
 结果 JSON 为运行目录下 `sable-retirement-fault-result.json`。故障案例会产生预期的错误堆栈，必须检查最终结果、具体案例数量与正常退出，不能只按日志是否含 ERROR 判断成败。旧生命周期回归继续使用 `sable_provenance.init.gradle`。
 
-最终结果见[结构化验证汇总](../validation/native_structure/sable_retirement_fault_validation_2026_10_26.json)：
+最终结果见[结构化验证汇总](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/native_structure/sable_retirement_fault_validation_2026_10_26.json)：
 
 | 检查 | 结果 | 日志 |
 | --- | --- | --- |

@@ -53,7 +53,7 @@ $env:JAVA_HOME='C:/Users/Dusk/.gradle/jdks/jetbrains_s_r_o_-25-amd64-windows.2'
 - 真实客户端同时覆盖过期激活引用、已有同玩家占用、CP 不足、跨运行时玩家预算、错误群组回执、控制权接替、程序取消、成员删除与剩余租约释放。
 - 为隔离角运动，本测试仅额外使用线性重力补偿保持测试结构在观察范围内，不提供角辅助；不能由此宣称群组节点支持悬停。真实编辑器展示同一合法 12 节点图并截图，但夹具不发送保存/执行网络包。
 
-最终机器报告为 [structure_group_validation_2026_10_26.json](../validation/native_structure/structure_group_validation_2026_10_26.json)，记录源文件、客户端报告、截图、日志与 JAR 的 SHA，以及本批文件清单。
+最终机器报告为 [structure_group_validation_2026_10_26.json](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/native_structure/structure_group_validation_2026_10_26.json)，记录源文件、客户端报告、截图、日志与 JAR 的 SHA，以及本批文件清单。
 
 | 检查 | 结果 | 日志 |
 | --- | --- | --- |

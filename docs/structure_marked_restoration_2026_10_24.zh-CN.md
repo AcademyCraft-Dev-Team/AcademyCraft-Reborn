@@ -57,7 +57,7 @@ Sable 自身拆分产生的子结构目前不会继承 `SKILL_FRAGMENT` 标记�
 
 可执行夹具与命令见 [自动归块验收夹具](../validation/native_structure/structure_restoration_smoke.md)。所有游戏验证只使用 `run/native-sublevel-direct-smoke*` 副本，不修改原 `test`、`test2`。
 
-2026-10-24 验证完成。机器记录与逐例结果见 [验证 JSON](../validation/native_structure/structure_restoration_validation_2026_10_24.json)。读取了每份结果的 `passed`、用例内容与失败字段，未以客户端退出码代替验收。
+2026-10-24 验证完成。机器记录与逐例结果见 [验证 JSON](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/native_structure/structure_restoration_validation_2026_10_24.json)。读取了每份结果的 `passed`、用例内容与失败字段，未以客户端退出码代替验收。
 
 | 检查 | 结果 |
 | --- | --- |

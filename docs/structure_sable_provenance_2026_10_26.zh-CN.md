@@ -42,7 +42,7 @@ $env:Path="$env:JAVA_HOME/bin;$env:Path"
 
 真正中断恢复使用另一份新隔离存档，先以 `-PacademySableProvenanceMode=crash` 运行，预期 `Runtime.halt(86)`，Gradle 因退出码 86 报失败；再以同目录、`-PacademySableProvenanceMode=verify` 重启。不要重新复制该目录，否则不再是恢复测试。报告为该运行目录下 `sable-provenance-<mode>-result.json`，必须同时检查报告和正常退出；崩溃注入那次检查明确的退出码 86。
 
-最终结果见 [结构化验证汇总](../validation/native_structure/sable_provenance_validation_2026_10_26.json)：
+最终结果见 [结构化验证汇总](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/native_structure/sable_provenance_validation_2026_10_26.json)：
 
 | 检查 | 结果 | 日志 |
 | --- | --- | --- |

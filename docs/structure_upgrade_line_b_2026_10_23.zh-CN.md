@@ -51,7 +51,7 @@ spin 的剩余时间可由 `remainingSpinSeconds()` 提供给真实 scheduler �
 
 本轮全量 JVM **2,957 项通过**，其中新增 **62 项**（控制算法与状态机 50，节点/API/配置 12）；Sable 专项 **16 项通过**。开发与发布两种 build 均通过。首次定向测试的法线 signed-zero 比较、首次全量测试的新增翻译排序均已修正并全量重跑通过。日志分别为本机忽略目录下的 `build/line-b-tests.log`、`build/line-b-build-dev.log`、`build/line-b-build-release.log`。
 
-隔离 `runClientDev` 启动、资源/目录注册及正常保存退出通过。沿用原 live H 路径的台阶、嵌地、双扰动自动夹具测得 **3.064378 / 5.064378 / 7.064378 格**，各 **200 tick** 悬浮通过。运行目录为 `run/native-sublevel-direct-smoke-upgrade-line-b-20261023`，日志为 `build/line-b-client.log`，没有使用或修改原 `run/saves/test`、`test2`。该烟测不调用新 planner/session，不构成新回正/旋转玩法验收，也没有人工打开编辑器检查新节点文字显示。机器可读记录见 [B 线验证摘要](../validation/native_structure/structure_upgrade_line_b_2026_10_23.json)。
+隔离 `runClientDev` 启动、资源/目录注册及正常保存退出通过。沿用原 live H 路径的台阶、嵌地、双扰动自动夹具测得 **3.064378 / 5.064378 / 7.064378 格**，各 **200 tick** 悬浮通过。运行目录为 `run/native-sublevel-direct-smoke-upgrade-line-b-20261023`，日志为 `build/line-b-client.log`，没有使用或修改原 `run/saves/test`、`test2`。该烟测不调用新 planner/session，不构成新回正/旋转玩法验收，也没有人工打开编辑器检查新节点文字显示。机器可读记录见 [B 线验证摘要](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/native_structure/structure_upgrade_line_b_2026_10_23.json)。
 
 复现隔离客户端命令（换用新的唯一目录名）：
 

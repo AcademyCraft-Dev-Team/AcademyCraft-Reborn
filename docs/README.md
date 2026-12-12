@@ -1,14 +1,14 @@
 # docs 索引与留存约定
 
-本目录只跟踪**手写规范**：说明、契约、设计计划与决策依据。测试/复现脚本、运行产物（截图、录像、画册）和**验收记录**都算本地证据，留在本地，不进入版本库。
+本目录跟踪实现说明、契约、仍在使用的设计决策、可编辑模型和构建输入。版本分支、提交范围和发布步骤见 [Git 工作流](../CONTRIBUTING.md)。
 
 ## 留存约定
 
 | 类别 | 是否跟踪 | 说明 |
 | --- | --- | --- |
 | 说明、API/契约、设计计划、决策依据 | ✅ | 需要随代码同步更新；改动实现时一并更新对应文档 |
-| Blockbench 源模型 `*.bbmodel`、构建锁文件 `sable_compat_artifacts.json` | ✅ | 模型源与构建输入，不是产物 |
-| 测试 / 复现脚本：`*.init.gradle`、`*.mjs`、`*.cjs`、辅助 `*.java`/`*.kt` | ❌ | 本地留存；换机器时按文档描述重建 |
+| 正式 Blockbench 模型、`sable_compat_artifacts.json`、`structure_upgrade_fill_spec.zh-CN.md` | ✅ | 模型测试和 Gradle 会读取这些文件 |
+| 临时复现脚本、模型另存副本、生成提示词 | ❌ | 新的临时脚本放 `.tmp/`，可复用的驱动收进 `validation/` 或 `tools/` |
 | 验收记录：`*_validation*.md`、`*_result.md`、性能/像素 JSON、`performance.txt`、`runtime/`、`*/performance/` | ❌ | 本地证据，不是规范 |
 | 截图 `*.png`、动图 `*.gif`、录像 `*.mp4`、索引这些产物的 `*.html` 画册、模型预览 `*.jpg` | ❌ | 见下方说明 |
 | 带日期的故障/审计/已被取代的设计记录 | ❌ | 标注为历史归档后本地留存，见下表 |
@@ -62,7 +62,7 @@
 | --- | --- |
 | [`block_structure_entity_system.md`](block_structure_entity_system.md) | 独立物理结构的实现说明（分批记录中的历史批次已标注） |
 | [`block_structure_physics_and_sable_compat_plan.zh-CN.md`](block_structure_physics_and_sable_compat_plan.zh-CN.md) | Sable 共存、后端选择与事务目标（计划 + 已实施部分） |
-| [`structure_skill_migration_handoff.zh-CN.md`](structure_skill_migration_handoff.zh-CN.md) | 结构技能与精密节点的接续状态 |
+| [`structure_upgrade_fill_spec.zh-CN.md`](structure_upgrade_fill_spec.zh-CN.md) | 物理结构接口、接入约定与构建检查 |
 
 ### 子系统
 
@@ -129,7 +129,15 @@
 | `models/darkmatter_creature/performance/` | 独角仙性能场景、JSON 基线与 `report.cjs` | `models/darkmatter_creature/README.md` |
 | `models/darkmatter_creature/perf.init.gradle`、`*.cjs`、`blockbench_native_export.java` | 模型导出与性能基准脚本 | 同上 |
 
-## 历史归档（仅本地留存）
+## 历史归档
+
+26.2 的旧报告和专用复核脚本可从团队提交 `fbac8bef4` 查阅。本文档树中指向该提交的链接保留当时的上下文。查看单个文件可用 `git show fbac8bef4:docs/structure_skill_migration_handoff.zh-CN.md`。新报告写入 `build/reports/`，需要共享时附到 PR 或 CI 运行记录。
+
+| 历史资料 | 可查内容 |
+| --- | --- |
+| [结构技能接续记录](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/docs/structure_skill_migration_handoff.zh-CN.md) | 旧批次的完成情况、故障复现和未验证项 |
+| [验证目录快照](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/tree/fbac8bef481b89d327a5a3889b696f21e39019ee/validation) | 物理结构、精密节点和配对测试的历史输出 |
+| [文档快照](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/tree/fbac8bef481b89d327a5a3889b696f21e39019ee/docs) | 阶段报告、崩溃排查与模型验收副本 |
 
 下列文档记录的是**特定日期的故障排查、审计或已被取代的设计**，内容保持原样，不随仓库分发，也不应作为当前实现阅读。
 
@@ -139,7 +147,7 @@
 | `server_watchdog_refresh_audit_2026_09_12.md` | 看门狗崩溃与周期刷新审计 | `props.md`、`server_dimension_effects.md` |
 | `worldgen_c2me_hang_fix_2026_09_12.md` | 创建世界卡死修复 | `neoforge_coremod_migration.zh-CN.md` |
 | `chunk_leap_end_crash.md` | 区块跃迁退出崩溃 | `CHUNK_LEAP_DESIGN.zh-CN.md` |
-| `structure_control_audit_20261016.zh-CN.md` | 结构操作核查（基线 `df036f5a`） | `structure_skill_migration_handoff.zh-CN.md` |
+| `structure_control_audit_20261016.zh-CN.md` | 结构操作核查（基线 `df036f5a`） | `structure_upgrade_fill_spec.zh-CN.md` |
 | `skill_vfx_multiplayer_validation.md` | 多人特效验收记录 | `skill_vfx_network_optimization.md` |
 | `vfx/darkmatter_interference_field_plan.md` | 未元干涉设计依据 | `vfx/darkmatter_interference_field/README.md` |
 | `vfx/darkmatter_redesign_plan.md`、`vfx/darkmatter_redesign/` | 未元物质重做方案与验收 | `vfx/darkmatter_concept_v2/` |
@@ -154,4 +162,4 @@
 - 技能、节点、命令、按键这类**枚举型信息只在单一文档里维护**，不要在别处复制第二份表格。
 - 文档里出现的类名、路径、常量、命令都应可在仓库中检索到；改动即更新，避免再次出现整表漂移。
 - 验收记录只写结论与关键数字，**不要写进规范文档**；规范文档引用它们时用“本地归档”措辞，不要写成 Markdown 链接。
-- 带日期的记录一旦被取代，就移入上面的表并从版本库移除，不再逐版维护。
+- 归档前先检查构建、测试和文档引用。保留仍承担接口说明或契约校验的文件，历史证据链接固定到包含原件的提交。

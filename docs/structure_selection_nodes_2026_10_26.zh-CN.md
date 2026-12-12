@@ -32,7 +32,7 @@
 
 ## 验证与复跑
 
-本批已完成验证；机器可核查的结果、源码/产物 SHA 与失败轨迹见 [验收 JSON](../validation/native_structure/structure_selection_validation_2026_10_26.json)。
+本批已完成验证；机器可核查的结果、源码/产物 SHA 与失败轨迹见 [验收 JSON](https://github.com/AcademyCraft-Dev-Team/AcademyCraft-Reborn/blob/fbac8bef481b89d327a5a3889b696f21e39019ee/validation/native_structure/structure_selection_validation_2026_10_26.json)。
 
 ```powershell
 $env:JAVA_HOME='C:/Users/Dusk/.gradle/jdks/jetbrains_s_r_o_-25-amd64-windows.2'
