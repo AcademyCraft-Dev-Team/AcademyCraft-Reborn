@@ -5,8 +5,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
@@ -44,8 +46,9 @@ public final class StructureCutDamageSmoke {
     private static final boolean ENABLED = Boolean.getBoolean("academy.structureCutDamageSmoke");
     private static final List<String> CASES = List.of("instant", "half_cobweb", "half_stone", "half_ore", "full_stone",
             "full_iron", "full_ore", "full_bedrock", "fire", "cancel_fire", "rotated_stone", "rotated_partial_gap", "rotated_partial_hit", "hollow", "cancel", "replace",
-            "loot", "reentry", "locked", "simulate", "no_drops", "mixed_width", "chest_preserved",
-            "shared_cast", "program_vertical", "program_horizontal", "disabled", "change_budget", "entity_blocked", "entity_clear");
+            "loot", "reentry", "locked", "simulate", "no_drops", "mixed_width", "half_chest",
+            "shared_cast", "program_vertical", "program_horizontal", "disabled", "change_budget", "entity_blocked", "entity_clear",
+            "half_wood", "full_wood", "full_shovel", "full_hoe", "full_cobweb", "full_untagged", "full_chest");
     private static final List<Map<String, Object>> RESULTS = new ArrayList<>();
     private static final BlockPos CELL = BlockPos.ZERO.above();
     private static volatile boolean ready, done, failed, closing;
@@ -57,6 +60,7 @@ public final class StructureCutDamageSmoke {
     private static StructureHandle handle;
     private static DamageDomain domain;
     private static Vec3 center, start, end, right;
+    private static Item dropTool;
     private static int scenario, phase, ticks, age, breaks, loot;
     private static String name() { return CASES.get(scenario); }
     private static AeromanipChargeTier tier() {
@@ -117,18 +121,26 @@ public final class StructureCutDamageSmoke {
             var result = StructureTransactions.poll(event.getServer(), capture).orElseThrow();
             if (result.pending()) return;
             check(result.succeeded(), "capture failed: " + result);
+            // The setup chunk tickets can expire while capture finishes. The damage service never loads terrain.
+            ChunkPos.rangeClosed(ChunkPos.containing(seed.offset(-16, 0, -16)),
+                    ChunkPos.containing(seed.offset(name().startsWith("program") ? 36 : 16, 0, 16)))
+                    .forEach(chunk -> player.level().getChunk(chunk.x(), chunk.z()));
             reference = result.structure().orElseThrow();
             handle = StructureSpaces.resolve(event.getServer(), reference).orElseThrow();
             center = handle.pose().localToWorldPoint(new Vec3(.5,1.5,.5));
             domain = StructureBackendRouter.damageDomains(player.level(), new AABB(center, center).inflate(5), 32).stream()
                     .filter(candidate -> candidate.handle().reference().equals(reference)).findFirst().orElseThrow();
-            var state = name().equals("half_cobweb") ? Blocks.COBWEB.defaultBlockState()
+            var state = name().endsWith("_cobweb") ? Blocks.COBWEB.defaultBlockState()
                     : name().equals("full_iron") ? Blocks.IRON_BLOCK.defaultBlockState()
                     : name().endsWith("_ore") ? Blocks.DEEPSLATE_DIAMOND_ORE.defaultBlockState()
+                    : name().endsWith("_wood") ? Blocks.SPRUCE_PLANKS.defaultBlockState()
+                    : name().equals("full_shovel") ? Blocks.SNOW_BLOCK.defaultBlockState()
+                    : name().equals("full_hoe") ? Blocks.HAY_BLOCK.defaultBlockState()
+                    : name().equals("full_untagged") ? Blocks.DRAGON_EGG.defaultBlockState()
                     : name().equals("full_bedrock") ? Blocks.BEDROCK.defaultBlockState()
                     : name().contains("fire") ? Blocks.FIRE.defaultBlockState()
                     : name().contains("partial") ? Blocks.SNOW.defaultBlockState().setValue(net.minecraft.world.level.block.SnowLayerBlock.LAYERS, 5)
-                    : name().equals("chest_preserved") ? Blocks.CHEST.defaultBlockState() : Blocks.STONE.defaultBlockState();
+                    : name().endsWith("_chest") ? Blocks.CHEST.defaultBlockState() : Blocks.STONE.defaultBlockState();
             domain.storage().setBlock(domain.position(BlockPos.ZERO), Blocks.BEDROCK.defaultBlockState(), 2);
             domain.storage().setBlock(domain.position(CELL), state, 2); domain.changed(); domain.flush();
             if (name().equals("hollow")) {
@@ -137,7 +149,7 @@ public final class StructureCutDamageSmoke {
             }
             if (name().contains("partial")) check(LaminarCutter.Server.canCutBlock(tier(), state,
                     domain.storage(), domain.position(CELL)), "partial-shape fixture must be cuttable");
-            if (name().equals("chest_preserved")) ((net.minecraft.world.Container) domain.storage().getBlockEntity(domain.position(CELL)))
+            if (name().endsWith("_chest")) ((net.minecraft.world.Container) domain.storage().getBlockEntity(domain.position(CELL)))
                     .setItem(0, new ItemStack(Items.DIAMOND, 19));
             if (name().startsWith("rotated")) rotate();
             center = handle.pose().localToWorldPoint(new Vec3(.5,1.5,.5));
@@ -147,6 +159,7 @@ public final class StructureCutDamageSmoke {
             start = handle.pose().localToWorldPoint(a); end = handle.pose().localToWorldPoint(b);
             right = handle.pose().localToWorldDirection(new Vec3(0,0,1));
             breaks = loot = 0;
+            dropTool = null;
             if (name().equals("locked")) {
                 lock = UUID.randomUUID(); PayloadIsolation.lock(domain.storage(), List.of(domain.position(CELL)), lock);
             }
@@ -156,6 +169,9 @@ public final class StructureCutDamageSmoke {
             }
             if (name().equals("full_ore")) {
                 player.level().setBlockAndUpdate(seed.offset(0, 1, 3), Blocks.ANCIENT_DEBRIS.defaultBlockState());
+            }
+            if (name().endsWith("_wood")) {
+                player.level().setBlockAndUpdate(seed.offset(0, 1, 3), Blocks.OAK_LOG.defaultBlockState());
             }
             if (name().startsWith("program")) {
                 player.level().setBlock(seed.offset(0,4,0), Blocks.STONE.defaultBlockState(), 2);
@@ -173,7 +189,8 @@ public final class StructureCutDamageSmoke {
                 float health = pig.getHealth();
                 try { cast(); check((pig.getHealth() < health) == name().equals("entity_clear"), "structure entity occlusion mismatch"); }
                 finally { pig.discard(); }
-            } else if (name().startsWith("program") || Set.of("shared_cast", "disabled", "instant", "full_ore").contains(name())) cast();
+            } else if (name().startsWith("program") || Set.of("shared_cast", "disabled", "instant", "full_ore",
+                    "half_wood", "full_wood", "full_shovel", "full_hoe", "full_cobweb", "full_untagged", "full_chest").contains(name())) cast();
             else {
                 var trace = StructureDamages.service().cut(authority(), request());
                 var expected = switch (name()) {
@@ -204,13 +221,22 @@ public final class StructureCutDamageSmoke {
     }
 
     private static void verify() {
-        boolean preserved = Set.of("instant", "half_stone", "half_ore", "full_bedrock", "rotated_partial_gap", "hollow",
-                "cancel", "cancel_fire", "replace", "locked", "simulate", "chest_preserved", "disabled", "entity_blocked", "entity_clear").contains(name());
+        boolean preserved = Set.of("instant", "half_stone", "half_ore", "half_wood", "full_bedrock", "rotated_partial_gap", "hollow",
+                "cancel", "cancel_fire", "replace", "locked", "simulate", "half_chest", "disabled", "entity_blocked", "entity_clear").contains(name());
         check(domain.storage().getBlockState(domain.position(CELL)).isAir() != preserved, "unexpected target state");
         check(domain.storage().getBlockState(domain.position(BlockPos.ZERO)).is(Blocks.BEDROCK), "bedrock support was cut");
         if (name().equals("replace")) check(domain.storage().getBlockState(domain.position(CELL)).is(Blocks.GOLD_BLOCK), "callback replacement destroyed");
         if (name().equals("hollow")) check(domain.storage().getBlockState(domain.position(CELL.south(2))).is(Blocks.STONE), "hollow far side cut");
         var items = player.level().getEntitiesOfClass(ItemEntity.class, new AABB(center, center).inflate(8));
+        var expectedTool = switch (name()) {
+            case "full_ore" -> Items.NETHERITE_PICKAXE;
+            case "full_wood" -> Items.NETHERITE_AXE;
+            case "full_shovel" -> Items.NETHERITE_SHOVEL;
+            case "full_hoe" -> Items.NETHERITE_HOE;
+            case "full_cobweb" -> Items.NETHERITE_SWORD;
+            default -> null;
+        };
+        if (expectedTool != null) check(dropTool == expectedTool, "expected " + expectedTool + " for drops, got " + dropTool);
         if (preserved || name().equals("no_drops") || name().equals("fire")) check(items.isEmpty(), "unexpected drops");
         if (name().equals("loot")) check(items.stream().filter(e -> e.getItem().is(Items.EMERALD))
                 .mapToInt(e -> e.getItem().getCount()).sum() == 2, "event output lost or duplicated");
@@ -224,9 +250,25 @@ public final class StructureCutDamageSmoke {
             check(items.stream().filter(e -> e.getItem().is(Items.ANCIENT_DEBRIS))
                     .mapToInt(e -> e.getItem().getCount()).sum() == 1, "host ancient debris did not drop exactly one block");
         }
+        if (name().equals("half_wood")) {
+            check(player.level().getBlockState(seed.offset(0, 1, 3)).is(Blocks.OAK_LOG), "half charge cut a host log");
+        }
+        if (name().equals("full_wood")) {
+            check(player.level().getBlockState(seed.offset(0, 1, 3)).isAir(), "host log survived");
+            for (var item : List.of(Items.OAK_LOG, Items.SPRUCE_PLANKS)) {
+                check(items.stream().filter(e -> e.getItem().is(item)).mapToInt(e -> e.getItem().getCount()).sum() == 1,
+                        "expected exactly one drop for " + item);
+            }
+        }
         if (name().equals("simulate")) check(breaks == 0 && loot == 0, "simulation emitted events");
-        if (name().equals("chest_preserved")) check(((net.minecraft.world.Container) domain.storage().getBlockEntity(domain.position(CELL)))
+        if (name().equals("half_chest")) check(((net.minecraft.world.Container) domain.storage().getBlockEntity(domain.position(CELL)))
                 .getItem(0).getCount() == 19, "uncut inventory changed");
+        if (name().equals("full_chest")) {
+            check(items.stream().filter(e -> e.getItem().is(Items.CHEST))
+                    .mapToInt(e -> e.getItem().getCount()).sum() == 1, "chest drop lost or duplicated");
+            check(items.stream().filter(e -> e.getItem().is(Items.DIAMOND))
+                    .mapToInt(e -> e.getItem().getCount()).sum() == 19, "chest inventory lost or duplicated");
+        }
         if (name().equals("mixed_width")) {
             check(player.level().getBlockState(seed.offset(0,1,4)).isAir(), "width edge missed");
             check(player.level().getBlockState(seed.offset(0,3,0)).is(Blocks.STONE), "thickness inflated");
@@ -276,6 +318,7 @@ public final class StructureCutDamageSmoke {
     @SubscribeEvent public static void drops(BlockDropsEvent event) {
         if (!ENABLED || phase != 2 || domain == null || StructureContexts.current().isEmpty()) return;
         loot++;
+        dropTool = event.getTool().getItem();
         if (name().equals("loot")) event.getDrops().getFirst().setItem(new ItemStack(Items.EMERALD,2));
     }
     private static void finish() {

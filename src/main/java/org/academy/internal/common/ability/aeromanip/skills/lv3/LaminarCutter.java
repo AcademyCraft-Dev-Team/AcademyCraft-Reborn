@@ -2,8 +2,9 @@ package org.academy.internal.common.ability.aeromanip.skills.lv3;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -17,11 +18,15 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
@@ -90,6 +95,8 @@ public final class LaminarCutter extends Skill {
     private static final double BLADE_HALF_THICKNESS = 0.55;
     private static final double ENTITY_BLADE_HALF_THICKNESS = 0.8;
     private static final Identifier LAMINAR_FRACTURE_ID = AcademyCraft.academy("laminar_fracture");
+    private static final List<Item> NETHERITE_TOOLS = List.of(
+            Items.NETHERITE_PICKAXE, Items.NETHERITE_AXE, Items.NETHERITE_SHOVEL, Items.NETHERITE_HOE, Items.NETHERITE_SWORD);
 
     public LaminarCutter() {
         super(Builder.of(AbilityCategories.AEROMANIP.get()).damage().level(AbilityLevel.LEVEL3).energyCost(30_000)
@@ -643,20 +650,24 @@ public final class LaminarCutter extends Skill {
                             (state, view, pos) -> canCutBlock(tier, state, view, pos),
                             StructureDamage.DropPolicy.EXISTING_SKILL_RULES, false,
                             tier == AeromanipChargeTier.FULL ? (world, pos, state, blockEntity, actor) -> {
-                                if (!isNetheritePickaxeMaterial(state)) return false;
-                                Block.dropResources(state, world, pos, blockEntity, actor, new ItemStack(Items.NETHERITE_PICKAXE));
+                                var tool = netheriteToolFor(state);
+                                if (tool == null) return false;
+                                Block.dropResources(state, world, pos, blockEntity, actor, new ItemStack(tool));
                                 return true;
                             } : null));
         }
 
         /** The same material policy is used for world cells and both structure backends. */
-        public static boolean canCutBlock(AeromanipChargeTier tier,
-                                         net.minecraft.world.level.block.state.BlockState state,
-                                         net.minecraft.world.level.BlockGetter view, BlockPos pos) {
-            if (tier == AeromanipChargeTier.INSTANT || state.isAir()
-                    || state.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock) return false;
-            if (state.is(Blocks.FIRE) || state.is(Blocks.SOUL_FIRE)) return true;
-            var predefinedSoft = state.is(Blocks.COBWEB)
+        public static boolean canCutBlock(AeromanipChargeTier tier, BlockState state, BlockGetter view, BlockPos pos) {
+            if (tier == AeromanipChargeTier.INSTANT || state.isAir() || state.getBlock() instanceof LiquidBlock) return false;
+            if (tier == AeromanipChargeTier.FULL) {
+                var hardness = state.getDestroySpeed(view, pos);
+                return Float.isFinite(hardness) && hardness >= 0
+                        && !state.is(BlockTags.INCORRECT_FOR_NETHERITE_TOOL)
+                        && (!state.requiresCorrectToolForDrops() || netheriteToolFor(state) != null);
+            }
+            return state.is(Blocks.FIRE) || state.is(Blocks.SOUL_FIRE)
+                    || state.is(Blocks.COBWEB)
                     || state.is(Blocks.VINE)
                     || state.is(Blocks.WEEPING_VINES)
                     || state.is(Blocks.TWISTING_VINES)
@@ -669,15 +680,14 @@ public final class LaminarCutter extends Skill {
                     || state.is(Blocks.TALL_SEAGRASS)
                     || state.is(Blocks.NETHER_SPROUTS)
                     || state.is(BlockTags.LEAVES);
-            if (predefinedSoft) return true;
-            var hardness = state.getDestroySpeed(view, pos);
-            return tier == AeromanipChargeTier.FULL && hardness >= 0
-                    && !state.is(BlockTags.INCORRECT_FOR_NETHERITE_TOOL)
-                    && (hardness <= 1.5f || isNetheritePickaxeMaterial(state));
         }
 
-        private static boolean isNetheritePickaxeMaterial(net.minecraft.world.level.block.state.BlockState state) {
-            return state.is(BlockTags.MINEABLE_WITH_PICKAXE) && !state.is(BlockTags.INCORRECT_FOR_NETHERITE_TOOL);
+        private static @Nullable Item netheriteToolFor(BlockState state) {
+            for (var item : NETHERITE_TOOLS) {
+                var tool = item.components().get(DataComponents.TOOL);
+                if (tool != null && tool.isCorrectForDrops(state)) return item;
+            }
+            return null;
         }
 
         private static void damageEquipment(LivingEntity target, int amount) {
