@@ -21,9 +21,13 @@ class SubLevelManifestTest {
         var first = entry(new Vec3(10, 20, 30), SubLevelState.ACTIVE, 4);
         var second = entry(new Vec3(-5, 64, 8), SubLevelState.SLEEPING, 9);
         var manifest = new SubLevelManifest(directory);
+        assertFalse(manifest.needsCheckpoint());
         manifest.put(first);
         manifest.put(second);
+        assertTrue(manifest.needsCheckpoint());
         manifest.persist();
+        manifest.put(second);
+        assertFalse(manifest.needsCheckpoint());
 
         var loaded = new SubLevelManifest(directory);
         assertEquals(2, loaded.size());
@@ -31,6 +35,7 @@ class SubLevelManifestTest {
         assertEquals(second, loaded.get(second.id()).orElseThrow());
 
         assertTrue(loaded.remove(first.id()));
+        assertTrue(loaded.needsCheckpoint());
         loaded.persist();
         var reloaded = new SubLevelManifest(directory);
         assertEquals(1, reloaded.size());

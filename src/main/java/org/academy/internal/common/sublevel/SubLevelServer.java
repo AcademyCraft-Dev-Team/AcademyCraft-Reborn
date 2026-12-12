@@ -230,7 +230,7 @@ public final class SubLevelServer {
         catch (RuntimeException failure) { AcademyCraft.LOGGER.error("SubLevel snapshot send failed", failure); }
         if (event.getServer().getTickCount() % 100 == 0) {
             try {
-                for (var owned : runtime.hosts.values()) owned.runtime.persist();
+                for (var owned : runtime.hosts.values()) owned.runtime.checkpoint();
             }
             catch (RuntimeException failure) { AcademyCraft.LOGGER.error("SubLevel manifest checkpoint failed", failure); }
         }

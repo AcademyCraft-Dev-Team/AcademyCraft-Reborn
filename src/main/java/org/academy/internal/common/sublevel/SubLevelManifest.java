@@ -34,6 +34,7 @@ public final class SubLevelManifest {
 
     private final Path file;
     private final Map<SubLevelId, Entry> entries = new LinkedHashMap<>();
+    private boolean dirty;
 
     public SubLevelManifest(Path directory) throws IOException {
         var root = Objects.requireNonNull(directory, "directory").toAbsolutePath().normalize();
@@ -56,11 +57,13 @@ public final class SubLevelManifest {
         if (!entries.containsKey(entry.id()) && entries.size() >= MAX_ENTRIES) {
             throw new IllegalStateException("SubLevel manifest capacity reached");
         }
-        entries.put(entry.id(), entry);
+        dirty |= !entry.equals(entries.put(entry.id(), entry));
     }
 
     public boolean remove(SubLevelId id) {
-        return entries.remove(Objects.requireNonNull(id, "id")) != null;
+        boolean removed = entries.remove(Objects.requireNonNull(id, "id")) != null;
+        dirty |= removed;
+        return removed;
     }
 
     public int size() {
@@ -75,7 +78,10 @@ public final class SubLevelManifest {
         var encoded = encode(entries.values());
         var bytes = writeCompressed(encoded);
         DurableFile.writeAtomically(file, bytes, DurableFile.FileOperations.DEFAULT);
+        dirty = false;
     }
+
+    boolean needsCheckpoint() { return dirty; }
 
     public Path file() {
         return file;

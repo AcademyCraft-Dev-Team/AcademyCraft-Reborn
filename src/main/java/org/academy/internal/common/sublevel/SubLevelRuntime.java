@@ -1087,6 +1087,10 @@ public final class SubLevelRuntime {
         catch (IOException failure) { throw new IllegalStateException("Could not persist SubLevel manifest", failure); }
     }
 
+    void checkpoint() {
+        if (manifest != null && manifest.needsCheckpoint()) persist();
+    }
+
     private static PhysicsPose physicsPose(StructurePose pose) {
         return new PhysicsPose(new org.academy.internal.common.structure.physics.PhysicsVector(
                 pose.worldOrigin().x, pose.worldOrigin().y, pose.worldOrigin().z),
