@@ -19,6 +19,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -212,6 +213,14 @@ public final class WirelessNetworkData extends SavedData {
 
     public Map<BlockPos, NodeConfig> getAllNodes() {
         return nodes.getPrimaryMap();
+    }
+
+    /** Remove the complete old index first so swapped nodes can retain their names. */
+    void replaceRelocatedNodes(Set<BlockPos> affected, Map<BlockPos, NodeConfig> replacements) {
+        affected.forEach(nodes::removeByPrimary);
+        replacements.forEach(nodes::put);
+        setDirty();
+        markTopologyDirty();
     }
 
     public boolean connectUserToNode(BlockPos nodePos, BlockPos userPos) {

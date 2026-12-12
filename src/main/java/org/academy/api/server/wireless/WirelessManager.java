@@ -253,6 +253,9 @@ public class WirelessManager {
             var config = entry.getValue();
             if (!nodePos.equals(requesterPos)
                     && nodePos.distSqr(requesterPos) <= (double) config.radius * config.radius) {
+                // Old saves can contain an orphaned registration. Never load a chunk just to list nodes.
+                var chunk = level.getChunkSource().getChunkNow(nodePos.getX() >> 4, nodePos.getZ() >> 4);
+                if (chunk != null && !(chunk.getBlockEntity(nodePos) instanceof WirelessNode)) continue;
                 nodeNamesInRange.add(config.name);
             }
         }

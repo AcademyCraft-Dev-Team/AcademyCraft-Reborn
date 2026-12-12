@@ -1,8 +1,5 @@
 package org.academy.internal.common.ability.teleport.chunk;
 
-import org.academy.internal.common.ability.teleport.targeting.TeleportSafety;
-
-
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -19,9 +16,18 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.structure.StructureTeleports;
+import org.academy.api.common.wireless.WirelessNode;
+import org.academy.api.common.wireless.WirelessUser;
+import org.academy.internal.common.ability.teleport.TeleportDevices;
+import org.academy.internal.common.ability.teleport.targeting.TeleportSafety;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.academy.internal.common.world.level.block.entity.MultiBlockEntity;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -31,7 +37,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Atomic swap of one chunk pair for 区块跃迁, same-dimension or across dimensions.
+ * Atomic exchange of one or more chunk pairs for 区块跃迁, same-dimension or across dimensions.
  *
  * <p>Whole {@link LevelChunkSection} objects carry the block and biome payload. Within one level the
  * section arrays are exchanged by reference — O(sections), never block by block, because a chunk holds
@@ -48,7 +54,6 @@ final class ChunkRegionSwap {
     private ChunkRegionSwap() {
     }
 
-    /** Outcome of a pair swap. */
     /**
      * Outcome of a pair swap.
      *
@@ -76,11 +81,7 @@ final class ChunkRegionSwap {
     static Result apply(ServerLevel level, LevelChunk chunkA, LevelChunk chunkB,
                         ChunkLeapRegion regionA, ChunkLeapRegion regionB, boolean movePlayers, ServerPlayer actor) {
         if (chunkA == chunkB) return new Result(0, List.of(), CompletableFuture.completedFuture(null));
-        var deltaAtoB = new BlockPos(
-                (regionB.minChunkX() - regionA.minChunkX()) << 4, 0,
-                (regionB.minChunkZ() - regionA.minChunkZ()) << 4);
-        return run(level, chunkA, level, chunkB, deltaAtoB, ChunkVerticalBand.full(level), movePlayers,
-                ChunkRegionSwap::swapSectionArrays, actor);
+        return applyBatch(level, level, List.of(new Pair(chunkA, chunkB)), movePlayers, actor);
     }
 
     /**
@@ -101,76 +102,126 @@ final class ChunkRegionSwap {
                                     ChunkLeapRegion regionA, ChunkLeapRegion regionB, boolean movePlayers, ServerPlayer actor) {
         var band = ChunkVerticalBand.overlap(levelA, levelB);
         if (band.isEmpty()) return new Result(0, List.of(), CompletableFuture.completedFuture(null));
-        var deltaAtoB = new BlockPos(
-                (regionB.minChunkX() - regionA.minChunkX()) << 4, 0,
-                (regionB.minChunkZ() - regionA.minChunkZ()) << 4);
-        return run(levelA, chunkA, levelB, chunkB, deltaAtoB, band, movePlayers,
-                ChunkRegionSwap::exchangeSectionBytes, actor);
+        return applyBatch(levelA, levelB, List.of(new Pair(chunkA, chunkB)), movePlayers, actor);
     }
 
     // ---------------------------------------------------------------- shared pipeline
 
-    /**
-     * The order matters and is the same for both paths.
-     *
-     * <p>Payloads are captured before anything moves; block entities are detached before the payload
-     * exchange so no stale ticker survives; the payload exchange happens next; block entities are then
-     * rebuilt at the coordinates their blocks occupy; derived state is recomputed; and finally entities
-     * and players are relocated onto ground that already exists.
-     */
-    private static Result run(ServerLevel levelA, LevelChunk chunkA, ServerLevel levelB, LevelChunk chunkB,
-                              BlockPos deltaAtoB, ChunkVerticalBand band, boolean movePlayers,
-                              SectionExchange exchange, ServerPlayer actor) {
+    record Pair(LevelChunk a, LevelChunk b) {
+        BlockPos delta() {
+            return new BlockPos(b.getPos().getMinBlockX() - a.getPos().getMinBlockX(), 0,
+                    b.getPos().getMinBlockZ() - a.getPos().getMinBlockZ());
+        }
+
+        boolean hasDevices(ChunkVerticalBand band) {
+            for (var chunk : List.of(a, b)) {
+                for (var pos : chunk.getBlockEntitiesPos()) {
+                    if (!band.contains(pos.getY())) continue;
+                    var entity = chunk.getBlockEntity(pos);
+                    if (entity instanceof MultiBlockEntity || entity instanceof WirelessUser
+                            || entity instanceof WirelessNode) return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    record Plan(ChunkVerticalBand band, BlockPos delta, TeleportDevices devices,
+                List<StructureTeleports.Request> structures) {}
+
+    static Plan plan(ServerLevel levelA, ServerLevel levelB, List<Pair> pairs) {
+        var band = ChunkVerticalBand.overlap(levelA, levelB);
+        var delta = pairs.getFirst().delta();
+        var devices = new TeleportDevices();
+        var structures = new ArrayList<StructureTeleports.Request>();
+        for (var pair : pairs) {
+            if (!delta.equals(pair.delta())) throw new IllegalArgumentException("Inconsistent chunk offsets");
+            collectDevices(devices, levelA, pair.a, levelB, delta, band);
+            collectDevices(devices, levelB, pair.b, levelA, delta.multiply(-1), band);
+            structures.addAll(ChunkStructureSwap.plan(levelA, pair.a.getPos(), levelB, pair.b.getPos(), band,
+                    Vec3.atLowerCornerOf(delta)));
+        }
+        if (structures.size() > 8) throw new ChunkStructureSwap.Refusal("chunk_leap.reason.structure_budget");
+        devices.validate();
+        return new Plan(band, delta, devices, structures);
+    }
+
+    private static void collectDevices(TeleportDevices devices, ServerLevel from, LevelChunk chunk,
+                                       ServerLevel to, BlockPos delta, ChunkVerticalBand band) {
+        for (var pos : chunk.getBlockEntitiesPos()) {
+            if (!band.contains(pos.getY())) continue;
+            var entity = chunk.getBlockEntity(pos);
+            if (entity == null) throw new IllegalArgumentException("Missing block entity at " + pos);
+            devices.include(from, entity, to, pos.offset(delta), entity.getBlockState());
+        }
+    }
+
+    private record Snapshot(Pair pair, LevelChunkSection[] sectionsA, LevelChunkSection[] sectionsB,
+                            Map<BlockPos, CompoundTag> a, Map<BlockPos, CompoundTag> b) {
+        void restoreTerrain(ChunkVerticalBand band) {
+            detachBlockEntities(pair.a, band);
+            detachBlockEntities(pair.b, band);
+            System.arraycopy(sectionsA, 0, pair.a.getSections(), 0, sectionsA.length);
+            System.arraycopy(sectionsB, 0, pair.b.getSections(), 0, sectionsB.length);
+            rebuildHeightmaps(pair.a);
+            rebuildHeightmaps(pair.b);
+        }
+    }
+
+    static Result applyBatch(ServerLevel levelA, ServerLevel levelB, List<Pair> pairs,
+                             boolean movePlayers, ServerPlayer actor) {
+        var plan = plan(levelA, levelB, pairs);
+        var band = plan.band;
+        var deltaAtoB = plan.delta;
         var deltaBtoA = deltaAtoB.multiply(-1);
-        var sameLevel = levelA == levelB;
-        var structures = ChunkStructureSwap.plan(levelA, chunkA.getPos(), levelB, chunkB.getPos(), band,
-                net.minecraft.world.phys.Vec3.atLowerCornerOf(deltaAtoB));
-        var structureTerrain = ChunkStructureSwap.captureTerrain(levelA, structures);
+        var structureTerrain = ChunkStructureSwap.captureTerrain(levelA, plan.structures);
 
-        // 1. Capture block entities that will actually move (those inside the exchanged band).
-        var blockEntitiesA = snapshotBlockEntities(chunkA, levelA, band);
-        var blockEntitiesB = snapshotBlockEntities(chunkB, levelB, band);
-
-        // 2. Capture entities and players, limited to the band so untouched sections keep their mobs.
+        var snapshots = new ArrayList<Snapshot>();
         var entitiesA = new ArrayList<Entity>();
         var entitiesB = new ArrayList<Entity>();
         var playersA = new ArrayList<ServerPlayer>();
         var playersB = new ArrayList<ServerPlayer>();
-        collectEntities(levelA, chunkA.getPos(), band, entitiesA, playersA, movePlayers);
-        collectEntities(levelB, chunkB.getPos(), band, entitiesB, playersB, movePlayers);
+        for (var pair : pairs) {
+            snapshots.add(new Snapshot(pair, pair.a.getSections().clone(), pair.b.getSections().clone(),
+                    snapshotBlockEntities(pair.a, levelA, band),
+                    snapshotBlockEntities(pair.b, levelB, band)));
+            collectEntities(levelA, pair.a.getPos(), band, entitiesA, playersA, movePlayers);
+            collectEntities(levelB, pair.b.getPos(), band, entitiesB, playersB, movePlayers);
+        }
 
-        // 3. Detach block entities on both sides (drops tickers and game-event listeners).
-        detachBlockEntities(chunkA, band);
-        detachBlockEntities(chunkB, band);
-
-        // 4. Move the block and biome payload.
-        exchange.exchange(levelA, chunkA, levelB, chunkB, band);
-
-        // 5. Rebuild block entities where their blocks now sit.
-        restoreBlockEntities(chunkB, levelB, blockEntitiesA, deltaAtoB, band);
-        restoreBlockEntities(chunkA, levelA, blockEntitiesB, deltaBtoA, band);
-
-        try { ChunkStructureSwap.move(levelA, actor, structures, structureTerrain); }
-        catch (RuntimeException refused) {
-            detachBlockEntities(chunkA, band);
-            detachBlockEntities(chunkB, band);
-            exchange.exchange(levelA, chunkA, levelB, chunkB, band);
-            restoreBlockEntities(chunkA, levelA, blockEntitiesA, BlockPos.ZERO, band);
-            restoreBlockEntities(chunkB, levelB, blockEntitiesB, BlockPos.ZERO, band);
+        // All linked blocks must exist at their final positions before reconnecting a single endpoint.
+        int started = 0;
+        try {
+            for (var pair : pairs) {
+                started++;
+                exchange(levelA, levelB, pair, band);
+            }
+            for (var snapshot : snapshots) {
+                restoreBlockEntities(snapshot.pair.b, levelB, snapshot.a, deltaAtoB, plan.devices);
+                restoreBlockEntities(snapshot.pair.a, levelA, snapshot.b, deltaBtoA, plan.devices);
+            }
+            plan.devices.commit();
+            ChunkStructureSwap.move(levelA, actor, plan.structures, structureTerrain);
+        } catch (RuntimeException refused) {
+            var touched = snapshots.subList(0, started);
+            for (var snapshot : touched) snapshot.restoreTerrain(band);
+            for (var snapshot : touched) {
+                restoreBlockEntities(snapshot.pair.a, levelA, snapshot.a, BlockPos.ZERO, null);
+                restoreBlockEntities(snapshot.pair.b, levelB, snapshot.b, BlockPos.ZERO, null);
+            }
+            plan.devices.rollback();
             throw refused;
         }
 
-        // 6. Reset and rebuild lighting through the vanilla asynchronous pipeline. Direct section exchange
-        //    bypasses the per-block notifications that normally keep the light engine's empty-section state
-        //    in sync, so the old storage must be cleared before the new section layout is registered.
-        var lightingA = refreshLighting(levelA, chunkA);
-        CompletableFuture<Void> lightingTask = lightingA;
-        if (!sameLevel || chunkA != chunkB) {
-            var lightingB = refreshLighting(sameLevel ? levelA : levelB, chunkB);
-            lightingTask = CompletableFuture.allOf(lightingA, lightingB);
+        var lighting = new ArrayList<CompletableFuture<Void>>();
+        for (var pair : pairs) {
+            pair.a.markUnsaved();
+            pair.b.markUnsaved();
+            lighting.add(refreshLighting(levelA, pair.a));
+            lighting.add(refreshLighting(levelB, pair.b));
         }
 
-        // 7. Move entities, then players, so riders land on terrain that already exists.
+        // Move entities, then players, so riders land on terrain that already exists.
         var moved = 0;
         var movedPlayers = new LinkedHashSet<ServerPlayer>();
         for (var entity : entitiesA) {
@@ -186,24 +237,26 @@ final class ChunkRegionSwap {
             movePlayer(levelA, player, deltaBtoA, movedPlayers);
         }
 
-        // 8. Mark dirty immediately so a crash cannot lose the swap; the deferred refresh re-saves too.
-        chunkA.markUnsaved();
-        if (!sameLevel || chunkA != chunkB) chunkB.markUnsaved();
-        return new Result(moved, List.copyOf(movedPlayers), lightingTask);
+        return new Result(moved, List.copyOf(movedPlayers), CompletableFuture.allOf(lighting.toArray(CompletableFuture[]::new)));
     }
 
-    /** How section payloads move between the two chunks. */
-    @FunctionalInterface
-    private interface SectionExchange {
-        void exchange(ServerLevel levelA, LevelChunk chunkA, ServerLevel levelB, LevelChunk chunkB,
-                      ChunkVerticalBand band);
+    private static void exchange(ServerLevel levelA, ServerLevel levelB, Pair pair, ChunkVerticalBand band) {
+        detachBlockEntities(pair.a, band);
+        detachBlockEntities(pair.b, band);
+        if (levelA == levelB) {
+            swapSectionArrays(pair.a, pair.b);
+            swapHeightmaps(pair.a, pair.b);
+        } else {
+            exchangeSectionBytes(levelA, pair.a, levelB, pair.b, band);
+            rebuildHeightmaps(pair.a);
+            rebuildHeightmaps(pair.b);
+        }
     }
 
     // ---------------------------------------------------------------- section payload
 
     /** Same-level fast path: exchange whole section objects between the two arrays. */
-    private static void swapSectionArrays(ServerLevel levelA, LevelChunk chunkA, ServerLevel levelB,
-                                          LevelChunk chunkB, ChunkVerticalBand band) {
+    private static void swapSectionArrays(LevelChunk chunkA, LevelChunk chunkB) {
         LevelChunkSection[] sectionsA = chunkA.getSections();
         LevelChunkSection[] sectionsB = chunkB.getSections();
         var count = Math.min(sectionsA.length, sectionsB.length);
@@ -218,7 +271,8 @@ final class ChunkRegionSwap {
      * Cross-level path: exchange section content through a byte round-trip over the shared band.
      *
      * <p>Section objects cannot be shared between levels (their palette factories differ), so the
-     * payload is serialised and read back in place. {@code recalcBlockCounts()} is required afterwards:
+     * payload is decoded into copies so rollback can restore the original section references even if a
+     * palette fails halfway through the exchange. {@code recalcBlockCounts()} is required afterwards:
      * the wire format carries only the block and fluid counts, so the random-tick counters would
      * otherwise keep the previous section's values.
      */
@@ -234,8 +288,8 @@ final class ChunkRegionSwap {
                 var sectionsB = chunkB.getSections();
                 if (indexA < 0 || indexA >= sectionsA.length) continue;
                 if (indexB < 0 || indexB >= sectionsB.length) continue;
-                var sectionA = sectionsA[indexA];
-                var sectionB = sectionsB[indexB];
+                var sectionA = sectionsA[indexA].copy();
+                var sectionB = sectionsB[indexB].copy();
 
                 bufferA.clear();
                 sectionA.write(bufferA);
@@ -249,6 +303,8 @@ final class ChunkRegionSwap {
 
                 sectionA.recalcBlockCounts();
                 sectionB.recalcBlockCounts();
+                sectionsA[indexA] = sectionA;
+                sectionsB[indexB] = sectionB;
             }
         } finally {
             bufferA.release();
@@ -290,16 +346,14 @@ final class ChunkRegionSwap {
      */
     private static void restoreBlockEntities(LevelChunk chunk, ServerLevel level,
                                              Map<BlockPos, CompoundTag> tags, BlockPos delta,
-                                             ChunkVerticalBand band) {
+                                             @Nullable TeleportDevices devices) {
         var registryAccess = level.registryAccess();
         for (var entry : tags.entrySet()) {
-            var pos = entry.getKey().offset(delta.getX(), delta.getY(), delta.getZ());
-            if (!band.contains(pos.getY())) continue;
-            if (!ChunkPos.containing(pos).equals(chunk.getPos())) continue;
-            var state = level.getBlockState(pos);
-            if (!state.hasBlockEntity()) continue;
+            var pos = entry.getKey().offset(delta);
+            var state = chunk.getBlockState(pos);
             var blockEntity = BlockEntity.loadStatic(pos, state, entry.getValue(), registryAccess);
-            if (blockEntity == null) continue;
+            if (blockEntity == null) throw new IllegalStateException("Cannot restore block entity at " + pos);
+            if (devices != null) devices.restore(level, blockEntity);
             chunk.addAndRegisterBlockEntity(blockEntity);
         }
     }
@@ -340,25 +394,29 @@ final class ChunkRegionSwap {
                 });
     }
 
-    /**
-     * Primes heightmaps and re-sends the chunk; this is the half that is safe to defer.
-     *
-     * <p>Priming walks every column from the top of the world down to the surface — tens of thousands of
-     * block reads per chunk — which is why it is budgeted. Heightmaps feed spawn and map logic but not
-     * lighting, so a short delay is invisible where the cost would not be. Priming is limited to the types
-     * the chunk already tracks: priming all seven would create heightmaps this chunk never had and roughly
-     * double the column scan for no benefit.
-     *
-     * <p>The chunk is re-sent because heightmap data is part of the chunk packet, and because a client may
-     * have re-entered the area since the swap; re-sending is idempotent, so the earlier send at swap time
-     * being repeated here costs one packet per chunk once, not per tick.
-     */
-    static void refreshHeightmapsAndResend(ServerLevel level, ChunkPos pos) {
-        var chunk = level.getChunkSource().getChunkNow(pos.x(), pos.z());
-        if (chunk == null) return;
+    /** Whole columns carry their heightmaps, including the rain ceiling, into the first chunk packet. */
+    private static void swapHeightmaps(LevelChunk a, LevelChunk b) {
+        var types = existingHeightmapTypes(a);
+        if (!types.equals(existingHeightmapTypes(b))) {
+            rebuildHeightmaps(a);
+            rebuildHeightmaps(b);
+            return;
+        }
+        for (var type : types) {
+            var left = a.getOrCreateHeightmapUnprimed(type).getRawData();
+            var right = b.getOrCreateHeightmapUnprimed(type).getRawData();
+            for (var i = 0; i < left.length; i++) {
+                var value = left[i];
+                left[i] = right[i];
+                right[i] = value;
+            }
+        }
+    }
+
+    private static void rebuildHeightmaps(LevelChunk chunk) {
+        // Priming only writes columns in which a matching block exists.
+        for (var entry : chunk.getHeightmaps()) Arrays.fill(entry.getValue().getRawData(), 0L);
         Heightmap.primeHeightmaps(chunk, existingHeightmapTypes(chunk));
-        resend(level, chunk);
-        chunk.markUnsaved();
     }
 
     /**

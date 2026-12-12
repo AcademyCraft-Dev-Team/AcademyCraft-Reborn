@@ -3,6 +3,7 @@ package org.academy.internal.common.ability.teleport.chunk;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
 
+import org.academy.internal.common.ability.teleport.TeleportDevices;
 import org.academy.internal.common.ability.teleport.map.ChunkMapViewService;
 import org.academy.internal.common.ability.teleport.map.MapTileBuilder;
 import org.academy.internal.common.ability.teleport.targeting.TeleportEntityLookup;
@@ -75,10 +76,6 @@ public final class ChunkSwapService {
     public static final int MAX_SWAP_CHUNKS = 9;
     /** Wall-clock budget per server tick for applying swap pairs. */
     private static final long SWAP_TIME_BUDGET_MS = 4L;
-    /** Chunks refreshed per server tick during the deferred heightmap pass. */
-    private static final int REFRESH_BUDGET_PER_TICK = 6;
-    /** Wall-clock budget per tick for the heightmap queue, in milliseconds. */
-    private static final long REFRESH_TIME_BUDGET_MS = 3L;
     /** Ticks between bounded carrier repair passes after the light-completion barrier. */
     private static final int CARRIER_RESYNC_STEP_TICKS = 5;
     /** How many staggered resync passes a carried player receives. */
@@ -151,13 +148,20 @@ public final class ChunkSwapService {
             return;
         }
         int structureCount = 0;
+        var batches = new ArrayList<List<Integer>>();
         try {
+            var band = ChunkVerticalBand.overlap(levelA, levelB);
+            var linked = new ArrayList<Integer>();
             for (int index = 0; index < source.count(); index++) {
-                var a = source.chunkAt(index); var b = target.chunkAt(index);
-                if (levelA == levelB && a.equals(b)) continue;
-                var band = levelA == levelB ? ChunkVerticalBand.full(levelA) : ChunkVerticalBand.overlap(levelA, levelB);
-                structureCount += ChunkStructureSwap.plan(levelA, a, levelB, b, band,
-                        new Vec3((b.x() - a.x()) * 16., 0, (b.z() - a.z()) * 16.)).size();
+                var pair = loadPair(levelA, levelB, source, target, index);
+                if (pair.hasDevices(band)) linked.add(index);
+                else batches.add(List.of(index));
+            }
+            // A machine or wireless link can span selected chunks. Never expose half of it between ticks.
+            if (!linked.isEmpty()) batches.addFirst(linked);
+            for (var batch : batches) {
+                var pairs = batch.stream().map(i -> loadPair(levelA, levelB, source, target, i)).toList();
+                structureCount += ChunkRegionSwap.plan(levelA, levelB, pairs).structures().size();
             }
         } catch (RuntimeException refused) {
             MisakaNetworkServer.send(player, new ChunkLeapPackets.SwapResultPacket(packet.opId(), false,
@@ -173,7 +177,7 @@ public final class ChunkSwapService {
         });
         if (charged) {
             ACTIVE_SWAPS.add(new ActiveSwap(player, packet.opId(), levelA, levelB,
-                    source, target, movePlayers));
+                    source, target, batches, movePlayers));
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 9);
         } else {
             MisakaNetworkServer.send(player, new ChunkLeapPackets.SwapResultPacket(
@@ -182,7 +186,17 @@ public final class ChunkSwapService {
         }
     }
 
-    /** One in-flight swap: pairs are consumed by offset index under a per-tick time budget. */
+    private static ChunkRegionSwap.Pair loadPair(ServerLevel levelA, ServerLevel levelB, ChunkLeapSelection source,
+                                                 ChunkLeapSelection target, int index) {
+        var a = source.chunkAt(index);
+        var b = target.chunkAt(index);
+        var chunkA = levelA.getChunkSource().getChunkNow(a.x(), a.z());
+        var chunkB = levelB.getChunkSource().getChunkNow(b.x(), b.z());
+        if (chunkA == null || chunkB == null) throw new ChunkStructureSwap.Refusal("chunk_leap.reason.load_failed");
+        return new ChunkRegionSwap.Pair(chunkA, chunkB);
+    }
+
+    /** One in-flight swap: atomic batches are consumed under a per-tick time budget. */
     private static final class ActiveSwap {
         private final ServerPlayer player;
         private final UUID opId;
@@ -191,7 +205,7 @@ public final class ChunkSwapService {
         private final ChunkLeapSelection source;
         private final ChunkLeapSelection target;
         private final boolean movePlayers;
-        /** Index into the offset list; pairing is by offset, so one cursor is enough. */
+        private final List<List<Integer>> batches;
         private int cursor;
         /** Players carried by this swap, to be resynced once their new terrain has settled. */
         private final List<ServerPlayer> carriedPlayers = new ArrayList<>();
@@ -203,13 +217,15 @@ public final class ChunkSwapService {
         private String structureFailureReason = "chunk_leap.reason.structure_unsafe";
 
         private ActiveSwap(ServerPlayer player, UUID opId, ServerLevel levelA, ServerLevel levelB,
-                           ChunkLeapSelection source, ChunkLeapSelection target, boolean movePlayers) {
+                           ChunkLeapSelection source, ChunkLeapSelection target, List<List<Integer>> batches,
+                           boolean movePlayers) {
             this.player = player;
             this.opId = opId;
             this.levelA = levelA;
             this.levelB = levelB;
             this.source = source;
             this.target = target;
+            this.batches = batches;
             this.movePlayers = movePlayers;
         }
     }
@@ -225,7 +241,6 @@ public final class ChunkSwapService {
     @net.neoforged.bus.api.SubscribeEvent
     public static void onServerTick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
         var tick = event.getServer().getTickCount();
-        drainRefreshes();
         drainCarrierResyncs(tick);
         if (ACTIVE_SWAPS.isEmpty()) return;
         var deadline = net.minecraft.util.Util.getMillis() + SWAP_TIME_BUDGET_MS;
@@ -236,9 +251,9 @@ public final class ChunkSwapService {
             if (swap.structureFailure) {
                 // Earlier atomic pairs may already be committed. Finish their normal lighting,
                 // chunk resend and carrier repair before reporting the refused remaining work.
-                swap.cursor = swap.source.count();
+                swap.cursor = swap.batches.size();
             }
-            if (swap.cursor < swap.source.count()) break;
+            if (swap.cursor < swap.batches.size()) break;
             if (swap.lightingCompletion == null) {
                 swap.lightingCompletion = CompletableFuture.allOf(
                         swap.lightingTasks.toArray(CompletableFuture<?>[]::new));
@@ -276,9 +291,6 @@ public final class ChunkSwapService {
                 scheduleCarrierResync(carried, tick, crossDimension);
             }
             resendSwappedChunks(swap);
-            // Heightmap priming is far too expensive to do inline (it scans every column of the chunk), so it
-            // is queued and drained a few chunks per tick. Lighting, which cannot be deferred, is already done.
-            enqueueRefresh(swap);
             // Repaint the map for anyone watching these regions; without this the terrain the player just
             // rearranged would not appear until they reopened the screen.
             ChunkMapViewService.invalidateChunks(swap.levelA, swap.source.bounds());
@@ -300,28 +312,16 @@ public final class ChunkSwapService {
      * has exactly one counterpart, with no shape matching required.
      */
     private static void performSwap(ActiveSwap swap, long deadline) {
-        var crossDimension = swap.levelA != swap.levelB;
-        while (swap.cursor < swap.source.count()) {
-            var posA = swap.source.chunkAt(swap.cursor);
-            var posB = swap.target.chunkAt(swap.cursor);
-            var chunkA = swap.levelA.getChunkSource().getChunkNow(posA.x(), posA.z());
-            var chunkB = swap.levelB.getChunkSource().getChunkNow(posB.x(), posB.z());
-            if (chunkA == null || chunkB == null) {
-                swap.structureFailure = true;
-                swap.structureFailureReason = "chunk_leap.reason.load_failed";
-                return;
-            }
+        while (swap.cursor < swap.batches.size()) {
             final ChunkRegionSwap.Result result;
             try {
-                result = crossDimension
-                        ? ChunkRegionSwap.applyAcrossLevels(swap.levelA, chunkA, swap.levelB, chunkB,
-                                swap.source.bounds(), swap.target.bounds(), swap.movePlayers, swap.player)
-                        : ChunkRegionSwap.apply(swap.levelA, chunkA, chunkB,
-                                swap.source.bounds(), swap.target.bounds(), swap.movePlayers, swap.player);
+                var pairs = swap.batches.get(swap.cursor).stream()
+                        .map(i -> loadPair(swap.levelA, swap.levelB, swap.source, swap.target, i)).toList();
+                result = ChunkRegionSwap.applyBatch(swap.levelA, swap.levelB, pairs, swap.movePlayers, swap.player);
             } catch (RuntimeException refused) {
                 swap.structureFailure = true;
                 swap.structureFailureReason = structureRefusalReason(refused);
-                AcademyCraft.LOGGER.warn("Chunk pair physical structure relocation refused: {}", refused.getMessage());
+                AcademyCraft.LOGGER.warn("Chunk relocation refused: {}", refused.getMessage());
                 return;
             }
             swap.carriedPlayers.addAll(result.playersMoved());
@@ -343,36 +343,6 @@ public final class ChunkSwapService {
         var chunk = level.getChunkSource().getChunkNow(pos.x(), pos.z());
         if (chunk != null) {
             ChunkRegionSwap.resend(level, chunk);
-        }
-    }
-
-    // ---------------------------------------------------------------- deferred heightmaps
-
-    /** A chunk whose heightmaps still need priming after its contents moved. */
-    private record PendingRefresh(ServerLevel level, ChunkPos pos) {
-    }
-
-    private static final ArrayDeque<PendingRefresh> REFRESH_QUEUE = new ArrayDeque<>();
-
-    private static void enqueueRefresh(ActiveSwap swap) {
-        var crossDimension = swap.levelA != swap.levelB;
-        for (var i = 0; i < swap.source.count(); i++) {
-            REFRESH_QUEUE.add(new PendingRefresh(swap.levelA, swap.source.chunkAt(i)));
-            if (crossDimension) {
-                REFRESH_QUEUE.add(new PendingRefresh(swap.levelB, swap.target.chunkAt(i)));
-            }
-        }
-    }
-
-    private static void drainRefreshes() {
-        if (REFRESH_QUEUE.isEmpty()) return;
-        var deadline = net.minecraft.util.Util.getMillis() + REFRESH_TIME_BUDGET_MS;
-        var done = 0;
-        while (done < REFRESH_BUDGET_PER_TICK && !REFRESH_QUEUE.isEmpty()) {
-            var entry = REFRESH_QUEUE.poll();
-            ChunkRegionSwap.refreshHeightmapsAndResend(entry.level(), entry.pos());
-            done++;
-            if (net.minecraft.util.Util.getMillis() >= deadline) break;
         }
     }
 
@@ -1004,6 +974,7 @@ public final class ChunkSwapService {
     // ---------------------------------------------------------------- shared
 
     private static String structureRefusalReason(RuntimeException failure) {
+        if (failure instanceof TeleportDevices.Refusal) return failure.getMessage();
         return failure instanceof ChunkStructureSwap.Refusal refusal ? refusal.translationKey() : "chunk_leap.reason.structure_unsafe";
     }
 

@@ -95,6 +95,21 @@ class TargetSelectionModelTest {
     }
 
     @Test
+    void occludedRegionUsesOnlyTheMatchingCoreEdgesAndNeverShowsEntities() {
+        var box = new AABB(-3, 7, 20, 4, 10, 25);
+        var region = TargetSelectionModel.layout(box, true, 0);
+        var hidden = new ArrayList<Surface>();
+        TargetSelectionModel.SurfaceConsumer collect = (a, b, c, d, opacity) ->
+                hidden.add(new Surface(List.of(a, b, c, d), opacity));
+        TargetSelectionModel.emitOccludedCorners(region, 0, collect);
+        assertEquals(32, hidden.size());
+        assertEquals(surfaces(region, 0).stream().filter(surface -> surface.opacity() == 1.0f).toList(), hidden);
+        hidden.clear();
+        TargetSelectionModel.emitOccludedCorners(TargetSelectionModel.layout(box, false, 0), 0, collect);
+        assertTrue(hidden.isEmpty());
+    }
+
+    @Test
     void onlyFaintScanSurfacesCrossTheOpenMiddle() {
         var layout = TargetSelectionModel.layout(new AABB(0, 0, 0, 0.6, 1.8, 0.6), false, 0);
         var surfaces = surfaces(layout, 0);

@@ -73,7 +73,9 @@ public final class WindGenBaseBlock extends MultiBlock {
                 var aabb = new AABB(-0.5, -5.0 / 16.0, -0.05, 0.5, 5.0 / 16.0, 0.05);
 
                 var poseStack = new PoseStack();
-                var mainPos = getMainBlockEntity(level, pos).mainPos;
+                var main = getMainBlockEntity(level, pos);
+                if (main == null) return InteractionResult.PASS;
+                var mainPos = main.getBlockPos();
                 poseStack.translate(mainPos.getX(), mainPos.getY(), mainPos.getZ());
                 poseStack.translate(0.5f, 1.5f, 0.5f);
                 poseStack.mulPose(Axis.XP.rotationDegrees(180));

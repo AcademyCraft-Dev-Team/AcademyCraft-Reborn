@@ -996,16 +996,23 @@ public final class Render {
                 .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
                 .build();
 
-        public static final RenderPipeline TARGET_SELECTION = builder(MATRICES_FOG_LIGHT_DIR_SNIPPET)
-                .withLocation(academy("pipeline/target_selection"))
-                .withVertexShader(R.shaders.position_color)
-                .withFragmentShader(R.shaders.position_color)
-                .withCull(false)
-                .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
-                .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
-                .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
-                .build();
+        public static final RenderPipeline TARGET_SELECTION =
+                selectionPipeline("target_selection", CompareOp.GREATER_THAN_OR_EQUAL);
+        public static final RenderPipeline TARGET_SELECTION_OCCLUDED =
+                selectionPipeline("target_selection_occluded", CompareOp.LESS_THAN);
+
+        private static RenderPipeline selectionPipeline(String name, CompareOp comparison) {
+            return builder(MATRICES_FOG_LIGHT_DIR_SNIPPET)
+                    .withLocation(academy("pipeline/" + name))
+                    .withVertexShader(R.shaders.position_color)
+                    .withFragmentShader(R.shaders.position_color)
+                    .withCull(false)
+                    .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+                    .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                    .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
+                    .withDepthStencilState(new DepthStencilState(comparison, false))
+                    .build();
+        }
 
         public static final RenderPipeline LEVEL_POS_COLOR_QUADS = builder(MATRICES_FOG_LIGHT_DIR_SNIPPET)
                 .withLocation(academy("pipeline/level_pos_color_quads"))
@@ -1273,6 +1280,11 @@ public final class Render {
         public static final RenderType TARGET_SELECTION = create(
                 "target_selection",
                 RenderSetup.builder(RenderPipelines.TARGET_SELECTION).sortOnUpload().createRenderSetup()
+        );
+
+        public static final RenderType TARGET_SELECTION_OCCLUDED = create(
+                "target_selection_occluded",
+                RenderSetup.builder(RenderPipelines.TARGET_SELECTION_OCCLUDED).sortOnUpload().createRenderSetup()
         );
 
         public static final RenderType POS_COLOR_QUADS = create(

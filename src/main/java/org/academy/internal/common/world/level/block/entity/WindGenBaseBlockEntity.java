@@ -6,7 +6,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
-import net.minecraft.world.Containers;
 import net.minecraft.world.entity.AnimationState;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -209,13 +208,10 @@ public final class WindGenBaseBlockEntity extends MultiBlockEntity implements Co
     }
 
     @Override
-    public void setRemoved() {
-        super.setRemoved();
-        var level = getLevel();
-        if (level != null) {
-            Containers.dropContents(level, getBlockPos(), this);
-            level.updateNeighbourForOutputSignal(getBlockPos(), getBlockState().getBlock());
-        }
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        // Container drops belong to real destruction, not chunk unload or teleport detachment.
+        super.preRemoveSideEffects(pos, state);
+        if (level != null) level.updateNeighbourForOutputSignal(pos, state.getBlock());
     }
 
     @Override

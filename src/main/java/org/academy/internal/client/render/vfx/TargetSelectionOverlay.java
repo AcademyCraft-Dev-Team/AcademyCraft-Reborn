@@ -26,6 +26,7 @@ import java.util.Objects;
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
 public final class TargetSelectionOverlay {
     private static final double TRANSITION_SECONDS = 0.12;
+    private static final float OCCLUDED_CORNER_OPACITY = 0.45f;
     private static final Map<Object, Marker> MARKERS = new HashMap<>();
     private static ClientLevel markerLevel;
     private TargetSelectionOverlay() { }
@@ -80,12 +81,22 @@ public final class TargetSelectionOverlay {
         var minimumWidth = Math.min(0.13, relative.getCenter().length() * 0.0016);
         var palette = marker.palette;
         event.submitPoseGeometry(Render.RenderTypes.TARGET_SELECTION, (pose, vertices) ->
-                TargetSelectionModel.emit(layout, now, minimumWidth, (a, b, c, d, alpha) -> {
-                    vertex(vertices, pose.pose(), a, palette, alpha * opacity);
-                    vertex(vertices, pose.pose(), b, palette, alpha * opacity);
-                    vertex(vertices, pose.pose(), c, palette, alpha * opacity);
-                    vertex(vertices, pose.pose(), d, palette, alpha * opacity);
-                }));
+                TargetSelectionModel.emit(layout, now, minimumWidth, surface(vertices, pose.pose(), palette, opacity)));
+        if (marker.state == State.AREA_SELECTION && marker.region) {
+            event.submitPoseGeometry(Render.RenderTypes.TARGET_SELECTION_OCCLUDED, (pose, vertices) ->
+                    TargetSelectionModel.emitOccludedCorners(layout, minimumWidth,
+                            surface(vertices, pose.pose(), palette, opacity * OCCLUDED_CORNER_OPACITY)));
+        }
+    }
+
+    private static TargetSelectionModel.SurfaceConsumer surface(VertexConsumer vertices, Matrix4f matrix,
+                                                                Palette palette, float opacity) {
+        return (a, b, c, d, alpha) -> {
+            vertex(vertices, matrix, a, palette, alpha * opacity);
+            vertex(vertices, matrix, b, palette, alpha * opacity);
+            vertex(vertices, matrix, c, palette, alpha * opacity);
+            vertex(vertices, matrix, d, palette, alpha * opacity);
+        };
     }
 
     private static void vertex(VertexConsumer vertices, Matrix4f matrix, Vec3 point, Palette color, float alpha) {

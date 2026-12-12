@@ -261,7 +261,8 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
         var start = requireLocalPosition(origin, area);
         var distance = requireRange(maximumDistance, area);
         var end = area.rayEnd(start, normalized(direction), distance);
-        var hit = WorldBlockTargets.clip(player, start, end, ClipContext.Block.COLLIDER);
+        // Match the crosshair even for selectable blocks without collision, such as redstone dust.
+        var hit = WorldBlockTargets.clip(player, start, end, ClipContext.Block.OUTLINE);
         var block = hit.terrainBlock();
         if (block == null || hit.normal() == null || !area.contains(Vec3.atCenterOf(block))) return Optional.empty();
         return Optional.of(new ProgramBlockPosition(
@@ -420,7 +421,7 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
     ) {
         if (!area.contains(start)) return Optional.empty();
         var end = area.rayEnd(start, direction.normalize(), distance);
-        return Optional.ofNullable(WorldBlockTargets.clip(source, start, end, ClipContext.Block.COLLIDER).normal())
+        return Optional.ofNullable(WorldBlockTargets.clip(source, start, end, ClipContext.Block.OUTLINE).normal())
                 .map(normal -> new ProgramDirection(normal.x, normal.y, normal.z));
     }
 

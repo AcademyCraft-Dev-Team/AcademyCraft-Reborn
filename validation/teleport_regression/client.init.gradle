@@ -1,0 +1,27 @@
+import java.nio.file.Files
+
+// Each invocation owns a fresh game directory and creates a new flat world in it.
+allprojects {
+    afterEvaluate {
+        def runRoot = rootProject.file('run').canonicalFile.toPath()
+        Files.createDirectories(runRoot)
+        def directory = Files.createTempDirectory(runRoot, 'teleport-regression-').toFile()
+        neoForge.runs.named('clientDev') {
+            gameDirectory.set(directory)
+            systemProperty 'academy.teleportRegressionSmoke', 'true'
+            programArguments.addAll('--width', '1280', '--height', '720')
+        }
+        tasks.named('runClientDev') {
+            doFirst {
+                logger.lifecycle("Teleport regression directory: ${directory}")
+                new File(directory, 'options.txt').text = 'onboardAccessibility:false\npauseOnLostFocus:false\nrenderDistance:6\nsimulationDistance:5\n'
+            }
+            doLast {
+                def log = new File(directory, 'logs/latest.log')
+                if (!log.isFile() || !log.text.contains('TELEPORT_REGRESSION_SMOKE_PASSED')) {
+                    throw new GradleException("Teleport regression did not complete: ${log}")
+                }
+            }
+        }
+    }
+}

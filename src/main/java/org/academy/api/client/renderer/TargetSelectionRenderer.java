@@ -21,7 +21,7 @@ public final class TargetSelectionRenderer {
     }
 
     public enum State {
-        PREVIEW(0.45f), LOCKED(0.85f), REGION(0.60f), SECONDARY(0.45f);
+        PREVIEW(0.45f), LOCKED(0.85f), REGION(0.60f), SECONDARY(0.45f), AREA_SELECTION(0.60f);
         private final float opacity;
         State(float opacity) { this.opacity = opacity; }
         public float opacity() { return opacity; }
@@ -47,5 +47,11 @@ public final class TargetSelectionRenderer {
 
     public static void renderRegion(LevelRenderEvent event, Object selectionKey, AABB bounds, Palette palette) {
         TargetSelectionOverlay.request(event, selectionKey, State.REGION, bounds, palette, State.REGION, true);
+    }
+
+    /** The player's own marked volume keeps faint corner lines behind terrain. */
+    public static void renderAreaSelection(LevelRenderEvent event, Object selectionKey, AABB bounds) {
+        TargetSelectionOverlay.request(event, selectionKey, State.AREA_SELECTION, bounds,
+                Palette.TELEPORT, State.AREA_SELECTION, true);
     }
 }

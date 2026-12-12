@@ -37,6 +37,10 @@ public final class PrecisionMentalSettlementSmoke {
         system.setPlayerAvailableCP(playerId, 9_000);
 
         var entry = node(1, PrecisionProgramNodeIds.ON_CAST);
+        var stopped = run(player, List.of(entry, node(2, CommonProgramNodeIds.STOP)),
+                List.of(edge(1, "flow", 2, "flow")));
+        check(stopped.state() == PrecisionOperationRuntime.ExecutionState.COMPLETED,
+                "Mentalout rejected a direct stop without a control action: " + stopped);
         var vector = node(2, CommonProgramNodeIds.VECTOR_CONSTRUCT);
         var factorToText = node(3, id("query/factor_to_text"));
         var definition = AbilityProgramDefinitions.require(AcademyCraft.academy("mentalout"));

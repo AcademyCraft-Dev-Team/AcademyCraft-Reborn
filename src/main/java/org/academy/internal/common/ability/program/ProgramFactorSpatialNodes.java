@@ -15,6 +15,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.AcademyCraft;
@@ -447,8 +448,13 @@ public final class ProgramFactorSpatialNodes {
     }
 
     private static boolean chargeable(ProgramVmContext context, BlockTarget target) {
-        return !target.state().isAir() && (target.state().isSignalSource() || target.state().isRedstoneConductor(caster(context).level(), target.pos())
-                || org.academy.internal.common.util.EnergyChargeHelper.hasBlockEnergyStorage(caster(context).level(), target.pos()));
+        var state = target.state();
+        if (state.isAir()) return false;
+        // Piston bases accept power but are neither signal sources nor conductors.
+        if (state.isSignalSource() || state.getBlock() instanceof PistonBaseBlock) return true;
+        var level = caster(context).level();
+        return state.isRedstoneConductor(level, target.pos())
+                || org.academy.internal.common.util.EnergyChargeHelper.hasBlockEnergyStorage(level, target.pos());
     }
 
     private static ProgramFactor entityMetric(ProgramVmContext context, Entity entity, String kind) {

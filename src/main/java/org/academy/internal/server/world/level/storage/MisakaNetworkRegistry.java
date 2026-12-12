@@ -105,6 +105,12 @@ public final class MisakaNetworkRegistry extends SavedData {
         return Map.copyOf(nodeBinding);
     }
 
+    void replaceRelocatedBindings(Set<BlockPos> affected, Map<BlockPos, UUID> replacements) {
+        nodeBinding.keySet().removeAll(affected);
+        nodeBinding.putAll(replacements);
+        setDirty();
+    }
+
     public Set<UUID> knownNetworkIds() {
         return Set.copyOf(networks.keySet());
     }

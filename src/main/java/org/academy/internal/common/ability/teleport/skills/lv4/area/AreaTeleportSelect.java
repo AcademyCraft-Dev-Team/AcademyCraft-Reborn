@@ -12,6 +12,7 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
@@ -153,6 +154,11 @@ public final class AreaTeleportSelect extends Skill {
         }
 
         @SubscribeEvent
+        public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+            previews = List.of();
+        }
+
+        @SubscribeEvent
         public static void onLevelRender(LevelRenderEvent event) {
             if (previews.isEmpty()) return;
             var minecraft = Minecraft.getInstance();
@@ -162,8 +168,7 @@ public final class AreaTeleportSelect extends Skill {
                 if (!dimension.equals(preview.dimension)) continue;
                 var box = new AABB(preview.min.getX(), preview.min.getY(), preview.min.getZ(),
                         preview.max.getX() + 1.0, preview.max.getY() + 1.0, preview.max.getZ() + 1.0);
-                TargetSelectionRenderer.renderRegion(event, List.of(Client.class, preview.color), box,
-                        TargetSelectionRenderer.Palette.TELEPORT);
+                TargetSelectionRenderer.renderAreaSelection(event, List.of(Client.class, preview.color), box);
             }
         }
 

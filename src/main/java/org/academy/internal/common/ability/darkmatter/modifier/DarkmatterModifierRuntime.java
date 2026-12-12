@@ -7,6 +7,7 @@ import org.academy.internal.common.ability.darkmatter.targeting.DarkmatterTarget
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -15,6 +16,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.tags.TagKey;
+import net.minecraft.util.Unit;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -40,12 +42,15 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.state.pattern.BlockInWorld;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.ItemAbilities;
 import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
 import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
@@ -307,26 +312,18 @@ public final class DarkmatterModifierRuntime {
             event.setCancellationResult(InteractionResult.SUCCESS);
         }
 
-        @SubscribeEvent
+        @SubscribeEvent(priority = EventPriority.LOWEST)
         public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
-            if (!(event.getEntity() instanceof ServerPlayer player)) return;
+            if (!(event.getEntity() instanceof ServerPlayer player) || player.isSpectator()
+                    || event.getUseItem().isFalse()) return;
             var held = player.getItemInHand(event.getHand());
-            if (!usable(held)) return;
+            if (!usable(held) || player.getCooldowns().isOnCooldown(held)) return;
             var harvest = DarkmatterItemUtil.modifierLevel(held, DarkmatterModifiers.HARVEST);
             var till = DarkmatterItemUtil.modifierLevel(held, DarkmatterModifiers.TILL);
             var changed = harvest > 0 && harvest(player, held, event.getHand(),
                     event.getPos(), harvest, event.getHitVec());
             if (!changed && till > 0) {
-                var radius = Math.max(0, till - 1);
-                for (var x = -radius; x <= radius; x++)
-                    for (var z = -radius; z <= radius; z++) {
-                        var pos = event.getPos().offset(x, 0, z);
-                        var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP,
-                                pos, false);
-                        var result = Items.NETHERITE_HOE.useOn(
-                                new UseOnContext(player, event.getHand(), hit));
-                        changed |= result.consumesAction();
-                    }
+                changed = till(player, held, event.getHand(), event.getPos(), till - 1);
             }
             if (changed) {
                 event.setCanceled(true);
@@ -412,6 +409,30 @@ public final class DarkmatterModifierRuntime {
             armor.removeModifier(PROJECTILE_PENETRATION_ID);
             if (existing != null) armor.addTransientModifier(existing);
         }
+    }
+
+    private static boolean till(ServerPlayer player, ItemStack held, InteractionHand hand,
+                                BlockPos center, int radius) {
+        var world = player.level();
+        // NeoForge checks HOE_TILL on the context stack, not the item whose useOn we call.
+        var tool = held.canPerformAction(ItemAbilities.HOE_TILL) ? held : new ItemStack(Items.NETHERITE_HOE);
+        if (tool != held) tool.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
+        var changed = false;
+        for (var x = -radius; x <= radius; x++) {
+            for (var z = -radius; z <= radius; z++) {
+                if (!usable(held) || player.getItemInHand(hand) != held) return changed;
+                var pos = center.offset(x, 0, z);
+                if (!world.hasChunkAt(pos) || !player.mayInteract(world, pos)) continue;
+                if (!player.mayBuild() && !held.canPlaceOnBlockInAdventureMode(
+                        new BlockInWorld(world, pos, false))) continue;
+                var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+                var context = new UseOnContext(world, player, hand, tool, hit);
+                if (!Items.NETHERITE_HOE.useOn(context).consumesAction()) continue;
+                if (tool != held && !player.hasInfiniteMaterials()) damageForUse(player, held, hand, 1);
+                changed = true;
+            }
+        }
+        return changed;
     }
 
     private static boolean harvest(ServerPlayer player, ItemStack held,

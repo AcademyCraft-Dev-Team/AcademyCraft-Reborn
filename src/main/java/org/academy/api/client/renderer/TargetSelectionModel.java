@@ -70,9 +70,27 @@ public final class TargetSelectionModel {
 
     /** Emits narrow flat faces, their low-opacity halo, and two nearly transparent inward scan planes. */
     public static void emit(Layout layout, double seconds, double minimumLineWidth, SurfaceConsumer consumer) {
+        emitCorners(layout, minimumLineWidth, true, consumer);
+        var progress = scanProgress(seconds);
+        var eased = progress * progress * (3 - 2 * progress);
+        var opacity = (float) ((layout.region() ? 0.008 : 0.04) * (1 - progress));
+        if (opacity <= 0) return;
+        for (var fraction : new double[]{0.3 + eased * 0.2, 0.7 - eased * 0.2}) {
+            var y = layout.bounds().minY + layout.bounds().getYsize() * fraction;
+            var p = layout.footprint();
+            consumer.quad(atY(p.get(0), y), atY(p.get(1), y), atY(p.get(2), y), atY(p.get(3), y), opacity);
+        }
+    }
+
+    /** Only region corner strokes, never the scan planes, halo or entity markers. */
+    public static void emitOccludedCorners(Layout layout, double minimumLineWidth, SurfaceConsumer consumer) {
+        if (layout.region()) emitCorners(layout, minimumLineWidth, false, consumer);
+    }
+
+    private static void emitCorners(Layout layout, double minimumLineWidth, boolean halo, SurfaceConsumer consumer) {
         var width = Math.min(layout.cornerLength() * 0.50,
                 Math.max(layout.lineWidth(), minimumLineWidth));
-        for (int layer = 0; layer < 2; layer++) {
+        for (int layer = halo ? 0 : 1; layer < 2; layer++) {
             var thickness = width * (layer == 0 ? 3.0 : 1.0);
             var opacity = layer == 0 ? 0.10f : 1.0f;
             for (int i = 0; i < 4; i++) {
@@ -94,15 +112,6 @@ public final class TargetSelectionModel {
                             new Vec3(corner.x, endY, corner.z + half), new Vec3(corner.x, endY, corner.z - half), opacity);
                 }
             }
-        }
-        var progress = scanProgress(seconds);
-        var eased = progress * progress * (3 - 2 * progress);
-        var opacity = (float) ((layout.region() ? 0.008 : 0.04) * (1 - progress));
-        if (opacity <= 0) return;
-        for (var fraction : new double[]{0.3 + eased * 0.2, 0.7 - eased * 0.2}) {
-            var y = layout.bounds().minY + layout.bounds().getYsize() * fraction;
-            var p = layout.footprint();
-            consumer.quad(atY(p.get(0), y), atY(p.get(1), y), atY(p.get(2), y), atY(p.get(3), y), opacity);
         }
     }
 

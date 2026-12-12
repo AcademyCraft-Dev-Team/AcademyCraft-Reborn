@@ -23,7 +23,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 public abstract class MultiBlock extends BaseEntityBlock {
     public static final EnumProperty<MultiBlockType> TYPE = EnumProperty.create("type", MultiBlockType.class);
@@ -81,17 +80,26 @@ public abstract class MultiBlock extends BaseEntityBlock {
 
     @Override
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighborBlock, @Nullable Orientation orientation, boolean movedByPiston) {
-        var blockEntity = level.getBlockEntity(pos);
-        if (blockEntity instanceof MultiBlockEntity multiBlockEntity) {
-            var blockPosList = getRotatedSubjectBlocks(Objects.requireNonNull(multiBlockEntity.mainPos), state.getValue(BlockStateProperties.HORIZONTAL_FACING), getSubBlocks());
-            blockPosList.add(multiBlockEntity.mainPos);
-            var broken = blockPosList.stream().anyMatch(blockPos -> level.getBlockState(blockPos).isAir() || !(level.getBlockEntity(blockPos) instanceof MultiBlockEntity));
-            if (broken) {
-                for (var subjectBlock : blockPosList) {
-                    level.destroyBlock(subjectBlock, false);
-                }
+        if (level.isClientSide() || !(level.getBlockEntity(pos) instanceof MultiBlockEntity part)
+                || part.mainPos == null) return;
+        var main = part.mainPos;
+        var facing = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
+        var positions = getRotatedSubjectBlocks(main, facing, getSubBlocks());
+        positions.add(main);
+        // A stale reference must never tear down a different machine at the old coordinates.
+        if (!positions.contains(pos) || positions.stream().anyMatch(p -> !level.isLoaded(p))) return;
+        if (positions.stream().anyMatch(p -> !owns(level, p, main, facing))) {
+            for (var p : positions) {
+                if (owns(level, p, main, facing)) level.destroyBlock(p, false);
             }
         }
+    }
+
+    private boolean owns(Level level, BlockPos pos, BlockPos main, Direction facing) {
+        var state = level.getBlockState(pos);
+        return state.is(this) && state.getValue(BlockStateProperties.HORIZONTAL_FACING) == facing
+                && level.getBlockEntity(pos) instanceof MultiBlockEntity part
+                && part.isMain() == main.equals(pos) && main.equals(part.mainPos);
     }
 
     @Override
