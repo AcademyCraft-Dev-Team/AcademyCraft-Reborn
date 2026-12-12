@@ -76,7 +76,7 @@ public final class ChunkLeap extends Skill {
 | `src/main/resources/assets/academy/textures/ability/teleport/skill/chunk_leap/icon.png` | 技能图标（32×32，风格对齐既有 `*/icon.png`） |
 | `src/main/java/org/academy/internal/common/network/PacketTypes.java` | 新增 §4.1 全部 packet type（`PACKET_TYPES.register("chunk_leap_*", ...)`） |
 | `src/main/resources/assets/academy/lang/{en_us,zh_cn}.json` | `skill.academy.chunk_leap`、`app.academy.chunk_leap.*`（GUI 文案/按键标签/设置项） |
-| `src/main/resources/assets/academy/ui/layout/chunk_leap.json` | 新 GUI 布局（§3.2） |
+| `src/main/resources/assets/academy/gui/chunk_leap.json` | 初版 GUI 布局参考（§3.2） |
 | `docs/ABILITY_SKILL_REFERENCE.zh-CN.md` | 在合并后的技能总表中追加区块跃迁行：前置 `academy:area_teleport_select`、消耗/迭代数值与实现状态（原 `ABILITY_SKILL_USAGE_GUIDE.md`、`SKILL_IMPLEMENTATION_CONTROL_MATRIX.md`、`SKILL_EFFECT_COST_ITERATION_STACK_MATRIX.md`、`ability_skill_dependencies.md` 已并入此文件） |
 
 ### 1.3 技能树位置（`SkillInfo`）
@@ -183,12 +183,12 @@ public static final AbilitySystemClient.SkillInfo SKILL_INFO = AbilitySystemClie
 不使用 `App`/`TerminalHud`：地图是技能触发的模态操作界面，不是终端工作区。
 
 ```java
-public final class ChunkLeapScreen extends UiScreen implements SerializedUiDebugHost {
-    public ChunkLeapScreen() { super(Component.translatable("skill.academy.chunk_leap")); }
+public final class ChunkLeapScreen extends UiScreen {
+    public ChunkLeapScreen() { super(Component.translatable("skill.academy.chunk_leap"), AcademyGuiFont.get()); }
 
-    @Override protected void onInit() { /* §3.2 加载布局 + 绑定控制器 */ }
+    @Override protected void onInit() { /* 计算工作区并绑定控制器 */ }
 
-    // 画布走即时模式（ProgramUiGraphics），外壳走 JSON 布局槽位
+    // 画布和外壳都按当前窗口尺寸即时绘制
     @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float a);
     @Override public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float a);
 
@@ -197,9 +197,6 @@ public final class ChunkLeapScreen extends UiScreen implements SerializedUiDebug
     @Override public boolean mouseDragged(MouseButtonEvent e, double mx, double my);
     @Override public boolean mouseScrolled(double mx, double my, double sx, double sy);
     @Override public boolean keyPressed(KeyEvent e);
-
-    @Override public String debugLayoutId() { return "chunk_leap"; }
-    @Override public FrameLayoutWidget debugLayoutRoot() { return getRoot(); }
 }
 ```
 
@@ -207,10 +204,9 @@ public final class ChunkLeapScreen extends UiScreen implements SerializedUiDebug
 
 ### 3.2 布局
 
-**布局文件**：`src/main/resources/assets/academy/ui/layout/chunk_leap.json`（schema 与 `location_teleport.json` 完全一致：`{ "version": 1, "root": { "type": "frame_layout", ... } }`，`gravity` 用 `Gravity` 位常量：17=CENTER、48=TOP、80=BOTTOM、3=LEFT、5=RIGHT）。
-加载方式沿用 `SerializedUiLayout.INSTANCE.load(id, requiredNames, this::fallbackLayout)`，缺失/不兼容时回退到代码构建的 `fallbackLayout()`。
+当前界面由 [`ChunkLeapScreen`](../src/main/java/org/academy/internal/client/gui/screen/ChunkLeapScreen.java) 的 `createWorkspace()` 根据窗口尺寸计算各区域，再由 `extractRenderState()` 绘制。修改运行时布局时以这两处为准。
 
-**槽位表**（`empty` 占位，屏幕按槽位矩形绘制/定位）：
+[`assets/academy/gui/chunk_leap.json`](../src/main/resources/assets/academy/gui/chunk_leap.json) 保存初版布局，下面的槽位表用于对照原设计。
 
 | 槽位名 | 尺寸（逻辑 px） | 用途 |
 | --- | --- | --- |
@@ -704,7 +700,7 @@ public final class SeamlessLoadingScreen extends LevelLoadingScreen {
 | 目标区块预加载 | `TeleportChunkForceManager.forceChunk/forceRegion`（保留兼容） |
 | 面板配色与绘制 | `DataTerminalTheme`（`TELEPORT_ACCENT`/`TELEPORT_SELECTED`/`panel/border/button`） |
 | 结构面板背景 | `BlendQuadWidget` |
-| 布局加载与调试 | `SerializedUiLayout` + `SerializedUiDebugHost`（自动获得 ImGui 布局编辑器） |
+| 工作区布局 | `ChunkLeapScreen.createWorkspace()` 与 `Workspace` |
 | 文案/本地化 | `Component.translatable` + `L10n` |
 | 性能计时 | `AcademyProfiler` |
 | 持久化范式 | `SpatialStorageSavedData` 的 `SavedDataType` + `Codec` |
@@ -815,7 +811,7 @@ public final class SeamlessLoadingScreen extends LevelLoadingScreen {
 | 跨维度触发加载界面 | `ServerPlayer.java:1155` → `PlayerList.sendLevelInfo` → `ClientPacketListener.handleRespawn:1250-1298` → `startWaitingForNewLevel:1634-1645` → `LevelLoadTracker`（`LEVEL_LOAD_CLOSE_DELAY_MS=500`） |
 | 隐藏加载界面的官方入口 | `net/neoforged/neoforge/client/event/RegisterDimensionTransitionScreenEvent`、`DimensionTransitionScreenManager`（NeoForge 26.2.0.70 源） |
 | 现有租约管理器限制 | `TeleportChunkForceManager.java:41`（64 区块上限）、`:55`（`setChunkForced`） |
-| 布局 schema | `assets/academy/ui/layout/location_teleport.json`、`WidgetSerializer`（`FORMAT_VERSION=2`） |
+| 布局实现 | `ChunkLeapScreen.createWorkspace()`，定位传送界面另见 `LocationTeleportLayout.kt` |
 | 批次打断条件 | `BatchProcessor.BatchState.shouldBreakBatch`（pipeline/resourceKey/scissor 变化） |
 | 动态纹理注册 | `MinecraftUiEnvironment.createDynamicTextureSource`（`DynamicTexture` + `textureManager.register`） |
 | 实体 GUI 预览 | `DarkmatterCreationScreen.extractCreaturePreview` → `InventoryScreen.extractEntityInInventoryFollowsMouse` |
@@ -847,14 +843,14 @@ public final class SeamlessLoadingScreen extends LevelLoadingScreen {
 
 | 文件 | 职责 |
 | --- | --- |
-| `client/gui/screen/ChunkLeapScreen` | 全屏地图：JSON 布局 + 即时绘制外壳、缩放/拖动/框选/实体选取、校验与确认面板 |
+| `client/gui/screen/ChunkLeapScreen` | 全屏地图、自适应外壳、缩放/拖动/框选/实体选取、校验与确认面板 |
 | `client/ability/teleport/ChunkMapTexture` | 单张 256×256 动态纹理，1 texel = 1 区块，整屏 1 个四边形 |
 | `client/ability/teleport/ChunkMapViewClient` | 视图请求去抖 150 ms、增量请求、半径/上限夹取 |
 | `client/ability/teleport/ChunkLeapClientConfig` | 持久化设置 + `SkillSettingsRegistry` 模块 |
 | `internal/gui/map/ChunkMapRenderer` | 可见区裁剪、瓦片、网格、选区、实体标记与命中测试；`Geometry` 为可测纯数学 |
 | `internal/gui/map/ChunkMapSelection` | 源/目标选区与实体选取状态 |
 
-**资源与文档**：`ui/layout/chunk_leap.json`、技能图标、`en_us`/`zh_cn` 各 59 条文案、技能矩阵与前置关系文档。
+**资源与文档**：初版布局参考 `gui/chunk_leap.json`、技能图标、`en_us`/`zh_cn` 各 59 条文案、技能矩阵与前置关系文档。
 
 ### 14.2 与设计的偏差
 
