@@ -106,10 +106,9 @@ public final class LocationTeleport extends Skill {
                 }
             }
             if (oldestDeathMark < 0) return false;
-            data.getMarks().remove(oldestDeathMark);
-            data.adjustSelectionsAfterRemoval(oldestDeathMark);
+            data.removeMarks(oldestDeathMark, oldestDeathMark, data.getMarksRevision());
         }
-        data.getMarks().add(new Mark(
+        data.addMark(new Mark(
                 deathMarkName(deathTime),
                 dimension,
                 position.getX(),
@@ -163,7 +162,8 @@ public final class LocationTeleport extends Skill {
                 lastScreen.setMarks(
                         packet.getMarks(),
                         packet.getQuickMarkIndex(),
-                        packet.getDefensiveMarkIndex()
+                        packet.getDefensiveMarkIndex(),
+                        packet.revision
                 );
             }
         }
@@ -232,7 +232,7 @@ public final class LocationTeleport extends Skill {
             if (name.length() > 64) name = name.substring(0, 64);
             var pos = packet.useCurrent ? player.blockPosition()
                     : new BlockPos(packet.x, packet.y, packet.z);
-            data.getMarks().add(new Mark(name, player.level().dimension().identifier().toString(),
+            data.addMark(new Mark(name, player.level().dimension().identifier().toString(),
                     pos.getX(), pos.getY(), pos.getZ()));
             dirtyAndSync(player, data);
         }
@@ -242,10 +242,17 @@ public final class LocationTeleport extends Skill {
             var player = packet.getPacketListener().getPlayer();
             var data = getData(player);
             if (data == null || !Skills.LOCATION_TELEPORT.get().isEnabled(player)) return;
-            var index = packet.getIndex();
-            if (index < 0 || index >= data.getMarks().size()) return;
-            data.getMarks().remove(index);
-            data.adjustSelectionsAfterRemoval(index);
+            if (packet.index < 0 || packet.lastIndex < packet.index || packet.lastIndex >= MILESTONE_MAX_MARKS) return;
+            if (!data.removeMarks(packet.index, packet.lastIndex, packet.revision)) {
+                sync(player, data);
+                return;
+            }
+            RETURN_ANCHORS.computeIfPresent(player.getUUID(), (id, anchor) -> {
+                if (anchor.markIndex < packet.index) return anchor;
+                if (anchor.markIndex <= packet.lastIndex) return null;
+                return new ReturnAnchor(anchor.dimension, anchor.position, anchor.expiresAt,
+                        anchor.markIndex - (packet.lastIndex - packet.index + 1));
+            });
             dirtyAndSync(player, data);
         }
 
@@ -365,7 +372,8 @@ public final class LocationTeleport extends Skill {
                     new MarksSyncPacket(
                             new ArrayList<>(data.getMarks()),
                             data.getQuickMarkIndex(),
-                            data.getDefensiveMarkIndex()
+                            data.getDefensiveMarkIndex(),
+                            data.getMarksRevision()
                     ));
         }
     }
@@ -435,10 +443,18 @@ public final class LocationTeleport extends Skill {
 
     @PacketTarget(ThreadType.SERVER)
     public static final class RemoveMarkPacket extends IndexPacket<RemoveMarkPacket> {
-        public static final StreamCodec<ByteBuf, RemoveMarkPacket> CODEC = ByteBufCodecs.VAR_INT.map(RemoveMarkPacket::new, RemoveMarkPacket::getIndex);
+        public static final StreamCodec<ByteBuf, RemoveMarkPacket> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, RemoveMarkPacket::getIndex,
+                ByteBufCodecs.VAR_INT, packet -> packet.lastIndex,
+                ByteBufCodecs.VAR_LONG, packet -> packet.revision,
+                RemoveMarkPacket::new);
+        private final int lastIndex;
+        private final long revision;
 
-        public RemoveMarkPacket(int index) {
+        public RemoveMarkPacket(int index, int lastIndex, long revision) {
             super(index);
+            this.lastIndex = lastIndex;
+            this.revision = revision;
         }
 
         @Override
@@ -500,6 +516,7 @@ public final class LocationTeleport extends Skill {
                     }
                     ByteBufCodecs.INT.encode(buf, packet.quickMarkIndex);
                     ByteBufCodecs.INT.encode(buf, packet.defensiveMarkIndex);
+                    ByteBufCodecs.VAR_LONG.encode(buf, packet.revision);
                 },
                 buf -> {
                     var count = Math.clamp(ByteBufCodecs.VAR_INT.decode(buf), 0, MILESTONE_MAX_MARKS);
@@ -511,18 +528,21 @@ public final class LocationTeleport extends Skill {
                     return new MarksSyncPacket(
                             marks,
                             ByteBufCodecs.INT.decode(buf),
-                            ByteBufCodecs.INT.decode(buf)
+                            ByteBufCodecs.INT.decode(buf),
+                            ByteBufCodecs.VAR_LONG.decode(buf)
                     );
                 }
         );
         private final List<Mark> marks;
         private final int quickMarkIndex;
         private final int defensiveMarkIndex;
+        private final long revision;
 
-        public MarksSyncPacket(List<Mark> marks, int quickMarkIndex, int defensiveMarkIndex) {
+        public MarksSyncPacket(List<Mark> marks, int quickMarkIndex, int defensiveMarkIndex, long revision) {
             this.marks = List.copyOf(marks);
             this.quickMarkIndex = quickMarkIndex;
             this.defensiveMarkIndex = defensiveMarkIndex;
+            this.revision = revision;
         }
 
         public List<Mark> getMarks() {

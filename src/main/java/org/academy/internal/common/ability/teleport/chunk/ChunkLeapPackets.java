@@ -11,6 +11,7 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import org.jspecify.annotations.Nullable;
 import net.minecraft.world.level.ChunkPos;
@@ -682,6 +683,36 @@ public final class ChunkLeapPackets {
         }
     }
 
+    /** Ordered immediately before a carrier's position or respawn, independent of the map UI. */
+    @PacketTarget(ThreadType.CLIENT)
+    public static final class TravelPacket extends Packet<ClientPacketListener, TravelPacket> {
+        public enum Phase { BEGIN, BEGIN_SWAP, TERRAIN_SENT, CANCEL }
+
+        public static final StreamCodec<ByteBuf, TravelPacket> CODEC = StreamCodec.composite(
+                Identifier.STREAM_CODEC, TravelPacket::destination,
+                ByteBufCodecs.idMapper(i -> Phase.values()[i], Phase::ordinal), TravelPacket::phase, TravelPacket::new);
+        private final Identifier destination;
+        private final Phase phase;
+
+        public TravelPacket(Identifier destination, Phase phase) {
+            this.destination = destination;
+            this.phase = phase;
+        }
+
+        public Identifier destination() {
+            return destination;
+        }
+
+        public Phase phase() {
+            return phase;
+        }
+
+        @Override
+        public PacketType<ClientPacketListener, TravelPacket> getPacketType() {
+            return PacketTypes.CHUNK_LEAP_TRAVEL.get();
+        }
+    }
+
     /** Load progress for the currently viewed rectangle. */
     @PacketTarget(ThreadType.CLIENT)
     public static final class ViewStatusPacket extends Packet<ClientPacketListener, ViewStatusPacket> {
@@ -1084,6 +1115,11 @@ public final class ChunkLeapPackets {
 
     public static final class Client {
         private Client() {
+        }
+
+        @SubscribePacket
+        public static void handleTravel(TravelPacket packet) {
+            org.academy.internal.client.ability.teleport.ChunkLeapTransition.travel(packet);
         }
 
         @SubscribePacket

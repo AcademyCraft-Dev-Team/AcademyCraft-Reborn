@@ -13,7 +13,6 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -26,11 +25,10 @@ import org.academy.api.common.structure.StructureSpaces;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.aeromanip.config.AeromanipConfig;
+import org.academy.internal.common.ability.aeromanip.movement.HighSpeedJetThrust;
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
 import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.ability.aeromanip.skills.lv4.HighSpeedJet;
-import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileStateAdapter;
-import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.sounds.SoundEvents;
 
 import java.util.UUID;
@@ -48,7 +46,6 @@ public final class HighSpeedJetNozzle extends Entity {
             SynchedEntityData.defineId(HighSpeedJetNozzle.class, EntityDataSerializers.BLOCK_POS);
     private static final double JET_LENGTH = 14.0;
     private static final double JET_RADIUS = 1.35;
-    private static final double MAX_JET_SPEED = 6.0;
 
     private UUID ownerUuid;
     private BlockPos supportPos = BlockPos.ZERO;
@@ -274,12 +271,11 @@ public final class HighSpeedJetNozzle extends Entity {
             support = supportEntity();
             if (support == null || !support.isAlive()) return;
             if (support != owner && !isStructureMounted()) {
-                accelerateTarget(
+                HighSpeedJetThrust.push(
                         owner,
                         support,
                         HighSpeedJet.entityThrustDirection(direction),
                         acceleration);
-                support.resetFallDistance();
             }
         }
 
@@ -295,25 +291,8 @@ public final class HighSpeedJetNozzle extends Entity {
                         && !(target instanceof HighSpeedJetNozzle))) {
             if (!insideCapsule(target.getBoundingBox().getCenter(), origin, resolvedEnd,
                     JET_RADIUS * rangeScale + target.getBbWidth() * 0.5)) continue;
-            accelerateTarget(owner, target, direction, acceleration);
-            target.resetFallDistance();
+            HighSpeedJetThrust.push(owner, target, direction, acceleration);
         }
-    }
-
-    private static void accelerateTarget(
-            ServerPlayer owner,
-            Entity target,
-            Vec3 direction,
-            double acceleration
-    ) {
-        EntityMotionGuard.runWithMotionSource(owner, () -> {
-            AeromanipTargeting.accelerateAlong(
-                    target, direction, acceleration, MAX_JET_SPEED, MAX_JET_SPEED);
-            if (target instanceof Projectile projectile) {
-                VectorProjectileStateAdapter.resumeFlight(
-                        projectile, projectile.getDeltaMovement());
-            }
-        });
     }
 
     public boolean jetIntersects(AABB bounds, ServerPlayer owner) {

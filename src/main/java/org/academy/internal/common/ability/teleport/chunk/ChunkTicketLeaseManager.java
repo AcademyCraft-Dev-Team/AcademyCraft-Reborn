@@ -49,6 +49,8 @@ public final class ChunkTicketLeaseManager {
 
     /** Immediate leases: whole set acquired up front, released as a unit. */
     private static final Map<String, Lease> LEASES = new HashMap<>();
+    private static final Map<String, EntityWait> ENTITY_WAITS = new HashMap<>();
+    private static final int ENTITY_LOAD_TIMEOUT = 200;
     /** Desired-but-maybe-not-yet-materialised view leases, drained on tick. */
     private static final Map<String, ViewLease> VIEW_LEASES = new HashMap<>();
     private static final Map<ChunkKey, Integer> REFS = new HashMap<>();
@@ -75,6 +77,15 @@ public final class ChunkTicketLeaseManager {
     private record ChunkKey(Level level, long chunk, int radius, TicketType ticketType) {
     }
 
+    private record EntityWait(Lease lease, int startTick, CompletableFuture<Void> ready) {
+        boolean loaded() {
+            for (var chunk : lease.chunks) {
+                if (!lease.level.areEntitiesLoaded(chunk.pack())) return false;
+            }
+            return true;
+        }
+    }
+
     private ChunkTicketLeaseManager() {
     }
 
@@ -99,14 +110,18 @@ public final class ChunkTicketLeaseManager {
 
     private static Lease acquire(ServerLevel level, String owner, ChunkLeapRegion region, int radius, TicketType type) {
         if (level == null || owner == null || owner.isBlank() || region == null) return null;
-        release(owner);
         var chunks = new ArrayList<ChunkPos>();
-        for (var x = region.minChunkX(); x <= region.maxChunkX(); x++) {
+        for (var x = region.minChunkX(); x <= region.maxChunkX() && chunks.size() < IMMEDIATE_LEASE_CAP; x++) {
             for (var z = region.minChunkZ(); z <= region.maxChunkZ(); z++) {
                 chunks.add(new ChunkPos(x, z));
                 if (chunks.size() >= IMMEDIATE_LEASE_CAP) break;
             }
         }
+        return acquireChunks(level, owner, chunks, radius, type);
+    }
+
+    private static Lease acquireChunks(ServerLevel level, String owner, List<ChunkPos> chunks, int radius, TicketType type) {
+        release(owner);
         var safeRadius = Math.max(0, Math.min(2, radius));
         for (var pos : chunks) {
             acquireTicket(level, pos, safeRadius, type);
@@ -114,6 +129,27 @@ public final class ChunkTicketLeaseManager {
         var lease = new Lease(level, List.copyOf(chunks), safeRadius, type);
         LEASES.put(owner, lease);
         return lease;
+    }
+
+    /** Sparse selections only need tickets at their actual endpoints, not across the empty rectangle. */
+    static synchronized CompletableFuture<Void> loadSelection(ServerLevel level, String owner, ChunkLeapSelection selection) {
+        var lease = acquireChunks(level, owner, selection.chunks(), 1, ChunkLeapTickets.MAP_VIEW.get());
+        return load(owner, lease).thenCompose(ignored -> waitForEntities(owner, lease));
+    }
+
+    static synchronized boolean hasLease(String owner) {
+        return LEASES.containsKey(owner);
+    }
+
+    // FULL terrain and entity storage finish independently. Only selected chunks need entities.
+    private static synchronized CompletableFuture<Void> waitForEntities(String owner, Lease lease) {
+        if (LEASES.get(owner) != lease) {
+            return CompletableFuture.failedFuture(new IllegalStateException("Swap preload was released"));
+        }
+        var wait = new EntityWait(lease, lease.level.getServer().getTickCount(), new CompletableFuture<>());
+        if (wait.loaded()) return CompletableFuture.completedFuture(null);
+        ENTITY_WAITS.put(owner, wait);
+        return wait.ready;
     }
 
     /**
@@ -186,6 +222,8 @@ public final class ChunkTicketLeaseManager {
     }
 
     public static synchronized void release(String owner) {
+        var wait = ENTITY_WAITS.remove(owner);
+        if (wait != null) wait.ready.cancel(false);
         var lease = LEASES.remove(owner);
         if (lease == null) return;
         for (var pos : lease.chunks) {
@@ -235,6 +273,20 @@ public final class ChunkTicketLeaseManager {
 
     @SubscribeEvent
     public static synchronized void onServerTick(ServerTickEvent.Post event) {
+        if (!ENTITY_WAITS.isEmpty()) {
+            for (var owner : List.copyOf(ENTITY_WAITS.keySet())) {
+                var wait = ENTITY_WAITS.get(owner);
+                if (wait == null) continue;
+                if (wait.loaded()) {
+                    ENTITY_WAITS.remove(owner);
+                    wait.ready.complete(null);
+                } else if (event.getServer().getTickCount() - wait.startTick >= ENTITY_LOAD_TIMEOUT) {
+                    ENTITY_WAITS.remove(owner);
+                    release(owner);
+                    wait.ready.completeExceptionally(new IllegalStateException("Timed out loading swap entities"));
+                }
+            }
+        }
         drainViewLeases();
     }
 

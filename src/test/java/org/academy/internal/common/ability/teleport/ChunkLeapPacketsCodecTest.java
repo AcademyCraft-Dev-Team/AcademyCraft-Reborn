@@ -32,6 +32,16 @@ class ChunkLeapPacketsCodecTest {
             ResourceKey.create(Registries.DIMENSION, Identifier.parse("minecraft:overworld"));
 
     @Test
+    void travelAndCancellationAreScopedToTheCarrierDestination() {
+        for (var phase : ChunkLeapPackets.TravelPacket.Phase.values()) {
+            var travel = new ChunkLeapPackets.TravelPacket(Identifier.parse("academy:custom_dimension"), phase);
+            var decoded = roundTrip(travel, ChunkLeapPackets.TravelPacket.CODEC);
+            assertEquals(travel.destination(), decoded.destination());
+            assertEquals(phase, decoded.phase());
+        }
+    }
+
+    @Test
     void viewRequestPreservesRegionAndEpoch() {
         var region = ChunkLeapRegion.ofChunks(OVERWORLD, -12, 34, 8, 5);
         var packet = new ChunkLeapPackets.ViewRequestPacket(region, 7);

@@ -39,11 +39,13 @@ class LocationTeleportScreen : UiScreen(label("title"), AcademyGuiFont.get()) {
     private var lastClickedIndex = -1
     private var lastClickedMark: Mark? = null
     private var lastClickNanos = 0L
+    private var teleportOnRelease = false
 
     private fun clearDoubleClick() {
         lastClickedIndex = -1
         lastClickedMark = null
         lastClickNanos = 0L
+        teleportOnRelease = false
     }
 
     override fun onInit() {
@@ -83,6 +85,7 @@ class LocationTeleportScreen : UiScreen(label("title"), AcademyGuiFont.get()) {
         })
 
     private fun updateLayout() {
+        book.endDrag()
         val guideLabel = if (width < 350) Component.literal("?") else Component.translatable("screen.academy.operation_guide")
         val header = LocationTeleportHeaderWidths(font.width(label("refresh")) + 8,
             font.width(label("close")) + 8, font.width(guideLabel) + 20)
@@ -149,6 +152,7 @@ class LocationTeleportScreen : UiScreen(label("title"), AcademyGuiFont.get()) {
             book.awaitingRemoval -> label("waiting_update")
             !book.hasSnapshot -> label("loading")
             book.marks.isEmpty() -> Component.translatable("academy.location_teleport.empty")
+            book.multiSelected -> label("selected_count", book.selectedRange.count())
             else -> label("selection_hint")
         }
 
@@ -160,7 +164,7 @@ class LocationTeleportScreen : UiScreen(label("title"), AcademyGuiFont.get()) {
             val index = scroll + slot
             val mark = book.marks.getOrNull(index) ?: break
             val row = list.row(slot)
-            val selected = index == book.selectedIndex
+            val selected = index in book.selectedRange
             val hovered = book.canUseIndices && inViewport && contains(row, mouseX, mouseY)
             fill(graphics, row, when {
                 selected -> SELECTED
@@ -175,7 +179,8 @@ class LocationTeleportScreen : UiScreen(label("title"), AcademyGuiFont.get()) {
                 index == book.defensiveIndex -> label("row_defensive")
                 else -> null
             }
-            val tpPill = if (book.canUseIndices && (hovered || selected)) visibleRowTeleportButton(list, slot) else null
+            val tpPill = if (book.canUseIndices && !book.multiSelected && (hovered || selected))
+                visibleRowTeleportButton(list, slot) else null
             val rightLimit = tpPill?.x?.minus(4) ?: (row.right - 5)
             val content = LocationTeleportRect(row.x + 6, baseline(row), (rightLimit - (row.x + 6)).coerceAtLeast(0), font.lineHeight)
             val flagsWidth = flags?.let { font.width(it) + 6 } ?: 0
@@ -215,6 +220,13 @@ class LocationTeleportScreen : UiScreen(label("title"), AcademyGuiFont.get()) {
         if (index == null || mark == null) {
             val status = if (book.awaitingRemoval) "waiting_update" else if (!book.hasSnapshot) "loading" else "select_mark"
             text(graphics, detail.name, label(status), MUTED, mouseX, mouseY)
+            return
+        }
+        if (book.multiSelected) {
+            val last = book.selectedRange.last
+            text(graphics, detail.name, label("selected_count", book.selectedRange.count()), TEXT, mouseX, mouseY)
+            detailRow(graphics, detail.dimension, displayName(mark, index), mouseX, mouseY)
+            detailRow(graphics, detail.coordinates, displayName(book.marks[last], last), mouseX, mouseY)
             return
         }
         text(graphics, detail.name, displayName(mark, index), TEXT, mouseX, mouseY)
@@ -312,6 +324,15 @@ class LocationTeleportScreen : UiScreen(label("title"), AcademyGuiFont.get()) {
     }
 
     private fun renderFooter(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
+        if (book.multiSelected && layout.form == null) {
+            layout.footerSecondary?.let {
+                action(graphics, it, Component.translatable("gui.cancel"), mouseX, mouseY, quiet = true, leftAligned = true)
+            }
+            val deletion = if (book.confirmingIndex != null) label("confirm_remove")
+                else label("remove_count", book.selectedRange.count())
+            action(graphics, layout.footerPrimary, deletion, mouseX, mouseY, primary = true)
+            return
+        }
         val adding = layout.form != null
         val secondary = if (adding) Component.translatable("gui.cancel") else label("add")
         layout.footerSecondary?.let {
@@ -371,6 +392,7 @@ class LocationTeleportScreen : UiScreen(label("title"), AcademyGuiFont.get()) {
     override fun mouseClicked(e: MouseButtonEvent, isDoubleClick: Boolean): Boolean {
         if (ImGuiUtilApi.wantCaptureMouse()) return true
         if (e.button() != 0 || !::layout.isInitialized) return super.mouseClicked(e, isDoubleClick)
+        book.endDrag()
         if (layout.restricted) {
             if (layout.panel.height >= 48 && hit(layout.footerPrimary, e)) {
                 onClose()
@@ -409,22 +431,16 @@ class LocationTeleportScreen : UiScreen(label("title"), AcademyGuiFont.get()) {
         if (marksList != null && slot != null && index != null && index in book.marks.indices && book.canUseIndices) {
             val mark = book.marks[index]
             val tpPill = visibleRowTeleportButton(marksList, slot)
-            if (tpPill != null && hit(tpPill, e)) {
+            if (!book.multiSelected && tpPill != null && hit(tpPill, e)) {
                 clearDoubleClick()
                 MisakaNetworkClient.send(LocationTeleport.TeleportToMarkPacket(index))
                 onClose()
                 return true
             }
             val now = System.nanoTime()
-            val sameMarkDoubleClick = lastClickedIndex == index
+            teleportOnRelease = !book.multiSelected && lastClickedIndex == index
                 && lastClickedMark == mark
                 && (isDoubleClick || (lastClickNanos != 0L && now - lastClickNanos <= DOUBLE_CLICK_WINDOW_NANOS))
-            if (sameMarkDoubleClick) {
-                clearDoubleClick()
-                MisakaNetworkClient.send(LocationTeleport.TeleportToMarkPacket(index))
-                onClose()
-                return true
-            }
             lastClickedIndex = index
             lastClickedMark = mark
             lastClickNanos = now
@@ -434,11 +450,20 @@ class LocationTeleportScreen : UiScreen(label("title"), AcademyGuiFont.get()) {
         clearDoubleClick()
         val detail = layout.detail
         val selectedIndex = book.selectedIndex
-        if (detail != null && selectedIndex != null && hit(detail.remove, e)) {
+        if (book.multiSelected && selectedIndex != null && (primary || secondary)) {
+            when {
+                secondary -> book.clearSelection()
+                book.confirmingIndex == null -> book.beginRemoval(selectedIndex)
+                else -> removeSelection()
+            }
+            guide.reset()
+            return true
+        }
+        if (!book.multiSelected && detail != null && selectedIndex != null && hit(detail.remove, e)) {
             if (book.confirmingIndex == null) {
                 book.beginRemoval(selectedIndex)
             } else if (hit(detail.removalActions[0], e)) {
-                book.confirmRemoval()?.let { MisakaNetworkClient.send(LocationTeleport.RemoveMarkPacket(it)) }
+                removeSelection()
             } else {
                 book.cancelRemoval()
             }
@@ -458,9 +483,40 @@ class LocationTeleportScreen : UiScreen(label("title"), AcademyGuiFont.get()) {
                 MisakaNetworkClient.send(LocationTeleport.TeleportToMarkPacket(it))
                 onClose() // Preserve the existing cast flow, not a result acknowledgement.
             }
-            selectedIndex != null && detail != null && hit(detail.quick, e) -> selectFlag(false)
-            selectedIndex != null && detail != null && hit(detail.defensive, e) -> selectFlag(true)
+            !book.multiSelected && selectedIndex != null && detail != null && hit(detail.quick, e) -> selectFlag(false)
+            !book.multiSelected && selectedIndex != null && detail != null && hit(detail.defensive, e) -> selectFlag(true)
             else -> return super.mouseClicked(e, isDoubleClick)
+        }
+        return true
+    }
+
+    private fun removeSelection() {
+        val last = book.selectedRange.last
+        val first = book.confirmRemoval() ?: return
+        MisakaNetworkClient.send(LocationTeleport.RemoveMarkPacket(first, last, book.revision))
+    }
+
+    private fun extendSelection(list: LocationTeleportListLayout, x: Double, y: Double) {
+        val slot = list.rowAt(x, y) ?: return
+        if (book.extendDrag(scroll + slot)) clearDoubleClick()
+    }
+
+    override fun mouseDragged(e: MouseButtonEvent, mouseX: Double, mouseY: Double): Boolean {
+        if (e.button() != 0 || !book.dragging) return super.mouseDragged(e, mouseX, mouseY)
+        if (!ImGuiUtilApi.wantCaptureMouse()) layout.marks?.let { extendSelection(it, e.x(), e.y()) }
+        return true
+    }
+
+    override fun mouseReleased(e: MouseButtonEvent): Boolean {
+        if (e.button() != 0 || !book.dragging) return super.mouseReleased(e)
+        book.endDrag()
+        if (teleportOnRelease) {
+            val slot = layout.marks?.rowAt(e.x(), e.y())
+            if (!ImGuiUtilApi.wantCaptureMouse() && slot != null && scroll + slot == lastClickedIndex) {
+                MisakaNetworkClient.send(LocationTeleport.TeleportToMarkPacket(lastClickedIndex))
+                onClose()
+            }
+            clearDoubleClick()
         }
         return true
     }
@@ -488,6 +544,10 @@ class LocationTeleportScreen : UiScreen(label("title"), AcademyGuiFont.get()) {
             }
             if (book.confirmingIndex != null) {
                 book.cancelRemoval()
+                return true
+            }
+            if (book.multiSelected) {
+                book.clearSelection()
                 return true
             }
         }
@@ -546,6 +606,7 @@ class LocationTeleportScreen : UiScreen(label("title"), AcademyGuiFont.get()) {
             if (scroll != old) {
                 book.cancelRemoval()
                 clearDoubleClick()
+                extendSelection(list, mouseX, mouseY)
             }
             return true
         }
@@ -558,9 +619,9 @@ class LocationTeleportScreen : UiScreen(label("title"), AcademyGuiFont.get()) {
         layout.marks?.let { scroll = scroll.coerceIn(0, maxScroll(it)) }
     }
 
-    fun setMarks(marks: List<Mark>, quickMarkIndex: Int, defensiveMarkIndex: Int) {
+    fun setMarks(marks: List<Mark>, quickMarkIndex: Int, defensiveMarkIndex: Int, revision: Long) {
         clearDoubleClick()
-        book.setMarks(marks, quickMarkIndex, defensiveMarkIndex)
+        book.setMarks(marks, quickMarkIndex, defensiveMarkIndex, revision)
         if (::layout.isInitialized) clampScroll()
     }
 
@@ -598,13 +659,13 @@ class LocationTeleportScreen : UiScreen(label("title"), AcademyGuiFont.get()) {
 internal fun parseLocationTeleportCoordinates(values: List<String>): List<Int?> = values.map { it.trim().toIntOrNull() }
 
 internal class LocationTeleportBook {
-    private class Snapshot(val marks: List<Mark>, val quickIndex: Int, val defensiveIndex: Int)
-    private data class Removal(val snapshot: Snapshot, val index: Int)
-    private data class PendingRemoval(val mark: Mark, val oldOccurrences: Int)
+    private class Snapshot(val marks: List<Mark>, val quickIndex: Int, val defensiveIndex: Int, val revision: Long)
+    private data class Removal(val snapshot: Snapshot, val range: IntRange)
 
     private var snapshot: Snapshot? = null
     private var confirmation: Removal? = null
-    private var pendingRemoval: PendingRemoval? = null
+    private var pendingRemoval: Snapshot? = null
+    private var dragAnchor: Int? = null
 
     val marks: List<Mark> get() = snapshot?.marks.orEmpty()
     val quickIndex: Int get() = snapshot?.quickIndex ?: -1
@@ -612,40 +673,68 @@ internal class LocationTeleportBook {
     val hasSnapshot: Boolean get() = snapshot != null
     val awaitingRemoval: Boolean get() = pendingRemoval != null
     val canUseIndices: Boolean get() = hasSnapshot && !awaitingRemoval
-    val confirmingIndex: Int? get() = confirmation?.index
-    var selectedIndex: Int? = null
+    val confirmingIndex: Int? get() = confirmation?.range?.first
+    val revision: Long get() = snapshot?.revision ?: 0L
+    val dragging: Boolean get() = dragAnchor != null
+    var selectedRange: IntRange = IntRange.EMPTY
         private set
+    val selectedIndex: Int? get() = selectedRange.firstOrNull()
+    val multiSelected: Boolean get() = selectedRange.last > selectedRange.first
 
-    fun setMarks(marks: List<Mark>, quickIndex: Int, defensiveIndex: Int) {
+    fun setMarks(marks: List<Mark>, quickIndex: Int, defensiveIndex: Int, revision: Long = 0L) {
         val previousMarks = this.marks
         val previousIndex = selectedIndex
+        val sameSnapshot = previousMarks == marks && this.revision == revision
+        endDrag()
         cancelRemoval()
-        // A refresh, save, or flag sync may already be in flight. A sync still showing all
-        // occurrences of the deleted mark does not make the old server indices safe again.
+        // A flag sync already in flight must not unlock the old indices during a batch deletion.
         pendingRemoval?.let { pending ->
-            if (marks.count { it == pending.mark } < pending.oldOccurrences) pendingRemoval = null
+            if (revision != pending.revision || marks != pending.marks) pendingRemoval = null
         }
-        snapshot = Snapshot(marks.toList(), quickIndex, defensiveIndex)
-        selectedIndex = when {
-            !canUseIndices || previousIndex == null -> null
-            previousMarks == marks -> previousIndex
+        snapshot = Snapshot(marks.toList(), quickIndex, defensiveIndex, revision)
+        selectedRange = when {
+            !canUseIndices || previousIndex == null -> IntRange.EMPTY
+            sameSnapshot -> selectedRange
+            multiSelected -> IntRange.EMPTY
             else -> {
                 val previousMark = previousMarks[previousIndex]
                 if (previousMarks.count { it == previousMark } == 1 && marks.count { it == previousMark } == 1) {
-                    marks.indexOf(previousMark)
-                } else null
+                    marks.indexOf(previousMark).let { it..it }
+                } else IntRange.EMPTY
             }
         }
     }
 
     fun select(index: Int) {
+        if (!canUseIndices || index !in marks.indices) return
         cancelRemoval()
-        if (canUseIndices && index in marks.indices) selectedIndex = index
+        dragAnchor = index
+        selectedRange = index..index
+    }
+
+    fun extendDrag(index: Int): Boolean {
+        val anchor = dragAnchor ?: return false
+        if (!canUseIndices || index !in marks.indices) return false
+        val range = minOf(anchor, index)..maxOf(anchor, index)
+        if (range == selectedRange) return false
+        selectedRange = range
+        return true
+    }
+
+    fun endDrag() {
+        dragAnchor = null
+    }
+
+    fun clearSelection() {
+        endDrag()
+        cancelRemoval()
+        selectedRange = IntRange.EMPTY
     }
 
     fun beginRemoval(index: Int) {
         val current = snapshot ?: return
-        if (canUseIndices && selectedIndex == index) confirmation = Removal(current, index)
+        endDrag()
+        if (canUseIndices && selectedIndex == index) confirmation = Removal(current, selectedRange)
     }
 
     fun cancelRemoval() {
@@ -655,15 +744,14 @@ internal class LocationTeleportBook {
     fun confirmRemoval(): Int? {
         val removal = confirmation ?: return null
         cancelRemoval()
-        if (!canUseIndices || removal.snapshot !== snapshot || removal.index != selectedIndex) return null
-        val mark = removal.snapshot.marks[removal.index]
-        pendingRemoval = PendingRemoval(mark, removal.snapshot.marks.count { it == mark })
-        selectedIndex = null
-        return removal.index
+        if (!canUseIndices || removal.snapshot !== snapshot || removal.range != selectedRange) return null
+        pendingRemoval = removal.snapshot
+        clearSelection()
+        return removal.range.first
     }
 
     fun flagTarget(defensive: Boolean): Int? {
-        if (!canUseIndices) return null
+        if (!canUseIndices || multiSelected) return null
         val index = selectedIndex ?: return null
         return if (index == (if (defensive) defensiveIndex else quickIndex)) -1 else index
     }

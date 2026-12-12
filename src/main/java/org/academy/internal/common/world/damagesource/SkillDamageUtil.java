@@ -13,6 +13,7 @@ import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.internal.common.ability.aeromanip.skills.lv3.AtmosphereShield;
 import org.academy.internal.common.ability.darkmatter.targeting.DarkmatterTargeting;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.mixin.common.LivingEntityDamageInvoker;
@@ -158,6 +159,7 @@ public final class SkillDamageUtil {
                                                    LivingEntity target, @Nullable Skill skill,
                                                    DamageSource source, float amount) {
         if (!canApplyDirectDamage(level, target, source, amount)) return false;
+        if (AtmosphereShield.Server.negateDamage(target, source, amount)) return false;
         try (var ignored = org.academy.api.server.damage.HealthDamageObservations.begin(target, source, amount)) {
             return applyDirectWithFallback(level, attacker, target, skill, source, amount);
         }

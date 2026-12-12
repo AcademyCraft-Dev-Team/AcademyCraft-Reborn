@@ -3,6 +3,7 @@ package org.academy.internal.client.ability.teleport;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -11,6 +12,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * trips, or fails to hide it for our own jump.
  */
 class ChunkLeapTransitionWindowTest {
+    @Test
+    void holdsTheOldSceneUntilReadyAndRevealsTheNewSceneUnderBlur() {
+        var first = ChunkLeapTransition.frame(0, -1);
+        assertEquals(0, first.strength());
+        var waiting = ChunkLeapTransition.frame(2_000, -1);
+        assertEquals(1, waiting.strength());
+        assertEquals(0, waiting.reveal());
+        var switching = ChunkLeapTransition.frame(2_040, 40);
+        assertTrue(switching.strength() > 0.9f);
+        assertTrue(switching.reveal() > 0 && switching.reveal() < 1);
+        var ready = ChunkLeapTransition.frame(2_200, 200);
+        assertEquals(0, ready.strength());
+        assertEquals(1, ready.reveal());
+    }
+
     private static final long WINDOW = 15_000L;
 
     @Test

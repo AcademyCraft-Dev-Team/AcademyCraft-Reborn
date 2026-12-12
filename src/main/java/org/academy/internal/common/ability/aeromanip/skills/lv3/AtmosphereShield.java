@@ -12,6 +12,8 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -40,6 +42,7 @@ import org.academy.api.common.ability.SkillProficiencyProfile;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.damage.HealthDamageObservations;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.*;
 import org.academy.internal.common.ability.aeromanip.config.AeromanipConfig;
@@ -55,6 +58,7 @@ import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -87,6 +91,39 @@ public final class AtmosphereShield extends Skill {
 
     static float effectAirCost(float configured) {
         return Float.isFinite(configured) ? Math.max(0.0f, configured) : 8.0f;
+    }
+
+    static boolean negates(float damage, double maxCp) {
+        return Double.isFinite(maxCp) && damage > 0 && damage < (float) (maxCp * 0.02);
+    }
+
+    /** One iteration point advances a fixed cancellation charge by five percent. */
+    static final class NegationBudget {
+        static final int ITERATION_POINTS = 20;
+        private static final double COST = 5;
+        private final double[] charges = new double[20];
+        private long lastTick = Long.MIN_VALUE;
+        private double spent;
+
+        double due(long now, double maxCp) {
+            if (lastTick == Long.MIN_VALUE || now < lastTick || now - lastTick >= charges.length) {
+                Arrays.fill(charges, 0);
+                spent = 0;
+            } else {
+                for (long tick = lastTick; tick < now; tick++) {
+                    int slot = Math.floorMod(tick + 1, charges.length);
+                    spent -= charges[slot];
+                    charges[slot] = 0;
+                }
+            }
+            lastTick = now;
+            return spent + COST <= maxCp * 0.40 ? COST : 0;
+        }
+
+        void record(double amount) {
+            charges[Math.floorMod(lastTick, charges.length)] += amount;
+            spent += amount;
+        }
     }
 
     @Override
@@ -157,6 +194,7 @@ public final class AtmosphereShield extends Skill {
     public static final class Server {
         private static final Set<ServerPlayer> ACTIVE =
                 Collections.newSetFromMap(new WeakHashMap<>());
+        private static final Map<ServerPlayer, NegationBudget> NEGATIONS = new WeakHashMap<>();
 
         private Server() {
         }
@@ -171,6 +209,28 @@ public final class AtmosphereShield extends Skill {
         public static boolean isActive(ServerPlayer player) {
             return player != null && ACTIVE.contains(player)
                     && Skills.ATMOSPHERE_SHIELD.get().isEnabled(player);
+        }
+
+        /** Called before vanilla hurt or a direct category writer opens its damage container. */
+        public static boolean negateDamage(LivingEntity target, DamageSource source, float damage) {
+            if (!(target instanceof ServerPlayer player) || !player.isAlive() || !isActive(player)) return false;
+            var skill = Skills.ATMOSPHERE_SHIELD.get();
+            var cp = AbilitySystemServer.resourceAccount(player, skill, NegationBudget.ITERATION_POINTS);
+            double capacity = cp.capacity();
+            if (!negates(damage, capacity)) return false;
+            // The outer skill receipt may otherwise publish a damage intent even after hurt returned false.
+            HealthDamageObservations.freezeIntendedDamage(player, source, 0.0f, false);
+            var budget = NEGATIONS.computeIfAbsent(player, ignored -> new NegationBudget());
+            double cost = budget.due(player.level().getGameTime(), capacity);
+            if (cost > 0 && cp.current() > 0) {
+                var payment = cp.debit(Math.min(cost, cp.current()));
+                if (payment != null) {
+                    budget.record(payment.amount());
+                    payment.commit();
+                }
+            }
+            skill.reportActivity(player, true);
+            return true;
         }
 
         private static void start(ServerPlayer player) {
@@ -240,14 +300,6 @@ public final class AtmosphereShield extends Skill {
             if (event.getSource().is(DamageTypeTags.BYPASSES_SHIELD)) return;
             if (!canAffordEffectAir(player)) return;
             var system = AbilitySystemServer.getSystem(player);
-            var immunityThreshold = skill.hasProficiencyMilestone(player, 3) ? 6.0f : 4.0f;
-            var lowDamageCost = skill.adjustProficiencyCost(player, SkillProficiencyProfile.CostKind.DYNAMIC, 10.0f);
-            if (event.getAmount() < immunityThreshold && system.tryTimedOccupation(
-                    player.getUUID(), lowDamageCost, skill, 5
-            ) && tryConsumeEffectAir(player)) {
-                event.setCanceled(true);
-                return;
-            }
             var level = Math.clamp(skill.getLevel(player), 0, 2);
             var reduction = REDUCTION[level];
             if (skill.hasProficiencyMilestone(player, 3)) reduction = Math.min(0.5f, reduction + 0.1f);

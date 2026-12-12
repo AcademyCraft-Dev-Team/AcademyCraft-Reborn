@@ -16,6 +16,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
@@ -24,7 +29,14 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.teleport.effect.NeedleDamage;
+import org.academy.internal.common.ability.teleport.effect.TeleportedItems;
 import org.academy.internal.common.ability.teleport.targeting.TeleportTargeting;
+import org.academy.internal.common.attachment.AttachmentTypes;
+import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.academy.internal.common.world.damagesource.CategoryDamageRuntime;
 
 import java.util.List;
 import java.util.UUID;
@@ -53,6 +65,8 @@ public final class ThreateningTeleportGameTests {
         var connection = new Connection(PacketFlow.SERVERBOUND);
         new EmbeddedChannel(connection);
         level.getServer().getPlayerList().placeNewPlayer(connection, source, cookie);
+        source.connection.markClientLoaded();
+        source.setGameMode(GameType.SURVIVAL);
         try {
             var origin = helper.absoluteVec(new Vec3(2.5, 3, 5.5));
             source.snapTo(origin.x, origin.y, origin.z, -90, 0);
@@ -87,6 +101,41 @@ public final class ThreateningTeleportGameTests {
             for (int y = 3; y <= 8; y++) for (int z = 4; z <= 6; z++) helper.setBlock(6, y, z, Blocks.AIR);
             helper.assertTrue(TeleportTargeting.findFirstLivingEntity(source, 64) == target,
                     "A visible entity must retain ordinary targeting");
+            target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(16);
+            target.setHealth(16);
+            var attack = SkillDamageSource.of(source, Skills.THREATENING_TELEPORT.get());
+            for (int i = 1; i <= 4; i++) {
+                target.invulnerableTime = 0;
+                ThreateningTeleport.Server.hit(source, target, new ItemStack(Items.COBBLESTONE), false, attack, 4);
+                if (i < 4) {
+                    var paid = target.getData(AttachmentTypes.TELEPORTED_ITEMS);
+                    helper.assertTrue(paid.size() == 1 && paid.getFirst().stack().getCount() == i,
+                            "Surviving hits must retain all paid units, hit " + i);
+                }
+            }
+            helper.assertTrue(!target.isAlive(), "The fourth hit must be lethal");
+            TeleportedItems.release(target);
+            var count = level.getEntitiesOfClass(ItemEntity.class, target.getBoundingBox().inflate(2)).stream()
+                    .map(ItemEntity::getItem).filter(stack -> stack.is(Items.COBBLESTONE))
+                    .mapToInt(ItemStack::getCount).sum();
+            helper.assertTrue(count == 4, "Repeated death callbacks must produce exactly four cobblestone");
+
+            var pinned = helper.spawn(EntityTypes.COW, 8, 3, 5);
+            pinned.getAttribute(Attributes.MAX_HEALTH).setBaseValue(40);
+            pinned.setHealth(40);
+            var iron = NeedleDamage.ironSwordBonus();
+            helper.assertTrue(iron == 5, "Needles must use the iron sword's main-hand attack bonus");
+            var placed = new NeedleDamage(SkillDamageSource.of(source, Skills.SELF_TELEPORT.get()));
+            pinned.hurtServer(level, placed, 1 + iron);
+            helper.assertTrue(pinned.getHealth() == 31 && !NeedleDamage.isPinned(pinned),
+                    "One placed needle must deal nine health damage without pinning");
+            pinned.invulnerableTime = 0;
+            ThreateningTeleport.Server.hit(source, pinned, ItemStack.EMPTY, false, new NeedleDamage(attack), 4 + iron);
+            helper.assertTrue(pinned.getHealth() == 17.5f && NeedleDamage.isPinned(pinned)
+                            && EntityMotionGuard.isImprisoned(pinned) && CategoryDamageRuntime.blocksMobAttack(pinned),
+                    "Both deliveries must contribute actual damage to one movement and attack lock");
+            helper.assertTrue(!pinned.hasData(AttachmentTypes.TELEPORTED_ITEMS),
+                    "A cast that consumed nothing must not create a returnable item");
         } finally {
             level.getServer().getPlayerList().remove(source);
         }

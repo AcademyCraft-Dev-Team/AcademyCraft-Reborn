@@ -7,7 +7,6 @@ import org.academy.internal.common.ability.teleport.map.ChunkMapViewService;
 import org.academy.internal.common.ability.teleport.map.MapTileBuilder;
 import org.academy.internal.common.ability.teleport.targeting.TeleportEntityLookup;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSafety;
-import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.ability.teleport.targeting.TeleportStructures;
 import org.academy.api.common.ability.program.ProgramStructureReference;
 import org.academy.api.common.structure.StructureTeleports;
@@ -120,10 +119,14 @@ public final class ChunkSwapService {
         // before the swap ran, getChunkNow returned null, and the pair was skipped silently.
         var ownerA = ChunkTicketLeaseManager.preloadOwner(player.getUUID()) + ":a";
         var ownerB = ChunkTicketLeaseManager.preloadOwner(player.getUUID()) + ":b";
+        if (ChunkTicketLeaseManager.hasLease(ownerA) || ChunkTicketLeaseManager.hasLease(ownerB)) {
+            MisakaNetworkServer.send(player, new ChunkLeapPackets.SwapResultPacket(
+                    packet.opId(), false, "chunk_leap.reason.busy", List.of()));
+            return;
+        }
         var boundsA = source.bounds();
-        var boundsB = target.bounds();
-        var loadA = ChunkTicketLeaseManager.acquireAndLoad(levelA, ownerA, boundsA);
-        var loadB = ChunkTicketLeaseManager.acquireAndLoad(levelB, ownerB, boundsB);
+        var loadA = ChunkTicketLeaseManager.loadSelection(levelA, ownerA, source);
+        var loadB = ChunkTicketLeaseManager.loadSelection(levelB, ownerB, target);
         var total = source.count();
         // Report progress while the regions load, then once more when they are ready, so the map can show
         // "preloading" instead of appearing stuck before the swap begins.
@@ -247,6 +250,7 @@ public final class ChunkSwapService {
                 iterator.remove();
                 AcademyCraft.LOGGER.error("Chunk leap lighting rebuild failed for operation {}", swap.opId,
                         exception.getCause());
+                swap.carriedPlayers.forEach(ChunkLeapTravel::terrainSent);
                 if (!swap.player.isRemoved() && !swap.player.hasDisconnected()) {
                     MisakaNetworkServer.send(swap.player, new ChunkLeapPackets.SwapResultPacket(
                             swap.opId, false, "chunk_leap.reason.relight_failed", List.of()));
@@ -268,6 +272,7 @@ public final class ChunkSwapService {
                     invalidateGodView(carried);
                 }
                 resyncSurroundings(carried, crossDimension);
+                ChunkLeapTravel.terrainSent(carried);
                 scheduleCarrierResync(carried, tick, crossDimension);
             }
             resendSwappedChunks(swap);
@@ -301,22 +306,26 @@ public final class ChunkSwapService {
             var posB = swap.target.chunkAt(swap.cursor);
             var chunkA = swap.levelA.getChunkSource().getChunkNow(posA.x(), posA.z());
             var chunkB = swap.levelB.getChunkSource().getChunkNow(posB.x(), posB.z());
-            if (chunkA != null && chunkB != null) {
-                final ChunkRegionSwap.Result result;
-                try { result = crossDimension
-                        ? ChunkRegionSwap.applyAcrossLevels(swap.levelA, chunkA, swap.levelB, chunkB,
-                        swap.source.bounds(), swap.target.bounds(), swap.movePlayers, swap.player)
-                        : ChunkRegionSwap.apply(swap.levelA, chunkA, chunkB,
-                        swap.source.bounds(), swap.target.bounds(), swap.movePlayers, swap.player);
-                } catch (RuntimeException refused) {
-                    swap.structureFailure = true;
-                    swap.structureFailureReason = structureRefusalReason(refused);
-                    AcademyCraft.LOGGER.warn("Chunk pair physical structure relocation refused: {}", refused.getMessage());
-                    return;
-                }
-                swap.carriedPlayers.addAll(result.playersMoved());
-                swap.lightingTasks.add(result.lightingTask());
+            if (chunkA == null || chunkB == null) {
+                swap.structureFailure = true;
+                swap.structureFailureReason = "chunk_leap.reason.load_failed";
+                return;
             }
+            final ChunkRegionSwap.Result result;
+            try {
+                result = crossDimension
+                        ? ChunkRegionSwap.applyAcrossLevels(swap.levelA, chunkA, swap.levelB, chunkB,
+                                swap.source.bounds(), swap.target.bounds(), swap.movePlayers, swap.player)
+                        : ChunkRegionSwap.apply(swap.levelA, chunkA, chunkB,
+                                swap.source.bounds(), swap.target.bounds(), swap.movePlayers, swap.player);
+            } catch (RuntimeException refused) {
+                swap.structureFailure = true;
+                swap.structureFailureReason = structureRefusalReason(refused);
+                AcademyCraft.LOGGER.warn("Chunk pair physical structure relocation refused: {}", refused.getMessage());
+                return;
+            }
+            swap.carriedPlayers.addAll(result.playersMoved());
+            swap.lightingTasks.add(result.lightingTask());
             swap.cursor++;
             if (net.minecraft.util.Util.getMillis() >= deadline) return;
         }
@@ -553,7 +562,7 @@ public final class ChunkSwapService {
                         return;
                     }
                     var charged = skill.executeEntityTeleport(player, () -> {
-                        var arrived = TeleportSync.teleportInstantlyAndResolve(subject, target, safe);
+                        var arrived = ChunkLeapTravel.move(subject, target, safe, false);
                         if (arrived != null) {
                             arrived.resetFallDistance();
                             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 9);
@@ -706,8 +715,7 @@ public final class ChunkSwapService {
             return;
         }
         var charged = skill.executeEntityTeleport(player, () -> {
-            var ok = TeleportSync.teleportInstantly(player, level, safe,
-                    player.getYRot(), player.getXRot());
+            var ok = ChunkLeapTravel.move(player, level, safe, true) != null;
             if (ok) {
                 player.resetFallDistance();
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 9);
@@ -1069,10 +1077,10 @@ public final class ChunkSwapService {
         if (source == null || target == null) return "chunk_leap.reason.invalid_region";
         if (source.isEmpty() || target.isEmpty()) return "chunk_leap.reason.invalid_region";
         if (source.count() > MAX_SWAP_CHUNKS) return "chunk_leap.reason.too_large";
-        // A target anchored where the source already is would swap every chunk with itself.
-        if (source.dimension().equals(target.dimension())
-                && source.originChunkX() == target.originChunkX()
-                && source.originChunkZ() == target.originChunkZ()) {
+        // Each chunk may participate in exactly one pair, or a passenger can be moved twice.
+        var occupied = new HashSet<>(source.chunks());
+        if (occupied.size() != source.count()) return "chunk_leap.reason.invalid_region";
+        if (source.dimension().equals(target.dimension()) && target.chunks().stream().anyMatch(occupied::contains)) {
             return "chunk_leap.reason.overlap";
         }
         return null;

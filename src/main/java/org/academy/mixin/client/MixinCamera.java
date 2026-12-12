@@ -111,6 +111,7 @@ public abstract class MixinCamera implements CameraSmoothingBridge {
     private void academy$applyWideAreaInterferenceCamera(DeltaTracker deltaTracker, CallbackInfo ci) {
         if (!WideAreaInterferenceClientState.hasCameraOverride()) return;
         if (WideAreaInterferenceClientState.isRtsView()) {
+            WideAreaInterferenceClientState.advanceFrame();
             depthFar = Math.max(depthFar, (float) WideAreaInterferenceClientState.pickDistance());
         }
         academy$setPosition(WideAreaInterferenceClientState.cameraPosition());

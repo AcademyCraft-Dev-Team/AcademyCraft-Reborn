@@ -49,6 +49,7 @@ import org.academy.internal.common.ability.program.ProgramReach;
 import org.academy.internal.common.ability.program.registry.AbilityProgramSpatialRanges;
 import org.academy.internal.common.ability.program.ProgramPowerScale;
 import org.academy.internal.common.ability.program.ServerProgramTargetResolver;
+import org.academy.internal.common.ability.teleport.effect.NeedleDamage;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSafety;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
@@ -618,8 +619,10 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                 var inventory = snapshotInventory();
                 var spawned = new ArrayList<ItemEntity>();
                 var rawDamage = damage ? blockItemRawDamage(target, transmitted) : 0.0f;
+                var needle = damage && NeedleDamage.isNeedle(transmitted);
+                var itemDamage = needle ? 1.0f + NeedleDamage.ironSwordBonus() : rawDamage;
                 var damagePlan = damage
-                        ? planDamageAtTarget(rawDamage, 1.0f, entitiesTouchingBlockCell(target))
+                        ? planDamageAtTarget(itemDamage, 1.0f, entitiesTouchingBlockCell(target))
                         : List.<BlockItemDamage>of();
                 try {
                     charge(Skills.SELF_TELEPORT.get(), blockItemTeleportCost(damagePlan.isEmpty() ? 0.0f : rawDamage));
@@ -635,7 +638,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                     } else {
                         spawned.add(spawnItem(target, transmitted));
                     }
-                    damageAtTarget(damagePlan);
+                    damageAtTarget(damagePlan, needle);
                     player.getInventory().setChanged();
                     // Completed inventory/world transfers survive a later node's CP failure.
                     return ProgramActionTransaction.Undo.NONE;
@@ -993,7 +996,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             }
             charge(Skills.SELF_TELEPORT.get(), ProgramPowerScale.cost(10.0f, power));
             var undo = org.academy.api.server.ability.teleport.SpatialInterference.suppress(living, durationTicks);
-            if (damage) damageAtTarget(planDamageAtTarget(0, ProgramPowerScale.damageMultiplier(power), List.of(target)));
+            if (damage) damageAtTarget(planDamageAtTarget(0, ProgramPowerScale.damageMultiplier(power), List.of(target)), false);
             return undo::run;
         };
     }
@@ -1025,13 +1028,16 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
         return List.copyOf(result);
     }
 
-    private void damageAtTarget(List<BlockItemDamage> damagePlan) {
+    private void damageAtTarget(List<BlockItemDamage> damagePlan, boolean needle) {
         if (damagePlan.isEmpty()) return;
         var source = SkillDamageSource.of(player, Skills.SELF_TELEPORT.get(), DamageTypes.SPACE_DAMAGE);
+        if (needle) source = new NeedleDamage(source);
         for (var damage : damagePlan) {
             if (damage.target().isAlive()) {
-                DamageComposition.hurt(damage.target(), targets.level(), source,
-                        damage.baseDamage(), damage.maxHealthPart());
+                // Only living entities pass through AcademyDamageRules' final damage stage.
+                var amount = needle && !(damage.target() instanceof LivingEntity)
+                        ? NeedleDamage.finalDamage(damage.baseDamage()) : damage.baseDamage();
+                DamageComposition.hurt(damage.target(), targets.level(), source, amount, damage.maxHealthPart());
             }
         }
     }

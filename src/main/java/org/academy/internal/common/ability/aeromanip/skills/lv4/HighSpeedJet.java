@@ -344,7 +344,7 @@ public final class HighSpeedJet extends Skill {
             if (target instanceof BlockPlacement block
                     && !level.getBlockState(block.pos())
                     .isFaceSturdy(level, block.pos(), block.face())) return;
-            tryPlaceNozzle(player, target, false, null, 1.0f);
+            tryPlaceNozzle(player, target, false, 1.0f);
         }
 
         @SubscribePacket
@@ -440,8 +440,6 @@ public final class HighSpeedJet extends Skill {
             var face = nearestFace(direction);
             return requirePlacedNozzle(player,
                     new BlockPlacement(supportPos.immutable(), face),
-                    true,
-                    direction,
                     costMultiplier);
         }
 
@@ -457,9 +455,7 @@ public final class HighSpeedJet extends Skill {
                 throw new IllegalArgumentException("Entity cannot support a temporary jet nozzle");
             }
             return requirePlacedNozzle(player,
-                    new EntityPlacement(support),
-                    true,
-                    normalizedDirection(direction),
+                    new EntityPlacement(support, normalizedDirection(direction)),
                     costMultiplier);
         }
 
@@ -528,12 +524,9 @@ public final class HighSpeedJet extends Skill {
         private static HighSpeedJetNozzle requirePlacedNozzle(
                 ServerPlayer player,
                 PlacementTarget target,
-                boolean temporary,
-                Vec3 suppliedDirection,
                 float costMultiplier
         ) {
-            var nozzle = tryPlaceNozzle(
-                    player, target, temporary, suppliedDirection, costMultiplier);
+            var nozzle = tryPlaceNozzle(player, target, true, costMultiplier);
             if (nozzle == null) {
                 throw new IllegalStateException("Jet nozzle placement was rejected");
             }
@@ -544,7 +537,6 @@ public final class HighSpeedJet extends Skill {
                 ServerPlayer player,
                 PlacementTarget target,
                 boolean temporary,
-                Vec3 suppliedDirection,
                 float costMultiplier
         ) {
             if (!(player.level() instanceof ServerLevel level)
@@ -578,13 +570,7 @@ public final class HighSpeedJet extends Skill {
                             nozzle.attachToStructure(player.getUUID(), hit.block().structure(),
                                     hit.block().localPosition(), hit.localFace());
                         } else if (target instanceof EntityPlacement entity) {
-                            var direction = suppliedDirection == null
-                                    ? towardPlayerDirection(
-                                    player.getEyePosition(),
-                                    entity.entity().getBoundingBox(),
-                                    player.getLookAngle())
-                                    : normalizedDirection(suppliedDirection);
-                            nozzle.attach(player.getUUID(), entity.entity(), direction);
+                            nozzle.attach(player.getUUID(), entity.entity(), entity.direction());
                         }
                         if (temporary) nozzle.markTemporary();
                         if (level.addFreshEntity(nozzle)) placed[0] = nozzle;
@@ -635,7 +621,8 @@ public final class HighSpeedJet extends Skill {
                         && mount.face() == mounted.hit().localFace()).isPresent();
             }
             return target instanceof EntityPlacement entity
-                    && nozzle.isAttachedTo(entity.entity());
+                    && nozzle.isAttachedTo(entity.entity())
+                    && nearestFace(nozzle.direction()) == nearestFace(entity.direction());
         }
 
         private static float requireCostMultiplier(float multiplier) {
@@ -747,7 +734,10 @@ public final class HighSpeedJet extends Skill {
                         && !(entity instanceof NativeStructureProjectionEntity)
                         && !(entity instanceof HighSpeedJetNozzle),
                 0.2f);
-        if (entityHit != null) return new EntityPlacement(entityHit.getEntity());
+        if (entityHit != null) {
+            var entity = entityHit.getEntity();
+            return new EntityPlacement(entity, towardPlayerDirection(eye, entity.getBoundingBox(), look));
+        }
         if (structure != null) return structure;
         if (blockHit instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
             return new BlockPlacement(hit.getBlockPos().immutable(), hit.getDirection());
@@ -764,7 +754,7 @@ public final class HighSpeedJet extends Skill {
     private record BlockPlacement(BlockPos pos, Direction face) implements PlacementTarget {
     }
 
-    private record EntityPlacement(Entity entity) implements PlacementTarget {
+    private record EntityPlacement(Entity entity, Vec3 direction) implements PlacementTarget {
     }
 
     @PacketTarget(ThreadType.SERVER)

@@ -76,6 +76,19 @@ class ChunkSwapServiceValidationTest {
     }
 
     @Test
+    void checksIndividualPairsInsteadOfIntersectingBoundingRectangles() {
+        var source = ChunkLeapSelection.of(OVERWORLD, java.util.List.of(new ChunkPos(0, 0), new ChunkPos(5, 5)));
+        assertNull(ChunkSwapService.validateSelections(source, source.anchoredAt(OVERWORLD, new ChunkPos(1, 1))));
+        assertEquals("chunk_leap.reason.overlap",
+                ChunkSwapService.validateSelections(source, source.anchoredAt(OVERWORLD, new ChunkPos(5, 5))));
+        assertNull(ChunkSwapService.validateSelections(source, source.anchoredAt(NETHER, new ChunkPos(0, 0))));
+        var offset = new ChunkLeapSelection.Offset(0, 0);
+        var duplicate = new ChunkLeapSelection(OVERWORLD, 0, 0, java.util.List.of(offset, offset));
+        assertEquals("chunk_leap.reason.invalid_region",
+                ChunkSwapService.validateSelections(duplicate, duplicate.anchoredAt(NETHER, new ChunkPos(1, 1))));
+    }
+
+    @Test
     void acceptsADisjointSameDimensionTarget() {
         var source = rectangle(OVERWORLD, 0, 0, 3, 3);
         assertNull(ChunkSwapService.validateSelections(source,

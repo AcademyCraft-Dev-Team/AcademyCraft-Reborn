@@ -5,24 +5,24 @@ import com.mojang.math.Axis;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.entity.ItemEntityRenderer;
-import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import org.academy.api.common.util.MathUtil;
+import net.minecraft.world.phys.AABB;
+import org.academy.api.client.render.Render;
+import org.academy.api.client.util.VertexUtil;
 import org.academy.internal.client.renderer.entity.state.HighSpeedJetNozzleRenderState;
 import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
 
-/** Renders the attached nozzle as a compact directional dropper head. */
+/** A small white marker whose bright front faces the exhaust. */
 public final class HighSpeedJetNozzleRenderer
         extends EntityRenderer<HighSpeedJetNozzle, HighSpeedJetNozzleRenderState> {
-    private final ItemModelResolver itemModelResolver;
-    private ItemStack displayStack = ItemStack.EMPTY;
+    private static final float[][][] CUBE = VertexUtil.Box.getBoxVertices(
+            new AABB(-0.5, -0.5, -0.5, 0.5, 0.5, 0.5));
+    private static final int[] COLORS = {
+            0xFFFFFFFF, 0xFFDDDDDD, 0xFFF8F8F8, 0xFFCCCCCC, 0xFFEAEAEA, 0xFFEAEAEA
+    };
 
     public HighSpeedJetNozzleRenderer(EntityRendererProvider.Context context) {
         super(context);
-        itemModelResolver = context.getItemModelResolver();
     }
 
     @Override
@@ -35,11 +35,16 @@ public final class HighSpeedJetNozzleRenderer
         poseStack.pushPose();
         poseStack.mulPose(Axis.YN.rotationDegrees(state.yRot));
         poseStack.mulPose(Axis.XP.rotationDegrees(state.xRot));
-        poseStack.scale(state.active ? 0.34f : 0.3f,
-                state.active ? 0.34f : 0.3f,
-                state.active ? 0.34f : 0.3f);
-        ItemEntityRenderer.submitMultipleFromCount(
-                poseStack, nodeCollector, state.lightCoords, state, MathUtil.RANDOM_SOURCE);
+        float size = state.active ? 0.16f : 0.125f;
+        poseStack.translate(0, 0, size * 0.25f);
+        poseStack.scale(size, size, size);
+        nodeCollector.submitCustomGeometry(poseStack, Render.RenderTypes.POS_COLOR_QUADS, (pose, vertices) -> {
+            for (int face = 0; face < CUBE.length; face++) {
+                for (var point : CUBE[face]) {
+                    vertices.addVertex(pose.pose(), point[0], point[1], point[2]).setColor(COLORS[face]);
+                }
+            }
+        });
         poseStack.popPose();
     }
 
@@ -58,7 +63,5 @@ public final class HighSpeedJetNozzleRenderer
         state.xRot = entity.getXRot();
         state.yRot = entity.getYRot();
         state.active = entity.activeTicks() > 0;
-        if (displayStack.isEmpty()) displayStack = Items.DROPPER.getDefaultInstance();
-        state.extractItemGroupRenderState(entity, displayStack, itemModelResolver);
     }
 }

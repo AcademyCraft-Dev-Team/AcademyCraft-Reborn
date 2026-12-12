@@ -36,6 +36,7 @@ import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.time.TemporalApi;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.mentalout.control.MentalControlMobAccess;
+import org.academy.internal.common.ability.teleport.effect.NeedleDamage;
 import org.academy.internal.server.time.TemporalRuntime;
 import org.academy.mixin.common.CooldownInstanceAccess;
 import org.academy.mixin.common.ItemCooldownsAccess;
@@ -105,7 +106,7 @@ public final class CategoryDamageRuntime {
     }
 
     public static boolean blocksMobAttack(LivingEntity attacker) {
-        return attacker instanceof Mob && electricalInterruptionTicks(attacker) > 0;
+        return attacker instanceof Mob && (electricalInterruptionTicks(attacker) > 0 || NeedleDamage.isPinned(attacker));
     }
 
     public static boolean blocksOutgoingDamage(DamageSource source) {
@@ -114,7 +115,8 @@ public final class CategoryDamageRuntime {
             owner = projectile.getOwner();
         }
         if (owner == null) owner = source.getDirectEntity();
-        return owner instanceof LivingEntity attacker && blocksMobAttack(attacker);
+        return owner instanceof LivingEntity attacker && (NeedleDamage.isPinned(attacker)
+                || attacker instanceof Mob && electricalInterruptionTicks(attacker) > 0);
     }
 
     public static float outgoingDamage(DamageSource source, float damage) {
@@ -293,6 +295,7 @@ public final class CategoryDamageRuntime {
         var healthDamage = before == null ? hit.getNewDamage() : Math.max(0.0f, before - target.getHealth());
         if (!(healthDamage > 0.0f) || !(hit.getSource() instanceof SkillDamageSource source)) return;
         if (source instanceof ReflectedSkillDamageSource reflected && !reflected.shouldTriggerSkillCallbacks()) return;
+        if (source instanceof NeedleDamage) NeedleDamage.record(target, healthDamage);
         var category = source.getSkill().getCategory();
         if (category == AbilityCategories.ELECTROMASTER.get()) {
             addCharge(target, source.electricalChargePoints() >= 0 ? source.electricalChargePoints()
@@ -321,7 +324,8 @@ public final class CategoryDamageRuntime {
         var player = event.player();
         var time = (org.academy.internal.server.time.TemporalRuntime)
                 org.academy.api.server.time.TemporalApi.get(player);
-        if (electricalInterruptionTicks(player) > 0 || !event.continuous() && !time.isPlayerActionTick(player)) event.setCanceled(true);
+        if (electricalInterruptionTicks(player) > 0 || !event.continuous() && !time.isPlayerActionTick(player)
+                || event.skill().isOutputAdjustableDamage() && NeedleDamage.isPinned(player)) event.setCanceled(true);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)

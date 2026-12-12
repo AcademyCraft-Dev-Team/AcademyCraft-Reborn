@@ -9,6 +9,15 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SubLevelTest {
     @Test
+    void onlyParkStructuresThatHaveCompletelyFallenPastTheHostVoidLine() {
+        var falling = new AABB(0, -70, 0, 2, -64, 2);
+        assertFalse(SubLevelRuntime.belowVoid(falling, 0));
+        assertTrue(SubLevelRuntime.belowVoid(falling.move(0, -0.01, 0), 0));
+        assertFalse(SubLevelRuntime.belowVoid(falling.move(0, -1, 0), -64));
+        assertTrue(SubLevelRuntime.belowVoid(falling.move(0, -999900, 0), -64));
+    }
+
+    @Test
     void instantTeleportStartsNewCarryHistoryWithoutChangingContentIdentity() {
         var subLevel = new SubLevel(SubLevelId.random(), new PlotPos(2, 3),
                 new AABB(0, 0, 0, 2, 1, 1), StructurePose.identity(Vec3.ZERO));

@@ -217,6 +217,35 @@ class UiLayoutsTest {
         assertEquals(listOf(-27, null, null), parseLocationTeleportCoordinates(listOf(" -27 ", "", "2147483648")))
     }
 
+    @Test
+    fun `holding the pointer through scrolling selects and shrinks a range of duplicate marks`() {
+        val marks = List(15) { Mark("death", "minecraft:overworld", 1, 2, 3) }
+        val book = LocationTeleportBook()
+        book.setMarks(marks, 1, 4, 20)
+        book.select(3)
+        assertTrue(book.extendDrag(12))
+        assertEquals(3..12, book.selectedRange)
+        assertEquals(null, book.flagTarget(false))
+        assertTrue(book.extendDrag(1))
+        assertEquals(1..3, book.selectedRange)
+        book.endDrag()
+        assertFalse(book.extendDrag(8))
+        book.beginRemoval(1)
+        assertEquals(1, book.confirmRemoval())
+        assertFalse(book.canUseIndices)
+        book.setMarks(marks, 1, 4, 20)
+        assertFalse(book.canUseIndices)
+        book.setMarks(marks.drop(3), -1, 1, 21)
+        assertTrue(book.canUseIndices)
+        assertTrue(book.selectedRange.isEmpty())
+        book.select(1)
+        book.extendDrag(5)
+        book.beginRemoval(1)
+        book.setMarks(marks.drop(3), -1, 1, 22)
+        assertEquals(null, book.confirmRemoval())
+        assertTrue(book.selectedRange.isEmpty())
+    }
+
     private fun fill(root: Widget, name: String): FillWidget {
         val widget = find(root, name)
         assertTrue(widget is FillWidget, "expected '$name' to be a FillWidget")

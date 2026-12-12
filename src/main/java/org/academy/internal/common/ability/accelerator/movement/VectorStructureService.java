@@ -126,10 +126,22 @@ public final class VectorStructureService {
     }
 
     /** A validated capture selection. The caller pays its own cost before {@link #beginCapture}. */
-    public record CapturePlan(BlockPos seed, int tier, List<BlockPos> positions) {
+    public record CapturePlan(BlockPos seed, int tier, List<BlockPos> positions, double liftHeight) {
+        public CapturePlan(BlockPos seed, int tier, List<BlockPos> positions) {
+            this(seed, tier, positions, KineticThrow.liftHeight(tier));
+        }
+
         public CapturePlan {
             Objects.requireNonNull(seed, "seed");
             positions = List.copyOf(positions);
+            if (!Double.isFinite(liftHeight) || liftHeight <= 0 || liftHeight > KineticThrow.liftHeight(tier)) {
+                throw new IllegalArgumentException("Invalid kinetic lift height");
+            }
+        }
+
+        private CapturePlan transferred(ServerPlayer player, StructureRef reference) {
+            return StructureCaptureExtractions.sourcePositions(player, reference)
+                    .map(cells -> new CapturePlan(seed, tier, cells, liftHeight)).orElse(this);
         }
     }
 
@@ -807,13 +819,23 @@ public final class VectorStructureService {
         // first mutation when no backend can turn the result into a moving body.
         var backendProblem = StructurePhysics.physicalBackendProblem(level.getServer());
         if (backendProblem.isPresent()) return new PlanOutcome(null, backendProblem.get());
+        if (StructureBackendRouter.captureTarget(level, true).isEmpty()) {
+            return new PlanOutcome(null, "extraction_backend_unavailable");
+        }
+        boolean plannedLift = liftedCapture && StructureCaptureExtractions.enabled();
+        double depth = KineticThrow.verticalRadius(tier);
+        int upper = KineticThrow.cylinderHeight(tier);
+        if (plannedLift) {
+            depth = Math.max(0.5, Math.min(depth, seed.getY() - level.getMinY()));
+            upper = Math.max(1, Math.min(upper, level.getMaxY() - seed.getY()));
+        }
         var selection = BlockStructureApi.selectLowerEllipsoidWithUpperCylinder(
                 level,
                 seed,
                 KineticThrow.horizontalRadius(tier),
-                KineticThrow.verticalRadius(tier),
+                depth,
                 KineticThrow.cylinderRadius(tier),
-                KineticThrow.cylinderHeight(tier),
+                upper,
                 capturePolicy(player)
         );
         if (!selection.succeeded()) return new PlanOutcome(null, "selection_empty");
@@ -851,12 +873,23 @@ public final class VectorStructureService {
             budget = Math.min(budget, KineticStructureControl.massBudget(tier));
         }
         if (budgetOverride > 0) budget = Math.min(budget, budgetOverride);
+        double liftHeight = KineticThrow.liftHeight(tier);
+        if (plannedLift) {
+            var fit = KineticLiftSelection.fit(positions, seed, KineticThrow.liftHeight(tier),
+                    position -> !level.isInWorldBounds(position) || !level.isLoaded(position)
+                            || !level.getBlockState(position).getCollisionShape(level, position).isEmpty()
+                            && !org.academy.internal.common.sublevel.SubLevelTerrainBreaker
+                            .canClearObstacle(level, player, position));
+            if (fit.positions().isEmpty()) return new PlanOutcome(null, "insufficient_lift_clearance");
+            positions = fit.positions();
+            liftHeight = fit.height();
+        }
         var cropped = liftedCapture ? cropToLiftBudget(positions, seed, budget)
                 : cropToBudget(positions, seed, budget);
         if (cropped.isEmpty() || !cropped.contains(seed)) {
             return new PlanOutcome(null, "budget_crop_lost_seed");
         }
-        return new PlanOutcome(new CapturePlan(seed.immutable(), tier, cropped), "");
+        return new PlanOutcome(new CapturePlan(seed.immutable(), tier, cropped, liftHeight), "");
     }
 
     /** The same forward, clearance and budget gates used by the direct kinetic skill. */
@@ -873,17 +906,14 @@ public final class VectorStructureService {
                 plan.positions(), budget, StructureCaptureRequest.MAXIMUM_SPAN, capturePermission(player), true)
                 .withSkillCreation(player.getUUID(), AcademyCraft.academy("kinetic_throw"));
         var result = StructureCaptureExtractions.enabled()
-                ? StructureCaptureExtractions.capture(level, player, request, KineticThrow.liftHeight(plan.tier()),
+                ? StructureCaptureExtractions.capture(level, player, request, plan.liftHeight(),
                         program ? StructureCaptureExtractions.NODE_HANDOFF_TICKS : KineticThrow.HOVER_TICKS)
                 : StructureTransactions.capture(level, request);
         var reference = result.structure().orElse(null);
-        if (reference != null) {
-            plan = new CapturePlan(plan.seed(), plan.tier(),
-                    StructureCaptureExtractions.sourcePositions(player, reference).orElse(plan.positions()));
-        }
+        if (reference != null) plan = plan.transferred(player, reference);
         if (result.pending()) {
-            CAPTURES.put(player.getUUID(), new CaptureState(reference, level.dimension(), plan.tier(),
-                    plan.positions(), result.transactionId(), level.getGameTime(), sableMode(level), report, program));
+            CAPTURES.put(player.getUUID(), new CaptureState(reference, level.dimension(), plan,
+                    result.transactionId(), level.getGameTime(), sableMode(level), report, program));
             return result;
         }
         if (!result.succeeded()) return result;
@@ -891,7 +921,7 @@ public final class VectorStructureService {
             return StructureCaptureResult.failure(result.transactionId(),
                     StructureCaptureResult.Status.RECOVERY_REQUIRED, "committed_without_reference");
         }
-        beginLift(player, reference, plan.tier(), plan.positions(), report, program);
+        beginLift(player, reference, plan, report, program);
         return result;
     }
 
@@ -1063,13 +1093,15 @@ public final class VectorStructureService {
         SESSIONS.clear();
     }
 
-    private static void beginLift(ServerPlayer player, StructureRef reference, int tier,
-                                  List<BlockPos> positions, boolean report, boolean program) {
+    private static void beginLift(ServerPlayer player, StructureRef reference, CapturePlan capture,
+                                  boolean report, boolean program) {
         terminate(player.getUUID());
         if (StructureCaptureExtractions.tracked(reference) && !program) {
-            beginPlannedLift(player, reference, tier, positions);
+            beginPlannedLift(player, reference, capture);
             return;
         }
+        int tier = capture.tier();
+        var positions = capture.positions();
         if (SubLevelStructureRefs.isSubLevel(reference)) {
             if (program) beginIndependentProgramExtract(player, reference, tier, positions);
             else beginSubLevelLift(player, reference, tier, positions);
@@ -1153,8 +1185,9 @@ public final class VectorStructureService {
         AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_GROUND_STOMP, 11);
     }
 
-    private static void beginPlannedLift(ServerPlayer player, StructureRef reference, int tier,
-                                         List<BlockPos> positions) {
+    private static void beginPlannedLift(ServerPlayer player, StructureRef reference, CapturePlan capture) {
+        int tier = capture.tier();
+        var positions = capture.positions();
         var level = (ServerLevel) player.level();
         var motion = StructureDynamics.motion(level, reference).orElse(null);
         if (motion == null) {
@@ -1172,8 +1205,9 @@ public final class VectorStructureService {
         var sourceOrigin = new Vec3(positions.stream().mapToInt(BlockPos::getX).min().orElseThrow(),
                 positions.stream().mapToInt(BlockPos::getY).min().orElseThrow(),
                 positions.stream().mapToInt(BlockPos::getZ).min().orElseThrow());
-        var plan = liftProfile().planTarget(tier, new KineticLiftProfile.SourceBaseline(
-                StructurePose.identity(sourceOrigin), motion.localCenterOfMass()));
+        var sourceCenter = sourceOrigin.add(motion.localCenterOfMass());
+        var plan = new KineticLiftProfile.LiftTarget(tier, capture.liftHeight(), sourceCenter,
+                sourceCenter.add(0, capture.liftHeight(), 0));
         held.liftPlan = plan;
         held.liftStartY = plan.sourceWorldCenterOfMass().y;
         held.liftTarget = plan.targetWorldCenterOfMass();
@@ -1354,8 +1388,7 @@ public final class VectorStructureService {
         var current = result.get();
         var reference = current.structure().orElse(capture.reference);
         if (reference != null && !reference.equals(capture.reference)) {
-            capture = new CaptureState(reference, capture.dimension, capture.tier,
-                    StructureCaptureExtractions.sourcePositions(player, reference).orElse(capture.positions),
+            capture = new CaptureState(reference, capture.dimension, capture.plan.transferred(player, reference),
                     capture.transactionId, capture.startedAt, capture.sable, capture.report, capture.program);
             CAPTURES.put(playerId, capture);
         }
@@ -1370,8 +1403,7 @@ public final class VectorStructureService {
         }
         CAPTURES.remove(playerId);
         if (current.succeeded() && reference != null) {
-            beginLift(player, reference, capture.tier,
-                    capture.positions, capture.report, capture.program);
+            beginLift(player, reference, capture.plan, capture.report, capture.program);
         } else {
             cancelCapture(player, capture);
             rejectCapture(player, current.status() + ":" + current.detail(), capture.report);
@@ -2244,8 +2276,7 @@ public final class VectorStructureService {
     private record CaptureState(
             @Nullable StructureRef reference,
             ResourceKey<Level> dimension,
-            int tier,
-            List<BlockPos> positions,
+            CapturePlan plan,
             UUID transactionId,
             long startedAt,
             boolean sable,
@@ -2253,7 +2284,7 @@ public final class VectorStructureService {
             boolean program
     ) {
         private int blockCount() {
-            return positions.size();
+            return plan.positions().size();
         }
     }
 }

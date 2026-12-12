@@ -141,6 +141,8 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
                     skillSource,
                     damage
             ));
+        } else if (AtmosphereShield.Server.negateDamage(victim, source, damage)) {
+            cir.setReturnValue(false);
         }
     }
 

@@ -7,7 +7,13 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.academy.api.common.entitycontrol.BlockWorkRegion;
 import org.academy.api.common.entitycontrol.WorkSelection;
 import org.academy.api.common.entitycontrol.MentalRosterRole;
 import org.academy.api.common.entitycontrol.WorkSettings;
@@ -50,7 +56,6 @@ public final class WideAreaInterferenceScreen extends UiScreen {
     private static final int DISABLED = SkillGuiTokens.TEXT_DISABLED;
     private static final int SELECTION = SkillGuiTokens.ACCENT_MENTALOUT;
     private static final int CONTROLLED = 0xFFFF7A18;
-    private static final int MAX_VIEW_RANGE = 96;
     private static final float DESIGN_WIDTH = 960.0f;
     private static final float DESIGN_HEIGHT = 540.0f;
     private static final String[] OPERATION_LABELS = {
@@ -66,6 +71,9 @@ public final class WideAreaInterferenceScreen extends UiScreen {
     private final LinkedHashSet<UUID> pendingSelection = new LinkedHashSet<>();
     private final boolean[] movementKeys = new boolean[4];
     private final boolean[] zoomKeys = new boolean[2];
+    private final boolean[] turnKeys = new boolean[2];
+    private int enrollmentTimeout;
+    private String hoverText;
     private int rosterScroll;
     private int rosterFilter;
     private Rect panel;
@@ -76,6 +84,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
     private Rect viewModeButton;
     private Rect[] actionButtons;
     private OverlaySurface overlaySurface;
+    private LayoutKey layout;
     private float uiScale;
     private float bodyFontSize;
     private float captionFontSize;
@@ -96,6 +105,10 @@ public final class WideAreaInterferenceScreen extends UiScreen {
     private double dragEndX;
     private double dragEndY;
     private boolean additiveSelection;
+    private boolean subtractSelection;
+    private Direction resizeFace;
+    private RtsWorkBox beforeResize;
+    private double resizeRemainder;
     private double selectionPlaneY;
     private BlockPos regionFirst;
     private BlockPos regionLast;
@@ -130,6 +143,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
 
     @Override
     protected void onInit() {
+        layout = null;
         updateLayout();
         overlaySurface = new OverlaySurface();
         overlaySurface.setLayoutParams(new FrameLayoutWidget.LayoutParams()
@@ -150,11 +164,23 @@ public final class WideAreaInterferenceScreen extends UiScreen {
             getRoot().addChild("work_coordinate_" + index, field);
         }
         WorkOrderClientState.clear();
-        updateLayout();
         WideAreaInterferenceClientState.open();
+        layout = null;
+        updateLayout();
+    }
+
+    private record LayoutKey(int width, int height, boolean workOpen, boolean panelVisible, int page, boolean editing) {}
+
+    private boolean workPanelVisible() {
+        return workOpen && WideAreaInterferenceClientState.isRtsView()
+                && armedAction == null && pickingWorkPoint == null && dragMode != DragMode.RESIZE
+                && dragMode != DragMode.HIDE;
     }
 
     private void updateLayout() {
+        var next = new LayoutKey(width, height, workOpen, workPanelVisible(), workPage, editingVertices);
+        if (next.equals(layout)) return;
+        layout = next;
         uiScale = Math.clamp(Math.min(width / DESIGN_WIDTH, height / DESIGN_HEIGHT), 0.65f, 1.35f);
         bodyFontSize = SkillTypography.clampedFontSize(SkillGuiTokens.FONT_BODY, uiScale, 7.0f);
         captionFontSize = SkillTypography.clampedFontSize(SkillGuiTokens.FONT_CAPTION, uiScale, SkillGuiTokens.FONT_MIN_READABLE);
@@ -162,7 +188,9 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         gap = scaled(4.0f);
         inset = scaled(8.0f);
         headerHeight = scaled(22.0f);
-        rowHeight = scaled(22.0f);
+        rowHeight = Math.max(scaled(22.0f), 4 + (int) Math.ceil(
+                TextWidget.Companion.getTextHeight("Ag", bodyFontSize)
+                        + TextWidget.Companion.getTextHeight("Ag", captionFontSize)));
         actionHeight = scaled(20.0f);
         rosterFooterHeight = scaled(17.0f);
         controlsFooterHeight = scaled(16.0f);
@@ -179,6 +207,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
                 scaled(132.0f),
                 scaled(180.0f)
         );
+        rosterWidth = Math.max(rosterWidth, Math.min(roleStripWidth(), outerWidth / 3));
         rosterWidth = Math.min(rosterWidth, Math.max(scaled(84.0f), outerWidth - scaled(180.0f)));
         roster = new Rect(panel.x, contentY, rosterWidth, contentHeight);
         var rightX = roster.right() + gap;
@@ -191,8 +220,6 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         display = new Rect(rightX, contentY, rightWidth,
                 Math.max(1, contentHeight - controlsHeight - gap));
         controls = new Rect(rightX, display.bottom() + gap, rightWidth, controlsHeight);
-        WideAreaInterferenceClientState.setViewportCenter(display.x + display.width / 2.0,
-                display.y + display.height / 2.0, width, height);
 
         var selectAllWidth = Math.clamp(
                 Math.round(TextWidget.Companion.getTextWidth(
@@ -245,11 +272,15 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         var workHeight = Math.min(panel.bottom() - workTop - gap,
                 Math.max(scaled(230), display.height - scaled(34)));
         workPanel = new Rect(display.right() - workWidth - gap, workTop, workWidth, Math.max(1, workHeight));
+        // Keep the pivot fixed while the panel temporarily hides during a drag.
+        var viewportRight = workOpen ? workPanel.x - gap : display.right();
+        WideAreaInterferenceClientState.setViewportCenter((display.x + viewportRight) / 2.0,
+                display.y + display.height / 2.0, width, height);
         if (workFilter != null) {
-            var editable = workOpen && WideAreaInterferenceClientState.isRtsView() && workPage == 3;
+            var editable = layout.panelVisible && workPage == 3;
             workFilter.setVisibility(editable ? Widget.Visibility.VISIBLE : Widget.Visibility.GONE);
             workFilter.setEnabled(editable);
-            if (!workOpen || workPage != 3) workFilter.setFocused(false);
+            if (!editable) workFilter.setFocused(false);
             workFilter.setTextSize(bodyFontSize);
             workFilter.setLayoutParams(new FrameLayoutWidget.LayoutParams()
                     .width(workPanel.width - inset * 2).height(scaled(22))
@@ -258,7 +289,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         for (int index = 0; index < workCoordinates.length; index++) {
             var field = workCoordinates[index];
             if (field == null) continue;
-            var editable = workOpen && WideAreaInterferenceClientState.isRtsView() && workPage == 1 && editingVertices;
+            var editable = layout.panelVisible && workPage == 1 && editingVertices;
             field.setVisibility(editable ? Widget.Visibility.VISIBLE : Widget.Visibility.GONE);
             field.setEnabled(editable);
             if (!editable) field.setFocused(false);
@@ -267,6 +298,20 @@ public final class WideAreaInterferenceScreen extends UiScreen {
             field.setLayoutParams(new FrameLayoutWidget.LayoutParams().width(bounds.width).height(bounds.height)
                     .marginLeft(bounds.x).marginTop(bounds.y));
         }
+    }
+
+    private int roleStripWidth() {
+        var roles = MentalRosterRole.values();
+        float filterWidth = TextWidget.Companion.getTextWidth(roleLabel("all").getString(), captionFontSize);
+        float assignWidth = 0;
+        for (var role : roles) {
+            var label = roleLabel(role.id());
+            var assign = Component.translatable("screen.academy.wide_area_interference.role.assign", label);
+            filterWidth = Math.max(filterWidth, TextWidget.Companion.getTextWidth(label.getString(), captionFontSize));
+            assignWidth = Math.max(assignWidth, TextWidget.Companion.getTextWidth(assign.getString(), captionFontSize));
+        }
+        return 4 + Math.max((roles.length + 1) * (4 + (int) Math.ceil(filterWidth)),
+                roles.length * (4 + (int) Math.ceil(assignWidth)));
     }
 
     private int calculateActionColumns(int controlsWidth) {
@@ -292,36 +337,40 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         return Math.max(1, Math.round(designPixels * uiScale));
     }
 
+    void updateCamera(double seconds) {
+        if (dragMode != DragMode.NONE || hasFocusedWorkInput() || !minecraft.isWindowActive()) return;
+        WideAreaInterferenceClientState.move(
+                (movementKeys[0] ? 1 : 0) - (movementKeys[1] ? 1 : 0),
+                (movementKeys[3] ? 1 : 0) - (movementKeys[2] ? 1 : 0),
+                (turnKeys[1] ? 1 : 0) - (turnKeys[0] ? 1 : 0),
+                controlDown() ? 0 : (zoomKeys[1] ? 1 : 0) - (zoomKeys[0] ? 1 : 0), seconds);
+    }
+
+    private void releaseCameraKeys() {
+        Arrays.fill(movementKeys, false);
+        Arrays.fill(zoomKeys, false);
+        Arrays.fill(turnKeys, false);
+    }
+
     @Override
     public void tick() {
         super.tick();
-        updateLayout();
-        if (overlaySurface != null) overlaySurface.invalidate();
-        var forward = (movementKeys[0] ? 1.0 : 0.0) - (movementKeys[1] ? 1.0 : 0.0);
-        var right = (movementKeys[3] ? 1.0 : 0.0) - (movementKeys[2] ? 1.0 : 0.0);
-        if (dragMode == DragMode.PAN || hasFocusedWorkInput()) {
-            forward = right = 0;
-            WideAreaInterferenceClientState.stopPan();
-        }
-        WideAreaInterferenceClientState.setMovementInput(forward, right);
-        if (dragMode == DragMode.NONE && !hasFocusedWorkInput()) {
-            WideAreaInterferenceClientState.zoom((zoomKeys[1] ? 0.9 : 0) - (zoomKeys[0] ? 0.9 : 0));
-        }
+        if (!minecraft.isWindowActive()) releaseCameraKeys();
         WideAreaInterferenceClientState.tick();
 
         var entries = MentaloutRosterClientState.snapshot().entries();
-        var rosterIds = new HashSet<UUID>();
-        entries.forEach(entry -> rosterIds.add(entry.targetUuid()));
+        var rosterIds = MentaloutRosterClientState.controlledIds();
         selectedTargets.retainAll(rosterIds);
         viewedTargets.retainAll(rosterIds);
-        for (var id : List.copyOf(pendingSelection)) {
+        if (!pendingSelection.isEmpty() && --enrollmentTimeout <= 0) pendingSelection.clear();
+        for (var iterator = pendingSelection.iterator(); iterator.hasNext();) {
+            var id = iterator.next();
             if (rosterIds.contains(id)) {
                 selectedTargets.add(id);
-                pendingSelection.remove(id);
+                iterator.remove();
             }
         }
         syncViewedTargets(entries);
-        syncWorldState();
         if (workOpen && (!queriedSelection.equals(selectedTargets) || ++workQueryTicks >= 40)) {
             if (!queriedSelection.equals(selectedTargets)) WorkOrderClientState.clear();
             queriedSelection = Set.copyOf(selectedTargets);
@@ -339,25 +388,22 @@ public final class WideAreaInterferenceScreen extends UiScreen {
 
     private AABB selectionBounds() {
         if (regionFirst == null || regionLast == null) return null;
-        if (dragMode == DragMode.SELECT) {
-            var base = WorkSelection.bounds(regionFirst, regionLast, 1, 0);
-            return new AABB(base.minX, regionFirst.getY() + regionVerticalOffset, base.minZ,
-                    base.maxX, regionFirst.getY() + regionVerticalOffset + regionHeight, base.maxZ);
-        }
         return WorkSelection.bounds(regionFirst, regionLast, regionHeight, regionVerticalOffset);
     }
 
     private void syncWorldState() {
-        var preview = new HashSet<>(selectedTargets);
-        if (dragMode == DragMode.SELECT && selectionBounds() != null) {
-            if (!additiveSelection) preview.clear();
-            for (var entity : visibleEntities()) {
-                if (entity.getBoundingBox().intersects(selectionBounds())) preview.add(entity.getUUID());
+        if (dragMode == DragMode.SELECT && !isClick()) {
+            var preview = additiveSelection ? new HashSet<>(selectedTargets) : new HashSet<UUID>();
+            for (var entity : marqueeEntities()) {
+                if (subtractSelection) preview.remove(entity.getUUID());
+                else preview.add(entity.getUUID());
             }
+            WideAreaInterferenceClientState.setSelectedTargets(preview);
+        } else {
+            WideAreaInterferenceClientState.setSelectedTargets(selectedTargets);
         }
-        WideAreaInterferenceClientState.setSelectedTargets(preview);
         WideAreaInterferenceClientState.setSelectionPreview(
-                dragMode == DragMode.NONE || dragMode == DragMode.PAN
+                dragMode != DragMode.HIDE && dragMode != DragMode.REGION
                         ? workOpen && workFirst != null && workLast != null
                         ? new AABB(workFirst.getX(), workFirst.getY(), workFirst.getZ(),
                         workLast.getX() + 1, workLast.getY() + 1, workLast.getZ() + 1) : null
@@ -365,11 +411,20 @@ public final class WideAreaInterferenceScreen extends UiScreen {
     }
 
     private void updateSelectionEnd(double x, double y) {
+        if (dragMode != DragMode.REGION && dragMode != DragMode.HIDE || regionFirst == null) return;
         var point = WorkSelection.intersectHorizontal(minecraft.gameRenderer.mainCamera().position(),
                 rayDirection(x, y), selectionPlaneY);
-        if (point != null && regionFirst != null) {
-            regionLast = new BlockPos(Mth.floor(point.x), regionFirst.getY(), Mth.floor(point.z));
+        if (point != null) {
+            regionLast = RtsWorkBox.corner(regionFirst, point, dragMode == DragMode.HIDE);
+            regionHeight = Math.min(regionHeight, maxRegionHeight());
+            clampRegionVerticalOffset();
         }
+    }
+
+    private int maxRegionHeight() {
+        if (dragMode == DragMode.HIDE) return 32;
+        var sizes = regionDimensions();
+        return Math.min(BlockWorkRegion.MAX_AXIS_LENGTH, BlockWorkRegion.MAX_VOLUME / (sizes[0] * sizes[2]));
     }
 
     @Override
@@ -399,7 +454,6 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         @Override
         protected void renderInternal(Canvas context) {
             super.renderInternal(context);
-            updateLayout();
             var window = minecraft.getWindow();
             var mouseX = (int) Math.round(minecraft.mouseHandler.getScaledXPos(window));
             var mouseY = (int) Math.round(minecraft.mouseHandler.getScaledYPos(window));
@@ -408,6 +462,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
     }
 
     private void renderOverlay(ProgramUiGraphics graphics, int mouseX, int mouseY) {
+        hoverText = null;
         graphics.fill(roster.x, roster.y, roster.right(), roster.bottom(), PANEL);
         graphics.fill(controls.x, controls.y, controls.right(), controls.bottom(), PANEL);
         graphics.fill(panel.x, panel.y, panel.right(), panel.y + headerHeight, PANEL_SOFT);
@@ -426,10 +481,37 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         renderRoster(graphics, mouseX, mouseY);
         renderDisplayOverlay(graphics, mouseX, mouseY);
         renderControls(graphics, mouseX, mouseY);
-        if (workOpen && WideAreaInterferenceClientState.isRtsView()) renderWorkPanel(graphics, mouseX, mouseY);
+        if (workPanelVisible()) renderWorkPanel(graphics, mouseX, mouseY);
+        if (pickingWorkPoint != null) {
+            text(graphics, workText("pick_container"), display.x + inset, display.bottom() - scaled(14),
+                    PRIMARY, bodyFontSize, display.width - inset * 2);
+        }
+        if (hoverText != null && dragMode == DragMode.NONE) renderHoverText(graphics, mouseX, mouseY);
+    }
+
+    private void renderHoverText(ProgramUiGraphics graphics, int mouseX, int mouseY) {
+        var lines = ProgramUiGraphics.wrap(hoverText, Math.max(1, Math.min(width - 16, scaled(310))), bodyFontSize);
+        int lineHeight = (int) Math.ceil(TextWidget.Companion.getTextHeight("Ag", bodyFontSize)) + 2;
+        int w = lines.stream().mapToInt(line -> (int) Math.ceil(
+                TextWidget.Companion.getTextWidth(line, bodyFontSize))).max().orElse(0) + 10;
+        int h = lineHeight * lines.size() + 4;
+        int x = Math.max(2, Math.min(mouseX + 8, width - w - 2));
+        int y = mouseY + h + 10 > height ? Math.max(2, mouseY - h - 5) : mouseY + 8;
+        graphics.fill(x, y, x + w, y + h, 0xDA101214);
+        for (int i = 0; i < lines.size(); i++) {
+            text(graphics, lines.get(i), x + 5, y + 2 + i * lineHeight, PRIMARY, bodyFontSize, w - 10);
+        }
     }
 
     private void renderRoster(ProgramUiGraphics graphics, int mouseX, int mouseY) {
+        if (roster.contains(mouseX, mouseY)) {
+            if (mouseY < roster.y + headerHeight) {
+                hoverText = Component.translatable("screen.academy.wide_area_interference.roster").getString();
+            } else if (mouseY >= roster.bottom() - rosterFooterHeight) {
+                hoverText = Component.translatable("screen.academy.wide_area_interference.selected",
+                        selectedTargets.size()).getString();
+            }
+        }
         text(graphics,
                 Component.translatable("screen.academy.wide_area_interference.roster").getString(),
                 roster.x + scaled(5.0f),
@@ -473,17 +555,18 @@ public final class WideAreaInterferenceScreen extends UiScreen {
             text(graphics,
                     ProgramUiGraphics.fit(entry.displayName(), nameWidth, bodyFontSize),
                     bounds.x + scaled(4.0f),
-                    bounds.y + scaled(2.0f),
+                    bounds.y + 1,
                     selected ? PRIMARY : SECONDARY,
                     bodyFontSize,
                     nameWidth);
             var coordinates = "[" + entry.blockX() + ", " + entry.blockY() + ", " + entry.blockZ() + "]";
             var status = statusText(entry);
             var detail = coordinates + (status.isEmpty() ? "" : "  " + status);
+            if (hover) hoverText = entry.displayName() + "\n" + detail;
             text(graphics,
                     ProgramUiGraphics.fit(detail, nameWidth, captionFontSize),
                     bounds.x + scaled(4.0f),
-                    bounds.y + rowHeight - scaled(8.0f),
+                    bounds.y + bounds.height - 1 - Math.round(TextWidget.Companion.getTextHeight("Ag", captionFontSize)),
                     entry.hasFlag(MentaloutRosterClientState.FLAG_MISIDENTIFICATION)
                             ? CONTROLLED : 0x99FFFFFF,
                     captionFontSize,
@@ -546,6 +629,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
             rosterFilter = index;
             rosterScroll = 0;
             selectedTargets.clear();
+            pendingSelection.clear();
             return true;
         }
         for (var role : roles) {
@@ -682,7 +766,12 @@ public final class WideAreaInterferenceScreen extends UiScreen {
                     bodyFontSize,
                     display.width - inset * 2);
         }
-        if ((dragMode == DragMode.REGION || dragMode == DragMode.HIDE || dragMode == DragMode.SELECT)
+        if (dragMode == DragMode.SELECT && !isClick()) {
+            var marquee = normalizedDrag();
+            graphics.fill(marquee.x, marquee.y, marquee.right(), marquee.bottom(), 0x24FFFFFF);
+            border(graphics, marquee, subtractSelection ? CONTROLLED : PRIMARY);
+        }
+        if ((dragMode == DragMode.REGION || dragMode == DragMode.HIDE)
                 && regionFirst != null && regionLast != null) {
             var sizes = regionDimensions();
             centeredText(graphics,
@@ -693,6 +782,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
                     bodyFontSize,
                     display.width - inset * 2);
         }
+        if (editableWorkBox()) renderHandles(graphics, mouseX, mouseY);
     }
 
     private String workText(String key) {
@@ -819,8 +909,8 @@ public final class WideAreaInterferenceScreen extends UiScreen {
             text(graphics, positionText(workFirst) + " →" + positionText(workLast), workPanel.x + inset,
                     workPanel.y + scaled(145), SECONDARY, captionFontSize, workPanel.width - inset * 2);
         }
-        if (!workError.isEmpty() || pickingWorkPoint != null) {
-            text(graphics, workText(pickingWorkPoint != null ? "pick_container" : workError), display.x + inset,
+        if (!workError.isEmpty()) {
+            text(graphics, workText(workError), display.x + inset,
                     display.bottom() - scaled(14), PRIMARY, bodyFontSize, Math.max(1, workPanel.x - display.x - inset));
         }
     }
@@ -898,8 +988,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
             var settings = new WorkSettings(workMode, workRepeat, workHarvest, workReplant, workDenyList,
                     filters, Optional.ofNullable(workInput), Optional.ofNullable(workOutput), workReach);
             var json = WorkSettings.CODEC.encodeStart(JsonOps.INSTANCE, settings).getOrThrow().toString();
-            MisakaNetworkClient.send(new WideAreaInterference.CommandPacket(MentaloutRequestGuard.nextClientSequence(),
-                    WideAreaInterference.Action.WORK, List.copyOf(selectedTargets), workFirst, workLast, null, json));
+            issue(WideAreaInterference.Action.WORK, workFirst, workLast, null, List.copyOf(selectedTargets), json);
             workError = "";
             issue(WideAreaInterference.Action.QUERY_WORK, BlockPos.ZERO, BlockPos.ZERO, null);
         } catch (RuntimeException exception) { workError = "invalid_filter"; }
@@ -942,19 +1031,21 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         updateLayout();
         var x = event.x();
         var y = event.y();
-        if (workOpen && WideAreaInterferenceClientState.isRtsView() && workPanel.contains(x, y)) {
+        if (event.button() == 1 && (dragMode != DragMode.NONE || armedAction != null || pickingWorkPoint != null)) {
+            cancelGesture();
+            return true;
+        }
+        if (workPanelVisible() && workPanel.contains(x, y)) {
             if (event.button() == 0) {
                 if (workPage == 3 && y >= workPanel.y + scaled(80) && y < workPanel.y + scaled(102)) {
                     blurWorkInputs();
-                    Arrays.fill(movementKeys, false);
-                    Arrays.fill(zoomKeys, false);
+                    releaseCameraKeys();
                     return super.mouseClicked(event, doubleClick);
                 }
                 if (workPage == 1 && editingVertices) {
                     for (int index = 0; index < workCoordinates.length; index++) if (coordinateBounds(index).contains(x, y)) {
                         blurWorkInputs();
-                        Arrays.fill(movementKeys, false);
-                        Arrays.fill(zoomKeys, false);
+                        releaseCameraKeys();
                         return super.mouseClicked(event, doubleClick);
                     }
                 }
@@ -978,7 +1069,13 @@ public final class WideAreaInterferenceScreen extends UiScreen {
                 var bounds = rowBounds(visualRow);
                 if (eyeButton(bounds).contains(x, y)) toggleViewed(entry);
                 else if (removeButton(bounds).contains(x, y)) release(entry.targetUuid());
-                else toggleSelection(entry.targetUuid());
+                else if (doubleClick && WideAreaInterferenceClientState.isRtsView()) {
+                    selectedTargets.add(entry.targetUuid());
+                    var target = minecraft.level.getEntity(entry.entityId());
+                    if (target != null && target.getUUID().equals(entry.targetUuid())) {
+                        WideAreaInterferenceClientState.focusTarget(target);
+                    }
+                } else toggleSelection(entry.targetUuid());
                 return true;
             }
             if (viewModeButton.contains(x, y)) {
@@ -1012,6 +1109,12 @@ public final class WideAreaInterferenceScreen extends UiScreen {
                     beginDrag(DragMode.HIDE, x, y);
                     return true;
                 }
+                if (editableWorkBox() && (resizeFace = hoveredFace(x, y)) != null) {
+                    beforeResize = new RtsWorkBox(workFirst, workLast);
+                    resizeRemainder = 0;
+                    beginDrag(DragMode.RESIZE, x, y);
+                    return true;
+                }
                 if (armedAction == WideAreaInterference.Action.MOVE) {
                     var point = raycastMoveDestination(x, y);
                     if (point != null) issue(armedAction, point, point, null);
@@ -1040,21 +1143,16 @@ public final class WideAreaInterferenceScreen extends UiScreen {
                     return true;
                 }
                 additiveSelection = controlDown();
-                regionFirst = raycastBlock(x, y);
-                regionLast = regionFirst;
-                regionHeight = 8;
-                regionVerticalOffset = 0;
+                subtractSelection = additiveSelection && shiftDown();
+                regionFirst = regionLast = null;
                 beginDrag(DragMode.SELECT, x, y);
                 return true;
             }
         } else if ((event.button() == 1 || event.button() == 2) && display.contains(x, y)
                 && WideAreaInterferenceClientState.isRtsView()) {
-            if (altDown()) WideAreaInterferenceClientState.clearHiddenBlocks();
-            else {
-                if (event.button() == 1) anchorRtsCenter();
-                WideAreaInterferenceClientState.stopPan();
-                beginDrag(DragMode.PAN, x, y);
-            }
+            if (dragMode != DragMode.NONE || armedAction != null || pickingWorkPoint != null) cancelGesture();
+            else if (altDown()) WideAreaInterferenceClientState.clearHiddenBlocks();
+            else beginDrag(DragMode.PAN, x, y);
             return true;
         }
         return super.mouseClicked(event, doubleClick);
@@ -1062,6 +1160,10 @@ public final class WideAreaInterferenceScreen extends UiScreen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (dragMode == DragMode.RESIZE && event.button() == 0) {
+            dragFace(dragX, dragY);
+            return true;
+        }
         if (dragMode == DragMode.PAN && (event.button() == 1 || event.button() == 2)) {
             if (event.button() == 1) WideAreaInterferenceClientState.orbit(dragX, dragY);
             else WideAreaInterferenceClientState.panFromMouse(dragX, dragY);
@@ -1096,6 +1198,9 @@ public final class WideAreaInterferenceScreen extends UiScreen {
                         BlockPos.containing(box.maxX - 1, box.maxY - 1, box.maxZ - 1));
             }
             dragMode = DragMode.NONE;
+            resizeFace = null;
+            beforeResize = null;
+            regionFirst = regionLast = null;
             syncWorldState();
             return true;
         }
@@ -1104,7 +1209,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (workOpen && workPanel.contains(mouseX, mouseY)) {
+        if (workPanelVisible() && workPanel.contains(mouseX, mouseY)) {
             if (workPage == 0) workScroll = Math.clamp(workScroll - (int) Math.signum(scrollY), 0,
                     Math.max(0, WorkSettings.Mode.values().length - Math.max(1, (workPanel.height - scaled(130)) / scaled(23))));
             return true;
@@ -1117,21 +1222,22 @@ public final class WideAreaInterferenceScreen extends UiScreen {
             return true;
         }
         if (display.contains(mouseX, mouseY) && WideAreaInterferenceClientState.isRtsView()) {
-            if (dragMode == DragMode.REGION || dragMode == DragMode.SELECT || dragMode == DragMode.HIDE) {
-                var step = (int) Math.signum(scrollY);
-                if (altDown()) {
+            if (dragMode == DragMode.SELECT) return true;
+            var face = editableWorkBox() ? hoveredFace(mouseX, mouseY) : null;
+            var step = (int) Math.signum(scrollY) * (controlDown() ? 4 : 1);
+            if (face != null || dragMode == DragMode.RESIZE) {
+                resizeWorkBox(resizeFace != null ? resizeFace : face, step);
+            } else if (dragMode == DragMode.REGION || dragMode == DragMode.HIDE) {
+                if (altDown() && dragMode != DragMode.HIDE || shiftDown()) {
                     regionVerticalOffset += step;
                 } else {
-                    var horizontal = regionDimensions();
-                    var maxHeight = Math.clamp(4096 / Math.max(1, horizontal[0] * horizontal[2]), 1, 32);
-                    regionHeight = Math.clamp(regionHeight + step, 1, maxHeight);
+                    regionHeight = Math.clamp(regionHeight + step, 1, maxRegionHeight());
                 }
                 clampRegionVerticalOffset();
             } else if (altDown()) {
                 WideAreaInterferenceClientState.elevate(scrollY * 2);
             } else {
-                anchorRtsCenter(true);
-                WideAreaInterferenceClientState.zoom(-scrollY * 2.5);
+                WideAreaInterferenceClientState.zoom(-scrollY);
             }
             return true;
         }
@@ -1143,7 +1249,8 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         if (hasFocusedWorkInput()) return super.keyPressed(event);
         if (event.key() == InputConstants.KEY_ESCAPE) {
             if (armedAction != null || pickingWorkPoint != null || dragMode != DragMode.NONE) {
-                armedAction = null; pickingWorkPoint = null; dragMode = DragMode.NONE; return true;
+                cancelGesture();
+                return true;
             }
             if (workOpen) { workOpen = false; return true; }
         }
@@ -1153,20 +1260,14 @@ public final class WideAreaInterferenceScreen extends UiScreen {
                 case InputConstants.KEY_S, InputConstants.KEY_DOWN -> movementKeys[1] = true;
                 case InputConstants.KEY_A, InputConstants.KEY_LEFT -> movementKeys[2] = true;
                 case InputConstants.KEY_D, InputConstants.KEY_RIGHT -> movementKeys[3] = true;
-                case InputConstants.KEY_LSHIFT, InputConstants.KEY_RSHIFT -> {
-                    if (!zoomKeys[0] && !zoomKeys[1]) anchorRtsCenter();
-                    zoomKeys[0] = true;
-                }
-                case InputConstants.KEY_SPACE -> {
-                    if (!zoomKeys[0] && !zoomKeys[1]) anchorRtsCenter();
-                    zoomKeys[1] = true;
-                }
+                case InputConstants.KEY_LSHIFT, InputConstants.KEY_RSHIFT -> zoomKeys[0] = true;
+                case InputConstants.KEY_SPACE -> zoomKeys[1] = true;
                 case InputConstants.KEY_HOME -> WideAreaInterferenceClientState.focus(minecraft.player.position());
-                case InputConstants.KEY_F -> visibleEntities().stream()
-                        .filter(entity -> selectedTargets.contains(entity.getUUID())).findFirst()
-                        .ifPresent(entity -> WideAreaInterferenceClientState.focus(entity.position()));
-                case InputConstants.KEY_Q -> { anchorRtsCenter(); WideAreaInterferenceClientState.rotate(-5.0f); }
-                case InputConstants.KEY_E -> { anchorRtsCenter(); WideAreaInterferenceClientState.rotate(5.0f); }
+                case InputConstants.KEY_F -> selectedTargets.stream().map(this::findEntry).filter(Objects::nonNull)
+                        .map(entry -> minecraft.level.getEntity(entry.targetUuid())).filter(Objects::nonNull)
+                        .findFirst().ifPresent(WideAreaInterferenceClientState::focusTarget);
+                case InputConstants.KEY_Q -> turnKeys[0] = true;
+                case InputConstants.KEY_E -> turnKeys[1] = true;
                 case InputConstants.KEY_1 -> activateAction(WideAreaInterference.Action.MOVE);
                 case InputConstants.KEY_2 -> activateAction(WideAreaInterference.Action.MISIDENTIFICATION);
                 case InputConstants.KEY_3 -> activateAction(WideAreaInterference.Action.STUPOR);
@@ -1186,6 +1287,8 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         switch (event.key()) {
             case InputConstants.KEY_LSHIFT, InputConstants.KEY_RSHIFT -> zoomKeys[0] = false;
             case InputConstants.KEY_SPACE -> zoomKeys[1] = false;
+            case InputConstants.KEY_Q -> turnKeys[0] = false;
+            case InputConstants.KEY_E -> turnKeys[1] = false;
             case InputConstants.KEY_W, InputConstants.KEY_UP -> movementKeys[0] = false;
             case InputConstants.KEY_S, InputConstants.KEY_DOWN -> movementKeys[1] = false;
             case InputConstants.KEY_A, InputConstants.KEY_LEFT -> movementKeys[2] = false;
@@ -1197,30 +1300,33 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         return true;
     }
 
-    private void anchorRtsCenter() { anchorRtsCenter(false); }
-
-    private void anchorRtsCenter(boolean preserveZoom) {
-        var x = display.x + display.width / 2.0;
-        var y = display.y + display.height / 2.0;
-        var hit = raycastBlockHit(x, y);
-        var pivot = hit != null ? hit.getLocation() : WorkSelection.intersectHorizontal(
-                minecraft.gameRenderer.mainCamera().position(), rayDirection(x, y),
-                WideAreaInterferenceClientState.focusPosition().y);
-        WideAreaInterferenceClientState.anchorOrbit(pivot, preserveZoom);
+    private void cancelGesture() {
+        if (beforeResize != null) {
+            workFirst = beforeResize.first();
+            workLast = beforeResize.last();
+            fillVertexFields();
+            beforeResize = null;
+        }
+        dragMode = DragMode.NONE;
+        resizeFace = null;
+        regionFirst = regionLast = null;
+        armedAction = null;
+        pickingWorkPoint = null;
     }
 
     private boolean hasFocusedWorkInput() {
-        return workFilter != null && workFilter.isFocused()
-                || Arrays.stream(workCoordinates).anyMatch(field -> field != null && field.isFocused());
+        if (workFilter != null && workFilter.isFocused()) return true;
+        for (var field : workCoordinates) if (field != null && field.isFocused()) return true;
+        return false;
     }
 
     private void activateAction(WideAreaInterference.Action action) {
         if (!WideAreaInterferenceClientState.isRtsView() || selectedTargets.isEmpty()) return;
         if (action == WideAreaInterference.Action.WORK) {
+            cancelGesture();
             workOpen = !workOpen;
             workError = "";
-            armedAction = null;
-            issue(WideAreaInterference.Action.QUERY_WORK, BlockPos.ZERO, BlockPos.ZERO, null);
+            if (workOpen) workQueryTicks = 40;
             return;
         }
         if (action == WideAreaInterference.Action.STUPOR
@@ -1233,8 +1339,8 @@ public final class WideAreaInterferenceScreen extends UiScreen {
     }
 
     private void toggleViewMode() {
-        armedAction = null;
-        pickingWorkPoint = null;
+        cancelGesture();
+        releaseCameraKeys();
         workOpen = false;
         dragMode = DragMode.NONE;
         if (workFilter != null) workFilter.setFocused(false);
@@ -1281,6 +1387,74 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         regionVerticalOffset = 0;
     }
 
+    private boolean editableWorkBox() {
+        return workOpen && workPage == 1 && workFirst != null && workLast != null
+                && armedAction == null && pickingWorkPoint == null
+                && (dragMode == DragMode.NONE || dragMode == DragMode.RESIZE);
+    }
+
+    private ScreenPoint handlePosition(Direction face, int extra) {
+        var center = Vec3.atCenterOf(workFirst).add(Vec3.atCenterOf(workLast)).scale(0.5);
+        var corner = face.getAxisDirection() == Direction.AxisDirection.POSITIVE ? workLast : workFirst;
+        var axis = face.getAxis();
+        var length = Math.abs(axis.choose(corner.getX() + 0.5 - center.x, corner.getY() + 0.5 - center.y,
+                corner.getZ() + 0.5 - center.z)) + 0.5;
+        var point = center.relative(face, length + extra);
+        return project(point);
+    }
+
+    private Direction hoveredFace(double x, double y) {
+        if (!display.contains(x, y) || workPanelVisible() && workPanel.contains(x, y)) return null;
+        Direction result = null;
+        double distance = Math.max(5, scaled(7));
+        for (var face : Direction.values()) {
+            var point = handlePosition(face, 0);
+            if (point == null) continue;
+            var d = Math.hypot(x - point.x, y - point.y);
+            if (d < distance) {
+                result = face;
+                distance = d;
+            }
+        }
+        return result;
+    }
+
+    private void renderHandles(ProgramUiGraphics graphics, int mouseX, int mouseY) {
+        var hovered = resizeFace != null ? resizeFace : hoveredFace(mouseX, mouseY);
+        for (var face : Direction.values()) {
+            var point = handlePosition(face, 0);
+            if (point == null || !display.contains(point.x, point.y)
+                    || workPanelVisible() && workPanel.contains(point.x, point.y)) continue;
+            int x = (int) Math.round(point.x), y = (int) Math.round(point.y);
+            int r = Math.max(2, scaled(3));
+            graphics.fill(x - r - 1, y - r - 1, x + r + 1, y + r + 1, PANEL);
+            graphics.fill(x - r, y - r, x + r, y + r, face == hovered ? SELECTION : PRIMARY);
+        }
+    }
+
+    private void dragFace(double dx, double dy) {
+        var start = handlePosition(resizeFace, 0);
+        var end = handlePosition(resizeFace, 1);
+        if (start == null || end == null) return;
+        double x = end.x - start.x, y = end.y - start.y;
+        var pixels = Math.hypot(x, y);
+        resizeRemainder += pixels < 1 ? -dy / 8 : (dx * x + dy * y) / (pixels * Math.max(3, pixels));
+        int step = (int) resizeRemainder;
+        if (step == 0) return;
+        resizeRemainder -= step;
+        resizeWorkBox(resizeFace, step);
+    }
+
+    private void resizeWorkBox(Direction face, int step) {
+        var next = new RtsWorkBox(workFirst, workLast).resize(face, step,
+                minecraft.level.getMinY(), minecraft.level.getMaxY());
+        workFirst = next.first();
+        workLast = next.last();
+        workError = "";
+        fillVertexFields();
+        syncWorldState();
+    }
+
     private void issue(
             WideAreaInterference.Action action,
             BlockPos first,
@@ -1297,35 +1471,66 @@ public final class WideAreaInterferenceScreen extends UiScreen {
             UUID entityTarget,
             List<UUID> targets
     ) {
-        MisakaNetworkClient.send(new WideAreaInterference.CommandPacket(
-                MentaloutRequestGuard.nextClientSequence(), action, targets, first, second, entityTarget));
+        issue(action, first, second, entityTarget, targets, "");
+    }
+
+    private void issue(WideAreaInterference.Action action, BlockPos first, BlockPos second,
+                       UUID entityTarget, List<UUID> targets, String workData) {
+        // The panel shows the first selected worker's settings. Later replies would replace them.
+        if (action == WideAreaInterference.Action.QUERY_WORK && !targets.isEmpty()) targets = targets.subList(0, 1);
+        for (int start = 0; start < targets.size(); start += WideAreaInterference.MAX_TARGETS) {
+            var batch = targets.subList(start, Math.min(start + WideAreaInterference.MAX_TARGETS, targets.size()));
+            MisakaNetworkClient.send(new WideAreaInterference.CommandPacket(
+                    MentaloutRequestGuard.nextClientSequence(), action, batch, first, second, entityTarget, workData));
+        }
+    }
+
+    private boolean isClick() {
+        return Math.hypot(dragEndX - dragStartX, dragEndY - dragStartY) < Math.max(3, scaled(4));
+    }
+
+    private List<LivingEntity> marqueeEntities() {
+        var drag = normalizedDrag();
+        var hits = new ArrayList<LivingEntity>();
+        for (var entity : visibleEntities()) {
+            var center = project(entity);
+            if (center != null && drag.contains(center.x, center.y)
+                    && !(workPanelVisible() && workPanel.contains(center.x, center.y))) hits.add(entity);
+        }
+        return hits;
     }
 
     private void completeWorldSelection() {
-        var drag = normalizedDrag();
-        var isClick = drag.width < 5 && drag.height < 5;
-        if (isClick) {
+        var click = isClick();
+        List<LivingEntity> hits;
+        if (click) {
             var entity = raycastEntity(dragEndX, dragEndY);
-            if (!additiveSelection) selectedTargets.clear();
-            if (entity != null) selectOrEnroll(entity, additiveSelection);
-            return;
-        }
-        if (!additiveSelection) selectedTargets.clear();
-        for (var entity : visibleEntities()) {
-            var bounds = selectionBounds();
-            if (bounds != null && entity.getBoundingBox().intersects(bounds)) selectOrEnroll(entity, false);
-        }
-    }
-
-    private void selectOrEnroll(LivingEntity entity, boolean toggle) {
-        var id = entity.getUUID();
-        if (MentaloutRosterClientState.isControlledTarget(id)) {
-            if (toggle && !selectedTargets.add(id)) selectedTargets.remove(id);
-            else selectedTargets.add(id);
+            hits = entity == null ? List.of() : List.of(entity);
         } else {
-            pendingSelection.add(id);
+            hits = marqueeEntities();
+        }
+        if (!additiveSelection) {
+            selectedTargets.clear();
+            pendingSelection.clear();
+        }
+        var enroll = new ArrayList<UUID>();
+        for (var entity : hits) {
+            var id = entity.getUUID();
+            if (subtractSelection || click && additiveSelection
+                    && (selectedTargets.contains(id) || pendingSelection.contains(id))) {
+                selectedTargets.remove(id);
+                pendingSelection.remove(id);
+            } else if (MentaloutRosterClientState.isControlledTarget(id)) {
+                selectedTargets.add(id);
+            } else if (pendingSelection.add(id)) {
+                enroll.add(id);
+            }
+        }
+        if (!enroll.isEmpty()) enrollmentTimeout = 100;
+        for (int start = 0; start < enroll.size(); start += WideAreaInterference.MAX_TARGETS) {
+            var batch = enroll.subList(start, Math.min(start + WideAreaInterference.MAX_TARGETS, enroll.size()));
             MisakaNetworkClient.send(new WideAreaInterference.EnrollPacket(
-                    MentaloutRequestGuard.nextClientSequence(), List.of(id)));
+                    MentaloutRequestGuard.nextClientSequence(), batch));
         }
     }
 
@@ -1333,11 +1538,12 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         if (minecraft.level == null) return null;
         LivingEntity best = null;
         var bestDistance = Double.MAX_VALUE;
-        var camera = minecraft.gameRenderer.mainCamera().position();
         for (var entity : visibleEntities()) {
+            var center = project(entity);
+            if (center == null) continue;
+            var distance = Math.hypot(mouseX - center.x, mouseY - center.y);
             var bounds = projectBounds(entity.getBoundingBox().inflate(0.20));
-            if (bounds == null || !bounds.contains(mouseX, mouseY)) continue;
-            var distance = camera.distanceToSqr(entity.getBoundingBox().getCenter());
+            if (distance > Math.max(3, scaled(4)) && (bounds == null || !bounds.contains(mouseX, mouseY))) continue;
             if (distance < bestDistance) {
                 bestDistance = distance;
                 best = entity;
@@ -1366,7 +1572,13 @@ public final class WideAreaInterferenceScreen extends UiScreen {
                 origin.add(direction.scale(WideAreaInterferenceClientState.pickDistance())),
                 ClipContext.Block.OUTLINE,
                 ClipContext.Fluid.NONE,
-                minecraft.player));
+                minecraft.player) {
+            @Override
+            public VoxelShape getBlockShape(BlockState state, BlockGetter level, BlockPos pos) {
+                return WideAreaInterferenceClientState.isBlockHidden(pos)
+                        ? Shapes.empty() : super.getBlockShape(state, level, pos);
+            }
+        });
         return hit.getType() == HitResult.Type.BLOCK ? hit : null;
     }
 
@@ -1387,12 +1599,13 @@ public final class WideAreaInterferenceScreen extends UiScreen {
 
     private List<LivingEntity> visibleEntities() {
         if (minecraft.level == null || minecraft.player == null) return List.of();
-        var camera = minecraft.gameRenderer.mainCamera().position();
+        var player = minecraft.player;
+        var range = WideAreaInterference.MAX_COMMAND_RANGE;
         return minecraft.level.getEntitiesOfClass(
                 LivingEntity.class,
-                new AABB(WideAreaInterferenceClientState.focusPosition(), WideAreaInterferenceClientState.focusPosition())
-                        .inflate(Math.max(128, minecraft.options.renderDistance().get() * 16.0)),
-                entity -> entity != minecraft.player && entity.isAlive() && !entity.isRemoved());
+                player.getBoundingBox().inflate(range),
+                entity -> entity != player && entity.isAlive() && !entity.isRemoved()
+                        && player.distanceToSqr(entity) <= range * range);
     }
 
     private ScreenPoint project(LivingEntity entity) {
@@ -1440,7 +1653,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
 
     private void beginDrag(DragMode mode, double x, double y) {
         dragMode = mode;
-        if (regionFirst != null) {
+        if (regionFirst != null && (mode == DragMode.REGION || mode == DragMode.HIDE)) {
             var hit = raycastBlockHit(x, y);
             selectionPlaneY = hit == null ? regionFirst.getY() + 1.0 : hit.getLocation().y;
         }
@@ -1574,15 +1787,16 @@ public final class WideAreaInterferenceScreen extends UiScreen {
         SkillChromeDraw.drawPlaneControl(graphics, bounds.x, bounds.y, bounds.width, bounds.height,
                 enabled, selected, hover, false, SELECTION);
         var labelText = label.getString();
-        var fontSize = fitFontSize(labelText, bodyFontSize, SkillGuiTokens.FONT_MIN_READABLE,
-                Math.max(1, bounds.width - scaled(6.0f)));
+        if (bounds.contains(mouseX, mouseY) && roster.contains(mouseX, mouseY)) hoverText = labelText;
+        var labelWidth = Math.max(1, bounds.width - (bounds.x < roster.right() ? 2 : scaled(6.0f)));
+        var fontSize = fitFontSize(labelText, bodyFontSize, SkillGuiTokens.FONT_MIN_READABLE, labelWidth);
         centeredText(graphics,
                 labelText,
                 bounds.x + bounds.width / 2.0f,
                 bounds.y + centeredTextY(bounds.height, fontSize),
                 enabled ? (selected || hover ? PRIMARY : SECONDARY) : DISABLED,
                 fontSize,
-                Math.max(1, bounds.width - scaled(6.0f)));
+                labelWidth);
     }
 
     private void iconButton(
@@ -1681,6 +1895,7 @@ public final class WideAreaInterferenceScreen extends UiScreen {
     private enum DragMode {
         NONE,
         SELECT,
+        RESIZE,
         REGION,
         HIDE,
         PAN

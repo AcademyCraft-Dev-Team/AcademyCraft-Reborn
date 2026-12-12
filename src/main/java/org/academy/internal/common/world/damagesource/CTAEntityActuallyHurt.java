@@ -12,6 +12,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.gameevent.GameEvent;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.internal.common.ability.accelerator.skills.lv2.KineticEnergyApplied;
+import org.academy.internal.common.ability.aeromanip.skills.lv3.AtmosphereShield;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
@@ -78,6 +79,7 @@ public final class CTAEntityActuallyHurt {
                 source, adjustedAmount, DamageComposition.maximumHealthPart(entity, source));
         if (!(adjustedAmount > 0.0f) || !Float.isFinite(adjustedAmount)) return false;
         adjustedAmount = KineticEnergyApplied.Events.augmentActorTrueDamage(entity, source, adjustedAmount);
+        if (AtmosphereShield.Server.negateDamage(entity, source, adjustedAmount)) return false;
         if (notifyCustomHurt) {
             TrueDamageCompatibility.notifyCustomHurt(entity, level, source, adjustedAmount);
         }

@@ -12,6 +12,9 @@ import net.minecraft.gametest.framework.TestData;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ClientboundBundlePacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
@@ -43,7 +46,10 @@ import org.academy.internal.common.ability.program.CapturedProgramPlayer;
 import org.academy.internal.common.ability.teleport.map.ChunkMapViewService;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.academy.internal.common.sounds.SoundEvents;
+import org.misaka.api.common.network.packet.S2CPacket;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -70,6 +76,7 @@ public final class ChunkSwapGameTests {
     private static final int SECTION_BYTES_CHUNK_X = 404;
     private static final int CROSS_DIMENSION_SOURCE_CHUNK_X = 408;
     private static final int CROSS_DIMENSION_TARGET_CHUNK_X = 410;
+    private static final int PASSENGER_CHUNK_X = 414;
     private static final int CHUNK_A_Z = 400;
 
     private ChunkSwapGameTests() {
@@ -90,6 +97,8 @@ public final class ChunkSwapGameTests {
                 new SwapTest(data(environment), SwapScenario.SECTION_BYTES));
         event.registerTest(AcademyCraft.academy("chunk_swap_cross_dimension_relights_empty_section"),
                 new SwapTest(data(environment), SwapScenario.CROSS_DIMENSION_LIGHT));
+        event.registerTest(AcademyCraft.academy("chunk_swap_vehicle_passenger"),
+                new SwapTest(data(environment), SwapScenario.VEHICLE_PASSENGER));
         event.registerTest(AcademyCraft.academy("chunk_leap_end_player_preload"),
                 new SwapTest(new TestData<>(environment, Identifier.withDefaultNamespace("empty"),
                         12000, 0, true, Rotation.NONE, false, 1, 1, false, 16), SwapScenario.END_PLAYER_PRELOAD));
@@ -123,6 +132,7 @@ public final class ChunkSwapGameTests {
          * light storage without a DataLayer and killed a light worker.
          */
         CROSS_DIMENSION_LIGHT,
+        VEHICLE_PASSENGER,
         END_PLAYER_PRELOAD,
         ENTITY_MAP_REQUEST,
         SWAP_MAP_REQUEST
@@ -160,9 +170,11 @@ public final class ChunkSwapGameTests {
                 crossDimensionLight(helper, level);
                 return;
             }
-            var chunkAX = scenario == SwapScenario.SECTION_BYTES
-                    ? SECTION_BYTES_CHUNK_X
-                    : ROUND_TRIP_CHUNK_X;
+            if (scenario == SwapScenario.VEHICLE_PASSENGER) {
+                preloadPassengerSelection(helper, level);
+                return;
+            }
+            var chunkAX = scenario == SwapScenario.SECTION_BYTES ? SECTION_BYTES_CHUNK_X : ROUND_TRIP_CHUNK_X;
             var chunkBX = chunkAX + 1;
             var posA = new BlockPos(chunkAX << 4, 80, CHUNK_A_Z << 4);
             var posB = new BlockPos(chunkBX << 4, 80, CHUNK_A_Z << 4);
@@ -190,6 +202,100 @@ public final class ChunkSwapGameTests {
                     release(level, chunkAX, chunkBX);
                 }
             });
+        }
+
+        private void preloadPassengerSelection(GameTestHelper helper, ServerLevel level) {
+            var a = new ChunkPos(PASSENGER_CHUNK_X, CHUNK_A_Z);
+            var b = new ChunkPos(PASSENGER_CHUNK_X + 1, CHUNK_A_Z);
+            var distant = new ChunkPos(PASSENGER_CHUNK_X + 63, CHUNK_A_Z + 63);
+            var selection = ChunkLeapSelection.of(level.dimension(), List.of(a, b, distant));
+            var owner = ChunkTicketLeaseManager.preloadOwner(UUID.randomUUID());
+            var loading = ChunkTicketLeaseManager.loadSelection(level, owner, selection);
+            helper.runAtTickTime(390, () -> ChunkTicketLeaseManager.release(owner));
+            helper.startSequence().thenWaitUntil(() -> helper.assertTrue(loading.isDone(), "Waiting for swap data"))
+                    .thenExecute(() -> {
+                        try {
+                            loading.join();
+                            for (var pos : List.of(a, b, distant)) {
+                                helper.assertTrue(level.areEntitiesLoaded(pos.pack())
+                                                && level.getChunkSource().getChunkNow(pos.x(), pos.z()) != null,
+                                        "A selected chunk was not ready for entities: " + pos);
+                            }
+                            vehiclePassenger(helper, level, level.getChunk(a.x(), a.z()), level.getChunk(b.x(), b.z()));
+                        } finally {
+                            ChunkTicketLeaseManager.release(owner);
+                        }
+                    });
+        }
+
+        private void vehiclePassenger(GameTestHelper helper, ServerLevel level, LevelChunk chunkA, LevelChunk chunkB) {
+            var from = ChunkLeapRegion.of(level.dimension(), chunkA.getPos(), chunkA.getPos());
+            var to = ChunkLeapRegion.of(level.dimension(), chunkB.getPos(), chunkB.getPos());
+            var start = Vec3.atBottomCenterOf(ChunkLeapSelection.centreBlock(chunkA.getPos(), level.getMaxY() - 10));
+            var cart = java.util.Objects.requireNonNull(EntityTypes.MINECART.create(level, EntitySpawnReason.COMMAND));
+            try (var mock = CapturedProgramPlayer.create(level, UUID.randomUUID(), "leap-rider", start)) {
+                var rider = mock.player();
+                cart.setPos(start);
+                cart.setNoGravity(true);
+                helper.assertTrue(level.addFreshEntity(cart) && rider.startRiding(cart, true, true),
+                        "The player must board the test minecart");
+                helper.assertTrue(level.getEntity(cart.getUUID()) == cart && cart.chunkPosition().equals(chunkA.getPos()),
+                        "The minecart must be visible in the source chunk");
+                var seat = rider.position();
+                rider.connection.getConnection().flushChannel();
+                mock.drain();
+
+                var disabled = ChunkRegionSwap.apply(level, chunkA, chunkB, from, to, false);
+                helper.assertTrue(disabled.playersMoved().isEmpty() && rider.getVehicle() == cart
+                                && cart.position().equals(start) && rider.position().equals(seat),
+                        "Disabling player movement must leave the occupied cart and its rider in place");
+                assertPassengerMessages(helper, mock, false);
+
+                var enabled = ChunkRegionSwap.apply(level, chunkA, chunkB, from, to, true);
+                helper.assertTrue(enabled.playersMoved().equals(List.of(rider)),
+                        "Expected one carrier resync, got " + enabled.playersMoved() + ", moved="
+                                + enabled.entitiesMoved() + ", cart=" + cart.position() + ", passenger=" + rider.position());
+                helper.assertTrue(rider.getVehicle() == cart && cart.position().distanceToSqr(start.add(16, 0, 0)) < 1.0e-8
+                                && rider.position().distanceToSqr(seat.add(16, 0, 0)) < 1.0e-8,
+                        "The minecart and its rider must travel exactly one chunk together");
+                assertPassengerMessages(helper, mock, true);
+                rider.stopRiding();
+            } finally {
+                if (!cart.isRemoved()) cart.discard();
+            }
+            helper.succeed();
+        }
+
+        private void assertPassengerMessages(GameTestHelper helper, CapturedProgramPlayer mock, boolean moved) {
+            mock.player().connection.getConnection().flushChannel();
+            mock.channel().runPendingTasks();
+            var signals = new ArrayList<String>();
+            for (var message : List.copyOf(mock.channel().outboundMessages())) {
+                if (message instanceof ClientboundBundlePacket bundle) {
+                    for (Object nested : bundle.subPackets()) {
+                        if (nested instanceof S2CPacket payload) {
+                            signals.add("bundle");
+                            // The capture helper decodes and releases only top-level Misaka wrappers.
+                            mock.channel().outboundMessages().add(payload);
+                        }
+                    }
+                } else if (message instanceof ClientboundPlayerPositionPacket) {
+                    signals.add("position");
+                } else if (message instanceof ClientboundSoundPacket sound
+                        && sound.getSound().value() == SoundEvents.SELF_TELEPORT.get()) {
+                    signals.add("sound");
+                }
+            }
+            var notices = mock.drain(Set.of(ChunkLeapPackets.TravelPacket.class));
+            helper.assertTrue(signals.equals(moved ? List.of("bundle", "position", "sound") : List.of()),
+                    "Unexpected passenger notification order: " + signals);
+            helper.assertTrue(notices.size() == (moved ? 1 : 0), "Unexpected passenger leap notification count");
+            if (moved) {
+                var packet = (ChunkLeapPackets.TravelPacket) notices.getFirst().packet();
+                helper.assertTrue(packet.phase() == ChunkLeapPackets.TravelPacket.Phase.BEGIN_SWAP
+                                && packet.destination().equals(mock.player().level().dimension().identifier()),
+                        "The passenger must wait for the correct destination's swapped terrain");
+            }
         }
 
         private void swapMapRequest(GameTestHelper helper, ServerLevel level) {
@@ -501,6 +607,10 @@ public final class ChunkSwapGameTests {
                 var sourceMarker = new BlockPos((sourceChunkX << 4) + 8, markerY, (CHUNK_A_Z << 4) + 8);
                 var targetMarker = new BlockPos((targetChunkX << 4) + 8, markerY, (CHUNK_A_Z << 4) + 8);
                 nether.setBlock(targetMarker, Blocks.GLOWSTONE.defaultBlockState(), 3);
+                var belowBand = sourceMarker.atY(band.minBlockY() - 1);
+                overworld.setBlock(belowBand, Blocks.CHEST.defaultBlockState(), 3);
+                var untouched = (ChestBlockEntity) overworld.getBlockEntity(belowBand);
+                untouched.setItem(0, new ItemStack(Items.APPLE, 4));
 
                 var selectedSectionY = sectionY;
                 helper.runAfterDelay(10, () -> {
@@ -522,6 +632,9 @@ public final class ChunkSwapGameTests {
                             "the non-empty Nether section must move into the empty Overworld section");
                     helper.assertTrue(nether.getBlockState(targetMarker).isAir(),
                             "the Nether target must receive the empty Overworld section");
+                    helper.assertTrue(overworld.getBlockEntity(belowBand) == untouched && !untouched.isRemoved()
+                                    && untouched.getItem(0).getCount() == 4,
+                            "block entities outside the exchanged band must not be detached");
                     helper.succeedWhen(() -> {
                         helper.assertTrue(result.lightingTask().isDone(),
                                 "both exchanged chunks must finish relighting");

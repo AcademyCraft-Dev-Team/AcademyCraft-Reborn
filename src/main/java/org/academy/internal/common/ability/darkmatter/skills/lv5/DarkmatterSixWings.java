@@ -30,16 +30,19 @@ import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.common.effect.CutPlane;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.api.server.ability.DarkmatterGraphEffects;
+import org.academy.api.server.effect.EntityCutEffects;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.render.vfx.DarkmatterSixWingsVfxClient;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.darkmatter.damage.DarkmatterSlashDamageSource;
 import org.academy.internal.common.ability.darkmatter.resource.DarkmatterPhase;
 import org.academy.internal.common.ability.darkmatter.targeting.DarkmatterTargeting;
 import org.academy.internal.common.ability.darkmatter.skills.lv4.DarkmatterCreation;
@@ -352,9 +355,10 @@ public final class DarkmatterSixWings extends Skill {
             if (now < NEXT_WING_STRIKE_TICK.getOrDefault(pair, 0L)) return;
             NEXT_WING_STRIKE_TICK.put(pair, now + 10L);
             DarkmatterGraphEffects.wingStrike(player);
-            if (DarkmatterTargeting.hurt(level, target,
-                    SkillDamageSource.of(player, Skills.DARKMATTER_SIX_WINGS.get()),
-                    1.0f + alpha)) {
+            var plane = CutPlane.fromForwardRotation(target.getBoundingBox().getCenter(), player.getLookAngle());
+            var source = new DarkmatterSlashDamageSource(SkillDamageSource.of(player, Skills.DARKMATTER_SIX_WINGS.get()));
+            if (EntityCutEffects.apply(target, plane,
+                    () -> DarkmatterTargeting.hurt(level, target, source, 1.0f + alpha))) {
                 DarkmatterGraphEffects.lightContact(target);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.DARKMATTER_WINGS_SPREAD, 6, 0.0f, false);
                 AbilitySoundFeedback.playThrottled(player, "academy:darkmatter_wing_strike", 8,

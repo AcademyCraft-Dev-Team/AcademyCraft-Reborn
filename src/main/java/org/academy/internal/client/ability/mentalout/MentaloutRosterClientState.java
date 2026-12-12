@@ -23,6 +23,7 @@ public final class MentaloutRosterClientState {
     static final int RESYNC_RETRY_TICKS = 40;
     private static final int MAX_FULL_CHUNK_ENTRIES = 64;
     private static volatile Snapshot snapshot = Snapshot.EMPTY;
+    private static volatile RosterIndex index = new RosterIndex(Snapshot.EMPTY, Set.of());
     private static @Nullable FullTransfer pendingFull;
     private static @Nullable LongConsumer resyncRequester;
     private static boolean resyncRequested;
@@ -42,11 +43,20 @@ public final class MentaloutRosterClientState {
     }
 
     public static boolean isControlledTarget(UUID targetUuid) {
-        if (targetUuid == null) return false;
-        for (var entry : snapshot.entries()) {
-            if (targetUuid.equals(entry.targetUuid())) return true;
-        }
-        return false;
+        return targetUuid != null && controlledIds().contains(targetUuid);
+    }
+
+    private record RosterIndex(Snapshot source, Set<UUID> ids) {}
+
+    static Set<UUID> controlledIds() {
+        var current = snapshot;
+        var cached = index;
+        if (cached.source == current) return cached.ids;
+        var ids = new HashSet<UUID>();
+        current.entries().forEach(entry -> ids.add(entry.targetUuid()));
+        var updated = new RosterIndex(current, Set.copyOf(ids));
+        index = updated;
+        return updated.ids;
     }
 
     public static synchronized void setResyncRequester(@Nullable LongConsumer requester) {

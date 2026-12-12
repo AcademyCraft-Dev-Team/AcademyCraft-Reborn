@@ -14,9 +14,12 @@ import org.academy.internal.common.ability.darkmatter.skills.lv5.SixWingFlightSt
 import org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeapon;
 import org.academy.internal.common.ability.electromaster.skills.lv4.IronSandArsenal;
 import org.academy.internal.common.ability.electromaster.skills.lv4.Railgun;
+import org.academy.internal.common.ability.teleport.effect.NeedleDamage;
+import org.academy.internal.common.ability.teleport.effect.TeleportedItems;
 import org.academy.internal.common.world.level.levelgen.structure.ImaginaryDistrictFragmentChunk;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -26,6 +29,12 @@ import static org.academy.AcademyCraft.MOD_ID;
 
 public final class AttachmentTypes {
     public static final DeferredRegister<AttachmentType<?>> REGISTER = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, MOD_ID);
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<List<TeleportedItems.Deposit>>> TELEPORTED_ITEMS =
+            REGISTER.register("teleported_items", () -> AttachmentType.<List<TeleportedItems.Deposit>>builder(() -> List.of())
+                    .serialize(TeleportedItems.Deposit.CODEC.listOf(0, TeleportedItems.MAX_STACKS).fieldOf("items")).build());
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<NeedleDamage.Progress>> NEEDLE_PROGRESS =
+            REGISTER.register("needle_progress", () -> AttachmentType.builder(() -> NeedleDamage.Progress.EMPTY)
+                    .serialize(NeedleDamage.Progress.CODEC).build());
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<org.academy.api.common.geometry.MaterialGrid>> LIVING_EROSION =
             REGISTER.register("living_erosion", () -> AttachmentType.builder(() -> org.academy.api.common.geometry.MaterialGrid.FULL)
                     .serialize(org.academy.api.common.geometry.MaterialGrid.CODEC.fieldOf("solid"))

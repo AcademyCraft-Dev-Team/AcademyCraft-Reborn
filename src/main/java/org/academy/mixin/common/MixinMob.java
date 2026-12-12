@@ -10,6 +10,7 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import org.academy.api.common.entitycontrol.AttackDecision;
 import org.academy.internal.common.ability.mentalout.control.MentalControlMobAccess;
 import org.academy.internal.common.ability.mentalout.control.MentalControlRuntime;
+import org.academy.internal.common.ability.teleport.effect.NeedleDamage;
 import org.academy.internal.common.world.damagesource.CategoryDamageRuntime;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
@@ -79,7 +80,7 @@ public abstract class MixinMob implements MentalControlMobAccess {
     @Inject(method = "serverAiStep", at = @At("HEAD"), cancellable = true)
     private void academy$applyMentalControlBeforeAi(CallbackInfo ci) {
         var mob = (Mob) (Object) this;
-        if (MentalControlRuntime.isFrozen(mob)) {
+        if (MentalControlRuntime.isFrozen(mob) || NeedleDamage.isPinned(mob)) {
             var verticalVelocity = Math.min(0.0, mob.getDeltaMovement().y);
             mob.stopInPlace();
             mob.setJumping(false);

@@ -3,7 +3,9 @@ package org.academy.internal.common.skilldata;
 import com.google.gson.Gson;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 class LocationTeleportDataTest {
     @Test
@@ -36,5 +38,29 @@ class LocationTeleportDataTest {
 
         assertEquals(-1, data.getQuickMarkIndex());
         assertEquals(1, data.getDefensiveMarkIndex());
+    }
+
+    @Test
+    void removesDuplicateDeathMarksTogetherWithoutShiftingUnrelatedFlags() {
+        var data = new LocationTeleportData();
+        var death = new LocationTeleportData.Mark("death", "minecraft:the_end", 3, 5, 7);
+        var home = new LocationTeleportData.Mark("home", "minecraft:overworld", 1, 2, 3);
+        data.addMark(death);
+        data.addMark(death);
+        data.addMark(death);
+        data.addMark(home);
+        data.setQuickMarkIndex(2);
+        data.setDefensiveMarkIndex(3);
+        var revision = data.getMarksRevision();
+
+        assertTrue(data.removeMarks(1, 2, revision));
+        assertEquals(List.of(death, home), data.getMarks());
+        assertEquals(-1, data.getQuickMarkIndex());
+        assertEquals(1, data.getDefensiveMarkIndex());
+        assertFalse(data.removeMarks(0, 1, revision));
+        assertFalse(data.removeMarks(-1, 0, data.getMarksRevision()));
+        assertFalse(data.removeMarks(1, 0, data.getMarksRevision()));
+        assertFalse(data.removeMarks(0, 2, data.getMarksRevision()));
+        assertEquals(List.of(death, home), data.getMarks());
     }
 }

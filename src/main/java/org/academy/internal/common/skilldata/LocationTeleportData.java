@@ -12,6 +12,7 @@ public final class LocationTeleportData extends SkillData {
 
     @SerializedName("marks")
     private List<Mark> marks = new ArrayList<>();
+    private transient long marksRevision;
 
     @SerializedName("selectedMarkIndex")
     private int selectedMarkIndex = -1;
@@ -35,6 +36,29 @@ public final class LocationTeleportData extends SkillData {
     public List<Mark> getMarks() {
         if (marks == null) marks = new ArrayList<>();
         return marks;
+    }
+
+    public long getMarksRevision() {
+        return marksRevision;
+    }
+
+    public void addMark(Mark mark) {
+        getMarks().add(mark);
+        marksRevision++;
+    }
+
+    /** Indices refer to the same snapshot even when several automatic death marks are identical. */
+    public boolean removeMarks(int first, int last, long expectedRevision) {
+        if (marksRevision != expectedRevision || first < 0 || last < first || last >= getMarks().size()) {
+            return false;
+        }
+        migrateLegacySelection();
+        for (var index = last; index >= first; index--) {
+            marks.remove(index);
+            adjustSelectionsAfterRemoval(index);
+        }
+        marksRevision++;
+        return true;
     }
 
     @Deprecated(forRemoval = false)

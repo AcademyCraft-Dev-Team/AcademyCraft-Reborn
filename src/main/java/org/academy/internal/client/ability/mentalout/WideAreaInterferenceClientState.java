@@ -62,15 +62,13 @@ public final class WideAreaInterferenceClientState {
     private static double godDistance = 24.0;
     private static double godTargetDistance = 24.0;
     private static double viewportNdcX, viewportNdcY, orbitRight, orbitUp;
-    private static double moveForward;
-    private static double moveRight;
-    private static double velocityForward;
-    private static double velocityRight;
+    private static long lastFrameNanos;
+    private static volatile @Nullable Bounds cutaway;
     private static Vec3 frameCameraPosition = Vec3.ZERO;
     private static boolean frameCameraValid;
     private static boolean originalHudHidden;
     private static boolean hudVisibilityCaptured;
-    private static @Nullable Bounds hiddenBounds;
+    private static final Set<Bounds> HIDDEN_REGIONS = new HashSet<>();
     private static @Nullable Bounds workPreviewBounds;
 
     private WideAreaInterferenceClientState() {
@@ -88,6 +86,8 @@ public final class WideAreaInterferenceClientState {
             godYaw = player.getYRot();
         }
         godDistance = godTargetDistance = 24.0;
+        godPitch = 62.0f;
+        lastFrameNanos = System.nanoTime();
         originalHudHidden = minecraft.gui.hud.isHidden();
         hudVisibilityCaptured = true;
         ensureHudHidden(minecraft);
@@ -123,6 +123,7 @@ public final class WideAreaInterferenceClientState {
 
     public static boolean showTargetViews() {
         if (VIEW_FRAMES.isEmpty()) return false;
+        setCutaway(null);
         mode = Mode.TARGETS;
         captureIndex = 0;
         schedulePlayerCapture(Minecraft.getInstance());
@@ -133,6 +134,7 @@ public final class WideAreaInterferenceClientState {
         var minecraft = Minecraft.getInstance();
         if (mode == Mode.NONE) open();
         mode = Mode.RTS;
+        lastFrameNanos = System.nanoTime();
         captureTargetUuid = null;
         captureTargetEntityId = -1;
         capturePass = CapturePass.NONE;
@@ -144,11 +146,6 @@ public final class WideAreaInterferenceClientState {
         if (mode == Mode.NONE || minecraft.player == null || minecraft.level == null) return;
         ensureHudHidden(minecraft);
         if (mode == Mode.RTS) {
-            var acceleration = 0.42 * Math.max(0.75, godDistance / 24.0);
-            velocityForward = (velocityForward + moveForward * acceleration) * 0.72;
-            velocityRight = (velocityRight + moveRight * acceleration) * 0.72;
-            pan(velocityForward, velocityRight);
-            godDistance += (godTargetDistance - godDistance) * 0.28;
             applyRtsCamera(minecraft);
             return;
         }
@@ -159,9 +156,19 @@ public final class WideAreaInterferenceClientState {
         if (capturePass == CapturePass.NONE) schedulePlayerCapture(minecraft);
     }
 
-    public static void setMovementInput(double forward, double right) {
-        moveForward = Math.clamp(forward, -1.0, 1.0);
-        moveRight = Math.clamp(right, -1.0, 1.0);
+    public static void advanceFrame() {
+        if (!(Minecraft.getInstance().gui.screen() instanceof WideAreaInterferenceScreen screen)) return;
+        long now = System.nanoTime();
+        double seconds = Math.clamp((now - lastFrameNanos) / 1.0e9, 0, 0.08);
+        lastFrameNanos = now;
+        screen.updateCamera(seconds);
+        godDistance = RtsOrbitGeometry.approach(godDistance, godTargetDistance, seconds);
+    }
+
+    static void move(double forward, double right, double turn, double zoom, double seconds) {
+        godYaw = (float) ((godYaw + turn * seconds * 125) % 360);
+        godFocus = godFocus.add(RtsOrbitGeometry.pan(godYaw, forward, right, godDistance, seconds));
+        if (zoom != 0) zoom(zoom * seconds * 12);
     }
 
     public static void close() {
@@ -186,7 +193,6 @@ public final class WideAreaInterferenceClientState {
         captureTargetUuid = null;
         captureTargetEntityId = -1;
         capturePass = CapturePass.NONE;
-        moveForward = moveRight = velocityForward = velocityRight = 0.0;
         frameCameraValid = false;
         if (hudVisibilityCaptured && minecraft.gui.hud.isHidden() != originalHudHidden) {
             minecraft.gui.hud.toggle();
@@ -237,6 +243,7 @@ public final class WideAreaInterferenceClientState {
     }
 
     public static void setSelectedTargets(Collection<UUID> targetIds) {
+        if (SELECTED_TARGETS.equals(targetIds)) return;
         SELECTED_TARGETS.clear();
         if (targetIds != null) SELECTED_TARGETS.addAll(targetIds);
     }
@@ -374,43 +381,14 @@ public final class WideAreaInterferenceClientState {
         }
     }
 
-    public static void anchorOrbit(Vec3 pivot, boolean preserveZoom) {
-        if (mode != Mode.RTS || pivot == null) return;
-        var position = Minecraft.getInstance().gameRenderer.mainCamera().position();
-        var zoomRatio = preserveZoom ? godTargetDistance / godDistance : 1.0;
-        godFocus = pivot;
-        godDistance = Math.clamp(position.distanceTo(pivot), 0.5, 16384);
-        godTargetDistance = Math.clamp(godDistance * zoomRatio, 0.5, 16384);
-        stopPan();
-    }
-
-    public static void stopPan() {
-        velocityForward = velocityRight = moveForward = moveRight = 0;
-    }
-
-    public static void rotate(float amount) {
-        if (mode == Mode.RTS) godYaw += amount;
-    }
-
     public static void zoom(double amount) {
-        if (mode == Mode.RTS) {
-            godTargetDistance = Math.clamp(godTargetDistance * Math.exp(amount * 0.045), 0.5, 16384.0);
-        }
-    }
-
-    public static void zoomAt(double amount, Vec3 anchor) {
-        var previous = godTargetDistance;
-        zoom(amount);
-        if (mode == Mode.RTS && anchor != null) {
-            godFocus = godFocus.add(anchor.subtract(godFocus).scale(1.0 - godTargetDistance / previous));
-        }
+        if (mode == Mode.RTS) godTargetDistance = RtsOrbitGeometry.zoom(godTargetDistance, amount);
     }
 
     public static void orbit(double horizontal, double vertical) {
         if (mode != Mode.RTS) return;
         godYaw += (float) horizontal * 0.20f;
-        var minimumPitch = Math.max(5.0f, 5.0f + (float) Math.toDegrees(Math.atan(orbitUp)));
-        godPitch = Math.clamp(godPitch + (float) vertical * 0.18f, Math.min(89.0f, minimumPitch), 89.0f);
+        godPitch = Math.clamp(godPitch + (float) vertical * 0.18f, -89.0f, 89.0f);
     }
 
     public static void elevate(double amount) {
@@ -418,7 +396,33 @@ public final class WideAreaInterferenceClientState {
     }
 
     public static void focus(Vec3 position) {
-        if (mode == Mode.RTS && position != null) godFocus = position;
+        if (mode != Mode.RTS || position == null) return;
+        godFocus = position;
+        setCutaway(null);
+    }
+
+    static void focusTarget(Entity target) {
+        if (mode != Mode.RTS) return;
+        godFocus = target.getBoundingBox().getCenter();
+        godTargetDistance = Math.clamp(godDistance, 5, 14);
+        var eye = RtsOrbitGeometry.cameraPosition(godFocus, godTargetDistance, godPitch, godYaw, orbitRight, orbitUp);
+        var hit = target.level().clip(new net.minecraft.world.level.ClipContext(eye, godFocus,
+                net.minecraft.world.level.ClipContext.Block.VISUAL, net.minecraft.world.level.ClipContext.Fluid.NONE, target));
+        if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS) {
+            setCutaway(null);
+            return;
+        }
+        godPitch = Math.max(godPitch, 55);
+        var feet = target.blockPosition();
+        setCutaway(new Bounds(feet.offset(-12, 0, -12), feet.offset(12, 18, 12)));
+    }
+
+    private static void setCutaway(@Nullable Bounds next) {
+        var previous = cutaway;
+        if (Objects.equals(previous, next)) return;
+        cutaway = next;
+        rebuild(previous);
+        rebuild(next);
     }
 
     public static double pickDistance() {
@@ -445,25 +449,31 @@ public final class WideAreaInterferenceClientState {
                 Math.max(first.getX(), second.getX()),
                 Math.max(first.getY(), second.getY()),
                 Math.max(first.getZ(), second.getZ()));
+        var region = new Bounds(min, max);
+        if (HIDDEN_REGIONS.contains(region)) return;
+        // Keep rebuilds local even when the user hides two distant structures.
+        if (HIDDEN_REGIONS.size() >= 64 || HIDDEN_BLOCKS.size() >= MAX_HIDDEN_BLOCKS) clearHiddenBlocks();
+        HIDDEN_REGIONS.add(region);
         var count = 0;
         for (var pos : BlockPos.betweenClosed(min, max)) {
             if (count++ >= MAX_HIDDEN_BLOCKS) break;
             HIDDEN_BLOCKS.add(pos.asLong());
         }
-        hiddenBounds = hiddenBounds == null ? new Bounds(min, max) : hiddenBounds.union(min, max);
-        rebuildHiddenBounds();
+        rebuild(region);
     }
 
     public static void clearHiddenBlocks() {
+        setCutaway(null);
         if (HIDDEN_BLOCKS.isEmpty()) return;
-        var oldBounds = hiddenBounds;
         HIDDEN_BLOCKS.clear();
-        hiddenBounds = null;
-        rebuild(oldBounds);
+        HIDDEN_REGIONS.forEach(WideAreaInterferenceClientState::rebuild);
+        HIDDEN_REGIONS.clear();
     }
 
     public static boolean isBlockHidden(BlockPos pos) {
-        return pos != null && HIDDEN_BLOCKS.contains(pos.asLong());
+        var bounds = cutaway;
+        return pos != null && (bounds != null && bounds.contains(pos)
+                || !HIDDEN_BLOCKS.isEmpty() && HIDDEN_BLOCKS.contains(pos.asLong()));
     }
 
     private static boolean scheduleTargetCapture(Minecraft minecraft) {
@@ -627,20 +637,16 @@ public final class WideAreaInterferenceClientState {
                 source, destination, 0, 0, 0, 0, 0, width, height);
     }
 
-    private static void rebuildHiddenBounds() {
-        rebuild(hiddenBounds);
-    }
-
     private static void rebuild(@Nullable Bounds bounds) {
         var level = Minecraft.getInstance().level;
         if (level == null || bounds == null) return;
         level.setSectionRangeDirty(
-                SectionPos.blockToSectionCoord(bounds.minimum.getX()),
-                SectionPos.blockToSectionCoord(bounds.minimum.getY()),
-                SectionPos.blockToSectionCoord(bounds.minimum.getZ()),
-                SectionPos.blockToSectionCoord(bounds.maximum.getX()),
-                SectionPos.blockToSectionCoord(bounds.maximum.getY()),
-                SectionPos.blockToSectionCoord(bounds.maximum.getZ()));
+                SectionPos.blockToSectionCoord(bounds.minimum.getX() - 1),
+                SectionPos.blockToSectionCoord(bounds.minimum.getY() - 1),
+                SectionPos.blockToSectionCoord(bounds.minimum.getZ() - 1),
+                SectionPos.blockToSectionCoord(bounds.maximum.getX() + 1),
+                SectionPos.blockToSectionCoord(bounds.maximum.getY() + 1),
+                SectionPos.blockToSectionCoord(bounds.maximum.getZ() + 1));
     }
 
     @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
@@ -749,17 +755,12 @@ public final class WideAreaInterferenceClientState {
     }
 
     private record Bounds(BlockPos minimum, BlockPos maximum) {
-        private Bounds union(BlockPos first, BlockPos second) {
-            return new Bounds(
-                    new BlockPos(
-                            Math.min(minimum.getX(), first.getX()),
-                            Math.min(minimum.getY(), first.getY()),
-                            Math.min(minimum.getZ(), first.getZ())),
-                    new BlockPos(
-                            Math.max(maximum.getX(), second.getX()),
-                            Math.max(maximum.getY(), second.getY()),
-                            Math.max(maximum.getZ(), second.getZ())));
+        private boolean contains(BlockPos pos) {
+            return pos.getX() >= minimum.getX() && pos.getX() <= maximum.getX()
+                    && pos.getY() >= minimum.getY() && pos.getY() <= maximum.getY()
+                    && pos.getZ() >= minimum.getZ() && pos.getZ() <= maximum.getZ();
         }
+
     }
 
     public record ScreenProjection(double x, double y, double depth) {

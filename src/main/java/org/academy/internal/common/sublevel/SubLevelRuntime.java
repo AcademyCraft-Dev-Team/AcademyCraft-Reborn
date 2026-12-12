@@ -770,6 +770,12 @@ public final class SubLevelRuntime {
             if (state != SubLevelState.ACTIVE && state != SubLevelState.SLEEPING) continue;
             if (managed.localBoxes.isEmpty()) continue;
             var current = managed.subLevel.worldBounds();
+            // Void falls otherwise accelerate indefinitely until one body invalidates the
+            // entire native world. Park the body, retaining its plot, contents and identity.
+            if (belowVoid(current, host.getMinY())) {
+                deactivate(managed.subLevel.id());
+                continue;
+            }
             var motion = universe.motion(managed.subLevel.id()).orElse(null);
             var swept = motion == null ? current : sweptTerrainBounds(current,
                     managed.subLevel.localBounds(), motion, duration);
@@ -800,6 +806,10 @@ public final class SubLevelRuntime {
         // The empty space between unrelated structures is not a terrain interest area.
         // A shared union lets distant/void bodies consume the whole section budget.
         return bounds;
+    }
+
+    static boolean belowVoid(AABB worldBounds, int minimumBuildY) {
+        return worldBounds.maxY < minimumBuildY - 64.0;
     }
 
     static int terrainDistanceBand(AABB bounds, List<Vec3> players) {
@@ -924,10 +934,11 @@ public final class SubLevelRuntime {
                     restored++;
                     continue;
                 }
+                var subLevel = new SubLevel(entry.id(), entry.plot(), entry.localBounds(), entry.pose());
                 boolean shouldSimulate = entry.state() == SubLevelState.ACTIVE
                         || entry.state() == SubLevelState.SLEEPING;
-                boolean active = shouldSimulate && addBody(entry.id(), physicsPose(entry.pose()), geometry.boxes());
-                var subLevel = new SubLevel(entry.id(), entry.plot(), entry.localBounds(), entry.pose());
+                boolean parked = shouldSimulate && belowVoid(subLevel.worldBounds(), host.getMinY());
+                boolean active = shouldSimulate && !parked && addBody(entry.id(), physicsPose(entry.pose()), geometry.boxes());
                 SubLevelActivationRegistry.activation(entry.id());
                 subLevel.setState(active ? entry.state() : SubLevelState.INACTIVE);
                 var localBoxes = localBoxes(geometry.boxes());
@@ -935,6 +946,7 @@ public final class SubLevelRuntime {
                 subLevels.put(entry.id(), new Managed(subLevel, lease, localBoxes, view));
                 collision.update(entry.id(), localBoxes, entry.pose(), subLevel.geometryRevision(),
                         subLevel.revision());
+                if (parked) remember(subLevel);
                 restored++;
             } catch (RuntimeException | Error failure) {
                 // The manifest still owns the content. Releasing this reservation would let a

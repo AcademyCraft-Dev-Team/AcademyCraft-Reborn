@@ -4,6 +4,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import net.minecraft.client.multiplayer.LevelLoadTracker;
 import net.minecraft.network.chat.Component;
+import org.academy.internal.client.ability.teleport.ChunkLeapTransition;
 
 /**
  * A {@link LevelLoadingScreen} that draws no terrain-loading UI, used for 区块跃迁 transitions.
@@ -15,30 +16,23 @@ import net.minecraft.network.chat.Component;
  * tracker and replace only its appearance: the base class still ticks, still closes on
  * {@code isLevelReady()}, and still sends the loaded notification.
  *
- * <p>The background is intentionally not drawn — the previous frame remains until the new level is
- * ready, which is the closest a respawn-based transition can get to seamless. A brief centred label
- * explains the pause rather than leaving a frozen frame.
+ * <p>The world compositor owns the transition. Long loads fall back to normal progress feedback.
  */
 public final class ChunkLeapLoadingScreen extends LevelLoadingScreen {
     private static final Component LABEL = Component.translatable("chunk_leap.transition");
 
     public ChunkLeapLoadingScreen(LevelLoadTracker loadTracker, Reason reason) {
-        super(loadTracker, reason);
+        super(loadTracker, Reason.OTHER);
     }
 
-    /** No terrain backdrop: keeping the last world frame is what makes the transition read as seamless. */
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        if (!ChunkLeapTransition.active()) super.extractBackground(graphics, mouseX, mouseY, partialTick);
     }
 
-    /** No chunk-status grid or "downloading terrain" text; just a short label and a thin rule. */
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        var centreX = this.width / 2;
-        var centreY = this.height / 2;
-        graphics.centeredText(this.font, LABEL, centreX, centreY - 4, 0xFFC77DFF);
-        // A restrained 120px rule under the label, in line with the mod's line-led visual language.
-        graphics.fill(centreX - 60, centreY + 8, centreX + 60, centreY + 9, 0x60C77DFF);
+        if (!ChunkLeapTransition.active()) super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
     @Override

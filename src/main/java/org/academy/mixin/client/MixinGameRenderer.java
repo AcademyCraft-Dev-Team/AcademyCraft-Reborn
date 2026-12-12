@@ -39,6 +39,7 @@ import org.academy.api.client.vanilla.WorldCompositeEvent;
 import org.academy.internal.client.ability.mentalout.ControlledItemInHandRendererBridge;
 import org.academy.internal.client.ability.mentalout.MentalIntrusionClientState;
 import org.academy.internal.client.ability.teleport.ChunkLeapGodView;
+import org.academy.internal.client.ability.teleport.ChunkLeapTransition;
 import org.academy.internal.client.ability.mentalout.PlayerControlClientState;
 import org.academy.internal.client.render.vfx.SpatialCutFrameProjectionContext;
 import org.academy.internal.client.render.vfx.WingAvatarRegistry;
@@ -169,6 +170,7 @@ public abstract class MixinGameRenderer {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V")
     )
     private void beforeGuiRender(DeltaTracker deltaTracker, boolean advanceGameTime, CallbackInfo ci) {
+        ChunkLeapTransition.render();
         var resourcesLoaded = minecraft.isGameLoadFinished();
         var shouldRenderLevel = resourcesLoaded && advanceGameTime && minecraft.level != null;
         if (shouldRenderLevel) HudManager.INSTANCE.render();
@@ -189,6 +191,7 @@ public abstract class MixinGameRenderer {
 
     @Inject(method = "close", at = @At("HEAD"))
     private void onClose(CallbackInfo ci) {
+        ChunkLeapTransition.clear();
         Render.Buffers.getResourcePool().close();
     }
 

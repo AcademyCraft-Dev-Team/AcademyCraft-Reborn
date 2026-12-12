@@ -55,7 +55,6 @@ class DarkmatterCutTest {
         assertEquals(18.0f, DarkmatterCut.Server.directDamage(5.0f, 0.0f), 0.0001f);
         assertEquals(6.08f, DarkmatterCut.Server.directDamage(0.0f, 3.0f), 0.0001f);
         assertEquals(4.8f, DarkmatterCut.Server.directDamage(0.0f, 5.0f), 0.0001f);
-        assertEquals(0.56, DarkmatterCut.Server.knockback(3.0f), 0.0001);
         assertEquals(0.3f, DarkmatterCut.Server.penetration(3.0f), 0.0001f);
         assertEquals(2.7f, DarkmatterCut.Server.matterCost(3.0f, 1), 0.0001f);
     }

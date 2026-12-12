@@ -57,6 +57,7 @@ import org.academy.internal.common.ability.darkmatter.creature.DarkmatterCreatur
 import org.academy.internal.common.ability.darkmatter.skills.lv4.DarkmatterCreation;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.world.entity.EntityTypes;
+import org.academy.internal.common.world.entity.projectile.DarkmatterCreatureProjectile;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -121,6 +122,7 @@ public final class DarkmatterBeetle extends Monster {
     private float averageGammaPower;
     private int outOfRangeTicks;
     private int outOfCombatTicks;
+    private final BeetleFiringPositions firingPositions = new BeetleFiringPositions();
     private UUID recentHeadTarget;
     private int recentHeadAttackTick = Integer.MIN_VALUE;
     private int nextHeadAttackTick;
@@ -376,15 +378,22 @@ public final class DarkmatterBeetle extends Monster {
             outOfRangeTicks = 0;
         }
 
-        if (getTarget() != null && !isCommandedTarget(owner, getTarget())) setTarget(null);
-        if (tickCount % 10 == 0 && (getTarget() == null || !getTarget().isAlive())) findTarget(serverLevel, owner);
+        var ranged = !head.equals(HEAD_JAW_KEY);
+        var scan = (tickCount + getId()) % BeetleFiringPositions.SCAN_INTERVAL == 0;
+        var previous = getTarget();
+        if (previous != null && (!isCommandedTarget(owner, previous)
+                || (ranged && !previous.closerThan(this, targetingRange())))) setTarget(null);
+        if (scan && (getTarget() == null || (ranged && !hasClearShot(getTarget())))) {
+            findTarget(serverLevel, owner, flying);
+        }
         var combatTarget = getTarget();
         if (combatTarget == null) {
             outOfCombatTicks++;
-            followOwner(owner, flying);
+            if (!ranged || !firingPositions.moving()) followOwner(owner, flying);
         } else {
             outOfCombatTicks = 0;
-            updateCombatMovement(combatTarget, flying);
+            if (!ranged || scan) updateCombatMovement(combatTarget, flying);
+            if (ranged) getLookControl().setLookAt(combatTarget, 30.0f, 30.0f);
             if (head.equals(HEAD_JAW_KEY)
                     && tickCount >= nextHeadAttackTick
                     && distanceToSqr(combatTarget) <= meleeReachSqr(combatTarget)) {
@@ -410,25 +419,20 @@ public final class DarkmatterBeetle extends Monster {
             }
         }
 
-        if (combatTarget != null
-                && hasRegisteredHead()
-                && !head.equals(HEAD_JAW_KEY)) {
+        if (combatTarget != null && ranged && hasRegisteredHead() && tickCount >= nextHeadAttackTick) {
             var beta = betaPower(headAlpha);
-            var cooldown = Math.max(8, Math.round((head.contains("homing") ? 30 : 20)
+            var cooldown = Math.max(8, Math.round((head.equals(HEAD_HOMING_KEY) ? 30 : 20)
                     / (1.0f + 0.10f * beta)
                     * (gammaCatalyzed() ? Math.max(0.5f, 1.0f - 0.05f * averageGammaPower) : 1.0f)));
-            var homing = head.equals(HEAD_HOMING_KEY);
-            if (tickCount >= nextHeadAttackTick && (homing || hasLineOfSight(combatTarget))) {
-                rangedAttack(serverLevel, owner, combatTarget, false);
-                nextHeadAttackTick = tickCount + cooldown;
-            }
+            nextHeadAttackTick = tickCount + (rangedAttack(serverLevel, owner, combatTarget, false) ? cooldown : 3);
         }
-        if (gammaCatalyzed() && recentHeadTarget != null
-                && tickCount - recentHeadAttackTick >= DarkmatterCreation.gammaRepeatTicks(proficiencyMilestone)) {
-            var target = serverLevel.getEntity(recentHeadTarget);
-            if (target instanceof LivingEntity living && living.isAlive())
-                rangedAttack(serverLevel, owner, living, true);
-            recentHeadAttackTick = tickCount;
+        if (recentHeadTarget != null) {
+            if (combatTarget == null || !recentHeadTarget.equals(combatTarget.getUUID()) || !gammaCatalyzed()) {
+                recentHeadTarget = null;
+            } else if (tickCount - recentHeadAttackTick >= DarkmatterCreation.gammaRepeatTicks(proficiencyMilestone)) {
+                rangedAttack(serverLevel, owner, combatTarget, true);
+                recentHeadTarget = null;
+            }
         }
     }
 
@@ -461,7 +465,7 @@ public final class DarkmatterBeetle extends Monster {
         }
         var beta = betaPower(headAlpha);
         var homing = head.equals(HEAD_HOMING_KEY);
-        var preferred = (homing ? 14.0 : 11.0) + 2.0 * beta;
+        var preferred = Math.min((homing ? 14.0 : 11.0) + 2.0 * beta, targetingRange() * 0.85);
         var offset = position().subtract(target.position());
         var horizontal = new Vec3(offset.x, 0.0, offset.z);
         if (horizontal.lengthSqr() < 1.0e-6) horizontal = new Vec3(1.0, 0.0, 0.0);
@@ -478,9 +482,20 @@ public final class DarkmatterBeetle extends Monster {
             destination = target.position().add(radial.scale(preferred)).add(tangent);
         }
         if (flying) destination = new Vec3(destination.x, target.getEyeY() + 2.0, destination.z);
-        getNavigation().moveTo(destination.x, destination.y, destination.z,
-                flying ? flightSpeed() : 1.05 * DarkmatterCreation.followSpeed(proficiencyMilestone));
-        getLookControl().setLookAt(target, 30.0f, 30.0f);
+        if (DarkmatterCreatureProjectile.hasClearShot(this, destination, target.getBoundingBox().getCenter(), homing)) {
+            getNavigation().moveTo(destination.x, destination.y, destination.z, rangedSpeed(flying));
+        } else {
+            getNavigation().stop();
+        }
+    }
+
+    private double rangedSpeed(boolean flying) {
+        return flying ? flightSpeed() : 1.05 * DarkmatterCreation.followSpeed(proficiencyMilestone);
+    }
+
+    private boolean hasClearShot(LivingEntity target) {
+        return DarkmatterCreatureProjectile.hasClearShot(this, position(), target.getBoundingBox().getCenter(),
+                head.equals(HEAD_HOMING_KEY));
     }
 
     private double flightSpeed() {
@@ -501,20 +516,27 @@ public final class DarkmatterBeetle extends Monster {
         return Math.max(7, Math.round(20.0f / (1.0f + 0.12f * beta)));
     }
 
-    private void findTarget(ServerLevel level, ServerPlayer owner) {
-        var range = getAttributeValue(Attributes.FOLLOW_RANGE);
-        if (additional.equals(ADDITIONAL_SENSOR_KEY)) {
-            range += 2.0 * alphaPower(additionalAlpha);
-        }
+    private double targetingRange() {
+        return getAttributeValue(Attributes.FOLLOW_RANGE)
+                + (additional.equals(ADDITIONAL_SENSOR_KEY) ? 2.0 * alphaPower(additionalAlpha) : 0.0);
+    }
+
+    private void findTarget(ServerLevel level, ServerPlayer owner, boolean flying) {
+        var range = targetingRange();
         // Snapshot only this synchronous scan. No target/owner/blueprint data survives into a later tick.
         var sensor = additional.equals(ADDITIONAL_SENSOR_KEY)
                 ? targetAssignments(getAttributeValue(Attributes.FOLLOW_RANGE)) : null;
         var formation = modules.contains(MODULE_FORMATION_KEY) ? targetAssignments(48) : null;
-        var target = level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(range),
-                        candidate -> isCommandedTarget(owner, candidate, sensor)).stream()
-                .min(Comparator.comparingDouble(candidate -> targetScore(candidate, formation)))
-                .orElse(null);
-        setTarget(target);
+        var melee = head.equals(HEAD_JAW_KEY);
+        var candidates = level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(range),
+                candidate -> (melee || candidate.closerThan(this, range)) && isCommandedTarget(owner, candidate, sensor));
+        var priority = Comparator.comparingDouble((LivingEntity candidate) -> targetScore(candidate, formation));
+        if (melee) {
+            setTarget(candidates.stream().min(priority).orElse(null));
+        } else {
+            candidates.sort(priority);
+            setTarget(firingPositions.acquire(this, candidates, head.equals(HEAD_HOMING_KEY), flying, rangedSpeed(flying)));
+        }
     }
 
     private double targetScore(LivingEntity candidate, @Nullable TargetAssignmentSnapshot<LivingEntity> assignments) {
@@ -635,7 +657,8 @@ public final class DarkmatterBeetle extends Monster {
         }
     }
 
-    private void rangedAttack(ServerLevel level, ServerPlayer owner, LivingEntity target, boolean gammaRepeat) {
+    private boolean rangedAttack(ServerLevel level, ServerPlayer owner, LivingEntity target, boolean gammaRepeat) {
+        if (target.level() != level || !target.isAlive() || !hasClearShot(target)) return false;
         var alpha = alphaPower(headAlpha);
         var beta = betaPower(headAlpha);
         var base = getAttributeValue(Attributes.ATTACK_DAMAGE) * (0.75 + 0.20 * alpha);
@@ -646,25 +669,28 @@ public final class DarkmatterBeetle extends Monster {
         var multiplier = AbilitySystemServer.getSystem(owner)
                 .getPlayerAbilityPowerMultiplier(owner.getUUID())
                 * AbilitySystemServer.getSystem(owner).getPlayerDamageMultiplier(owner.getUUID());
-        target.invulnerableTime = 0;
         var penetration = Math.min(0.5f, 0.08f * beta
                 + (additional.equals(ADDITIONAL_WEAPON_KEY)
                 ? 0.06f * betaPower(additionalAlpha) : 0.0f));
         var projectile = EntityTypes
                 .DARKMATTER_CREATURE_PROJECTILE.get().create(
                         level, EntitySpawnReason.MOB_SUMMONED);
-        if (projectile == null) return;
+        if (projectile == null) return false;
         var homing = head.equals(HEAD_HOMING_KEY);
         var projectileSpeed = (homing ? 0.95f : 1.25f) + 0.12f * alpha;
         projectile.configure(owner, this, target, homing,
                 (float) (base * multiplier), penetration, beta, projectileSpeed,
                 outputAdjustmentBypassed);
-        if (level.addFreshEntity(projectile)) {
-            swing(InteractionHand.MAIN_HAND);
-            if (!gammaRepeat) {
-                recentHeadTarget = target.getUUID();
-                recentHeadAttackTick = tickCount;
-            }
+        if (!level.addFreshEntity(projectile)) return false;
+        swing(InteractionHand.MAIN_HAND);
+        if (!gammaRepeat) scheduleRepeat(target);
+        return true;
+    }
+
+    private void scheduleRepeat(LivingEntity target) {
+        if (gammaCatalyzed() && !target.getUUID().equals(recentHeadTarget)) {
+            recentHeadTarget = target.getUUID();
+            recentHeadAttackTick = tickCount;
         }
     }
 
@@ -731,8 +757,7 @@ public final class DarkmatterBeetle extends Monster {
             swing(InteractionHand.MAIN_HAND);
             if (beta > 0.0f) target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS,
                     20 + Math.round(10 * beta), 0, false, false));
-            recentHeadTarget = target.getUUID();
-            recentHeadAttackTick = tickCount;
+            scheduleRepeat(target);
             if (head.equals(HEAD_JAW_KEY) && alpha > 0.0f) {
                 var away = target.position().subtract(position());
                 if (away.lengthSqr() > 1.0e-6) {

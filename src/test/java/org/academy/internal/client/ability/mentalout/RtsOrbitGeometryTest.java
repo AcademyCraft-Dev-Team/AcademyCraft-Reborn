@@ -7,6 +7,22 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RtsOrbitGeometryTest {
+    @Test void motionAndZoomDoNotDependOnRenderRate() {
+        for (int fps : new int[]{20, 60, 144}) {
+            var shift = Vec3.ZERO;
+            double zoom = 24;
+            for (int frame = 0; frame < fps; frame++) {
+                shift = shift.add(RtsOrbitGeometry.pan(30, 1, 1, 24, 1.0 / fps));
+                zoom = RtsOrbitGeometry.approach(zoom, 10, 1.0 / fps);
+            }
+            assertEquals(22.8, shift.length(), 1.0e-6);
+            assertEquals(10, zoom, 1.0e-6);
+        }
+        assertEquals(0.15, RtsOrbitGeometry.zoom(24, -1000));
+        assertEquals(16384, RtsOrbitGeometry.zoom(24, 1000));
+        assertEquals(24, RtsOrbitGeometry.zoom(RtsOrbitGeometry.zoom(24, -2), 2), 1.0e-6);
+    }
+
     @Test void pivotProjectsToViewportCenterThroughRotationAndZoom() {
         var pivot = new Vec3(42, 80, -27);
         float fov = (float) Math.toRadians(60), aspect = 16f / 9;

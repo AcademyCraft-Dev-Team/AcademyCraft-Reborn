@@ -17,6 +17,7 @@ import org.academy.internal.common.ability.electromaster.skills.lv4.Electromagne
 import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.ability.mentalout.control.MentalControlEvents;
 import org.academy.internal.common.ability.program.AbilityProgramTriggerRuntime;
+import org.academy.internal.common.ability.teleport.effect.NeedleDamage;
 import org.academy.internal.common.ability.teleport.skills.lv5.Flashing;
 import org.academy.internal.common.event.DarkmatterEquipmentEvents;
 
@@ -78,6 +79,9 @@ public final class AcademyDamageRules {
                 container.getSource(), event.getNewDamage(),
                 org.academy.api.common.damage.DamageComposition.maximumHealthPart(
                         target, container.getSource())));
+        if (container.getSource() instanceof NeedleDamage) {
+            event.setNewDamage(NeedleDamage.finalDamage(event.getNewDamage()));
+        }
         VectorExternalInterceptionService.enforceAppliedBoundary(event);
         if (target instanceof ServerPlayer player) {
             AbilitySystemServer.getSystem(player).getPropsManager().onDamagePre(event);

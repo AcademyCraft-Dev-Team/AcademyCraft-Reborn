@@ -13,11 +13,13 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.projectile.ItemSupplier;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.server.ability.DarkmatterGraphEffects;
@@ -67,11 +69,31 @@ public final class DarkmatterCreatureProjectile extends AbstractArrow implements
         this.speed = Math.max(0.4f, finitePositive(speed));
         this.outputAdjustmentBypassed = outputAdjustmentBypassed;
         maximumLifetime = Math.max(20, Math.round(48.0f / this.speed));
-        var muzzle = creator.position().add(Vec3.directionFromRotation(0, creator.yBodyRot).scale(.68)).add(0, .54, 0);
+        var muzzle = muzzle(creator.position(), target.getBoundingBox().getCenter());
         snapTo(muzzle.x, muzzle.y, muzzle.z, creator.getYRot(), creator.getXRot());
         var direction = target.getBoundingBox().getCenter().subtract(position());
         if (direction.lengthSqr() < 1.0e-8) direction = creator.getLookAngle();
         setDeltaMovement(direction.normalize().scale(this.speed));
+    }
+
+    private static Vec3 muzzle(Vec3 feet, Vec3 aim) {
+        var forward = new Vec3(aim.x - feet.x, 0, aim.z - feet.z);
+        return feet.add(0, .54, 0).add(forward.normalize().scale(Math.min(.68, forward.length() * .5)));
+    }
+
+    /** Check the same two segments for target selection, prospective firing positions and launch. */
+    public static boolean hasClearShot(DarkmatterBeetle creator, Vec3 feet, Vec3 aim, boolean homing) {
+        var muzzle = muzzle(feet, aim);
+        // Lifetime covers about 48 blocks; unguided arrows also lose speed to air drag.
+        var range = homing ? 46 : 38;
+        if (muzzle.distanceToSqr(aim) > range * range) return false;
+        var start = feet.add(0, creator.getBbHeight() * .5, 0);
+        return clear(creator, start, muzzle) && clear(creator, muzzle, aim);
+    }
+
+    private static boolean clear(DarkmatterBeetle creator, Vec3 start, Vec3 end) {
+        return creator.level().clipIncludingBorder(new ClipContext(start, end, ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, creator)).getType() == HitResult.Type.MISS;
     }
 
     @Override

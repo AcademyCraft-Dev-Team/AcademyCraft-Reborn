@@ -564,6 +564,9 @@ public final class PacketTypes {
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, ChunkLeapPackets.ViewStatusPacket>>
             CHUNK_LEAP_VIEW_STATUS = PACKET_TYPES.register("chunk_leap_view_status",
             () -> new PacketType<>(ChunkLeapPackets.ViewStatusPacket.class, ChunkLeapPackets.ViewStatusPacket.CODEC));
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, ChunkLeapPackets.TravelPacket>>
+            CHUNK_LEAP_TRAVEL = PACKET_TYPES.register("chunk_leap_travel",
+            () -> new PacketType<>(ChunkLeapPackets.TravelPacket.class, ChunkLeapPackets.TravelPacket.CODEC));
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, ChunkLeapPackets.PreloadStatusPacket>>
             CHUNK_LEAP_PRELOAD_STATUS = PACKET_TYPES.register("chunk_leap_preload_status",
             () -> new PacketType<>(ChunkLeapPackets.PreloadStatusPacket.class, ChunkLeapPackets.PreloadStatusPacket.CODEC));

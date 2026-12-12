@@ -58,6 +58,7 @@ import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.api.common.ability.darkmatter.DarkmatterShape;
 import org.academy.api.common.ability.darkmatter.DarkmatterBlockBehavior;
 import org.academy.api.common.ability.darkmatter.DarkmatterBlockProfile;
+import org.academy.api.common.ability.darkmatter.DarkmatterCreatureRegistries;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.ability.AbilitySystemServer;
@@ -66,6 +67,7 @@ import org.academy.api.server.ability.darkmatter.DarkmatterEntanglement;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.attachment.AttachmentTypes;
+import org.academy.internal.common.ability.darkmatter.creature.DarkmatterCreatureBlueprint;
 import org.academy.internal.common.ability.darkmatter.equipment.DarkmatterEnchantments;
 import org.academy.internal.common.ability.darkmatter.damage.DarkmatterLawMark;
 import org.academy.internal.common.ability.darkmatter.targeting.DarkmatterTargeting;
@@ -74,11 +76,13 @@ import org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterShapi
 import org.academy.internal.common.ability.darkmatter.skills.lv2.DarkmatterCut;
 import org.academy.internal.common.ability.darkmatter.skills.lv2.DarkmatterPhaseTuning;
 import org.academy.internal.common.ability.darkmatter.skills.lv3.DarkmatterRadiation;
+import org.academy.internal.common.ability.darkmatter.skills.lv4.DarkmatterCreation;
 import org.academy.internal.common.ability.darkmatter.skills.lv4.DarkmatterRepair;
 import org.academy.internal.common.ability.mentalout.control.MentalControlRuntime;
 import org.academy.internal.common.event.DarkmatterEquipmentEvents;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.academy.internal.common.world.entity.ability.DarkmatterBeetle;
+import org.academy.internal.common.world.entity.projectile.DarkmatterCreatureProjectile;
 import org.academy.internal.common.world.entity.projectile.DarkmatterFeatherProjectile;
 import org.academy.internal.common.world.item.DarkmatterItemUtil;
 import org.academy.internal.common.world.item.DarkmatterBlockItem;
@@ -484,21 +488,33 @@ public final class DarkmatterResourceGameTests {
             void run(GameTestHelper helper) {
                 var player = createPlayer(helper, 1);
                 var manager = AbilitySystemServer.getSystem(player).getDarkmatterResourceManager();
-                helper.assertTrue(manager.debugSetPools(player, 99.0f, 0.0f, 0.0f, 8.0f),
-                        "Failed to initialize a reservation-limited natural pool");
-                helper.runAtTickTime(25, () -> {
-                    assertClose(helper, 100.0f, manager.getView(player).naturalMatter(),
+                var reserved = 8.0f;
+                var effective = manager.getBaseCapacity(player) - reserved;
+                // Exercise the ledger alone: creation migrates old MP reservations to CP on player ticks.
+                try {
+                    helper.assertTrue(manager.debugSetPools(player, effective - 0.5f, 0.0f, 0.0f, reserved),
+                            "Failed to initialize a reservation-limited natural pool");
+                    assertClose(helper, effective, manager.getEffectiveCapacity(player),
+                            "Reservation did not lower the power-scaled capacity");
+                    player.tickCount = 20;
+                    manager.tick(player);
+                    assertClose(helper, effective, manager.getView(player).naturalMatter(),
                             "Natural MP did not recover to the effective capacity");
+                    player.tickCount = 40;
+                    manager.tick(player);
+                    assertClose(helper, effective, manager.getView(player).naturalMatter(),
+                            "Natural MP recovered above the effective capacity");
                     helper.assertTrue(manager.debugSetPools(
-                                    player, 110.0f, 0.0f, 0.0f, 8.0f),
+                                    player, effective + 2.0f, 0.0f, 0.0f, reserved),
                             "Failed to initialize natural MP above the effective capacity");
-                });
-                helper.runAtTickTime(50, () -> {
-                    assertClose(helper, 110.0f, manager.getView(player).naturalMatter(),
+                    player.tickCount = 60;
+                    manager.tick(player);
+                    assertClose(helper, effective + 2.0f, manager.getView(player).naturalMatter(),
                             "Reservation incorrectly truncated existing MP");
+                } finally {
                     removePlayer(helper, player);
-                    helper.succeed();
-                });
+                }
+                helper.succeed();
             }
         },
         DAMAGE_CONVERSION_PRECEDES_DEFENSE("damage_conversion_precedes_defense", 100) {
@@ -924,11 +940,15 @@ public final class DarkmatterResourceGameTests {
 
                 var alphaTarget = helper.spawn(EntityTypes.ZOMBIE, 3, 2, 1);
                 alphaTarget.setNoAi(true);
+                var motion = new Vec3(0.05, -0.02, 0.13);
+                alphaTarget.setDeltaMovement(motion);
                 manager.setAlphaPoints(player, 150);
                 helper.assertTrue(DarkmatterCut.Server.tryCast(
                                 player, new Vec3(1.0, 0.0, 0.0)),
                         "Alpha cut was rejected");
                 var alphaRemainingHealth = alphaTarget.getHealth();
+                helper.assertTrue(motion.equals(alphaTarget.getDeltaMovement()),
+                        "Alpha cut changed the target's existing velocity");
 
                 var betaTarget = helper.spawn(EntityTypes.ZOMBIE, 4, 2, 1);
                 betaTarget.setNoAi(true);
@@ -940,6 +960,8 @@ public final class DarkmatterResourceGameTests {
                         "Alpha and beta cut damage did not diverge on the server");
                 helper.assertTrue(DarkmatterLawMark.isMarkedBy(player, betaTarget),
                         "Beta cut did not apply the shared abnormal-law mark");
+                helper.assertTrue(Vec3.ZERO.equals(betaTarget.getDeltaMovement()),
+                        "Beta cut imparted knockback to a stationary target");
 
                 betaTarget.invulnerableTime = 0;
                 helper.assertTrue(DarkmatterDisassemble.Server.tryAutomatedAttack(
@@ -1073,6 +1095,60 @@ public final class DarkmatterResourceGameTests {
                                     "Cancelling a precision action must end its channel");
                             removePlayer(helper, player);
                         }).thenSucceed();
+            }
+        },
+        BEETLES_RESPECT_COVER("beetles_respect_cover", 40) {
+            @Override
+            void run(GameTestHelper helper) {
+                var owner = createPlayer(helper, 5);
+                var skill = Skills.DARKMATTER_CREATION.get();
+                AbilitySystemServer.getSystem(owner).addPlayerSkill(owner, skill.getKeyString());
+                if (!skill.isEnabled(owner)) skill.toggle(owner);
+                var level = helper.getLevel();
+                var origin = helper.absoluteVec(Vec3.atBottomCenterOf(new BlockPos(2, 2, 3)));
+                var focus = helper.spawn(EntityTypes.ZOMBIE, 6, 2, 3);
+                var threat = helper.spawn(EntityTypes.ZOMBIE, 2, 2, 9);
+                focus.setNoAi(true);
+                threat.setNoAi(true);
+                threat.setTarget(owner);
+                owner.setLastHurtMob(focus);
+                var focusWall = helper.absolutePos(new BlockPos(3, 2, 3));
+                var guardWall = helper.absolutePos(new BlockPos(2, 2, 6));
+                var shots = new AABB(BlockPos.containing(origin)).inflate(2);
+                for (var head : List.of(DarkmatterCreatureRegistries.HEAD_CANNON, DarkmatterCreatureRegistries.HEAD_HOMING)) {
+                    var id = DarkmatterCreation.Server.tryProgramCreate(owner, origin, 16, _ -> true).orElseThrow();
+                    var beetle = (DarkmatterBeetle) level.getEntity(id);
+                    beetle.applyBlueprint(new DarkmatterCreatureBlueprint("Cover", 15, head.toString(),
+                            DarkmatterCreatureRegistries.TORSO_FLY.toString(), DarkmatterCreatureRegistries.LIMBS_MINER.toString(),
+                            DarkmatterCreatureRegistries.ADDITIONAL_NONE.toString(), 125, 125, 125, 125,
+                            List.of(DarkmatterCreatureRegistries.MODULE_GUARD.toString(),
+                                    DarkmatterCreatureRegistries.MODULE_FOCUS.toString())), 0, 5, 0, true);
+                    beetle.setNoAi(true);
+                    beetle.setNoGravity(true);
+                    // Step scan ticks manually, leaving projectiles stationary until inspected.
+                    beetle.tickCount = 10 - Math.floorMod(beetle.getId(), 10);
+                    level.setBlockAndUpdate(focusWall, Blocks.STONE.defaultBlockState());
+                    beetle.tick();
+                    helper.assertTrue(beetle.getTarget() == threat, head + " selected a focus target behind its muzzle wall");
+                    var fired = level.getEntitiesOfClass(DarkmatterCreatureProjectile.class, shots);
+                    helper.assertTrue(fired.size() == 1, head + " did not attack the visible threat");
+                    fired.forEach(DarkmatterCreatureProjectile::discard);
+                    level.setBlockAndUpdate(guardWall, Blocks.STONE.defaultBlockState());
+                    beetle.tickCount += 100;
+                    beetle.tick();
+                    helper.assertTrue(beetle.getTarget() == null, head + " retained a blocked target");
+                    helper.assertTrue(level.getEntitiesOfClass(DarkmatterCreatureProjectile.class, shots).isEmpty(),
+                            head + " fired through cover on a normal or gamma repeat attack");
+                    level.setBlockAndUpdate(focusWall, Blocks.AIR.defaultBlockState());
+                    beetle.tickCount += 10;
+                    beetle.tick();
+                    helper.assertTrue(beetle.getTarget() == focus, head + " did not reacquire after cover was removed");
+                    level.getEntitiesOfClass(DarkmatterCreatureProjectile.class, shots).forEach(DarkmatterCreatureProjectile::discard);
+                    level.setBlockAndUpdate(guardWall, Blocks.AIR.defaultBlockState());
+                    beetle.discard();
+                }
+                removePlayer(helper, owner);
+                helper.succeed();
             }
         },
         DARKMATTER_NETWORK_MEMBERS_ARE_PROTECTED(

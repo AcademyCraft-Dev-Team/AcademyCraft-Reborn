@@ -31,9 +31,11 @@ import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.common.effect.CutPlane;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.util.ViewTargetScanner;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.effect.EntityCutEffects;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.api.server.ability.DarkmatterGraphEffects;
 import org.academy.api.server.vanilla.MinecraftServerContext;
@@ -42,12 +44,12 @@ import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.ability.darkmatter.damage.DarkmatterLawMark;
+import org.academy.internal.common.ability.darkmatter.damage.DarkmatterSlashDamageSource;
 import org.academy.internal.common.ability.darkmatter.resource.DarkmatterPhase;
 import org.academy.internal.common.ability.darkmatter.targeting.DarkmatterTargeting;
 import org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterDisassemble;
 import org.academy.internal.common.ability.darkmatter.skills.lv5.DarkmatterSixWings;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -66,7 +68,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import org.academy.api.common.effect.CutPlane;
 
 public final class DarkmatterCut extends Skill {
     static final double RADIUS = 7.0;
@@ -321,7 +322,7 @@ public final class DarkmatterCut extends Skill {
                         );
                         applied[0] = true;
                         float rollRadians = nextSlashRollRadians(player.getUUID(), player.getRandom());
-                        var cutPlane = CutPlane.fromForwardAndRoll(origin, visualDirection, rollRadians);
+                        var normal = CutPlane.fromForwardAndRoll(origin, visualDirection, rollRadians).normal();
                         spawnSlash(player, visualDirection, phase.gamma() > 0.0f ? 2.0f : 1.0f, 1, rollRadians);
                         level.playSound(null, player.blockPosition(), SoundEvents.DARKMATTER_CUT.get(),
                                 SoundSource.PLAYERS, 1.0f, 1.0f);
@@ -330,26 +331,16 @@ public final class DarkmatterCut extends Skill {
                                 * system.getPlayerAbilityPowerMultiplier(player.getUUID())
                                 * system.getPlayerDamageMultiplier(player.getUUID())
                                 * damageScale;
-                        var source = SkillDamageSource.of(player, skill);
+                        var slash = new Slash(level, player, new DarkmatterSlashDamageSource(
+                                SkillDamageSource.of(player, skill)), phase.beta());
                         var hitTargets = new ArrayList<UUID>();
                         for (var target : targets) {
-                            var detonation = DarkmatterLawMark.detonate(player, target);
-                            if (detonation > 0.0f) {
-                                target.invulnerableTime = 0;
-                                DarkmatterLawMark.damageDetonation(target, source, detonation);
-                                target.invulnerableTime = 0;
-                                target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0));
+                            if (!slash.hit(target, normal, damage)) continue;
+                            if (target.isAlive()) {
+                                hitTargets.add(target.getUUID());
+                                DarkmatterLawMark.apply(player, target, phase.beta(),
+                                        markDuration(phase.beta(), context.milestone()));
                             }
-                            if (!org.academy.api.server.effect.EntityCutEffects.apply(target, cutPlane,
-                                    () -> hurtWithPhase(level, target, source, damage, phase.beta()))) continue;
-                            hitTargets.add(target.getUUID());
-                            var push = target.position().subtract(player.position());
-                            if (push.horizontalDistanceSqr() > 1.0e-6) {
-                                push = push.normalize().scale(knockback(phase.alpha()));
-                                target.push(push.x, 0.08 + phase.alpha() * 0.04, push.z);
-                            }
-                            DarkmatterLawMark.apply(player, target, phase.beta(),
-                                    markDuration(phase.beta(), context.milestone()));
                             level.sendParticles(ParticleTypes.SWEEP_ATTACK,
                                     target.getX(), target.getY() + target.getBbHeight() * 0.5,
                                     target.getZ(), 6, 0.25, 0.25, 0.25, 0.01);
@@ -365,27 +356,36 @@ public final class DarkmatterCut extends Skill {
                                         spawnSlash(player, visualDirection, 1.5f, -1, -rollRadians);
                                         level.playSound(null, player.blockPosition(), SoundEvents.DARKMATTER_CUT.get(),
                                                 SoundSource.PLAYERS, 1.0f, 1.18f);
-                                        var reversePlane = CutPlane.fromForwardAndRoll(
-                                                player.position().add(0, player.getBbHeight() * .5, 0),
-                                                visualDirection, -rollRadians);
+                                        var reverseNormal = CutPlane.fromForwardAndRoll(
+                                                origin, visualDirection, -rollRadians).normal();
                                         for (var targetId : mirroredTargets) {
                                             if (!(level.getEntity(targetId) instanceof LivingEntity target)
                                                     || !DarkmatterTargeting.isAttackableBy(player, target)) continue;
                                             target.invulnerableTime = 0;
-                                            var detonation = DarkmatterLawMark.detonate(player, target);
-                                            if (detonation > 0.0f) {
-                                                DarkmatterLawMark.damageDetonation(target, source, detonation);
-                                                target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0));
-                                                target.invulnerableTime = 0;
-                                            }
-                                            org.academy.api.server.effect.EntityCutEffects.apply(target, reversePlane,
-                                                    () -> hurtWithPhase(level, target, source,
-                                                            damage * delayedDamageMultiplier, phase.beta()));
+                                            slash.hit(target, reverseNormal, damage * delayedDamageMultiplier);
                                         }
                                     });
                         }
                     });
             return executed && applied[0];
+        }
+
+        private record Slash(ServerLevel level, ServerPlayer player, SkillDamageSource source, float beta) {
+            boolean hit(LivingEntity target, Vec3 normal, float damage) {
+                // A fan can hit off-axis entities. Anchor each blade to the target at impact, including delayed hits.
+                var plane = new CutPlane(target.getBoundingBox().getCenter(), normal);
+                return EntityCutEffects.apply(target, plane, () -> {
+                    var detonation = DarkmatterLawMark.detonate(player, target);
+                    if (detonation > 0.0f) {
+                        target.invulnerableTime = 0;
+                        var applied = DarkmatterLawMark.damageDetonation(target, source, detonation);
+                        if (!target.isAlive()) return applied;
+                        target.invulnerableTime = 0;
+                        target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0));
+                    }
+                    return hurtWithPhase(level, target, source, damage, beta);
+                });
+            }
         }
 
         private static boolean hurtWithPhase(
@@ -456,10 +456,6 @@ public final class DarkmatterCut extends Skill {
         static float directDamage(float alpha, float beta) {
             return (8.0f + 2.0f * Math.max(0.0f, alpha))
                     * Math.max(0.6f, 1.0f - 0.08f * Math.max(0.0f, beta));
-        }
-
-        static double knockback(float alpha) {
-            return 0.2 + Math.max(0.0f, alpha) * 0.12;
         }
 
         static float penetration(float beta) {

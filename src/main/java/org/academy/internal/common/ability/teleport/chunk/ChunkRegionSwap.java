@@ -1,7 +1,6 @@
 package org.academy.internal.common.ability.teleport.chunk;
 
 import org.academy.internal.common.ability.teleport.targeting.TeleportSafety;
-import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 
 
 import io.netty.buffer.Unpooled;
@@ -25,8 +24,10 @@ import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -139,8 +140,8 @@ final class ChunkRegionSwap {
         collectEntities(levelB, chunkB.getPos(), band, entitiesB, playersB, movePlayers);
 
         // 3. Detach block entities on both sides (drops tickers and game-event listeners).
-        chunkA.clearAllBlockEntities();
-        if (!sameLevel || chunkA != chunkB) chunkB.clearAllBlockEntities();
+        detachBlockEntities(chunkA, band);
+        detachBlockEntities(chunkB, band);
 
         // 4. Move the block and biome payload.
         exchange.exchange(levelA, chunkA, levelB, chunkB, band);
@@ -151,7 +152,8 @@ final class ChunkRegionSwap {
 
         try { ChunkStructureSwap.move(levelA, actor, structures, structureTerrain); }
         catch (RuntimeException refused) {
-            chunkA.clearAllBlockEntities(); chunkB.clearAllBlockEntities();
+            detachBlockEntities(chunkA, band);
+            detachBlockEntities(chunkB, band);
             exchange.exchange(levelA, chunkA, levelB, chunkB, band);
             restoreBlockEntities(chunkA, levelA, blockEntitiesA, BlockPos.ZERO, band);
             restoreBlockEntities(chunkB, levelB, blockEntitiesB, BlockPos.ZERO, band);
@@ -170,18 +172,18 @@ final class ChunkRegionSwap {
 
         // 7. Move entities, then players, so riders land on terrain that already exists.
         var moved = 0;
+        var movedPlayers = new LinkedHashSet<ServerPlayer>();
         for (var entity : entitiesA) {
-            if (teleportRelative(levelB, entity, deltaAtoB)) moved++;
+            if (teleportRelative(levelB, entity, deltaAtoB, movedPlayers)) moved++;
         }
         for (var entity : entitiesB) {
-            if (teleportRelative(levelA, entity, deltaBtoA)) moved++;
+            if (teleportRelative(levelA, entity, deltaBtoA, movedPlayers)) moved++;
         }
-        var movedPlayers = new ArrayList<ServerPlayer>();
         for (var player : playersA) {
-            if (movePlayer(levelB, player, deltaAtoB)) movedPlayers.add(player);
+            movePlayer(levelB, player, deltaAtoB, movedPlayers);
         }
         for (var player : playersB) {
-            if (movePlayer(levelA, player, deltaBtoA)) movedPlayers.add(player);
+            movePlayer(levelA, player, deltaBtoA, movedPlayers);
         }
 
         // 8. Mark dirty immediately so a crash cannot lose the swap; the deferred refresh re-saves too.
@@ -271,6 +273,13 @@ final class ChunkRegionSwap {
             result.put(entry.getKey().immutable(), entry.getValue().saveWithFullMetadata(registryAccess));
         }
         return result;
+    }
+
+    private static void detachBlockEntities(LevelChunk chunk, ChunkVerticalBand band) {
+        // A Nether exchange must leave underground Overworld containers and their tickers intact.
+        for (var pos : List.copyOf(chunk.getBlockEntities().keySet())) {
+            if (band.contains(pos.getY())) chunk.removeBlockEntity(pos);
+        }
     }
 
     /**
@@ -389,34 +398,35 @@ final class ChunkRegionSwap {
         var aabb = new AABB(chunkPos.getMinBlockX(), band.minBlockY(), chunkPos.getMinBlockZ(),
                 chunkPos.getMaxBlockX() + 1.0, band.maxBlockY() + 1.0, chunkPos.getMaxBlockZ() + 1.0);
         for (var entity : level.getEntitiesOfClass(Entity.class, aabb, candidate -> !candidate.isRemoved())) {
+            // A bounding box can straddle two pairs. Only the chunk holding its origin owns the move.
+            if (!chunkPos.equals(entity.chunkPosition())) continue;
             // Passengers travel with their root vehicle; moving one alone would orphan the rest.
             if (entity.getVehicle() != null) continue;
             if (entity instanceof ServerPlayer player) {
                 if (movePlayers && !player.isSpectator()) players.add(player);
-            } else {
+            } else if (movePlayers || !entity.isVehicle() || entity.countPlayerPassengers() == 0) {
                 entities.add(entity);
             }
         }
     }
 
-    private static boolean teleportRelative(ServerLevel destinationLevel, Entity entity, BlockPos delta) {
-        if (delta.equals(BlockPos.ZERO)) return false;
+    private static boolean teleportRelative(ServerLevel destinationLevel, Entity entity, BlockPos delta,
+                                            Set<ServerPlayer> movedPlayers) {
+        if (delta.equals(BlockPos.ZERO) && entity.level() == destinationLevel) return false;
         if (EntityMotionGuard.shouldBlockTeleport(entity)) return false;
         var target = clampY(entity.position().add(delta.getX(), delta.getY(), delta.getZ()), destinationLevel);
-        return TeleportSync.teleportInstantly(entity, destinationLevel, target);
+        return ChunkLeapTravel.move(entity, destinationLevel, target, false, movedPlayers) != null;
     }
 
-    private static boolean movePlayer(ServerLevel destinationLevel, ServerPlayer player, BlockPos delta) {
-        if (delta.equals(BlockPos.ZERO)) return false;
+    private static void movePlayer(ServerLevel destinationLevel, ServerPlayer player, BlockPos delta,
+                                   Set<ServerPlayer> movedPlayers) {
+        if (delta.equals(BlockPos.ZERO) && player.level() == destinationLevel) return;
         var target = clampY(player.position().add(delta.getX(), delta.getY(), delta.getZ()), destinationLevel);
         var safe = TeleportSafety.findSafe(player, destinationLevel, target);
         var destination = safe != null ? safe : target;
-        if (!TeleportSync.teleportInstantly(player, destinationLevel, destination,
-                player.getYRot(), player.getXRot())) {
-            return false;
+        if (ChunkLeapTravel.move(player, destinationLevel, destination, true, movedPlayers) != null) {
+            player.resetFallDistance();
         }
-        player.resetFallDistance();
-        return true;
     }
 
     /** Keeps a relocated position inside the destination level's vertical bounds. */

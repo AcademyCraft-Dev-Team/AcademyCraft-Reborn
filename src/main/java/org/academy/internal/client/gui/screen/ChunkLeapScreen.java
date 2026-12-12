@@ -13,7 +13,6 @@ import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.gui.screen.UiScreen;
 import org.academy.internal.client.gui.AcademyGuiFont;
 import org.academy.internal.client.ability.teleport.ChunkLeapClientConfig;
-import org.academy.internal.client.ability.teleport.ChunkLeapTransition;
 import org.academy.internal.client.ability.teleport.ChunkLeapGodView;
 import org.academy.internal.client.ability.teleport.ChunkLeapGodViewClient;
 import org.academy.internal.client.ability.teleport.ChunkMapTexture;
@@ -201,16 +200,12 @@ public final class ChunkLeapScreen extends UiScreen {
             } else {
                 flash(result.reasonKey(), DANGER);
             }
-            // The operation is over either way: drop the gate and stop attributing later dimension
-            // changes to chunk leap, so an unrelated portal trip shows the vanilla screen.
             pendingOpId = null;
-            ChunkLeapTransition.clearPossibleTransition();
         }
         for (var result : ChunkMapClientState.drainTeleportResults()) {
             if (result.opId() != null) {
                 if (!result.opId().equals(pendingTeleportId)) continue;
                 pendingTeleportId = null;
-                ChunkLeapTransition.clearPossibleTransition();
             }
             flash(result.success() ? "chunk_leap.status.teleported" : result.reasonKey(),
                     result.success() ? GOOD : DANGER);
@@ -442,7 +437,6 @@ public final class ChunkLeapScreen extends UiScreen {
         // only a small hint bar is drawn. The screen stays open to keep receiving the C and Esc keys.
         if (pendingTeleportId != null && net.minecraft.util.Util.getMillis() >= teleportDeadline) {
             pendingTeleportId = null;
-            ChunkLeapTransition.clearPossibleTransition();
             flash("chunk_leap.status.teleport_timeout", DANGER);
         }
         if (ChunkLeapGodView.isActive()) {
@@ -1435,8 +1429,6 @@ public final class ChunkLeapScreen extends UiScreen {
                             source.dimension().identifier().toString(), targetId, target.x(), target.z())
                     : ChunkLeapPackets.EntityTeleportPacket.forStructure(pendingTeleportId, source.markerId(), targetId,
                             target.x(), target.z(), source.structure(), operation.alignDirection());
-            if (minecraft.player != null && minecraft.player.getUUID().equals(source.uuid())
-                    && !source.dimension().equals(target.dimension())) ChunkLeapTransition.markPossibleTransition();
             MisakaNetworkClient.send(packet);
             flash("chunk_leap.status.entity_requested", MUTED);
             return;
@@ -1445,11 +1437,6 @@ public final class ChunkLeapScreen extends UiScreen {
         var target = operation.anchor().place(source);
         if (source == null || target == null) return;
         pendingOpId = UUID.randomUUID();
-        // A cross-dimension swap will respawn the local player, so arm the attribution window that
-        // lets ChunkLeapTransition substitute its lightweight loading screen for ours only.
-        if (minecraft.player != null && !source.dimension().equals(target.dimension())) {
-            ChunkLeapTransition.markPossibleTransition();
-        }
         MisakaNetworkClient.send(new ChunkLeapPackets.SwapRequestPacket(pendingOpId, source,
                 target.dimension(), target.originChunkX(), target.originChunkZ(),
                 operation.movePlayers()));
