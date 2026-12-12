@@ -22,6 +22,7 @@ import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramTargetResolver;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.api.common.util.LevelUtil;
+import org.academy.api.server.ability.SkillTuning;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.Skills;
 import org.academy.api.server.ability.spatial.EntitySpatialTransfers;
@@ -372,7 +373,8 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
             throw new IllegalArgumentException("Mining target is outside loaded world bounds");
         }
         var state = level.getBlockState(position);
-        if (state.isAir() || !LevelUtil.canBreakBlock(state, level, position, 4)) {
+        if (state.isAir() || !LevelUtil.canBreakBlock(state, level, position,
+                SkillTuning.miningLevel(level, Skills.MINING_BEAM.get()))) {
             throw new IllegalArgumentException("Mining target cannot be broken");
         }
         if (!DestroyBlocksSetting.canDestroyBlocks(player, Skills.MINING_BEAM.get())) {

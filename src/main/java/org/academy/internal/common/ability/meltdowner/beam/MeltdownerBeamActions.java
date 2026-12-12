@@ -15,6 +15,7 @@ import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.util.LevelUtil;
 import org.academy.api.common.util.ViewTargetScanner;
 import org.academy.api.server.ability.meltdowner.BeamMeltEffects;
+import org.academy.api.server.ability.SkillTuning;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.shared.linear.*;
 import org.academy.internal.common.ability.meltdowner.skills.lv1.RadiationIntensify;
@@ -28,7 +29,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 
 public final class MeltdownerBeamActions {
-    private static final int BLOCK_MINING_TIER = 3;
     private static final float PULSE_CORE_RADIUS = 2f / 16;
     public static final float CANNON_CORE_RADIUS = 3f / 16;
     public static final float CANNON_TERRAIN_RADIUS = 10f / 16;
@@ -114,13 +114,14 @@ public final class MeltdownerBeamActions {
         if (skill == Skills.MINING_BEAM.get()) {
             return MiningBeam.executeMiningSegment(level, segment, 0.25f, false, breaker, owner);
         }
+        int miningLevel = SkillTuning.miningLevel(level, skill);
         if (hasMeltingSurface(skill)) {
             float radius = skill == Skills.PARTICLE_WAVE_CANNON.get() ? ParticleWaveCannon.terrainRadius(pulse.proficiencyMilestone()) : coreRadius(skill);
             return BeamMeltEffects.breakPath(level, breaker, segment.start(), segment.end(), radius,
-                    BLOCK_MINING_TIER, false, true, true, false, null);
+                    miningLevel, false, true, true, false, null);
         }
         return LevelUtil.destroyBlocksAlongPath(level, segment.start(), segment.end(), 0.25f,
-                BLOCK_MINING_TIER, false, true, true, false, breaker).getRight();
+                miningLevel, false, true, true, false, breaker).getRight();
     }
 
     private static float coreRadius(Skill skill) {

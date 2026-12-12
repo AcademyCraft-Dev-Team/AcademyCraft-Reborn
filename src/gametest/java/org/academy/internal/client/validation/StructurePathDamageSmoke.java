@@ -48,7 +48,8 @@ public final class StructurePathDamageSmoke {
     private static final List<String> CASES=List.of("iron", "no_drops", "simulate", "hollow", "slab_gap",
             "rotated_slab_gap", "rotated_chest", "tier_blocker", "world_blocker", "mixed_cells", "cancel",
             "replace", "loot_xp", "reentry", "locked", "silk", "fortune", "smelt", "plasma", "zero_length", "scan_budget",
-            "outbound_blocker", "return_blocker", "change_budget", "fluid_silent", "program_mining", "supported_plant", "overhanging_fence");
+            "outbound_blocker", "return_blocker", "change_budget", "fluid_silent", "program_mining", "supported_plant", "overhanging_fence",
+            "fortune_gravel", "silk_grass", "restricted_mining");
     private static final List<Map<String,Object>> RESULTS=new ArrayList<>();
     private static volatile boolean ready,done,failed,closing;
     private static java.nio.file.Path directory;
@@ -116,8 +117,14 @@ public final class StructurePathDamageSmoke {
                         .filter(candidate->candidate.handle().reference().equals(reference)).findFirst().orElseThrow();
                 // Ore capture is deliberately outside Sable's plain-block whitelist. Place the
                 // real ore into a committed structure, just as an external build/normal edit can.
-                if(Set.of("silk","fortune","smelt","program_mining").contains(name())) {
-                    domain.storage().setBlock(domain.position(BlockPos.ZERO),name().equals("smelt")?Blocks.IRON_ORE.defaultBlockState():Blocks.DIAMOND_ORE.defaultBlockState(),2);
+                if(Set.of("silk","fortune","smelt","program_mining","fortune_gravel","silk_grass","restricted_mining").contains(name())) {
+                    var block = switch (name()) {
+                        case "smelt" -> Blocks.IRON_ORE;
+                        case "fortune_gravel" -> Blocks.GRAVEL;
+                        case "silk_grass" -> Blocks.GRASS_BLOCK;
+                        default -> Blocks.DIAMOND_ORE;
+                    };
+                    domain.storage().setBlock(domain.position(BlockPos.ZERO),block.defaultBlockState(),2);
                     domain.changed();domain.flush();
                 }
                 if(name().equals("overhanging_fence")) {
@@ -171,8 +178,21 @@ public final class StructurePathDamageSmoke {
                     plasma.setPos(center);plasma.launch(player.getUUID(),center,1,0,3,3,true,0);
                     check(player.level().addFreshEntity(plasma),"plasma spawn failed");phase=3;ticks=0;return;
                 }
-                if(Set.of("silk","fortune","smelt").contains(name())) {
-                    var mode=name().equals("silk")?MiningBeam.HarvestMode.SILK_TOUCH:name().equals("fortune")?MiningBeam.HarvestMode.FORTUNE_III:MiningBeam.HarvestMode.AUTO_SMELT;
+                if(name().equals("restricted_mining")) {
+                    var settings = event.getServer().getAcademyCraftServer().getAbilityConfig()
+                            .ensureSkill("meltdowner", "mining_beam").advanced;
+                    int previous = settings.miningLevel;
+                    try {
+                        settings.miningLevel = 1;
+                        var segment = new LinearSegment(start, end);
+                        double preview = MiningBeam.executeMiningSegment(player.level(),segment,.05f,true,player,player);
+                        double actual = MiningBeam.executeMiningSegment(player.level(),segment,.05f,false,player,player);
+                        check(preview < segment.length() && preview == actual && breaks == 0, "mining tier mismatch");
+                    } finally {
+                        settings.miningLevel = previous;
+                    }
+                } else if(Set.of("silk","fortune","smelt","fortune_gravel","silk_grass").contains(name())) {
+                    var mode=name().startsWith("silk")?MiningBeam.HarvestMode.SILK_TOUCH:name().startsWith("fortune")?MiningBeam.HarvestMode.FORTUNE_III:MiningBeam.HarvestMode.AUTO_SMELT;
                     ProficiencySkillSettings.setMode(player,ProficiencySkillSettings.MINING_BEAM_HARVEST_MODE,mode.ordinal());
                     MiningBeam.executeMiningSegment(player.level(),new LinearSegment(start,end),.05f,false,player,player);
                 } else if(name().equals("fluid_silent")) {
@@ -235,7 +255,7 @@ public final class StructurePathDamageSmoke {
 
     private static void verify() {
         var state=domain.storage().getBlockState(domain.position(BlockPos.ZERO));
-        boolean preserved=Set.of("simulate","hollow","slab_gap","rotated_slab_gap","tier_blocker","world_blocker","cancel","replace","locked","scan_budget","outbound_blocker","return_blocker").contains(name());
+        boolean preserved=Set.of("simulate","hollow","slab_gap","rotated_slab_gap","tier_blocker","world_blocker","cancel","replace","locked","scan_budget","outbound_blocker","return_blocker","restricted_mining").contains(name());
         check(preserved?!state.isAir():state.isAir(),"unexpected source: "+state);
         if(name().equals("replace")) check(state.is(Blocks.GOLD_BLOCK),"callback replacement overwritten");
         var items=player.level().getEntitiesOfClass(ItemEntity.class,new AABB(center,center).inflate(6));
@@ -253,6 +273,8 @@ public final class StructurePathDamageSmoke {
         if(name().contains("chest")) check(count.applyAsInt(Items.DIAMOND)==19,"chest inventory conservation");
         if(name().equals("silk")||name().equals("program_mining")) check(count.applyAsInt(Items.DIAMOND_ORE)==1&&count.applyAsInt(Items.DIAMOND)==0,"silk mode lost");
         if(name().equals("fortune")) check(count.applyAsInt(Items.DIAMOND)>=1&&count.applyAsInt(Items.DIAMOND_ORE)==0,"fortune mode lost");
+        if(name().equals("fortune_gravel")) check(count.applyAsInt(Items.FLINT)==1 && count.applyAsInt(Items.GRAVEL)==0,"fortune III lost on gravel");
+        if(name().equals("silk_grass")) check(count.applyAsInt(Items.GRASS_BLOCK)==1 && count.applyAsInt(Items.DIRT)==0,"silk touch lost on grass");
         if(name().equals("smelt")) check(count.applyAsInt(Items.IRON_INGOT)==1&&count.applyAsInt(Items.RAW_IRON)==0,"smelt mode lost");
         if(name().equals("loot_xp")) {
             check(count.applyAsInt(Items.EMERALD)==2,"loot replacement lost");

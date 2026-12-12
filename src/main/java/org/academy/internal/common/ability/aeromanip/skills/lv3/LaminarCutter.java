@@ -3,7 +3,6 @@ package org.academy.internal.common.ability.aeromanip.skills.lv3;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
@@ -11,20 +10,16 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -50,7 +45,9 @@ import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.effect.CutPlane;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.common.util.LevelUtil;
 import org.academy.api.common.util.ViewTargetScanner;
+import org.academy.api.server.ability.AbilityBlockDrops;
 import org.academy.api.common.structure.upgrade.StructureCutDamage;
 import org.academy.api.common.structure.upgrade.StructureDamage;
 import org.academy.api.common.structure.upgrade.StructureDamages;
@@ -95,8 +92,6 @@ public final class LaminarCutter extends Skill {
     private static final double BLADE_HALF_THICKNESS = 0.55;
     private static final double ENTITY_BLADE_HALF_THICKNESS = 0.8;
     private static final Identifier LAMINAR_FRACTURE_ID = AcademyCraft.academy("laminar_fracture");
-    private static final List<Item> NETHERITE_TOOLS = List.of(
-            Items.NETHERITE_PICKAXE, Items.NETHERITE_AXE, Items.NETHERITE_SHOVEL, Items.NETHERITE_HOE, Items.NETHERITE_SWORD);
 
     public LaminarCutter() {
         super(Builder.of(AbilityCategories.AEROMANIP.get()).damage().level(AbilityLevel.LEVEL3).energyCost(30_000)
@@ -641,53 +636,26 @@ public final class LaminarCutter extends Skill {
         private static void cutBlocks(ServerPlayer player, ServerLevel level,
                                       Vec3 start, Vec3 end, Vec3 bladeRight,
                                       AeromanipChargeTier tier) {
-            var settings = AeromanipConfig.settings(player);
-            if (!settings.allowSoftBlockInteraction
-                    || !DestroyBlocksSetting.canDestroyBlocks(player, Skills.LAMINAR_CUTTER.get())) return;
+            var skill = Skills.LAMINAR_CUTTER.get();
+            if (!AeromanipConfig.settings(player).allowSoftBlockInteraction
+                    || !DestroyBlocksSetting.canDestroyBlocks(player, skill)) return;
+            int miningLevel = tier == AeromanipChargeTier.HALF
+                    ? SkillTuning.halfChargeMiningLevel(level, skill) : SkillTuning.miningLevel(level, skill);
             StructureDamages.service().cut(new StructureDamage.ActiveActor(
                     new StructureOperation.ActorContext(level, player)),
                     new StructureCutDamage.Request(start, end, bladeRight, bladeHalfWidth(tier), BLADE_HALF_THICKNESS,
-                            (state, view, pos) -> canCutBlock(tier, state, view, pos),
+                            (state, view, pos) -> canCutBlock(miningLevel, state, view, pos),
                             StructureDamage.DropPolicy.EXISTING_SKILL_RULES, false,
-                            tier == AeromanipChargeTier.FULL ? (world, pos, state, blockEntity, actor) -> {
-                                var tool = netheriteToolFor(state);
-                                if (tool == null) return false;
-                                Block.dropResources(state, world, pos, blockEntity, actor, new ItemStack(tool));
+                            (world, pos, state, blockEntity, actor) -> {
+                                Block.dropResources(state, world, pos, blockEntity, actor, AbilityBlockDrops.miningTool(state));
                                 return true;
-                            } : null));
+                            }));
         }
 
         /** The same material policy is used for world cells and both structure backends. */
-        public static boolean canCutBlock(AeromanipChargeTier tier, BlockState state, BlockGetter view, BlockPos pos) {
-            if (tier == AeromanipChargeTier.INSTANT || state.isAir() || state.getBlock() instanceof LiquidBlock) return false;
-            if (tier == AeromanipChargeTier.FULL) {
-                var hardness = state.getDestroySpeed(view, pos);
-                return Float.isFinite(hardness) && hardness >= 0
-                        && !state.is(BlockTags.INCORRECT_FOR_NETHERITE_TOOL)
-                        && (!state.requiresCorrectToolForDrops() || netheriteToolFor(state) != null);
-            }
-            return state.is(Blocks.FIRE) || state.is(Blocks.SOUL_FIRE)
-                    || state.is(Blocks.COBWEB)
-                    || state.is(Blocks.VINE)
-                    || state.is(Blocks.WEEPING_VINES)
-                    || state.is(Blocks.TWISTING_VINES)
-                    || state.is(Blocks.SHORT_GRASS)
-                    || state.is(Blocks.TALL_GRASS)
-                    || state.is(Blocks.FERN)
-                    || state.is(Blocks.LARGE_FERN)
-                    || state.is(Blocks.DEAD_BUSH)
-                    || state.is(Blocks.SEAGRASS)
-                    || state.is(Blocks.TALL_SEAGRASS)
-                    || state.is(Blocks.NETHER_SPROUTS)
-                    || state.is(BlockTags.LEAVES);
-        }
-
-        private static @Nullable Item netheriteToolFor(BlockState state) {
-            for (var item : NETHERITE_TOOLS) {
-                var tool = item.components().get(DataComponents.TOOL);
-                if (tool != null && tool.isCorrectForDrops(state)) return item;
-            }
-            return null;
+        public static boolean canCutBlock(int miningLevel, BlockState state, BlockGetter view, BlockPos pos) {
+            return !state.isAir() && !(state.getBlock() instanceof LiquidBlock)
+                    && LevelUtil.canBreakBlock(state, view, pos, miningLevel);
         }
 
         private static void damageEquipment(LivingEntity target, int amount) {

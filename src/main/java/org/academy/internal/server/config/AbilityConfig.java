@@ -433,6 +433,9 @@ public class AbilityConfig {
         public static class AdvancedSettings {
             @SerializedName("blockDestruction")
             public boolean blockDestruction = true;
+            /** LevelUtil tiers: 0 wood, 1 stone, 2 iron, 3 unrestricted (except unbreakable blocks). */
+            public int miningLevel = 3;
+            public int halfChargeMiningLevel = 0;
             /** Whether this skill's percentage max-health damage is applied at all. */
             @SerializedName("maxHealthDamage")
             public boolean maxHealthDamage = true;
@@ -444,6 +447,8 @@ public class AbilityConfig {
 
     public static class Action implements TypeHandler<AbilityConfig> {
         public static final TypeHandler<AbilityConfig> INSTANCE = new Action();
+        private static final Set<String> MINING_SKILLS = Set.of("laminar_cutter", "mining_beam",
+                "single_high_speed_electron_beam", "scatter_bomb", "particle_wave_cannon", "disintegrate");
 
         private Action() {
         }
@@ -510,7 +515,10 @@ public class AbilityConfig {
                         regroupFlatSkills(element.getAsJsonObject());
                     }
                     var config = delegate.fromJsonTree(element);
-                    if (config != null) config.migrateLegacySkillKeys();
+                    if (config != null) {
+                        config.migrateLegacySkillKeys();
+                        MINING_SKILLS.forEach(config::seed);
+                    }
                     return config;
                 }
             };
@@ -546,7 +554,7 @@ public class AbilityConfig {
                 for (var skillPath : new TreeSet<>(group.keySet())) {
                     var settings = group.get(skillPath);
                     if (settings == null) continue;
-                    var settingsJson = skillToTrimmedTree(gson, settings,
+                    var settingsJson = skillToTrimmedTree(gson, settings, skillPath,
                             blockGates.contains(skillPath),
                             maxHealthGates.contains(skillPath),
                             disarmGates.contains(skillPath));
@@ -559,7 +567,7 @@ public class AbilityConfig {
         }
 
         private static com.google.gson.JsonObject skillToTrimmedTree(
-                com.google.gson.Gson gson, SkillSettings settings,
+                com.google.gson.Gson gson, SkillSettings settings, String skillPath,
                 boolean blockGate, boolean maxHealthGate, boolean disarmGate) {
             var json = new com.google.gson.JsonObject();
             if (!settings.enabled) json.addProperty("enabled", false);
@@ -581,6 +589,12 @@ public class AbilityConfig {
             // skill (so administrators can discover the switch even while it sits at the default).
             if (blockGate || !settings.advanced.blockDestruction) {
                 advanced.addProperty("blockDestruction", settings.advanced.blockDestruction);
+            }
+            if (MINING_SKILLS.contains(skillPath)) {
+                advanced.addProperty("miningLevel", settings.advanced.miningLevel);
+            }
+            if (skillPath.equals("laminar_cutter")) {
+                advanced.addProperty("halfChargeMiningLevel", settings.advanced.halfChargeMiningLevel);
             }
             if (maxHealthGate || !settings.advanced.maxHealthDamage) {
                 advanced.addProperty("maxHealthDamage", settings.advanced.maxHealthDamage);

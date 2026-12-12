@@ -164,6 +164,14 @@ public final class SkillTuning {
         return allowBlockDestruction(config, path(skill));
     }
 
+    public static int miningLevel(Level level, Skill skill) {
+        return settings(config(level), skill).map(s -> Math.clamp(s.advanced.miningLevel, 0, 3)).orElse(3);
+    }
+
+    public static int halfChargeMiningLevel(Level level, Skill skill) {
+        return settings(config(level), skill).map(s -> Math.clamp(s.advanced.halfChargeMiningLevel, 0, 3)).orElse(0);
+    }
+
     public static boolean allowBlockDestruction(@Nullable AbilityConfig config, @Nullable String skillId) {
         return settings(config, skillId).map(s -> s.advanced.blockDestruction).orElse(true);
     }

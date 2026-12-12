@@ -1,11 +1,14 @@
 package org.academy.api.server.ability;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemInstance;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -24,6 +27,20 @@ public final class AbilityBlockDrops {
     private static final ThreadLocal<@Nullable ServerPlayer> BREAKER = new ThreadLocal<>();
 
     private AbilityBlockDrops() {
+    }
+
+    private static final class MiningTools {
+        static final List<Item> ALL = List.of(Items.NETHERITE_AXE, Items.NETHERITE_PICKAXE,
+                Items.NETHERITE_SHOVEL, Items.NETHERITE_HOE, Items.NETHERITE_SWORD);
+    }
+
+    /** Loot context only. Untagged blocks still need a fresh enchantable stack for silk touch or fortune. */
+    public static ItemStack miningTool(BlockState state) {
+        for (var item : MiningTools.ALL) {
+            var tool = item.components().get(DataComponents.TOOL);
+            if (tool != null && tool.isCorrectForDrops(state)) return new ItemStack(item);
+        }
+        return new ItemStack(MiningTools.ALL.getFirst());
     }
 
     public static @Nullable ServerPlayer currentBreaker() {

@@ -12,6 +12,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AbilityConfigTest {
     @Test
+    void miningLevelsRoundTripIndependentlyAndOldSkillsKeepDefaults() {
+        var adapter = AbilityConfig.Action.INSTANCE.getAdapter(new GsonBuilder().create());
+        var config = adapter.fromJsonTree(JsonParser.parseString("""
+                {"skills":{"aeromanip":{"laminar_cutter":{"advanced":{"blockDestruction":true}}}}}
+                """));
+        var cutter = config.skillSettings("laminar_cutter").advanced;
+        assertEquals(0, cutter.halfChargeMiningLevel);
+        assertEquals(3, cutter.miningLevel);
+        cutter.halfChargeMiningLevel = 1;
+        cutter.miningLevel = 2;
+        assertEquals(3, config.skillSettings("mining_beam").advanced.miningLevel);
+        config.skillSettings("mining_beam").advanced.miningLevel = 0;
+        config.skillSettings("single_high_speed_electron_beam").advanced.miningLevel = 1;
+        var restored = adapter.fromJsonTree(adapter.toJsonTree(config));
+        assertEquals(1, restored.skillSettings("laminar_cutter").advanced.halfChargeMiningLevel);
+        assertEquals(2, restored.skillSettings("laminar_cutter").advanced.miningLevel);
+        assertEquals(0, restored.skillSettings("mining_beam").advanced.miningLevel);
+        assertEquals(1, restored.skillSettings("single_high_speed_electron_beam").advanced.miningLevel);
+    }
+
+    @Test
     void paralysisDamageIsConfigurableAndUsesTheLargerTerm() {
         var settings = new AbilityConfig.ElectromasterSettings();
         assertEquals(2.0f, settings.paralysisDamage(20));

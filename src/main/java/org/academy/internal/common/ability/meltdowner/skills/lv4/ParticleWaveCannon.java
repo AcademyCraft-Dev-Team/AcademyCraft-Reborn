@@ -29,6 +29,7 @@ import org.academy.api.server.ability.ServerContext;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
+import org.academy.api.server.ability.SkillTuning;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.ability.shared.linear.LinearAttackExecutor;
@@ -70,7 +71,6 @@ public final class ParticleWaveCannon extends Skill {
     public static float beamRange(ServerPlayer player, int milestone) {
         return Skills.PARTICLE_WAVE_CANNON.get().scaledRange(player, milestone >= 2 ? 96.0f : MAX_LENGTH);
     }
-    static final int MINING_TIER = 4;
 
     public ParticleWaveCannon() {
         super(Builder
@@ -268,7 +268,7 @@ public final class ParticleWaveCannon extends Skill {
                 skill.reportActivity(player, true);
                 var segment = attack.outbound();
                 attack = attack.limitOutboundLength(org.academy.api.server.ability.meltdowner.BeamMeltEffects.perforate(
-                        initialLevel, player, segment.start(), segment.end(), breakRadius, MINING_TIER));
+                        initialLevel, player, segment.start(), segment.end(), breakRadius, SkillTuning.miningLevel(initialLevel, skill)));
             }
             LinearAttackExecutor.SegmentExecutionResult outboundResult = null;
             if (damageTick) {
@@ -278,7 +278,7 @@ public final class ParticleWaveCannon extends Skill {
                 var segment = attack.returnSegment().orElseThrow();
                 attack = attack.limitReturnLength(org.academy.api.server.ability.meltdowner.BeamMeltEffects.perforate(
                         initialLevel, attack.reflectionCandidate().orElseThrow().terrainActor(player),
-                        segment.start(), segment.end(), breakRadius, MINING_TIER));
+                        segment.start(), segment.end(), breakRadius, SkillTuning.miningLevel(initialLevel, skill)));
             }
             updateVisual(attack);
             if (damageTick) {

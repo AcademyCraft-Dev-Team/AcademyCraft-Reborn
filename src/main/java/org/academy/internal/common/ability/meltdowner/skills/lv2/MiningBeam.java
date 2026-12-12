@@ -15,8 +15,6 @@ import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -39,6 +37,8 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.util.LevelUtil;
+import org.academy.api.server.ability.AbilityBlockDrops;
+import org.academy.api.server.ability.SkillTuning;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.ServerContext;
 import org.academy.api.server.vanilla.MinecraftServerContext;
@@ -79,7 +79,6 @@ public final class MiningBeam extends Skill {
     static final float DAMAGE_RADIUS = 0.6f;
     static final float BASE_DAMAGE = 12.0f;
     static final float BREAK_RADIUS = 0.35f;
-    static final int MINING_TIER = 4;
 
     public MiningBeam() {
         super(Builder
@@ -257,7 +256,7 @@ public final class MiningBeam extends Skill {
                         start,
                         start.add(player.getLookAngle().scale(maximumLength)),
                         breakRadius,
-                        MINING_TIER,
+                        SkillTuning.miningLevel(initialLevel, Skills.MINING_BEAM.get()),
                         true,
                         true,
                         true,
@@ -365,7 +364,8 @@ public final class MiningBeam extends Skill {
             ServerPlayer harvester
     ) {
         return LevelUtil.destroyBlocksAlongPath(
-                level, segment.start(), segment.end(), radius, MINING_TIER, true, true, true, simulate, breaker,
+                level, segment.start(), segment.end(), radius, SkillTuning.miningLevel(level, Skills.MINING_BEAM.get()),
+                true, true, true, simulate, breaker,
                 (world, pos, state, blockEntity, _) ->
                         dropConfiguredResources(world, pos, state, blockEntity, harvester)
         ).getRight();
@@ -395,7 +395,7 @@ public final class MiningBeam extends Skill {
             ServerPlayer player
     ) {
         if (!Skills.MINING_BEAM.get().hasProficiencyMilestone(player, 3)) {
-            Block.dropResources(state, level, pos, blockEntity, player, new ItemStack(Items.NETHERITE_PICKAXE));
+            Block.dropResources(state, level, pos, blockEntity, player, AbilityBlockDrops.miningTool(state));
             return true;
         }
         return switch (getHarvestMode(player)) {
@@ -403,7 +403,7 @@ public final class MiningBeam extends Skill {
                 if (ProficiencyPolicy.server(player).allowMiningBeamSmelting()) {
                     yield dropSmeltedResources(level, pos, state, blockEntity, player);
                 }
-                Block.dropResources(state, level, pos, blockEntity, player, new ItemStack(Items.NETHERITE_PICKAXE));
+                Block.dropResources(state, level, pos, blockEntity, player, AbilityBlockDrops.miningTool(state));
                 yield true;
             }
             case FORTUNE_III -> dropEnchantedResources(
@@ -425,7 +425,7 @@ public final class MiningBeam extends Skill {
             BlockEntity blockEntity,
             ServerPlayer player
     ) {
-        var drops = Block.getDrops(state, level, pos, blockEntity, player, new ItemStack(Items.NETHERITE_PICKAXE));
+        var drops = Block.getDrops(state, level, pos, blockEntity, player, AbilityBlockDrops.miningTool(state));
         if (drops.isEmpty()) return false;
         for (var drop : drops) {
             var input = new SingleRecipeInput(drop.copyWithCount(1));
@@ -458,7 +458,7 @@ public final class MiningBeam extends Skill {
             ResourceKey<Enchantment> enchantment,
             int enchantmentLevel
     ) {
-        var tool = new ItemStack(Items.NETHERITE_PICKAXE);
+        var tool = AbilityBlockDrops.miningTool(state);
         DarkmatterItemUtil.setEnchantmentLevel(
                 level.registryAccess(), tool, enchantment, enchantmentLevel);
         for (var drop : Block.getDrops(state, level, pos, blockEntity, player, tool)) {
