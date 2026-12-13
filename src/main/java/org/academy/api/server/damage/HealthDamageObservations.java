@@ -298,6 +298,27 @@ public final class HealthDamageObservations {
         return intent.enforced ? TrueHealthOffsetRuntime.effectiveHealth(subject) : Float.NaN;
     }
 
+    /** Only a sealed true-health writer can supply the post-guard ceiling, never a posted event. */
+    public static boolean projectTrueHealthIntent(LivingEntity subject, DamageSource source, float remaining) {
+        var observation = observation(subject, source);
+        if (observation == null) return false;
+        var intent = observation.intent;
+        if (!intent.formulaFinal || !intent.bypassAbsorption || intent.published
+                || !CallerAuthority.after(HealthDamageObservations.class, "projectTrueHealthIntent")
+                .isOriginalClass(org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt.class)
+                || !(remaining >= 0 && remaining < intent.beforeHealth)
+                || remaining < intent.beforeHealth - admittedDamage(subject, source, intent.damage)) return false;
+
+        // Give source-owned leases first refusal. They must remain independently releasable.
+        commitIntendedDamage(subject, source);
+        if (intent.enforced || intent.event == null || !(intent.damage > 0)
+                || !TrueHealthOffsetRuntime.installIntent(subject, remaining)) return false;
+        intent.event.markProjectionApplied();
+        intent.enforced = true;
+        intent.settledHealth = TrueHealthOffsetRuntime.effectiveHealth(subject);
+        return true;
+    }
+
     private static Observation observation(LivingEntity subject, DamageSource source) {
         var scopes = ACTIVE.get();
         if (scopes != null) for (var observation : scopes) {
@@ -341,7 +362,8 @@ public final class HealthDamageObservations {
         float effective = TrueHealthOffsetRuntime.effectiveHealth(subject);
         // A genuinely unbounded reader cannot be represented by a finite vanilla display mirror.
         if (effective == Float.POSITIVE_INFINITY) return effective;
-        if (!"vanilla".equals(EntityControlApi.describeTrueHealthLocator(subject))) return effective;
+        if (TrueHealthOffsetRuntime.overridesHealth(subject)
+                || !"vanilla".equals(EntityControlApi.describeTrueHealthLocator(subject))) return effective;
         float stored = subject.getEntityData().get(LivingHealthDataAccessor.academy$healthAccessor());
         return Float.isFinite(stored) && stored >= 0 ? Math.min(effective, stored) : effective;
     }

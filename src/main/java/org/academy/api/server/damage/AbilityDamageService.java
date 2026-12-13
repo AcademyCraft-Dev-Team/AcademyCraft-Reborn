@@ -12,6 +12,7 @@ import org.academy.api.common.damage.AbilityDamageProfile;
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.internal.common.world.damagesource.AbilityDamageProfiles;
+import org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt;
 import org.academy.internal.common.world.damagesource.SkillDamageTypeResolver;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.jspecify.annotations.Nullable;
@@ -47,6 +48,10 @@ public final class AbilityDamageService {
     public record Result(boolean applied, float healthLost, float absorptionLost) {
     }
 
+    private static float health(LivingEntity target, boolean trueHealth) {
+        return trueHealth ? CTAEntityActuallyHurt.readTrueHealth(target) : target.getHealth();
+    }
+
     /**
      * Settles a hit whose source is already configured, preserving direct-entity attribution,
      * electrical charge points and other source metadata. Cast costs are owned by the caller.
@@ -58,10 +63,14 @@ public final class AbilityDamageService {
         Objects.requireNonNull(source);
         if (!level.getServer().isSameThread()) throw new IllegalStateException("Ability damage requires the server thread");
         if (target.level() != level || !target.isAlive()) return new Result(false, 0, 0);
-        var health = target.getHealth();
+        var trueHealth = org.academy.internal.common.world.damagesource.DamageTypes.usesVerifiedTrueHealth(source);
+        var health = health(target, trueHealth);
         var absorption = target.getAbsorptionAmount();
-        var applied = DamageComposition.hurt(target, level, source, amount, maximumHealthPart);
-        return new Result(applied, Math.max(0, health - target.getHealth()),
+        var applied = trueHealth
+                ? DamageComposition.withMaximumHealthPart(target, source, maximumHealthPart,
+                        () -> SkillDamageUtil.applyVerifiedTrueHealth(target, source, amount))
+                : DamageComposition.hurt(target, level, source, amount, maximumHealthPart);
+        return new Result(applied, Math.max(0, health - health(target, trueHealth)),
                 Math.max(0, absorption - target.getAbsorptionAmount()));
     }
 
@@ -75,15 +84,8 @@ public final class AbilityDamageService {
                 : request.damageProfile() != null ? AbilityDamageProfiles.require(request.damageProfile()).damageType()
                 : SkillDamageTypeResolver.resolve(skill);
         if (type == null) type = DamageTypes.MOB_ATTACK;
-        var source = org.academy.api.common.damage.SkillDamageSource.of(controller, skill, type);
-        var health = target.getHealth();
-        var absorption = target.getAbsorptionAmount();
-        var applied = org.academy.api.common.damage.DamageComposition.withMaximumHealthPart(target, source,
-                request.maximumHealthPart(), () -> org.academy.internal.common.world.damagesource.DamageTypes.usesVerifiedTrueHealth(source)
-                        ? SkillDamageUtil.applyVerifiedTrueHealth(target, source, request.amount())
-                        : HealthDamageObservations.dispatch(target, source, request.amount(),
-                                () -> target.hurtServer(level, source, request.amount())));
-        return new Result(applied, Math.max(0, health - target.getHealth()), Math.max(0, absorption - target.getAbsorptionAmount()));
+        var source = SkillDamageSource.of(controller, skill, type);
+        return applySource(level, target, source, request.amount(), request.maximumHealthPart());
     }
 
     public static Result apply(ServerPlayer controller, LivingEntity target, Skill skill, Request request) {
@@ -100,10 +102,11 @@ public final class AbilityDamageService {
                 : SkillDamageTypeResolver.resolve(skill);
         if (type == null) type = DamageTypes.PLAYER_ATTACK;
         controller.level().registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(type);
-        var health = target.getHealth();
+        var trueHealth = org.academy.internal.common.world.damagesource.DamageTypes.usesVerifiedTrueHealth(type);
+        var health = health(target, trueHealth);
         var absorption = target.getAbsorptionAmount();
         var applied = SkillDamageUtil.apply(controller, target, skill, type, request.amount(), request.maximumHealthPart());
-        return new Result(applied, Math.max(0, health - target.getHealth()),
+        return new Result(applied, Math.max(0, health - health(target, trueHealth)),
                 Math.max(0, absorption - target.getAbsorptionAmount()));
     }
 }

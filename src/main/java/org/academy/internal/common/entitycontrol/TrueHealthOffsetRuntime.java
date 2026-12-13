@@ -43,6 +43,7 @@ public final class TrueHealthOffsetRuntime {
 
     public static float effectiveHealth(LivingEntity entity) {
         if (!VitalSuppressionService.isRawRead(entity)) {
+            if (org.academy.internal.server.entity.EntityDeathRuntime.isLethal(entity)) return 0;
             float protectedHealth = VitalSuppressionService.protectedHealth(entity);
             if (!Float.isNaN(protectedHealth)) return protectedHealth;
         }
@@ -51,6 +52,11 @@ public final class TrueHealthOffsetRuntime {
         }
         float raw = EntityControlApi.getAuthoritativeHealth(entity);
         if (VitalSuppressionService.isRawRead(entity)) return raw;
+        // A detached display getter is not a second, unbounded combat pool.
+        if (overridesHealth(entity) && "vanilla".equals(EntityControlApi.describeTrueHealthLocator(entity))) {
+            float maximum = EntityControlApi.getTrueMaxHealth(entity);
+            if (Float.isFinite(maximum) && maximum > 0 && raw > maximum) raw = maximum;
+        }
         return projectHealth(entity, applyStoredOffset(entity, raw));
     }
 
@@ -68,10 +74,14 @@ public final class TrueHealthOffsetRuntime {
         return Float.isFinite(projected) ? projected : observed;
     }
 
-    /** Only promise projection for a verified base reader and its actual health storage. */
+    public static boolean overridesHealth(LivingEntity entity) {
+        return !BASE_HEALTH_READER.get(entity.getClass());
+    }
+
+    /** Only the base reader can guarantee that direct getHealth calls see the ceiling. */
     public static boolean supports(LivingEntity entity) {
         if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) return false;
-        return entity instanceof HealthOffsetAccess && BASE_HEALTH_READER.get(entity.getClass())
+        return entity instanceof HealthOffsetAccess && !overridesHealth(entity)
                 && EntityControlApi.describeTrueHealthLocator(entity).equals("vanilla");
     }
 
@@ -92,7 +102,18 @@ public final class TrueHealthOffsetRuntime {
 
     /** Called once per accepted true hit, never by maintenance or ordinary damage. */
     public static boolean install(LivingEntity entity, float expected) {
-        if (!(entity.level() instanceof ServerLevel) || !supports(entity)
+        return supports(entity) && install(entity, expected, false);
+    }
+
+    /** An overriding reader need not expose the server's committed combat health. */
+    public static boolean installIntent(LivingEntity entity, float expected) {
+        return overridesHealth(entity) && entity instanceof HealthOffsetAccess
+                && !org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)
+                && install(entity, expected, true);
+    }
+
+    private static boolean install(LivingEntity entity, float expected, boolean useCombatReader) {
+        if (!(entity.level() instanceof ServerLevel)
                 || !Float.isFinite(expected) || expected < 0 || !permits(entity, expected)) return false;
         double maximum = EntityControlApi.getTrueMaxHealth(entity);
         if (!Double.isFinite(maximum) || maximum <= 0 || expected > maximum) return false;
@@ -100,7 +121,7 @@ public final class TrueHealthOffsetRuntime {
         var previous = access.academy$getHealthOffset();
         var state = new HealthOffsetState(maximum, expected, entity.level().getGameTime());
         access.academy$setHealthOffset(state);
-        float observed = entity.getHealth();
+        float observed = useCombatReader ? effectiveHealth(entity) : entity.getHealth();
         if (!Float.isFinite(observed) || Math.abs(observed - expected) > 0.05f) {
             access.academy$setHealthOffset(previous);
             return false;
@@ -173,11 +194,17 @@ public final class TrueHealthOffsetRuntime {
         double offset = Double.longBitsToDouble(state.encodedOffset ^ state.mask);
         if (!state.dead && offset <= 0) { clear(entity); return; }
         float ceiling = (float) Math.max(0, state.maximum - offset);
-        if (EntityControlApi.getAuthoritativeHealth(entity) > ceiling) {
+        if (EntityControlApi.getAuthoritativeHealth(entity) > ceiling && needsPhysicalClamp(entity, ceiling)) {
             org.academy.api.server.damage.HealthLossGuards.maintenance(entity,
                     () -> EntityControlApi.forceSetTrueHealth(entity, ceiling));
         }
         persistAndSync(entity);
+    }
+
+    private static boolean needsPhysicalClamp(LivingEntity entity, float ceiling) {
+        if (!overridesHealth(entity) || !"vanilla".equals(EntityControlApi.describeTrueHealthLocator(entity))) return true;
+        // The getter can still say "full" after setHealth succeeded. Decay must never refill that slot.
+        return entity.getEntityData().get(org.academy.mixin.common.LivingHealthDataAccessor.academy$healthAccessor()) > ceiling;
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -195,9 +222,10 @@ public final class TrueHealthOffsetRuntime {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void join(EntityJoinLevelEvent event) {
         if (event.isCanceled() || !(event.getLevel() instanceof ServerLevel)
-                || !(event.getEntity() instanceof LivingEntity entity) || !supports(entity)) return;
+                || !(event.getEntity() instanceof LivingEntity entity)) return;
         var saved = entity.getPersistentData().getCompound(SAVE_KEY).orElse(null);
-        if (saved == null) return;
+        if (saved == null || org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)
+                || !overridesHealth(entity) && !supports(entity)) return;
         double maximum = saved.getDoubleOr("maximum", Double.NaN);
         double offset = Double.longBitsToDouble(saved.getLongOr("value", 0) ^ saved.getLongOr("mask", 0));
         long now = entity.level().getGameTime();

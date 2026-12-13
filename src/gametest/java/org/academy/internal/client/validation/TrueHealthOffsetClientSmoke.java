@@ -94,6 +94,7 @@ public final class TrueHealthOffsetClientSmoke {
     private static final class LockedCow extends Cow {
         private boolean locked;
         private LockedCow(Level level) { super(EntityTypes.COW, level); }
+        @Override public float getHealth() { return 100; }
         @Override public void setHealth(float value) {
             if (!locked || value >= 100) super.setHealth(value);
         }

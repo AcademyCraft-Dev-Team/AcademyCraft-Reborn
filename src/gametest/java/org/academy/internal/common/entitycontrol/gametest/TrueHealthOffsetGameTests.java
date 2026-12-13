@@ -20,8 +20,12 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.damage.LawDetonationDamageSource;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.server.damage.AbilityDamageService;
+import org.academy.api.server.damage.HealthLossGuards;
+import org.academy.api.server.entity.VitalSuppressionService;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.entitycontrol.*;
+import org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 
@@ -145,15 +149,22 @@ public final class TrueHealthOffsetGameTests {
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.unregister(cancelHeal);
         }
 
-        var opaque = new Cow(EntityTypes.COW, level) {
-            @Override public float getHealth() { return 100; }
-            @Override public void setHealth(float value) {}
+        verifyDetachedDeath(helper, cta, dm);
+        var detached = new Cow(EntityTypes.COW, level) {
+            @Override public float getHealth() { return getMaxHealth(); }
         };
-        opaque.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
-        helper.assertTrue(!SkillDamageUtil.applyVerifiedTrueHealth(opaque, cta, 30),
-                "An unhooked constant getter must not report projected success");
-        helper.assertTrue(((HealthOffsetAccess) opaque).academy$getHealthOffset() == null,
-                "Unsupported getter cannot retain a phantom offset");
+        detached.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+        detached.setHealth(100);
+        detached.setNoAi(true);
+        detached.setNoGravity(true);
+        detached.setPos(ordinary.position());
+        level.addFreshEntity(detached);
+        var result = AbilityDamageService.applySource(level, detached,
+                SkillDamageSource.from(cta, Skills.VECTOR_BLAST.get()), 30, 0);
+        helper.assertTrue(result.applied() && result.healthLost() == 30, "Incorrect API receipt: " + result);
+        detached.setHealth(100);
+        close(helper, 70, EntityControlApi.getTrueHealth(detached), "Storage rollback erased a committed hit");
+        helper.assertTrue(!VitalSuppressionService.isSuppressed(detached), "Ordinary CTA acquired a persistent lease");
         helper.assertTrue(java.util.Arrays.stream(net.minecraft.world.entity.LivingEntity.class.getDeclaredMethods())
                         .noneMatch(method -> method.getName().contains("academy$inlineOffsetRead")),
                 "Runtime getHealth helper must have been removed after bytecode inlining");
@@ -162,15 +173,71 @@ public final class TrueHealthOffsetGameTests {
         helper.runAfterDelay(300, () -> {
             close(helper, 80, locked.getHealth(), "Half of the offset releases after fifteen seconds");
             close(helper, 80, restored.getHealth(), "Reload retains the original deadline");
+            close(helper, 85, CTAEntityActuallyHurt.readTrueHealth(detached), "Detached projection did not decay");
         });
         helper.runAfterDelay(402, () -> {
             close(helper, 100, locked.getHealth(), "Offset clears at twenty seconds");
+            close(helper, 100, CTAEntityActuallyHurt.readTrueHealth(detached), "Detached projection did not expire");
+            close(helper, 70, detached.getEntityData().get(
+                    org.academy.mixin.common.LivingHealthDataAccessor.academy$healthAccessor()),
+                    "Offset decay refilled the physical health slot");
             helper.assertTrue(((HealthOffsetAccess) (Object) locked).academy$getHealthOffset() == null,
                     "Expired state must be removed");
             locked.discard();
             restored.discard();
+            detached.discard();
             helper.succeed();
         });
+    }
+
+    private static void verifyDetachedDeath(GameTestHelper helper, DamageSource cta, DamageSource dm) {
+        var level = helper.getLevel();
+        var infinite = new Cow(EntityTypes.COW, level) {
+            @Override public float getHealth() { return Float.POSITIVE_INFINITY; }
+            @Override public void setHealth(float value) {}
+        };
+        infinite.getAttribute(Attributes.MAX_HEALTH).setBaseValue(40);
+        helper.assertTrue(SkillDamageUtil.applyVerifiedTrueHealth(infinite, cta, 10), "Infinite getter escaped CTA");
+        close(helper, 30, CTAEntityActuallyHurt.readTrueHealth(infinite), "Use the finite maximum for infinite display");
+        infinite.discard();
+        var opaque = new Cow(EntityTypes.COW, level) {
+            int deaths;
+            @Override public float getHealth() { return 100; }
+            @Override public void setHealth(float value) {}
+            @Override public void die(DamageSource source) {
+                deaths++;
+                super.die(source);
+            }
+        };
+        opaque.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+        opaque.setPos(helper.absoluteVec(new net.minecraft.world.phys.Vec3(8, 2, 5)));
+        level.addFreshEntity(opaque);
+        var vec = new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE)
+                .getOrThrow(DamageTypes.VEC));
+        var hits = new java.util.ArrayList<Float>();
+        java.util.function.Consumer<net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post> listener =
+                event -> { if (event.getEntity() == opaque) hits.add(event.getHealthDamage()); };
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(listener);
+        try {
+            helper.assertTrue(SkillDamageUtil.applyVerifiedTrueHealth(opaque, cta, 30), "Refused CTA write");
+            close(helper, 70, CTAEntityActuallyHurt.readTrueHealth(opaque), "Independent getter projection");
+            helper.assertTrue(SkillDamageUtil.applyVerifiedTrueHealth(opaque, vec, 20), "Refused VEC write");
+            close(helper, 50, CTAEntityActuallyHurt.readTrueHealth(opaque), "Repeated hits must accumulate");
+            var guarded = HealthLossGuards.protectDeath(opaque, 1,
+                    () -> SkillDamageUtil.applyVerifiedTrueHealth(opaque, dm, 100));
+            helper.assertTrue(guarded.preventedDeath() && guarded.value() && opaque.isAlive(),
+                    "Projection ignored death protection");
+            close(helper, 1, CTAEntityActuallyHurt.readTrueHealth(opaque), "Post-guard health");
+            helper.assertTrue(SkillDamageUtil.applyVerifiedTrueHealth(opaque, cta, 10), "Lethal CTA rejected");
+            helper.assertTrue(!opaque.isAlive() && opaque.isDeadOrDying() && opaque.deaths == 1
+                            && !SkillDamageUtil.applyVerifiedTrueHealth(opaque, vec, 1),
+                    "Constant getter escaped death or accepted a second kill");
+            close(helper, 0, CTAEntityActuallyHurt.readTrueHealth(opaque), "Committed zero");
+            helper.assertTrue(hits.equals(List.of(30f, 20f, 49f, 1f)), "Incorrect damage receipts: " + hits);
+        } finally {
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.unregister(listener);
+            opaque.discard();
+        }
     }
 
     private static void close(GameTestHelper helper, float expected, float actual, String message) {

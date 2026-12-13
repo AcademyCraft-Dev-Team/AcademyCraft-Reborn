@@ -334,6 +334,9 @@ public final class AbyssDamageGameTests {
             helper.assertTrue(accepted && VitalSuppressionService.isSuppressed(direct) && direct.getHealth() == 40
                             && CTAEntityActuallyHurt.readTrueHealth(direct) == 34,
                     "Compatibility mode lost its API projection or pretended to replace the unsupported getter");
+            helper.assertTrue(((org.academy.internal.common.entitycontrol.HealthOffsetAccess) (Object) direct)
+                            .academy$getHealthOffset() == null,
+                    "Source-owned suppression was stacked with an independent timed projection");
         }
 
         var ordinary = constantCow(helper, entities);

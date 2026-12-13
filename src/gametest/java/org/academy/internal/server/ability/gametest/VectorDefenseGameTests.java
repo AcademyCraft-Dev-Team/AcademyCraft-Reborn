@@ -27,13 +27,18 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.entity.VitalSuppressionService;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorIncomingDamageCoordinator;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionFilter;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
+import org.academy.internal.common.entitycontrol.HealthOffsetAccess;
 import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt;
+import org.academy.internal.common.world.damagesource.DamageTypes;
+import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -171,6 +176,35 @@ public final class VectorDefenseGameTests {
         }
     }
 
+    private static void verifyTrueDamage(GameTestHelper helper, ServerPlayer player) {
+        var attacker = helper.spawn(EntityTypes.HUSK, 5, 3, 5);
+        var types = helper.getLevel().registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE);
+        var cta = new DamageSource(types.getOrThrow(DamageTypes.CTA), attacker);
+        var vec = new DamageSource(types.getOrThrow(DamageTypes.VEC), attacker);
+        player.setHealth(2);
+        deviation(player);
+        check(helper, VectorDeviation.Server.usesFullHealthProtection(player), "Full deviation not armed");
+        verifyBlocked(helper, player, cta);
+        reflection(player);
+        check(helper, VectorReflection.Server.isActive(player), "Reflection not armed");
+        verifyBlocked(helper, player, vec);
+        reflection(player);
+        check(helper, SkillDamageUtil.applyVerifiedTrueHealth(player, cta, 1)
+                        && CTAEntityActuallyHurt.readTrueHealth(player) < 2,
+                "Unprotected control hit failed after deactivation");
+    }
+
+    private static void verifyBlocked(GameTestHelper helper, ServerPlayer player, DamageSource source) {
+        var system = AbilitySystemServer.getSystem(player);
+        float before = system.getPlayerAvailableCP(player.getUUID());
+        check(helper, !SkillDamageUtil.applyVerifiedTrueHealth(player, source, 12)
+                        && player.isAlive() && player.getHealth() == 2 && CTAEntityActuallyHurt.readTrueHealth(player) == 2
+                        && ((HealthOffsetAccess) player).academy$getHealthOffset() == null
+                        && !VitalSuppressionService.isSuppressed(player),
+                "Blocked true damage left a projection or bypassed vector defense: " + source);
+        check(helper, system.getPlayerAvailableCP(player.getUUID()) < before, "Vector defense skipped CP cost: " + source);
+    }
+
     private static final class Instance extends GameTestInstance {
         private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
 
@@ -183,6 +217,7 @@ public final class VectorDefenseGameTests {
             // Separate actors keep the two incoming sources out of each other's sound cooldown.
             var melee = player(helper, 2);
             var environment = player(helper, 8);
+            var defended = player(helper, 11);
             try {
                 prepare(melee);
                 verifyAdmission(helper, melee);
@@ -192,9 +227,11 @@ public final class VectorDefenseGameTests {
                 prepare(environment);
                 deviation(environment);
                 verifySound(helper, environment, environment.damageSources().cactus());
+                prepare(defended);
+                verifyTrueDamage(helper, defended);
                 helper.succeed();
             } finally {
-                for (var subject : List.of(melee, environment)) {
+                for (var subject : List.of(melee, environment, defended)) {
                     VectorDeviation.Server.forceDeactivate(subject);
                     VectorReflection.Server.forceDeactivate(subject);
                     helper.getLevel().getServer().getPlayerList().remove(subject);

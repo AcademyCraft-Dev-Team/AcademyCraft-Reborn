@@ -3,6 +3,7 @@ package org.academy.internal.common.world.damagesource;
 import org.academy.internal.common.ability.mentalout.skills.lv4.PainSuppression;
 
 import org.academy.api.common.damage.DamageComposition;
+import org.academy.api.server.damage.HealthDamageObservations;
 import org.academy.api.server.entity.VitalSuppressionService;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -132,7 +133,12 @@ public final class CTAEntityActuallyHurt {
                     var resolved = (float) protectedHealth;
                     settledHealth[0] = resolved;
                     var wrote = EntityControlApi.forceSetTrueHealth(entity, resolved);
-                    // A program lease is independently releasable. Do not also persist a timed CTA ceiling.
+                    if (resolved < before && TrueHealthOffsetRuntime.overridesHealth(entity)) {
+                        // A stronger intent provider may settle even a refused write. Only charge
+                        // this guard for a verified physical write or our own timed projection.
+                        var physical = wrote && Math.abs(readTrueHealth(entity) - resolved) <= EPSILON;
+                        return HealthDamageObservations.projectTrueHealthIntent(entity, source, resolved) || physical;
+                    }
                     var projected = resolved < before && !ProgramDamage.ownsCeiling(source, entity)
                             && TrueHealthOffsetRuntime.install(entity, resolved);
                     var observedHealth = readTrueHealth(entity);
@@ -153,6 +159,7 @@ public final class CTAEntityActuallyHurt {
 
             // Unsupported custom pools retain their legacy best-effort cap; never stack it with projection.
             if (!ProgramDamage.ownsCeiling(source, entity) && !MisakaVitalState.protects(entity)
+                    && !TrueHealthOffsetRuntime.overridesHealth(entity)
                     && !TrueHealthOffsetRuntime.supports(entity) && expected > 0) {
                 EntityControlApi.capTrueHealthTemporarily(entity, expected, 2L);
             }
