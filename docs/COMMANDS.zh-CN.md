@@ -231,9 +231,15 @@
 | `/academy debug tick field add entities <targets> <scale> [<pause_source>]` / `… <scale> channels <channels> [<pause_source>]` | 对指定实体施加时间场。 |
 | `/academy debug tick field list` / `field remove <control_id>` / `field clear` | 列出、删除单个或清空全部时间场。 |
 | `/academy debug tick immunity add <targets> [<pause_source>]` 等 | 授予/查询/撤销时间场免疫租约，子命令为 `add`、`list`、`remove <control_id>`、`clear`。 |
-| `/academy debug tick list` / `clear` / `help` | 列出全部调试控制、清空全部调试控制、打印参数说明。 |
+| `/academy debug tick timeline record entity <target>` | 开始记录当前维度的一个实体。 |
+| `/academy debug tick timeline record sphere <center> <radius>` | 开始记录当前维度的固定球形区域，半径不超过 64 格。 |
+| `/academy debug tick timeline rewind <ticks> [speed]` | 逆放已记录的 1 到 200 刻，速度 0.25 到 4 倍，默认 1 倍。到达终点自动暂停。 |
+| `/academy debug tick timeline pause` / `resume` / `close` / `status` | 暂停、从当前状态续录、释放当前维度调试时间线、查看状态。 |
+| `/academy debug tick list` / `clear` / `help` | 列出时间场与免疫调试控制、清空全部调试控制（含调试时间线）、打印参数说明。 |
 
 `<scale>` 为 `0`～`TemporalScale.DEFAULT_MAX_SCALE` 的浮点数，`0` 表示完全暂停。`<channels>` 与 `<pause_source>` 均带补全：前者可选 `integrated`、`spatial`、`world`、`all` 或单个通道名，后者可选 `all` 或单个暂停来源名。
+
+逆流需要先录制，不使用负倍率。示例：`/academy debug tick timeline record sphere ~ ~ ~ 24`，等待约 5 秒，再执行 `/academy debug tick timeline rewind 100`。倒放结束后用 `/academy debug tick timeline close` 恢复正常模拟，或用 `resume` 从落点续录。详见[时间逆流](temporal_rewind.md)。
 
 ### 原生结构投影调试
 

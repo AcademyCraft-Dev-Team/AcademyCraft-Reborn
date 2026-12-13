@@ -11,6 +11,7 @@ import org.academy.api.common.arc.modifier.TaperModifier;
 import org.academy.api.common.arc.path.LinePath;
 import org.academy.api.common.arc.property.AttributeCurve;
 import org.academy.api.common.arc.property.Knot;
+import org.academy.internal.client.time.TemporalEffectHistory;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorRedirectKind;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorVisualStyle;
 import org.joml.Vector3f;
@@ -61,6 +62,8 @@ public final class VectorRedirectVfx implements Vfx {
 
     @Override
     public void sample(VfxFrameContext context, VfxSink sink) {
+        sink = TemporalEffectHistory.sink(sink, null, start);
+        if (sink == null) return;
         var age = Mth.clamp((System.nanoTime() - createdAt) / (double) LIFETIME_NANOS, 0.0, 1.0);
         if (style == VectorVisualStyle.ARC) {
             arcTube.build(arcPath, (float) (age * 8.0));

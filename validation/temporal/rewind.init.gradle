@@ -1,0 +1,9 @@
+allprojects {
+    afterEvaluate {
+        sourceSets.main.java.srcDir(file('validation/temporal/rewind'))
+        neoForge.runs.named('clientDev') {
+            gameDirectory.set(file('run/temporal-rewind-smoke'))
+            programArguments.addAll('--width', '960', '--height', '540')
+        }
+    }
+}

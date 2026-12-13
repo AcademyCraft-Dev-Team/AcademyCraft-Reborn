@@ -18,6 +18,7 @@ import org.academy.api.client.render.vfx.VfxManager;
 import org.academy.api.client.render.vfx.VfxPhase;
 import org.academy.api.client.render.vfx.VfxRegistry;
 import org.academy.api.client.render.vfx.VfxSink;
+import org.academy.internal.client.time.TemporalEffectHistory;
 import org.academy.internal.client.time.TemporalPresentationClock;
 import org.academy.internal.common.network.TemporalVisualFields;
 import org.joml.Vector2f;
@@ -56,6 +57,10 @@ public final class VectorAccelSonicRingVfx implements Vfx {
 
     /** Spawns three sequential hollow sonic boom rings perpendicular to the flight trajectory. */
     public static void spawnTrail(ClientLevel level, Vec3 centerOrigin, Vec3 flightDirection) {
+        spawnTrail(level, centerOrigin, flightDirection, -1);
+    }
+
+    static void spawnTrail(ClientLevel level, Vec3 centerOrigin, Vec3 flightDirection, int actorId) {
         if (level == null || centerOrigin == null || flightDirection == null) return;
         double lenSq = flightDirection.lengthSqr();
         if (!Double.isFinite(lenSq) || lenSq < 1.0e-8) return;
@@ -81,6 +86,7 @@ public final class VectorAccelSonicRingVfx implements Vfx {
                 Vec3 pos = centerOrigin.add(forward.scale(offsets[i]));
                 RINGS.addLast(new RingInstance(
                         level,
+                        actorId,
                         pos,
                         new Vector3f(u),
                         new Vector3f(v),
@@ -172,6 +178,8 @@ public final class VectorAccelSonicRingVfx implements Vfx {
                 }
                 if (localAge < 0.0f) continue;
                 if (!VfxVisibility.sphere(camera, ring.center, ring.endRadius + 0.5f)) continue;
+                var ringSink = TemporalEffectHistory.sink(sink, level.getEntity(ring.actorId), ring.center);
+                if (ringSink == null) continue;
 
                 float t = Mth.clamp(localAge / ring.durationTicks, 0.0f, 1.0f);
                 // Fast shockwave expansion (ease-out cubic) + crisp fade out
@@ -193,8 +201,8 @@ public final class VectorAccelSonicRingVfx implements Vfx {
                 var glowColor = new Vector4f(0.68f, 0.88f, 1.0f, alpha * 0.45f);
 
                 // Quad pipelines already disable backface culling; submit once per pass to avoid double-blending.
-                sink.push(new RingBaseQuad(RING_TEX, c0, c1, c2, c3, baseColor));
-                sink.push(new RingGlowQuad(RING_TEX, c0, c1, c2, c3, glowColor));
+                ringSink.push(new RingBaseQuad(RING_TEX, c0, c1, c2, c3, baseColor));
+                ringSink.push(new RingGlowQuad(RING_TEX, c0, c1, c2, c3, glowColor));
             }
         }
     }
@@ -206,6 +214,7 @@ public final class VectorAccelSonicRingVfx implements Vfx {
 
     private static final class RingInstance {
         final ClientLevel level;
+        final int actorId;
         final Vec3 center;
         final Vector3f u;
         final Vector3f v;
@@ -218,6 +227,7 @@ public final class VectorAccelSonicRingVfx implements Vfx {
 
         RingInstance(
                 ClientLevel level,
+                int actorId,
                 Vec3 center,
                 Vector3f u,
                 Vector3f v,
@@ -228,6 +238,7 @@ public final class VectorAccelSonicRingVfx implements Vfx {
                 long startedNanos
         ) {
             this.level = level;
+            this.actorId = actorId;
             this.center = center;
             this.u = u;
             this.v = v;

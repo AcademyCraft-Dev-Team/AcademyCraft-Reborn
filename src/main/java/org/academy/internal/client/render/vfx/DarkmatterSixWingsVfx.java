@@ -13,8 +13,7 @@ import net.minecraft.world.entity.player.Player;
 import org.academy.api.client.render.vfx.Vfx;
 import org.academy.api.client.render.vfx.VfxFrameContext;
 import org.academy.api.client.render.vfx.VfxSink;
-import org.academy.internal.client.time.TemporalPresentationClock;
-import org.academy.internal.common.attachment.AttachmentTypes;
+import org.academy.internal.client.time.TemporalAnimationHistory;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -41,9 +40,9 @@ public final class DarkmatterSixWingsVfx implements Vfx {
         for (var entry : roots.entrySet()) {
             var entity = level.getEntity(entry.getKey());
             if (!(entity instanceof Player player)) continue;
-            if (!player.getData(AttachmentTypes.DARKMATTER_SIX_WINGS.get())) continue;
-
-            var age = (float) TemporalPresentationClock.sampleEntityTicks(player);
+            var wings = TemporalAnimationHistory.meshWings(player, ctx.partialTick());
+            if (!wings.darkmatter()) continue;
+            var age = (float) wings.tick();
             var model = new AvianWingsModel(AvianWingsModel.createBodyLayer().bakeRoot());
 
             var poseStack = new PoseStack();

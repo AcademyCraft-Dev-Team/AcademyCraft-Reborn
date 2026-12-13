@@ -19,6 +19,7 @@ import org.academy.api.client.render.vfx.VfxManager;
 import org.academy.api.client.render.vfx.VfxPhase;
 import org.academy.api.client.render.vfx.VfxRegistry;
 import org.academy.api.client.render.vfx.VfxSink;
+import org.academy.internal.client.time.TemporalEffectHistory;
 import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.internal.client.time.TemporalPresentationClock;
 import org.academy.internal.common.ability.Skills;
@@ -103,12 +104,14 @@ public final class AcceleratorAuraVfx implements Vfx {
             float dz = (float) (pz - camPos.z);
             if (dx * dx + dy * dy + dz * dz > MAX_DISTANCE_SQ) continue;
             if (!VfxVisibility.sphere(camera, new Vec3(px, py + 1.0, pz), 2.5f)) continue;
+            var actorSink = TemporalEffectHistory.sink(sink, player, sampledPos);
+            if (actorSink == null) continue;
 
             if (kineticActive) {
-                emitKineticFilaments(sink, camPos, px, py, pz, player.getBbHeight(), time, isLocal && localFirstPerson);
+                emitKineticFilaments(actorSink, camPos, px, py, pz, player.getBbHeight(), time, isLocal && localFirstPerson);
             }
             if (abyssActive) {
-                emitAbyssRing(sink, camPos, px, py, pz, time, isLocal && localFirstPerson);
+                emitAbyssRing(actorSink, camPos, px, py, pz, time, isLocal && localFirstPerson);
             }
         }
     }

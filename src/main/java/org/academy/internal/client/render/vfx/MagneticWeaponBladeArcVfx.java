@@ -45,6 +45,7 @@ public final class MagneticWeaponBladeArcVfx {
                 blade.position().toVector3f());
         effect.bindArcs("paths", _ -> adapter.paths);
         effect.bindGameTime("time");
+        effect.bindReplaySubject(blade);
         effect.bindFrame(adapter::sample);
         effect.setRenderDistance(48);
     }

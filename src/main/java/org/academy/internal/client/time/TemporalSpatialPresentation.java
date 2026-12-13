@@ -5,6 +5,9 @@ import org.academy.api.server.time.TemporalScale;
 import org.academy.internal.common.network.TemporalVisualFields;
 import org.jspecify.annotations.Nullable;
 
+import java.util.UUID;
+import java.util.function.Predicate;
+
 public final class TemporalSpatialPresentation {
     private static final double MAX_LOG_SCALE = Math.log(TemporalScale.DEFAULT_MAX_SCALE);
     private static @Nullable ClientLevel level;
@@ -35,6 +38,25 @@ public final class TemporalSpatialPresentation {
 
     public static double scale(ClientLevel current, int channel, double x, double y, double z) {
         if (current != level || fields.length == 0) return 1.0D;
+        return scale(fields, channel, x, y, z, null);
+    }
+
+    public static double particleScale(ClientLevel current, @Nullable UUID emitter, double x, double y, double z) {
+        if (current != level || fields.length == 0) return 1.0D;
+        if (emitter != null && TemporalReplayClient.active()) {
+            var track = TemporalReplayClient.track(x, y, z);
+            if (track != null && track.playing()) {
+                var source = current.getEntity(emitter);
+                if (source != null && TemporalReplayClient.immune(source)) {
+                    return scale(fields, TemporalVisualFields.PARTICLE, x, y, z, track::matches);
+                }
+            }
+        }
+        return scale(fields, TemporalVisualFields.PARTICLE, x, y, z, null);
+    }
+
+    static double scale(TemporalVisualFields.Field[] fields, int channel, double x, double y, double z,
+                        @Nullable Predicate<TemporalVisualFields.Field> exemptPause) {
         double logScale = 0.0D;
         for (var field : fields) {
             if ((field.channels() & channel) == 0) continue;
@@ -43,7 +65,12 @@ public final class TemporalSpatialPresentation {
             double dz = z - field.z();
             double radius = field.radius();
             if (radius != 0.0D && dx * dx + dy * dy + dz * dz > radius * radius) continue;
-            if (field.scale() == 0.0D) return 0.0D;
+            if (field.scale() == 0.0D) {
+                // Only the timeline's own pause is exempt, even if another field has identical geometry.
+                if (exemptPause == null || !exemptPause.test(field)) return 0.0D;
+                exemptPause = null;
+                continue;
+            }
             logScale += Math.log(field.scale());
         }
         return logScale >= MAX_LOG_SCALE ? TemporalScale.DEFAULT_MAX_SCALE : Math.exp(logScale);

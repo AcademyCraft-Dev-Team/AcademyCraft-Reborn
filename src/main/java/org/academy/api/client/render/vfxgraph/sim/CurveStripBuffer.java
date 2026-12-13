@@ -21,6 +21,23 @@ public final class CurveStripBuffer {
     public void clear() { count = 0; points = 0; }
     public int count() { return count; }
     public int pointCount() { return points; }
+
+    /** Detach only the used portion of each strip, including the resolved side and closure seam. */
+    public CurveStripBuffer renderSnapshot() {
+        var copy = new CurveStripBuffer();
+        for (int i = 0; i < count; i++) {
+            var source = strip(i);
+            var strip = new Strip(source.size);
+            strip.reset(source.size, source.layer, source.r, source.g, source.b, source.a);
+            strip.closed = source.closed;
+            System.arraycopy(source.data, 0, strip.data, 0, strip.data.length);
+            copy.pool.add(strip);
+        }
+        copy.count = count;
+        copy.points = points;
+        return copy;
+    }
+
     public int remainingPoints() { return Math.max(0, pointBudget - points); }
     public Strip strip(int index) {
         if (index < 0 || index >= count) throw new IndexOutOfBoundsException(index);
@@ -31,6 +48,7 @@ public final class CurveStripBuffer {
         int size = Math.min(Math.min(requestedPoints, MAX_POINTS_PER_STRIP), pointBudget - points);
         if (count >= MAX_STRIPS || size < 2) return null;
         if (count == pool.size()) pool.add(new Strip());
+        else if (pool.get(count).data.length < size * 11) pool.set(count, new Strip());
         var strip = pool.get(count++);
         strip.reset(size, layer, r, g, b, a);
         points += size;
@@ -53,13 +71,16 @@ public final class CurveStripBuffer {
     }
 
     public static final class Strip {
-        private final float[] data = new float[MAX_POINTS_PER_STRIP * 11];
+        private final float[] data;
         private final Vector3f previousSide = new Vector3f();
         private final Vector3f sampleSide = new Vector3f();
         private int size;
         private String layer;
         private float r, g, b, a;
         private boolean closed;
+
+        public Strip() { this(MAX_POINTS_PER_STRIP); }
+        private Strip(int capacity) { data = new float[capacity * 11]; }
 
         private void reset(int size, String layer, float r, float g, float b, float a) {
             this.size = size;

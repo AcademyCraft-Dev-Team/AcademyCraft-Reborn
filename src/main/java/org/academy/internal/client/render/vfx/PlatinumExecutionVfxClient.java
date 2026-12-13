@@ -53,6 +53,7 @@ public final class PlatinumExecutionVfxClient {
         try {
             var effect = VfxGraphManager.INSTANCE.spawn(
                     EXECUTION_ASSET, new Vector3f((float) x, (float) y, (float) z));
+            effect.bindReplaySubject(target);
             var state = new ExecutionEffect(
                     effect,
                     new Vec3(x, y, z),

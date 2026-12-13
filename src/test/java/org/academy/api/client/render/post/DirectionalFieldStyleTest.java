@@ -1,11 +1,14 @@
 package org.academy.api.client.render.post;
 
+import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.render.graph.model.Graph;
 import org.academy.api.client.render.graph.model.GraphParameter;
 import org.academy.api.client.render.graph.type.Value;
 import org.academy.api.client.render.graph.type.ValueType;
+import org.academy.api.client.render.post.DirectionalFieldRenderer.Field;
 import org.academy.api.client.render.vfxgraph.GraphEffect;
 import org.academy.api.client.render.vfxgraph.nodes.VfxNodeRegistry;
+import org.academy.api.common.vfx.DirectionalArea;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -14,6 +17,20 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DirectionalFieldStyleTest {
+    @Test void historicalMasksHoldTheirShaderClockWithoutFreezingLiveFields() {
+        var cone = new DirectionalArea.Cone(6, .5);
+        var area = new DirectionalArea(Vec3.ZERO, new Vec3(0, 0, 1), cone, cone);
+        var live = new Field(area, DirectionalFieldStyle.DEFAULT);
+        var past = new Field(area, DirectionalFieldStyle.DEFAULT, 24040);
+        assertEquals(2f, past.seconds(100));
+        assertEquals(2f, past.seconds(160));
+        assertEquals(8f, live.seconds(160));
+        var mixed = List.of(live, live, past, past);
+        assertEquals(2, Field.batchEnd(mixed, 0));
+        assertEquals(4, Field.batchEnd(mixed, 2));
+        assertEquals(16, Field.batchEnd(java.util.Collections.nCopies(20, past), 0));
+    }
+
     @Test void graphDefaultsAndLiveEditsControlSceneOutputWithoutRebuildingTheEffect() {
         var graph = new Graph("field", List.of(), List.of(), List.of(
                 parameter("field_surface_strength", 0.12f), parameter("field_air_strength", 0.08f),

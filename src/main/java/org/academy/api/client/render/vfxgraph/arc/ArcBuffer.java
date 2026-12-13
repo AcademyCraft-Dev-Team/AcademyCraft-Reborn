@@ -29,6 +29,33 @@ public final class ArcBuffer {
         return arcs[index];
     }
 
+    /** Copy rendered curves only, never the bound surface mesh or the emitter's simulation state. */
+    public ArcBuffer renderSnapshot() {
+        var result = new ArcBuffer();
+        for (int i = 0; i < count; i++) {
+            var source = arcs[i];
+            var copy = result.add();
+            source.copyRange(copy, 0, source.size());
+            copy.setColor(source.r(), source.g(), source.b(), source.a());
+            copy.setLayer(source.layer());
+            copy.setAge(source.age());
+            copy.setLifetime(source.lifetime());
+            copy.setSeed(source.seed());
+            copy.setMaxTubeSegments(source.maxTubeSegments());
+            copy.setEndCap(source.endCap());
+            copy.setFlatRadius(source.flatRadius());
+            // The lighting curve depends on the kind of arc as well as its age.
+            if (source.hasArchBase()) {
+                copy.setArchBase(source.archX(), source.archY(), source.archZ(),
+                        source.archNx(), source.archNy(), source.archNz(), source.archDx(), source.archDy(),
+                        source.archDz(), source.archRandom(), source.archHeight());
+            }
+            var velocity = source.sparkVelocity();
+            if (velocity != null) copy.setSparkVelocity(velocity[0], velocity[1], velocity[2]);
+        }
+        return result;
+    }
+
     /**
      * 追加一条新弧线（返回可写引用，调用方填充数据后调用 {@link ArcCurve#setColor} 等）。
      */

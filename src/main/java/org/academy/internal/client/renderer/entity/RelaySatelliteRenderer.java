@@ -11,6 +11,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.internal.client.renderer.RelayPlatformGeo;
 import org.academy.internal.common.world.entity.misaka.RelaySatelliteEntity;
@@ -23,10 +24,8 @@ import static org.academy.api.client.render.Render.RenderTypes.POS_COLOR_QUADS_A
 
 public final class RelaySatelliteRenderer
         extends GeoEntityRenderer<RelaySatelliteEntity, EntityRenderState> {
-    private static final DataTicket<Float> SPIN = DataTicket.create("academy_relay_sat_spin", Float.class);
-    private static final DataTicket<Boolean> CRASHING = DataTicket.create("academy_relay_sat_crash", Boolean.class);
-    private static final DataTicket<Boolean> LAUNCHING = DataTicket.create("academy_relay_sat_launch", Boolean.class);
-    private static final DataTicket<Vector3f> TRAIL_VEL = DataTicket.create("academy_relay_sat_trail", Vector3f.class);
+    private static final DataTicket<Motion> MOTION = DataTicket.create("academy_relay_sat_motion", Motion.class);
+    private static final Motion IDLE = new Motion(false, false, Vec3.ZERO);
 
     public RelaySatelliteRenderer(EntityRendererProvider.Context context) {
         super(context, RelayPlatformGeo.entityModel(AcademyCraft.academy("relay_satellite")));
@@ -42,18 +41,20 @@ public final class RelaySatelliteRenderer
             float partialTick
     ) {
         super.addRenderData(animatable, relatedObject, renderState, partialTick);
-        var geo = asGeo(renderState);
-        geo.addGeckolibData(SPIN, (animatable.tickCount + partialTick) * 4.0f);
-        geo.addGeckolibData(CRASHING, animatable.isCrashing());
-        geo.addGeckolibData(LAUNCHING, animatable.isLaunching());
-        var motion = animatable.getDeltaMovement();
-        var trail = new Vector3f();
-        if (animatable.isLaunching() && motion.lengthSqr() < 1.0e-6) {
-            trail.set(0.0f, 0.2f, 0.0f);
-        } else {
-            trail.set((float) motion.x, (float) motion.y, (float) motion.z);
+        Motion.capture(animatable).apply(renderState);
+    }
+
+    public record Motion(boolean crashing, boolean launching, Vec3 velocity) {
+        public static Motion capture(RelaySatelliteEntity satellite) {
+            var velocity = satellite.getDeltaMovement();
+            boolean launching = satellite.isLaunching();
+            if (launching && velocity.lengthSqr() < 1.0e-6) velocity = new Vec3(0, 0.2, 0);
+            return new Motion(satellite.isCrashing(), launching, velocity);
         }
-        geo.addGeckolibData(TRAIL_VEL, trail);
+
+        public void apply(EntityRenderState state) {
+            asGeo(state).addGeckolibData(MOTION, this);
+        }
     }
 
     @Override
@@ -63,11 +64,11 @@ public final class RelaySatelliteRenderer
             SubmitNodeCollector collector,
             CameraRenderState camera
     ) {
-        var geo = asGeo(state);
-        boolean crashing = Boolean.TRUE.equals(geo.getOrDefaultGeckolibData(CRASHING, false));
-        boolean launching = Boolean.TRUE.equals(geo.getOrDefaultGeckolibData(LAUNCHING, false));
-        float spin = geo.getOrDefaultGeckolibData(SPIN, 0.0f);
-        Vector3f trail = geo.getOrDefaultGeckolibData(TRAIL_VEL, new Vector3f());
+        var motion = asGeo(state).getOrDefaultGeckolibData(MOTION, IDLE);
+        boolean crashing = motion.crashing();
+        boolean launching = motion.launching();
+        float spin = state.ageInTicks * 4.0f;
+        Vector3f trail = motion.velocity().toVector3f();
 
         if (crashing) {
             submitTrail(poseStack, collector, trail, 1.0f, 0.45f, 0.08f, 1.0f, 0.75f, 0.2f, 1.0f, 0.95f, 0.55f);

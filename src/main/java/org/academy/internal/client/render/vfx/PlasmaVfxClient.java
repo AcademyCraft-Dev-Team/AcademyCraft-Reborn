@@ -123,6 +123,7 @@ public final class PlasmaVfxClient {
                 return;
             }
             gather = manager.spawn(CHARGE_ASSET, new Vector3f(fixedOrigin));
+            gather.bindReplaySubject(owner(plasma));
             configureVisibility(gather, new Vector3f(fixedOrigin).add(0f, 64f, 0f), 152f);
             gather.bind("emission", () -> Value.of(gatherEmission(plasma)));
             gather.bind("charge_progress", () -> Value.of(plasma.getGatherProgress()));
@@ -147,6 +148,7 @@ public final class PlasmaVfxClient {
     private static @Nullable ActiveEffect spawnFocus(Plasma plasma, PlasmaEffects effects) {
         try {
             var effect = VfxGraphManager.INSTANCE.spawn(FOCUS_ASSET, new Vector3f(effects.fixedFocus));
+            effect.bindReplaySubject(owner(plasma));
             configureVisibility(effect, effects.fixedFocus, 32f);
             effect.bind("convergence_progress", () -> Value.of(convergenceProgress(plasma)));
             effect.bind("formation_progress", () -> Value.of(formationProgress(plasma)));
@@ -164,6 +166,7 @@ public final class PlasmaVfxClient {
             var direction = initialDirection(plasma);
             effects.projectileDirection.set((float) direction.x, (float) direction.y, (float) direction.z);
             var effect = VfxGraphManager.INSTANCE.spawn(PROJECTILE_ASSET, new Vector3f(effects.projectileOrigin));
+            effect.bindReplaySubject(plasma);
             configureVisibility(effect, effects.projectileOrigin, 128f);
             effect.bind("projectile_position", () -> {
                 effects.updateProjectilePosition(plasma);

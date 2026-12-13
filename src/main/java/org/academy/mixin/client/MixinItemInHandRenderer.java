@@ -20,6 +20,7 @@ import org.academy.internal.client.animation.SkillCastAnimationClient;
 import org.academy.internal.client.misaka.MisakaCarryClient;
 import org.academy.internal.client.renderer.special.AbilityControlTabletSpecialRenderer;
 import org.academy.internal.client.renderer.special.ImagPhaseDowsingRodSpecialRenderer;
+import org.academy.internal.client.time.TemporalAnimationHistory;
 import org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.spongepowered.asm.mixin.Mixin;
@@ -174,6 +175,7 @@ public abstract class MixinItemInHandRenderer implements ControlledItemInHandRen
             int packedLight,
             Operation<Void> original
     ) {
+        attack = TemporalAnimationHistory.firstPersonAttack(player, hand, attack);
         if (attack > 0.0F || player.isInvisible() || player.isScoping()
                 || MisakaCarryClient.shouldApplyCarryArmPose(player)) {
             original.call(player, frameInterp, xRot, hand, attack, itemStack, inverseArmHeight,

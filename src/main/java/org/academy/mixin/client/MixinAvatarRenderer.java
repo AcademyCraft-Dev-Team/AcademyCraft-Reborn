@@ -10,6 +10,7 @@ import org.academy.internal.client.animation.AbilityDeveloperSleepClient;
 import org.academy.internal.client.animation.SkillCastAnimationClient;
 import org.academy.internal.client.animation.WingFlightAnimationClient;
 import org.academy.internal.client.render.vfx.WingAvatarRegistry;
+import org.academy.internal.client.time.TemporalAnimationHistory;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Mixin;
@@ -65,6 +66,8 @@ public abstract class MixinAvatarRenderer {
     private void extractWingFlightAnimation(
             Avatar avatar, AvatarRenderState state, float partialTick, CallbackInfo ci
     ) {
+        // Replay applies the historical clips after extraction with the unscaled render fraction.
+        if (TemporalAnimationHistory.playing(avatar)) return;
         WingFlightAnimationClient.prepareRenderState(avatar, state, partialTick);
         SkillCastAnimationClient.prepareRenderState(avatar, state, partialTick);
     }

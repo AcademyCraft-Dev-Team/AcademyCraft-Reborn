@@ -14,6 +14,16 @@ public interface TemporalService {
      */
     TemporalFieldLease acquireField(TemporalField field);
 
+    /**
+     * Starts a bounded motion and presentation recording for a loaded sphere or one entity.
+     * One timeline per dimension; the owner must release it on the server thread.
+     * @throws IllegalArgumentException for an unsupported scope, unavailable or immune target, or invalid history size
+     * @throws IllegalStateException if the dimension is unavailable or already recording
+     */
+    default TemporalTimeline record(TemporalScope scope, int historyTicks) {
+        throw new UnsupportedOperationException("This temporal service does not support timelines.");
+    }
+
     /** Effective non-spatial scale for a level-wide channel. */
     double effectiveScale(ServerLevel level, TemporalChannel channel);
 

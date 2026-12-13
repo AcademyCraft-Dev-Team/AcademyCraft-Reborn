@@ -16,6 +16,7 @@ import org.academy.api.client.render.vfx.VfxRenderer;
 import org.academy.api.client.render.vfx.VfxSink;
 import org.academy.api.common.vfx.SkillVfxState;
 import org.academy.internal.client.renderer.entity.GlowCircleRenderer;
+import org.academy.internal.client.time.TemporalEffectHistory;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.GlowCircle;
 
@@ -48,6 +49,8 @@ public final class GlowCircleVfx implements Vfx {
     public void sample(VfxFrameContext context, VfxSink sink) {
         var position = mirror.position();
         if (!VfxVisibility.sphere(context.camera(), position, 4.0f)) return;
+        sink = TemporalEffectHistory.sink(sink, level.getEntity(mirror.getEffectOwnerId()), position);
+        if (sink == null) return;
         float progress = Math.clamp((System.nanoTime() - startedAt) / (float) lifetimeNanos, 0.0f, 1.0f);
         sink.push(new Data(
                 position,

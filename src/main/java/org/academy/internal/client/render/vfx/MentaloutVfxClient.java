@@ -85,6 +85,7 @@ public final class MentaloutVfxClient {
             if (evicted != null) evicted.stop();
         }
         var effect = VfxGraphManager.INSTANCE.spawn(graphId, pos);
+        effect.bindReplaySubject(level.getEntity(followId >= 0 ? followId : packet.actorEntityId));
         effect.setGameTimeLifetimeSeconds(Math.max(0.35f, packet.durationTicks / 20.0f));
         effect.setRenderDistance(96);
         effect.setCullingSphere(pos, 4.0f);
@@ -94,6 +95,7 @@ public final class MentaloutVfxClient {
                 if (Minecraft.getInstance().level != boundLevel) return false;
                 var entity = boundLevel.getEntity(followId);
                 if (entity instanceof LivingEntity living && !living.isRemoved()) {
+                    active.bindReplaySubject(living);
                     float ex = (float) Mth.lerp(partialTick, living.xo, living.getX());
                     float ey = (float) Mth.lerp(partialTick, living.yo, living.getY())
                             + (yOffset > 0 ? living.getBbHeight() + yOffset : living.getBbHeight() * 0.65f);

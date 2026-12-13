@@ -16,9 +16,11 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.client.input.InputSystem;
 import org.academy.internal.client.definitions.WingFlightAnimations;
+import org.academy.internal.client.renderer.entity.layers.DarkmatterSixWingLayer;
 import org.academy.internal.client.time.TemporalPresentationClock;
 import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
 import org.academy.internal.common.attachment.AttachmentTypes;
+import org.jspecify.annotations.Nullable;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -42,13 +44,16 @@ public final class WingFlightAnimationClient {
             float partialTick
     ) {
         var playback = sample(avatar, partialTick);
-        org.academy.internal.client.renderer.entity.layers.DarkmatterSixWingLayer.prepare(avatar, state, playback);
+        apply(avatar, state, playback, DarkmatterSixWingLayer.sample(avatar, playback), WingFlightPose.usesCompactCollision(avatar));
+    }
+
+    public static void apply(Avatar avatar, AvatarRenderState state, WingFlightAnimationTimeline.Playback playback,
+                             SixWingMotion.@Nullable Frame wings, boolean compact) {
+        DarkmatterSixWingLayer.apply(avatar, state, wings);
         var geoState = (GeoRenderState) state;
         var bones = WingFlightAnimations.sample(playback, geoState);
         geoState.addGeckolibData(BONE_POSE, bones == null ? null : new BonePose(bones));
-        if (WingFlightPose.usesCompactCollision(avatar)) {
-            suppressVanillaCompactPoseAnimation(state);
-        }
+        if (compact) suppressVanillaCompactPoseAnimation(state);
     }
 
     static void suppressVanillaCompactPoseAnimation(AvatarRenderState state) {

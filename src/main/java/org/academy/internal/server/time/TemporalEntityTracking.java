@@ -163,7 +163,9 @@ public final class TemporalEntityTracking {
         samples.remove(entity);
         var previous = frozen.get(entity);
         if (previous != null && previous.position().equals(entity.position())
-                && previous.yaw() == entity.getYRot() && previous.pitch() == entity.getXRot()) return;
+                && previous.yaw() == entity.getYRot() && previous.pitch() == entity.getXRot()
+                && previous.headYaw() == entity.getYHeadRot()
+                && (!(entity instanceof LivingEntity living) || previous.bodyYaw() == living.yBodyRot)) return;
         var anchor = capture(entity);
         frozen.put(entity, anchor);
         publish(entity, scale, anchor, null);

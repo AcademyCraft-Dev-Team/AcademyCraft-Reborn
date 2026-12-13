@@ -113,6 +113,12 @@ public final class TemporalClientRuntime {
                 || entity != null && immunityMasks.getOrDefault(entity.getUUID(), 0) != 0;
     }
 
+    static boolean isAcademyPauseImmune(Entity entity) {
+        return TemporalPlayerImmunity.isAutomatic(entity)
+                || (immunityMasks.getOrDefault(entity.getUUID(), 0)
+                & (1 << TemporalPauseSource.ACADEMY_PAUSE.ordinal())) != 0;
+    }
+
     public static boolean isExternallyImmune(Entity entity) {
         return TemporalPlayerImmunity.isAutomatic(entity)
                 || entity != null && (immunityMasks.getOrDefault(entity.getUUID(), 0)
@@ -384,6 +390,7 @@ public final class TemporalClientRuntime {
     }
 
     public static void reset() {
+        TemporalReplayClient.clear();
         InputSystem.clearTemporalBindingRestrictions();
         immunityMasks = Map.of();
         playerScales = Map.of();

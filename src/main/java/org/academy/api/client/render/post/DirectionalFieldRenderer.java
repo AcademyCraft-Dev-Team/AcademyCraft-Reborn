@@ -49,10 +49,26 @@ public final class DirectionalFieldRenderer {
     private static final Vector4f PROJECTED_POINT = new Vector4f();
     private static final Vector4f CLEAR_COLOR = new Vector4f();
     private record ScreenRect(int x, int y, int width, int height) { }
-    public record Field(DirectionalArea area, DirectionalFieldStyle style) {
+    public record Field(DirectionalArea area, DirectionalFieldStyle style, long sampleTick) {
+        private static final long LIVE = Long.MIN_VALUE;
+
+        public Field(DirectionalArea area, DirectionalFieldStyle style) { this(area, style, LIVE); }
+
         public Field {
             java.util.Objects.requireNonNull(area);
             java.util.Objects.requireNonNull(style);
+        }
+
+        float seconds(long liveTick) {
+            return ((sampleTick == LIVE ? liveTick : sampleTick) % 24000) / 20f;
+        }
+
+        // The shared surface and volume uniform has one clock. Live fields precede historical ones.
+        static int batchEnd(List<Field> fields, int start) {
+            long clock = fields.get(start).sampleTick;
+            int end = Math.min(start + BATCH_SIZE, fields.size());
+            for (int i = start + 1; i < end; i++) if (fields.get(i).sampleTick != clock) return i;
+            return end;
         }
     }
     private DirectionalFieldRenderer() { }
@@ -99,11 +115,12 @@ public final class DirectionalFieldRenderer {
         var encoder = RenderSystem.getDevice().createCommandEncoder();
         encoder.clearColorTexture(surface.getColorTexture(), CLEAR_COLOR);
         encoder.clearColorTexture(volume.getColorTexture(), CLEAR_COLOR);
-        for (int start = 0; start < fields.size(); start += BATCH_SIZE) {
-            int end = Math.min(start + BATCH_SIZE, fields.size());
+        for (int start = 0; start < fields.size();) {
+            int end = Field.batchEnd(fields, start);
             writeUniforms(camera, inverse, fields, start, end, sunX, sunY);
             draw(surface.getColorTextureView(), SURFACE, null);
             draw(volume.getColorTextureView(), VOLUME, volumeBounds(camera, viewProjection, fields, start, end));
+            start = end;
         }
         draw(GlowEffect.getInstance().getInput().getColorTextureView(), COMPOSITE, null);
         renderedFrames++;
@@ -130,7 +147,7 @@ public final class DirectionalFieldRenderer {
             var b = Std140Builder.onStack(stack, UBO_SIZE);
             b.putMat4f(inverse);
             b.putVec4(sunX, sunY, 0, light);
-            b.putVec4((level.getGameTime() % 24000) / 20f, count,
+            b.putVec4(fields.get(start).seconds(level.getGameTime()), count,
                     RenderSystem.getDevice().getDeviceInfo().isZZeroToOne() ? 1 : 0, 0);
             // A camera-relative noise anchor keeps the shafts stable as the observer moves.
             b.putVec4((float) (camera.x % 4096), (float) (camera.y % 4096), (float) (camera.z % 4096), 0);

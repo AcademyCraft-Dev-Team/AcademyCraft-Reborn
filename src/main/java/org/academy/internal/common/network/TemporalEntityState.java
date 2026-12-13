@@ -114,6 +114,7 @@ public record TemporalEntityState(
         public static void register(RegisterPayloadHandlersEvent event) {
             event.registrar("3").playToClient(TYPE, CODEC);
             event.registrar("1").playToClient(TemporalVisualFields.TYPE, TemporalVisualFields.CODEC)
+                    .playToClient(TemporalReplayState.TYPE, TemporalReplayState.CODEC)
                     .playToClient(TemporalClockState.TYPE, TemporalClockState.CODEC);
         }
     }

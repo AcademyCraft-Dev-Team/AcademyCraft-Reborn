@@ -3,6 +3,7 @@ package org.academy.internal.client.render.vfx;
 import org.academy.api.client.render.vfx.Vfx;
 import org.academy.api.client.render.vfx.VfxFrameContext;
 import org.academy.api.client.render.vfx.VfxSink;
+import org.academy.internal.client.time.TemporalEffectHistory;
 import org.academy.internal.common.world.entity.skill.ArcEffect;
 
 import java.util.ArrayList;
@@ -27,6 +28,8 @@ public final class ArcEffectVfx implements Vfx {
     @Override
     public void sample(VfxFrameContext ctx, VfxSink sink) {
         if (expired) return;
+        sink = TemporalEffectHistory.sink(sink, arc, arc.position());
+        if (sink == null) return;
         var paths = arc.getArcPaths();
         if (paths.isEmpty()) return;
         var time = arc.tickCount - 1.0f + ctx.partialTick();

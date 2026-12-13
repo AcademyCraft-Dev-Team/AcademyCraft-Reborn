@@ -194,6 +194,7 @@ public final class DarkmatterVfxClient {
         void activate() {
             if (effect != null) return;
             effect = VfxGraphManager.INSTANCE.spawn(AcademyCraft.academy("vfxgraph/" + state.kind.graph), origin.toVector3f());
+            effect.bindReplaySubject(subject);
             ageOffset = retainedAge + (level.getGameTime() - suspendedTick) / 20f;
             effect.setRenderDistance(96);
             effect.bindSurfaceSampler("surface", this::sampleSubject);

@@ -195,6 +195,7 @@ public final class WhiteWingVfxClient {
                     continue;
                 }
                 if (effect == null || effect.isStopped()) effect = visual.effects[i] = create(visual, i);
+                effect.bindReplaySubject(actor);
                 effect.setFrameVisible(visible);
                 effect.setCullingSphere(position.add(0, 1, 0).toVector3f(),
                         i == 1 ? 35 : i == 2 ? 28 : i == 3 ? 128 : 14);

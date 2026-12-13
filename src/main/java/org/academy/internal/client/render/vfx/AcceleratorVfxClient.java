@@ -61,7 +61,7 @@ public final class AcceleratorVfxClient {
         if (level == null || !level.dimension().identifier().equals(packet.dimension)) return;
 
         if (packet.kind == AcceleratorVisualPacket.Kind.VECTOR_ACCEL_BURST) {
-            VectorAccelSonicRingVfx.spawnTrail(level, packet.origin, packet.direction);
+            VectorAccelSonicRingVfx.spawnTrail(level, packet.origin, packet.direction, packet.actorEntityId);
             return;
         }
 
@@ -93,6 +93,7 @@ public final class AcceleratorVfxClient {
         }
 
         var effect = VfxGraphManager.INSTANCE.spawn(graphId, pos);
+        effect.bindReplaySubject(level.getEntity(packet.targetEntityId >= 0 ? packet.targetEntityId : packet.actorEntityId));
         effect.setGameTimeLifetimeSeconds(Math.max(0.35f, packet.durationTicks / 20.0f));
         effect.setRenderDistance(96);
         effect.setCullingSphere(pos, Math.max(4.0f, packet.scale + 2.0f));
@@ -108,6 +109,7 @@ public final class AcceleratorVfxClient {
                 if (!(entity instanceof LivingEntity living) || living.isRemoved() || !living.isAlive()) {
                     return false;
                 }
+                active.bindReplaySubject(living);
                 var samplePos = TemporalEntityPresentation.samplePosition(living, partialTick);
                 var tracked = new Vector3f(
                         (float) samplePos.x,

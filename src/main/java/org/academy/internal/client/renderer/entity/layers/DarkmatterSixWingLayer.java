@@ -22,6 +22,7 @@ import org.academy.internal.client.animation.WingFlightAnimationTimeline;
 import org.academy.internal.client.time.TemporalPresentationClock;
 import org.academy.internal.common.ability.darkmatter.skills.lv5.SixWingFlightState;
 import org.academy.internal.common.attachment.AttachmentTypes;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -38,13 +39,10 @@ public final class DarkmatterSixWingLayer extends RenderLayer<AvatarRenderState,
         super(renderer);
     }
 
-    public static void prepare(Avatar actor, AvatarRenderState state, WingFlightAnimationTimeline.Playback playback) {
+    public static SixWingMotion.@Nullable Frame sample(Avatar actor, WingFlightAnimationTimeline.Playback playback) {
         boolean enabled = actor.isAlive() && actor.getData(AttachmentTypes.DARKMATTER_SIX_WINGS.get());
         var motion = MOTIONS.get(actor);
-        if (!enabled && motion == null) {
-            ((GeoRenderState) state).addGeckolibData(FRAME, null);
-            return;
-        }
+        if (!enabled && motion == null) return null;
         double now = TemporalPresentationClock.sampleEntityTicks(actor);
         if (motion == null) {
             motion = new SixWingMotion(now);
@@ -53,10 +51,14 @@ public final class DarkmatterSixWingLayer extends RenderLayer<AvatarRenderState,
         var mode = actor.getData(AttachmentTypes.SIX_WING_FLIGHT.get());
         var frame = motion.sample(now, enabled, mode,
                 mode == SixWingFlightState.GROUND && actor.onGround() && groundUnderLowerWings(actor), playback);
+        if (!enabled && frame.opening() <= 0) MOTIONS.remove(actor);
+        return frame.opening() > 0 ? frame : null;
+    }
+
+    public static void apply(Avatar actor, AvatarRenderState state, SixWingMotion.@Nullable Frame frame) {
         var client = Minecraft.getInstance();
         boolean insideActor = client.getCameraEntity() == actor && client.options.getCameraType().isFirstPerson();
-        ((GeoRenderState) state).addGeckolibData(FRAME, frame.opening() > 0 && !insideActor ? frame : null);
-        if (!enabled && frame.opening() <= 0) MOTIONS.remove(actor);
+        ((GeoRenderState) state).addGeckolibData(FRAME, insideActor ? null : frame);
     }
 
     private static boolean groundUnderLowerWings(Avatar actor) {

@@ -2,8 +2,10 @@ package org.academy.mixin.client;
 
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.client.animation.AbilityDeveloperSleepClient;
 import org.academy.internal.client.animation.SkillCastCameraImpulse;
@@ -12,8 +14,10 @@ import org.academy.internal.client.ability.teleport.ChunkLeapGodView;
 import org.academy.internal.client.ability.mentalout.PlayerControlClientState;
 import org.academy.internal.client.ability.mentalout.WideAreaInterferenceClientState;
 import org.academy.internal.client.render.vfx.CameraShakeManager;
+import org.academy.internal.client.time.TemporalAnimationHistory;
 import org.academy.internal.client.time.TemporalClientRuntime;
 import org.academy.internal.client.time.TemporalEntityPresentation;
+import org.academy.internal.client.time.TemporalReplayClient;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.gen.Invoker;
@@ -48,8 +52,39 @@ public abstract class MixinCamera implements CameraSmoothingBridge {
     @Invoker("setRotation")
     protected abstract void academy$setRotation(float yRot, float xRot);
 
+    @Invoker("setRotation")
+    protected abstract void academy$setReplayRotation(float yRot, float xRot, float roll);
+
     @Invoker("setPosition")
     protected abstract void academy$setPosition(Vec3 position);
+
+    // Apply the same interpolated base as the body before vanilla offsets the third-person camera.
+    @Inject(method = "alignWithEntity", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/Camera;setPosition(DDD)V", shift = At.Shift.AFTER))
+    private void academy$alignReplayCamera(float partialTick, CallbackInfo ci) {
+        var camera = (Camera) (Object) this;
+        var entity = camera.entity();
+        if (entity == null || !TemporalAnimationHistory.playing(entity)) return;
+        float frame = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        var anchor = TemporalReplayClient.interpolatedAnchor(entity, frame);
+        float height = TemporalAnimationHistory.eyeHeight(entity, frame, Mth.lerp(partialTick, eyeHeightOld, eyeHeight));
+        academy$setPosition((anchor == null ? entity.position() : anchor.position()).add(0, height, 0));
+        if (anchor == null) return;
+        // Preserve any camera-angle offsets applied by NeoForge viewport listeners.
+        academy$setReplayRotation(camera.yRot() + Mth.wrapDegrees(anchor.yaw() - entity.getViewYRot(partialTick)),
+                camera.xRot() + anchor.pitch() - entity.getViewXRot(partialTick), camera.getRoll());
+    }
+
+    @Inject(method = "extractRenderState", at = @At("TAIL"))
+    private void academy$sampleReplayCamera(CameraRenderState renderState, float partialTick, CallbackInfo ci) {
+        if (!TemporalReplayClient.active()) return;
+        var entity = ((Camera) (Object) this).entity();
+        if (entity != null) {
+            TemporalAnimationHistory.camera(entity, renderState.entityRenderState,
+                    Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false),
+                    Mth.lerp(partialTick, eyeHeightOld, eyeHeight));
+        }
+    }
 
     @Override
     public CameraSmoothingState academy$captureSmoothingState() {

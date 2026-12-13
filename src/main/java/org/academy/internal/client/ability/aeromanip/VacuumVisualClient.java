@@ -32,11 +32,13 @@ public final class VacuumVisualClient {
         var effect = previous == null || previous.effect.isStopped() ? VfxGraphManager.INSTANCE.spawn(
                 AcademyCraft.academy("vfxgraph/aeromanip_vacuum_sustained"), packet.position.toVector3f()) : previous.effect;
         effect.setScale(packet.radius);
+        effect.bindReplaySubject(level.getEntity(packet.owner));
         effect.bindFrame((active, camera, partial) -> {
             if (level == null) return false;
             var owner = level.getEntity(packet.ownerId);
             if (owner != null) {
                 if (!owner.getUUID().equals(packet.owner) || !owner.isAlive()) return false;
+                active.bindReplaySubject(owner);
                 active.setPosition(owner.getPosition(partial).toVector3f());
             } else active.setPosition(packet.position.toVector3f());
             active.setCullingSphere(active.position(), packet.radius * 2);

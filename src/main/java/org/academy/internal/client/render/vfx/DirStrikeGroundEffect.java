@@ -32,7 +32,9 @@ import org.academy.api.client.compatibility.IrisIntegration;
 import org.academy.api.client.render.vfx.Vfx;
 import org.academy.api.client.render.vfx.VfxFrameContext;
 import org.academy.api.client.render.vfx.VfxSink;
+import org.academy.internal.client.time.TemporalEffectHistory;
 import org.academy.internal.client.time.TemporalPresentationClock;
+import org.academy.internal.client.time.TemporalReplayClient;
 import org.academy.internal.client.time.TemporalSpatialPresentation;
 import org.academy.internal.common.network.TemporalVisualFields;
 import org.joml.Quaternionf;
@@ -63,6 +65,8 @@ public final class DirStrikeGroundEffect implements Vfx {
     private static final double MAX_RENDER_DISTANCE_SQR = 128.0 * 128.0;
     private static final int INITIAL_VERTICES = 65536;
     private static final List<Timeline> ACTIVE = new ArrayList<>();
+    private static final TemporalEffectHistory.Projection<GroundFrame> HISTORY =
+            new TemporalEffectHistory.Projection<>(12L << 20, 64L << 10);
 
     private ByteBuffer vertexData = BufferUtils.createByteBuffer(INITIAL_VERTICES * DirStrikeGroundData.VERTEX_STRIDE);
 
@@ -130,7 +134,8 @@ public final class DirStrikeGroundEffect implements Vfx {
         long nowNanos = TemporalPresentationClock.frameNanos();
         boolean paused = minecraft.isPaused();
         boolean hasLocalSpheres = TemporalSpatialPresentation.hasLocalSpheres(level);
-        List<Timeline> timelines;
+        boolean recording = TemporalReplayClient.active();
+        var timelines = new ArrayList<GroundFrame>(MAX_ACTIVE_TIMELINES);
         synchronized (ACTIVE) {
             for (var timeline : ACTIVE) {
                 if (timeline.level != level) continue;
@@ -167,9 +172,15 @@ public final class DirStrikeGroundEffect implements Vfx {
                 }
             }
             ACTIVE.removeIf(timeline -> timeline.level != level || timeline.isFinished());
-            if (ACTIVE.isEmpty()) return;
-            timelines = List.copyOf(ACTIVE);
+            for (var timeline : ACTIVE) {
+                if (!recording || HISTORY.live(timeline.center, 128L + 8L * timeline.sampleAges.length,
+                        timeline.geometry, timeline.frame::snapshot)) {
+                    timelines.add(timeline.frame);
+                }
+            }
         }
+        if (recording) HISTORY.replay(ctx.partialTick(), timelines::add);
+        if (timelines.isEmpty()) return;
 
         var requiredVertices = countLayerVertices(timelines);
         if (requiredVertices == 0) return;
@@ -199,7 +210,7 @@ public final class DirStrikeGroundEffect implements Vfx {
         vertexData = BufferUtils.createByteBuffer(Math.toIntExact((long) newCapacity * DirStrikeGroundData.VERTEX_STRIDE));
     }
 
-    private static int countLayerVertices(List<Timeline> timelines) {
+    private static int countLayerVertices(List<GroundFrame> timelines) {
         var count = 0;
         for (var timeline : timelines) {
             for (int i = 0; i < timeline.samples.size(); i++) {
@@ -234,7 +245,7 @@ public final class DirStrikeGroundEffect implements Vfx {
         return 1.0f - fall * fall;
     }
 
-    private static int renderLayer(ByteBuffer vertexData, List<Timeline> timelines,
+    private static int renderLayer(ByteBuffer vertexData, List<GroundFrame> timelines,
                                    ChunkSectionLayer layer, boolean transformNormals) {
         var poseStack = new PoseStack();
         var rotation = new Quaternionf();
@@ -542,6 +553,7 @@ public final class DirStrikeGroundEffect implements Vfx {
     private static void clear() {
         synchronized (ACTIVE) {
             ACTIVE.clear();
+            HISTORY.clear();
         }
     }
 
@@ -551,9 +563,8 @@ public final class DirStrikeGroundEffect implements Vfx {
         private final List<BlockSample> samples;
         private final double[] sampleAges;
         private final double endTick;
-        private final boolean solid;
-        private final boolean cutout;
-        private final boolean translucent;
+        private final GroundFrame frame;
+        private final TemporalEffectHistory.SharedGeometry geometry;
         private long lastNanos;
 
         private Timeline(
@@ -572,9 +583,10 @@ public final class DirStrikeGroundEffect implements Vfx {
             this.samples = samples;
             this.sampleAges = new double[samples.size()];
             this.endTick = endTick;
-            this.solid = solid;
-            this.cutout = cutout;
-            this.translucent = translucent;
+            frame = new GroundFrame(samples, sampleAges, solid, cutout, translucent);
+            long bytes = 128;
+            for (var sample : samples) bytes += 384L + 72L * sample.mesh.vertexCount();
+            geometry = new TemporalEffectHistory.SharedGeometry(bytes);
         }
 
         private boolean isFinished() {
@@ -584,6 +596,14 @@ public final class DirStrikeGroundEffect implements Vfx {
                 }
             }
             return true;
+        }
+
+    }
+
+    private record GroundFrame(List<BlockSample> samples, double[] sampleAges,
+                               boolean solid, boolean cutout, boolean translucent) {
+        private GroundFrame snapshot() {
+            return new GroundFrame(samples, sampleAges.clone(), solid, cutout, translucent);
         }
 
         private boolean hasLayer(ChunkSectionLayer layer) {

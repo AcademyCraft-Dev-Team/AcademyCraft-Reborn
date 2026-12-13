@@ -6,6 +6,7 @@ import org.academy.api.client.render.vfx.Vfx;
 import org.academy.api.client.render.vfx.VfxFrameContext;
 import org.academy.api.client.render.vfx.VfxSink;
 import org.academy.internal.client.renderer.entity.ReflectedBeamVisualGeometry;
+import org.academy.internal.client.time.TemporalEffectHistory;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.joml.Vector3f;
 
@@ -64,6 +65,8 @@ public final class BeamVfx implements Vfx {
             return;
         }
 
+        sink = TemporalEffectHistory.sink(sink, beam, beam.position());
+        if (sink == null) return;
         boolean isCharging;
         float progress;
         if (beam.isContinuous()) {

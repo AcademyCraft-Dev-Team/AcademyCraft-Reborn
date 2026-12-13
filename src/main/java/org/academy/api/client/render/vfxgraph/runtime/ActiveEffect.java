@@ -113,6 +113,21 @@ public final class ActiveEffect {
         lastEntityAge = Double.NaN;
     }
 
+    /** Associate a custom anchor with its actor without changing the graph's clock or transform. */
+    public void bindReplaySubject(@Nullable Entity entity) {
+        replaySubject = entity;
+    }
+
+    @Nullable Entity replaySubject() {
+        return replaySubject != null ? replaySubject : clockEntity != null ? clockEntity : followEntity;
+    }
+
+    void hideDuringReplay() {
+        renderVisible = false;
+        lastEntityAge = Double.NaN;
+        hiddenElapsed = 0;
+    }
+
     /** The presentation clock advances even when the effect is offscreen, and freezes on pause. */
     public void bindGameTime(String parameter) {
         bind(parameter, () -> Value.of(gameAgeSeconds));
@@ -198,6 +213,7 @@ public final class ActiveEffect {
     }
     private @Nullable Entity followEntity;
     private @Nullable Entity clockEntity;
+    private @Nullable Entity replaySubject;
     private double lastEntityAge = Double.NaN;
     /** Skip soft-particle scene depth (use far plane). See {@link WorldTransform#ignoreSceneDepth()}. */
     private boolean ignoreSceneDepth;

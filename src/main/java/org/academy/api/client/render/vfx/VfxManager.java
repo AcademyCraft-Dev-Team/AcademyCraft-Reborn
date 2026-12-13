@@ -11,6 +11,8 @@ import org.academy.api.client.render.Render;
 import org.academy.api.client.render.post.PostEffect;
 import org.academy.api.client.render.vfx.lightning.ArcExecutor;
 import org.academy.api.common.profiler.AcademyProfiler;
+import org.academy.internal.client.time.TemporalEffectHistory;
+import org.academy.internal.client.time.TemporalReplayClient;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -45,7 +47,7 @@ public final class VfxManager {
     public void close() {
         if (!initialized) return;
         VfxRegistry.forEachRenderer(VfxRenderer::close);
-        activeEffects.clear();
+        clearEffects();
         frameData.clear();
         ArcExecutor.shutdownAndReset();
         initialized = false;
@@ -57,11 +59,14 @@ public final class VfxManager {
 
     public void clearEffects() {
         activeEffects.clear();
+        TemporalEffectHistory.clearVisuals();
     }
 
     public void sampleFrame(VfxFrameContext ctx) {
         frameData.clear();
         renderContext.update(ctx);
+        boolean temporal = TemporalReplayClient.active();
+        if (temporal) TemporalEffectHistory.beginVisuals();
         var iterator = activeEffects.iterator();
         while (iterator.hasNext()) {
             var effect = iterator.next();
@@ -72,6 +77,7 @@ public final class VfxManager {
             }
             effect.sample(ctx, frameData);
         }
+        if (temporal) TemporalEffectHistory.replayVisuals(ctx.partialTick(), frameData);
     }
 
     public void renderFrame() {

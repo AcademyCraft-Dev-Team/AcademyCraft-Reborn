@@ -25,6 +25,7 @@ import org.academy.api.client.util.VertexUtil;
 import org.academy.api.common.util.ImprovedNoise;
 import org.academy.api.common.ability.VortexAttackPattern;
 import net.minecraft.world.phys.Vec3;
+import org.academy.internal.client.time.TemporalAnimationHistory;
 import org.academy.internal.client.time.TemporalPresentationClock;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.joml.FrustumIntersection;
@@ -178,6 +179,44 @@ public final class WingVfx implements Vfx {
     private final Map<WingKind, ByteBuffer> instanceBuffers = new EnumMap<>(WingKind.class);
     private ByteBuffer ascensionBuffer;
 
+    /** Mesh noise and sweep start times share the actor's visual clock, not its vanilla tick count. */
+    public record MeshFrame(double tick, boolean storm, boolean platinum, boolean darkmatter,
+                            List<SweepAnimationTimeline.Entry<SweepAnimation>> stormSweeps,
+                            List<SweepAnimationTimeline.Entry<SweepAnimation>> platinumSweeps) {
+        private static final MeshFrame OFF = new MeshFrame(0, false, false, false, List.of(), List.of());
+
+        public static MeshFrame capture(LivingEntity actor) {
+            boolean storm = Boolean.TRUE.equals(actor.getExistingDataOrNull(AttachmentTypes.ACTIVATED_STORM_WING));
+            boolean platinum = Boolean.TRUE.equals(actor.getExistingDataOrNull(AttachmentTypes.ACTIVATED_PLATINUM_WING));
+            boolean darkmatter = Boolean.TRUE.equals(actor.getExistingDataOrNull(AttachmentTypes.DARKMATTER_SIX_WINGS));
+            if (!storm && !platinum && !darkmatter) return OFF;
+            int id = actor.getId();
+            return new MeshFrame(TemporalPresentationClock.sampleEntityTicks(actor), storm, platinum, darkmatter,
+                    storm ? SWEEP_ANIMATIONS.get(WingKind.STORM).entries(id) : List.of(),
+                    platinum ? SWEEP_ANIMATIONS.get(WingKind.PLATINUM).entries(id) : List.of());
+        }
+
+        public MeshFrame interpolate(MeshFrame next, float phase) {
+            if (this == next || phase <= 0) return this;
+            if (phase >= 1) return next;
+            var nearest = phase < 0.5F ? this : next;
+            if (this == OFF || next == OFF) return nearest;
+            double time = Mth.lerp((double) phase, tick, next.tick);
+            return new MeshFrame(time, nearest.storm, nearest.platinum, nearest.darkmatter,
+                    nearest.stormSweeps, nearest.platinumSweeps);
+        }
+
+        boolean active(WingKind kind) {
+            return kind == WingKind.STORM ? storm : kind == WingKind.PLATINUM && platinum;
+        }
+
+        List<SweepAnimationTimeline.Entry<SweepAnimation>> sweeps(WingKind kind) {
+            return kind == WingKind.STORM ? stormSweeps : platinumSweeps;
+        }
+    }
+
+    private record MeshActor(Matrix4f root, MeshFrame frame) {}
+
     public static void enqueueSweep(WingKind kind, int entityId, boolean leftWing,
                                     float yawOffsetDeg, float pitchOffsetDeg) {
         var minecraft = Minecraft.getInstance();
@@ -306,18 +345,17 @@ public final class WingVfx implements Vfx {
         if (roots.isEmpty()) return;
 
         var counts = new EnumMap<WingKind, Integer>(WingKind.class);
+        var meshes = new ArrayList<MeshActor>();
         var ascensionInstances = 0;
 
         for (var root : roots.entrySet()) {
             var entity = level.getEntity(root.getKey());
             if (!(entity instanceof LivingEntity player)) continue;
-            var actorTick = TemporalPresentationClock.sampleEntityTicks(player);
-            var transition = transitionProjection(player.getId(), actorTick);
+            var frame = TemporalAnimationHistory.meshWings(player, ctx.partialTick());
+            if (!frame.storm && !frame.platinum) continue;
+            meshes.add(new MeshActor(root.getValue(), frame));
             for (var kind : WingKind.values()) {
-                if (kind == WingKind.BLACK || kind == WingKind.WHITE) continue;
-                var active = isActive(player, kind);
-                if (!active && !isTransitionWing(kind, transition)) continue;
-                counts.merge(kind, countInstances(kind, player.getId(), actorTick, active), Integer::sum);
+                if (frame.active(kind)) counts.merge(kind, countInstances(kind, frame), Integer::sum);
             }
             // White ascension is now graph-authored energy streams, not the legacy tornado mesh.
         }
@@ -327,23 +365,11 @@ public final class WingVfx implements Vfx {
             var kind = countEntry.getKey();
             var buffer = ensureBuffer(kind, countEntry.getValue());
             var builder = Std140Builder.intoBuffer(buffer);
-            for (var root : roots.entrySet()) {
-                var entity = level.getEntity(root.getKey());
-                if (!(entity instanceof LivingEntity player)) continue;
-                var active = isActive(player, kind);
-                var actorTick = TemporalPresentationClock.sampleEntityTicks(player);
-                var transition = transitionProjection(player.getId(), actorTick);
-                if (!active && !isTransitionWing(kind, transition)) continue;
-                var effectTime = (float) actorTick;
-                if (isTransitionWing(kind, transition)) {
-                    var pose = kind == WingKind.BLACK ? transition.blackWing() : transition.whiteWing();
-                    buildTransitionWings(builder, root.getValue(), kind, effectTime, pose);
-                } else {
-                    buildPersistentWings(builder, root.getValue(), kind, effectTime);
-                }
-                if (active) {
-                    buildSweepAnimations(builder, root.getValue(), kind, player.getId(), actorTick, effectTime);
-                }
+            for (var mesh : meshes) {
+                var frame = mesh.frame;
+                if (!frame.active(kind)) continue;
+                buildPersistentWings(builder, mesh.root, kind, (float) frame.tick);
+                buildSweepAnimations(builder, mesh.root, kind, frame);
             }
             buffer.flip();
             if (buffer.hasRemaining()) sink.push(new WingData(kind, WingData.Layer.STABLE, buffer));
@@ -466,6 +492,7 @@ public final class WingVfx implements Vfx {
                 effect.setAlwaysVisible(true);
                 BLACK_GRAPHS.put(player.getId(), effect);
             }
+            effect.bindReplaySubject(player);
             effect.setFrameVisible(true);
             Matrix4f root;
             if (captured != null) root = new Matrix4f(captured);
@@ -556,11 +583,10 @@ public final class WingVfx implements Vfx {
         return kind == WingKind.STORM ? 4 : 2;
     }
 
-    private static int countInstances(WingKind kind, int entityId, double currentTick, boolean includeSweeps) {
+    private static int countInstances(WingKind kind, MeshFrame frame) {
         var count = persistentTornadoCount(kind) * RINGS_PER_TORNADO;
-        if (entityId < 0 || !includeSweeps) return count;
-        for (var entry : SWEEP_ANIMATIONS.get(kind).entries(entityId)) {
-            var progress = SweepAnimationTimeline.progress(entry, currentTick, SWEEP_DURATION_TICKS);
+        for (var entry : frame.sweeps(kind)) {
+            var progress = SweepAnimationTimeline.progress(entry, frame.tick, SWEEP_DURATION_TICKS);
             if (progress >= 0.0f && progress < 1.0f) count += RINGS_PER_TORNADO;
         }
         return count;
@@ -573,10 +599,6 @@ public final class WingVfx implements Vfx {
         return WingTransitionAnimation.isActive(elapsedTicks)
                 ? WingTransitionAnimation.sample(elapsedTicks)
                 : null;
-    }
-
-    private static boolean isTransitionWing(WingKind kind, WingTransitionAnimation.Projection transition) {
-        return transition != null && (kind == WingKind.BLACK || kind == WingKind.WHITE);
     }
 
     private ByteBuffer ensureBuffer(WingKind kind, int requiredInstances) {
@@ -661,12 +683,9 @@ public final class WingVfx implements Vfx {
         renderTornado(builder, right, time + TORNADO_OFFSET_RIGHT, widthScale);
     }
 
-    private static void buildSweepAnimations(Std140Builder builder, Matrix4f modelRoot, WingKind kind,
-                                             int entityId, double currentTick, float effectTime) {
-        if (entityId < 0) return;
-        var animations = SWEEP_ANIMATIONS.get(kind).entries(entityId);
-        for (var entry : animations) {
-            var progress = SweepAnimationTimeline.progress(entry, currentTick, SWEEP_DURATION_TICKS);
+    private static void buildSweepAnimations(Std140Builder builder, Matrix4f modelRoot, WingKind kind, MeshFrame frame) {
+        for (var entry : frame.sweeps(kind)) {
+            var progress = SweepAnimationTimeline.progress(entry, frame.tick, SWEEP_DURATION_TICKS);
             if (progress < 0.0f || progress >= 1.0f) continue;
             var animation = entry.payload();
             var eased = 1.0f - (1.0f - progress) * (1.0f - progress);
@@ -684,7 +703,7 @@ public final class WingVfx implements Vfx {
             renderTornado(
                     builder,
                     matrix,
-                    effectTime + (animation.leftWing ? TORNADO_OFFSET_LEFT : TORNADO_OFFSET_RIGHT),
+                    (float) frame.tick + (animation.leftWing ? TORNADO_OFFSET_LEFT : TORNADO_OFFSET_RIGHT),
                     ringWidthScale(kind)
             );
         }
@@ -912,12 +931,19 @@ public final class WingVfx implements Vfx {
             PoseStack poseStack, SubmitNodeCollector collector, RenderType activeRenderType,
             WingKind kind, int entityId, double currentTick, float effectTime
     ) {
+        var level = Minecraft.getInstance().level;
+        var frame = level != null && level.getEntity(entityId) instanceof LivingEntity actor
+                && TemporalAnimationHistory.playing(actor) ? currentMesh(actor) : null;
+        if (frame != null && !frame.active(kind)) return;
+        var animations = frame == null ? SWEEP_ANIMATIONS.get(kind).entries(entityId) : frame.sweeps(kind);
+        double tick = frame == null ? currentTick : frame.tick;
+        float time = frame == null ? effectTime : (float) frame.tick;
         collector.submitCustomGeometry(poseStack, activeRenderType, (pose, buffer) -> {
             var wingStack = new PoseStack();
             wingStack.last().set(pose);
             wingStack.mulPose(baseMatrix(kind));
-            renderPersistentWings(wingStack, buffer, kind, effectTime);
-            renderSweepAnimations(wingStack, buffer, kind, entityId, currentTick, effectTime);
+            renderPersistentWings(wingStack, buffer, kind, time);
+            renderSweepAnimations(wingStack, buffer, kind, animations, tick, time);
         });
     }
 
@@ -946,7 +972,6 @@ public final class WingVfx implements Vfx {
         var submitted = false;
         for (var kind : WingKind.values()) {
             if (kind == WingKind.STORM || kind == WingKind.BLACK || kind == WingKind.WHITE) continue;
-            if (!isActive(player, kind)) continue;
             submitted |= submitFirstPersonGeometry(
                     poseStack, collector, player, partialTick, kind, firstPersonRenderType(kind)
             );
@@ -956,8 +981,13 @@ public final class WingVfx implements Vfx {
 
     public static boolean renderFirstPersonWhenHudHidden() {
         var player = Minecraft.getInstance().player;
-        return player == null
-                || !player.getData(AttachmentTypes.ACTIVATED_PLATINUM_WING);
+        return player == null || !currentMesh(player).platinum;
+    }
+
+    private static MeshFrame currentMesh(LivingEntity actor) {
+        // The camera fraction passed to hand renderers is pinned at one during a temporal hold.
+        return TemporalAnimationHistory.meshWings(actor,
+                Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false));
     }
 
     private static RenderType firstPersonRenderType(WingKind kind) {
@@ -973,10 +1003,11 @@ public final class WingVfx implements Vfx {
             PoseStack poseStack, SubmitNodeCollector collector, LocalPlayer player,
             float partialTick, WingKind kind, RenderType activeRenderType
     ) {
-        if (!isActive(player, kind)) return false;
-        var animations = SWEEP_ANIMATIONS.get(kind).entries(player.getId());
+        var frame = currentMesh(player);
+        if (!frame.active(kind)) return false;
+        var animations = frame.sweeps(kind);
         if (animations.isEmpty()) return false;
-        var currentTick = TemporalPresentationClock.sampleEntityTicks(player);
+        var currentTick = frame.tick;
         var wingTime = (float) currentTick;
         collector.submitCustomGeometry(poseStack, activeRenderType,
                 (pose, buffer) -> {
@@ -1007,9 +1038,8 @@ public final class WingVfx implements Vfx {
     }
 
     private static void renderSweepAnimations(PoseStack poseStack, VertexConsumer buffer,
-                                              WingKind kind, int entityId, double currentTick, float effectTime) {
-        if (entityId < 0) return;
-        var animations = SWEEP_ANIMATIONS.get(kind).entries(entityId);
+                                              WingKind kind, List<SweepAnimationTimeline.Entry<SweepAnimation>> animations,
+                                              double currentTick, float effectTime) {
         for (var entry : animations) {
             var progress = SweepAnimationTimeline.progress(entry, currentTick, SWEEP_DURATION_TICKS);
             if (progress < 0.0f || progress >= 1.0f) continue;
@@ -1063,6 +1093,6 @@ public final class WingVfx implements Vfx {
         }
     }
 
-    private record SweepAnimation(boolean leftWing, float yawOffsetDeg, float pitchOffsetDeg) {
+    record SweepAnimation(boolean leftWing, float yawOffsetDeg, float pitchOffsetDeg) {
     }
 }

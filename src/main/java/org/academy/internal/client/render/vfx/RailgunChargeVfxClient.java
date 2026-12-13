@@ -70,6 +70,7 @@ public final class RailgunChargeVfxClient {
 
     private static ActiveEffect create(Player player, boolean hint) {
         var effect = VfxGraphManager.INSTANCE.spawn(AcademyCraft.academy("vfxgraph/railgun_charge"), player.position().toVector3f());
+        effect.bindReplaySubject(player);
         effect.bind("seed", () -> Value.of((float) (player.getUUID().getLeastSignificantBits() & 0xFFFFFFL)));
         effect.bind("hint", () -> Value.of(hint ? 1f : 0f));
         effect.bindFrame((active, camera, partialTick) -> attach(active, player, hint, camera, partialTick));

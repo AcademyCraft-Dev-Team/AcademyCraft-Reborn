@@ -1,5 +1,9 @@
 package org.academy.internal.client.renderer.entity;
 
+import com.geckolib.animation.object.LoopType;
+import com.geckolib.animation.state.AnimationPoint;
+import com.geckolib.animation.state.ControllerState;
+import com.geckolib.cache.GeckoLibResources;
 import com.geckolib.constant.DataTickets;
 import com.geckolib.constant.DefaultAnimations;
 import com.geckolib.constant.dataticket.DataTicket;
@@ -7,10 +11,15 @@ import com.geckolib.renderer.GeoEntityRenderer;
 import com.geckolib.renderer.base.BoneSnapshots;
 import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.renderer.base.RenderPassInfo;
+import it.unimi.dsi.fastutil.objects.Reference2DoubleMaps;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
+import org.academy.AcademyCraft;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.jspecify.annotations.Nullable;
@@ -21,6 +30,7 @@ import org.jspecify.annotations.Nullable;
  * Incapacitated sisters use a light slumped pose (not vanilla death flip).
  */
 public final class MisakaSisterRenderer extends GeoEntityRenderer<MisakaSisterEntity, LivingEntityRenderState> {
+    private static final Identifier ANIMATIONS = AcademyCraft.academy("entity/misaka_sister");
     private static final DataTicket<Boolean> CARRIED = DataTicket.create("academy_misaka_carried", Boolean.class);
     private static final DataTicket<Boolean> INCAPACITATED = DataTicket.create("academy_misaka_incap", Boolean.class);
 
@@ -85,6 +95,50 @@ public final class MisakaSisterRenderer extends GeoEntityRenderer<MisakaSisterEn
         boolean carried = animatable.isPassenger() && animatable.getVehicle() instanceof Player;
         asGeo(renderState).addGeckolibData(CARRIED, carried);
         asGeo(renderState).addGeckolibData(INCAPACITATED, !carried && animatable.isIncapacitated());
+    }
+
+    /** Store the Movement clip and cursor, not GeckoLib's mutable keyframe indices or render state. */
+    public record Motion(@Nullable String clip, double seconds, boolean incapacitated) {
+        public static Motion capture(MisakaSisterEntity entity, float age) {
+            // Offscreen actors have no extracted controller. Match the Movement selector until rendered.
+            if (entity.isIncapacitated()) return new Motion(null, 0, true);
+            String clip = !entity.onGround() ? "jump" : entity.walkAnimation.speed() >= 0.015F ? "walk" : "idle";
+            return new Motion(clip, age / 20.0, false);
+        }
+
+        public static Motion capture(LivingEntityRenderState state) {
+            var geo = asGeo(state);
+            boolean down = Boolean.TRUE.equals(geo.getGeckolibData(INCAPACITATED));
+            var controllers = geo.getGeckolibData(DataTickets.ANIMATION_CONTROLLER_STATES);
+            if (down || controllers == null || controllers.length == 0) return new Motion(null, 0, down);
+            var point = controllers[0].animationPoint();
+            return new Motion(point.animation().name(), point.animTime(), false);
+        }
+
+        public void apply(LivingEntityRenderState state, Motion next, float phase) {
+            var chosen = phase < 0.5F ? this : next;
+            var geo = asGeo(state);
+            geo.addGeckolibData(INCAPACITATED, chosen.incapacitated);
+            geo.addGeckolibData(DataTickets.ENTITY_POSE, state.pose);
+            geo.addGeckolibData(DataTickets.PACKED_OVERLAY, OverlayTexture.pack(0.0F, state.hasRedOverlay));
+            var animations = GeckoLibResources.getBakedAnimations().cache().get(ANIMATIONS);
+            var animation = animations == null || chosen.clip == null ? null : animations.getAnimation(chosen.clip);
+            if (animation == null || animation.length() <= 0) {
+                geo.addGeckolibData(DataTickets.ANIMATION_CONTROLLER_STATES, new ControllerState[0]);
+                return;
+            }
+            double time = secondsAt(next, phase, animation.length());
+            var point = AnimationPoint.createFor(animation, null, LoopType.LOOP, time);
+            var controller = new ControllerState(point, null, -1.0, 0, false, null, geo, Reference2DoubleMaps.emptyMap());
+            geo.addGeckolibData(DataTickets.ANIMATION_CONTROLLER_STATES, new ControllerState[]{controller});
+        }
+
+        double secondsAt(Motion next, float phase, double length) {
+            if (clip == null || !clip.equals(next.clip)) return (phase < 0.5F ? seconds : next.seconds) % length;
+            double start = seconds % length;
+            double end = next.seconds % length;
+            return Mth.lerp((double) phase, start, end < start ? end + length : end) % length;
+        }
     }
 
     @Override

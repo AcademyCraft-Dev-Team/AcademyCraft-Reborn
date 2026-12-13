@@ -7,6 +7,7 @@ import org.academy.api.client.render.vfx.Vfx;
 import org.academy.api.client.render.vfx.VfxFrameContext;
 import org.academy.api.client.render.vfx.VfxSink;
 import org.academy.api.common.vfx.SkillVfxState;
+import org.academy.internal.client.time.TemporalEffectHistory;
 
 /** Uses the electron beam's exact white core, green bloom and depth-tested material. */
 public final class ZeroDimensionCutVfx implements Vfx {
@@ -32,6 +33,8 @@ public final class ZeroDimensionCutVfx implements Vfx {
             alive = false;
             return;
         }
+        sink = TemporalEffectHistory.sink(sink, null, cut.position());
+        if (sink == null) return;
         sampledFrames++;
         var forward = cut.position().subtract(cut.origin()).normalize();
         float opening = (float) Math.min(1, (age + .5) / 2);

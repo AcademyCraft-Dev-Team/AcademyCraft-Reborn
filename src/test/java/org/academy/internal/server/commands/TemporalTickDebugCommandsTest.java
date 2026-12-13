@@ -36,6 +36,14 @@ class TemporalTickDebugCommandsTest {
                 .getChild("scale")
                 .getChild("channels"));
         assertNotNull(tick.getChild("immunity").getChild("add"));
+        var timeline = tick.getChild("timeline");
+        assertNotNull(timeline.getChild("record").getChild("entity").getChild("target").getCommand());
+        assertNotNull(timeline.getChild("record").getChild("sphere").getChild("center").getChild("radius").getCommand());
+        assertNotNull(timeline.getChild("rewind").getChild("ticks").getCommand());
+        assertNotNull(timeline.getChild("rewind").getChild("ticks").getChild("speed").getCommand());
+        for (var name : List.of("pause", "resume", "close", "status")) {
+            assertNotNull(timeline.getChild(name).getCommand());
+        }
     }
 
     @Test

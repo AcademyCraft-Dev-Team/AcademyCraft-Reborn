@@ -22,6 +22,7 @@ import org.academy.internal.common.network.TemporalEntityState;
 import org.academy.internal.common.network.TemporalEntityState.Look;
 import org.academy.internal.common.network.TemporalEntityState.Sample;
 import org.academy.internal.common.network.TemporalClockState;
+import org.academy.internal.common.network.TemporalReplayState;
 import org.academy.internal.common.network.TemporalVisualFields;
 import org.academy.internal.common.time.TemporalPlayerImmunity;
 import org.jspecify.annotations.Nullable;
@@ -42,6 +43,9 @@ public final class TemporalEntityPresentation {
 
     @SubscribeEvent
     public static void register(RegisterClientPayloadHandlersEvent event) {
+        event.register(TemporalReplayState.TYPE, (packet, context) -> {
+            if (context.player().level() instanceof ClientLevel level) TemporalReplayClient.receive(level, packet);
+        });
         event.register(TemporalEntityState.TYPE, (packet, context) -> {
             if (context.player().level() instanceof ClientLevel level) receive(level, packet);
         });
@@ -82,7 +86,7 @@ public final class TemporalEntityPresentation {
                 state.look = null;
                 if (state.death != null) state.death.advance(0.0D);
             }
-            FROZEN.put(entity, packet.anchor());
+            TemporalReplayClient.anchor(entity, FROZEN.put(entity, packet.anchor()));
             hold(entity);
         }
     }
@@ -99,6 +103,7 @@ public final class TemporalEntityPresentation {
     @SubscribeEvent
     public static void unload(LevelEvent.Unload event) {
         if (event.getLevel() instanceof ClientLevel level) {
+            TemporalReplayClient.unload(level);
             TemporalSpatialPresentation.unload(level);
             TemporalClientClocks.unload(level);
             FROZEN.keySet().removeIf(entity -> entity.level() == level);
@@ -189,6 +194,8 @@ public final class TemporalEntityPresentation {
     }
 
     public static Vec3 samplePosition(Entity entity, float frame, float phase) {
+        var replay = TemporalReplayClient.position(entity, frame);
+        if (replay != null) return replay;
         var vanilla = new Vec3(
                 Mth.lerp(phase, entity.xOld, entity.getX()),
                 Mth.lerp(phase, entity.yOld, entity.getY()),
@@ -210,8 +217,9 @@ public final class TemporalEntityPresentation {
 
     public static double sampleAge(Entity entity, float frame) {
         var state = rate(entity);
-        if (state != null && state.started) return state.ageBase + frame * state.ageSpan;
-        return (double) entity.tickCount + samplePhase(entity, frame);
+        double age = state != null && state.started ? state.ageBase + frame * state.ageSpan
+                : (double) entity.tickCount + samplePhase(entity, frame);
+        return TemporalReplayClient.active() ? TemporalAnimationHistory.sampleAge(entity, frame, age) : age;
     }
 
     /** Effective visual time rate for non-player entities (0 when frozen, 1 when unscaled). */
@@ -222,6 +230,15 @@ public final class TemporalEntityPresentation {
     }
 
     public static void applyRenderState(Entity entity, EntityRenderState renderState, float frame) {
+        var track = TemporalReplayClient.track(entity);
+        if (track == null || !track.playing()) applyScaledRenderState(entity, renderState, frame);
+        if (track != null) {
+            TemporalAnimationHistory.apply(entity, renderState, frame);
+            if (track.playing()) TemporalReplayClient.applyMotion(entity, renderState, frame);
+        }
+    }
+
+    private static void applyScaledRenderState(Entity entity, EntityRenderState renderState, float frame) {
         var state = rate(entity);
         if (state == null || !state.started) return;
         renderState.ageInTicks = (float) (state.ageBase + frame * state.ageSpan);

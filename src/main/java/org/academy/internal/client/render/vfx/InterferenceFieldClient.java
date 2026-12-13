@@ -6,6 +6,7 @@ import net.minecraft.world.entity.LivingEntity;
 import org.academy.AcademyCraft;
 import org.academy.api.client.render.vfxgraph.GraphEffect;
 import org.academy.api.client.render.post.DirectionalFieldRenderer;
+import org.academy.api.client.render.post.DirectionalFieldRenderer.Field;
 import org.academy.api.client.render.post.DirectionalFieldStyle;
 import org.academy.api.client.render.post.WorldSurfaceMasks;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
@@ -13,12 +14,15 @@ import org.academy.api.client.render.vfxgraph.runtime.EffectEnvironmentSample;
 import org.academy.api.client.render.vfxgraph.runtime.EffectParameterCache;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.api.common.vfx.DirectionalArea;
+import org.academy.internal.client.time.TemporalEffectHistory;
+import org.academy.internal.client.time.TemporalReplayClient;
 import org.academy.internal.common.network.DarkmatterVisualPacket;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,9 +30,11 @@ import java.util.Map;
 /** Server-defined membership with a maintained graph for medium and scene-output style. */
 public final class InterferenceFieldClient {
     private static final Map<Integer, Entry> FIELDS = new LinkedHashMap<>();
+    private static final TemporalEffectHistory.Projection<Field> HISTORY =
+            TemporalEffectHistory.Projection.early(1L << 20, 32L << 10);
     private static @Nullable ClientLevel world;
     private static List<DirectionalArea> frame = List.of();
-    private static List<DirectionalFieldRenderer.Field> styledFrame = List.of();
+    private static List<Field> styledFrame = List.of();
     private static boolean frameDirty = true;
     private InterferenceFieldClient() { }
 
@@ -60,6 +66,7 @@ public final class InterferenceFieldClient {
         if (world == next) return;
         FIELDS.values().forEach(entry -> entry.effect.stop());
         FIELDS.clear(); frame = List.of(); styledFrame = List.of(); world = next;
+        HISTORY.clear();
         frameDirty = true;
         WorldSurfaceMasks.reset();
         DirectionalFieldRenderer.close();
@@ -68,9 +75,24 @@ public final class InterferenceFieldClient {
     public static void beginFrame() {
         tick();
         for (var entry : FIELDS.values()) if (entry.updateStyle()) frameDirty = true;
-        if (frameDirty) {
+        if (TemporalReplayClient.active()) {
+            HISTORY.beginFrame();
+            var visible = new ArrayList<Field>(FIELDS.size());
+            for (var entry : FIELDS.values()) {
+                var area = entry.packet.area;
+                if (HISTORY.live(entry.actor, area.origin(), 384, null,
+                        () -> new Field(area, entry.style, entry.level.getGameTime()))) {
+                    visible.add(new Field(area, entry.style));
+                }
+            }
+            float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+            HISTORY.replay(partialTick, visible::add);
+            styledFrame = List.copyOf(visible);
+            frame = styledFrame.stream().map(Field::area).toList();
+            frameDirty = true; // Restore the live cache as soon as the timeline closes.
+        } else if (frameDirty) {
             frame = FIELDS.values().stream().map(entry -> entry.packet.area).toList();
-            styledFrame = FIELDS.values().stream().map(entry -> new DirectionalFieldRenderer.Field(entry.packet.area, entry.style)).toList();
+            styledFrame = FIELDS.values().stream().map(entry -> new Field(entry.packet.area, entry.style)).toList();
             frameDirty = false;
         }
         WorldSurfaceMasks.beginFrame(frame);
@@ -81,22 +103,28 @@ public final class InterferenceFieldClient {
         var iterator = FIELDS.values().iterator();
         while (iterator.hasNext()) {
             var entry = iterator.next();
+            if (entry.actor == null && entry.packet.entityId >= 0
+                    && entry.level.getEntity(entry.packet.entityId) instanceof LivingEntity actor) {
+                entry.actor = actor;
+                entry.effect.bindReplaySubject(actor);
+            }
             if (!entry.valid()) { entry.effect.stop(); iterator.remove(); frameDirty = true; }
         }
     }
 
     public static List<DirectionalArea> areas() { return frame; }
-    public static List<DirectionalFieldRenderer.Field> styledAreas() { return styledFrame; }
+    public static List<Field> styledAreas() { return styledFrame; }
     public static int activeCount() { return FIELDS.size(); }
     public static void close() {
         FIELDS.values().forEach(entry -> entry.effect.stop());
         FIELDS.clear(); frame = List.of(); styledFrame = List.of();
+        HISTORY.clear();
         frameDirty = true;
         WorldSurfaceMasks.close(); DirectionalFieldRenderer.close();
     }
 
     private static final class Entry {
-        final @Nullable LivingEntity actor;
+        @Nullable LivingEntity actor;
         final ClientLevel level;
         final ActiveEffect effect;
         DarkmatterVisualPacket packet;
@@ -116,6 +144,7 @@ public final class InterferenceFieldClient {
         Entry(@Nullable LivingEntity actor, DarkmatterVisualPacket packet, ClientLevel level) {
             this.actor = actor; this.packet = packet; this.level = level;
             effect = VfxGraphManager.INSTANCE.spawn(AcademyCraft.academy("vfxgraph/darkmatter_interference"), packet.position.toVector3f());
+            effect.bindReplaySubject(actor);
             effect.setRenderDistance(128);
             effect.bindFrame((active, camera, partialTick) -> {
                 if (!valid()) return false;

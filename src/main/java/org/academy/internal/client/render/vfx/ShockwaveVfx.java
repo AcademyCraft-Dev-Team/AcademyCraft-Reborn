@@ -9,6 +9,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import org.academy.api.client.render.vfx.*;
 import org.academy.api.common.vfx.SkillVfxState;
 import org.academy.internal.client.renderer.entity.KineticShockwaveRenderer;
+import org.academy.internal.client.time.TemporalEffectHistory;
 
 /** Short local playback survives the original server tick and entity lifetime. */
 public final class ShockwaveVfx implements Vfx {
@@ -26,6 +27,8 @@ public final class ShockwaveVfx implements Vfx {
     @Override
     public void sample(VfxFrameContext ctx, VfxSink sink) {
         if (!VfxVisibility.sphere(ctx.camera(), burst.position(), burst.radius() + 2f)) return;
+        sink = TemporalEffectHistory.sink(sink, null, burst.position());
+        if (sink == null) return;
         float progress = Math.clamp((System.nanoTime() - startedAt) / (float) lifetime, 0f, 1f);
         sink.push(new Data(burst, progress));
     }

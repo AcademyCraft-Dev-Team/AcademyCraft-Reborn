@@ -23,6 +23,10 @@ import org.academy.api.client.render.vfxgraph.render.RenderSpec;
 import org.academy.api.client.render.vfxgraph.render.VfxGraphRenderer;
 import org.academy.api.client.render.vfxgraph.serialize.JsonVfxGraphCodec;
 import org.academy.api.client.render.vfxgraph.serialize.VfxGraphSchemaVersion;
+import org.academy.internal.client.render.vfx.TemporalGraphFrame;
+import org.academy.internal.client.time.TemporalEffectHistory;
+import org.academy.internal.client.time.TemporalReplayClient;
+import org.academy.internal.client.time.TemporalReplayClient.Track;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -54,6 +58,7 @@ public final class VfxGraphManager {
     private final Map<String, VfxSystem> containerAssets = new LinkedHashMap<>();
     private final EffectBudget budget = new EffectBudget();
     private final Set<ActiveEffect> effects = new LinkedHashSet<>();
+    private final List<TemporalGraphFrame> replayGlow = new ArrayList<>();
     private final Map<List<RenderSpec>, VfxGraphRenderer> rendererPool = new LinkedHashMap<>();
     private @Nullable GraphFileWatcher fileWatcher;
     private boolean initialized;
@@ -98,7 +103,7 @@ public final class VfxGraphManager {
      */
     public void close() {
         stopFileWatcher();
-        effects.clear();
+        clearEffects();
         for (var renderer : rendererPool.values()) {
             renderer.close();
         }
@@ -146,8 +151,11 @@ public final class VfxGraphManager {
 
     public record FrameStatistics(int active, int visible, int culled, int simulated) {}
     private FrameStatistics frameStatistics = new FrameStatistics(0, 0, 0, 0);
+    private int replayedEffectCount;
     private final Map<Float, GraphCamera> frameCameras = new HashMap<>();
     public FrameStatistics frameStatistics() { return frameStatistics; }
+    /** Historical graphs submitted to the last main pass, independent of the live effect count. */
+    public int replayedEffectCount() { return replayedEffectCount; }
 
     /** Submission totals for the current renderer pool; request snapshots outside frame timing. */
     public VfxGraphRenderer.InstancingStatistics instancingStatistics() {
@@ -174,13 +182,34 @@ public final class VfxGraphManager {
         float partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
         int visible = 0, culled = 0, simulated = 0;
         budget.beginCurveStripFrame();
+        replayGlow.clear();
+        replayedEffectCount = 0;
+        boolean temporal = TemporalReplayClient.active();
+        if (temporal) TemporalEffectHistory.beginGraphs();
         var iterator = effects.iterator();
         while (iterator.hasNext()) {
             var effect = iterator.next();
+            var track = temporal ? replayTrack(effect) : null;
+            if (track != null && track.playing()) {
+                effect.hideDuringReplay();
+                if (effect.isExpired()) {
+                    effect.stop();
+                    iterator.remove();
+                }
+                continue;
+            }
             // Frame bindings may use the previous visibility result to skip expensive scene queries.
             // Publish the current result below, after anchors and their bounds have been updated.
             // Lifetime follows elapsed game presentation time even when simulation steps are capped.
             if (effect.updateFrame(elapsed, camera, partialTick)) { iterator.remove(); continue; }
+            // Procedural anchors and actor bindings can change during the update above.
+            if (temporal) {
+                track = replayTrack(effect);
+                if (track != null && track.playing()) {
+                    effect.hideDuringReplay();
+                    continue;
+                }
+            }
             var effectCamera = frameCameras.computeIfAbsent(effect.minimumFarPlane(),
                     far -> camera.withMinimumFarPlane(far));
             float radius = effect.cullingRadius(budget.effectRadius());
@@ -197,12 +226,34 @@ public final class VfxGraphManager {
             }
             if (draw && !budget.tryReserveCurveStripVertices(effect.effect().curveStripFrameVertexCount())) draw = false;
             effect.setRenderVisible(draw);
+            if (track != null && effect.frameVisible()) {
+                TemporalEffectHistory.captureGraph(track, effect.replaySubject(), effect, budget);
+            }
             if (!draw) { culled++; continue; }
             visible++;
             var renderer = rendererPool.computeIfAbsent(effect.specs(), k -> new VfxGraphRenderer());
             effect.render(target, depth, effectCamera, renderer, false, false);
         }
+        if (temporal) {
+            TemporalEffectHistory.replayGraphs(partialTick, frame -> {
+                var effectCamera = frameCameras.computeIfAbsent(frame.farPlane(), camera::withMinimumFarPlane);
+                if (!frame.visible(effectCamera, budget)) return;
+                var renderer = rendererPool.computeIfAbsent(frame.specs(), ignored -> new VfxGraphRenderer());
+                frame.draw(target, depth, effectCamera, renderer, false);
+                replayedEffectCount++;
+                if (frame.feedsBloom()) replayGlow.add(frame);
+            });
+        }
         frameStatistics = new FrameStatistics(effects.size(), visible, culled, simulated);
+    }
+
+    private static @Nullable Track replayTrack(ActiveEffect effect) {
+        var actor = effect.replaySubject();
+        if (actor != null) return TemporalReplayClient.track(actor);
+        var position = effect.position();
+        var track = TemporalReplayClient.track(position.x, position.y, position.z);
+        var center = effect.cullingCenter();
+        return track != null || center == position ? track : TemporalReplayClient.track(center.x, center.y, center.z);
     }
 
     public void renderGlowFrame(GpuTextureView color, @Nullable GpuTextureView depth) {
@@ -214,6 +265,9 @@ public final class VfxGraphManager {
             var renderer = rendererPool.computeIfAbsent(effect.specs(), k -> new VfxGraphRenderer());
             effect.render(color, depth, camera, renderer, false, true);
         }
+        for (var frame : replayGlow) {
+            frame.draw(color, depth, frameCameras.get(frame.farPlane()), rendererPool.get(frame.specs()), true);
+        }
     }
 
     private static boolean feedsBloom(ActiveEffect effect) {
@@ -224,6 +278,7 @@ public final class VfxGraphManager {
     /** Offscreen glow no longer triggers a bloom pass by itself. */
     public boolean hasGlowData() {
         if (!initialized) return false;
+        if (!replayGlow.isEmpty()) return true;
         for (var effect : effects) {
             if (effect.renderVisible() && !effect.isExpired() && feedsBloom(effect)) return true;
         }
@@ -361,6 +416,9 @@ public final class VfxGraphManager {
 
     public void clearEffects() {
         effects.clear();
+        replayGlow.clear();
+        replayedEffectCount = 0;
+        TemporalEffectHistory.clearGraphs();
     }
 
     public int effectCount() {
@@ -422,6 +480,9 @@ public final class VfxGraphManager {
     public void invalidateAll() {
         assets.invalidateAll();
         containerAssets.clear();
+        replayGlow.clear();
+        replayedEffectCount = 0;
+        TemporalEffectHistory.clearGraphs();
     }
 
     private void reloadEffects(String key, Graph graph) {

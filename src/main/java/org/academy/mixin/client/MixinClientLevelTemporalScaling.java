@@ -12,6 +12,8 @@ import org.academy.internal.client.time.TemporalBlockEntityPresentation;
 import org.academy.internal.client.time.TemporalClientRuntime;
 import org.academy.internal.client.time.TemporalClientClocks;
 import org.academy.internal.client.time.TemporalEntityPresentation;
+import org.academy.internal.client.time.TemporalParticleHistory;
+import org.academy.internal.client.time.TemporalReplayClient;
 import org.academy.internal.client.time.TemporalWeatherPresentation;
 import org.academy.internal.common.time.ClientBlockEntityTicks;
 import org.spongepowered.asm.mixin.Mixin;
@@ -62,6 +64,20 @@ public abstract class MixinClientLevelTemporalScaling implements ClientBlockEnti
     private void academy$holdPassenger(Entity vehicle, Entity passenger, CallbackInfo ci) {
         if (!passenger.isRemoved() && passenger.getVehicle() == vehicle
                 && TemporalEntityPresentation.hold(passenger)) ci.cancel();
+    }
+
+    @WrapOperation(method = "tickNonPassenger", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/Entity;tick()V"))
+    private void academy$trackParticleSource(Entity entity, Operation<Void> original) {
+        if (TemporalReplayClient.active()) TemporalParticleHistory.emit(entity, () -> original.call(entity));
+        else original.call(entity);
+    }
+
+    @WrapOperation(method = "tickPassenger", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/Entity;rideTick()V"))
+    private void academy$trackPassengerParticleSource(Entity passenger, Operation<Void> original) {
+        if (TemporalReplayClient.active()) TemporalParticleHistory.emit(passenger, () -> original.call(passenger));
+        else original.call(passenger);
     }
 
     @Inject(method = "removeEntity", at = @At("HEAD"), cancellable = true)

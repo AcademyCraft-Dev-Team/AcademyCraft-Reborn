@@ -89,6 +89,7 @@ public final class IronSandVfxClient {
         if (entity == null || !Double.isFinite(vector.lengthSqr())) return;
         if (intercept) {
             var effect = spawn("intercept", vector);
+            effect.bindReplaySubject(entity);
             effect.bindFrame((active, camera, partialTick) -> entity.level() == Minecraft.getInstance().level);
             effect.setCullingSphere(vector.toVector3f(), 3);
             transientEffect(effect, 0.24f);

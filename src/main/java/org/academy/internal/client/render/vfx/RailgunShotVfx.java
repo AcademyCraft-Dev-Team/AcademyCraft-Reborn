@@ -56,6 +56,7 @@ final class RailgunShotVfx implements Vfx {
 
     private ActiveEffect create(boolean muzzle) {
         var effect = VfxGraphManager.INSTANCE.spawn(ASSET, ray.position().toVector3f());
+        effect.bindReplaySubject(ray);
         effect.bind("time", () -> Value.of(ageSeconds));
         effect.bind("width_scale", () -> Value.of(ray.getBeamWidthMultiplier()));
         effect.bind("seed", () -> Value.of((float) (ray.getUUID().getLeastSignificantBits() & 0xFFFFFFL)));

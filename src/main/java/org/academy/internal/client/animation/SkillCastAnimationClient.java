@@ -25,6 +25,7 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.internal.client.misaka.MisakaCarryClient;
+import org.academy.internal.client.time.TemporalAnimationHistory;
 import org.academy.internal.client.time.TemporalPresentationClock;
 import org.academy.internal.common.network.SkillCastPosePacket;
 import org.jspecify.annotations.Nullable;
@@ -255,43 +256,14 @@ public final class SkillCastAnimationClient {
     }
 
     public static void prepareRenderState(Avatar avatar, AvatarRenderState state, float partialTick) {
-        var level = Minecraft.getInstance().level;
-        var geoState = (GeoRenderState) state;
-        if (level == null || level != trackedLevel) {
-            geoState.addGeckolibData(OVERLAY_TICKET, null);
-            return;
-        }
-        var active = ACTIVE.get(avatar.getId());
-        if (active == null || active.entity != avatar) {
-            geoState.addGeckolibData(OVERLAY_TICKET, null);
-            return;
-        }
-        double nowTicks = TemporalPresentationClock.sampleEntityTicks(avatar);
-        float weight = active.weightAt(nowTicks);
-        if (weight <= 0.005f) {
-            geoState.addGeckolibData(OVERLAY_TICKET, null);
-            return;
-        }
-        float charge = active.sampleSmoothedCharge(nowTicks);
-        float elapsedSec = (float) Math.max(0.0D, (nowTicks - active.startedAtTick) / 20.0D);
-        float normalizedU = active.normalizedProgress(nowTicks);
-        boolean mirror = active.mirrorHand ^ (avatar.getMainArm() == HumanoidArm.LEFT);
         boolean wingFlying = WingFlightAnimationClient.bonePose(state) != null;
-        boolean airborneOrFlying = wingFlying || !avatar.onGround() || avatar.isFallFlying() || avatar.isInWater();
+        apply(state, capture(avatar), wingFlying || !avatar.onGround() || avatar.isFallFlying() || avatar.isInWater());
+    }
 
-        geoState.addGeckolibData(OVERLAY_TICKET, new EvaluatedOverlay(
-                active.pose,
-                weight,
-                normalizedU,
-                elapsedSec,
-                charge,
-                mirror,
-                active.rollRadians,
-                active.forwardX,
-                active.forwardY,
-                active.forwardZ,
-                airborneOrFlying
-        ));
+    public static void apply(AvatarRenderState state, @Nullable FirstPersonSnapshot cast, boolean airborneOrFlying) {
+        var overlay = cast == null ? null : new EvaluatedOverlay(
+                cast, cast.mirrorHand ^ (state.mainArm == HumanoidArm.LEFT), airborneOrFlying);
+        ((GeoRenderState) state).addGeckolibData(OVERLAY_TICKET, overlay);
     }
 
     /**
@@ -301,30 +273,31 @@ public final class SkillCastAnimationClient {
         if (MisakaCarryClient.shouldApplyCarryArmPose(state.id)) return false;
         if (state.isUsingItem) return false;
         var overlay = ((GeoRenderState) state).getGeckolibData(OVERLAY_TICKET);
-        if (overlay == null || overlay.weight <= 0.005f) return false;
+        if (overlay == null || overlay.cast.weight <= 0.005f) return false;
+        var cast = overlay.cast;
 
         boolean attacking = state.attackTime > 0.0f;
         boolean skipRightArm = attacking && state.attackArm == HumanoidArm.RIGHT;
         boolean skipLeftArm = attacking && state.attackArm == HumanoidArm.LEFT;
 
         var target = new KinematicPlayerRig.PoseTarget();
-        boolean worldPlane = CastPoseChoreography.usesWorldProjectedSlashPlane(overlay.pose);
+        boolean worldPlane = CastPoseChoreography.usesWorldProjectedSlashPlane(cast.pose);
         CastPoseChoreography.evaluate(
-                overlay.pose,
-                overlay.normalizedU,
-                overlay.elapsedSeconds,
-                overlay.chargeProgress,
-                overlay.rollRadians,
-                overlay.forwardX,
-                overlay.forwardY,
-                overlay.forwardZ,
+                cast.pose,
+                cast.normalizedProgress,
+                cast.elapsedSeconds,
+                cast.chargeProgress,
+                cast.rollRadians,
+                cast.forwardX,
+                cast.forwardY,
+                cast.forwardZ,
                 worldPlane && overlay.mirrored,
                 target
         );
         if (overlay.mirrored && !worldPlane) {
             target.mirrorInPlace();
         }
-        if (!overlay.pose.fullBody()) {
+        if (!cast.pose.fullBody()) {
             target.legWeight = 0.0f;
             target.pelvisX = 0.0f;
             target.pelvisY = 0.0f;
@@ -334,7 +307,7 @@ public final class SkillCastAnimationClient {
         KinematicPlayerRig.apply(
                 model,
                 target,
-                overlay.weight,
+                cast.weight,
                 state.walkAnimationSpeed,
                 overlay.airborneOrFlying,
                 skipRightArm,
@@ -345,8 +318,14 @@ public final class SkillCastAnimationClient {
 
     /** Samples the current local player's first-person animation state (null if idle). */
     public static @Nullable FirstPersonSnapshot sampleFirstPerson(AbstractClientPlayer player) {
+        if (TemporalAnimationHistory.playing(player)) return TemporalAnimationHistory.firstPersonCast(player);
+        return player.isUsingItem() ? null : capture(player);
+    }
+
+    /** Both views use the same immutable inputs, including the smoothed charge rather than its target. */
+    public static @Nullable FirstPersonSnapshot capture(Avatar player) {
         var level = Minecraft.getInstance().level;
-        if (level == null || level != trackedLevel || player.isUsingItem()) return null;
+        if (level == null || level != trackedLevel) return null;
         var active = ACTIVE.get(player.getId());
         if (active == null || active.entity != player) return null;
         double nowTicks = TemporalPresentationClock.sampleEntityTicks(player);
@@ -421,16 +400,8 @@ public final class SkillCastAnimationClient {
     }
 
     private record EvaluatedOverlay(
-            SkillCastPoseId pose,
-            float weight,
-            float normalizedU,
-            float elapsedSeconds,
-            float chargeProgress,
+            FirstPersonSnapshot cast,
             boolean mirrored,
-            float rollRadians,
-            float forwardX,
-            float forwardY,
-            float forwardZ,
             boolean airborneOrFlying
     ) {
     }

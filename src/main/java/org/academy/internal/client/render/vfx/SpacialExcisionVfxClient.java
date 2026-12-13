@@ -30,6 +30,8 @@ import org.academy.api.client.render.vfx.VfxRenderData;
 import org.academy.api.client.render.vfx.VfxRenderer;
 import org.academy.api.client.render.vfx.VfxRegistry;
 import org.academy.api.client.render.vfx.VfxSink;
+import org.academy.internal.client.time.TemporalEffectHistory;
+import org.academy.internal.client.time.TemporalReplayClient;
 import org.academy.internal.common.ability.teleport.effect.SpacialExcisionMath;
 import org.academy.internal.client.render.vfx.SpacialExcisionRenderMath.AffineCutMapping;
 import org.joml.Vector3f;
@@ -88,6 +90,8 @@ public final class SpacialExcisionVfxClient {
     private static final boolean DEBUG_POST_CLASSIFICATION =
             Boolean.getBoolean("academy.spatialCut.debugClassification");
     private static final Map<UUID, Session> SESSIONS = new LinkedHashMap<>();
+    private static final TemporalEffectHistory.Projection<CutSample> HISTORY =
+            new TemporalEffectHistory.Projection<>(2L << 20, 128L << 10);
     private static final Map<UUID, Double> ENDED_SESSIONS =
             new LinkedHashMap<>(16, 0.75f, true);
     private static final CutVfx VFX = new CutVfx();
@@ -356,6 +360,7 @@ public final class SpacialExcisionVfxClient {
         synchronized (SESSIONS) {
             SESSIONS.clear();
             ENDED_SESSIONS.clear();
+            HISTORY.clear();
         }
         VFX.clearLatestFrame();
         for (var slot = 0; slot < MAX_SOURCE_VALIDATION_CUTS; slot++) {
@@ -761,16 +766,20 @@ public final class SpacialExcisionVfxClient {
         private static final NearProxy NONE = new NearProxy(Vec3.ZERO, false);
     }
 
+    private record CutSample(Segment segment, double endTick, float gameTime) {}
+
     private interface LineData extends VfxRenderData {
         ByteBuffer vertices();
 
         int vertexCount();
+
+        float gameTime();
     }
 
-    private record CutMaterialData(ByteBuffer vertices, int vertexCount) implements LineData {
+    private record CutMaterialData(ByteBuffer vertices, int vertexCount, float gameTime) implements LineData {
     }
 
-    private record CutGlowData(ByteBuffer vertices, int vertexCount) implements LineData {
+    private record CutGlowData(ByteBuffer vertices, int vertexCount, float gameTime) implements LineData {
     }
 
     private static final class CutVfx implements Vfx {
@@ -778,17 +787,17 @@ public final class SpacialExcisionVfxClient {
                 INITIAL_VERTICES * LINE_VERTEX_STRIDE);
         private final double[] lineClipScratchA = new double[LINE_CLIP_SCRATCH_COMPONENTS];
         private final double[] lineClipScratchB = new double[LINE_CLIP_SCRATCH_COMPONENTS];
-        private @Nullable ByteBuffer latestLineVertices;
-        private int latestLineVertexCount;
+        private final List<CutGlowData> latestLines = new ArrayList<>(2);
+        private final List<CutSample> liveCuts = new ArrayList<>();
+        private final List<CutSample> replayCuts = new ArrayList<>();
         private @Nullable VfxCamera latestCamera;
-        private float latestGameTime;
         private List<VisibleCut> latestVisibleCuts = List.of();
 
         private void clearLatestFrame() {
-            latestLineVertices = null;
-            latestLineVertexCount = 0;
+            latestLines.clear();
+            liveCuts.clear();
+            replayCuts.clear();
             latestCamera = null;
-            latestGameTime = 0.0f;
             latestVisibleCuts = List.of();
             sourceValidationSides.clear();
         }
@@ -802,7 +811,10 @@ public final class SpacialExcisionVfxClient {
             }
             var now = context.gameTime();
             var dimension = level.dimension().identifier();
-            List<Session> snapshot;
+            boolean temporal = TemporalReplayClient.active();
+            liveCuts.clear();
+            replayCuts.clear();
+            latestLines.clear();
             synchronized (SESSIONS) {
                 pruneEndedSessions(now);
                 var iterator = SESSIONS.entrySet().iterator();
@@ -812,9 +824,16 @@ public final class SpacialExcisionVfxClient {
                     rememberEndedSession(entry.getKey(), now + TOMBSTONE_TICKS);
                     iterator.remove();
                 }
-                snapshot = List.copyOf(SESSIONS.values());
+                for (var session : SESSIONS.values()) {
+                    for (var segment : session.segments) {
+                        if (!dimension.equals(segment.dimension)) continue;
+                        var sample = new CutSample(segment, session.localEndTick, now);
+                        if (!temporal || HISTORY.live(segment.center, 768, null, () -> sample)) liveCuts.add(sample);
+                    }
+                }
             }
-            if (snapshot.isEmpty()) {
+            if (temporal) HISTORY.replay(context.partialTick(), replayCuts::add);
+            if (liveCuts.isEmpty() && replayCuts.isEmpty()) {
                 clearLatestFrame();
                 return;
             }
@@ -825,11 +844,13 @@ public final class SpacialExcisionVfxClient {
             var camera = context.camera();
             var mainTarget = Minecraft.getInstance().gameRenderer.mainRenderTarget();
             var visibleCuts = new ArrayList<VisibleCut>();
-            for (var session : snapshot) {
-                for (var segment : session.segments) {
-                    if (!dimension.equals(segment.dimension)) continue;
+            // The material and bloom shaders both use a clock uniform. Keep live and historical batches separate.
+            for (var batch : List.of(liveCuts, replayCuts)) {
+                int firstVertex = lineVertices;
+                for (var sample : batch) {
+                    var segment = sample.segment;
                     var progress = SpacialExcisionMath.transitionProgress(
-                            now, segment.localCreatedTick, session.localEndTick);
+                            sample.gameTime, segment.localCreatedTick, sample.endTick);
                     if (progress <= 0.0f) continue;
                     var basis = segment.basis;
                     var falloffWidth = effectiveFalloffWidth(
@@ -838,7 +859,7 @@ public final class SpacialExcisionVfxClient {
                     var proxy = nearMaskProxy(camera, segment, basis, falloffWidth);
                     var visible = new VisibleCut(
                             segment, progress,
-                            SpacialExcisionRenderMath.breathScale(segment.breathParams, now),
+                            SpacialExcisionRenderMath.breathScale(segment.breathParams, sample.gameTime),
                             basis, requestedWorldDisplacement(basis, progress),
                             falloffWidth,
                             proxy.offset(), proxy.clipOriginalToCameraFront());
@@ -860,31 +881,27 @@ public final class SpacialExcisionVfxClient {
                     }
                     lineVertices += appendLine(lineData, visible, camera);
                 }
+                if (lineVertices > firstVertex) {
+                    int count = lineVertices - firstVertex;
+                    var vertices = lineData.slice(firstVertex * LINE_VERTEX_STRIDE, count * LINE_VERTEX_STRIDE);
+                    latestLines.add(new CutGlowData(vertices, count, batch.getFirst().gameTime));
+                }
             }
             if (!visibleCuts.isEmpty()) {
                 latestCamera = camera;
-                latestGameTime = now;
                 latestVisibleCuts = List.copyOf(visibleCuts);
+                for (var line : latestLines) sink.push(line);
             } else {
                 clearLatestFrame();
-            }
-            if (lineVertices > 0) {
-                lineData.flip();
-                latestLineVertices = lineData.asReadOnlyBuffer();
-                latestLineVertexCount = lineVertices;
-                sink.push(new CutGlowData(lineData.duplicate(), lineVertices));
-            } else {
-                latestLineVertices = null;
-                latestLineVertexCount = 0;
             }
         }
 
         private void renderVisibleLines() {
-            var vertices = latestLineVertices;
             var camera = latestCamera;
-            if (vertices == null || camera == null || latestLineVertexCount <= 0) return;
-            MATERIAL_RENDERER.renderAfterPost(
-                    camera, latestGameTime, vertices.duplicate(), latestLineVertexCount);
+            if (camera == null) return;
+            for (var line : latestLines) {
+                MATERIAL_RENDERER.renderAfterPost(camera, line.gameTime, line.vertices.duplicate(), line.vertexCount);
+            }
         }
 
         private static int appendSegment(
@@ -1879,27 +1896,16 @@ public final class SpacialExcisionVfxClient {
             var depth = isGlow() ? context.bloomInputDepth() : context.mainDepth();
             if (color == null || depth == null) return;
 
-            var totalVertices = data.stream().mapToInt(LineData::vertexCount).sum();
-            if (totalVertices <= 0) return;
-            if (totalVertices > capacityVertices) grow(totalVertices);
-            var totalBytes = (long) totalVertices * LINE_VERTEX_STRIDE;
-            if (vertexData == null || vertexData.capacity() < totalBytes) {
-                vertexData = BufferUtils.createByteBuffer(Math.toIntExact(totalBytes));
-            }
-            vertexData.clear();
             for (var item : data) {
+                if (item.vertexCount() <= 0) continue;
+                if (item.vertexCount() > capacityVertices) grow(item.vertexCount());
                 var vertices = item.vertices().duplicate();
-                var oldLimit = vertices.limit();
                 var requiredLimit = vertices.position() + item.vertexCount() * LINE_VERTEX_STRIDE;
-                if (requiredLimit > oldLimit) continue;
+                if (requiredLimit > vertices.limit()) continue;
                 vertices.limit(requiredLimit);
-                vertexData.put(vertices);
-                vertices.limit(oldLimit);
+                draw(context.device(), color, depth, context.projectionUniform(),
+                        context.viewRotationMatrix(), item.gameTime(), vertices, item.vertexCount());
             }
-            vertexData.flip();
-            draw(
-                    context.device(), color, depth, context.projectionUniform(),
-                    context.viewRotationMatrix(), context.gameTime(), vertexData, totalVertices);
         }
 
         private void renderAfterPost(

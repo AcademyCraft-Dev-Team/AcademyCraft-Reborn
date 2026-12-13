@@ -105,6 +105,46 @@ public final class ParticleBuffer {
         return px.length;
     }
 
+    /** A detached, tightly sized frame. The simulation can immediately reuse every live slot. */
+    public ParticleBuffer snapshot() {
+        var copy = new ParticleBuffer(Math.max(1, count));
+        copy.count = count;
+        copy.nextSeed = nextSeed;
+        System.arraycopy(px, 0, copy.px, 0, count);
+        System.arraycopy(py, 0, copy.py, 0, count);
+        System.arraycopy(pz, 0, copy.pz, 0, count);
+        System.arraycopy(vx, 0, copy.vx, 0, count);
+        System.arraycopy(vy, 0, copy.vy, 0, count);
+        System.arraycopy(vz, 0, copy.vz, 0, count);
+        System.arraycopy(seed, 0, copy.seed, 0, count);
+        System.arraycopy(layer, 0, copy.layer, 0, count);
+        System.arraycopy(cr, 0, copy.cr, 0, count);
+        System.arraycopy(cg, 0, copy.cg, 0, count);
+        System.arraycopy(cb, 0, copy.cb, 0, count);
+        System.arraycopy(alpha, 0, copy.alpha, 0, count);
+        System.arraycopy(startAlpha, 0, copy.startAlpha, 0, count);
+        System.arraycopy(size, 0, copy.size, 0, count);
+        System.arraycopy(startSize, 0, copy.startSize, 0, count);
+        System.arraycopy(age, 0, copy.age, 0, count);
+        System.arraycopy(lifetime, 0, copy.lifetime, 0, count);
+        System.arraycopy(rotation, 0, copy.rotation, 0, count);
+        System.arraycopy(mass, 0, copy.mass, 0, count);
+        System.arraycopy(surfaceNx, 0, copy.surfaceNx, 0, count);
+        System.arraycopy(surfaceNy, 0, copy.surfaceNy, 0, count);
+        System.arraycopy(surfaceNz, 0, copy.surfaceNz, 0, count);
+        System.arraycopy(surfaceClipX, 0, copy.surfaceClipX, 0, count);
+        System.arraycopy(surfaceClipY, 0, copy.surfaceClipY, 0, count);
+        System.arraycopy(surfaceClipZ, 0, copy.surfaceClipZ, 0, count);
+        System.arraycopy(surfaceClipW, 0, copy.surfaceClipW, 0, count);
+        System.arraycopy(surfacePenetration, 0, copy.surfacePenetration, 0, count);
+        System.arraycopy(surfaceDetail, 0, copy.surfaceDetail, 0, count);
+        System.arraycopy(trailSize, 0, copy.trailSize, 0, count);
+        System.arraycopy(trailX, 0, copy.trailX, 0, count * TRAIL_LENGTH);
+        System.arraycopy(trailY, 0, copy.trailY, 0, count * TRAIL_LENGTH);
+        System.arraycopy(trailZ, 0, copy.trailZ, 0, count * TRAIL_LENGTH);
+        return copy;
+    }
+
     /**
      * 分配一个新粒子（必要时扩容），返回其索引。
      */

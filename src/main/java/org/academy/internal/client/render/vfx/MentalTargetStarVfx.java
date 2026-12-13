@@ -18,6 +18,7 @@ import org.academy.api.client.render.vfx.VfxManager;
 import org.academy.api.client.render.vfx.VfxPhase;
 import org.academy.api.client.render.vfx.VfxRegistry;
 import org.academy.api.client.render.vfx.VfxSink;
+import org.academy.internal.client.time.TemporalEffectHistory;
 import org.academy.api.client.resources.R;
 import org.academy.internal.client.ability.mentalout.MentaloutRosterClientState;
 import org.academy.internal.client.time.TemporalEntityPresentation;
@@ -90,6 +91,8 @@ public final class MentalTargetStarVfx implements Vfx {
             if (living == camEntity && Minecraft.getInstance().options.getCameraType().isFirstPerson()) continue;
 
             Vec3 sampledPos = TemporalEntityPresentation.samplePosition(living, partial);
+            var targetSink = TemporalEffectHistory.sink(sink, living, sampledPos);
+            if (targetSink == null) continue;
             double ex = sampledPos.x;
             double ey = sampledPos.y;
             double ez = sampledPos.z;
@@ -139,8 +142,8 @@ public final class MentalTargetStarVfx implements Vfx {
             Vector3f c3 = new Vector3f(center).sub(rx).add(ry);
 
             var texture = R.textures.ability.mentalout.mental_star_twin;
-            sink.push(new BaseQuad(texture, c0, c1, c2, c3, baseColor));
-            sink.push(new GlowQuad(texture, c0, c1, c2, c3, glowColor));
+            targetSink.push(new BaseQuad(texture, c0, c1, c2, c3, baseColor));
+            targetSink.push(new GlowQuad(texture, c0, c1, c2, c3, glowColor));
         }
     }
 
