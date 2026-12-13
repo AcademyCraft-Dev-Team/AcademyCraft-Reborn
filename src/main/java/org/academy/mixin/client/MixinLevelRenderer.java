@@ -23,6 +23,7 @@ import org.academy.internal.client.ability.mentalout.MentaloutRosterClientState;
 import org.academy.internal.client.ability.mentalout.WideAreaInterferenceClientState;
 import org.academy.internal.client.render.vfx.SpacialExcisionVfxClient;
 import org.academy.internal.client.render.vfx.SpatialCutFrameProjectionContext;
+import org.academy.internal.client.render.vfx.WorldLineOverlayPass;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
@@ -88,6 +89,16 @@ public abstract class MixinLevelRenderer {
                 cameraState.pos, cameraState.viewRotationMatrix, cameraState.projectionMatrix);
         org.academy.internal.client.ability.aeromanip.FlowSenseClient.render(
                 cameraState.pos, cameraState.viewRotationMatrix, cameraState.projectionMatrix);
+    }
+
+    @Inject(method = "submitBlockEntities", at = @At("HEAD"))
+    private void academy$beginBlockEntities(PoseStack poses, LevelRenderState state, SubmitNodeCollector output, CallbackInfo ci) {
+        WorldLineOverlayPass.beginBlockEntities(output);
+    }
+
+    @Inject(method = "submitBlockEntities", at = @At("RETURN"))
+    private void academy$endBlockEntities(CallbackInfo ci) {
+        WorldLineOverlayPass.endBlockEntities();
     }
 
     @Inject(method = "submitEntities", at = @At("RETURN"))

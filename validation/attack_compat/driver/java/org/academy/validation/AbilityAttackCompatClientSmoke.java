@@ -6,11 +6,13 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -18,10 +20,12 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.client.ability.AbilitySystemClient;
+import org.academy.api.client.hud.terminal.TerminalHud;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.damage.LivingHealthCommitEvent;
+import org.academy.internal.client.structure.StructureMiningFeedback;
 import org.academy.internal.client.time.TemporalClientRuntime;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
@@ -116,6 +120,24 @@ public final class AbilityAttackCompatClientSmoke {
                     require(hits() == before, "A queued attack escaped into an open inventory");
                     client.gui.setScreen(null);
                     client.mouseHandler.grabMouse();
+                    TerminalHud.INSTANCE.toggleActive();
+                    require(TerminalHud.Companion.isActive() && client.mouseHandler.isMouseGrabbed(),
+                            "Expected terminal over a captured gameplay view: active=" + TerminalHud.Companion.isActive()
+                                    + ", grabbed=" + client.mouseHandler.isMouseGrabbed() + ", focused=" + client.isWindowActive()
+                                    + ", screen=" + client.gui.screen());
+                    rawAttackClick(client);
+                    require(!StructureMiningFeedback.click(client, Blocks.STONE.defaultBlockState(),
+                            client.player.position(), false), "Terminal accepted a structure attack");
+                    next(10);
+                }
+                case 10 -> {
+                    if (ticks < 60) return;
+                    require(hits() == before, "A terminal click triggered " + skill().getKeyString());
+                    TerminalHud.INSTANCE.toggleActive();
+                    next(11);
+                }
+                case 11 -> {
+                    require(hits() == before, "A terminal attack remained queued after closing");
                     KeyMapping.click(client.options.keyAttack.getKey());
                     next(4);
                 }
@@ -245,6 +267,16 @@ public final class AbilityAttackCompatClientSmoke {
         var method = client.keyboardHandler.getClass().getDeclaredMethod("keyPress", long.class, int.class, KeyEvent.class);
         method.setAccessible(true);
         method.invoke(client.keyboardHandler, client.getWindow().handle(), action, new KeyEvent(298, 0, 0));
+    }
+
+    private static void rawAttackClick(Minecraft client) throws ReflectiveOperationException {
+        var key = client.options.keyAttack.getKey();
+        require(key.getType() == InputConstants.Type.MOUSE, "Expected a mouse attack in the test profile");
+        var method = client.mouseHandler.getClass().getDeclaredMethod("onButton", long.class, MouseButtonInfo.class, int.class);
+        method.setAccessible(true);
+        var button = new MouseButtonInfo(key.getValue(), 0);
+        method.invoke(client.mouseHandler, client.getWindow().handle(), button, InputConstants.PRESS);
+        method.invoke(client.mouseHandler, client.getWindow().handle(), button, InputConstants.RELEASE);
     }
 
     private static void prepareDragonCharacter(net.minecraft.world.entity.player.Player player)

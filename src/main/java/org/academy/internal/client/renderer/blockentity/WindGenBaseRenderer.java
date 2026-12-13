@@ -8,6 +8,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -42,16 +43,12 @@ public final class WindGenBaseRenderer implements BlockEntityRenderer<WindGenBas
     public void submit(WindGenBaseRenderState state, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, CameraRenderState camera) {
         if (state.isMain) {
             poseStack.pushPose();
-            var yRot = state.facing.getOpposite().toYRot();
             poseStack.pushPose();
             poseStack.scale(1, 15 / 16f, 1);
             poseStack.translate(0, 1 / 16f, 0);
             WindGenPillarRenderer.renderPillar(poseStack, submitNodeCollector, state.lightCoords);
             poseStack.popPose();
-            poseStack.translate(0.5f, 0f, 0.5f);
-            poseStack.translate(0, 1.5f, 0);
-            poseStack.mulPose(Axis.XP.rotationDegrees(180));
-            poseStack.mulPose(Axis.YP.rotationDegrees(yRot));
+            positionBase(poseStack, state.facing);
             submitNodeCollector.submitModel(
                     WindGenBaseModel.MODEL,
                     state,
@@ -60,6 +57,13 @@ public final class WindGenBaseRenderer implements BlockEntityRenderer<WindGenBas
             );
             poseStack.popPose();
         } else WindGenPillarRenderer.renderPillar(poseStack, submitNodeCollector, state.lightCoords);
+    }
+
+    static void positionBase(PoseStack poseStack, Direction facing) {
+        poseStack.translate(0.5f, 1.5f, 0.5f);
+        poseStack.mulPose(Axis.XP.rotationDegrees(180));
+        // The model's screen is on local -Z, opposite the interaction plane's +Z offset.
+        poseStack.mulPose(Axis.YP.rotationDegrees(facing.toYRot()));
     }
 
     @Override

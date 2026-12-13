@@ -16,6 +16,7 @@ class MachineBlockMiningPropertiesTest {
             "ability_developer",
             "cat_engine",
             "omni_crafting_table",
+            "satellite_launch_pad",
             "solar_gen",
             "wind_gen_base",
             "wind_gen_pillar",

@@ -9,6 +9,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.ClientHooks;
+import org.academy.api.client.hud.terminal.TerminalHud;
 import org.academy.internal.common.network.PlayerLeftClickSwingPacket;
 import org.misaka.MisakaNetworkClient;
 
@@ -18,6 +19,7 @@ public final class StructureMiningFeedback {
     }
 
     public static boolean click(Minecraft minecraft, BlockState state, Vec3 point, boolean sound) {
+        if (TerminalHud.Companion.isActive()) return false;
         var event = ClientHooks.onClickInput(0, minecraft.options.keyAttack, InteractionHand.MAIN_HAND);
         if (event.shouldSwingHand()) {
             minecraft.player.swing(InteractionHand.MAIN_HAND);

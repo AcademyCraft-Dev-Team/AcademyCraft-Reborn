@@ -143,7 +143,7 @@ public final class VectorEnvironmentalFeedbackController {
         }
 
         if (shouldEmit(now, state.lastSoundTick, SOUND_INTERVAL_TICKS)) {
-            VectorReflection.Server.playReflectionSound(defender);
+            VectorCompatibilityEffectLimiter.playSound(defender, redirectKind);
             state.lastSoundTick = now;
         }
 

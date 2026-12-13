@@ -10,6 +10,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -59,6 +60,7 @@ import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -194,17 +196,22 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
         var vertical = right.cross(forward).normalize();
         var position = player.position().add(right.scale(offset.x()))
                 .add(vertical.scale(offset.y())).add(forward.scale(offset.z()));
-        if (dimensions == 0) return teleportEntity(target, new ProgramWorldPosition(
-                level.dimension().identifier(), position.x, position.y, position.z), null, 1, type);
-        if (type != TeleportProgramNodeCatalog.TargetType.ENTITY) {
-            throw new IllegalArgumentException("Dimension offsets require an entity target");
+        var origin = level.dimension().identifier();
+        var destinationDimension = origin;
+        if (dimensions != 0) {
+            if (type != TeleportProgramNodeCatalog.TargetType.ENTITY) {
+                throw new IllegalArgumentException("Dimension offsets require an entity target");
+            }
+            var dimensionsByName = level.getServer().levelKeys().stream()
+                    .map(ResourceKey::identifier)
+                    .sorted(Comparator.comparing(Identifier::toString))
+                    .toList();
+            var index = dimensionsByName.indexOf(origin);
+            destinationDimension = dimensionsByName.get(Math.floorMod((long) index + dimensions, dimensionsByName.size()));
         }
-        var dimensionsByName = new java.util.ArrayList<net.minecraft.resources.Identifier>();
-        for (var dimension : level.getServer().getAllLevels()) dimensionsByName.add(dimension.dimension().identifier());
-        dimensionsByName.sort(java.util.Comparator.comparing(net.minecraft.resources.Identifier::toString));
-        var index = dimensionsByName.indexOf(level.dimension().identifier());
-        var destinationIndex = Math.floorMod((long) index + dimensions, dimensionsByName.size());
-        var destination = new ProgramWorldPosition(dimensionsByName.get(destinationIndex), position.x, position.y, position.z);
+        var destination = new ProgramWorldPosition(destinationDimension, position.x, position.y, position.z);
+        // A full turn through the dimension list is still a range-limited local move.
+        if (destinationDimension.equals(origin)) return teleportEntity(target, destination, null, 1, type);
         var entity = requireEntityTarget(target);
         requireEntityInRange(entity);
         if (entity != player) requireMovementAllowed(entity);

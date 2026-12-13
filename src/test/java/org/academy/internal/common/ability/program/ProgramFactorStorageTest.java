@@ -52,7 +52,7 @@ class ProgramFactorStorageTest {
     }
 
     @Test
-    void aFullSelectionCanBeIndexedAndCombinedButCannotExceed1024Targets() {
+    void generalSelectionsCanBeIndexedAndCombinedButCannotExceed1024Targets() {
         var positions = java.util.stream.IntStream.range(0, 1024)
                 .<ProgramFactor>mapToObj(i -> new ProgramFactor.Vector(new ProgramVector(i % 32, 0, i / 32)))
                 .toList();
@@ -61,6 +61,38 @@ class ProgramFactorStorageTest {
         assertEquals(ProgramFactor.Empty.INSTANCE, selection.at(new ProgramFactor.Numeric(1025)));
         assertEquals(selection, selection.union(new ProgramFactor.Collection(List.of(positions.getFirst()))));
         assertThrows(IllegalArgumentException.class, () -> selection.union(new ProgramFactor.Collection(List.of(ENTITY))));
+        assertThrows(IllegalArgumentException.class, () -> selection.union(new ProgramFactor.Collection(
+                List.of(new ProgramFactor.Vector(new ProgramVector(55, 0, 0))))));
+    }
+
+    @Test
+    void largeBlockSelectionsSupportFilteringAndIndexingWithoutExpandingOtherBudgets() {
+        int max = ProgramFactor.Collection.MAX_BLOCK_POSITIONS;
+        var centers = java.util.stream.IntStream.range(0, max + 1).<ProgramFactor>mapToObj(i ->
+                new ProgramFactor.Vector(new ProgramVector(i % 128 - 63.5, -2.5, i / 128 + .5))).toList();
+        var full = new ProgramFactor.Collection(centers.subList(0, max));
+        assertEquals(centers.get(max - 1), full.at(new ProgramFactor.Numeric(max)));
+        assertEquals(ProgramFactor.Empty.INSTANCE, full.at(new ProgramFactor.Numeric(max + 1)));
+        var filtered = full.difference(new ProgramFactor.Collection(List.of(centers.getFirst())));
+        assertEquals(centers.subList(1, max), filtered.values());
+        assertEquals(filtered, full.intersection(filtered));
+        assertThrows(IllegalArgumentException.class, () -> new ProgramFactor.Collection(centers));
+        assertThrows(IllegalArgumentException.class, () -> filtered.union(new ProgramFactor.Collection(List.of(ENTITY))));
+        assertThrows(IllegalArgumentException.class, () -> new ProgramFactor.Collection(List.of(full)));
+        assertThrows(IllegalArgumentException.class, () -> ProgramFactorStorage.encode(full));
+    }
+
+    @Test
+    void expandedBlockBudgetAppliesOnlyAtTheTopLevel() {
+        int limit = ProgramFactor.Collection.MAX_MEMBERS;
+        var centers = java.util.stream.IntStream.rangeClosed(0, limit).<ProgramFactor>mapToObj(i ->
+                new ProgramFactor.Vector(new ProgramVector(i + .5, .5, .5))).toList();
+        var small = new ProgramFactor.Collection(centers.subList(0, limit));
+        var large = new ProgramFactor.Collection(centers);
+        assertEquals(List.of(small), new ProgramFactor.Collection(List.of(small)).values());
+        assertThrows(IllegalArgumentException.class, () -> new ProgramFactor.Collection(List.of(large)));
+        assertThrows(IllegalArgumentException.class, () -> new ProgramFactor.Collection(
+                java.util.Collections.nCopies(ProgramFactor.Collection.MAX_BLOCK_POSITIONS, large)));
     }
 
     @Test

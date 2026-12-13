@@ -6,6 +6,7 @@ import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.ability.program.ProgramInputView;
@@ -96,6 +97,7 @@ public final class PrecisionBoxQuerySmoke {
                     var frame = new ProgramExecutionFrame(ProgramActionTransaction.sequential(),
                             new ServerProgramTargetResolver(player, 24, 1024), invocation, null);
                     var context = new ProgramVmContext(level.getGameTime(), new HashMap<>(), new HashMap<>(), frame);
+                    if (!air && cast == 0) verifyNearbyBlocks(player, context, low, before);
                     context.enterNode(1, CommonProgramNodeIds.FACTOR_BOX_TARGETS);
                     var page = box.execute(context, config, corners).outputs().get("value");
                     check(box.execute(context, config, corners).outputs().get("value").equals(page), "Page advanced within a cast");
@@ -127,6 +129,33 @@ public final class PrecisionBoxQuerySmoke {
         } finally {
             before.forEach((pos, state) -> level.setBlock(pos, state, Block.UPDATE_CLIENTS));
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void verifyNearbyBlocks(ServerPlayer player, ProgramVmContext context, BlockPos low, Map<BlockPos, BlockState> fixture) {
+        // The same 2048 blocks that require two box pages should fit in one nearby selection.
+        var id = AcademyCraft.academy("program/core/query/factor_nearby");
+        var nearby = (ProgramNodeExecutor<String>) CommonProgramExecutors.INSTANCE.find(id);
+        var center = new ProgramVector(low.getX() + 8, low.getY() + 4, low.getZ() + 8);
+        var inputs = new ProgramInputView(Map.of("position", List.of(new ProgramValue<>(VECTOR, center)),
+                "radius", List.of(new ProgramValue<>(FLOAT, 12.0))));
+        context.enterNode(2, id);
+        var selection = (ProgramFactor.Collection) nearby.execute(context, "block", inputs).outputs().get("value").value();
+        var missing = new HashSet<>(fixture.keySet());
+        double previous = -1;
+        for (var value : selection.values()) {
+            var point = ((ProgramFactor.Vector) value).value();
+            double distance = point.subtract(center).lengthSquared();
+            check(distance >= previous && distance <= 144, "Nearby blocks are unordered or outside the input radius");
+            previous = distance;
+            missing.remove(BlockPos.containing(point.x(), point.y(), point.z()));
+        }
+        check(missing.isEmpty(), "Nearby block query missed " + missing.size() + " cells");
+        // Cut through a group of equally distant centers to exercise deterministic eviction.
+        var bounded = new NearbyBlockQuery(new Vec3(center.x(), center.y(), center.z()), 12,
+                ProgramReach.query(player).resolve(), 37);
+        check(bounded.find(player.level(), (_, _) -> true).equals(selection.values().subList(0, 37)),
+                "A capped query must retain the nearest centers in the same order");
     }
 
     private static void check(boolean valid, String detail) {

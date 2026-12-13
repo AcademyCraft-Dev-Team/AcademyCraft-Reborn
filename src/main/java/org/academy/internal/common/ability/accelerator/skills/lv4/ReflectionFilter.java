@@ -115,7 +115,7 @@ public final class ReflectionFilter extends Skill {
     }
 
     public static float getReflectionMaintenanceCost(ServerPlayer player) {
-        var data = normalizeData(Server.getOrCreateData(player));
+        var data = Server.getOrCreateData(player);
         var modeCost = switch (data.getMode()) {
             case REFLECT_ALL -> 40.0f;
             case POSITIVE_FILTER -> 60.0f;
@@ -365,9 +365,7 @@ public final class ReflectionFilter extends Skill {
             var playerData = AbilitySystemServer.getSystem(player).getPlayerData(player.getUUID());
             playerData.markDirty();
             sync(player, data);
-            if (Skills.VECTOR_REFLECTION.get().isEnabled(player)) {
-                VectorReflection.Server.purgeProtectedEffects(player);
-            }
+            VectorReflection.Server.purgeProtectedEffects(player);
             if (!hasSameConfiguration(previous, data)) skill.reportTrigger(player);
         }
 
@@ -375,13 +373,14 @@ public final class ReflectionFilter extends Skill {
             var skill = Skills.REFLECTION_FILTER.get();
             var system = AbilitySystemServer.getSystem(player);
             var playerData = system.getPlayerData(player.getUUID());
-            var map = playerData.getMutableSkillDataMap();
-            var raw = map.get(skill.getKeyString());
+            var raw = playerData.getSkillDataMap().get(skill.getKeyString());
+            // An entry in the skill map grants the skill. Unlearned filters only use transient defaults.
+            if (raw == null) return new Data();
             if (raw instanceof Data data) return normalizeData(data);
 
             var data = (Data) skill.createData();
-            if (raw != null) mergeProgress(data, raw);
-            map.put(skill.getKeyString(), data);
+            mergeProgress(data, raw);
+            playerData.getMutableSkillDataMap().put(skill.getKeyString(), data);
             playerData.markDirty();
             return data;
         }
@@ -445,7 +444,8 @@ public final class ReflectionFilter extends Skill {
 
         @SubscribePacket
         public static void handleSync(SyncPacket packet) {
-            var data = new Data();
+            var data = AbilitySystemClient.getSkillData(Skills.REFLECTION_FILTER.get(), Data.class)
+                    .orElseGet(Data::new);
             data.mode = packet.mode;
             data.whitelist = new ArrayList<>(packet.whitelist);
             data.blacklist = new ArrayList<>(packet.blacklist);

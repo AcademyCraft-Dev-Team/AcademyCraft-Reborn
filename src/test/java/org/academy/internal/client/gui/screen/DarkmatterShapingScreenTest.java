@@ -9,6 +9,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DarkmatterShapingScreenTest {
     @Test
+    void batchesUseWholeNumbersAndShowTheFullDiscountedCost() {
+        assertEquals(0, DarkmatterBatchSelector.parse(""));
+        assertEquals(0, DarkmatterBatchSelector.parse("-1"));
+        assertEquals(0, DarkmatterBatchSelector.parse("1.5"));
+        assertEquals(0, DarkmatterBatchSelector.parse("123"));
+        assertEquals(1, DarkmatterBatchSelector.parse("1"));
+        assertEquals(64, DarkmatterBatchSelector.parse("64"));
+        assertEquals("12", DarkmatterShapingScreen.formatCost(12));
+        assertEquals("12.15", DarkmatterShapingScreen.formatCost(4.5f * .9f * 3));
+        assertEquals("10.8", DarkmatterShapingScreen.formatCost(4 * .9f * 3));
+    }
+
+    @Test
     void blockPropertiesAcceptExactDecimalsAndRejectInvalidNumbers() {
         assertEquals(4.25f, DarkmatterShapingScreen.parseBlockNumber("4.25", 0, 50));
         assertEquals(4.25f, DarkmatterShapingScreen.parseBlockNumber("4,25", 0, 50));
@@ -31,6 +44,8 @@ class DarkmatterShapingScreenTest {
             var lo = DarkmatterShapingScreen.computeLayout(vp[0], vp[1]);
             assertTrue(lo.panelW() <= vp[0], "panelW overflow at " + vp[0] + "x" + vp[1]);
             assertTrue(lo.panelH() <= vp[1], "panelH overflow at " + vp[0] + "x" + vp[1]);
+            assertTrue(lo.batchX() - lo.pad() - 10 >= 120);
+            assertEquals(lo.panelW() - lo.pad(), lo.batchX() + DarkmatterBatchSelector.WIDTH);
             assertTrue(lo.pad() + lo.leftColW() < lo.leftSepX());
             assertTrue(lo.leftSepX() < lo.midColX());
             assertTrue(lo.midColX() + lo.midColW() < lo.rightSepX());

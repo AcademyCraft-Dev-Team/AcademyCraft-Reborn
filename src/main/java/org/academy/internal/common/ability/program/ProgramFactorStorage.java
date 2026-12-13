@@ -74,6 +74,9 @@ final class ProgramFactorStorage {
                 result.add(reference.name());
             }
             case ProgramFactor.Collection collection -> {
+                if (collection.values().size() > ProgramFactor.Collection.MAX_MEMBERS) {
+                    throw new IllegalArgumentException("Too many stored factor members");
+                }
                 result.add("collection");
                 var members = new JsonArray();
                 collection.values().forEach(value -> members.add(write(value)));

@@ -636,6 +636,18 @@ public final class DarkmatterResourceGameTests {
                 helper.succeed();
             }
         },
+        SHAPING_BATCHES("shaping_batches", 40) {
+            @Override
+            void run(GameTestHelper helper) {
+                var player = createPlayer(helper, 5);
+                try {
+                    DarkmatterShapingBatchGameTest.verify(helper, player);
+                } finally {
+                    removePlayer(helper, player);
+                }
+                helper.succeed();
+            }
+        },
         SHAPING_CONTEXTS_CONSUME_AND_MUTATE_SERVER_INVENTORY(
                 "shaping_contexts_consume_and_mutate_server_inventory", 40) {
             @Override

@@ -12,6 +12,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.client.renderer.OrientedCylinderBeam;
+import org.academy.internal.client.render.vfx.WorldLineOverlayPass;
 import org.academy.internal.client.renderer.blockentity.state.EnergyLaserTowerRenderState;
 import org.academy.internal.common.world.entity.misaka.RelaySatelliteEntity;
 import org.academy.internal.common.world.level.block.EnergyLaserTowerBlock;
@@ -108,7 +109,7 @@ public final class EnergyLaserTowerRenderer
             super.submit(renderState, poseStack, nodeCollector, cameraRenderState);
         }
         if (renderState.beamActive) {
-            submitBeam(renderState, poseStack, nodeCollector);
+            submitBeam(renderState, poseStack, WorldLineOverlayPass.blockEffects(nodeCollector));
         }
     }
 

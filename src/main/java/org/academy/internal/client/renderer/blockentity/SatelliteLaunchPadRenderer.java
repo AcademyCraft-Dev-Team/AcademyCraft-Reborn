@@ -15,6 +15,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.client.render.Render;
+import org.academy.internal.client.render.vfx.WorldLineOverlayPass;
 import org.academy.internal.client.renderer.RelayPlatformGeo;
 import org.academy.internal.common.world.level.block.entity.SatelliteLaunchPadBlockEntity;
 import org.joml.Matrix4f;
@@ -107,7 +108,8 @@ public final class SatelliteLaunchPadRenderer
         float y0 = 0.01f;
         float y1 = height;
 
-        renderTasks.submitCustomGeometry(poseStack, Render.RenderTypes.POS_COLOR_QUADS, (pose, consumer) -> {
+        var effects = WorldLineOverlayPass.blockEffects(renderTasks);
+        effects.submitCustomGeometry(poseStack, Render.RenderTypes.POS_COLOR_QUADS, (pose, consumer) -> {
             Matrix4f matrix = pose.pose();
             quad(consumer, matrix, r, g, b, x0, y1, z0, x1, y1, z0, x1, y1, z1, x0, y1, z1);
             quad(consumer, matrix, r, g, b, x0, y0, z1, x1, y0, z1, x1, y0, z0, x0, y0, z0);

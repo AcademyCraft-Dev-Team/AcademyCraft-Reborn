@@ -354,6 +354,19 @@ public final class SkillRepairGameTests {
         var target = helper.spawn(EntityTypes.COW, 5, 3, 5);
         var id = target.getUUID();
         var targetOrigin = target.position();
+        for (int wrap : new int[]{dimensions.size(), -dimensions.size()}) {
+            runtime.teleportRelative(target, new ProgramVector(0, 0, 2), wrap,
+                    TeleportProgramNodeCatalog.TargetType.ENTITY).validate();
+            var distant = runtime.teleportRelative(target, new ProgramVector(0, far.y - player.getY(), 384), wrap,
+                    TeleportProgramNodeCatalog.TargetType.ENTITY);
+            boolean rejected = false;
+            try {
+                distant.validate();
+            } catch (IllegalArgumentException expected) {
+                rejected = true;
+            }
+            helper.assertTrue(rejected, "Relative dimension offset " + wrap + " bypassed local teleport range");
+        }
         var remotePoint = player.position().add(384, remote.getMaxY() - 8 - player.getY(), 0);
         var targetBlock = BlockPos.containing(remotePoint);
         for (var cell : BlockPos.betweenClosed(targetBlock.offset(-2, -2, -2), targetBlock.offset(2, 3, 2))) {

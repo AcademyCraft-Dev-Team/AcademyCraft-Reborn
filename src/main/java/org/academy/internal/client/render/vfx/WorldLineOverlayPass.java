@@ -10,9 +10,11 @@ import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import org.academy.AcademyCraft;
+import org.academy.api.client.compatibility.IrisIntegration;
 import org.academy.api.client.render.MatrixStack;
 import org.academy.api.client.render.Render;
 import org.joml.Matrix4fc;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -29,12 +31,32 @@ public final class WorldLineOverlayPass {
     private static final SubmitNodeStorage WORLD_STORAGE = new SubmitNodeStorage();
     private static final AtomicBoolean FAILURE_LOGGED = new AtomicBoolean();
     private static boolean worldPassAvailable = true;
+    private static @Nullable SubmitNodeCollector irisBlockCollector;
+    private static boolean hasFeatures;
 
     private WorldLineOverlayPass() {
     }
 
     public static void beginFrame(ClientLevel level) {
+        if (hasFeatures) drain();
+        irisBlockCollector = null;
         WORLD_QUEUE.beginFrame(level);
+    }
+
+    public static void beginBlockEntities(SubmitNodeCollector output) {
+        irisBlockCollector = worldPassAvailable && IrisIntegration.isShaderPackInUse()
+                && !IrisIntegration.isRenderingShadowPass() ? output : null;
+    }
+
+    public static void endBlockEntities() {
+        irisBlockCollector = null;
+    }
+
+    /** Route only the main Iris world pass, never previews or shadow replays, through the late depth-tested pass. */
+    public static SubmitNodeCollector blockEffects(SubmitNodeCollector output) {
+        if (output != irisBlockCollector) return output;
+        hasFeatures = true;
+        return WORLD_STORAGE;
     }
 
     public static boolean accepts(RenderType renderType) {
@@ -66,7 +88,7 @@ public final class WorldLineOverlayPass {
     public static void renderWorld(FeatureRenderDispatcher dispatcher, Matrix4fc modelViewMatrix) {
         var minecraft = Minecraft.getInstance();
         var overlays = WORLD_QUEUE.consume(minecraft.level);
-        if (overlays.isEmpty() || !worldPassAvailable) return;
+        if ((!hasFeatures && overlays.isEmpty()) || !worldPassAvailable) return;
 
         try {
             for (var overlay : overlays) {
@@ -97,6 +119,7 @@ public final class WorldLineOverlayPass {
     }
 
     private static void drain() {
+        hasFeatures = false;
         WORLD_STORAGE.drainPhases(ignored -> {
         });
     }

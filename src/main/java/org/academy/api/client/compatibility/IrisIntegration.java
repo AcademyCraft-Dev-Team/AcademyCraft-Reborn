@@ -20,4 +20,8 @@ public final class IrisIntegration {
     public static boolean isShaderPackInUse() {
         return hasIris() && IrisApi.getInstance().isShaderPackInUse();
     }
+
+    public static boolean isRenderingShadowPass() {
+        return hasIris() && IrisApi.getInstance().isRenderingShadowPass();
+    }
 }

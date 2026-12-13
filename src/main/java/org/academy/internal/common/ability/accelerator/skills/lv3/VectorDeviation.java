@@ -216,7 +216,7 @@ public class VectorDeviation extends Skill {
     }
 
     public static final class Server {
-        private static void playDeviationSound(ServerPlayer player) {
+        public static void playDeviationSound(ServerPlayer player) {
             AbilitySoundFeedback.playThrottled(player, "academy:vector_deviation", 10,
                     SoundEvents.VECTOR_DEVIATION.get(), SoundSource.PLAYERS, 1.0f, 1.05f);
         }
@@ -238,6 +238,8 @@ public class VectorDeviation extends Skill {
             if (!skill.isEnabled(player)) {
                 clearState(player);
                 VectorReflection.Server.clearProtection(player);
+            } else {
+                VectorReflection.Server.purgeProtectedEffects(player);
             }
         }
 

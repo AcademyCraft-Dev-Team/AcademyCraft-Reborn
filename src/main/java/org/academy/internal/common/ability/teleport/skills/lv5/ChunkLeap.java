@@ -13,6 +13,7 @@ import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.client.ability.teleport.ChunkLeapClientConfig;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
@@ -68,17 +69,12 @@ public final class ChunkLeap extends Skill {
     @Override
     public void initClient() {
         var key = getKey();
-        AcademyCraftConfig.registerTypeHandler(key,
-                org.academy.internal.client.ability.teleport.ChunkLeapClientConfig.Action.INSTANCE);
-        var config = AcademyCraftClient.Config.INSTANCE
-                .<org.academy.internal.client.ability.teleport.ChunkLeapClientConfig>getConfig(key);
+        AcademyCraftConfig.registerTypeHandler(key, ChunkLeapClientConfig.Action.INSTANCE);
+        var config = AcademyCraftClient.Config.INSTANCE.<ChunkLeapClientConfig>getConfig(key);
         config.registerSettings(this);
         ChunkLeapPackets.initClient();
-        InputSystem.addScreenKeyBinding(Client.KEY_NAME_OPEN, config.getKeyBinding(
-                Client.KEY_NAME_OPEN,
-                InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_C,
-                        InputConstants.PRESS, InputConstants.MOD_ALT)
-        ), ctx -> Client.openMap());
+        // Initialize Client.SKILL_INFO before the developer tree fills missing nodes.
+        Client.registerKeyBinding(config);
     }
 
     @Override
@@ -99,6 +95,14 @@ public final class ChunkLeap extends Skill {
                 )
         );
         public static final String KEY_NAME_OPEN = SkillNames.CHUNK_LEAP + "_open";
+
+        private static void registerKeyBinding(ChunkLeapClientConfig config) {
+            InputSystem.addScreenKeyBinding(KEY_NAME_OPEN, config.getKeyBinding(
+                    KEY_NAME_OPEN,
+                    InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_C,
+                            InputConstants.PRESS, InputConstants.MOD_ALT)
+            ), ctx -> openMap());
+        }
 
         /** Opens the map, or closes it when the map is already on screen. */
         private static void openMap() {

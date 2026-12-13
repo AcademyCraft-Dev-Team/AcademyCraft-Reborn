@@ -86,12 +86,12 @@ public final class VectorReflectionClientRuntime {
     }
 
     public static boolean shouldReflectEffect(LocalPlayer player, MobEffectInstance effect) {
-        if (!isReflectionProtected(player) || effect == null) return false;
+        if (effect == null || !isProtected(player)) return false;
         var data = AbilitySystemClient
                 .getSkillData(Skills.REFLECTION_FILTER.get(), ReflectionFilter.Data.class)
-                .filter(ReflectionFilter.Data::isEnabled)
-                .orElseGet(ReflectionFilter.Data::new);
-        return !ReflectionFilter.shouldAcceptEffect(data, effect);
+                .filter(ReflectionFilter.Data::isEnabled);
+        if (data.isEmpty() && !isReflectionProtected(player)) return false;
+        return !ReflectionFilter.shouldAcceptEffect(data.orElseGet(ReflectionFilter.Data::new), effect);
     }
 
     public static boolean shouldPreventInvisibility(LocalPlayer player) {

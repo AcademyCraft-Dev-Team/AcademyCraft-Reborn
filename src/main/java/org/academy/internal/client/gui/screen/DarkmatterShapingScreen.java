@@ -3,6 +3,7 @@ package org.academy.internal.client.gui.screen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.gui.drawable.ColorDrawable;
 import org.academy.api.client.gui.drawable.StateListDrawable;
@@ -17,6 +18,7 @@ import org.academy.internal.client.gui.chrome.SkillPanelScaffold;
 import org.academy.internal.client.gui.chrome.TerminalFrameWidget;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterShaping;
+import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 
 import java.util.*;
 
@@ -50,7 +52,11 @@ public final class DarkmatterShapingScreen extends UiScreen {
             int liquidCostY,
             int liquidParamsY,
             int liquidParamsHeight
-    ) {}
+    ) {
+        int batchX() {
+            return panelW - pad - DarkmatterBatchSelector.WIDTH;
+        }
+    }
 
     static LayoutMetrics computeLayout(int screenW, int screenH) {
         var bounds = SkillPanelScaffold.standardPanelBounds(screenW, screenH, 444, 232, 244, 168);
@@ -123,6 +129,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
     private TextWidget blockEffectLabel;
     private TextInputWidget hardnessInput;
     private TextInputWidget resistanceInput;
+    private DarkmatterBatchSelector batchSelector;
     private ButtonWidget createButton;
     private float blockHardness = DarkmatterBlockProfile.DEFAULT.hardness();
     private float blockResistance = DarkmatterBlockProfile.DEFAULT.explosionResistance();
@@ -169,10 +176,15 @@ public final class DarkmatterShapingScreen extends UiScreen {
         panel.addChild("right_separator", verticalRule(SkillGuiTokens.DIVIDER_INNER, layout.rightSepX(), layout.bodyTop(), sepH));
 
         var title = label("screen.academy.darkmatter_shaping.title", SkillGuiTokens.FONT_TITLE);
+        if (panelW < 300) title.setTextSize(SkillGuiTokens.FONT_BODY);
         title.setGravity(Gravity.CENTER_LEFT);
         title.setLayoutParams(new FrameLayoutWidget.LayoutParams()
-                .size(Math.max(24, panelW - pad * 2 - 8), 14).gravity(Gravity.TOP_LEFT).margin(pad + 6, 5, 0, 0));
+                .size(Math.max(24, layout.batchX() - pad - 10), 14).gravity(Gravity.TOP_LEFT).margin(pad + 6, 5, 0, 0));
         panel.addChild("title", title);
+        batchSelector = new DarkmatterBatchSelector(batchSelector == null ? "1" : batchSelector.text(), this::refreshSummary);
+        batchSelector.setLayoutParams(new FrameLayoutWidget.LayoutParams()
+                .size(DarkmatterBatchSelector.WIDTH, 16).gravity(Gravity.TOP_LEFT).margin(layout.batchX(), 4, 0, 0));
+        panel.addChild("batches", batchSelector);
         getRoot().addChild("darkmatter_shaping", panel);
 
         buildShapeList(panel);
@@ -740,10 +752,12 @@ public final class DarkmatterShapingScreen extends UiScreen {
 
     private DarkmatterShaping.Server.ModifierValidation clientValidation(
             Map<String, Integer> candidate) {
-        return DarkmatterShaping.Server.validateModifiers(selectedShape, candidate,
-                Math.clamp(AbilitySystemClient.getDarkmatterLevel(), 1, 5),
-                AbilitySystemClient.getSkillProficiencyMilestone(
-                        Skills.DARKMATTER_SHAPING.get()));
+        return DarkmatterShaping.Server.validateModifiers(selectedShape, candidate, currentAbilityLevel(), milestone());
+    }
+
+    private static int milestone() {
+        return ProficiencyPolicy.client().enabled()
+                ? AbilitySystemClient.getSkillProficiencyMilestone(Skills.DARKMATTER_SHAPING.get()) : 0;
     }
 
     private void refreshSummary() {
@@ -776,13 +790,14 @@ public final class DarkmatterShapingScreen extends UiScreen {
         budgetLabel.setText(Component.translatable(
                 "screen.academy.darkmatter_shaping.budget",
                 validation.usedPoints(), validation.budget()).getString());
-        var milestone = AbilitySystemClient.getSkillProficiencyMilestone(
-                Skills.DARKMATTER_SHAPING.get());
-        var rawCost = liquidMode ? blockLiquid.baseMatterCost()
-                : selectedShape.baseMatterCost() + validation.usedPoints() * 0.5f;
-        var cost = rawCost * (milestone >= 1 ? 0.9f : 1.0f);
-        costLabel.setText(Component.translatable(
-                "screen.academy.darkmatter_shaping.cost", cost).getString());
+        batchSelector.refresh(requestPending);
+        int batches = batchSelector.batches();
+        var validBatches = batchSelector.valid();
+        var cost = validBatches ? DarkmatterShaping.Server.batchCost(
+                liquidMode ? blockLiquid.baseMatterCost() : selectedShape.baseMatterCost(),
+                liquidMode ? 0 : validation.usedPoints(), milestone(), batches) : 0;
+        costLabel.setText(validBatches ? Component.translatable(
+                "screen.academy.darkmatter_shaping.cost", formatCost(cost)).getString() : "");
         var key = "screen.academy.darkmatter_shaping.block_behavior.";
         var template = blockBehavior.template()
                 .flatMap(net.minecraft.core.registries.BuiltInRegistries.BLOCK::getOptional)
@@ -791,9 +806,9 @@ public final class DarkmatterShapingScreen extends UiScreen {
         updateBlockSummary(blockTemplateLabel, Component.translatable(key + "template_summary", template));
         updateBlockSummary(blockEffectLabel, Component.translatable(key + "effect_summary",
                 Component.translatable(key + "effect." + blockBehavior.effect().id())));
-        parametersLabel.setText(liquidMode ? Component.translatable(
-                "screen.academy.darkmatter_shaping.form.requires_bucket").getString() : parameterText(previewProfile()));
-        var canCreate = !requestPending && validation.valid() && validBlockNumbers();
+        parametersLabel.setText(!liquidMode ? parameterText(previewProfile()) : validBatches ? Component.translatable(
+                "screen.academy.darkmatter_shaping.form.requires_bucket", batches).getString() : "");
+        var canCreate = !requestPending && validBatches && validation.valid() && validBlockNumbers();
         if (createButton != null) {
             createButton.setEnabled(canCreate);
             createButton.setAlpha(canCreate ? 1.0f : 0.34f);
@@ -801,12 +816,23 @@ public final class DarkmatterShapingScreen extends UiScreen {
         if (!requestPending) {
             var requiredLevel = firstLockedRequirement();
             if (requiredLevel > 0) showLevelRequirement(requiredLevel);
+            else if (!validBatches) statusLabel.setText(Component.translatable(
+                    DarkmatterShaping.Result.INVALID_BATCHES.translationKey()).getString());
             else if (!validBlockNumbers()) statusLabel.setText(Component.translatable(
                     "screen.academy.darkmatter_shaping.block.invalid_number").getString());
             else if (!validation.valid()) statusLabel.setText(Component.translatable(
                     DarkmatterShaping.Result.INVALID_PROFILE.translationKey()).getString());
-            else statusLabel.setText("");
+            else statusLabel.setText(Component.translatable(
+                    "screen.academy.darkmatter_shaping.output", liquidMode ? new ItemStack(blockLiquid.bucket()).getHoverName()
+                            : Component.translatable(selectedShape.translationKey()),
+                    selectedShape.isArmor() ? batches : batches * selectedShape.outputCount()).getString());
         }
+    }
+
+    static String formatCost(float cost) {
+        var value = String.format(Locale.ROOT, "%.2f", cost);
+        return value.endsWith(".00") ? value.substring(0, value.length() - 3)
+                : value.endsWith("0") ? value.substring(0, value.length() - 1) : value;
     }
 
     private void updateBlockSummary(TextWidget label, Component component) {
@@ -886,8 +912,9 @@ public final class DarkmatterShapingScreen extends UiScreen {
     private void submit() {
         if (requestPending) return;
         var validation = clientValidation(modifiers);
-        if (!validation.valid() || !validBlockNumbers()) return;
+        if (!validation.valid() || !validBlockNumbers() || !batchSelector.valid()) return;
         requestPending = true;
+        batchSelector.refresh(true);
         statusLabel.setText(Component.translatable(
                 "screen.academy.darkmatter_shaping.status.waiting").getString());
         if (createButton != null) {
@@ -895,9 +922,9 @@ public final class DarkmatterShapingScreen extends UiScreen {
             createButton.setAlpha(0.34f);
         }
         if (selectedShape == DarkmatterShape.BLOCK && blockLiquid != null) {
-            DarkmatterShaping.Client.fillBucket(blockLiquid);
+            DarkmatterShaping.Client.fillBucket(blockLiquid, batchSelector.batches());
         } else {
-            DarkmatterShaping.Client.shape(selectedShape, alphaPercent, modifiers, blockProfile());
+            DarkmatterShaping.Client.shape(selectedShape, alphaPercent, modifiers, blockProfile(), batchSelector.batches());
         }
     }
 

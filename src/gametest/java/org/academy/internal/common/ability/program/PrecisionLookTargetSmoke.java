@@ -116,8 +116,12 @@ public final class PrecisionLookTargetSmoke {
                     "Default Teleport scan missed a distant block");
             check(((ProgramFactor.Collection) query(nearby, context, "entity", fullScan)).values().contains(expectedEntity),
                     "Explicit 64-block Teleport scan missed a distant entity");
+            check(((ProgramFactor.Collection) query(nearby, context, "block", fullScan)).values().contains(expectedBlock),
+                    "Explicit 64-block Teleport scan missed a distant block");
             check(!((ProgramFactor.Collection) query(nearby, context, "entity", shortScan)).values().contains(expectedEntity),
                     "Explicit 16-block scan ignored its input");
+            check(!((ProgramFactor.Collection) query(nearby, context, "block", shortScan)).values().contains(expectedBlock),
+                    "Explicit 16-block block scan ignored its input");
         } finally {
             target.discard();
             level.setBlock(block, previous, Block.UPDATE_CLIENTS);

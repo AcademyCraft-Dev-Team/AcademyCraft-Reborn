@@ -3,6 +3,7 @@ package org.academy.internal.client.ability;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import org.academy.api.client.hud.terminal.TerminalHud;
 import org.academy.internal.client.ability.mentalout.MentalIntrusionClientState;
 import org.academy.internal.client.ability.mentalout.PlayerControlClientState;
 import org.academy.internal.common.attachment.AttachmentTypes;
@@ -66,7 +67,7 @@ public final class AbilityAttackInput {
     private static boolean allowed(Minecraft minecraft) {
         var player = minecraft.player;
         if (player == null || minecraft.level == null || minecraft.gameMode == null
-                || minecraft.gui.screen() != null || minecraft.isPaused()
+                || minecraft.gui.screen() != null || TerminalHud.Companion.isActive() || minecraft.isPaused()
                 || !minecraft.mouseHandler.isMouseGrabbed() || !player.isAlive()
                 || player.isSpectator() || player.isUsingItem()
                 || !minecraft.options.keyAttack.isConflictContextAndModifierActive()

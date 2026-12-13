@@ -2,6 +2,7 @@ package org.academy.internal.common.ability.accelerator.reflection.compat;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
+import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 
 import java.util.HashMap;
@@ -32,7 +33,14 @@ public final class VectorCompatibilityEffectLimiter {
             LAST_EFFECT_TICKS.entrySet().removeIf(entry -> now - entry.getValue() > 100L);
         }
         VectorReflection.Server.spawnGlowCircle(defender, direction, position);
-        VectorReflection.Server.playReflectionSound(defender);
+        playSound(defender, kind);
+    }
+
+    static void playSound(ServerPlayer defender, VectorRedirectKind kind) {
+        switch (kind) {
+            case REFLECTION -> VectorReflection.Server.playReflectionSound(defender);
+            case REFRACTION -> VectorDeviation.Server.playDeviationSound(defender);
+        }
     }
 
     public static synchronized void clear(ServerPlayer defender) {

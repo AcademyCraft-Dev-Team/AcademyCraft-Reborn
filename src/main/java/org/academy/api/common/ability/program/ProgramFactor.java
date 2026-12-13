@@ -55,16 +55,35 @@ public sealed interface ProgramFactor {
     }
 
     record Collection(List<ProgramFactor> values) implements ProgramFactor {
-        /** Maximum number of targets returned by one precision selection node. */
+        /** Default selection and action budget. */
         public static final int MAX_MEMBERS = 1_024;
+        /** Larger flat selections of block centers, including filtered nearby-block results. */
+        public static final int MAX_BLOCK_POSITIONS = 16_384;
         public static final int MAX_DEPTH = 8;
         private static final int MAX_VALUES = 4_096;
 
         public Collection {
-            if (values.size() > MAX_MEMBERS) throw new IllegalArgumentException("Too many factor members");
+            if (values.size() > MAX_BLOCK_POSITIONS) throw new IllegalArgumentException("Too many factor members");
+            boolean large = values.size() > MAX_MEMBERS;
+            // Check before hashing: large block results cannot themselves be nested.
+            for (var member : values) {
+                if (member instanceof Collection nested && nested.values.size() > MAX_MEMBERS) {
+                    throw new IllegalArgumentException("Too many nested factor members");
+                }
+                if (large && (!(member instanceof Vector(var point))
+                        || !center(point.x()) || !center(point.y()) || !center(point.z()))) {
+                    throw new IllegalArgumentException("Too many factor members");
+                }
+            }
             values = List.copyOf(new LinkedHashSet<>(values));
-            int remaining = MAX_VALUES - 1;
-            for (var value : values) remaining = count(value, 1, remaining);
+            if (!large) {
+                int remaining = MAX_VALUES - 1;
+                for (var value : values) remaining = count(value, 1, remaining);
+            }
+        }
+
+        private static boolean center(double coordinate) {
+            return coordinate - Math.floor(coordinate) == 0.5;
         }
 
         public ProgramFactor at(Numeric index) {

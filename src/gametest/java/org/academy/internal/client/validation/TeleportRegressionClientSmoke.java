@@ -1,11 +1,13 @@
 package org.academy.internal.client.validation;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -27,8 +29,11 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.client.ability.AbilitySystemClient;
+import org.academy.api.client.input.InputSystem;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.AbilityCategories;
+import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.program.PrecisionMentalSettlementSmoke;
 import org.academy.internal.common.ability.teleport.TeleportRegressionSmoke;
 import org.academy.internal.common.ability.teleport.area.AreaTeleportState;
@@ -36,6 +41,7 @@ import org.academy.internal.common.ability.teleport.skills.lv4.area.AreaTeleport
 import org.academy.internal.common.ability.teleport.skills.lv4.area.AreaTeleportStart;
 import org.academy.internal.common.world.level.block.MultiBlock;
 import org.academy.internal.common.world.level.block.entity.AbilityDeveloperBlockEntity;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.nio.file.Files;
 import java.util.List;
@@ -99,6 +105,7 @@ public final class TeleportRegressionClientSmoke {
             if (phase == Phase.JOIN) {
                 if (client.gui.screen() instanceof LevelLoadingScreen || ++stableTicks < 40) return;
                 client.gui.setScreen(null);
+                checkChunkLeapNode();
                 client.getTutorial().setStep(TutorialSteps.NONE);
                 client.options.setCameraType(CameraType.FIRST_PERSON);
                 if (!client.gui.hud.isHidden()) client.gui.hud.toggle();
@@ -131,6 +138,19 @@ public final class TeleportRegressionClientSmoke {
             }
         } catch (Throwable failure) {
             finish(client, failure);
+        }
+    }
+
+    private static void checkChunkLeapNode() {
+        var category = AbilityCategories.TELEPORT.get();
+        var before = AbilitySystemClient.getCategorySkillInfos(category);
+        var key = new KeyEvent(InputConstants.KEY_C, 0, InputConstants.MOD_ALT);
+        InputSystem.handleKey(InputConstants.PRESS, key, new CallbackInfo("chunkLeapPress", true));
+        InputSystem.handleKey(InputConstants.RELEASE, key, new CallbackInfo("chunkLeapRelease", true));
+        var after = AbilitySystemClient.getCategorySkillInfos(category);
+        if (before.stream().filter(info -> info.skill() == Skills.CHUNK_LEAP.get()).count() != 1
+                || !after.equals(before)) {
+            throw new AssertionError("First map shortcut changed the developer skill tree");
         }
     }
 
