@@ -27,6 +27,9 @@ public class MenuTypes {
     public static final DeferredHolder<MenuType<?>, MenuType<EnergyLaserTowerMenu>> ENERGY_LASER_TOWER =
             MENU_TYPES.register("energy_laser_tower",
                     () -> new MenuType<>(EnergyLaserTowerMenu::new, FeatureFlags.VANILLA_SET));
+    public static final DeferredHolder<MenuType<?>, MenuType<MisakaDiningTableMenu>> MISAKA_DINING_TABLE =
+            MENU_TYPES.register("misaka_dining_table",
+                    () -> new MenuType<>(MisakaDiningTableMenu::new, FeatureFlags.VANILLA_SET));
 
     private MenuTypes() {
     }

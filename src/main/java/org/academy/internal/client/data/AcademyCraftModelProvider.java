@@ -48,6 +48,12 @@ public final class AcademyCraftModelProvider extends ModelProvider {
     }
 
     @Override
+    protected Stream<? extends Holder<Item>> getKnownItems() {
+        // The terminal's item definition is maintained in src/main/resources.
+        return super.getKnownItems().filter(holder -> holder.value() != Items.ACADEMY_CONTROL_TERMINAL.get());
+    }
+
+    @Override
     protected void registerModels(BlockModelGenerators blockModels, ItemModelGenerators itemModels) {
         var providerW = createDefault(
                 _ ->
@@ -136,6 +142,7 @@ public final class AcademyCraftModelProvider extends ModelProvider {
         blockModels.createTrivialBlock(Blocks.AEROSPACE_SIGNAL_CABIN.get(), providerW);
         blockModels.createTrivialBlock(Blocks.SATELLITE_LAUNCH_PAD.get(), providerW);
         blockModels.createTrivialBlock(Blocks.ENERGY_LASER_TOWER.get(), providerW);
+        blockModels.createTrivialBlock(Blocks.MISAKA_DINING_TABLE.get(), providerW);
         blockModels.createTrivialBlock(Blocks.HIBERNATION_POD.get(), providerW);
         blockModels.createTrivialBlock(Blocks.ABILITY_DEVELOPER.get(), providerDB);
         blockModels.createTrivialBlock(Blocks.IMAG_PHASE.get(), providerBlack);
@@ -264,6 +271,13 @@ public final class AcademyCraftModelProvider extends ModelProvider {
                 Items.ENERGY_LASER_TOWER.get(),
                 ItemModelUtils.specialModel(
                         academy("energy_laser_tower").withPrefix("item/"),
+                        new GeckolibItemSpecialRenderer.Unbaked<>()
+                )
+        );
+        itemModels.itemModelOutput.accept(
+                Items.MISAKA_DINING_TABLE.get(),
+                ItemModelUtils.specialModel(
+                        academy("misaka_dining_table").withPrefix("item/"),
                         new GeckolibItemSpecialRenderer.Unbaked<>()
                 )
         );

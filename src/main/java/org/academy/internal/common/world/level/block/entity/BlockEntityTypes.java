@@ -107,6 +107,9 @@ public final class BlockEntityTypes {
                             Blocks.HIBERNATION_POD.get()
                     )
             );
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MisakaDiningTableBlockEntity>> MISAKA_DINING_TABLE =
+            BLOCK_ENTITY_TYPES.register("misaka_dining_table", () -> new BlockEntityType<>(
+                    MisakaDiningTableBlockEntity::new, Blocks.MISAKA_DINING_TABLE.get()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DarkmatterBlockEntity>> DARKMATTER_BLOCK =
             BLOCK_ENTITY_TYPES.register(
                     "darkmatter_block",

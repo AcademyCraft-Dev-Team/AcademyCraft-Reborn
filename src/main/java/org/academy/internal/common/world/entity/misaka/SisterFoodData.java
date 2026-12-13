@@ -19,6 +19,7 @@ public final class SisterFoodData {
     private float saturationLevel = 5.0f;
     private int foodTickTimer;
     private int starveTickTimer;
+    private long nextTableMeal;
 
     public int getFoodLevel() {
         return foodLevel;
@@ -34,6 +35,11 @@ public final class SisterFoodData {
 
     public boolean needsFood() {
         return foodLevel < 20;
+    }
+
+    /** All tables share this per-sister interval, including where their service areas overlap. */
+    public boolean canTakeTableMeal(long gameTime, int nutrition) {
+        return gameTime >= nextTableMeal && nutrition > 0 && nutrition <= 20 - foodLevel;
     }
 
     /** Cake / crop-style: saturation from nutrition × modifier × 2 (vanilla FoodData.eat(int, float)). */
@@ -79,6 +85,7 @@ public final class SisterFoodData {
     }
 
     public void onSelfFed(MisakaSisterEntity sister, ItemStack stack) {
+        nextTableMeal = sister.level().getGameTime() + 20L;
         sister.rosterRecord().ifPresent(record -> {
             if (MisakaFoodTraits.isFavorite(stack)) {
                 PerceptionService.gain(sister.level().getServer(), record, 2);
@@ -89,6 +96,7 @@ public final class SisterFoodData {
     }
 
     public void onHandFed(MisakaSisterEntity sister, ServerPlayer player, ItemStack stack) {
+        nextTableMeal = sister.level().getGameTime() + 20L;
         sister.rosterRecord().ifPresent(record -> {
             int sourceGain = MisakaFoodTraits.isTower(stack) ? 5 : 2;
             PerceptionService.gain(sister.level().getServer(), record, sourceGain);

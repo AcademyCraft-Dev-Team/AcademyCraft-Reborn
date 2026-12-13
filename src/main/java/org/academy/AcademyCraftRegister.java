@@ -17,6 +17,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NewRegistryEvent;
 import net.neoforged.neoforge.transfer.energy.ItemAccessEnergyHandler;
+import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
 import org.academy.api.common.ability.AbilityCategory;
 import org.academy.api.common.ability.event.AbilitySystemFinalizedEvent;
 import org.academy.api.common.attribute.PlayerAttributes;
@@ -203,6 +204,8 @@ public final class AcademyCraftRegister {
     }
 
     private static void onRegisterCapabilities(RegisterCapabilitiesEvent event) {
+        event.registerBlockEntity(Capabilities.Item.BLOCK, BlockEntityTypes.MISAKA_DINING_TABLE.get(),
+                (table, side) -> VanillaContainerWrapper.of(table));
         event.registerBlockEntity(Capabilities.Energy.BLOCK, BlockEntityTypes.WIRELESS_NODE.get(),
                 (node, side) -> node.feOutput());
         event.registerItem(

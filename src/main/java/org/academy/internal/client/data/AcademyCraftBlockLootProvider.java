@@ -22,6 +22,7 @@ public final class AcademyCraftBlockLootProvider extends BlockLootSubProvider {
     @Override
     protected Iterable<Block> getKnownBlocks() {
         return List.of(
+                Blocks.MISAKA_DINING_TABLE.get(),
                 Blocks.LABORATORY_LIGHT_WALL_PANEL.get(),
                 Blocks.LABORATORY_GRAY_WALL_PANEL.get(),
                 Blocks.LABORATORY_DARK_WALL_PANEL.get(),

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "C": "academy:imag_phase_circuit",
+    "H": "minecraft:hopper",
+    "I": "minecraft:iron_ingot",
+    "P": "academy:imag_phase_plate",
+    "T": "academy:misaka_tower"
+  },
+  "pattern": [
+    "PTP",
+    " H ",
+    "ICI"
+  ],
+  "result": {
+    "id": "academy:misaka_dining_table"
+  }
+}

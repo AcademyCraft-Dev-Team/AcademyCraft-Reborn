@@ -76,6 +76,7 @@ import org.academy.internal.client.app.tutorial.TutorialApp;
 import org.academy.internal.client.commands.ClientMusicCommand;
 import org.academy.internal.client.commands.ClientProfileCommand;
 import org.academy.internal.client.gui.screen.AbilityDeveloperLayoutEditor;
+import org.academy.internal.client.gui.screen.MisakaDiningTableScreen;
 import org.academy.internal.client.gui.screen.Screens;
 import org.academy.internal.client.hud.HudLayoutConfig;
 import org.academy.internal.client.particle.*;
@@ -100,6 +101,7 @@ import org.academy.internal.common.network.TemporalImmunitySyncPacket;
 import org.academy.internal.client.misaka.MisakaPickupClient;
 import org.academy.internal.common.network.misaka.MisakaPackets;
 import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.academy.internal.common.world.inventory.MenuTypes;
 import org.academy.internal.common.world.item.Items;
 import org.academy.internal.common.world.level.block.Blocks;
 import org.academy.internal.common.world.level.block.MultiBlock;
@@ -126,6 +128,11 @@ public final class AcademyCraftClient {
 
     public static boolean isUiDebugEnvironment() {
         return Dev.HAS_IM_GUI && Boolean.parseBoolean(System.getenv("IS_DEV"));
+    }
+
+    @SubscribeEvent
+    private static void registerMenuScreens(RegisterMenuScreensEvent event) {
+        event.register(MenuTypes.MISAKA_DINING_TABLE.get(), MisakaDiningTableScreen::new);
     }
 
     public static void initMain() {

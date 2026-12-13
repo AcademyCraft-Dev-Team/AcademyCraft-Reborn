@@ -182,6 +182,9 @@ public final class Items {
             ITEMS.registerItem("misaka_tower", MisakaTowerItem::new);
     public static final DeferredHolder<Item, MisakaTowerPromaxItem> MISAKA_TOWER_PROMAX =
             ITEMS.registerItem("misaka_tower_promax", MisakaTowerPromaxItem::new);
+    public static final DeferredHolder<Item, GeoBlockItem> MISAKA_DINING_TABLE =
+            ITEMS.registerItem("misaka_dining_table", properties -> new GeoBlockItem(
+                    Blocks.MISAKA_DINING_TABLE.get(), properties, AcademyCraft.academy("misaka_dining_table")));
     public static final DeferredHolder<Item, NetworkRelaySatelliteItem> NETWORK_RELAY_SATELLITE =
             ITEMS.registerItem("network_relay_satellite", NetworkRelaySatelliteItem::new);
     public static final DeferredHolder<Item, HyperNetworkRelaySatelliteItem> HYPER_NETWORK_RELAY_SATELLITE =

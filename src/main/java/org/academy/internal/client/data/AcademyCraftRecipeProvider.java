@@ -328,6 +328,18 @@ public final class AcademyCraftRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_misaka_tower", has(Items.MISAKA_TOWER.get()))
                 .save(output);
 
+        shaped(RecipeCategory.REDSTONE, Items.MISAKA_DINING_TABLE.get())
+                .define('P', Items.IMAG_PHASE_PLATE.get())
+                .define('T', Items.MISAKA_TOWER.get())
+                .define('H', HOPPER)
+                .define('I', IRON_INGOT)
+                .define('C', Items.IMAG_PHASE_CIRCUIT.get())
+                .pattern("PTP")
+                .pattern(" H ")
+                .pattern("ICI")
+                .unlockedBy("has_misaka_tower", has(Items.MISAKA_TOWER.get()))
+                .save(output);
+
         shaped(RecipeCategory.REDSTONE, Items.SATELLITE_LAUNCH_PAD.get())
                 .define('P', Items.IMAG_PHASE_PLATE.get())
                 .define('C', Items.IMAG_PHASE_CIRCUIT.get())
