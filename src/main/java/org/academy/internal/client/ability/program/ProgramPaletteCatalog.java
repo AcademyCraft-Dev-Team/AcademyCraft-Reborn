@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -185,7 +186,23 @@ public final class ProgramPaletteCatalog {
         addFamily(result, entries, "structure_extract", Group.ACTION, ProgramPaletteCatalog::isStructureExtraction);
         addFamily(result, entries, "structure_move", Group.ACTION, ProgramPaletteCatalog::isCenterMotion);
         addFamily(result, entries, "values", Group.VALUE, entry -> VALUES.contains(entry.id()));
+        addExtensionFamilies(result, entries);
         return List.copyOf(result);
+    }
+
+    private static void addExtensionFamilies(List<Card> result, List<Entry> entries) {
+        record Family(String namespace, Group group, String key) {}
+        var families = new LinkedHashMap<Family, List<Entry>>();
+        for (var entry : entries) {
+            if (!(entry.type() instanceof ProgramNodeExtension<?> extension)) continue;
+            var key = extension.paletteFamilyTranslationKey();
+            if (key.isEmpty() || key.get().isBlank()) continue;
+            var family = new Family(entry.id().getNamespace(), entry.group(), key.get());
+            families.computeIfAbsent(family, _ -> new ArrayList<>()).add(entry);
+        }
+        families.forEach((family, members) -> result.add(new Card(
+                "family.extension:" + family.namespace() + ":" + family.group().name() + ":" + family.key(),
+                family.key(), family.key() + ".description", family.group(), members, true)));
     }
 
     private static void addFamily(List<Card> result, List<Entry> entries, String id, Group group,

@@ -188,7 +188,7 @@ public final class AbilityProgramManager {
 
     static ProgramStoredBookCache.Stats storedBookCacheStats() { return STORED_BOOKS.stats(); }
 
-    static Set<Identifier> learnedCapabilities(Player playerData) {
+    public static Set<Identifier> learnedCapabilities(@Nullable Player playerData) {
         if (playerData == null) return Set.of();
         var capabilities = new HashSet<Identifier>();
         for (var skillId : playerData.getSkillDataMap().keySet()) {

@@ -1,5 +1,7 @@
 package org.academy.api.common.ability.program;
 
+import java.util.Optional;
+
 /**
  * A registry-backed ability-program node supplied by another mod.
  *
@@ -19,6 +21,18 @@ public interface ProgramNodeExtension<C> extends ProgramNodeType<C> {
      * Returns immutable palette, inspector, and default-configuration metadata.
      */
     ProgramNodeEditorMetadata editorMetadata();
+
+    /**
+     * Opts this node into a family on the editor's common palette. The client groups eligible
+     * entries by registry namespace, editor group and this stable, non-blank translation key.
+     * The family description uses the same key with {@code .description} appended.
+     *
+     * <p>Empty retains the advanced and search-only presentation. This display hint does not
+     * affect access checks, graph compatibility or execution.</p>
+     */
+    default Optional<String> paletteFamilyTranslationKey() {
+        return Optional.empty();
+    }
 
     /**
      * Compatibility revision included in the deterministic extension fingerprint.

@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ProgramFactor;
 import org.jspecify.annotations.Nullable;
 
@@ -116,8 +117,15 @@ public final class ProgramActionTransaction {
      */
     public void release() {
         requireState(State.COMMITTED);
-        applied.clear();
         state = State.RELEASED;
+        for (var action : applied) {
+            try (var sound = ProgramActionSound.enter(action.muted)) {
+                action.undo.released();
+            } catch (RuntimeException failure) {
+                AcademyCraft.LOGGER.warn("Failed to publish completed program action at node {}", action.nodeId, failure);
+            }
+        }
+        applied.clear();
     }
 
     public State state() {
@@ -196,6 +204,10 @@ public final class ProgramActionTransaction {
 
         @Override
         void close() throws Exception;
+
+        /** Publishes the applied effect only once rollback is no longer possible. */
+        default void released() {
+        }
     }
 
     public enum State {

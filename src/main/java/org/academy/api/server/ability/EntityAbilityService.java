@@ -161,8 +161,16 @@ public final class EntityAbilityService {
         if (reservation == null) return AbilityCastResult.INSUFFICIENT_CP;
         var context = new AbilityActorContext(actor, executor.skill(), state.profile().abilityPower(),
                 state.profile().damageMultiplier(), state.milestone(request.skill()), state.cp());
+        AbilityExecutionHandle handle;
         try {
-            var handle = executor.start(context, request, target -> permitted(actor, target, request));
+            handle = executor.start(context, request, target -> permitted(actor, target, request));
+        } catch (RuntimeException failure) {
+            state.cp().release(reservation);
+            provider(actor).changed(actor);
+            if (failure instanceof AbilityCastRejection rejection) return rejection.result();
+            throw failure;
+        }
+        try {
             if (handle != null) RUNNING.computeIfAbsent(actor, ignored -> new HashMap<>()).put(request.skill(),
                     new Running(handle, reservation, state, executor.permanent()));
             else if (executor.permanent()) state.cp().release(reservation);

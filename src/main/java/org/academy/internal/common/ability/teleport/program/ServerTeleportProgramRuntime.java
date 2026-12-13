@@ -27,6 +27,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.academy.AcademyCraft;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.program.ForwardingProgramTargetResolver;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
@@ -43,6 +44,7 @@ import org.academy.api.server.ability.AbilityBlockDrops;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.BlockItemDropCapture;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.accelerator.space.VectorSpaceRuntime;
 import org.academy.internal.common.ability.program.ProgramActionFailure;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
 import org.academy.internal.common.ability.program.ProgramDamage;
@@ -412,7 +414,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                 )) {
                     throw new IllegalStateException("Unable to clear teleport destination");
                 }
-                level.setBlock(source, Blocks.AIR.defaultBlockState(),
+                boolean removed = level.setBlock(source, Blocks.AIR.defaultBlockState(),
                         Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
                 if (!level.setBlock(destination, movedState,
                         Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS)) {
@@ -426,7 +428,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                 }
                 restoreBlockEntity(destination, movedState, blockEntityTag);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 9);
-                return () -> {
+                ProgramActionTransaction.Undo rollback = () -> {
                     if (level.getBlockState(destination).equals(movedState)) {
                         level.setBlock(destination, replacedState,
                                 Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
@@ -438,6 +440,19 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                         restoreBlockEntity(source, state, blockEntityTag);
                     }
                 };
+                try {
+                    if (!removed || !level.getBlockState(source).isAir()
+                            || !level.getBlockState(destination).is(movedState.getBlock())) return rollback;
+                    // Capture the original observers now, not after a possible program delay.
+                    var completed = VectorSpaceRuntime.pendingBlockTransfer(level, source, destination, state.getBlock());
+                    return new ProgramActionTransaction.Undo() {
+                        @Override public void close() throws Exception { rollback.close(); }
+                        @Override public void released() { completed.run(); }
+                    };
+                } catch (RuntimeException failure) {
+                    AcademyCraft.LOGGER.warn("Failed to observe completed block teleport at {}", source, failure);
+                    return rollback;
+                }
             }
         };
     }

@@ -66,6 +66,12 @@ public final class BlockSpatialTransfers {
         return BlockTransferRuntime.prepare(actor, request, permission);
     }
 
+    /** Translates the selected block and all its associated parts by the same offset in the actor's level. */
+    public static Result prepareTranslation(LivingEntity actor, BlockPos source, BlockPos offset,
+                                            BiPredicate<ServerLevel, BlockPos> permission) {
+        return BlockTransferRuntime.prepareTranslation(actor, source, offset, permission);
+    }
+
     public static Result commit(LivingEntity actor, UUID plan, BiPredicate<ServerLevel, BlockPos> permission) {
         return BlockTransferRuntime.commit(actor, plan, permission);
     }

@@ -27,6 +27,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructureBlockData;
 import org.academy.api.server.ability.spatial.BlockSpatialTransfers;
+import org.academy.internal.common.ability.accelerator.space.VectorSpaceRuntime;
 import org.academy.internal.common.structure.BlockStructureTransferState;
 import org.academy.internal.common.structure.transaction.PayloadIsolation;
 import org.academy.internal.common.structure.transaction.StructureCellPayload;
@@ -61,6 +62,25 @@ public final class BlockTransferRuntime {
 
     public static BlockSpatialTransfers.Result prepare(LivingEntity actor, BlockSpatialTransfers.Request request,
                                                        BiPredicate<ServerLevel, BlockPos> permission) {
+        return prepare(actor, request, permission, false);
+    }
+
+    public static BlockSpatialTransfers.Result prepareTranslation(LivingEntity actor, BlockPos source, BlockPos offset,
+                                                                  BiPredicate<ServerLevel, BlockPos> permission) {
+        var level = actor.level().dimension();
+        var request = new BlockSpatialTransfers.Request(level, List.of(source), level, source.offset(offset), Rotation.NONE);
+        return prepare(actor, request, permission, true);
+    }
+
+    static BlockSpatialTransfers.Request alignTranslation(BlockSpatialTransfers.Request request, BlockPos origin) {
+        // A selected chest or door half need not be the minimum corner after its partner is added.
+        var offset = request.anchor().subtract(request.positions().getFirst());
+        return new BlockSpatialTransfers.Request(request.source(), request.positions(), request.destination(),
+                origin.offset(offset), request.rotation());
+    }
+
+    private static BlockSpatialTransfers.Result prepare(LivingEntity actor, BlockSpatialTransfers.Request request,
+                                                        BiPredicate<ServerLevel, BlockPos> permission, boolean translate) {
         var server = requireServer(actor);
         var source = server.getLevel(request.source());
         var destination = server.getLevel(request.destination());
@@ -70,6 +90,7 @@ public final class BlockTransferRuntime {
         try {
             var positions = expand(source, request.positions());
             var origin = minimum(positions);
+            if (translate) request = alignTranslation(request, origin);
             var maximum = maximum(positions);
             int width = maximum.getX() - origin.getX() + 1;
             int height = maximum.getY() - origin.getY() + 1;
@@ -153,8 +174,18 @@ public final class BlockTransferRuntime {
             BlockStructureTransferState.validateWrite(plan.destination, cell.to, after.state(), after.blockEntityData());
             refreshed.add(new Cell(cell.from, cell.to, current, cell.before, after, cell.sourceEntity));
         }
-        return BlockTransferTransactions.commit(new Plan(plan.server, actor, plan.source, plan.destination,
+        var result = BlockTransferTransactions.commit(new Plan(plan.server, actor, plan.source, plan.destination,
                 List.copyOf(refreshed), plan.preview, plan.request, plan.vacancies, plan.expires));
+        if (result.transferred() && plan.source == plan.destination) {
+            for (var cell : refreshed) {
+                try {
+                    VectorSpaceRuntime.blockTransferred(actor, plan.source, cell.from, cell.to, cell.source.state().getBlock());
+                } catch (RuntimeException failure) {
+                    AcademyCraft.LOGGER.warn("Failed to observe completed block transfer at {}", cell.from, failure);
+                }
+            }
+        }
+        return result;
     }
 
     public static BlockSpatialTransfers.Result relocate(LivingEntity actor, UUID id, BlockPos anchor,

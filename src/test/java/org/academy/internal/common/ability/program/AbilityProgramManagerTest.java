@@ -104,10 +104,12 @@ class AbilityProgramManagerTest {
     @Test
     void learnedSkillIdsBecomeServerCompileCapabilities() {
         var vectorAccel = AcademyCraft.academy(SkillNames.VECTOR_ACCEL);
+        var extension = Identifier.parse("fixture:vector_extension");
         var player = WorldData.createGson().fromJson("""
                 {
                   "skillData": {
                     "academy:vector_accel": {"proficiency": 0.0},
+                    "fixture:vector_extension": {"proficiency": 0.0},
                     "invalid identifier": {"proficiency": 0.0}
                   }
                 }
@@ -115,7 +117,8 @@ class AbilityProgramManagerTest {
 
         var capabilities = AbilityProgramManager.learnedCapabilities(player);
 
-        assertEquals(Set.of(vectorAccel), capabilities);
+        assertEquals(Set.of(vectorAccel, extension), capabilities);
+        assertTrue(AbilityProgramManager.learnedCapabilities(null).isEmpty());
     }
 
     @Test

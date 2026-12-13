@@ -4,14 +4,12 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.server.ability.AbilitySystemServer;
-import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.program.*;
 import org.academy.internal.common.ability.program.compile.CompiledProgram;
 import org.academy.internal.common.ability.program.compile.ProgramCompileResult;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
-import org.academy.internal.server.world.level.storage.Player;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -39,14 +37,8 @@ public final class AcceleratorProgramExecutionBridge {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(graph, "graph");
         var data = AbilitySystemServer.getSystem(player).getPlayerData(player.getUUID());
-        var capabilities = new HashSet<Identifier>();
-        addLearnedCapability(data, capabilities, Skills.VECTOR_ACCEL.get().getKeyString());
-        addLearnedCapability(data, capabilities,
-                Skills.KINETIC_ENERGY_APPLIED.get().getKeyString());
-        addLearnedCapability(data, capabilities, Skills.VECTOR_REFLECTION.get().getKeyString());
-        addLearnedCapability(data, capabilities, Skills.KINETIC_THROW.get().getKeyString());
         return AbilityProgramDefinitions.require(AcceleratorProgramNodeCatalog.ACCELERATOR)
-                .compile(graph, Set.copyOf(capabilities));
+                .compile(graph, AbilityProgramManager.learnedCapabilities(data));
     }
 
     /**
@@ -474,16 +466,6 @@ public final class AcceleratorProgramExecutionBridge {
     ) {
         if (result.putIfAbsent(id, executor) != null) {
             throw new IllegalStateException("Duplicate accelerator program executor " + id);
-        }
-    }
-
-    private static void addLearnedCapability(
-            Player data,
-            Set<Identifier> capabilities,
-            String skillId
-    ) {
-        if (data != null && data.isSkillLearned(skillId)) {
-            capabilities.add(Identifier.parse(skillId));
         }
     }
 

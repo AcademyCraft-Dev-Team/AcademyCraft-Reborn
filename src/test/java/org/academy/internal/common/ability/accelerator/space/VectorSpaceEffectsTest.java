@@ -1,0 +1,127 @@
+package org.academy.internal.common.ability.accelerator.space;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
+import org.academy.api.server.ability.accelerator.VectorSpaceEffects;
+import org.academy.api.server.ability.accelerator.VectorSpaceEffects.Displacement;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class VectorSpaceEffectsTest {
+    private static final Vec3 NORTH = new Vec3(0, 0, -1);
+    private static final Vec3 EAST = new Vec3(1, 0, 0);
+    private static final Vec3 UP = new Vec3(0, 1, 0);
+    private static final double TOLERANCE = 1e-9;
+
+    @Test
+    void displacementUsesFeetAtTeleportAndClampsTheWholeVector() {
+        var feet = new Vec3(8, 70, 9);
+        var pearl = new Displacement(feet, feet.add(24, 0, 32), "pearl", UUID.randomUUID());
+        assertVector(new Vec3(9.6, 0, 12.8), pearl.offset());
+        assertVector(new Vec3(3, -4, 2), new Displacement(feet, feet.add(3, -4, 2), "chorus", null).offset());
+        assertThrows(IllegalArgumentException.class, () -> new Displacement(feet, feet, "pearl", null));
+        assertThrows(IllegalArgumentException.class, () -> new Displacement(feet, feet, "copy", null));
+    }
+
+    @Test
+    void blockCopiesRoundTheDeltaNotAbsolutePositionsAndRespectTheSphericalCap() {
+        var start = new Vec3(-8.4, 70.75, .1);
+        assertEquals(new BlockPos(-3, 1, 0),
+                new Displacement(start, start.add(-2.5, .5, .49), "chorus", null).blockOffset());
+        assertEquals(BlockPos.ZERO, new Displacement(start, start.add(.2, -.4, .1), "academy", null).blockOffset());
+        var exact = new Displacement(Vec3.atCenterOf(new BlockPos(3, 2, 1)),
+                Vec3.atCenterOf(new BlockPos(-4, 3, 6)), "block", null);
+        assertEquals(new BlockPos(-7, 1, 5), exact.blockOffset());
+        assertThrows(IllegalArgumentException.class, () -> new Displacement(start, start, "block", UUID.randomUUID()));
+        for (var direction : List.of(new Vec3(24, 0, 32), new Vec3(16, 1, 0), new Vec3(25, 25, 25))) {
+            var offset = new Displacement(start, start.add(direction), "block", null).blockOffset();
+            assertTrue(offset.distSqr(BlockPos.ZERO) <= 256);
+            assertTrue(offset.distSqr(BlockPos.ZERO) > 14 * 14);
+            assertEquals(BlockPos.ZERO.subtract(offset),
+                    new Displacement(start, start.subtract(direction), "block", null).blockOffset());
+        }
+    }
+
+    @Test
+    void relayTurnsNorthToEastWithoutFlatteningGravityOrAimingAtTheCenter() {
+        var entry = new Vec3(0, 65, -4);
+        var exit = entry.add(8, 0, 0);
+        var point = entry.add(.7, -.25, 0);
+        var motion = new Vec3(.2, -.12, -1.45);
+        var path = VectorSpaceEffects.transformPath(entry, NORTH, exit, EAST, point, motion);
+        assertVector(exit.add(0, -.25, .7), path.position());
+        assertVector(new Vec3(1.45, -.12, .2), path.velocity());
+        assertEquals(motion.length(), path.velocity().length(), TOLERANCE);
+    }
+
+    @Test
+    void arbitraryRotationAndItsInversePreserveObliqueOffsetAndVelocity() {
+        var start = new Vec3(5, 6, 7);
+        var end = new Vec3(-2, 8, 1);
+        var incoming = new Vec3(1, 2, -3);
+        var outgoing = new Vec3(-4, 6, 9);
+        var point = start.add(1, 1, 1);
+        var velocity = new Vec3(3, 2, -2);
+        var out = VectorSpaceEffects.transformPath(start, incoming, end, outgoing, point, velocity);
+        assertEquals(0, out.position().subtract(end).dot(outgoing), TOLERANCE);
+        var back = VectorSpaceEffects.transformPath(end, outgoing, start, incoming, out.position(), out.velocity());
+        assertVector(point, back.position());
+        assertVector(velocity, back.velocity());
+    }
+
+    @Test
+    void parallelOppositeAndVerticalDirectionsRemainWellDefined() {
+        for (var direction : new Vec3[]{NORTH, UP, new Vec3(1, 1, 1)}) {
+            var opposite = direction.scale(-1);
+            var path = VectorSpaceEffects.transformPath(Vec3.ZERO, direction, EAST, opposite, UP, direction);
+            assertVector(opposite, path.velocity());
+            assertEquals(1, path.position().distanceTo(EAST), TOLERANCE);
+            var same = VectorSpaceEffects.transformPath(Vec3.ZERO, direction, EAST, direction, UP, NORTH);
+            assertVector(EAST.add(UP), same.position());
+            assertVector(NORTH, same.velocity());
+        }
+        assertThrows(IllegalArgumentException.class, () ->
+                VectorSpaceEffects.transformPath(Vec3.ZERO, NORTH, EAST, Vec3.ZERO, UP, NORTH));
+        assertThrows(IllegalArgumentException.class, () ->
+                VectorSpaceEffects.transformPath(Vec3.ZERO, NORTH, EAST, UP, new Vec3(Double.NaN, 0, 0), NORTH));
+    }
+
+    @Test
+    void highSpeedShotUsesFirstIntersectionAndOnlyTheUntravelledPartOfTheTick() {
+        var motion = NORTH.scale(12);
+        var bend = VectorFlightGate.intersection(Vec3.ZERO, motion, NORTH.scale(5), null);
+        var relay = VectorFlightGate.intersection(Vec3.ZERO, motion, NORTH.scale(6), NORTH);
+        assertEquals(4.0 / 12, bend, TOLERANCE);
+        assertEquals(.5, relay, TOLERANCE);
+        assertTrue(bend < relay);
+        assertEquals(8, motion.length() * (1 - bend), TOLERANCE);
+        assertEquals(0, VectorFlightGate.intersection(Vec3.ZERO, motion, Vec3.ZERO, null));
+        assertEquals(1, VectorFlightGate.intersection(Vec3.ZERO, motion, motion, NORTH));
+    }
+
+    @Test
+    void relayOnlyAcceptsFrontFaceWithinDiskAndBendRejectsNearMisses() {
+        var center = NORTH.scale(3);
+        assertEquals(.5, VectorFlightGate.intersection(EAST.scale(1.5), NORTH.scale(6), center, NORTH));
+        assertMiss(EAST.scale(1.501), NORTH.scale(6), center, NORTH);
+        assertMiss(NORTH.scale(6), NORTH.scale(-6), center, NORTH);
+        assertMiss(Vec3.ZERO, EAST, center, NORTH);
+        assertMiss(Vec3.ZERO, NORTH, center, NORTH);
+        assertMiss(EAST.scale(1.01), NORTH.scale(6), center, null);
+        assertMiss(Vec3.ZERO, Vec3.ZERO, center, null);
+    }
+
+    private static void assertMiss(Vec3 start, Vec3 motion, Vec3 center, Vec3 incoming) {
+        assertEquals(Double.POSITIVE_INFINITY, VectorFlightGate.intersection(start, motion, center, incoming));
+    }
+
+    private static void assertVector(Vec3 expected, Vec3 actual) {
+        assertEquals(0, expected.distanceTo(actual), TOLERANCE);
+    }
+}

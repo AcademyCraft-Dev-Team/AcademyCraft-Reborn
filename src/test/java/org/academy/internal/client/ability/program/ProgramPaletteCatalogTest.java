@@ -1,8 +1,18 @@
 package org.academy.internal.client.ability.program;
 
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.resources.Identifier;
+import org.academy.api.common.ability.program.ProgramNodeEditorMetadata;
+import org.academy.api.common.ability.program.ProgramNodeExecution;
+import org.academy.api.common.ability.program.ProgramNodeExtension;
+import org.academy.api.common.ability.program.ProgramNodePurity;
 import org.academy.api.common.ability.program.ProgramNodeRole;
+import org.academy.api.common.ability.program.ProgramNodeSchema;
+import org.academy.api.common.ability.program.ProgramNodeScope;
+import org.academy.api.common.ability.program.ProgramNodeStep;
 import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
@@ -24,6 +34,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -325,6 +336,81 @@ class ProgramPaletteCatalogTest {
         var foundExtension = cards(entries, Set.of(), ProgramPaletteCatalog.Layer.COMMON, "thirdparty:");
         assertEquals(List.of(extension), members(foundExtension));
         assertFalse(foundExtension.getFirst().family());
+    }
+
+    @Test
+    void extensionFamiliesPreserveMemberOrderAndSeparateNamespacesGroupsAndKeys() {
+        var shared = Optional.of("screen.fixture.family");
+        var first = extension("first:a", Group.ACTION, shared, true);
+        var second = extension("first:b", Group.ACTION, shared, true);
+        var otherMod = extension("second:a", Group.ACTION, shared, true);
+        var query = extension("first:query", Group.TARGET, shared, true);
+        var otherFamily = extension("first:c", Group.ACTION, Optional.of("screen.fixture.other"), true);
+        var advancedOnly = extension("first:legacy", Group.ACTION, Optional.empty(), true);
+        var entries = List.of(first, otherMod, query, second, otherFamily, advancedOnly);
+        var common = cards(entries, Set.of(), ProgramPaletteCatalog.Layer.COMMON, "");
+        assertEquals(List.of(List.of(first, second), List.of(otherMod), List.of(query), List.of(otherFamily)),
+                common.stream().map(ProgramPaletteCatalog.Card::members).toList());
+        assertEquals(4, common.stream().map(ProgramPaletteCatalog.Card::id).distinct().count());
+        assertTrue(common.stream().allMatch(ProgramPaletteCatalog.Card::family));
+        assertEquals("screen.fixture.family", common.getFirst().titleTranslationKey());
+        assertEquals("screen.fixture.family.description", common.getFirst().descriptionTranslationKey());
+        assertSame(second, common.getFirst().members().getLast());
+        var advanced = cards(entries, Set.of(), ProgramPaletteCatalog.Layer.ADVANCED, "");
+        assertEquals(entries, members(advanced));
+        assertTrue(advanced.stream().noneMatch(ProgramPaletteCatalog.Card::family));
+        assertEquals(List.of(advancedOnly), members(cards(entries, Set.of(),
+                ProgramPaletteCatalog.Layer.COMMON, "first:legacy")));
+    }
+
+    @Test
+    void extensionFamiliesAndTheirLocalizedSearchRespectEachMembersPermissions() {
+        var key = Optional.of("screen.fixture.family");
+        var base = Identifier.parse("fixture:base");
+        var extra = Identifier.parse("fixture:extra");
+        var unlocked = extension("fixture:a", Group.ACTION, key, true, base);
+        var locked = extension("fixture:b", Group.ACTION, key, true, base, extra);
+        var hidden = extension("fixture:c", Group.ACTION, key, false, base);
+        var entries = List.of(unlocked, locked, hidden);
+        Function<String, String> translate = name -> switch (name) {
+            case "screen.fixture.family" -> "时空演算";
+            case "screen.fixture.family.description" -> "位移与轨迹";
+            default -> name;
+        };
+        for (var layer : ProgramPaletteCatalog.Layer.values()) {
+            for (var query : List.of("", "时空", "轨迹")) {
+                assertTrue(ProgramPaletteCatalog.cards(entries, Set.of(), false, layer, query, translate).isEmpty());
+                var cards = ProgramPaletteCatalog.cards(entries, Set.of(base), false, layer, query, translate);
+                assertEquals(List.of(unlocked), members(cards));
+                assertEquals(layer == ProgramPaletteCatalog.Layer.COMMON, cards.getFirst().family());
+                assertEquals(List.of(unlocked, locked), members(ProgramPaletteCatalog.cards(
+                        entries, Set.of(base, extra), false, layer, query, translate)));
+            }
+        }
+    }
+
+    private static Entry extension(String id, Group group, Optional<String> family, boolean visible,
+                                   Identifier... capabilities) {
+        var metadata = new ProgramNodeEditorMetadata(new JsonObject(), ProgramNodeEditorMetadata.Group.valueOf(group.name()),
+                "fixture.node." + id, "fixture.port.", visible, Map.of());
+        var type = new PaletteExtension(metadata, new ProgramNodeScope(Set.of(), Set.of(capabilities)), family);
+        return new Entry(Identifier.parse(id), type, metadata.defaultConfiguration(), type.schema(false), group,
+                id, metadata.translationKey(), metadata.portTranslationPrefix(), visible, metadata);
+    }
+
+    private record PaletteExtension(ProgramNodeEditorMetadata editorMetadata, ProgramNodeScope scope,
+                                    Optional<String> paletteFamilyTranslationKey) implements ProgramNodeExtension<Boolean> {
+        @Override public Codec<Boolean> configurationCodec() { return MapCodec.unit(false).codec(); }
+        @Override public int schemaVersion() { return 1; }
+        @Override public ProgramNodeSchema schema(Boolean configuration) { return ProgramNodeSchema.EMPTY; }
+        @Override public ProgramNodeRole role() {
+            return editorMetadata.group() == ProgramNodeEditorMetadata.Group.ACTION
+                    ? ProgramNodeRole.ACTION : ProgramNodeRole.QUERY;
+        }
+        @Override public ProgramNodePurity purity() {
+            return role() == ProgramNodeRole.ACTION ? ProgramNodePurity.ACTION : ProgramNodePurity.WORLD_QUERY;
+        }
+        @Override public ProgramNodeExecution<Boolean> execution() { return (_, _, _) -> ProgramNodeStep.data(Map.of()); }
     }
 
     @Test
