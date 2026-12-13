@@ -2200,6 +2200,8 @@
   "screen.academy.precision_operation.node.visible_from": "Visible To Observer",
   "screen.academy.precision_operation.node.visible_from.description": "Keeps entities visible to the supplied observer using server line of sight.",
   "screen.academy.precision_operation.nodes": "Node Library",
+  "screen.academy.precision_operation.option_empty": "No matching options",
+  "screen.academy.precision_operation.option_search": "Search",
   "screen.academy.precision_operation.packages": "Program packages",
   "screen.academy.precision_operation.parameter": "Parameter: %s",
   "screen.academy.precision_operation.paste": "Paste selection",

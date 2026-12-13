@@ -50,6 +50,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.ItemAbilities;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
@@ -174,7 +175,11 @@ public final class DarkmatterResourceGameTests {
         GameType.SURVIVAL.updatePlayerAbilities(player.getAbilities());
         helper.getLevel().setBlockAndUpdate(
                 player.blockPosition().below(), Blocks.STONE.defaultBlockState());
+        initializeDarkmatter(player, level);
+        return player;
+    }
 
+    private static void initializeDarkmatter(ServerPlayer player, int level) {
         var system = AbilitySystemServer.getSystem(player);
         system.setPlayerAbilityCategory(player.getUUID(), AbilityCategories.DARKMATTER.get());
         system.setPlayerLevel(player.getUUID(), level);
@@ -182,7 +187,6 @@ public final class DarkmatterResourceGameTests {
         system.setPlayerAvailableCP(player.getUUID(), 500.0f);
         system.addPlayerSkill(player, Skills.DARKMATTER_GENERATION.get().getKeyString());
         system.getDarkmatterResourceManager().reconcile(player);
-        return player;
     }
 
     private static void removePlayer(GameTestHelper helper, ServerPlayer player) {
@@ -718,6 +722,25 @@ public final class DarkmatterResourceGameTests {
                 assertClose(helper, 15.0f, manager.getView(player).totalMatter(),
                         "Shaped tool plus inventory material consumed the wrong MP total");
                 removePlayer(helper, player);
+                helper.succeed();
+            }
+        },
+        MOB_WEAPONS("mob_weapons", 40) {
+            @Override
+            void run(GameTestHelper helper) {
+                // A registered player would receive the maid mod's login packets without a client.
+                var owner = new FakePlayer(helper.getLevel(), new GameProfile(UUID.randomUUID(), "dm-mob-owner"));
+                owner.setGameMode(GameType.SURVIVAL);
+                owner.connection.markClientLoaded();
+                owner.setInvulnerable(false);
+                var system = AbilitySystemServer.getSystem(owner);
+                system.onPlayerLogin(owner);
+                try {
+                    initializeDarkmatter(owner, 5);
+                    DarkmatterMobWeaponGameTest.verify(helper, owner);
+                } finally {
+                    system.onPlayerLogout(owner);
+                }
                 helper.succeed();
             }
         },

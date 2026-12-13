@@ -507,6 +507,10 @@ public final class DarkmatterShaping extends Skill {
             return 2.0f * finitePower(alphaPower);
         }
 
+        public static float enchantmentDamage(float alphaPower) {
+            return 6.0f + alphaPower * 0.8f;
+        }
+
         public static float penetration(DarkmatterShape shape, float betaPower) {
             var scale = shape == DarkmatterShape.SPEAR || shape == DarkmatterShape.TRIDENT
                     ? 0.10f : 0.08f;

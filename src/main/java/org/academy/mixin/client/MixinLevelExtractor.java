@@ -1,9 +1,14 @@
 package org.academy.mixin.client;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.extract.LevelExtractor;
 import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.internal.client.ability.mentalout.MentalIntrusionClientState;
 import org.academy.internal.client.renderer.entity.layers.CloudroomLayer;
@@ -15,6 +20,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LevelExtractor.class)
 public abstract class MixinLevelExtractor {
+    @WrapOperation(method = "extractVisibleEntities", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/extract/LevelExtractor;extractEntity(Lnet/minecraft/world/entity/Entity;F)Lnet/minecraft/client/renderer/entity/state/EntityRenderState;"))
+    private EntityRenderState academy$restoreCloudroomModel(LevelExtractor extractor, Entity entity, float partialTick,
+                                                          Operation<EntityRenderState> original) {
+        var state = original.call(extractor, entity, partialTick);
+        // EntityCulling substitutes an interaction marker after the visibility check.
+        if (state.entityType == EntityTypes.INTERACTION && entity instanceof LivingEntity living
+                && CloudroomLayer.shouldReveal(living)) {
+            return Minecraft.getInstance().getEntityRenderDispatcher().extractEntity(entity, partialTick);
+        }
+        return state;
+    }
+
     @Inject(method = "isEntityVisible", at = @At("HEAD"), cancellable = true)
     private void academy$keepWingFlyerVisibleWhileChunksCompile(
             Entity entity,

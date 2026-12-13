@@ -4,11 +4,15 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.util.LightCoordsUtil;
 import org.academy.AcademyCraft;
 import org.academy.api.client.compatibility.IrisIntegration;
 import org.academy.api.client.render.MatrixStack;
@@ -31,6 +35,7 @@ public final class WorldLineOverlayPass {
     private static final SubmitNodeStorage WORLD_STORAGE = new SubmitNodeStorage();
     private static final AtomicBoolean FAILURE_LOGGED = new AtomicBoolean();
     private static boolean worldPassAvailable = true;
+    private static boolean collectingEntities;
     private static @Nullable SubmitNodeCollector irisBlockCollector;
     private static boolean hasFeatures;
 
@@ -39,8 +44,28 @@ public final class WorldLineOverlayPass {
 
     public static void beginFrame(ClientLevel level) {
         if (hasFeatures) drain();
+        collectingEntities = false;
         irisBlockCollector = null;
         WORLD_QUEUE.beginFrame(level);
+    }
+
+    public static void beginEntities() {
+        collectingEntities = !IrisIntegration.isRenderingShadowPass();
+    }
+
+    public static boolean endEntities() {
+        var mainPass = collectingEntities;
+        collectingEntities = false;
+        return mainPass;
+    }
+
+    public static <S extends LivingEntityRenderState> void submitCloudroom(
+            EntityModel<? super S> model, S state, PoseStack poses, RenderType renderType) {
+        // Replays for shadow maps, surface masks and GUI previews are not world entities.
+        if (!collectingEntities || !worldPassAvailable) return;
+        WORLD_STORAGE.order(2).submitModel(model, state, poses, renderType, LightCoordsUtil.FULL_BRIGHT,
+                OverlayTexture.NO_OVERLAY, 0, null);
+        hasFeatures = true;
     }
 
     public static void beginBlockEntities(SubmitNodeCollector output) {

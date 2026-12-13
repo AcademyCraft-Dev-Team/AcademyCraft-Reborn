@@ -26,9 +26,9 @@ class InputSystemPairedBindingTest {
         var stops = new AtomicInteger();
         register(starts, stops);
 
-        InputSystem.dispatchPairedForTesting(START, context(InputConstants.PRESS));
+        InputSystem.dispatchPairedBinding(START, context(InputConstants.PRESS));
         InputSystem.cancelMaintainedKeyBindings();
-        InputSystem.dispatchPairedForTesting(STOP, context(InputConstants.RELEASE));
+        InputSystem.dispatchPairedBinding(STOP, context(InputConstants.RELEASE));
 
         assertEquals(1, starts.get());
         assertEquals(1, stops.get());
@@ -40,8 +40,8 @@ class InputSystemPairedBindingTest {
         var stops = new AtomicInteger();
         register(starts, stops);
 
-        InputSystem.dispatchPairedForTesting(START, context(InputConstants.PRESS));
-        InputSystem.dispatchPairedForTesting(STOP, context(InputConstants.RELEASE));
+        InputSystem.dispatchPairedBinding(START, context(InputConstants.PRESS));
+        InputSystem.dispatchPairedBinding(STOP, context(InputConstants.RELEASE));
 
         assertEquals(1, starts.get());
         assertEquals(1, stops.get());
@@ -54,7 +54,7 @@ class InputSystemPairedBindingTest {
         InputSystem.addKeyBinding(UNRELATED, combo(InputConstants.RELEASE),
                 _ -> stops.incrementAndGet());
 
-        InputSystem.dispatchPairedForTesting(START, context(InputConstants.PRESS));
+        InputSystem.dispatchPairedBinding(START, context(InputConstants.PRESS));
         InputSystem.cancelMaintainedKeyBindings();
 
         assertEquals(0, stops.get());

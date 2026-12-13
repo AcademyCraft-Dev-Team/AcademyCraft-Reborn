@@ -7,16 +7,21 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityReference;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.ability.HostileTargets;
 import org.academy.api.server.team.TeamRelations;
+import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.world.entity.ability.DarkmatterBeetle;
+import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
 
@@ -58,6 +63,41 @@ public final class DarkmatterTargeting {
         return !(target instanceof TamableAnimal tame && tame.isOwnedBy(owner));
     }
 
+    /** Resolve ownership only for friendly-fire checks, never for skill levels or damage credit. */
+    public static boolean isAttackableBy(LivingEntity attacker, LivingEntity target) {
+        if (attacker instanceof ServerPlayer player) return isAttackableBy(player, target);
+        return target != null && target.isAlive() && allowsMobWeaponHit(attacker, target);
+    }
+
+    /** Team and owner policy shared by living targets, confirmed fatal hits and their loot. */
+    public static boolean allowsMobWeaponHit(LivingEntity attacker, LivingEntity target) {
+        if (attacker == null || attacker instanceof Player || target == null || attacker.level() != target.level()
+                || target.isRemoved() || isNetworkMember(target)
+                || areAllied(attacker, target)) return false;
+        if (target instanceof Player player && (player.isCreative() || player.isSpectator())) return false;
+        var ownerRef = attacker instanceof OwnableEntity owned ? owned.getOwnerReference() : null;
+        var targetRef = target instanceof OwnableEntity owned ? owned.getOwnerReference() : null;
+        if (ownerRef != null && (ownerRef.matches(target)
+                || targetRef != null && ownerRef.getUUID().equals(targetRef.getUUID()))) return false;
+        var owner = friendlyFireOwner(attacker);
+        var targetOwner = friendlyFireOwner(target);
+        if (areAllied(owner, target) || areAllied(attacker, targetOwner)
+                || areAllied(owner, targetOwner)) return false;
+        if (owner instanceof ServerPlayer player) {
+            return target instanceof Player
+                    ? PvpSetting.protectionReason(player, target) == PvpSetting.ProtectionReason.NONE
+                    : !FriendlyFireSetting.shouldPrevent(player, target);
+        }
+        return !(target instanceof Player) || ownerRef == null;
+    }
+
+    private static @Nullable LivingEntity friendlyFireOwner(LivingEntity entity) {
+        if (!(entity instanceof OwnableEntity owned)) return null;
+        var root = owned.getRootOwner();
+        // Some mods only search the online player list, even when a live owner reference exists.
+        return root != null ? root : EntityReference.getLivingEntity(owned.getOwnerReference(), entity.level());
+    }
+
     /**
      * Hostile-only automatic targeting: hostile mobs plus non-team players.
      */
@@ -87,6 +127,10 @@ public final class DarkmatterTargeting {
     ) {
         if (!isDarkmatterDamage(source)) return target.hurtServer(level, source, amount);
         if (isNetworkMember(target)) return false;
+        if (source instanceof SkillDamageSource equipment && equipment.getSkill() == Skills.DARKMATTER_SHAPING.get()
+                && source.getEntity() instanceof LivingEntity attacker && !(attacker instanceof Player)) {
+            return isAttackableBy(attacker, target) && target.hurtServer(level, source, amount);
+        }
         if (!(source instanceof SkillDamageSource skillSource)
                 || !(source.getEntity() instanceof ServerPlayer owner)
                 || !isAttackableBy(owner, target)) return false;

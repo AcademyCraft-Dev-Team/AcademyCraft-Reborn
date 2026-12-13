@@ -26,7 +26,7 @@ import java.util.List;
 import java.util.stream.IntStream;
 
 /**
- * Finite node-configuration choices rendered as inspector step buttons.
+ * Finite node-configuration choices for the inspector.
  */
 public final class ProgramConfigurationOptions {
     private static final List<String> VARIABLE_TYPE_PATHS = List.of(

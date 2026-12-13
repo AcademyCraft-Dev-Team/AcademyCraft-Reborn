@@ -51,11 +51,14 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.ItemAbilities;
+import net.neoforged.neoforge.event.EventHooks;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
 import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.darkmatter.DarkmatterModifiers;
@@ -107,16 +110,11 @@ public final class DarkmatterModifierRuntime {
 
     public static void applyMelee(ServerPlayer attacker, LivingEntity target, ItemStack weapon) {
         if (!usable(weapon) || !DarkmatterTargeting.isAttackableBy(attacker, target)) return;
-        applyTargetEffects(attacker, target, weapon,
-                DarkmatterItemUtil.effectBetaPower(weapon), false);
-        if (DarkmatterItemUtil.modifierLevel(weapon, DarkmatterModifiers.MAGNETIC) > 0) {
-            MAGNETIC_UNTIL.put(attacker.getUUID(), attacker.level().getGameTime() + 30L);
-        }
+        applyTargetEffects(attacker, target, weapon, false);
     }
 
-    private static void applyTargetEffects(ServerPlayer attacker, LivingEntity target,
-                                           ItemStack weapon, float betaPower,
-                                           boolean projectile) {
+    static void applyTargetEffects(LivingEntity attacker, LivingEntity target,
+                                   ItemStack weapon, boolean projectile) {
         var suppression = DarkmatterItemUtil.modifierLevel(
                 weapon, DarkmatterModifiers.TELEPORT_SUPPRESSION);
         if (suppression > 0) {
@@ -124,7 +122,8 @@ public final class DarkmatterModifierRuntime {
                     target.level().getGameTime() + suppression * 100L);
         }
 
-        var extraDamage = creatureBonus(target, weapon);
+        // A mob's creature bonus has already been folded into its incoming damage.
+        var extraDamage = attacker instanceof ServerPlayer ? creatureBonus(target, weapon) : 0.0f;
         if (extraDamage > 0.0f && target.level() instanceof ServerLevel level) {
             target.invulnerableTime = 0;
             DarkmatterTargeting.hurt(level, target, SkillDamageSource.of(attacker,
@@ -144,7 +143,7 @@ public final class DarkmatterModifierRuntime {
 
         var law = DarkmatterItemUtil.modifierLevel(weapon, DarkmatterModifiers.LAW_EROSION);
         if (law > 0) DarkmatterLawMark.apply(attacker, target,
-                Math.max(betaPower, law * 0.5f), 60 + law * 40);
+                Math.max(DarkmatterItemUtil.effectBetaPower(weapon), law * 0.5f), 60 + law * 40);
 
         var pull = DarkmatterItemUtil.modifierLevel(weapon, DarkmatterModifiers.PULL);
         var knockback = DarkmatterItemUtil.modifierLevel(weapon, DarkmatterModifiers.KNOCKBACK);
@@ -159,9 +158,28 @@ public final class DarkmatterModifierRuntime {
             randomTeleport(target, 16 + 8 * (teleportProtection - 1));
         }
 
-        var explosion = DarkmatterItemUtil.modifierLevel(weapon, DarkmatterModifiers.EXPLOSIVE);
-        if (explosion > 0) target.level().explode(attacker, target.getX(), target.getY(),
-                target.getZ(), 1.0f + 0.65f * explosion, Level.ExplosionInteraction.NONE);
+        applyImpactEffects(attacker, target, weapon);
+
+        var feathers = DarkmatterItemUtil.modifierLevel(
+                weapon, DarkmatterModifiers.FEATHER_PURSUIT);
+        if (feathers > 0 && target.level() instanceof ServerLevel level) {
+            for (var index = 0; index < feathers; index++) {
+                var feather = org.academy.internal.common.world.entity.EntityTypes
+                        .DARKMATTER_FEATHER_PROJECTILE.get().create(
+                                level, EntitySpawnReason.TRIGGERED);
+                if (feather == null) continue;
+                var angle = Math.PI * 2.0 * index / Math.max(1, feathers);
+                feather.configure(attacker, target,
+                        new Vec3(Math.cos(angle), 0.1, Math.sin(angle)),
+                        0.5f + 0.35f * DarkmatterItemUtil.effectAlphaPower(weapon),
+                        0.0f, true);
+                level.addFreshEntity(feather);
+            }
+        }
+    }
+
+    static void applyImpactEffects(LivingEntity attacker, LivingEntity target, ItemStack weapon) {
+        explodeOnHit(attacker, weapon, target.position());
 
         var echo = DarkmatterItemUtil.modifierLevel(weapon, DarkmatterModifiers.ECHO);
         if (echo > 0 && target.level() instanceof ServerLevel level) {
@@ -184,30 +202,37 @@ public final class DarkmatterModifierRuntime {
                     level, EntitySpawnReason.TRIGGERED);
             if (bolt != null) {
                 bolt.snapTo(target.position());
-                bolt.setCause(attacker);
-                level.addFreshEntity(bolt);
+                if (attacker instanceof ServerPlayer player) {
+                    bolt.setCause(player);
+                    level.addFreshEntity(bolt);
+                } else {
+                    // Vanilla lightning can strike the owner and nearby allies on later ticks.
+                    bolt.setVisualOnly(true);
+                    if (level.addFreshEntity(bolt) && target.isAlive()
+                            && !EventHooks.onEntityStruckByLightning(target, bolt)) {
+                        target.thunderHit(level, bolt);
+                    }
+                }
             }
         }
 
-        var feathers = DarkmatterItemUtil.modifierLevel(
-                weapon, DarkmatterModifiers.FEATHER_PURSUIT);
-        if (feathers > 0 && target.level() instanceof ServerLevel level) {
-            for (var index = 0; index < feathers; index++) {
-                var feather = org.academy.internal.common.world.entity.EntityTypes
-                        .DARKMATTER_FEATHER_PROJECTILE.get().create(
-                                level, EntitySpawnReason.TRIGGERED);
-                if (feather == null) continue;
-                var angle = Math.PI * 2.0 * index / Math.max(1, feathers);
-                feather.configure(attacker, target,
-                        new Vec3(Math.cos(angle), 0.1, Math.sin(angle)),
-                        0.5f + 0.35f * DarkmatterItemUtil.effectAlphaPower(weapon),
-                        0.0f, true);
-                level.addFreshEntity(feather);
-            }
+        if (DarkmatterItemUtil.modifierLevel(weapon, DarkmatterModifiers.MAGNETIC) > 0) {
+            MAGNETIC_UNTIL.put(attacker.getUUID(), attacker.level().getGameTime() + 30L);
         }
     }
 
-    private static float creatureBonus(LivingEntity target, ItemStack weapon) {
+    private static void explodeOnHit(LivingEntity attacker, ItemStack weapon, Vec3 position) {
+        var explosion = DarkmatterItemUtil.modifierLevel(weapon, DarkmatterModifiers.EXPLOSIVE);
+        if (explosion <= 0) return;
+        var radius = 1.0f + 0.65f * explosion;
+        if (attacker instanceof ServerPlayer) {
+            attacker.level().explode(attacker, position.x, position.y, position.z, radius, Level.ExplosionInteraction.NONE);
+        } else {
+            DarkmatterMobWeapons.explode(attacker, position, radius);
+        }
+    }
+
+    static float creatureBonus(LivingEntity target, ItemStack weapon) {
         var level = 0;
         if (target.getType().builtInRegistryHolder().is(EntityTypeTags.UNDEAD)) {
             level = DarkmatterItemUtil.modifierLevel(weapon, DarkmatterModifiers.HOLY);
@@ -238,7 +263,7 @@ public final class DarkmatterModifierRuntime {
                 && DarkmatterItemUtil.isOperational(stack);
     }
 
-    private static ItemStack projectileSource(Projectile projectile) {
+    static ItemStack projectileSource(Projectile projectile) {
         if (projectile instanceof AbstractArrow arrow) {
             var weapon = arrow.getWeaponItem();
             if (weapon != null && usable(weapon)) return weapon;
@@ -275,26 +300,19 @@ public final class DarkmatterModifierRuntime {
         @SubscribeEvent
         public static void onProjectileImpact(ProjectileImpactEvent event) {
             var projectile = event.getProjectile();
-            if (!(projectile.getOwner() instanceof ServerPlayer owner)) return;
+            if (!(projectile.level() instanceof ServerLevel)
+                    || !(projectile.getOwner() instanceof LivingEntity owner)) return;
             var source = projectileSource(projectile);
             if (source.isEmpty()) return;
             var hit = event.getRayTraceResult();
-            if (hit instanceof EntityHitResult entityHit
+            // Mob entity hits are handled only by the damage events, after projectile deflection.
+            if (owner instanceof ServerPlayer player && hit instanceof EntityHitResult entityHit
                     && entityHit.getEntity() instanceof LivingEntity target
-                    && DarkmatterTargeting.isAttackableBy(owner, target)) {
-                applyProjectilePhase(owner, target, source);
-                applyTargetEffects(owner, target, source,
-                        DarkmatterItemUtil.effectBetaPower(source), true);
-                if (DarkmatterItemUtil.modifierLevel(source, DarkmatterModifiers.MAGNETIC) > 0) {
-                    MAGNETIC_UNTIL.put(owner.getUUID(), owner.level().getGameTime() + 30L);
-                }
+                    && DarkmatterTargeting.isAttackableBy(player, target)) {
+                applyProjectilePhase(player, target, source);
+                applyTargetEffects(player, target, source, true);
             } else if (hit instanceof BlockHitResult blockHit) {
-                var explosion = DarkmatterItemUtil.modifierLevel(source,
-                        DarkmatterModifiers.EXPLOSIVE);
-                if (explosion > 0) owner.level().explode(owner,
-                        blockHit.getLocation().x, blockHit.getLocation().y,
-                        blockHit.getLocation().z, 1.0f + 0.65f * explosion,
-                        Level.ExplosionInteraction.NONE);
+                explodeOnHit(owner, source, blockHit.getLocation());
             }
         }
 
@@ -370,11 +388,21 @@ public final class DarkmatterModifierRuntime {
         public static void onPlayerTick(PlayerTickEvent.Post event) {
             if (!(event.getEntity() instanceof ServerPlayer player)) return;
             updateAttributes(player);
-            var expiry = MAGNETIC_UNTIL.get(player.getUUID());
-            if (expiry != null) {
-                if (player.level().getGameTime() <= expiry) attractItems(player);
-                else MAGNETIC_UNTIL.remove(player.getUUID(), expiry);
-            }
+            tickMagnet(player);
+        }
+
+        @SubscribeEvent
+        public static void onEntityTick(EntityTickEvent.Post event) {
+            if (MAGNETIC_UNTIL.isEmpty() || !(event.getEntity() instanceof LivingEntity living)
+                    || living instanceof Player || living.level().isClientSide()) return;
+            tickMagnet(living);
+        }
+
+        @SubscribeEvent
+        public static void onEntityLeave(EntityLeaveLevelEvent event) {
+            if (event.getLevel().isClientSide() || event.getEntity() instanceof Player) return;
+            MAGNETIC_UNTIL.remove(event.getEntity().getUUID());
+            TELEPORT_SUPPRESSED_UNTIL.remove(event.getEntity().getUUID());
         }
     }
 
@@ -549,7 +577,13 @@ public final class DarkmatterModifierRuntime {
         }
     }
 
-    private static void attractItems(ServerPlayer player) {
+    private static void tickMagnet(LivingEntity player) {
+        var expiry = MAGNETIC_UNTIL.get(player.getUUID());
+        if (expiry == null) return;
+        if (player.level().getGameTime() > expiry) {
+            MAGNETIC_UNTIL.remove(player.getUUID(), expiry);
+            return;
+        }
         var range = 5.0;
         for (var item : player.level().getEntitiesOfClass(ItemEntity.class,
                 player.getBoundingBox().inflate(range), ItemEntity::isAlive)) {

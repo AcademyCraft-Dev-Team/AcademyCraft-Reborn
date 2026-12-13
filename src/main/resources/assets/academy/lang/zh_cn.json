@@ -2200,6 +2200,8 @@
   "screen.academy.precision_operation.node.visible_from": "观察者可见",
   "screen.academy.precision_operation.node.visible_from.description": "使用服务端视线判定保留指定观察者可见的实体。",
   "screen.academy.precision_operation.nodes": "节点库",
+  "screen.academy.precision_operation.option_empty": "没有匹配的选项",
+  "screen.academy.precision_operation.option_search": "搜索",
   "screen.academy.precision_operation.packages": "程序封装",
   "screen.academy.precision_operation.parameter": "参数：%s",
   "screen.academy.precision_operation.paste": "粘贴所选节点",

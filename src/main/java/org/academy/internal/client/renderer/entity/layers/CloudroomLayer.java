@@ -9,14 +9,13 @@ import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Util;
 import net.minecraft.util.context.ContextKey;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.render.Render;
+import org.academy.internal.client.render.vfx.WorldLineOverlayPass;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.meltdowner.skills.lv3.Cloudroom;
 
@@ -53,8 +52,7 @@ public final class CloudroomLayer<S extends LivingEntityRenderState, M extends E
     @Override
     public void submit(PoseStack poses, SubmitNodeCollector collector, int light, S state, float yRot, float xRot) {
         if (!Boolean.TRUE.equals(state.getRenderData(VISIBLE))) return;
-        collector.order(2).submitModel(getParentModel(), state, poses,
-                RENDER_TYPES.apply(renderer.getTextureLocation(state)), LightCoordsUtil.FULL_BRIGHT,
-                OverlayTexture.NO_OVERLAY, 0, null);
+        WorldLineOverlayPass.submitCloudroom(getParentModel(), state, poses,
+                RENDER_TYPES.apply(renderer.getTextureLocation(state)));
     }
 }

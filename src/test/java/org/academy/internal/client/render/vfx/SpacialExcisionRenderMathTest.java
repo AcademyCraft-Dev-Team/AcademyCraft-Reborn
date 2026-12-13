@@ -15,6 +15,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SpacialExcisionRenderMathTest {
     @Test
+    void maskAndDepthPassesShareVertexOutputLocations() throws IOException {
+        var shaders = Path.of("src/main/resources/assets/academy/shaders/core");
+        var outputs = Files.readAllLines(shaders.resolve("spatial_cut_mask.vsh")).stream()
+                .filter(line -> line.startsWith("out ") || line.startsWith("noperspective out "))
+                .map(line -> line.replace("out ", "in ")).toList();
+        assertEquals(2, outputs.size());
+        for (var name : List.of("spatial_cut_mask.fsh", "spatial_cut_depth.fsh")) {
+            var inputs = Files.readAllLines(shaders.resolve(name)).stream()
+                    .filter(line -> line.startsWith("in ") || line.startsWith("noperspective in ")).toList();
+            assertEquals(outputs, inputs, name);
+        }
+    }
+
+    @Test
     void sourceValidationPipelineAndShaderExposeFiveSlots() throws IOException {
         var pipeline = Files.readString(Path.of(
                 "src/main/java/org/academy/api/client/render/vfx/VfxPipelines.java"));

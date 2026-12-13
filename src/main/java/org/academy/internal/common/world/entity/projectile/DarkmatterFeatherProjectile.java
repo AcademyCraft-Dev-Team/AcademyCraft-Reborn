@@ -77,6 +77,17 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
             float exposureBurstDamage,
             boolean outputAdjustmentBypassed
     ) {
+        configure((LivingEntity) owner, target, direction, damage, exposureBurstDamage, outputAdjustmentBypassed);
+    }
+
+    public void configure(
+            LivingEntity owner,
+            LivingEntity target,
+            Vec3 direction,
+            float damage,
+            float exposureBurstDamage,
+            boolean outputAdjustmentBypassed
+    ) {
         setOwner(owner);
         entityData.set(PASSED_TARGET, false);
         exitTicks = 0;
@@ -131,20 +142,21 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
         // A single arrow step can already contain several overlapping hit results.
         if (hasPassedTarget()) return;
         if (!(level() instanceof ServerLevel level)
-                || !(getOwner() instanceof ServerPlayer owner)
+                || !(getOwner() instanceof LivingEntity owner)
                 || !(result.getEntity() instanceof LivingEntity target)
                 || !DarkmatterTargeting.isAttackableBy(owner, target)) {
             discard();
             return;
         }
-        var source = SkillDamageSource.of(owner, Skills.DARKMATTER_RADIATION.get());
+        var source = SkillDamageSource.of(owner, owner instanceof ServerPlayer
+                ? Skills.DARKMATTER_RADIATION.get() : Skills.DARKMATTER_SHAPING.get());
         target.invulnerableTime = 0;
         var hit = outputAdjustmentBypassed
                 ? OutputControl.callWithoutOutputAdjustment(() -> hurtTarget(
                 level, target, source, damage, exposureBurstDamage))
                 : hurtTarget(level, target, source, damage, exposureBurstDamage);
-        if (hit) {
-            Skills.DARKMATTER_RADIATION.get().reportActivity(owner, true);
+        if (hit && owner instanceof ServerPlayer player) {
+            Skills.DARKMATTER_RADIATION.get().reportActivity(player, true);
             org.academy.api.server.ability.DarkmatterGraphEffects.lightContact(target);
         }
         var velocity = getDeltaMovement();

@@ -13,7 +13,9 @@ import net.minecraft.resources.Identifier
 import net.minecraft.locale.Language
 import org.academy.api.client.ability.program.ProgramNodePalette
 import org.academy.api.client.gui.environment.UiEnvironment
+import org.academy.api.client.gui.event.MouseEvent
 import org.academy.api.client.gui.layout.Gravity
+import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.render.Canvas
 import org.academy.api.client.gui.screen.UiScreen
@@ -121,6 +123,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
     private var precisionChrome: PrecisionEditorChrome? = null
     private var precisionMoreOpen = false
     private var search: TextInputWidget? = null
+    private var optionPopup: OptionPopup? = null
     private val configurationInputs = HashMap<String, TextInputWidget>()
     private val configurationInputValidity = HashMap<String, Boolean>()
     private var configurationNode = -1
@@ -208,6 +211,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
 
     override fun onInit() {
         cachedDocument = null
+        optionPopup = null
         precisionGuide?.reset()
         precisionMoreOpen = false
         precisionChrome = null
@@ -258,20 +262,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         inputLayer.layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
         root.addChild("input_layer", inputLayer)
 
-        search = object : TextInputWidget(64) {
-            override fun renderInternal(context: Canvas) {
-                context.clipRect(0f, 0f, width, height)
-                try {
-                    super.renderInternal(context)
-                } finally {
-                    context.disableScissor()
-                }
-            }
-        }
-        search!!.textSize = ProgramUiGraphics.BODY_FONT_SIZE
+        search = SearchInput()
         search!!.hint = Component.translatable("screen.academy.precision_operation.search").string
-        search!!.background = null
-        search!!.textColor = TEXT
         search!!.setOnTextChanged {
             paletteFamilyId = null
             paletteScroll = 0
@@ -464,7 +456,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         super.extractRenderState(graphics, mouseX, mouseY, a)
         val guide = precisionGuide ?: return
         val chrome = precisionChrome ?: return
-        if (packageDialog != null || numericUpgradePreview != null || quickInsert != null || precisionMoreOpen) {
+        if (packageDialog != null || numericUpgradePreview != null || quickInsert != null ||
+            precisionMoreOpen || optionPopup != null) {
             guide.closeReference()
         } else {
             guide.renderReference(graphics, font, mouseX, mouseY, chrome.panel.right, chrome.more.y + 4,
@@ -482,6 +475,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
 
     override fun removed() {
         finishNodeDrag()
+        closeOptionPopup()
         closeNumericUpgradePreview()
         if (precisionGuide != null) session.updateLocalProgram(slot, packageEdit?.outer ?: document.program())
         session.closed(this)
@@ -1103,6 +1097,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         val configY = canvasY + inspectorConfigurationOffset(descriptionHeight)
         renderConfigurationEditor(graphics, selected, x + 5, configY, width - 10, mouseX, mouseY)
         val portsY = configY + configurationEditorHeight(selected, width - 10)
+        if (portsY + 10 > canvasY + canvasH) return
         headingText(
             graphics, Component.translatable("screen.academy.precision_operation.ports").string,
             x + 5, portsY - 1, DIM, width - 10
@@ -1374,18 +1369,30 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
                 )
             } else if (options.isNotEmpty()) {
                 val valueY = rowY + 11
-                iconButton(graphics, x, valueY, "<", mouseX, mouseY, false)
-                iconButton(graphics, x + width - TOOL_SIZE, valueY, ">", mouseX, mouseY, false)
-                renderControl(
-                    graphics, x + TOOL_SIZE + 2, valueY,
-                    width - TOOL_SIZE * 2 - 4, TOOL_SIZE, enabled = true, selected = true, hovered = false
-                )
+                val dropdown = ProgramOptionPicker.usesDropdown(options.size)
+                val labelWidth = optionLabelWidth(width, dropdown)
+                val labelX = if (dropdown) x + 4 else x + TOOL_SIZE + 5
+                if (dropdown) {
+                    val open = optionPopup?.field == field
+                    val hovered = ProgramEditorBounds(x, valueY, width, TOOL_SIZE)
+                        .contains(mouseX.toDouble(), mouseY.toDouble())
+                    renderControl(graphics, x, valueY, width, TOOL_SIZE, true, open, hovered)
+                    for (dy in 0..2) {
+                        val y = valueY + if (open) 8 - dy else 6 + dy
+                        graphics.fill(x + width - 10 + dy, y, x + width - 5 - dy, y + 1, TEXT)
+                    }
+                } else {
+                    iconButton(graphics, x, valueY, "<", mouseX, mouseY, false)
+                    iconButton(graphics, x + width - TOOL_SIZE, valueY, ">", mouseX, mouseY, false)
+                    renderControl(graphics, x + TOOL_SIZE + 2, valueY, width - TOOL_SIZE * 2 - 4,
+                        TOOL_SIZE, enabled = true, selected = true, hovered = false)
+                }
                 val selected = ProgramConfigurationOptions.selected(options, currentValue)
                 val selectedLabel = selected.label().string
-                smallText(graphics, selectedLabel, x + TOOL_SIZE + 5, valueY + 4, TEXT, width - TOOL_SIZE * 2 - 10)
+                smallText(graphics, selectedLabel, labelX, valueY + 4, TEXT, labelWidth)
                 if (configurationOptionNeedsTooltip(
                         TextWidget.getTextWidth(selectedLabel, ProgramUiGraphics.BODY_FONT_SIZE),
-                        width - TOOL_SIZE * 2 - 10
+                        labelWidth
                     )
                 ) {
                     val detailY = valueY + TOOL_SIZE + CONFIGURATION_DETAIL_GAP
@@ -1642,6 +1649,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
     }
 
     private fun hoveredTooltip(mouseX: Int, mouseY: Int): List<TooltipLine> {
+        optionPopup?.let { return it.tooltip(mouseX.toDouble(), mouseY.toDouble()) }
         val chrome = precisionChrome
         if (chrome != null) {
             val x = mouseX.toDouble()
@@ -1857,8 +1865,9 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
                 rowY += configurationRowHeight(selected, field, width)
                 continue
             }
-            val controlX = x + TOOL_SIZE + 2
-            val controlWidth = width - TOOL_SIZE * 2 - 4
+            val dropdown = ProgramOptionPicker.usesDropdown(options.size)
+            val controlX = if (dropdown) x else x + TOOL_SIZE + 2
+            val controlWidth = if (dropdown) width else width - TOOL_SIZE * 2 - 4
             val controlY = rowY + 11
             if (!inside(
                     mouseX.toDouble(),
@@ -1875,7 +1884,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
             val option = ProgramConfigurationOptions.selected(options, currentValue)
             val label = option.label().string
             val labelWidth = TextWidget.getTextWidth(label, ProgramUiGraphics.BODY_FONT_SIZE)
-            if (!configurationOptionNeedsTooltip(labelWidth, controlWidth - 6)) return emptyList()
+            if (!configurationOptionNeedsTooltip(labelWidth, optionLabelWidth(width, dropdown))) return emptyList()
             return listOf(
                 TooltipLine(configurationFieldLabel(selected.entry.id(), field).string, DIM),
                 TooltipLine(label, TEXT)
@@ -1927,6 +1936,10 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         syncLayout()
         val x = e.x()
         val y = e.y()
+        optionPopup?.let {
+            it.click(e)
+            return true
+        }
         if (packageDialog != null) {
             if (e.button() == 0) handlePackageClick(x, y)
             return true
@@ -2000,6 +2013,10 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
     }
 
     override fun mouseDragged(e: MouseButtonEvent, mouseX: Double, mouseY: Double): Boolean {
+        optionPopup?.let {
+            it.dispatchEvent(MouseEvent.createDragEvent(e.x(), e.y(), e.button(), mouseX, mouseY))
+            return true
+        }
         if (packageDialog != null) return true
         if (numericUpgradePreview != null) return true
         if (draggingPowerField != null && e.button() == 0) {
@@ -2027,6 +2044,10 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
     }
 
     override fun mouseReleased(e: MouseButtonEvent): Boolean {
+        optionPopup?.let {
+            it.dispatchEvent(MouseEvent.createReleaseEvent(e.x(), e.y(), e.button()))
+            return true
+        }
         if (packageDialog != null) return true
         if (numericUpgradePreview != null) return true
         if (draggingPowerField != null && e.button() == 0) {
@@ -2057,6 +2078,10 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         scrollX: Double,
         scrollY: Double
     ): Boolean {
+        optionPopup?.let {
+            if (it.picker.bounds.contains(mouseX, mouseY)) it.scroll(-sign(scrollY).toInt())
+            return true
+        }
         if (packageDialog != null) {
             scrollPackages(-sign(scrollY).toInt())
             return true
@@ -2100,7 +2125,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
                     val field = if (selected.entry.id() == CommonProgramNodeIds.FACTOR_ENTITY_TYPE) "type" else "kind"
                     val value = configurationValue(selected, field)
                     val options = ProgramConfigurationOptions.options(selected.entry, field, value)
-                    stepConfiguration(selected, field, value, options, -sign(scrollY).toInt())
+                    if (options.isNotEmpty()) stepConfiguration(selected, field, value, options, -sign(scrollY).toInt())
                     return true
                 }
                 val count = selected.schema.inputs().size + selected.schema.outputs().size
@@ -2143,6 +2168,18 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
 
     override fun keyPressed(e: KeyEvent): Boolean {
         finishNodeDrag()
+        optionPopup?.let {
+            when (e.key()) {
+                InputConstants.KEY_ESCAPE -> closeOptionPopup()
+                InputConstants.KEY_UP -> it.move(-1)
+                InputConstants.KEY_DOWN -> it.move(1)
+                InputConstants.KEY_PAGEUP -> it.move(-it.picker.visibleRows)
+                InputConstants.KEY_PAGEDOWN -> it.move(it.picker.visibleRows)
+                InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> it.choose(it.picker.cursor)
+                else -> dispatchTextInputKey(e)
+            }
+            return true
+        }
         val packageState = packageDialog
         if (packageState != null) {
             when (e.key()) {
@@ -2276,6 +2313,10 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
     }
 
     override fun charTyped(e: CharacterEvent): Boolean {
+        if (optionPopup != null) {
+            root.dispatchEvent(org.academy.api.client.gui.event.CharTypedEvent(e.codepoint()))
+            return true
+        }
         if (packageDialog != null) {
             if (packageNameInput != null) {
                 root.dispatchEvent(org.academy.api.client.gui.event.CharTypedEvent(e.codepoint()))
@@ -2325,6 +2366,10 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
 
     override fun onClose() {
         finishNodeDrag()
+        if (optionPopup != null) {
+            closeOptionPopup()
+            return
+        }
         if (packageEdit != null) {
             finishPackageEdit(null)
             return
@@ -2884,7 +2929,20 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
                     return true
                 }
             }
-            if (options.isNotEmpty() && inside(
+            if (ProgramOptionPicker.usesDropdown(options.size)) {
+                val anchor = ProgramEditorBounds(x, valueY, width, TOOL_SIZE)
+                if (anchor.contains(mouseX, mouseY)) {
+                    val picker = ProgramOptionPicker(options, currentValue, anchor,
+                        ProgramEditorBounds(panelX, canvasY, panelW, canvasH)) {
+                        TextWidget.getTextWidth(it, ProgramUiGraphics.BODY_FONT_SIZE)
+                    }
+                    val popup = OptionPopup(picker, selected, field)
+                    optionPopup = popup
+                    inputLayer.addChild("option_popup", popup)
+                    popup.focusedChild = popup.input
+                    return true
+                }
+            } else if (options.isNotEmpty() && inside(
                     mouseX,
                     mouseY,
                     x.toDouble(),
@@ -2895,8 +2953,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
             ) {
                 stepConfiguration(selected, field, currentValue, options, -1)
                 return true
-            }
-            if (options.isNotEmpty()
+            } else if (options.isNotEmpty()
                 && inside(
                     mouseX,
                     mouseY,
@@ -2912,6 +2969,158 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
             rowY += configurationRowHeight(selected, field, width)
         }
         return false
+    }
+
+    private class SearchInput : TextInputWidget(64) {
+        init {
+            textSize = ProgramUiGraphics.BODY_FONT_SIZE
+            background = null
+            textColor = TEXT
+        }
+
+        override fun renderInternal(context: Canvas) {
+            context.clipRect(0f, 0f, width, height)
+            try {
+                super.renderInternal(context)
+            } finally {
+                context.disableScissor()
+            }
+        }
+    }
+
+    private fun closeOptionPopup() {
+        if (optionPopup == null) return
+        inputLayer.removeChild("option_popup")
+        optionPopup = null
+    }
+
+    private inner class OptionPopup(
+        val picker: ProgramOptionPicker,
+        private val node: NodeView,
+        val field: String
+    ) : FrameLayoutWidget() {
+        val input = SearchInput()
+        private val panel = ScrollPanelWidget()
+        private val bar = ScrollBarWidget(panel, Orientation.VERTICAL)
+        private val rowHeight = ProgramOptionPicker.ROW
+        private val labelWidth = picker.list.width - ProgramOptionPicker.LABEL_INSET
+        private var centerAfterLayout = true
+        private val rows = object : AbstractWidget() {
+            override fun renderInternal(context: Canvas) {
+                val graphics = ProgramUiGraphics(context)
+                if (picker.matches.isEmpty()) {
+                    smallText(graphics, precisionText("option_empty").string, 6, 4, DIM, labelWidth)
+                    return
+                }
+                val client = Minecraft.getInstance()
+                val hover = picker.rowAt(client.mouseHandler.getScaledXPos(client.window),
+                    client.mouseHandler.getScaledYPos(client.window), panel.scrollY)
+                val first = (panel.scrollY / rowHeight).toInt()
+                for (i in first..minOf(first + picker.visibleRows, picker.matches.lastIndex)) {
+                    val y = i * rowHeight
+                    val choice = picker.matches[i]
+                    if (i == picker.cursor || i == hover) {
+                        graphics.fill(0, y, picker.list.width, y + rowHeight,
+                            if (i == picker.cursor) SELECTED_BACKGROUND else ROW_BACKGROUND)
+                    }
+                    if (choice.current) graphics.fill(0, y + 2, 2, y + rowHeight - 2, accentColor)
+                    smallText(graphics, choice.label, 6, y + 4, if (choice.current) accentColor else TEXT, labelWidth)
+                }
+            }
+        }
+
+        init {
+            input.setOnTextChanged {
+                picker.filter(it)
+                refreshRows()
+            }
+            addChild("search", input)
+            panel.setContent(rows)
+            panel.addScrollChangeListener {
+                if (!centerAfterLayout) picker.followScroll(firstRow())
+            }
+            addChild("options", panel)
+            bar.setTrackColor(ROW_BACKGROUND).setThumbColor(DIVIDER)
+            addChild("scrollbar", bar)
+            refreshRows()
+        }
+
+        private fun refreshRows() {
+            centerAfterLayout = true
+            val bounds = picker.bounds
+            val list = picker.list
+            val top = (list.y - bounds.y).toFloat()
+            layoutParams = FrameLayoutWidget.LayoutParams().size(bounds.width.toFloat(), bounds.height.toFloat())
+                .margin(bounds.x.toFloat(), bounds.y.toFloat(), 0f, 0f)
+            setTextBoxBounds(input, 34, picker.searchY, bounds.width - 38)
+            panel.layoutParams = FrameLayoutWidget.LayoutParams().size(list.width.toFloat(), list.height.toFloat())
+                .margin((list.x - bounds.x).toFloat(), top, 0f, 0f)
+            bar.layoutParams = FrameLayoutWidget.LayoutParams().size(ProgramOptionPicker.BAR.toFloat(), list.height.toFloat())
+                .margin((list.right - bounds.x + 1).toFloat(), top, 0f, 0f)
+            rows.layoutParams = FrameLayoutWidget.LayoutParams().size(list.width.toFloat(),
+                (maxOf(1, picker.matches.size) * rowHeight).toFloat())
+            bar.visibility = if (picker.matches.size > picker.visibleRows) Widget.Visibility.VISIBLE else Widget.Visibility.GONE
+        }
+
+        override fun onLayout() {
+            super.onLayout()
+            // ScrollPanel clamps against the measured extent, which changes when the query changes.
+            if (centerAfterLayout) {
+                jump(picker.centeredRow())
+                centerAfterLayout = false
+            }
+        }
+
+        override fun renderInternal(context: Canvas) {
+            val graphics = ProgramUiGraphics(context)
+            val w = picker.bounds.width
+            val h = picker.bounds.height
+            graphics.fill(0, 0, w, h, OPTION_BACKGROUND)
+            graphics.fill(0, 0, w, 1, BORDER)
+            graphics.fill(0, h - 1, w, h, BORDER_MUTED)
+            smallText(graphics, precisionText("option_search").string, 6, picker.searchY + 4, DIM, 27)
+            renderInput(graphics, 34, picker.searchY, w - 38, true)
+        }
+
+        private fun firstRow(): Int = picker.clampFirst((panel.scrollY / rowHeight).roundToInt())
+
+        private fun jump(row: Int) {
+            val y = (row * rowHeight).toFloat()
+            panel.setScrollTarget(y)
+            panel.scrollTo(0f, y)
+        }
+
+        fun move(delta: Int) = jump(picker.move(delta, firstRow()))
+
+        fun scroll(delta: Int) = jump(picker.clampFirst(firstRow() + delta))
+
+        fun click(event: MouseButtonEvent) {
+            val x = event.x()
+            val y = event.y()
+            if (!picker.bounds.contains(x, y)) {
+                closeOptionPopup()
+            } else if (event.button() == 0) {
+                if (picker.list.contains(x, y)) {
+                    choose(picker.rowAt(x, y, panel.scrollY))
+                } else {
+                    dispatchEvent(MouseEvent.createPressEvent(x, y, event.button()))
+                    focusedChild = input
+                }
+            }
+        }
+
+        fun choose(index: Int) {
+            val choice = picker.matches.getOrNull(index) ?: return
+            closeOptionPopup()
+            chooseConfiguration(node, field, choice.option)
+        }
+
+        fun tooltip(x: Double, y: Double): List<TooltipLine> {
+            val choice = picker.matches.getOrNull(picker.rowAt(x, y, panel.scrollY)) ?: return emptyList()
+            val width = TextWidget.getTextWidth(choice.label, ProgramUiGraphics.BODY_FONT_SIZE)
+            return if (configurationOptionNeedsTooltip(width, labelWidth)) listOf(TooltipLine(choice.label, TEXT))
+                else emptyList()
+        }
     }
 
     private fun toggleConfiguration(
@@ -2964,8 +3173,12 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         options: List<ProgramConfigurationOptions.Option>,
         direction: Int
     ) {
+        chooseConfiguration(selected, field, ProgramConfigurationOptions.step(options, currentValue, direction))
+    }
+
+    private fun chooseConfiguration(selected: NodeView, field: String, next: ProgramConfigurationOptions.Option) {
+        if (configurationValue(selected, field) == next.value()) return
         val obj = selected.source.configuration().asJsonObject.deepCopy()
-        val next = ProgramConfigurationOptions.step(options, currentValue, direction)
         obj.add(field, next.value().deepCopy())
         if (selected.entry.id() == CommonProgramNodeIds.SCALAR_CONSTANT && field == "type") {
             obj.addProperty("value", if (next.value().asString == "boolean") "false" else "0")
@@ -3760,6 +3973,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
     }
 
     private fun install(next: ProgramEditorDocument?, clearServerDiagnostic: Boolean) {
+        closeOptionPopup()
         document = next!!
         if (packageEdit == null) session.updateLocalProgram(slot, document.program())
         if (clearServerDiagnostic) {
@@ -4208,6 +4422,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
     }
 
     private fun selectNodes(nodeIds: Set<Int>) {
+        closeOptionPopup()
         inspectorPortScroll = 0
         selectedNodes.clear()
         document.program().graph().nodes().map { it.id() }.filter { it in nodeIds }.forEach { selectedNodes.add(it) }
@@ -4418,6 +4633,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         private const val NODE_SELECTED_BACKGROUND = 0xC00D1720.toInt()
         private const val NODE_HEADER = 0x24FFFFFF
         private const val POPUP_BACKGROUND = 0xE0101010.toInt()
+        private const val OPTION_BACKGROUND = 0xFF101010.toInt()
         private const val BORDER = 0xD9FFFFFF.toInt()
         private const val BORDER_MUTED = 0x54FFFFFF
         private const val DIVIDER = 0x80FFFFFF.toInt()
@@ -4668,6 +4884,9 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
             return fields.sumOf { configurationRowHeight(node, it, width) } + 3
         }
 
+        private fun optionLabelWidth(width: Int, dropdown: Boolean): Int =
+            if (dropdown) width - TOOL_SIZE - 4 else width - TOOL_SIZE * 2 - 10
+
         private fun configurationRowHeight(node: NodeView, field: String, width: Int): Int {
             val currentValue = configurationValue(node, field)
             val options = ProgramConfigurationOptions.options(node.entry, field, currentValue)
@@ -4678,7 +4897,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
                 return CONFIGURATION_ROW_H
             }
             val label = ProgramConfigurationOptions.selected(options, currentValue).label().string
-            val availableWidth = width - TOOL_SIZE * 2 - 10
+            val availableWidth = optionLabelWidth(width, ProgramOptionPicker.usesDropdown(options.size))
             val labelWidth = TextWidget.getTextWidth(label, ProgramUiGraphics.BODY_FONT_SIZE)
             if (!configurationOptionNeedsTooltip(labelWidth, availableWidth)) {
                 return CONFIGURATION_ROW_H

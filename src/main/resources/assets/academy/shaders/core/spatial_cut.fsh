@@ -1,7 +1,7 @@
 #version 330
 
 #moj_import <minecraft:dynamictransforms.glsl>
-#moj_import <minecraft:projection.glsl>
+#moj_import <academy:spatial_cut_depth.glsl>
 
 uniform sampler2D Sampler0;
 uniform sampler2D Sampler3;
@@ -266,7 +266,7 @@ bool reconstructViewPosition(ivec2 pixel, float depth, ivec2 sizePixels,
 
 bool viewRayDirectionAtUv(vec2 uv, out vec3 rayDirection) {
     vec2 clipXY = uv * 2.0 - 1.0;
-    float farClipZ = Params.y > 0.5 ? 0.0 : -1.0;
+    float farClipZ = cutUsesForwardZ() ? 1.0 : (Params.y > 0.5 ? 0.0 : -1.0);
     vec4 farH = InverseProjection * vec4(clipXY, farClipZ, 1.0);
     if (!isFiniteVec4(farH)) return false;
     rayDirection = abs(farH.w) > 1.0e-6 ? farH.xyz / farH.w : farH.xyz;
@@ -287,7 +287,7 @@ bool clearDepthRayIsBehindPlane(ivec2 pixel, ivec2 sizePixels, vec4 plane) {
 bool sourceTexelIsBehindPlane(ivec2 pixel, ivec2 sizePixels, vec4 plane) {
     float sourceDepth = texelFetch(Sampler3, pixel, 0).r;
     if (!isFiniteDepth(sourceDepth)) return false;
-    if (sourceDepth <= DEPTH_EPSILON) {
+    if (cutReversedDepth(sourceDepth) <= DEPTH_EPSILON) {
         return clearDepthRayIsBehindPlane(pixel, sizePixels, plane);
     }
     vec3 viewPosition;
@@ -361,7 +361,7 @@ float resolveDestinationDepth(vec2 uv, float centerDepth) {
             ivec2 samplePixel = centerPixel + ivec2(x, y);
             if (any(lessThan(samplePixel, ivec2(0)))
                     || any(greaterThanEqual(samplePixel, sizePixels))) continue;
-            float sampleDepth = texelFetch(Sampler3, samplePixel, 0).r;
+            float sampleDepth = cutReversedDepth(texelFetch(Sampler3, samplePixel, 0).r);
             if (!isFiniteDepth(sampleDepth) || sampleDepth <= DEPTH_EPSILON) continue;
             hasLeft = hasLeft || x < 0;
             hasRight = hasRight || x > 0;
@@ -384,7 +384,7 @@ float resolveDestinationDepth(vec2 uv, float centerDepth) {
 
 void main() {
     vec4 scene = texture(Sampler0, texCoord);
-    float sceneDepth = texture(Sampler3, texCoord).r;
+    float sceneDepth = cutReversedDepth(texture(Sampler3, texCoord).r);
     if (!isFiniteDepth(sceneDepth)) {
         fragColor = scene;
         return;
@@ -394,7 +394,7 @@ void main() {
     int selectedPlane = -1;
     float selectedDepth = -1.0;
     if (selectedCount > 0) {
-        float candidateDepth = texture(Sampler4, texCoord).r;
+        float candidateDepth = cutReversedDepth(texture(Sampler4, texCoord).r);
         if (isValidCutDepth(candidateDepth)
                 && !isInFrontOfCut(sceneDepth, candidateDepth)) {
             selectedPlane = 0;
@@ -402,7 +402,7 @@ void main() {
         }
     }
     if (selectedCount > 1) {
-        float candidateDepth = texture(Sampler5, texCoord).r;
+        float candidateDepth = cutReversedDepth(texture(Sampler5, texCoord).r);
         if (isValidCutDepth(candidateDepth)
                 && !isInFrontOfCut(sceneDepth, candidateDepth)
                 && candidateDepth > selectedDepth) {
@@ -411,7 +411,7 @@ void main() {
         }
     }
     if (selectedCount > 2) {
-        float candidateDepth = texture(Sampler6, texCoord).r;
+        float candidateDepth = cutReversedDepth(texture(Sampler6, texCoord).r);
         if (isValidCutDepth(candidateDepth)
                 && !isInFrontOfCut(sceneDepth, candidateDepth)
                 && candidateDepth > selectedDepth) {
@@ -420,7 +420,7 @@ void main() {
         }
     }
     if (selectedCount > 3) {
-        float candidateDepth = texture(Sampler7, texCoord).r;
+        float candidateDepth = cutReversedDepth(texture(Sampler7, texCoord).r);
         if (isValidCutDepth(candidateDepth)
                 && !isInFrontOfCut(sceneDepth, candidateDepth)
                 && candidateDepth > selectedDepth) {
@@ -429,7 +429,7 @@ void main() {
         }
     }
     if (selectedCount > 4) {
-        float candidateDepth = texture(Sampler8, texCoord).r;
+        float candidateDepth = cutReversedDepth(texture(Sampler8, texCoord).r);
         if (isValidCutDepth(candidateDepth)
                 && !isInFrontOfCut(sceneDepth, candidateDepth)
                 && candidateDepth > selectedDepth) {

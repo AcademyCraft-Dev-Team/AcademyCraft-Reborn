@@ -43,6 +43,7 @@ import org.academy.internal.client.ability.teleport.ChunkLeapTransition;
 import org.academy.internal.client.ability.mentalout.PlayerControlClientState;
 import org.academy.internal.client.render.vfx.SpatialCutFrameProjectionContext;
 import org.academy.internal.client.render.vfx.WingAvatarRegistry;
+import org.academy.internal.client.render.vfx.WorldEffectsPass;
 import org.academy.internal.client.render.vfx.WorldLineOverlayPass;
 import org.academy.internal.client.time.TemporalClientRuntime;
 import org.joml.Matrix4f;
@@ -120,11 +121,18 @@ public abstract class MixinGameRenderer {
         try (var ignored = SpatialCutFrameProjectionContext.push(projectionMatrix)) {
             original.call(renderer, resourceAllocator, deltaTracker, renderOutline, cameraState,
                     modelViewMatrix, terrainFog, fogColor, shouldRenderSky);
-            WorldLineOverlayPass.renderWorld(
-                    featureRenderDispatcher,
-                    cameraState.viewRotationMatrix
-            );
         }
+    }
+
+    // Iris composites in LevelRenderer; Vitrail does it later in NeoForge's AfterLevel.
+    // Both are done here, and the hand has not replaced the world projection or cleared depth.
+    @Inject(method = "renderLevel", at = @At(value = "INVOKE_STRING",
+            target = "Lnet/minecraft/util/profiling/ProfilerFiller;popPush(Ljava/lang/String;)V", args = "ldc=hand"))
+    private void academy$compositeWorldEffects(CallbackInfo ci,
+                                              @Local CameraRenderState cameraState,
+                                              @Local(name = "projectionMatrix") Matrix4f projectionMatrix) {
+        WorldEffectsPass.render(cameraState, projectionMatrix);
+        WorldLineOverlayPass.renderWorld(featureRenderDispatcher, cameraState.viewRotationMatrix);
     }
 
     @WrapOperation(method = "extractCamera", at = @At(value = "INVOKE",

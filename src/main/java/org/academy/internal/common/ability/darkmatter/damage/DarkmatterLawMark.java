@@ -22,6 +22,10 @@ public final class DarkmatterLawMark {
     }
 
     public static void apply(ServerPlayer owner, LivingEntity target, float betaPower, int durationTicks) {
+        apply((LivingEntity) owner, target, betaPower, durationTicks);
+    }
+
+    public static void apply(LivingEntity owner, LivingEntity target, float betaPower, int durationTicks) {
         if (owner == null || target == null || !(betaPower > 0.0f) || durationTicks <= 0) return;
         TimedSkillEffectRuntime.put(
                 owner,

@@ -422,7 +422,7 @@ public final class SpacialExcisionVfxClient {
         registered = false;
     }
 
-    public static void prepareSourceValidation() {
+    public static void prepareSourceValidation(Matrix4f projection) {
         for (var slot = 0; slot < MAX_SOURCE_VALIDATION_CUTS; slot++) {
             sourceValidationReady[slot] = false;
             sourceValidationPlanes[slot].zero();
@@ -430,8 +430,7 @@ public final class SpacialExcisionVfxClient {
         }
         sourceValidationInverseProjection.identity();
         var camera = VFX.latestCamera;
-        var projection = SpatialCutFrameProjectionContext.currentCopy();
-        if (camera == null || projection == null || !projection.isFinite()) {
+        if (camera == null || !projection.isFinite()) {
             ageSourceValidationSlots();
             return;
         }

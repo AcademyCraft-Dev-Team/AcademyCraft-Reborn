@@ -1,0 +1,32 @@
+import java.nio.file.Files
+
+// Uses an in-memory editor session at the title screen, never a saved world.
+allprojects {
+    afterEvaluate {
+        def language = providers.gradleProperty('precisionOptionsLanguage').getOrElse('zh_cn')
+        def scale = providers.gradleProperty('precisionOptionsScale').getOrElse('2')
+        if (!(language in ['zh_cn', 'en_us']) || !(scale in ['2', '3'])) {
+            throw new GradleException('Expected zh_cn/en_us and GUI scale 2/3')
+        }
+        def runRoot = rootProject.file('run').canonicalFile.toPath()
+        Files.createDirectories(runRoot)
+        def directory = Files.createTempDirectory(runRoot, 'precision-options-').toFile()
+        neoForge.runs.named('clientDev') {
+            gameDirectory.set(directory)
+            systemProperty 'academy.precisionOptionsSmoke', 'true'
+            programArguments.addAll('--width', '1280', '--height', '720')
+        }
+        tasks.named('runClientDev') {
+            doFirst {
+                logger.lifecycle("Precision options screenshots: ${directory}/screenshots")
+                new File(directory, 'options.txt').text = "onboardAccessibility:false\npauseOnLostFocus:false\nlang:${language}\nguiScale:${scale}\n"
+            }
+            doLast {
+                def log = new File(directory, 'logs/latest.log')
+                if (!log.isFile() || !log.text.contains('PRECISION_OPTIONS_SMOKE_PASSED')) {
+                    throw new GradleException("Precision options smoke did not complete: ${log}")
+                }
+            }
+        }
+    }
+}

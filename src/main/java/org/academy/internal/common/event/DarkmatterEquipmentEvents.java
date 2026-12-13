@@ -36,6 +36,7 @@ import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.darkmatter.resource.DarkmatterAbsorption;
 import org.academy.internal.common.ability.darkmatter.equipment.DarkmatterEnchantments;
+import org.academy.internal.common.ability.darkmatter.modifier.DarkmatterMobWeapons;
 import org.academy.internal.common.ability.darkmatter.modifier.DarkmatterModifierRuntime;
 import org.academy.internal.common.ability.darkmatter.resource.DarkmatterPhase;
 import org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterShaping;
@@ -121,7 +122,7 @@ public final class DarkmatterEquipmentEvents {
             var damage = (nativeEffects
                     ? DarkmatterShaping.Server.directDamage(shape, alpha)
                     : coating ? DarkmatterShaping.Server.phaseDamageBonus(alpha)
-                    : 6.0f + alpha * 0.8f)
+                    : DarkmatterShaping.Server.enchantmentDamage(alpha))
                     * AbilitySystemServer.getSystem(player)
                     .getPlayerDamageMultiplier(player.getUUID());
             hurtWithPenetration(level, target,
@@ -157,9 +158,11 @@ public final class DarkmatterEquipmentEvents {
 
         @SubscribeEvent(priority = EventPriority.HIGHEST)
         public static void onMatterDamageConversion(LivingIncomingDamageEvent event) {
-            if (event.isCanceled() || !(event.getEntity() instanceof ServerPlayer player)
-                    || Float.isNaN(event.getAmount()) || event.getAmount() <= 0.0f
+            if (event.isCanceled() || !(event.getAmount() > 0.0f)
                     || !CONVERTED_DAMAGE_EVENTS.add(event)) return;
+            // Settle the weapon once, before the defender spends matter on the complete hit.
+            DarkmatterMobWeapons.applyIncomingDamage(event);
+            if (!(event.getEntity() instanceof ServerPlayer player)) return;
             var system = AbilitySystemServer.getSystem(player);
             if (system.getPlayerAbilityCategory(player.getUUID())
                     != AbilityCategories.DARKMATTER.get()) return;
