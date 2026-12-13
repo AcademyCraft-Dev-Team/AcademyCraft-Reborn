@@ -233,7 +233,10 @@ public final class ProgramFactorCatalog {
                         values.add(new ProgramValue<>(ENTITY_REFERENCE, entity.id()));
                     } else if (port.type().equals(CONTROL_DESTINATION)) {
                         var factor = (ProgramFactor) value.value();
-                        if (factor instanceof ProgramFactor.Vector) {
+                        if (source.equals(TeleportProgramNodeIds.ENTITY_TELEPORT)
+                                && factor instanceof ProgramFactor.Projection phase) {
+                            values.add(new ProgramValue<>(ENTITY_REFERENCE, ProgramProjection.resolve(context, phase)));
+                        } else if (factor instanceof ProgramFactor.Vector) {
                             values.add(new ProgramValue<>(WORLD_POSITION, BridgeKind.COORDINATE.unpack(context, factor)));
                         } else {
                             values.add(new ProgramValue<>(ENTITY_REFERENCE, isMentalControlDestination()

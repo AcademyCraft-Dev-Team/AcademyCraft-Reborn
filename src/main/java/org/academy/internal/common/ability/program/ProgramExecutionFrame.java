@@ -1,10 +1,14 @@
 package org.academy.internal.common.ability.program;
 
+import net.minecraft.server.level.ServerPlayer;
+import org.academy.api.common.ability.program.ProgramTargetResolver;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.UUID;
 import java.util.function.LongSupplier;
 
 /**
@@ -17,6 +21,13 @@ import java.util.function.LongSupplier;
  */
 public final class ProgramExecutionFrame {
     private final ProgramActionTransaction transaction;
+    private @Nullable UUID executionId;
+    private ProgramProjection.@Nullable Handles projections;
+
+    ProgramProjection.Handles projections() {
+        if (projections == null) projections = new ProgramProjection.Handles();
+        return projections;
+    }
     private @Nullable ExtensionProgramActions extensionActions;
 
     ExtensionProgramActions extensionActions() {
@@ -72,6 +83,11 @@ public final class ProgramExecutionFrame {
             ProgramVmContext context,
             ProgramActionTransaction.ProgramAction action
     ) {
+        if (ProgramSpacePolicy.installed() && environment instanceof ProgramTargetResolver resolver
+                && resolver.caster() instanceof ServerPlayer actor) {
+            if (executionId == null) executionId = UUID.randomUUID();
+            action = ProgramDamage.bind(action, actor, executionId, context.nodeId(), context.nodeType());
+        }
         transaction.stage(context.nodeId(), action);
     }
 

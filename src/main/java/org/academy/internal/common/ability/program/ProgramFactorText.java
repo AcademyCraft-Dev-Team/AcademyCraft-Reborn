@@ -42,6 +42,7 @@ final class ProgramFactorText {
             case ProgramFactor.Logical logical -> append(result, Boolean.toString(logical.value()));
             case ProgramFactor.PackageReference reference -> append(result, reference.name());
             case ProgramFactor.Entity entity -> append(result, entity.id().toString());
+            case ProgramFactor.Projection phase -> append(result, phase.address().dimension().toString());
             case ProgramFactor.Vector vector -> {
                 var point = vector.value();
                 append(result, point.x() + " " + point.y() + " " + point.z());

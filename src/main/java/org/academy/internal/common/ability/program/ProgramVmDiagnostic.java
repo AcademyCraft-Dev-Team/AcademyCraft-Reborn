@@ -122,7 +122,13 @@ public enum ProgramVmDiagnostic {
     TELEPORT_HOTBAR_SLOT_OUT_OF_RANGE,
     MENTAL_SIGHT_NO_HIT,
     MAGNETIC_MOVE_LEGACY_BLOCK,
-    DARKMATTER_NO_DISASSEMBLY_TARGET;
+    DARKMATTER_NO_DISASSEMBLY_TARGET,
+    PHASE_CHUNK_LOCKED,
+    PHASE_CHUNK_LIMIT,
+    PHASE_CHUNK_COOLDOWN,
+    PHASE_CHUNK_NOT_GENERATED,
+    PHASE_CHUNK_SCAN_FAILED,
+    PHASE_CHUNK_TIMEOUT;
 
     /** Structure operations may prefix stable reason tokens with a status or group member ID. */
     public static ProgramVmDiagnostic structureFailure(ProgramStructureOperationResult result) {

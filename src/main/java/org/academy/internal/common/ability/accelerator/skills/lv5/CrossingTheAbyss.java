@@ -537,6 +537,7 @@ public final class CrossingTheAbyss extends Skill {
 
         @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
         public static void onIntendedDamage(org.academy.api.server.damage.LivingDamageIntentEvent event) {
+            org.academy.internal.common.ability.program.ProgramDamage.suppress(event);
             Server.suppressIntendedDamage(event);
         }
 

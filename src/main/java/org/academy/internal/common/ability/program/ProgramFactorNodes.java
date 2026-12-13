@@ -301,8 +301,10 @@ public final class ProgramFactorNodes {
     private static List<ProgramFactor> targets(ProgramInputView inputs, String kind) {
         var values = members(inputs, "collection").values();
         return switch (kind) {
-            case "entity" -> values.stream().filter(ProgramFactor.Entity.class::isInstance).toList();
-            case "block" -> values.stream().filter(ProgramFactor.Vector.class::isInstance).toList();
+            case "entity" -> values.stream().filter(value -> value instanceof ProgramFactor.Entity
+                    || value instanceof ProgramFactor.Projection phase && phase.entity().isPresent()).toList();
+            case "block" -> values.stream().filter(value -> value instanceof ProgramFactor.Vector
+                    || value instanceof ProgramFactor.Projection phase && phase.entity().isEmpty()).toList();
             case "structure" -> values.stream().filter(ProgramFactor.Structure.class::isInstance).toList();
             default -> values;
         };
@@ -439,6 +441,19 @@ public final class ProgramFactorNodes {
                 case COORDINATE -> position(context, factor);
                 case BLOCK -> ProgramBlockPosition.containing(position(context, factor));
                 case ENTITY, LIVING -> {
+                    if (factor instanceof ProgramFactor.Projection phase && phase.entity().isPresent()) {
+                        var node = ProgramFactorCatalog.source(context.nodeType());
+                        if (node.getNamespace().equals(AcademyCraft.MOD_ID)) {
+                            var handle = frame(context).projections().require(phase);
+                            switch (node.getPath()) {
+                                case "program/electromaster/action/arc_discharge",
+                                     "program/teleport/action/entity_teleport", "program/teleport/logic/space_safety",
+                                     "program/core/action/spatial_impact" -> { yield handle; }
+                                case "program/teleport/filter/spatial_immunity",
+                                     "program/mentalout/filter/mental_immunity" -> { yield handle.requireLiving(player(context)); }
+                            }
+                        }
+                    }
                     var entity = level(context).getEntity(require(factor, ProgramFactor.Entity.class).id());
                     if (entity == null || entity.isRemoved() || (this == LIVING
                             && !(entity instanceof net.minecraft.world.entity.LivingEntity))) {

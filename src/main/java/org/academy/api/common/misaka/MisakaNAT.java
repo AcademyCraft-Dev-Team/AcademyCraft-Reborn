@@ -47,6 +47,11 @@ public interface MisakaNAT {
      */
     UUID resolveNetworkId(ServerLevel level, BlockPos nodePos);
 
+    /** Resolve only a live, configured wireless node in an already loaded chunk. */
+    default Optional<UUID> networkAt(ServerLevel level, BlockPos nodePos) {
+        return Optional.empty();
+    }
+
     boolean bindSisterToNode(ServerLevel level, UUID misakaUuid, BlockPos nodePos);
 
     boolean unbindSister(MinecraftServer server, UUID misakaUuid);

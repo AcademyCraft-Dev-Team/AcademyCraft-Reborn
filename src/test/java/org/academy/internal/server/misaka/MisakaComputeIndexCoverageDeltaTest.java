@@ -48,6 +48,22 @@ class MisakaComputeIndexCoverageDeltaTest {
     }
 
     @Test
+    void contributorCountsDistinguishARegisteredControllerFromAnActiveOne() {
+        var counts = MisakaComputeIndex.Contributors.EMPTY
+                .add(true, false, false, false)
+                .add(false, false, false, true)
+                .add(false, true, false, false)
+                .add(false, true, true, true);
+        assertEquals(new MisakaComputeIndex.Contributors(1, 1, 1, 1, false), counts);
+        var online = counts.move(true, true);
+        assertEquals(new MisakaComputeIndex.Contributors(2, 1, 1, 0, true), online);
+        assertEquals(new MisakaComputeIndex.Contributors(1, 1, 1, 1, true), online.move(false, false));
+        assertEquals(counts, online.move(true, false));
+        assertEquals(new MisakaComputeIndex.Contributors(0, 0, 1, 0, false),
+                MisakaComputeIndex.Contributors.EMPTY.add(true, false, true, true));
+    }
+
+    @Test
     void multiNameGroupKeyRoundsTrip() {
         String key = "Alice" + MisakaComputeIndex.GROUP_KEY_SEP + "Bob";
         assertEquals(List.of("Alice", "Bob"), MisakaComputeIndex.parseGroupKey(key));

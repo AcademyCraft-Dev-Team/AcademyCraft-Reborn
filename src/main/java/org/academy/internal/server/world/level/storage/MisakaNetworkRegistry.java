@@ -143,7 +143,7 @@ public final class MisakaNetworkRegistry extends SavedData {
         var live = new HashSet<BlockPos>();
         while (!remaining.isEmpty()) {
             var start = remaining.iterator().next();
-            var component = collectComponent(level, start);
+            var component = collectNodeComponent(data, start);
             if (component.isEmpty()) {
                 remaining.remove(start);
                 continue;
@@ -262,11 +262,14 @@ public final class MisakaNetworkRegistry extends SavedData {
 
     /** BFS over node↔node links in {@link WirelessNetworkData}. */
     public static Set<BlockPos> collectComponent(ServerLevel level, BlockPos nodePos) {
-        var result = new HashSet<BlockPos>();
         if (level == null || nodePos == null) {
-            return result;
+            return new HashSet<>();
         }
-        var data = WirelessNetworkData.get(level);
+        return collectNodeComponent(WirelessNetworkData.get(level), nodePos);
+    }
+
+    static Set<BlockPos> collectNodeComponent(WirelessNetworkData data, BlockPos nodePos) {
+        var result = new HashSet<BlockPos>();
         var queue = new ArrayDeque<BlockPos>();
         queue.add(nodePos.immutable());
         while (!queue.isEmpty()) {
@@ -278,6 +281,7 @@ public final class MisakaNetworkRegistry extends SavedData {
             if (config == null) {
                 continue;
             }
+            queue.addAll(data.upstreamNodes(current));
             for (var userPos : config.connectedUsers.keySet()) {
                 if (data.getNodeConfig(userPos) != null) {
                     queue.add(userPos.immutable());

@@ -1,9 +1,11 @@
 package org.academy.internal.server.misaka;
 
 import net.minecraft.resources.Identifier;
+import org.academy.api.common.misaka.MisakaComputeAccess;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -11,6 +13,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MisakaComputeWindowMathTest {
     private static final Identifier A = Identifier.parse("academy:a");
     private static final Identifier B = Identifier.parse("academy:b");
+
+    @Test
+    void finalReceiptsHaveTheWindowThatWasJustBilled() {
+        var network = UUID.randomUUID();
+        assertEquals(0, new MisakaComputeAccess.FinalGrant(network, 7, 1, 2f).window());
+        assertEquals(0, new MisakaComputeAccess.FinalGrant(network, 7, 20, 2f).window());
+        assertEquals(1, new MisakaComputeAccess.FinalGrant(network, 8, 21, 2f).window());
+    }
 
     @Test
     void singleCallerMayFillEntirePool() {

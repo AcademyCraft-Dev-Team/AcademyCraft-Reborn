@@ -45,6 +45,8 @@ import org.academy.api.server.ability.BlockItemDropCapture;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.program.ProgramActionFailure;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
+import org.academy.internal.common.ability.program.ProgramDamage;
+import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.ability.program.ProgramVmDiagnostic;
 import org.academy.internal.common.ability.program.ProgramReach;
 import org.academy.internal.common.ability.program.registry.AbilityProgramSpatialRanges;
@@ -151,6 +153,11 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
         if (targetType == TeleportProgramNodeCatalog.TargetType.STRUCTURE) {
             return teleportStructureAction(targetReference, destinationReference, direction, power);
         }
+        if (targetReference instanceof ProgramProjection projection) {
+            if (!(destinationReference instanceof ProgramProjection destination)
+                    || destination.level() != projection.level()) throw ProgramProjection.unavailable();
+            return teleportProjected(projection, destination, direction, power);
+        }
         return new ProgramActionTransaction.ProgramAction() {
             private Entity target;
             private ProgramActionTransaction.ProgramAction action;
@@ -221,6 +228,10 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
 
     @Override
     public boolean isSpaceSafe(Object entityReference, ProgramWorldPosition position) {
+        if (entityReference instanceof ProgramProjection projection) {
+            return position.dimension().equals(projection.level().dimension().identifier())
+                    && safeProjectedDestination(projection, new Vec3(position.x(), position.y(), position.z()));
+        }
         var entity = requireEntityTarget(entityReference);
         var destination = targets.requireLocalPosition(position);
         var block = BlockPos.containing(destination);
@@ -230,6 +241,52 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
         var moved = entity.getBoundingBox().move(destination.subtract(entity.position()));
         return targets.level().getWorldBorder().isWithinBounds(moved)
                 && targets.level().noCollision(entity, moved);
+    }
+
+    private boolean safeProjectedDestination(ProgramProjection projection, Vec3 point) {
+        var entity = projection.requireLiving(player);
+        return !entity.isPassenger() && !entity.isVehicle()
+                && !org.academy.api.server.ability.spatial.SpatialTransferProtection.isTeleportBlocked(player, entity)
+                && projection.permitsMovement(player, entity, point, false)
+                && projection.level().noCollision(entity, entity.getBoundingBox().move(point.subtract(entity.position())));
+    }
+
+    private ProgramActionTransaction.ProgramAction teleportProjected(ProgramProjection projection,
+            ProgramProjection destination, @Nullable ProgramDirection direction, float power) {
+        var skill = Skills.QUICK_LOCATION_TELEPORT.get();
+        var point = destination.origin();
+        var level = destination.level();
+        return new ProgramActionTransaction.ProgramAction() {
+            @Override public void validate() {
+                requireCasterReady(skill);
+                var target = projection.requireLiving(player);
+                requireMovementAllowed(target);
+                if (!destination.blockAvailable(player, false) || target.position().distanceTo(point) > entityMoveRange(power)
+                        || !safeProjectedDestination(projection, point)
+                        || !EntityMotionGuard.canApplyMotionFrom(player, target)) throw ProgramProjection.unavailable();
+            }
+
+            @Override public ProgramActionTransaction.Undo apply() {
+                validate();
+                var target = projection.requireLiving(player);
+                var start = target.position();
+                var motion = target.getDeltaMovement();
+                var yaw = target.getYRot();
+                var pitch = target.getXRot();
+                charge(skill, entityCost(power, start.distanceTo(point)));
+                var arrived = teleport(target, level, point, direction);
+                if (arrived == null) throw new IllegalStateException("Target rejected projected teleport");
+                setMotion(arrived, Vec3.ZERO);
+                arrived.resetFallDistance();
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 9);
+                return () -> {
+                    if (arrived.level() == level && arrived.position().distanceToSqr(point) < 1.0e-8
+                            && ProgramProjection.loadedArea(level, arrived.getBoundingBox().move(start.subtract(point)).inflate(1))) {
+                        restore(arrived, level, start, motion, yaw, pitch);
+                    }
+                };
+            }
+        };
     }
 
     private ProgramActionTransaction.ProgramAction teleportStructureAction(
@@ -993,8 +1050,9 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
     public ProgramActionTransaction.ProgramAction spatialImpact(Object reference, float power, boolean damage, int durationTicks) {
         return () -> {
             requireCasterReady(Skills.SELF_TELEPORT.get());
-            var target = requireEntityTarget(reference);
-            requireEntityInRange(target);
+            var projection = reference instanceof ProgramProjection handle ? handle : null;
+            var target = projection == null ? requireEntityTarget(reference) : projection.requireLiving(player);
+            if (projection == null) requireEntityInRange(target);
             if (target == player || !(target instanceof LivingEntity living)) {
                 throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_REJECTED, "entity");
             }
@@ -1003,7 +1061,8 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             }
             charge(Skills.SELF_TELEPORT.get(), ProgramPowerScale.cost(10.0f, power));
             var undo = org.academy.api.server.ability.teleport.SpatialInterference.suppress(living, durationTicks);
-            if (damage) damageAtTarget(planDamageAtTarget(0, ProgramPowerScale.damageMultiplier(power), List.of(target)), false);
+            if (damage) damageAtTarget(planDamageAtTarget(0, ProgramPowerScale.damageMultiplier(power), List.of(target)),
+                    false, projection);
             return undo::run;
         };
     }
@@ -1036,15 +1095,25 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
     }
 
     private void damageAtTarget(List<BlockItemDamage> damagePlan, boolean needle) {
+        damageAtTarget(damagePlan, needle, null);
+    }
+
+    private void damageAtTarget(List<BlockItemDamage> damagePlan, boolean needle, @Nullable ProgramProjection projection) {
         if (damagePlan.isEmpty()) return;
-        var source = SkillDamageSource.of(player, Skills.SELF_TELEPORT.get(), DamageTypes.SPACE_DAMAGE);
-        if (needle) source = new NeedleDamage(source);
+        var original = SkillDamageSource.of(player, Skills.SELF_TELEPORT.get(), DamageTypes.SPACE_DAMAGE);
+        var source = needle ? new NeedleDamage(original) : original;
+        var level = projection == null ? targets.level() : projection.level();
         for (var damage : damagePlan) {
             if (damage.target().isAlive()) {
                 // Only living entities pass through AcademyDamageRules' final damage stage.
                 var amount = needle && !(damage.target() instanceof LivingEntity)
                         ? NeedleDamage.finalDamage(damage.baseDamage()) : damage.baseDamage();
-                DamageComposition.hurt(damage.target(), targets.level(), source, amount, damage.maxHealthPart());
+                if (!needle && damage.target() instanceof LivingEntity living) {
+                    ProgramDamage.hurt(ProgramDamage.capture(), living, source, amount, damage.maxHealthPart(), projection,
+                            () -> DamageComposition.hurt(living, level, source, amount, damage.maxHealthPart()));
+                } else {
+                    DamageComposition.hurt(damage.target(), level, source, amount, damage.maxHealthPart());
+                }
             }
         }
     }

@@ -9,7 +9,10 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.List;
@@ -37,11 +40,17 @@ public final class AcceleratorEntityMovementRuntime {
             Vec3 destination,
             double maximumSpeed
     ) {
+        return start(controller, target, destination, maximumSpeed, null);
+    }
+
+    static Movement start(ServerPlayer controller, Entity target, Vec3 destination, double maximumSpeed,
+                          @Nullable ProgramProjection projection) {
         Objects.requireNonNull(controller, "controller");
         Objects.requireNonNull(target, "target");
         Objects.requireNonNull(destination, "destination");
         if (!(target.level() instanceof ServerLevel level)
-                || controller.level() != level
+                || (projection == null ? controller.level() != level
+                : !projection.permitsMovement(controller, target, destination, true))
                 || !target.isAlive()
                 || target.isRemoved()
                 || !finite(destination)
@@ -57,7 +66,7 @@ public final class AcceleratorEntityMovementRuntime {
                 target,
                 destination,
                 maximumSpeed,
-                target.getDeltaMovement()
+                target.getDeltaMovement(), projection
         );
         ACTIVE.put(target.getUUID(), movement);
         return movement;
@@ -75,6 +84,7 @@ public final class AcceleratorEntityMovementRuntime {
         private final Vec3 destination;
         private final double maximumSpeed;
         private final Vec3 previousVelocity;
+        private final @Nullable ProgramProjection projection;
         private Vec3 lastPosition;
         private int controlledTicks;
         private int blockedTicks;
@@ -86,7 +96,7 @@ public final class AcceleratorEntityMovementRuntime {
                 Entity target,
                 Vec3 destination,
                 double maximumSpeed,
-                Vec3 previousVelocity
+                Vec3 previousVelocity, @Nullable ProgramProjection projection
         ) {
             this.controller = controller;
             this.level = level;
@@ -94,6 +104,7 @@ public final class AcceleratorEntityMovementRuntime {
             this.destination = destination;
             this.maximumSpeed = maximumSpeed;
             this.previousVelocity = previousVelocity;
+            this.projection = projection;
             lastPosition = target.position();
         }
 
@@ -101,7 +112,9 @@ public final class AcceleratorEntityMovementRuntime {
             if (!active) return;
             if (controller.hasDisconnected()
                     || !controller.isAlive()
-                    || controller.level() != level
+                    || (projection == null ? controller.level() != level
+                    : !Skills.VECTOR_ACCEL.get().isEnabled(controller)
+                    || !projection.permitsMovement(controller, target, destination, true))
                     || target.level() != level
                     || !target.isAlive()
                     || target.isRemoved()

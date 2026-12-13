@@ -41,6 +41,7 @@ import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.skilldata.SkillData;
@@ -204,7 +205,31 @@ public final class CurrentRecharge extends Skill {
         }
 
         public static ServerContext startRedstoneCharge(ServerPlayer player, java.util.List<BlockPos> blocks, int duration) {
-            var context = new RedstoneChargeContext(player, blocks, duration);
+            var context = new RedstoneChargeContext(player, player.level(), blocks, duration, java.util.List.of());
+            AbilitySystemServer.registerContext(context);
+            context.setChanneling(true);
+            return context;
+        }
+
+        public static boolean signalAreaLoaded(ServerLevel level, BlockPos block) {
+            if (!level.isPositionTickingWithEntitiesLoaded(net.minecraft.world.level.ChunkPos.pack(block))) return false;
+            for (var direction : Direction.values()) {
+                var neighbor = block.relative(direction);
+                if (level.isInWorldBounds(neighbor) && level.getChunkSource()
+                        .getChunkNow(neighbor.getX() >> 4, neighbor.getZ() >> 4) == null) return false;
+            }
+            return level.getChunkSource().getChunkNow(block.getX() >> 4, block.getZ() >> 4) != null;
+        }
+
+        public static ServerContext startProjectedSignal(ServerPlayer player, java.util.List<ProgramProjection> targets,
+                                                          int duration) {
+            var level = targets.getFirst().level();
+            var blocks = targets.stream().map(target -> {
+                var pos = target.requireBlock(player);
+                if (target.level() != level || !signalAreaLoaded(level, pos)) throw ProgramProjection.unavailable();
+                return pos;
+            }).distinct().toList();
+            var context = new RedstoneChargeContext(player, level, blocks, duration, targets);
             AbilitySystemServer.registerContext(context);
             context.setChanneling(true);
             return context;
@@ -254,13 +279,17 @@ public final class CurrentRecharge extends Skill {
         }
 
         private static synchronized void removeArtificialSignal(ServerLevel level, BlockPos pos) {
+            removeArtificialSignal(level, pos, true);
+        }
+
+        private static synchronized void removeArtificialSignal(ServerLevel level, BlockPos pos, boolean notify) {
             var positions = POWERED_BLOCKS.get(level);
             if (positions == null) return;
             var count = positions.getOrDefault(pos, 0);
             if (count <= 1) {
                 positions.remove(pos);
                 if (positions.isEmpty()) POWERED_BLOCKS.remove(level);
-                refreshRedstoneTarget(level, pos);
+                if (notify) refreshRedstoneTarget(level, pos);
             } else {
                 positions.put(pos.immutable(), count - 1);
             }
@@ -426,11 +455,14 @@ public final class CurrentRecharge extends Skill {
     private static final class RedstoneChargeContext extends ChargeContext {
         private final ServerLevel level;
         private final java.util.List<BlockPos> blocks;
+        private final java.util.List<ProgramProjection> projections;
         private final long expires;
 
-        private RedstoneChargeContext(ServerPlayer player, java.util.List<BlockPos> blocks, int duration) {
+        private RedstoneChargeContext(ServerPlayer player, ServerLevel level, java.util.List<BlockPos> blocks,
+                                      int duration, java.util.List<ProgramProjection> projections) {
             super(player);
-            level = player.level();
+            this.level = level;
+            this.projections = java.util.List.copyOf(projections);
             this.blocks = java.util.List.copyOf(blocks);
             expires = level.getGameTime() + duration;
             this.blocks.forEach(block -> Server.addArtificialSignal(level, block));
@@ -438,14 +470,18 @@ public final class CurrentRecharge extends Skill {
 
         @SubscribeEvent
         public void tick(ServerTickEvent.Pre event) {
-            if (level.getGameTime() >= expires || player.hasDisconnected() || !player.isAlive() || player.level() != level
+            if (level.getGameTime() >= expires || player.hasDisconnected() || !player.isAlive()
+                    || (projections.isEmpty() ? player.level() != level
+                    : projections.stream().anyMatch(handle -> !handle.blockAvailable(player, true))
+                    || blocks.stream().anyMatch(block -> !Server.signalAreaLoaded(level, block)))
                     || !Skills.CURRENT_RECHARGE.get().isEnabled(player)) unregister();
         }
 
         @Override
         protected void onUnregistered() {
             setChanneling(false);
-            blocks.forEach(block -> Server.removeArtificialSignal(level, block));
+            blocks.forEach(block -> Server.removeArtificialSignal(level, block,
+                    projections.isEmpty() || Server.signalAreaLoaded(level, block)));
         }
     }
 

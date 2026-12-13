@@ -107,9 +107,8 @@ public final class AbilitySystemClient {
         if (category == null) return List.of();
 
         var categoryInfos = visibleSkillInfos(SKILL_INFOS.getOrDefault(category, List.of()));
-        if (!category.supportsCommonSkills()) return List.copyOf(categoryInfos);
-
-        var commonInfos = visibleSkillInfos(COMMON_SKILL_INFOS);
+        var commonInfos = COMMON_SKILL_INFOS.stream()
+                .filter(info -> LearningHelper.isSkillAvailableForCategory(category, info.skill())).toList();
         var result = new ArrayList<SkillInfo>(categoryInfos.size() + commonInfos.size());
         result.addAll(categoryInfos);
         result.addAll(commonInfos);

@@ -15,9 +15,11 @@ import org.academy.internal.server.misaka.MisakaComputeIndex;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -65,6 +67,7 @@ public final class WirelessNetworkData extends SavedData {
     private final DualKeyMap<BlockPos, String, NodeConfig> nodes =
             new DualKeyMap<>(nodeConfig -> nodeConfig.name);
     private @Nullable transient MinecraftServer owningServer;
+    private @Nullable transient Map<BlockPos, List<BlockPos>> upstreamNodes;
 
     public WirelessNetworkData() {
     }
@@ -80,9 +83,25 @@ public final class WirelessNetworkData extends SavedData {
     }
 
     private void markTopologyDirty() {
+        upstreamNodes = null;
         if (owningServer != null) {
             MisakaComputeIndex.get(owningServer).markTopologyDirty();
         }
+    }
+
+    /** Wireless power links are stored on the supplier only. Misaka membership is bidirectional. */
+    List<BlockPos> upstreamNodes(BlockPos node) {
+        if (upstreamNodes == null) {
+            upstreamNodes = new HashMap<>();
+            nodes.getPrimaryMap().forEach((supplier, config) -> {
+                for (var user : config.connectedUsers.keySet()) {
+                    if (nodes.containsPrimary(user)) {
+                        upstreamNodes.computeIfAbsent(user, ignored -> new ArrayList<>()).add(supplier.immutable());
+                    }
+                }
+            });
+        }
+        return upstreamNodes.getOrDefault(node, List.of());
     }
 
     /**
@@ -116,6 +135,7 @@ public final class WirelessNetworkData extends SavedData {
 
         var config = new NodeConfig(name, password, radius, maxConnections, new HashMap<>());
         nodes.put(pos, config);
+        markTopologyDirty();
         setDirty();
         LOGGER.debug("Registered node '{}' at {}", name, pos);
         return true;
@@ -147,6 +167,7 @@ public final class WirelessNetworkData extends SavedData {
 
         var config = new NodeConfig(name, DEFAULT_PASSWORD, DEFAULT_RADIUS, DEFAULT_MAX_CONNECTIONS, new HashMap<>());
         nodes.put(pos, config);
+        markTopologyDirty();
         setDirty();
         LOGGER.debug("Auto-registered node '{}' at {}", name, pos);
         return config;

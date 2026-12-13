@@ -141,7 +141,7 @@ public final class ProgramFactorAbilityNodes {
                     new SpatialInterferenceConfiguration(ProgramPowerScale.DEFAULT, false, 60),
                     ignored -> List.of(requiredInput("entity", FACTOR)),
                     (context, config, inputs) -> stage(context,
-                            teleport(context).spatialImpact(living(context, inputs, "entity"), config.power(),
+                            teleport(context).spatialImpact(BridgeKind.LIVING.unpack(context, factor(inputs, "entity")), config.power(),
                                     config.damage(), config.durationTicks()))),
             action("factor_magnetic_push", "electromaster", "magnet_manipulation", FORCE_MAGNETIZE, false,
                     ignored -> signedPushPorts(), (context, forced, inputs) -> {
@@ -179,11 +179,16 @@ public final class ProgramFactorAbilityNodes {
                                             .EnergyTargetType.ENTITY));
                         }
                         var factors = (ProgramFactor.Collection) inputs.require("blocks", FACTOR_COLLECTION).value();
-                        var blocks = factors.values().stream()
-                                .map(value -> (ProgramBlockPosition) BridgeKind.BLOCK.unpack(context, value)).toList();
                         var redstone = mode.equals("redstone");
                         var parameter = redstone ? integer(inputs, "ticks", 10, 1, 1200)
                                 : integer(inputs, "power", 1000, 1, Integer.MAX_VALUE);
+                        if (factors.values().stream().anyMatch(ProgramFactor.Projection.class::isInstance)) {
+                            var handles = frame(context).projections();
+                            return stage(context, runtime.rechargeProjectedBlocks(
+                                    factors.values().stream().map(handles::require).toList(), redstone, parameter));
+                        }
+                        var blocks = factors.values().stream()
+                                .map(value -> (ProgramBlockPosition) BridgeKind.BLOCK.unpack(context, value)).toList();
                         return stage(context, runtime.rechargeBlocks(blocks, redstone, parameter));
                     }),
             action("darkmatter_construct", "darkmatter", "darkmatter_shaping", Construction.CODEC, Construction.DEFAULT,

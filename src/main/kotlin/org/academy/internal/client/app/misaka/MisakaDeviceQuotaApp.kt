@@ -32,7 +32,7 @@ import java.util.Locale
  * Terminal app: allocate the player's Misaka compute budget across present devices.
  * Un-equipped last% is shown but not counted toward the sum.
  */
-object MisakaDeviceQuotaApp : App {
+object MisakaDeviceQuotaApp : App.Targeted {
     private const val ROW_HEIGHT = 34f
     private const val INPUT_WIDTH = 22f
     private const val INPUT_HEIGHT = 10f
@@ -43,12 +43,13 @@ object MisakaDeviceQuotaApp : App {
     private const val PRIMARY = 0xFFE8EEF5.toInt()
 
     override fun createContext(): WidgetContext = Context()
+    override fun createContext(target: Identifier): WidgetContext = Context(target)
 
     override fun name(): String = L10n["app.academy.misaka_device_quota.name"]
 
     override fun icon(): Identifier = R.textures.gui.app.abilitysettings.ability_settings
 
-    private class Context : WidgetContext {
+    private class Context(private var targetDevice: Identifier? = null) : WidgetContext {
         private val localPercents = linkedMapOf<Identifier, Int>()
         private val seekBars = linkedMapOf<Identifier, SeekBarWidget>()
         private val inputs = linkedMapOf<Identifier, TextInputWidget>()
@@ -56,7 +57,8 @@ object MisakaDeviceQuotaApp : App {
         private var lastSyncRevision = -1
         private var lastEnergyState: MisakaEquipmentEnergyPacket? = null
         private var nextEnergyRequest = 0L
-        private var energySelected = true
+        private var energySelected = targetDevice == null
+        private val computeScroll = ScrollPanelWidget(Orientation.VERTICAL)
         private val energyRows = LinearLayoutWidget().apply {
             orientation = Orientation.VERTICAL
             spacing = 3f
@@ -65,13 +67,15 @@ object MisakaDeviceQuotaApp : App {
         }
         private val energyPage = ScrollPanelWidget(Orientation.VERTICAL).apply {
             layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
+            visibility = if (energySelected) Widget.Visibility.VISIBLE else Widget.Visibility.GONE
+            isEnabled = energySelected
             setContent(energyRows)
         }
         private val computePage = LinearLayoutWidget().apply {
             orientation = Orientation.VERTICAL
             spacing = 3f
-            visibility = Widget.Visibility.GONE
-            isEnabled = false
+            visibility = if (energySelected) Widget.Visibility.GONE else Widget.Visibility.VISIBLE
+            isEnabled = !energySelected
             layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
         }
 
@@ -162,6 +166,7 @@ object MisakaDeviceQuotaApp : App {
                 val showEnergy = id == "energy"
                 val tab = action(L10n[key]) {
                     energySelected = showEnergy
+                    targetDevice = null
                     energyPage.visibility = if (showEnergy) Widget.Visibility.VISIBLE else Widget.Visibility.GONE
                     computePage.visibility = if (showEnergy) Widget.Visibility.GONE else Widget.Visibility.VISIBLE
                     energyPage.isEnabled = showEnergy
@@ -184,7 +189,7 @@ object MisakaDeviceQuotaApp : App {
             pages.addChild("compute", computePage)
             computePage.addChild("budget", budgetLabel)
             computePage.addChild("sum", sumLabel)
-            val scroll = ScrollPanelWidget(Orientation.VERTICAL).apply {
+            val scroll = computeScroll.apply {
                 layoutParams = LinearLayoutWidget.LayoutParams()
                     .weight(1f)
                     .widthMode(SizeMode.MATCH_PARENT)
@@ -302,7 +307,17 @@ object MisakaDeviceQuotaApp : App {
                 for (row in rows) {
                     val initial = if (row.present()) row.effectivePercent() else row.lastPercent()
                     localPercents[row.id()] = initial
-                    rowsHost.addChild(row.id().toString(), deviceRow(row))
+                    val item = deviceRow(row)
+                    rowsHost.addChild(row.id().toString(), item)
+                    if (row.id() == targetDevice) {
+                        item.postLayout {
+                            if (item.parent === rowsHost && row.id() == targetDevice) {
+                                computeScroll.scrollTo(0f, item.y)
+                                computeScroll.setScrollTarget(item.y)
+                                targetDevice = null
+                            }
+                        }
+                    }
                 }
             }
             refreshLabels()

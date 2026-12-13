@@ -10,6 +10,9 @@ import org.academy.api.common.misaka.MisakaComputeDevice;
 import org.academy.api.common.misaka.MisakaComputeDevices;
 import org.academy.api.common.misaka.MisakaComputePresence;
 import org.academy.api.common.misaka.MisakaComputeSpendMode;
+import org.academy.internal.common.misaka.MisakaNetworkPermission;
+import org.academy.internal.server.world.level.storage.MisakaNetworkAllocations;
+import org.academy.internal.server.world.level.storage.MisakaNetworkGovernance;
 import org.academy.internal.server.world.level.storage.MisakaPlayerDeviceAllocations;
 import org.jspecify.annotations.Nullable;
 
@@ -35,6 +38,9 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
 
     /** Last settle window budget MSk/s by player UUID. */
     private final ConcurrentHashMap<UUID, Float> budgetMskPerSec = new ConcurrentHashMap<>();
+    private final Map<UUID, UUID> budgetNetwork = new HashMap<>();
+    private final Map<UUID, Long> allocationRevision = new HashMap<>();
+    private long nextRevision;
 
     /** Runtime effective % for present devices (player → device → %). */
     private final ConcurrentHashMap<UUID, Map<Identifier, Integer>> effectiveByPlayer = new ConcurrentHashMap<>();
@@ -68,7 +74,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
 
     public void clearServer() {
         this.server = null;
-        budgetMskPerSec.clear();
+        clearBudgets();
         effectiveByPlayer.clear();
         previouslyPresent.clear();
         actualRemaining.clear();
@@ -90,9 +96,14 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
     }
 
     public void setPlayerBudget(UUID playerUuid, float mskPerSec) {
+        setPlayerBudget(playerUuid, NO_NETWORK, mskPerSec);
+    }
+
+    void setPlayerBudget(UUID playerUuid, UUID networkId, float mskPerSec) {
         if (playerUuid == null) {
             return;
         }
+        budgetNetwork.put(playerUuid, networkId);
         if (!(mskPerSec > 0.0f) || !Float.isFinite(mskPerSec)) {
             budgetMskPerSec.remove(playerUuid);
         } else {
@@ -102,6 +113,32 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
 
     public void clearBudgets() {
         budgetMskPerSec.clear();
+        budgetNetwork.clear();
+        allocationRevision.clear();
+    }
+
+    /** Disconnect may occur between a request and tick-end settlement. Never flush or refill on logout. */
+    public void clearPlayer(UUID uuid) {
+        clearRequests(uuid);
+        clearWindow(uuid);
+        budgetMskPerSec.remove(uuid);
+        budgetNetwork.remove(uuid);
+        allocationRevision.remove(uuid);
+        effectiveByPlayer.remove(uuid);
+        previouslyPresent.remove(uuid);
+    }
+
+    private void clearRequests(UUID uuid) {
+        touchedThisTick.remove(uuid);
+        pendingCalls.remove(uuid);
+        pendingPoolStart.remove(uuid);
+        grantedThisTick.remove(uuid);
+    }
+
+    private void clearWindow(UUID uuid) {
+        actualRemaining.remove(uuid);
+        forceReserved.remove(uuid);
+        actualShareAtOpen.remove(uuid);
     }
 
     public boolean hasDeviceConsumer(ServerPlayer player) {
@@ -134,12 +171,10 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         MisakaEquipmentRuntime.requestTick(player);
         flushPendingCalls(player);
         commitActualBurn(player);
+        notifyFinalGrants(player);
         MisakaEquipmentRuntime.finalizeTick(player);
         MisakaOrbitalCharge.finalizeTickGrant(player);
-        touchedThisTick.remove(player.getUUID());
-        pendingCalls.remove(player.getUUID());
-        pendingPoolStart.remove(player.getUUID());
-        grantedThisTick.remove(player.getUUID());
+        clearRequests(player.getUUID());
     }
 
     /** Close previous window (FORCE onCompute) then open a new window from budgets. */
@@ -244,13 +279,8 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         }
         UUID uuid = player.getUUID();
         flushPendingCalls(player);
-        pendingCalls.remove(uuid);
-        pendingPoolStart.remove(uuid);
-        grantedThisTick.remove(uuid);
-        touchedThisTick.remove(uuid);
-        actualRemaining.remove(uuid);
-        forceReserved.remove(uuid);
-        actualShareAtOpen.remove(uuid);
+        clearRequests(uuid);
+        clearWindow(uuid);
         refreshPresence(player);
         openWindow(player);
     }
@@ -303,6 +333,58 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         if (total > EPS) {
             MisakaComputeUsageTracker.addChargeUsage(uuid, total);
         }
+    }
+
+    private void notifyFinalGrants(ServerPlayer player) {
+        var uuid = player.getUUID();
+        var grants = grantedThisTick.get(uuid);
+        if (grants == null || grants.isEmpty() || server == null) return;
+        int tick = server.getTickCount();
+        var network = budgetNetwork.getOrDefault(uuid, NO_NETWORK);
+        long revision = allocationRevision.getOrDefault(uuid, 0L);
+        for (var entry : grants.entrySet()) {
+            var device = MisakaComputeDevices.get(entry.getKey());
+            if (device == null || device.finalGrantListener() == null) continue;
+            var receipt = new FinalGrant(network, revision, tick, entry.getValue());
+            deliver(device, () -> device.finalGrantListener().accept(player, receipt));
+        }
+    }
+
+    @Override
+    public Snapshot snapshot(ServerPlayer player, UUID network, Identifier deviceId) {
+        if (server == null || player.level().getServer() != server || NO_NETWORK.equals(network)) {
+            return Snapshot.DENIED;
+        }
+        var governance = MisakaNetworkGovernance.get(server);
+        boolean integrated = governance.hasEverIntegrated(network);
+        boolean access = governance.hasPermission(player, network, MisakaNetworkPermission.ACCESS);
+        if (!access && (integrated || !governance.hasEmptyAdminList(network))) return Snapshot.DENIED;
+        var index = MisakaComputeIndex.get(server);
+        index.rebuildIfDirty(server);
+        var counts = index.contributors(network);
+        var uuid = player.getUUID();
+        var selected = MisakaActiveNetworkData.get(server).getActive(uuid).orElse(NO_NETWORK);
+        var funding = budgetNetwork.getOrDefault(uuid, NO_NETWORK);
+        boolean funded = network.equals(funding);
+        return new Snapshot(selected, funding, allocationRevision.getOrDefault(uuid, 0L), true,
+                governance.hasPermission(player, network, MisakaNetworkPermission.ADMIN),
+                integrated, counts.controllerActive(), counts.active(), index.networkSisterCount(network),
+                counts.starving(), counts.incapacitated(), counts.uncovered(), index.supply(network),
+                MisakaNetworkAllocations.get(server).playerPercent(network, uuid),
+                funded ? playerBudgetMskPerSecond(player) : 0.0f,
+                funded ? effectivePercent(player, deviceId) : 0);
+    }
+
+    @Override
+    public boolean trySelectNetwork(ServerPlayer player, UUID network) {
+        if (server == null || player.level().getServer() != server || NO_NETWORK.equals(network)
+                || Boolean.TRUE.equals(reentrantOnCompute.get())) return false;
+        var governance = MisakaNetworkGovernance.get(server);
+        if (!governance.hasPermission(player, network, MisakaNetworkPermission.ACCESS)
+                || !MisakaNetworkCoverage.canUseMisakaService(player.level(), network, player.blockPosition())) {
+            return false;
+        }
+        return MisakaActiveNetworkData.get(server).trySetActive(player, network, server.overworld().getGameTime());
     }
 
     @Override
@@ -534,6 +616,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
 
     private void openWindow(ServerPlayer player) {
         UUID uuid = player.getUUID();
+        allocationRevision.put(uuid, ++nextRevision);
         float budget = budgetMskPerSec.getOrDefault(uuid, 0.0f);
         var force = new HashMap<Identifier, Float>();
         float actualSum = 0.0f;
@@ -582,18 +665,16 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
             if (!(total > EPS)) {
                 continue;
             }
-            deliverForce(player, device, total);
+            deliver(device, () -> device.deliverForce(player, total));
             MisakaComputeUsageTracker.addChargeUsage(player.getUUID(), total);
         }
-        actualRemaining.remove(uuid);
-        forceReserved.remove(uuid);
-        actualShareAtOpen.remove(uuid);
+        clearWindow(uuid);
     }
 
-    private void deliverForce(ServerPlayer player, MisakaComputeDevice device, float msk) {
+    private void deliver(MisakaComputeDevice device, Runnable callback) {
         reentrantOnCompute.set(true);
         try {
-            device.deliverForce(player, msk);
+            callback.run();
         } catch (Throwable t) {
             if (t instanceof VirtualMachineError) {
                 throw (VirtualMachineError) t;
@@ -604,7 +685,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
                     != last / MisakaComputeContribution.SETTLE_INTERVAL_TICKS) {
                 lastErrorLogTick.put(device.id(), tick);
                 AcademyCraft.getLogger().warn(
-                        "Misaka FORCE device {} onCompute failed: {}",
+                        "Misaka device {} settlement callback failed: {}",
                         device.id(),
                         t.toString()
                 );

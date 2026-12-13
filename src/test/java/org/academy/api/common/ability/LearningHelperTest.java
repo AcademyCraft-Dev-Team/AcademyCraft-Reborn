@@ -30,6 +30,18 @@ class LearningHelperTest {
     }
 
     @Test
+    void progressionRewardsRemainVisibleButAreNeverDevelopable() {
+        var category = new NoCommonSkillCategory();
+        var reward = new TestReward(category);
+        assertTrue(LearningHelper.isSkillVisible(reward));
+        assertFalse(LearningHelper.isDevelopable(reward));
+        assertTrue(LearningHelper.isSkillAvailableForCategory(category, reward));
+        assertFalse(LearningHelper.isSkillAvailableForCategory(category, new CommonTestSkill(category)));
+        assertTrue(LearningHelper.isDevelopable(new TestSkill(category)));
+        assertFalse(LearningHelper.isDevelopable(new HiddenTestSkill(category)));
+    }
+
+    @Test
     void hiddenSkillIsUnavailableEvenInItsOwnCategory() {
         var category = new TestCategory("hidden");
         var skill = new HiddenTestSkill(category);
@@ -57,6 +69,17 @@ class LearningHelperTest {
     private static final class CommonTestSkill extends Skill {
         private CommonTestSkill(AbilityCategory category) {
             super(Builder.of(category).common());
+        }
+    }
+
+    private static final class TestReward extends Skill implements ProgressionReward {
+        private TestReward(AbilityCategory category) {
+            super(Builder.of(category).common());
+        }
+
+        @Override
+        public boolean supportsCategory(AbilityCategory category) {
+            return true;
         }
     }
 

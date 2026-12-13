@@ -16,6 +16,7 @@ import org.academy.internal.common.ability.aeromanip.skills.lv3.AtmosphereShield
 import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
+import org.academy.internal.common.ability.program.ProgramDamage;
 import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState;
 
@@ -131,7 +132,9 @@ public final class CTAEntityActuallyHurt {
                     var resolved = (float) protectedHealth;
                     settledHealth[0] = resolved;
                     var wrote = EntityControlApi.forceSetTrueHealth(entity, resolved);
-                    var projected = resolved < before && TrueHealthOffsetRuntime.install(entity, resolved);
+                    // A program lease is independently releasable. Do not also persist a timed CTA ceiling.
+                    var projected = resolved < before && !ProgramDamage.ownsCeiling(source, entity)
+                            && TrueHealthOffsetRuntime.install(entity, resolved);
                     var observedHealth = readTrueHealth(entity);
                     return (wrote || projected) && Float.isFinite(observedHealth)
                             && Math.abs(observedHealth - resolved) <= EPSILON;
@@ -149,7 +152,8 @@ public final class CTAEntityActuallyHurt {
             var observed = readTrueHealth(entity);
 
             // Unsupported custom pools retain their legacy best-effort cap; never stack it with projection.
-            if (!MisakaVitalState.protects(entity) && !TrueHealthOffsetRuntime.supports(entity) && expected > 0) {
+            if (!ProgramDamage.ownsCeiling(source, entity) && !MisakaVitalState.protects(entity)
+                    && !TrueHealthOffsetRuntime.supports(entity) && expected > 0) {
                 EntityControlApi.capTrueHealthTemporarily(entity, expected, 2L);
             }
             var inflicted = Math.max(0.0f, before - observed);

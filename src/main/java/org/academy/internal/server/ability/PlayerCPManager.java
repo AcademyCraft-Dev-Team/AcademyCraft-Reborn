@@ -234,6 +234,7 @@ public class PlayerCPManager implements AbilitySubsystem {
         skillDebugPlayers.remove(player.getUUID());
         cpIterationProgress.remove(player.getUUID());
         MisakaComputeIndex.get(player.level().getServer()).removePlayerName(player.getGameProfile().name());
+        ServerMisakaComputeAccess.INSTANCE.clearPlayer(player.getUUID());
         MisakaComputeUsageTracker.clearPlayer(player.getUUID());
         org.academy.internal.server.misaka.MisakaOrbitalCharge.clear(player.getUUID());
         org.academy.internal.server.misaka.MisakaEquipmentRuntime.clear(player.getUUID());

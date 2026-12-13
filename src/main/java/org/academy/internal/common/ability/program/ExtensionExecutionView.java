@@ -24,6 +24,20 @@ final class ExtensionExecutionView implements ProgramExecutionContext {
     @Override public Identifier nodeType() { return nodeType; }
     @Override public Optional<ProgramTargetResolver> targetResolver() { return vm.targetResolver(); }
 
+    ProgramProjection.Handles projections() {
+        if (!active || !(extension instanceof ProgramProjectionNodes.Node)) {
+            throw new IllegalStateException("No active projection node");
+        }
+        return vm.attachment(ProgramExecutionFrame.class).orElseThrow().projections();
+    }
+
+    boolean prepareChunk(ProgramWorldPosition address) {
+        if (!active || !(extension instanceof ProgramProjectionNodes.Node node) || !node.loadsChunk()) {
+            throw new IllegalStateException("No active chunk loading action");
+        }
+        return ProgramChunkLeases.prepare(vm, address);
+    }
+
     @Override
     public void submit(ProgramAction action) {
         if (!active || extension.role() != ProgramNodeRole.ACTION) {

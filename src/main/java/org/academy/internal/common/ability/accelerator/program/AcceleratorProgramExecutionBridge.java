@@ -225,11 +225,14 @@ public final class AcceleratorProgramExecutionBridge {
                     if (vector.lengthSquared() < 1.0E-12) {
                         throw new ProgramActionFailure(ProgramVmDiagnostic.DISPLACEMENT_DIRECTION_ZERO, "direction", null);
                     }
-                    stage(context, runtime(context).displaceTarget(
-                            (ProgramFactor) inputs.require("target", ProgramValueTypes.FACTOR).value(),
-                            vector.direction(),
-                            configuration.tier()
-                    ));
+                    var target = (ProgramFactor) inputs.require("target", ProgramValueTypes.FACTOR).value();
+                    var runtime = runtime(context);
+                    if (target instanceof ProgramFactor.Projection phase && runtime instanceof ServerAcceleratorProgramRuntime server) {
+                        stage(context, server.displaceEntity(ProgramProjection.resolve(context, phase),
+                                vector.direction(), configuration.tier()));
+                    } else {
+                        stage(context, runtime.displaceTarget(target, vector.direction(), configuration.tier()));
+                    }
                     return ProgramNodeStep.next("flow");
                 });
         put(result, AcceleratorProgramNodeIds.STRUCTURE_EXTRACT,

@@ -1,0 +1,226 @@
+package org.academy.internal.common.ability.program;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import org.academy.AcademyCraft;
+import org.academy.api.common.ability.program.ProgramFactor;
+import org.academy.api.common.ability.program.ProgramWorldPosition;
+import org.academy.api.common.entitycontrol.PerceptionDecision;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
+import org.academy.api.server.team.TeamRelations;
+import org.academy.internal.common.ability.mentalout.control.MentalPerceptionRuntime;
+import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
+import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.jspecify.annotations.Nullable;
+
+import java.lang.ref.WeakReference;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.WeakHashMap;
+
+/** A checked action origin, not a new player or a chunk ticket. Never resolve a miss in the caster's level. */
+@EventBusSubscriber(modid = AcademyCraft.MOD_ID)
+public final class ProgramProjection {
+    private static final Map<Object, Object> GENERATIONS = new WeakHashMap<>();
+    private final ServerPlayer owner;
+    private final ServerLevel level;
+    private final Vec3 origin;
+    private final BlockPos pos;
+    private final Object generation;
+    private final Block block;
+    private final @Nullable WeakReference<BlockEntity> device;
+    private final @Nullable UUID entityId;
+    private final @Nullable Object entityGeneration;
+    private final @Nullable Object targetChunk;
+    private final @Nullable BlockPos targetStart;
+
+    private ProgramProjection(ServerPlayer owner, ServerLevel level, Vec3 origin, LevelChunk chunk,
+                              @Nullable LivingEntity entity) {
+        this.owner = owner;
+        this.level = level;
+        this.origin = origin;
+        pos = BlockPos.containing(origin);
+        generation = generation(chunk);
+        block = chunk.getBlockState(pos).getBlock();
+        var machine = entity == null ? chunk.getBlockEntity(pos, LevelChunk.EntityCreationType.CHECK) : null;
+        device = machine == null ? null : new WeakReference<>(machine);
+        entityId = entity == null ? null : entity.getUUID();
+        entityGeneration = entity == null ? null : generation(entity);
+        targetStart = entity == null ? null : entity.blockPosition();
+        targetChunk = targetStart == null ? null : generation(loaded(level, targetStart));
+    }
+
+    private static Object generation(Object subject) {
+        return GENERATIONS.computeIfAbsent(java.util.Objects.requireNonNull(subject), ignored -> new Object());
+    }
+
+    @SubscribeEvent
+    public static void unloaded(ChunkEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel && event.getChunk() instanceof LevelChunk chunk) {
+            GENERATIONS.remove(chunk);
+        }
+    }
+
+    @SubscribeEvent
+    public static void left(EntityLeaveLevelEvent event) {
+        if (event.getLevel() instanceof ServerLevel) GENERATIONS.remove(event.getEntity());
+    }
+
+    @SubscribeEvent
+    public static void stopped(ServerStoppedEvent event) {
+        GENERATIONS.clear();
+    }
+
+    static @Nullable ProgramProjection at(ServerPlayer player, ProgramWorldPosition address) {
+        if (!ProgramSpacePolicy.canProject(player)) return null;
+        var dimension = ResourceKey.create(Registries.DIMENSION, address.dimension());
+        var level = player.level().getServer().getLevel(dimension);
+        if (level == null) return null;
+        var origin = new Vec3(address.x(), address.y(), address.z());
+        var pos = BlockPos.containing(origin);
+        var chunk = loaded(level, pos);
+        if (chunk == null || !level.mayInteract(player, pos)) return null;
+        return new ProgramProjection(player, level, origin, chunk, null);
+    }
+
+    static @Nullable ProgramProjection target(ServerPlayer actor, ServerLevel level, Vec3 origin, LivingEntity target) {
+        var chunk = loaded(level, BlockPos.containing(origin));
+        if (chunk == null || !ProgramSpacePolicy.canProject(actor) || !level.mayInteract(actor, BlockPos.containing(origin))
+                || !accepts(actor, level, target, true)) return null;
+        return new ProgramProjection(actor, level, origin, chunk, target);
+    }
+
+    static @Nullable LevelChunk loaded(ServerLevel level, BlockPos pos) {
+        if (!level.isInWorldBounds(pos) || !level.getWorldBorder().isWithinBounds(pos)) return null;
+        return level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+    }
+
+    static boolean accepts(ServerPlayer actor, ServerLevel level, LivingEntity entity, boolean requireAlive) {
+        return entity != actor && entity.level() == level && actor.level().getServer() == level.getServer()
+                && !entity.isRemoved() && !entity.isSpectator() && (!requireAlive || entity.isAlive())
+                && level.getEntity(entity.getUUID()) == entity && loaded(level, entity.blockPosition()) != null
+                && !(entity instanceof Player other && (other.isCreative() || !actor.canHarmPlayer(other)))
+                && !TeamRelations.areAllied(actor, entity) && !PvpSetting.shouldPrevent(actor, entity)
+                && !CtaFriendlyFireWhitelist.shouldProtect(actor, entity)
+                && MentalPerceptionRuntime.decision(actor, entity) != PerceptionDecision.HIDDEN
+                && level.mayInteract(actor, entity.blockPosition());
+    }
+
+    private boolean validOrigin(ServerPlayer player) {
+        if (player != owner || !ProgramSpacePolicy.canProject(player)
+                || player.level().getServer().getLevel(level.dimension()) != level) return false;
+        var chunk = loaded(level, pos);
+        return chunk != null && GENERATIONS.get(chunk) == generation && level.mayInteract(player, pos);
+    }
+
+    boolean permits(ServerPlayer actor, LivingEntity entity, boolean requireAlive) {
+        if (entityId == null || !entity.getUUID().equals(entityId) || !validOrigin(actor)
+                || GENERATIONS.get(entity) != entityGeneration || !accepts(actor, level, entity, requireAlive)) return false;
+        return targetStart != null && GENERATIONS.get(loaded(level, targetStart)) == targetChunk;
+    }
+
+    public static ProgramProjection resolve(ProgramVmContext context, ProgramFactor factor) {
+        return context.attachment(ProgramExecutionFrame.class).orElseThrow().projections().require(factor);
+    }
+
+    public boolean permitsMovement(ServerPlayer actor, net.minecraft.world.entity.Entity entity, Vec3 destination,
+                                   boolean continuous) {
+        var end = BlockPos.containing(destination);
+        if (!(entity instanceof LivingEntity living) || !permits(actor, living, true)
+                || !level.mayInteract(actor, end)) return false;
+        if (continuous && (!level.isPositionEntityTicking(entity.blockPosition())
+                || !level.isPositionEntityTicking(end))) return false;
+        var offset = destination.subtract(entity.position());
+        var box = entity.getBoundingBox();
+        var footprint = continuous ? box.expandTowards(offset) : box.move(offset);
+        return loadedArea(level, footprint.inflate(1));
+    }
+
+    /** Bound collision/ray work independently of the addressed world's distance from the player. */
+    public static boolean loadedArea(ServerLevel level, AABB box) {
+        if (!level.getWorldBorder().isWithinBounds(box)
+                || box.minY < level.getMinY() || box.maxY >= level.getMaxY()) return false;
+        var min = BlockPos.containing(box.minX, box.minY, box.minZ);
+        var max = BlockPos.containing(box.maxX, box.maxY, box.maxZ);
+        int x0 = min.getX() >> 4, x1 = max.getX() >> 4, z0 = min.getZ() >> 4, z1 = max.getZ() >> 4;
+        if ((long) (x1 - x0 + 1) * (z1 - z0 + 1) > 256) return false;
+        for (int x = x0; x <= x1; x++) {
+            for (int z = z0; z <= z1; z++) {
+                if (level.getChunkSource().getChunkNow(x, z) == null) return false;
+            }
+        }
+        return true;
+    }
+
+    public LivingEntity requireLiving(ServerPlayer player) {
+        if (entityId == null || !(level.getEntity(entityId) instanceof LivingEntity entity)
+                || !permits(player, entity, true)) throw unavailable();
+        return entity;
+    }
+
+    public boolean blockAvailable(ServerPlayer player, boolean write) {
+        if (entityId != null || !validOrigin(player) || write && !player.mayBuild()) return false;
+        var chunk = loaded(level, pos);
+        if (chunk == null || !chunk.getBlockState(pos).is(block)) return false;
+        var current = chunk.getBlockEntity(pos, LevelChunk.EntityCreationType.CHECK);
+        return device == null ? current == null : current != null && !current.isRemoved() && current == device.get();
+    }
+
+    public BlockPos requireBlock(ServerPlayer player) {
+        if (!blockAvailable(player, true)) throw unavailable();
+        return pos;
+    }
+
+    boolean available(ServerPlayer actor, boolean write) {
+        return entityId == null ? blockAvailable(actor, write)
+                : level.getEntity(entityId) instanceof LivingEntity living && permits(actor, living, true);
+    }
+
+    public ServerLevel level() { return level; }
+    public Vec3 origin() { return origin; }
+
+    public static ProgramActionFailure unavailable() {
+        return new ProgramActionFailure(ProgramVmDiagnostic.WORLD_UNAVAILABLE, "UNLOADED");
+    }
+
+    static final class Handles {
+        private final LinkedHashMap<ProgramFactor.Projection, ProgramProjection> values = new LinkedHashMap<>();
+        final ProgramProjectionIndex.Cursors cursors = new ProgramProjectionIndex.Cursors();
+
+        ProgramFactor.Projection issue(ProgramProjection target) {
+            var point = target.origin;
+            var address = new ProgramWorldPosition(target.level.dimension().identifier(), point.x, point.y, point.z);
+            var handle = new ProgramFactor.Projection(UUID.randomUUID(), address, Optional.ofNullable(target.entityId));
+            if (values.size() == ProgramFactor.Collection.MAX_MEMBERS) values.pollFirstEntry();
+            values.put(handle, target);
+            return handle;
+        }
+
+        @Nullable ProgramProjection find(ProgramFactor factor) {
+            return factor instanceof ProgramFactor.Projection handle ? values.get(handle) : null;
+        }
+
+        ProgramProjection require(ProgramFactor factor) {
+            var projection = find(factor);
+            if (projection == null) throw unavailable();
+            return projection;
+        }
+    }
+}

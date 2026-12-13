@@ -132,12 +132,12 @@ public final class AcademyCraftClient {
         HudLayoutConfig.init();
         ProfilerClientHooks.INSTANCE.initMain();
         TerminalHud.Companion.addApp(SettingsApp.INSTANCE);
-        TerminalHud.Companion.addApp(SkillSettingsApp.INSTANCE);
+        TerminalHud.Companion.addApp(academy("skill_settings"), SkillSettingsApp.INSTANCE);
         TerminalHud.Companion.addApp(TutorialApp.INSTANCE);
         TerminalHud.Companion.addApp(MusicApp.INSTANCE);
         PropsIcon.INSTANCE.init();
         TerminalHud.Companion.addApp(PropsApp.INSTANCE);
-        TerminalHud.Companion.addApp(MisakaDeviceQuotaApp.INSTANCE);
+        TerminalHud.Companion.addApp(academy("misaka_device_quota"), MisakaDeviceQuotaApp.INSTANCE);
         PropsClientState.init();
 
         MusicPlayerBackend.Companion.init();

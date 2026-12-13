@@ -118,6 +118,11 @@ public final class MisakaNetworkAllocations extends SavedData {
         return stored == null ? Map.of() : Map.copyOf(stored);
     }
 
+    public int playerPercent(UUID networkId, UUID playerId) {
+        var stored = byNetworkId.get(networkId);
+        return stored == null ? 0 : stored.getOrDefault(playerId, 0);
+    }
+
     public void set(UUID networkId, Map<UUID, Integer> percents) {
         if (networkId == null) {
             return;

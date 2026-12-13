@@ -446,7 +446,9 @@ public final class HealthDamageObservations {
         /** Rechecked after optional provider preparation and immediately before terminal settlement. */
         public boolean stillValid() {
             if (!ready || !claimed || !level.getServer().isSameThread()) return false;
-            if (level.getServer().getTickCount() != tick || target.level() != level || actor.level() != level
+            if (level.getServer().getTickCount() != tick || target.level() != level
+                    || (actor.level() != level && !org.academy.internal.common.ability.program.ProgramDamage
+                            .permitsLethal(source, actor, target))
                     || target.isRemoved() || !target.getUUID().equals(targetId) || target.getId() != entityId
                     || level.getEntity(targetId) != target || level.getEntity(entityId) != target) return false;
             if (!(admittedDamage(target, source, intent.damage) >= intent.damage) || vectorProtected(target)) return false;

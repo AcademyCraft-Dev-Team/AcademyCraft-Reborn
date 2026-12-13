@@ -37,6 +37,7 @@ final class ProgramFactorStorage {
         var result = new JsonArray();
         switch (factor) {
             case ProgramFactor.Empty ignored -> result.add("empty");
+            case ProgramFactor.Projection ignored -> throw new IllegalArgumentException("A phase handle belongs to its invocation");
             case ProgramFactor.Numeric number -> {
                 result.add("number");
                 result.add(number.value());

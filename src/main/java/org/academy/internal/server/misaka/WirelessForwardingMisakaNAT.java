@@ -6,6 +6,7 @@ import net.minecraft.server.level.ServerLevel;
 import org.academy.api.common.misaka.MisakaNAT;
 import org.academy.api.server.wireless.WirelessManager;
 import org.academy.internal.common.world.entity.misaka.perception.PerceptionService;
+import org.academy.internal.common.world.level.block.Blocks;
 import org.academy.internal.server.world.level.storage.MisakaNetworkRegistry;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
 import org.academy.internal.server.world.level.storage.WirelessNetworkData;
@@ -35,6 +36,19 @@ public final class WirelessForwardingMisakaNAT implements MisakaNAT {
     @Override
     public UUID resolveNetworkId(ServerLevel level, BlockPos nodePos) {
         return MisakaComputeIndex.get(level.getServer()).resolveNetworkIdCached(level, nodePos);
+    }
+
+    @Override
+    public Optional<UUID> networkAt(ServerLevel level, BlockPos nodePos) {
+        if (level != level.getServer().overworld() || !level.isInWorldBounds(nodePos)) {
+            return Optional.empty();
+        }
+        var chunk = level.getChunkSource().getChunkNow(nodePos.getX() >> 4, nodePos.getZ() >> 4);
+        if (chunk == null || !chunk.getBlockState(nodePos).is(Blocks.WIRELESS_NODE.get())
+                || WirelessNetworkData.get(level).getNodeConfig(nodePos) == null) {
+            return Optional.empty();
+        }
+        return Optional.of(resolveNetworkId(level, nodePos));
     }
 
     /**

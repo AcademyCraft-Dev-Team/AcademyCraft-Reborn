@@ -172,7 +172,7 @@ public final class AbilitySystemServer {
             return new StartSkillDevPacket.Response(false, "Unknown skill");
         }
         var skill = skillRef.get().value();
-        if (skill.isHidden()) {
+        if (!LearningHelper.isDevelopable(skill)) {
             return new StartSkillDevPacket.Response(false, "Skill is not available yet");
         }
         var recommendedLevel = skill.getRecommendedLevel().getLevelCode();
@@ -420,7 +420,7 @@ public final class AbilitySystemServer {
             DevelopmentSource source
     ) {
         if (!isPlayerReadyForDevelopment(player)) return false;
-        if (!skill.isAccessible(player) || skill.isHidden()) return false;
+        if (!LearningHelper.isDevelopable(skill) || !skill.isAccessible(player)) return false;
         if (!AbilityDevelopmentAccess.canLearnSkill(
                 source, skill.getRecommendedLevel().getLevelCode())) return false;
         var instance = getSystem(player);

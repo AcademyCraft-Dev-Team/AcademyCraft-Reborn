@@ -6,6 +6,7 @@ import java.util.function.BooleanSupplier
 import java.util.function.Consumer
 import java.util.function.IntConsumer
 import java.util.function.IntSupplier
+import java.util.function.Supplier
 import kotlin.math.roundToInt
 
 /**
@@ -60,11 +61,14 @@ object SkillSettingsRegistry {
         val labelKey: String
     }
 
-    data class Toggle(
+    /** With [available], the widget mirrors [getter] until its backing service confirms a change. */
+    data class Toggle @JvmOverloads constructor(
         override val id: String,
         override val labelKey: String,
         val getter: BooleanSupplier,
-        val setter: Consumer<Boolean>
+        val setter: Consumer<Boolean>,
+        val available: BooleanSupplier? = null,
+        val status: Supplier<String>? = null
     ) : Entry
 
     data class IntegerRange(

@@ -23,6 +23,7 @@ public final class MisakaComputeDevice {
     private final Predicate<ItemStack> matches;
     private final @Nullable BiPredicate<ServerPlayer, ItemStack> isLoaded;
     private final @Nullable BiConsumer<ServerPlayer, Float> onCompute;
+    private final @Nullable BiConsumer<ServerPlayer, MisakaComputeAccess.FinalGrant> onFinalGrant;
 
     private MisakaComputeDevice(Builder builder) {
         this.id = builder.id;
@@ -32,6 +33,7 @@ public final class MisakaComputeDevice {
         this.matches = builder.matches;
         this.isLoaded = builder.isLoaded;
         this.onCompute = builder.onCompute;
+        this.onFinalGrant = builder.onFinalGrant;
     }
 
     public Identifier id() {
@@ -68,6 +70,10 @@ public final class MisakaComputeDevice {
         onCompute.accept(player, msk);
     }
 
+    public @Nullable BiConsumer<ServerPlayer, MisakaComputeAccess.FinalGrant> finalGrantListener() {
+        return onFinalGrant;
+    }
+
     public static final class Builder {
         private final Identifier id;
         private @Nullable Component displayName;
@@ -76,6 +82,7 @@ public final class MisakaComputeDevice {
         private @Nullable Predicate<ItemStack> matches;
         private @Nullable BiPredicate<ServerPlayer, ItemStack> isLoaded;
         private @Nullable BiConsumer<ServerPlayer, Float> onCompute;
+        private @Nullable BiConsumer<ServerPlayer, MisakaComputeAccess.FinalGrant> onFinalGrant;
 
         public Builder(Identifier id) {
             this.id = Objects.requireNonNull(id, "id");
@@ -111,6 +118,15 @@ public final class MisakaComputeDevice {
             return this;
         }
 
+        /**
+         * Observe this ACTUAL device's committed grant on the server thread. No callback
+         * is made for rejected or cancelled requests. The listener cannot spend recursively.
+         */
+        public Builder onFinalGrant(BiConsumer<ServerPlayer, MisakaComputeAccess.FinalGrant> listener) {
+            this.onFinalGrant = Objects.requireNonNull(listener, "listener");
+            return this;
+        }
+
         public MisakaComputeDevice build() {
             if (displayName == null) {
                 throw new IllegalStateException("Misaka compute device " + id + " missing displayName");
@@ -132,6 +148,9 @@ public final class MisakaComputeDevice {
             }
             if (spendMode == MisakaComputeSpendMode.ACTUAL && onCompute != null) {
                 throw new IllegalStateException("Misaka compute device " + id + " ACTUAL must not set onCompute");
+            }
+            if (spendMode != MisakaComputeSpendMode.ACTUAL && onFinalGrant != null) {
+                throw new IllegalStateException("Misaka compute device " + id + " requires ACTUAL for final grants");
             }
             return new MisakaComputeDevice(this);
         }

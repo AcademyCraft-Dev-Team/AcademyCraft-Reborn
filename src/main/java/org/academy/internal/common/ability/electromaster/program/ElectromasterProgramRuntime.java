@@ -170,4 +170,10 @@ public interface ElectromasterProgramRuntime extends ProgramTargetResolver,
                                                                   boolean redstone, int parameter) {
         throw new UnsupportedOperationException("Batch recharge is unavailable");
     }
+
+    default ProgramActionTransaction.ProgramAction rechargeProjectedBlocks(
+            java.util.List<org.academy.internal.common.ability.program.ProgramProjection> blocks,
+            boolean redstone, int parameter) {
+        throw new UnsupportedOperationException("Projected recharge is unavailable");
+    }
 }

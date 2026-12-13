@@ -3,6 +3,7 @@ package org.academy.internal.server.misaka;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyCraft;
+import org.academy.api.common.misaka.MisakaComputeAccess;
 import org.academy.api.common.misaka.MisakaNAT;
 import org.academy.internal.common.misaka.MisakaNetworkPermission;
 import org.academy.internal.common.world.entity.misaka.favor.FavorService;
@@ -26,7 +27,7 @@ public final class MisakaComputeContribution {
     public static final float CP_PER_MSK = 2.0f;
 
     /** Settle once per second (20 ticks) using full MSk/s amounts. */
-    public static final int SETTLE_INTERVAL_TICKS = 20;
+    public static final int SETTLE_INTERVAL_TICKS = MisakaComputeAccess.WINDOW_TICKS;
 
     private static final float DEMAND_EPS = 1.0e-5f;
 
@@ -298,7 +299,10 @@ public final class MisakaComputeContribution {
         lastNetworkSharedAllocated.putAll(nextNetworkShared);
 
         access.clearBudgets();
-        nextBudgets.forEach(access::setPlayerBudget);
+        for (var entry : activeNetworkByName.entrySet()) {
+            var uuid = playerByName.get(entry.getKey()).getUUID();
+            access.setPlayerBudget(uuid, entry.getValue(), nextBudgets.getOrDefault(uuid, 0.0f));
+        }
         access.openAllWindows(server);
 
         MisakaComputeUsageTracker.clear();
@@ -321,7 +325,7 @@ public final class MisakaComputeContribution {
         }
         var access = ServerMisakaComputeAccess.INSTANCE;
         float budget = computeDeviceBudgetMsk(server, player, networkId);
-        access.setPlayerBudget(player.getUUID(), budget);
+        access.setPlayerBudget(player.getUUID(), networkId, budget);
         access.reopenWindow(player);
     }
 

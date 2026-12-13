@@ -24,7 +24,8 @@ public final class LearningHelper {
         if (skill.isHidden()) return false;
         return switch (skill.getScope()) {
             case CATEGORY -> skill.getCategory() == category;
-            case COMMON -> category.supportsCommonSkills();
+            case COMMON -> category.supportsCommonSkills()
+                    || skill instanceof ProgressionReward reward && reward.supportsCategory(category);
         };
     }
 
@@ -33,9 +34,13 @@ public final class LearningHelper {
         return !skill.isHidden();
     }
 
+    public static boolean isDevelopable(Skill skill) {
+        return isSkillVisible(skill) && !(skill instanceof ProgressionReward);
+    }
+
     public static float getAbilityExpRequirement(AbilityCategory category, int currentLevel) {
         var count = category.getSkills().stream()
-                .filter(LearningHelper::isSkillVisible)
+                .filter(LearningHelper::isDevelopable)
                 .filter(skill -> skill.getRecommendedLevel().getLevelCode() == currentLevel)
                 .count();
         var base = Math.max(1L, count) * 1000.0f;
@@ -51,7 +56,7 @@ public final class LearningHelper {
 
         var result = new ArrayList<Skill>();
         for (var skill : Registries.SKILLS) {
-            if (isSkillAvailableForCategory(category, skill)) {
+            if (isDevelopable(skill) && isSkillAvailableForCategory(category, skill)) {
                 result.add(skill);
             }
         }

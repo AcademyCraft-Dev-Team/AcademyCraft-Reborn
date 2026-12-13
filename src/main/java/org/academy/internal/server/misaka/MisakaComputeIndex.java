@@ -52,6 +52,7 @@ public final class MisakaComputeIndex extends SavedData {
     private boolean topologyDirty;
     private final Map<BlockPos, UUID> nodeToNetworkId = new HashMap<>();
     private final Map<UUID, Float> networkTotalMskPerSecond = new HashMap<>();
+    private final Map<UUID, Contributors> contributors = new HashMap<>();
     private final Map<UUID, String> networkReconstructionPrivilege = new HashMap<>();
     /** Lowest-serial reconstruction sister UUID per network (for O(1) hasReconstructionWork). */
     private final Map<UUID, UUID> networkReconstructionSister = new HashMap<>();
@@ -151,6 +152,32 @@ public final class MisakaComputeIndex extends SavedData {
         return Map.copyOf(networkTotalMskPerSecond);
     }
 
+    float supply(UUID networkId) {
+        return networkTotalMskPerSecond.getOrDefault(networkId, 0.0f);
+    }
+
+    Contributors contributors(UUID networkId) {
+        return contributors.getOrDefault(networkId, Contributors.EMPTY);
+    }
+
+    /** One exclusion reason per sister, so the counts always add up to the bound roster. */
+    record Contributors(int active, int starving, int incapacitated, int uncovered, boolean controllerActive) {
+        static final Contributors EMPTY = new Contributors(0, 0, 0, 0, false);
+
+        Contributors add(boolean controller, boolean hungry, boolean down, boolean covered) {
+            if (down) return new Contributors(active, starving, incapacitated + 1, uncovered, controllerActive);
+            if (hungry) return new Contributors(active, starving + 1, incapacitated, uncovered, controllerActive);
+            if (!covered) return new Contributors(active, starving, incapacitated, uncovered + 1, controllerActive);
+            return new Contributors(active + 1, starving, incapacitated, uncovered, controllerActive || controller);
+        }
+
+        Contributors move(boolean controller, boolean covered) {
+            int delta = covered ? 1 : -1;
+            return new Contributors(active + delta, starving, incapacitated, uncovered - delta,
+                    controller ? covered : controllerActive);
+        }
+    }
+
     public Map<NetworkGroupKey, Float> benevolentGroups() {
         return Map.copyOf(groupMskPerSecond);
     }
@@ -226,6 +253,8 @@ public final class MisakaComputeIndex extends SavedData {
         var networkId = resolveNetworkIdCached(level, record.networkNodePos);
         float msk = MisakaComputeContribution.mskPerSecond(record.perception);
         float delta = nowIn ? msk : -msk;
+        boolean controller = record.misakaUuid.equals(networkReconstructionSister.get(networkId));
+        contributors.computeIfPresent(networkId, (id, counts) -> counts.move(controller, nowIn));
         applyMskDelta(networkId, groupKey(record), delta);
     }
 
@@ -254,6 +283,7 @@ public final class MisakaComputeIndex extends SavedData {
     /** Test hook: clear aggregate maps without touching roster topology. */
     public void testingClearAggregates() {
         networkTotalMskPerSecond.clear();
+        contributors.clear();
         groupMskPerSecond.clear();
         coverageContributing.clear();
     }
@@ -298,6 +328,7 @@ public final class MisakaComputeIndex extends SavedData {
     private void rebuild(MinecraftServer server) {
         nodeToNetworkId.clear();
         networkTotalMskPerSecond.clear();
+        contributors.clear();
         networkReconstructionPrivilege.clear();
         networkReconstructionSister.clear();
         groupMskPerSecond.clear();
@@ -366,9 +397,9 @@ public final class MisakaComputeIndex extends SavedData {
             networkSisterOrder
                     .computeIfAbsent(sister.networkId, ignored -> new ArrayList<>())
                     .add(sister.uuid);
-            if (sister.reconstruction) {
-                reconCandidates.putIfAbsent(sister.networkId, sister);
-            }
+            boolean controller = sister.reconstruction && reconCandidates.putIfAbsent(sister.networkId, sister) == null;
+            contributors.put(sister.networkId, contributors(sister.networkId).add(
+                    controller, sister.starving, sister.incapacitated, sister.inCoverage));
             if (sister.starving || sister.incapacitated || !sister.inCoverage) {
                 continue;
             }

@@ -14,6 +14,7 @@ import org.academy.api.client.gui.event.MouseEvent
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.layout.SizeMode
+import org.academy.api.client.gui.text.model.Ellipsize
 import org.academy.api.client.gui.widget.*
 import org.academy.api.client.hud.ability.AbilityInfoHud
 import org.academy.api.client.hud.terminal.TerminalHud
@@ -25,8 +26,9 @@ import org.academy.internal.common.world.damagesource.DestroyBlocksSetting
 import org.misaka.MisakaNetworkClient
 import kotlin.math.roundToInt
 
-object SkillSettingsApp : App {
+object SkillSettingsApp : App.Targeted {
     override fun createContext(): WidgetContext = Context()
+    override fun createContext(target: Identifier): WidgetContext = Context(target)
 
     override fun name(): String {
         return translate("app.academy.skill_settings.name")
@@ -40,7 +42,7 @@ object SkillSettingsApp : App {
         return L10n[key]
     }
 
-    private class Context : WidgetContext, CaptureHost {
+    private class Context(private val targetSkill: Identifier? = null) : WidgetContext, CaptureHost {
         companion object {
             private const val TOOLTIP_WIDTH = 190f
             private const val TOOLTIP_PADDING = 5f
@@ -232,7 +234,14 @@ object SkillSettingsApp : App {
                 list.addChild("empty", emptyLabel("app.academy.skill_settings.empty"))
             } else {
                 skillInfos.forEachIndexed { index, info ->
-                    list.addChild("skill_$index", createSkillSection(info))
+                    val section = createSkillSection(info)
+                    list.addChild("skill_$index", section)
+                    if (info.skill.key == targetSkill) {
+                        section.postLayout {
+                            panel.scrollTo(0f, section.y)
+                            panel.setScrollTarget(section.y)
+                        }
+                    }
                 }
             }
             panel.setContent(list)
@@ -598,14 +607,52 @@ object SkillSettingsApp : App {
 
             when (entry) {
                 is SkillSettingsRegistry.Toggle -> {
+                    entry.status?.let { status ->
+                        row.addChild("status", TextWidget("").apply {
+                            layoutParams = LinearLayoutWidget.LayoutParams()
+                                .width(162f).height(11f).gravity(Gravity.CENTER_RIGHT)
+                            gravity = Gravity.CENTER_RIGHT
+                            ellipsize = Ellipsize.END
+                            textSize = 6.2f
+                            alpha = 0.8f
+                            setFrameUpdate {
+                                if (row.isAbsoluteEnabled()) {
+                                    val next = status.get()
+                                    if (text != next) {
+                                        text = next
+                                        tooltipText = next
+                                    }
+                                }
+                                true
+                            }
+                        })
+                    }
                     row.addChild("control", ToggleButtonWidget().apply {
+                        var updating = false
                         setChecked(entry.getter.asBoolean)
                         layoutParams = LinearLayoutWidget.LayoutParams()
                             .size(16f, 9f)
                             .gravity(Gravity.CENTER)
+                        fun refresh() {
+                            val available = entry.available ?: return
+                            isEnabled = available.asBoolean
+                            alpha = if (isEnabled) 1f else 0.35f
+                            updating = true
+                            isChecked = entry.getter.asBoolean
+                            updating = false
+                        }
+                        if (entry.available != null) {
+                            refresh()
+                            setFrameUpdate {
+                                if (row.isAbsoluteEnabled()) refresh()
+                                true
+                            }
+                        }
                         setOnCheckedChangeListener(object : ToggleButtonWidget.OnCheckedChangeListener {
                             override fun onCheckedChanged(toggle: ToggleButtonWidget, isChecked: Boolean) {
-                                entry.setter.accept(isChecked)
+                                if (updating) return
+                                if (entry.available?.asBoolean != false) entry.setter.accept(isChecked)
+                                refresh()
                             }
                         })
                     })

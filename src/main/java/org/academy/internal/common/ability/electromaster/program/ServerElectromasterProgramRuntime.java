@@ -48,6 +48,8 @@ import org.academy.internal.common.ability.electromaster.skills.lv3.CurrentRecha
 import org.academy.internal.common.ability.electromaster.skills.lv3.MagnetManipulation;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
 import org.academy.internal.common.ability.program.ProgramActionFailure;
+import org.academy.internal.common.ability.program.ProgramDamage;
+import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.ability.program.ProgramVmDiagnostic;
 import org.academy.internal.common.ability.program.ProgramStructureCaptureMonitor;
 import org.academy.internal.common.ability.program.StructureProgramActions;
@@ -154,6 +156,7 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
 
     @Override
     public ProgramActionTransaction.ProgramAction arcDischargeFrom(Object origin, Object entityReference, float power) {
+        var projection = entityReference instanceof ProgramProjection handle ? handle : null;
         return new ProgramActionTransaction.ProgramAction() {
             private LivingEntity target;
             private Vec3 start;
@@ -161,6 +164,16 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
             @Override
             public void validate() {
                 requireCasterReady(Skills.ARC_GENERATE.get());
+                if (projection != null) {
+                    if (origin != player) throw ProgramProjection.unavailable();
+                    target = projection.requireLiving(player);
+                    start = projection.origin();
+                    if (start.distanceToSqr(target.position()) > MAX_ACTION_RANGE * MAX_ACTION_RANGE) {
+                        throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_OUT_OF_RANGE, null);
+                    }
+                    requireHostileActionAllowed(target);
+                    return;
+                }
                 target = requireLivingTarget(entityReference);
                 var source = origin instanceof LivingEntity living && living.level() == targets.level()
                         ? living : player;
@@ -175,20 +188,21 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
 
             @Override
             public ProgramActionTransaction.Undo apply() {
+                if (projection != null) validate();
                 charge(Skills.ARC_GENERATE.get(), arcCost(power));
                 var system = AbilitySystemServer.getSystem(player);
                 var damage = ArcGenerate.programDamage(
                         system.getPlayerAbilityPowerMultiplier(player.getUUID()),
                         system.getPlayerDamageMultiplier(player.getUUID()))
                         * arcDamageScale(power);
-                if (damage > 0.0f && !target.hurtServer(
-                        targets.level(),
-                        SkillDamageSource.of(player, Skills.ARC_GENERATE.get()),
-                        damage)) {
+                var level = projection == null ? targets.level() : projection.level();
+                var source = SkillDamageSource.of(player, Skills.ARC_GENERATE.get());
+                if (damage > 0.0f && !ProgramDamage.hurt(ProgramDamage.capture(), target, source, damage, 0, projection,
+                        () -> target.hurtServer(level, source, damage))) {
                     throw new IllegalStateException("Arc discharge target rejected damage");
                 }
                 ElectromasterArcEffects.spawnChainArc(
-                        targets.level(),
+                        level,
                         start,
                         target.getBoundingBox().getCenter()
                 );
@@ -713,22 +727,43 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
     @Override
     public ProgramActionTransaction.ProgramAction rechargeBlocks(List<ProgramBlockPosition> blocks,
                                                                   boolean redstone, int parameter) {
+        return recharge(blocks.size(), List.of(), () -> blocks.stream().map(this::requireLocalBlock)
+                .distinct().toList(), redstone, parameter);
+    }
+
+    @Override
+    public ProgramActionTransaction.ProgramAction rechargeProjectedBlocks(List<ProgramProjection> blocks,
+                                                                         boolean redstone, int parameter) {
+        if (blocks.isEmpty()) throw ProgramProjection.unavailable();
+        var handles = List.copyOf(blocks);
+        return recharge(handles.size(), handles, () -> handles.stream().map(handle -> {
+            if (handle.level() != handles.getFirst().level()) throw ProgramProjection.unavailable();
+            return handle.requireBlock(player);
+        }).distinct().toList(), redstone, parameter);
+    }
+
+    private ProgramActionTransaction.ProgramAction recharge(int count, List<ProgramProjection> handles,
+            Supplier<List<BlockPos>> resolve, boolean redstone, int parameter) {
         var skill = Skills.CURRENT_RECHARGE.get();
         return () -> {
             requireCasterReady(skill);
-            if (blocks.isEmpty() || blocks.size() > 64 || parameter < 1 || redstone && parameter > 1200) {
+            if (count < 1 || count > 64 || parameter < 1 || redstone && parameter > 1200) {
                 throw new IllegalArgumentException("Invalid batch recharge");
             }
-            var level = targets.level();
-            var positions = blocks.stream().map(this::requireLocalBlock).distinct().toList();
+            var level = handles.isEmpty() ? targets.level() : handles.getFirst().level();
+            var positions = resolve.get();
             for (var pos : positions) {
+                if (!handles.isEmpty() && redstone && !CurrentRecharge.Server.signalAreaLoaded(level, pos)) {
+                    throw ProgramProjection.unavailable();
+                }
                 if (level.getBlockState(pos).isAir() || !redstone && !EnergyChargeHelper.hasBlockEnergyStorage(level, pos)) {
                     throw new IllegalArgumentException("Block cannot be charged");
                 }
             }
             charge(skill, 15.0f * positions.size());
             if (redstone) {
-                var lease = CurrentRecharge.Server.startRedstoneCharge(player, positions, parameter);
+                var lease = handles.isEmpty() ? CurrentRecharge.Server.startRedstoneCharge(player, positions, parameter)
+                        : CurrentRecharge.Server.startProjectedSignal(player, handles, parameter);
                 return lease::unregister;
             }
             for (var pos : positions) EnergyChargeHelper.chargeBlock(level, pos, null, parameter);
@@ -988,7 +1023,8 @@ public final class ServerElectromasterProgramRuntime implements ElectromasterPro
                         && value.isAlive()
                         && !CtaFriendlyFireWhitelist.shouldProtect(player, value)
         )) {
-            living.hurtServer(targets.level(), source, damage);
+            ProgramDamage.hurt(ProgramDamage.capture(), living, source, damage, 0, null,
+                    () -> living.hurtServer(targets.level(), source, damage));
         }
     }
 

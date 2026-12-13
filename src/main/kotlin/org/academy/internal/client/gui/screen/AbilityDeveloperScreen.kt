@@ -955,7 +955,7 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
         private val info: AbilitySystemClient.SkillInfo
     ) : ButtonWidget() {
         private val isLearned = AbilitySystemClient.isSkillLearned(info.skill)
-        private val machineRequired = !isLearned && !AbilityDevelopmentAccess.canLearnSkill(
+        private val machineRequired = !isLearned && info.skill !is ProgressionReward && !AbilityDevelopmentAccess.canLearnSkill(
             developmentSource, info.skill.recommendedLevel.levelCode
         )
         private val hasDepsLearned = info.dependencies.isEmpty() || info.dependencies.all {
@@ -1142,6 +1142,7 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
                 val position = AbilityDeveloperLayoutEditor.getPosition(category, info)
                 return "${category.key}\n${info.skill.getKeyString()}  (${position.x()}, ${position.y()})"
             }
+            if (info.skill is ProgressionReward) return info.skill.translatedName
             if (isLearned) {
                 val proficiency = AbilitySystemClient.getSkillProficiency(info.skill)
                 return "${info.skill.translatedName}\n${L10n["academy.ability_developer.skill_exp"]}" +
@@ -1391,7 +1392,7 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
         val isLearned = AbilitySystemClient.isSkillLearned(info.skill)
         val skill = info.skill
         val skillId = skill.getKeyString()
-        val machineRequired = !isLearned && !AbilityDevelopmentAccess.canLearnSkill(
+        val machineRequired = !isLearned && skill !is ProgressionReward && !AbilityDevelopmentAccess.canLearnSkill(
             developmentSource, skill.recommendedLevel.levelCode
         )
 
@@ -1438,7 +1439,22 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
                 gravity(Gravity.CENTER)
                 setGravity(Gravity.CENTER)
                 weight(1f)
-                if (isLearned) {
+                if (skill is ProgressionReward) {
+                    text(skill.translatedName, "name") {
+                        textSize = 10f
+                        singleLine = false
+                        gravity(Gravity.CENTER)
+                        this.gravity = Gravity.CENTER
+                        width(240f)
+                    }
+                    text(skill.translatedDescription, "desc") {
+                        textSize = 8f
+                        singleLine = false
+                        gravity(Gravity.CENTER)
+                        this.gravity = Gravity.CENTER
+                        width(228f)
+                    }
+                } else if (isLearned) {
                     text(skill.translatedName, "name") {
                         textSize = 10f
                         singleLine = false

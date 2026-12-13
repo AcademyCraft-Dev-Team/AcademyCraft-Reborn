@@ -50,6 +50,11 @@ final class ProgramNodeWorksheetOrder {
                 core/query/factor_block_data
                 factor/core/query/structure_motion
                 core/query/dimension_id
+                core/query/phase_coordinate
+                core/query/phase_chunk_status
+                core/query/phase_origin
+                core/query/phase_targets
+                core/query/phase_status
                 factor/core/query/game_time
                 factor/core/query/chat_read
                 factor/core/query/damage_attacker
@@ -164,6 +169,7 @@ final class ProgramNodeWorksheetOrder {
                 """);
         add(result, Group.ACTION, """
                 core/action/cast_skill
+                core/action/phase_load_chunk
                 core/action/chat_text
                 core/action/silence_errors
                 core/action/mute

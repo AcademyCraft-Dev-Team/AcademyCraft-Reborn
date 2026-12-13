@@ -45,6 +45,7 @@ import org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWing
 import org.academy.api.server.ability.AbilityCastResult;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
 import org.academy.internal.common.ability.program.ProgramActionFailure;
+import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.ability.program.ProgramStructureCaptureMonitor;
 import org.academy.internal.common.ability.program.StructureProgramActions;
 import org.academy.internal.common.ability.program.SubLevelProgramControl;
@@ -470,11 +471,12 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
         };
     }
 
-    private ProgramActionTransaction.ProgramAction displaceEntity(
-            ProgramFactor.Entity entityReference,
+    ProgramActionTransaction.ProgramAction displaceEntity(
+            Object entityReference,
             ProgramDirection direction,
             AcceleratorProgramStrength strength
     ) {
+        var projection = entityReference instanceof ProgramProjection handle ? handle : null;
         return new ProgramActionTransaction.ProgramAction() {
             private Entity target;
             private Vec3 targetPosition;
@@ -482,25 +484,34 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             @Override
             public void validate() {
                 requireCasterReady(Skills.VECTOR_ACCEL.get());
-                target = requireMovableEntity(level().getEntity(entityReference.id()));
-                requireEntityInRange(target);
+                if (projection == null) {
+                    target = requireMovableEntity(level().getEntity(((ProgramFactor.Entity) entityReference).id()));
+                    requireEntityInRange(target);
+                } else {
+                    target = projection.requireLiving(player);
+                }
                 requireFriendlyMovement(target);
                 if (target.isPassenger() || target.isVehicle()) {
                     throw new IllegalArgumentException("Mounted entity displacement is not supported");
                 }
                 targetPosition = target.position().add(vector(direction).scale(displacementRange(strength)));
-                requirePositionInRange(targetPosition);
-                requireEntityMovementDestination(target, targetPosition);
+                if (projection == null) {
+                    requirePositionInRange(targetPosition);
+                    requireEntityMovementDestination(target, targetPosition);
+                } else if (!projection.permitsMovement(player, target, targetPosition, true)) {
+                    throw ProgramProjection.unavailable();
+                }
             }
 
             @Override
             public ProgramActionTransaction.Undo apply() {
+                if (projection != null) validate();
                 if (!EntityMotionGuard.canApplyMotionFrom(player, target)) {
                     throw new IllegalStateException("Target rejected forced movement");
                 }
                 charge(Skills.VECTOR_ACCEL.get(), displacementCost(strength));
                 var movement = AcceleratorEntityMovementRuntime.start(
-                        player, target, targetPosition, entityMovementSpeed(strength));
+                        player, target, targetPosition, entityMovementSpeed(strength), projection);
                 return movement::rollback;
             }
         };

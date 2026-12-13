@@ -319,7 +319,9 @@ public final class EntityExecutionRuntime {
             var actor = context.actor();
             var target = context.target();
             return target.getUUID().equals(targetId) && target.getId() == targetEntityId
-                    && actor.level() == level && target.level() == level && actor.isAlive()
+                    && (actor.level() == level || lethalCompletion && org.academy.internal.common.ability.program.ProgramDamage
+                            .permitsLethal(context.source(), actor, target))
+                    && target.level() == level && actor.isAlive()
                     && (lethalCompletion ? org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime.effectiveHealth(target) <= 0
                             : target.isAlive())
                     && !actor.isSpectator()
