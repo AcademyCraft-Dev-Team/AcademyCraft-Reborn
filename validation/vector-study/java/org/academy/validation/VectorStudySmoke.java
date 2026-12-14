@@ -1,11 +1,15 @@
 package org.academy.validation;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.MultiLineEditBox;
 import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
 import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.tutorial.TutorialSteps;
@@ -26,6 +30,7 @@ import org.academy.api.client.gui.text.font.FontRepository;
 import org.academy.internal.client.ability.program.AbilityProgramEditorClient;
 import org.academy.internal.client.ability.program.ProgramPaletteCatalog;
 import org.academy.internal.client.gui.AcademyGuiFont;
+import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -37,7 +42,8 @@ import static org.academy.validation.VectorStudyScene.require;
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
 public final class VectorStudySmoke {
     private enum Step {
-        TITLE, JOIN, OPEN, LIBRARY, TOPICS, FOCUS, CLUE, SELECT, ARMED, FIRST, PARTIAL, SECOND, QUIZ,
+        TITLE, JOIN, OPEN, CREATURES, PHENOMENA, DRAFT, EFFECTS, REOPEN, BACK_TO_EFFECTS,
+        LIBRARY, TOPICS, FOCUS, CLUE, SELECT, ARMED, FIRST, PARTIAL, SECOND, QUIZ,
         WRONG, SUBMIT_WRONG, RETRY, CORRECT, SUBMIT, CHARGING, EARNED, RATE, RATE_CLUE, RATE_SELECT,
         THROW, RATE_QUIZ, PEARL_FOCUS, PEARL_CLUE, PEARL_SELECT, PEARL_ARM, PEARL_THROW, PEARL_QUIZ,
         JOINT_SETUP, JOINT_REFRESH, JOINT_TOPICS, JOINT_FOCUS, JOINT_CLUE, JOINT_SELECT,
@@ -56,6 +62,7 @@ public final class VectorStudySmoke {
     private static String screenshot;
     private static CompletableFuture<Void> capture;
     private static Object view;
+    private static Screen creatures, phenomena, effects;
 
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
@@ -126,8 +133,8 @@ public final class VectorStudySmoke {
         if (step == Step.OPEN) {
             if (ticks < 30 || mc.player.getBlockY() != 280 || !FontRepository.INSTANCE.isFontsReady()) return;
             mc.gui.hud.getChat().clearMessages(true);
-            mc.gui.setScreen((Screen) Class.forName(ADDON + "InverseMethodLibraryScreen").getConstructor().newInstance());
-            photograph("01-library", Step.LIBRARY);
+            openCreatures(mc);
+            photograph("00-creatures-" + LANGUAGE, Step.CREATURES);
             return;
         }
         var screen = mc.gui.screen();
@@ -135,8 +142,15 @@ public final class VectorStudySmoke {
         require(screen.getFont() == AcademyGuiFont.get(), "Wrong font on " + screen.getClass().getName());
         int w = Math.min(620, screen.width - 16), h = Math.min(368, screen.height - 16);
         int x = (screen.width - w) / 2, y = (screen.height - h) / 2;
+        switch (step) {
+            case CREATURES, PHENOMENA, DRAFT, EFFECTS, REOPEN, BACK_TO_EFFECTS -> {
+                if (frames >= 5) navigate(screen);
+                return;
+            }
+        }
         if (step == Step.LIBRARY || step == Step.LIBRARY_ENTITIES) {
             require(screen.getClass().getName().equals(ADDON + "InverseMethodLibraryScreen"), "Unexpected screen " + screen);
+            require(screen == effects, "Lost the original effect library");
             if (frames < 5) return;
             boolean entities = step == Step.LIBRARY_ENTITIES;
             click(screen, x + w - (entities ? 90 : 190), y + 14);
@@ -184,7 +198,9 @@ public final class VectorStudySmoke {
         int center = right + span / 2, submit = y + h - 36, options = y + h - 60;
         switch (step) {
             case TOPICS -> {
+                require(screen == phenomena, "Lost the original phenomena screen");
                 require(topics.equals(OPEN) && focus.equals("S1"), "Incorrect starting topics: " + view);
+                AcademyCraft.LOGGER.info("VECTOR_STUDY_NAVIGATION alt+u routes=6 draft=preserved");
                 photograph("02-topics", Step.FOCUS);
             }
             case FOCUS -> {
@@ -398,6 +414,70 @@ public final class VectorStudySmoke {
             }
             default -> throw new IllegalStateException("Invalid step " + step);
         }
+    }
+
+    private static void openCreatures(Minecraft mc) throws ReflectiveOperationException {
+        var key = mc.keyboardHandler.getClass().getDeclaredMethod("keyPress", long.class, int.class, KeyEvent.class);
+        key.setAccessible(true);
+        var window = mc.getWindow().handle();
+        var alt = new KeyEvent(GLFW.GLFW_KEY_LEFT_ALT, 0, GLFW.GLFW_MOD_ALT);
+        var u = new KeyEvent(GLFW.GLFW_KEY_U, 0, GLFW.GLFW_MOD_ALT);
+        key.invoke(mc.keyboardHandler, window, InputConstants.PRESS, alt);
+        key.invoke(mc.keyboardHandler, window, InputConstants.PRESS, u);
+        key.invoke(mc.keyboardHandler, window, InputConstants.RELEASE, u);
+        key.invoke(mc.keyboardHandler, window, InputConstants.RELEASE, new KeyEvent(GLFW.GLFW_KEY_LEFT_ALT, 0, 0));
+        creatures = mc.gui.screen();
+        require(creatures != null && creatures.getClass().getName().equals(ADDON + "EntityBehaviorScreen"),
+                "Alt+U did not open the creature library: " + creatures);
+    }
+
+    private static void navigate(Screen screen) throws ReflectiveOperationException {
+        int x = number(screen, "x"), y = number(screen, "y"), width = number(screen, "w");
+        int first = x + width - 150, second = x + width - 70;
+        switch (step) {
+            case CREATURES -> {
+                int tab = (width - 27) / 6;
+                click(screen, x + 12 + 2 * (tab + 1) + tab / 2, y + 53);
+                search().setValue("navigation");
+                draft().setValue("return 123;");
+                click(screen, first, y + 13);
+                next(Step.PHENOMENA);
+            }
+            case PHENOMENA -> {
+                require(screen.getClass().getName().equals(ADDON + "PhenomenonScreen"), "Missing phenomena route");
+                phenomena = screen;
+                require(screen.keyPressed(new KeyEvent(InputConstants.KEY_TAB, 0, 0))
+                        && screen.keyPressed(new KeyEvent(InputConstants.KEY_RETURN, 0, 0)), "Keyboard navigation failed");
+                next(Step.DRAFT);
+            }
+            case DRAFT, REOPEN -> {
+                require(screen == creatures && search().getValue().equals("navigation")
+                        && draft().getValue().equals("return 123;"), "Lost creature library edits");
+                click(screen, step == Step.DRAFT ? second : first, y + 13);
+                next(step == Step.DRAFT ? Step.EFFECTS : Step.BACK_TO_EFFECTS);
+            }
+            case EFFECTS -> {
+                require(screen.getClass().getName().equals(ADDON + "InverseMethodLibraryScreen"), "Missing effects route");
+                effects = screen;
+                click(screen, second, y + 13);
+                next(Step.REOPEN);
+            }
+            case BACK_TO_EFFECTS -> {
+                require(screen == phenomena, "Lost the phenomena screen when reopening from creatures");
+                click(screen, second, y + 13);
+                photograph("01-library", Step.LIBRARY);
+            }
+        }
+    }
+
+    private static EditBox search() {
+        return creatures.children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast)
+                .filter(box -> box.visible).findFirst().orElseThrow();
+    }
+
+    private static MultiLineEditBox draft() {
+        return creatures.children().stream().filter(MultiLineEditBox.class::isInstance).map(MultiLineEditBox.class::cast)
+                .filter(box -> box.visible).findFirst().orElseThrow();
     }
 
     // The add-on is runtime-only. Inspect the actual synchronized client snapshot, never mutate it.
