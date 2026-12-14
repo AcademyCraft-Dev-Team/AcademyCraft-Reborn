@@ -39,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class PrecisionNodeCatalogContractTest {
     private static final Path BASELINE = Path.of(
-            "validation/precision_nodes/node_inventory_2026_10_30.json");
+            "src/test/resources/precision_nodes/legacy_inventory.json");
     private static final Set<String> CATEGORIES = Set.of(
             "academy:accelerator", "academy:aeromanip", "academy:darkmatter",
             "academy:electromaster", "academy:meltdowner", "academy:mentalout", "academy:teleport");

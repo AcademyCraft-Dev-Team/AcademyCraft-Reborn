@@ -1,12 +1,10 @@
 # 附属 MOD API 开发指南
 
-适用当前工作区：Minecraft 26.2 / NeoForge 26.2.0.70 / Academy 0.0.4-alpha，Java 25。本文描述已实现接口；后续规划见 [注册 API 设计方案](addon_registration_api_design.md)。测试版只尽可能保障文档化的 API 兼容。
-
-2026-10-25 更新：`examples/` 已改为本地保留、不随 Git 分发；主项目中的 `verifyApiExample`、`apiExampleJar` 及 `academyApiExample` 运行接线已移除。下文涉及这些命令的验证记录属于当时的历史结果，不是当前 CI 的验证范围。公开附属 API 本身不受影响。
+适用版本为 Minecraft 26.2、NeoForge 26.2.0.70、Academy 0.0.4-alpha 和 Java 25。本文覆盖主模组向附属开放的接口。
 
 ## 接入规则
 
-禁止破坏性注入，非必要禁止对 Academy 方法进行 Mixin。公开注册、事件、效果服务能完成的功能必须通过这些入口；不得用反射、覆写、字节码转换绕过冻结、授权、状态保护或费用校验。内部实现可随时重构，`public` 修饰符和公开方法签名稳定都不保证某个注入位置稳定。必要临时兼容的限制详见设计方案第 1.1 节。
+禁止破坏性注入，非必要禁止对 Academy 方法进行 Mixin。公开注册、事件、效果服务能完成的功能必须通过这些入口；不得用反射、覆写、字节码转换绕过冻结、授权、状态保护或费用校验。内部实现可随时重构，`public` 修饰符和公开方法签名稳定都不保证某个注入位置稳定。
 
 ## 注册与初始化
 
@@ -93,19 +91,6 @@ skill.updateState(player, COUNT, count + 1);
 
 `MentalControlTags.IMMUNE`（`academy:mental_control_immune`）和 `MentalControlFeedbackApi.registerImmuneFeedback(entityTypeId, provider)` 允许为免疫实体类型设置基于实际目标的翻译文本。注册反馈本身不授予免疫。
 
-`MentalControlTags.RESISTANCE`（`academy:mental_control_resistance`）使带标签的实体在连续心灵影响超过 400 tick 后自动挣脱并阻断 100 tick；心灵介入清单关系除外。`MentalControlApi.resistanceRemainingTicks(subject)` 查询剩余阻断。三种心理标签都是实体类型标签，默认抗性列表为空。叠加、重施、玩家按键机制及清理边界以 [设计方案第 8.1 节](addon_registration_api_design.md#81-心理掌握精神保护目标反馈与精神抗性) 为准。
+`MentalControlTags.RESISTANCE`（`academy:mental_control_resistance`）使带标签的实体在连续心灵影响超过 400 tick 后自动挣脱并阻断 100 tick；心灵介入清单关系除外。`MentalControlApi.resistanceRemainingTicks(subject)` 查询剩余阻断。三种心理标签都是实体类型标签，默认抗性列表为空。
 
 非玩家施术边界已部分公开：`AbilityActorContext`（`api/server/ability/AbilityActorContext.java:10-31`）承载主体、技能、能力强度、伤害倍率、熟练度与资源账户；`AbilityResourceAccount`（`api/server/ability/AbilityResourceAccount.java:3-15`）由调用方实现账本；`AbilityDamageService.apply(LivingEntity controller, ...)`（`AbilityDamageService.java:68-84`）接受非玩家施术者，`IronSandActions.java:17,59` 即以此形态调用。仍未开放的是非玩家程序动作服务（分类运行 SPI）、全内容协议清单，以及上下文中的目标／方块操作权限与 AI 输入提供器；不要通过内部类或方法注入提前实现这些契约。
-
-
-## 本轮验证记录（2026-09-08）
-
-- 主单元测试 1805 项通过，其中新增状态契约 6 项、节点契约 3 项；编辑器测试 109 项通过。三组 JVM 类指针兼容检查按原有跳过规则通过。
-- `academy_api_example:registration_execution` 在独立 GameTest 服务端通过：同类技能、原生/门面注册、必需/可选依赖、只读集合、学习门禁、Codec 状态隔离、保存/执行、合计 CP 不足时不扣费/不应用、主动取消与实际 tick 到期、三种伤害模式和声明覆盖优先级。
-- `academy:mental_defense` 回归通过，覆盖已确定的精神保护、目标反馈和标签抗性。
-- `build -DisDev=true`、`build -DisDev=false`、`apiExampleJar`、`verifyApiExample` 通过；`-p examples/addon build --offline` 仅依赖主 MOD JAR 编译并打包成功。
-- 隔离 `runClientDev -PacademyApiExample=true` 成功校验 9 个分类、100 个技能并加载附属资源，随后正常退出。本项是客户端加载检查；未声称已完成开发机逐项交互或双客户端联机验收。
-
-当前示例 `examples/addon` 已注册 2 个技能（`frost_bolt`、`focus`）；以上是当日记录，复跑数字以实际结果为准。
-
-没有新增或修改 Mixin 来实现本轮 API。运行日志和制品位于已忽略的 `build/`、`run/`，不会随源码提交。

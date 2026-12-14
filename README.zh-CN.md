@@ -13,19 +13,17 @@
 
 ## 开发者指南
 
-提交改动、跨 MC 版本移植和发布请参阅 [Git 工作流](CONTRIBUTING.md)。
+提交改动、跨 MC 版本移植和发布请参阅 [Git 工作流](docs/GIT_WORKFLOW.zh-CN.md)。
 
 推荐 IntelliJ IDEA，并且需要 JetBrains Runtime 25。
 
-Windows 上由 Gradle 启动的游戏客户端默认使用 ZGC，规避本机 JBR 25.0.3 出现过的 G1 原生崩溃。可用 `-PacademyClientZgc=false` 恢复 JVM 默认的垃圾回收器。
+Windows 上由 Gradle 启动的游戏客户端默认使用 ZGC。可用 `-PacademyClientZgc=false` 恢复 JVM 默认的垃圾回收器。
 
 Gradle 启动默认关闭增强类重定义。需要 IDE 的结构性热替换时，显式使用：
 
 ```bash
 ./gradlew runClientDev -DisDev=true -PacademyEnhancedHotSwap=true
 ```
-
-此选项用于开发调试。本机 JBR 25.0.3 曾出现间歇性原生崩溃，对照结果和适用边界见[启动配置验证记录](docs/structure_runtime_launch_2026_10_26.zh-CN.md)。
 
 ### 如果你需要使用 ClientDevWithRenderDoc 运行游戏
 ```bash

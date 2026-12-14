@@ -42,4 +42,4 @@ Curios 通过可选类隔离和 `curios:curio` 通用标签支持所有槽型。
 - `./gradlew runGameTestServer -DisDev=true -PacademyGameTests=academy:spatial_storage`
 - `./gradlew runClientDev -DisDev=true`：客户端启动及模型、贴图图集加载检查。
 
-游戏测试覆盖：背包收纳、关闭恢复掉落、普通破坏隔离、箱桶内容收纳、满箱与部分卸货、不同 ID 隔离、数量及自定义组件序列化、异常后的作用域清理。联动测试使用 Curios 16.0.0+26.2 和 BeyondDimensions 0.7.30，检查仅饰品装备时的收纳，以及无网络、正常插入、容量不足三种路径。联动测试包仅放在测试运行目录，不加入发布包。
+游戏测试覆盖：背包收纳、关闭恢复掉落、普通破坏隔离、箱桶内容收纳、满箱与部分卸货、不同 ID 隔离、数量及自定义组件序列化、异常后的作用域清理。联动测试使用 Curios 16.0.0+26.2 和 BeyondDimensions 0.7.30，检查仅饰品装备时的收纳，以及无网络、正常插入、容量不足三种路径。

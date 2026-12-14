@@ -336,5 +336,4 @@
 | `/academy vfx spawn <graph>` | 在相机实体的眼睛位置生成一次 `academy:vfxgraph/<graph>`。未加载世界时失败。 |
 | `/academy vfx spawn <graph> <x> <y> <z>` | 在指定世界坐标生成同一个图。 |
 
-`<graph>` 只填图名，命令会自己补上 `academy:vfxgraph/` 前缀。生成只发生在客户端本地，其他玩家看不到；需要观察多人表现时，应由服务端技能触发，或使用 `tools/vfxgraph-editor/scripts/` 下的双客户端脚本。
-
+`<graph>` 只填图名，命令会自己补上 `academy:vfxgraph/` 前缀。生成只发生在客户端本地，其他玩家看不到；需要观察多人表现时，应由服务端技能触发。

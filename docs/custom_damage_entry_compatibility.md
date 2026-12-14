@@ -8,10 +8,4 @@
 
 ## 回归
 
-- `VerifiedTrueDamageRouteTest` 检查旧方法的完整参数签名、静态属性和布尔返回值，防止再次误删。
-- 使用用户安装的 Imagine Breaker 1.0.0、Alice Expansion 0.0.2 与 Chest Item 1.1.2.5 副本运行 `academy:damage_policy`，通过。测试覆盖各自定义伤害的实际扣血、伤害归属、百分比组成、常规增减伤隔离及分类附效。
-- 测试副本仅存在于 `run/gametest/mods`，测试结束已移除。原安装文件未改动。
-- 全量 1,749 项主测试、开发和发布构建通过；开发客户端完成模组与资源加载。
-- 日志：`build/compat-inspect/damage-entry-*.log`。
-
-替换主模组后须完整重启客户端／服务端；已经失败的 JVM 类加载状态无法靠重新进入世界恢复。
+`VerifiedTrueDamageRouteTest` 校验旧入口的完整签名。`academy:damage_policy` 在游戏中验证伤害归属、减免、分类附效与生命结算。

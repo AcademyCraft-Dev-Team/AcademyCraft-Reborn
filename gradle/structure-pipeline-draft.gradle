@@ -8,13 +8,12 @@ tasks.register('verifyStructurePipelineDraft') {
     doLast {
         def root = 'src/main/java/org/academy/internal/common/sublevel/pipeline/'
         def draft = file(root + 'SubLevelPipelineDraft.java').getText('UTF-8')
-        def spec = file('FILL-SPEC.md').getText('UTF-8')
         if (draft.contains('[TODO: Agent B]') || draft.contains('UnsupportedOperationException')) {
             throw new GradleException('Pipeline draft still contains scaffold placeholders')
         }
-        (1..7).each { number ->
-            def marker = 'PIPE-0' + number
-            if (!spec.contains(marker)) throw new GradleException('Missing contract: ' + marker)
+        ['advanceCapture', 'compileGeometry', 'publishTerrain', 'controlSubstep',
+         'advanceLift', 'samplePose', 'planMesh'].each { method ->
+            if (!draft.contains(" ${method}(")) throw new GradleException('Missing pipeline method: ' + method)
         }
         def services = ['PipelineTerrainPublisher', 'PipelineGeometryCompiler', 'PipelineSubstepControl',
                         'PipelineLiftController', 'PipelinePoseTimeline', 'PipelineMeshPlanner']

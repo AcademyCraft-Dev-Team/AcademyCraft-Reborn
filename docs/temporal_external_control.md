@@ -47,36 +47,8 @@ UiInputContext.run(() -> {
 
 ## 回归
 
-普通构建不编译 `validation/temporal/java`。仅下面的独立客户端回归启用该源码目录；
-不要给发布构建传入验证 init 脚本。
-
 ```powershell
-.\gradlew.bat test -DisDev=true
-.\gradlew.bat build -DisDev=true
-.\gradlew.bat build -DisDev=false
-.\gradlew.bat runGameTestServer -DisDev=true '-PacademyGameTests=academy:time*'
-.\gradlew.bat runClientDev -DisDev=true -I validation/temporal/run.init.gradle
+.\gradlew.bat runGameTestServer '-DisDev=true' '-PacademyGameTests=academy:time*'
 ```
 
-客户端测试目录为 `run/temporal-client-regression`，需要一份名为
-`verification` 的专用测试存档及放在该目录 `mods` 子目录的测试附属。
-运行会自动启用矢量反射、构造 BOSS 施法实例、调用 BOSS 使用的时停技能、
-测试后清理并退出。只使用复制的测试世界，不使用正式存档。
-
-样本：用户提供的 `shadow-26.2.0-1.1.4.jar`；
-SHA-256：`2d5e1522795fb4678f44d9d5226f5dca829b673eac9e21e008fd78da7da356a5`。
-样本类名只出现在可选验证驱动中。
-
-断言覆盖：
-
-1. 实际矢量反射产生时间免疫贡献并同步到客户端。
-2. 免疫实体继续 tick，普通实体仍被冻结。
-3. 免疫实体/玩家不被回写位置、视角和头部朝向；普通实体仍被锁位。
-4. 技能键盘/鼠标输入、原版移动键与鼠标转向在免疫时生效，释放键正常。
-5. 免疫失效、时停期间重新获得免疫、外部时停结束后的状态切换。
-6. 独立生成且无本体 CodeSource 的未知事件取消者受到相同保护；
-   GUI/HUD 作用域仍允许取消。
-7. 原本禁用的绑定、重复禁用、原有 UI 写入、嵌套作用域异常退出、
-   本体 Mixin 取消以及与目标入口无关的取消不受破坏。
-
-成功日志包含 `TEMPORAL_ADDON_REGRESSION_PASSED`。
+检查外部控制的优先级、释放后的速率恢复，以及客户端 HUD 和服务端状态的一致性。

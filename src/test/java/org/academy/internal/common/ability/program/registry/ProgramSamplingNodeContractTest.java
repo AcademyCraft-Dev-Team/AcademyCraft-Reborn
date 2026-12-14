@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Freezes the new contract without replacing the original 342-node inventory. */
 class ProgramSamplingNodeContractTest {
-    private static final Path CONTRACT = Path.of("validation/precision_nodes/node_additions_d_2026_10_30.json");
+    private static final Path CONTRACT = Path.of("src/test/resources/precision_nodes/sampling.json");
 
     @Test
     void explicitAdditionIsSeparateFromTheUnchangedLegacyInventory() throws Exception {

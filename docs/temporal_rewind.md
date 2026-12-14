@@ -56,8 +56,7 @@ int scheduled = timeline.rewind(100, 1.0);
 ## 验证
 
 ```powershell
-.\gradlew.bat runGameTestServer '-DisDev=true' '-PacademyGameTests=academy:time*' --offline --console=plain
-.\gradlew.bat runClientDev '-DisDev=true' -I validation/temporal/rewind.init.gradle --offline --no-configuration-cache --console=plain
+.\gradlew.bat runGameTestServer '-DisDev=true' '-PacademyGameTests=academy:time*'
 ```
 
-客户端探针在 `run/temporal-rewind-smoke` 下创建独立世界并自动退出。检查日志中的 `TEMPORAL_REWIND_SMOKE_PASSED`，不能只看 Gradle 退出码。
+在开发客户端复核录制、倒放、暂停、续录和释放后的模拟状态。

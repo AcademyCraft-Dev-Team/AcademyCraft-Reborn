@@ -62,35 +62,22 @@ class ProgramPaletteCatalogTest {
     }
 
     @Test
-    void worksheetNodesKeepTheirColumnAndRowOrderInThePalette() throws IOException {
-        var columns = List.of("A", "C", "E", "G", "I", "K", "M");
-        var plan = JsonParser.parseString(Files.readString(Path.of("validation/precision_nodes/factor_rollout.json")))
-                .getAsJsonObject();
-        var rows = plan.getAsJsonObject("rows");
-        var prefix = plan.get("node_id_prefix").getAsString();
+    void palettePreservesNodeGroupingAndOrder() throws IOException {
+        var fixture = Path.of("src/test/resources/precision_nodes/palette_order.json");
+        var groups = JsonParser.parseString(Files.readString(fixture)).getAsJsonObject();
         var seen = new HashSet<String>();
-        var worksheet = new LinkedHashMap<String, Group>();
-        for (var column : columns) {
-            var group = Group.values()[columns.indexOf(column)];
-            for (int row = 3; row <= 44; row++) {
-                var cells = rows.getAsJsonObject(Integer.toString(row));
-                if (cells == null || !cells.has(column)) continue;
-                for (var path : cells.getAsJsonArray(column).get(0).getAsString().split(" \\+ ")) {
-                    if (!path.contains("/package_")) worksheet.putIfAbsent(path, group);
-                }
-            }
-            if (group == Group.TARGET) {
-                for (var supplemental : plan.getAsJsonArray("supplemental_target_nodes")) {
-                    worksheet.put(supplemental.getAsJsonArray().get(0).getAsString(), group);
-                }
+        var orderedNodes = new LinkedHashMap<String, Group>();
+        for (var group : Group.values()) {
+            for (var node : groups.getAsJsonArray(group.name())) {
+                assertNull(orderedNodes.put(node.getAsString(), group), node::getAsString);
             }
         }
         for (var definition : AbilityProgramDefinitions.all()) {
             var entries = definition.editorCatalog().entries();
             var expected = new ArrayList<Identifier>();
-            for (var item : worksheet.entrySet()) {
+            for (var item : orderedNodes.entrySet()) {
                 var id = item.getKey().equals("entry/on_cast") ? manualEntry(definition.category())
-                        : Identifier.parse(prefix + item.getKey());
+                        : Identifier.parse("academy:program/" + item.getKey());
                 var entry = definition.editorCatalog().entry(id);
                 if (entry == null || !entry.visible() || entry.presentationStatus() != PresentationStatus.AVAILABLE) continue;
                 assertEquals(item.getValue(), entry.group(), id.toString());
@@ -102,7 +89,7 @@ class ProgramPaletteCatalogTest {
             for (var entry : advanced) {
                 if (entry.id().getNamespace().equals("academy") && entry.type().role() != ProgramNodeRole.ACTION) {
                     var path = entry.id().getPath();
-                    assertTrue(worksheet.containsKey(path.substring("program/".length()))
+                    assertTrue(orderedNodes.containsKey(path.substring("program/".length()))
                                     || entry.id().equals(manualEntry(definition.category()))
                                     || path.equals("program/core/value/empty_factor"),
                             () -> "Unplanned non-action node: " + entry.id());
@@ -111,10 +98,10 @@ class ProgramPaletteCatalogTest {
             assertEquals(expected, advanced.stream().map(Entry::id).filter(expected::contains).toList(),
                     definition.category().toString());
             var search = ProgramPaletteCatalog.cards(entries, capabilities, false,
-                    ProgramPaletteCatalog.Layer.COMMON, "worksheet matches", KEYS, entry -> "worksheet matches");
+                    ProgramPaletteCatalog.Layer.COMMON, "palette matches", KEYS, entry -> "palette matches");
             assertEquals(advanced, members(search));
         }
-        assertEquals(worksheet.keySet(), seen);
+        assertEquals(orderedNodes.keySet(), seen);
     }
 
     @Test

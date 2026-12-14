@@ -1,19 +1,25 @@
-# 测试维护
+# 基础系统测试
 
-测试按生产代码包组织：`src/test/java` 和 `src/test/kotlin` 覆盖模组逻辑，`src/editorTest` 覆盖独立编辑器。完整构建还会执行类指针兼容性专用 JVM 测试和 API 示例检查。
+四个源集只收录基础系统回归、跨模块契约及运行它们所需的夹具。判断一项用例能否进入仓库时，先写出它保护的系统行为。更换触发技能后仍然成立的约束，例如物理化结构恢复、时间控制释放、生物控制权限和跨技能资源结算，适合作为系统回归。
 
-新增测试优先覆盖可观察行为、异常边界、状态清理和兼容性回归。同一行为尽量放在已有测试类中，避免复制同一组断言。只确认枚举成员存在、复制调参常量或搜索源码字符串的临时检查，通常无需长期保留；协议、持久化格式和跨模块资源约定仍应保持明确的兼容性检查。
+| 源集 | 验证范围 |
+| --- | --- |
+| `src/test` | JVM 单元测试、公共 API、协议、持久化格式和资源契约 |
+| `src/gametest` | 游戏世界中的系统交互、服务端授权、生命周期和客户端同步 |
+| `src/editorTest` | 编辑器的图模型、序列化及平台接口 |
+| `src/nativePhysicsTest` | Java 与原生物理库的调用、碰撞、地形与结构状态 |
 
-删除前确认无独有行为覆盖和共享依赖；有独有边界检查时先合并。历史命名或文件较短不代表测试无用。包级空值注解、测试夹具及 golden 资源不是可随意删除的空文件。
+按生产包组织测试，用 `*Test.java` 或 `*Test.kt` 命名 JUnit 5 用例。复用已有夹具和测试类，覆盖正常行为、失败边界、释放与恢复。稳定测试数据随源码维护在对应测试资源目录。修改契约时在 PR 中说明兼容性和预期变化。
 
-测试与对应实现在同一个 PR 中维护。`validation/` 保留可重复执行的驱动、输入模板和契约基线。单次运行报告写入 `build/reports/`，本地排查脚本放在 `.tmp/`。跟踪范围和跨版本移植流程见 [Git 工作流](../../CONTRIBUTING.md)。
-
-2026-09-22 清理前的备份和恢复步骤保存在本地 `archives/tests/2026-09-22/README.md`，归档源码置于测试源集之外。
-
-测试改动仍按仓库要求验证：
+## 26.2 验证
 
 ```powershell
 .\gradlew.bat test -DisDev=true
 .\gradlew.bat build -DisDev=true
 .\gradlew.bat build -DisDev=false
+.\gradlew.bat editorTest sableCompatTest nativePhysicsTest -DisDev=true
 ```
+
+`check` 编译 GameTest 源集。需要验证游戏行为时运行相应套件，例如时间控制使用 `.\gradlew.bat runGameTestServer -DisDev=true '-PacademyGameTests=academy:time*'`。涉及客户端表现时使用 `runClientDev` 实测。
+
+跨版本移植时，在目标 MC 线上同步更新系统测试和必要夹具，按 [Git 代码管理规范](../../docs/GIT_WORKFLOW.zh-CN.md) 记录结果。

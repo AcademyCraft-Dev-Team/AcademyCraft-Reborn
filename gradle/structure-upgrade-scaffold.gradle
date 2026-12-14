@@ -6,11 +6,11 @@ tasks.register('verifyStructureUpgradeScaffold') {
     description = 'Checks replaceable physics/structure contracts and the disabled scaffold registration.'
     dependsOn tasks.named('compileJava'), tasks.named('processResources')
     doLast {
-        def spec = file('docs/structure_upgrade_fill_spec.zh-CN.md').getText('UTF-8')
-        ['UPG-CTRL', 'UPG-LIFE', 'UPG-DAMAGE', 'UPG-IMPACT', 'UPG-FRACTURE', 'UPG-ENGINE'].each { marker ->
-            if (!spec.contains(marker)) throw new GradleException('Missing upgrade handoff marker: ' + marker)
-        }
         def template = new JsonSlurper().parse(file('src/main/resources/academy/structure_upgrade.template.json'))
+        def requiredPorts = ['extraction', 'orientation', 'provenance', 'restoration', 'damage', 'impact_feed', 'fracture']
+        if (!template.ports?.containsAll(requiredPorts)) {
+            throw new GradleException('Missing structure upgrade ports in the resource template')
+        }
         if (template.status != 'UNVERIFIED' || template.gameplay_enabled != false || template.runtime_configuration != false) {
             throw new GradleException('Upgrade template must remain disabled and UNVERIFIED')
         }

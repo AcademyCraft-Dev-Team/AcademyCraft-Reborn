@@ -587,13 +587,13 @@ tasks.check {
     dependsOn(editorTest)
 }
 
-// Opt-in native solver prototype; normal builds require neither Rust nor a native library.
+// Build and package the native physics library for the target platform.
 apply(from = "gradle/native-physics.gradle")
 
-// Dependency-free reflection bridge; private runtime fixtures are an explicit local opt-in.
+// Verify the Sable reflection bridge and its compatibility requirements.
 apply(from = "gradle/sable-compat.gradle")
 
-// Agent B handoff contracts and resource templates; no unfinished runtime path is activated.
+// Check SubLevel implementation wiring and structure resource contracts.
 apply(from = "gradle/sublevel-scaffold.gradle")
 apply(from = "gradle/structure-upgrade-scaffold.gradle")
 apply(from = "gradle/structure-pipeline-draft.gradle")

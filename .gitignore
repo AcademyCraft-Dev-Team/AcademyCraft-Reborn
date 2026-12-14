@@ -55,7 +55,6 @@ hs_err_pid*
 .nfs*
 
 # General
-# Local archives, agent configuration, examples and helper scripts.
 /archives/
 /.agents/
 /examples/
@@ -145,30 +144,11 @@ runs/
 # Retired standalone Java agent and integration backup.
 /libs/academy-agent-source/
 
-# Track reusable validation drivers and fixtures. Keep run evidence in build/ or run/.
-/validation/**/reports/
-/validation/**/results/
-/validation/**/image_prompts.json
-/validation/**/*_validation_20??_??_??.json
-/validation/native_structure/client-*-20??-??-??.json
-/validation/native_structure/structure_sable_suite_capture_20??_??_??.json
-/validation/native_structure/structure_upgrade_*_20??_??_??.json
-/validation/structure_parity/*-20??-??-??*.json
-/validation/precision_nodes/*_final_20??_??_??.json
-/validation/precision_nodes/precision_*_baseline*_20??_??_??.json
-/validation/precision_nodes/precision_*_optimized*_20??_??_??.json
-/validation/precision_nodes/verify_*_reports.py
-/validation/native_structure/run_batch_multiplayer.py
+/validation/
+/tools/
+/FILL-SPEC.md
 __pycache__/
-
-# Local scratch scripts and notes.
-/tools/**/*.py
-/docs/**/*.py
-/validation/**/*.txt
-/tools/**/*.txt
-/docs/**/*.txt
 *.exe
-
 .vscode
 /.kotlin/
 node_modules/
@@ -178,65 +158,41 @@ node_modules/
 /asset_backups/
 /.codegraph
 
-# Local ability skill effect manual
-/docs/AcademyCraft_Reborn_能力技能效果手册.docx
-/docs/~$ademyCraft_Reborn_能力技能效果手册.docx
+# Public reference documents and build inputs.
+/docs/*
+!/docs/README.md
+!/docs/GIT_WORKFLOW.zh-CN.md
+!/docs/COMMANDS.zh-CN.md
+!/docs/addon_api_guide.md
+!/docs/custom_damage_entry_compatibility.md
+!/docs/server_dimension_effects.md
+!/docs/spatial_storage_unit.md
+!/docs/temporal_external_control.md
+!/docs/temporal_rewind.md
+!/docs/sable_compat_artifacts.json
+!/docs/api/
+!/docs/build/
 
-# docs/: specifications, editable model sources and build inputs are tracked.
-# Screenshots, capture videos, the HTML galleries, test/reproduction harnesses and
-# acceptance evidence all stay local; each document names the script that produces them.
-/docs/**/*.png
-/docs/**/*.gif
-/docs/**/*.mp4
-/docs/**/*.webp
-/docs/**/*.html
-/docs/**/*.jpg
+# Editable model sources and their export instructions.
+!/docs/models/
+/docs/models/**
+!/docs/models/**/
+!/docs/models/**/README.md
+!/docs/models/**/*.bbmodel
+!/docs/models/**/*.blend
+/docs/models/**/*_saved_project.bbmodel
+/docs/models/**/performance/
 
-# Test / reproduction harnesses and their recorded output stay local.
-/docs/**/*.init.gradle
-/docs/**/*.cjs
-/docs/**/*.mjs
-/docs/**/*.java
-/docs/**/*.kt
-/docs/**/performance.txt
-/docs/models/darkmatter_creature/performance/
-/docs/models/darkmatter_creature/blockbench_saved_project.bbmodel
-/docs/vfx/darkmatter_concept_v2/runtime/
-
-# Acceptance records (验收记录) are local evidence, not specifications.
-/docs/aeromanip_vacuum_flow_sense_validation.zh-CN.md
-/docs/electromaster_mine_detect_validation.zh-CN.md
-/docs/mental_control_work_task_validation.zh-CN.md
-/docs/vfx/darkmatter_concept_v2/VALIDATION.md
-/docs/vfx/black_wings/multiplayer_optimization_result.md
-/docs/vfx/black_wings/multiplayer_baseline.json
-/docs/vfx/black_wings/multiplayer_optimized_comparison.json
-
-# Superseded design board without a tracked document (~140 MB of captures).
-/docs/vfx/darkmatter_reconstruction_v3/
-
-# Dated incident / audit / superseded design records kept locally only.
-# Index and policy: docs/README.md
-/docs/reports/
-/docs/structure_parity_baseline.zh-CN.md
-/docs/structure_skill_migration_handoff.zh-CN.md
-/docs/structure_look_crash_audit_2026_10_20.zh-CN.md
-/docs/reflection_world_switch_crash_2026_10_20.zh-CN.md
-/docs/native_physical_structure_repair_20261018.zh-CN.md
-/docs/structure_upgrade_line_b_capture_validation_2026_10_23.zh-CN.md
-/docs/sublevel_continuation_2026_10_24.zh-CN.md
-/docs/sublevel_p0_test_report_2026_10_23.zh-CN.md
-/docs/sublevel_phase2_status.zh-CN.md
-/docs/sublevel_uneven_lift_validation_2026_10_21.zh-CN.md
-/docs/server_damage_log_analysis_2026_09_12.md
-/docs/server_watchdog_refresh_audit_2026_09_12.md
-/docs/worldgen_c2me_hang_fix_2026_09_12.md
-/docs/chunk_leap_end_crash.md
-/docs/structure_control_audit_20261016.zh-CN.md
-/docs/skill_vfx_multiplayer_validation.md
-/docs/vfx/darkmatter_interference_field_plan.md
-/docs/vfx/darkmatter_redesign_plan.md
-/docs/vfx/darkmatter_redesign/
-/docs/models/darkmatter_creature/performance/AUDIT.md
-/docs/vfx/darkmatter_concept_v2/references.md
-/docs/vfx-graph/blender-reference/texts.md
+# Editor and native integration suites.
+/src/editorTest/**
+!/src/editorTest/**/
+!/src/editorTest/**/desktop/grapheditor/**
+!/src/editorTest/**/desktop/platform/**
+/src/nativePhysicsTest/**
+!/src/nativePhysicsTest/**/
+!/src/nativePhysicsTest/**/common/structure/physics/**
+!/src/nativePhysicsTest/**/common/sublevel/**
+/src/*Test/**/skills/
+/src/*Test/**/local/
+/src/*Test/**/*LocalTest*.*
+/src/*Test/**/*SkillTest.*
