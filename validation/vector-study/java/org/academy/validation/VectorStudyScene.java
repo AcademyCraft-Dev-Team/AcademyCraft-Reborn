@@ -84,12 +84,14 @@ public final class VectorStudyScene {
                     && !LearningHelper.isDevelopable(reward) && !batch.contains(reward), "Developable reward " + name);
             system.addPlayerSkill(player, reward.getKeyString());
             require(reward.getRuntimeData(player).isEmpty() && !reward.isAccessible(player), "Unproven reward " + name);
-            for (var group : List.of("action", "query")) {
+            var groups = name.equals("displacement_copy") ? List.of("action", "query", "write", "measure")
+                    : List.of("action", "query");
+            for (var group : groups) {
                 var node = Identifier.parse(NS + "program/accelerator/" + group + "/" + name);
                 require(Registries.PROGRAM_NODE_TYPES.get(node).isPresent(), "Missing precision node " + node);
             }
         }
-        AcademyCraft.LOGGER.info("VECTOR_STUDY_REGISTRY rewards=8 nodes=16 bulk=excluded unearned=blocked");
+        AcademyCraft.LOGGER.info("VECTOR_STUDY_REGISTRY rewards=8 nodes=16 legacy=2 bulk=excluded unearned=blocked");
         level.getServer().setWeatherParameters(12000, 0, false, false);
         repeater = new BlockPos((player.getBlockX() & -16) + 8, 280, (player.getBlockZ() & -16) + 8);
         for (int i = -4; i <= 4; i++) {

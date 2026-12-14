@@ -4,11 +4,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.server.ability.accelerator.VectorSpaceEffects;
 import org.academy.api.server.ability.accelerator.VectorSpaceEffects.Displacement;
+import org.academy.internal.common.ability.accelerator.space.VectorTranslation.Kind;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.UUID;
 
+import static org.academy.api.server.ability.accelerator.VectorSpaceEffects.TranslationReason.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -18,6 +20,43 @@ class VectorSpaceEffectsTest {
     private static final Vec3 EAST = new Vec3(1, 0, 0);
     private static final Vec3 UP = new Vec3(0, 1, 0);
     private static final double TOLERANCE = 1e-9;
+
+    @Test
+    void directOffsetsRejectInvalidInputsInsteadOfBorrowingSampleClamping() {
+        var start = new Vec3(-7.5, 64.5, .5);
+        for (var kind : Kind.values()) {
+            for (var offset : List.of(Vec3.ZERO, UP.scale(Double.POSITIVE_INFINITY), new Vec3(Double.NaN, 1, 0))) {
+                assertEquals(INVALID_OFFSET, VectorTranslation.landing(kind, start, offset, _ -> true).reason());
+            }
+            int range = kind == Kind.HOSTILE ? 4 : 16;
+            var limit = NORTH.scale(range);
+            assertEquals(start.add(limit), VectorTranslation.landing(kind, start, limit, _ -> true).destination());
+            assertEquals(OUT_OF_RANGE, VectorTranslation.landing(kind, start, limit.add(EAST), _ -> true).reason());
+        }
+        var fractional = new Vec3(-2.5, .5, 0);
+        assertEquals(INVALID_OFFSET, VectorTranslation.landing(Kind.BLOCK, start, fractional, _ -> true).reason());
+        assertEquals(start.add(fractional), VectorTranslation.landing(Kind.SELF, start, fractional, _ -> true).destination());
+        assertEquals(OUT_OF_RANGE, VectorTranslation.landing(Kind.HOSTILE, start, NORTH.scale(5), _ -> true).reason());
+        assertTrue(VectorTranslation.landing(Kind.SELF, start, NORTH.scale(Math.nextUp(16.0)), _ -> true).success());
+        assertEquals(OUT_OF_RANGE, VectorTranslation.landing(Kind.SELF, start, NORTH.scale(16.000001), _ -> true).reason());
+    }
+
+    @Test
+    void directLandingRequiresBothEndpointsAndDisclosesNothingOnFailure() {
+        var start = Vec3.atCenterOf(new BlockPos(-30, 70, 11));
+        var offset = new Vec3(-2, 3, 0);
+        var end = start.add(offset);
+        for (var kind : Kind.values()) {
+            var accepted = VectorTranslation.landing(kind, start, offset, p -> p.equals(start) || p.equals(end));
+            assertTrue(accepted.success());
+            assertEquals(end, accepted.destination());
+            for (var denied : List.of(start, end)) {
+                var rejected = VectorTranslation.landing(kind, start, offset, p -> !p.equals(denied));
+                assertEquals(PROTECTED, rejected.reason());
+                assertEquals(Vec3.ZERO, rejected.destination());
+            }
+        }
+    }
 
     @Test
     void displacementUsesFeetAtTeleportAndClampsTheWholeVector() {

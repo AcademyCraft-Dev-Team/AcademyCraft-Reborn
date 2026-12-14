@@ -15,6 +15,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
+import org.academy.api.common.ability.program.ProgramNodeExtension;
 import org.academy.api.common.ability.program.ProgramNodeRole;
 import org.academy.api.common.ability.program.ProgramNodeSchema;
 import org.academy.api.common.ability.program.ProgramNodeType;
@@ -122,7 +123,8 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
             boolean visible,
             @Nullable Object metadata
     ) {
-        visible = visible && !replacedByCommonTarget(id) && !replacedByCommonFilter(id);
+        visible = visible && !replacedByCommonTarget(id) && !replacedByCommonFilter(id)
+                && !(type instanceof ProgramNodeExtension<?> extension && extension.requiresMigration());
         var schema = decodeSchema(type, defaultConfiguration);
         if (schema == null) {
             throw new IllegalStateException("Invalid editor default for program node " + id);
@@ -495,7 +497,10 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
                     || id.equals(AeromanipProgramNodeIds.STRUCTURE_STATICIZE)) {
                 return PresentationStatus.UNRELEASED;
             }
-            if (retiredAction(id) || ProgramFactorCatalog.retired(id, type)) return PresentationStatus.RETIRED;
+            if (retiredAction(id) || ProgramFactorCatalog.retired(id, type)
+                    || type instanceof ProgramNodeExtension<?> extension && extension.requiresMigration()) {
+                return PresentationStatus.RETIRED;
+            }
             return visible ? PresentationStatus.AVAILABLE : PresentationStatus.COMPATIBILITY;
         }
 

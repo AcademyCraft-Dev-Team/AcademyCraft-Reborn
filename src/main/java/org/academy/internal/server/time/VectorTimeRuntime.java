@@ -38,6 +38,7 @@ import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 
 import java.util.*;
+import java.util.function.BooleanSupplier;
 
 /** Owns only vector-skill claims. Other time sources remain independently composable. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
@@ -133,6 +134,37 @@ public final class VectorTimeRuntime {
         session.checkThread();
         var field = session.active.get(target);
         return !session.stopped && field != null && field.lease.isActive();
+    }
+
+    /** Instant hostile translations and the longer time effects share one control cooldown. */
+    public static boolean canTranslateMob(ServerLevel level, LivingEntity target) {
+        var server = level.getServer();
+        var state = SERVERS.get(server);
+        var time = TemporalApi.get(server);
+        return (state == null || state.claims.available(target.getUUID(), true, server.getTickCount()))
+                && !time.isImmune(target, TemporalPauseSource.ACADEMY_PAUSE)
+                && !time.isRateImmune(target, TemporalPauseSource.ACADEMY_PAUSE)
+                && time.effectiveScale(target, TemporalChannel.ENTITY) > 0;
+    }
+
+    public static boolean translateMob(ServerLevel level, LivingEntity target, BooleanSupplier movement) {
+        var server = level.getServer();
+        if (!canTranslateMob(level, target)) return false;
+        var claims = SERVERS.computeIfAbsent(server, _ -> new State()).claims;
+        return claims.instant(target.getUUID(), server.getTickCount(), movement);
+    }
+
+    /** The caller must verify that the swept area is already loaded. */
+    public static double travelFraction(ServerLevel level, LivingEntity target, AABB body, Vec3 delta) {
+        var swept = body.expandTowards(delta);
+        double fraction = 1;
+        for (var shape : level.getBlockCollisions(target, swept)) {
+            for (var box : shape.toAabbs()) fraction = Math.min(fraction, VectorMotionPath.fraction(body, delta, box));
+        }
+        for (var shape : level.getEntityCollisions(target, swept)) {
+            for (var box : shape.toAabbs()) fraction = Math.min(fraction, VectorMotionPath.fraction(body, delta, box));
+        }
+        return fraction;
     }
 
     public static VectorTimeEffects.Recording record(AbilityActorContext context, LivingEntity target, boolean redirect) {

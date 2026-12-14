@@ -31,6 +31,7 @@ import org.academy.internal.common.ability.accelerator.space.VectorSpaceRuntime;
 import org.academy.internal.common.structure.BlockStructureTransferState;
 import org.academy.internal.common.structure.transaction.PayloadIsolation;
 import org.academy.internal.common.structure.transaction.StructureCellPayload;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -54,6 +55,8 @@ public final class BlockTransferRuntime {
 
     private BlockTransferRuntime() {}
 
+    private enum Preparation { SELECTION, TRANSLATION, DIRECT_PREVIEW, DIRECT }
+
     public static synchronized void register(Identifier id, BlockSpatialTransfers.Adapter adapter) {
         if (ADAPTERS.putIfAbsent(Objects.requireNonNull(id), Objects.requireNonNull(adapter)) != null) {
             throw new IllegalArgumentException("Duplicate spatial block adapter " + id);
@@ -62,14 +65,31 @@ public final class BlockTransferRuntime {
 
     public static BlockSpatialTransfers.Result prepare(LivingEntity actor, BlockSpatialTransfers.Request request,
                                                        BiPredicate<ServerLevel, BlockPos> permission) {
-        return prepare(actor, request, permission, false);
+        return prepare(actor, request, permission, Preparation.SELECTION);
     }
 
     public static BlockSpatialTransfers.Result prepareTranslation(LivingEntity actor, BlockPos source, BlockPos offset,
                                                                   BiPredicate<ServerLevel, BlockPos> permission) {
+        return prepare(actor, translation(actor, source, offset), permission, Preparation.TRANSLATION);
+    }
+
+    private static BlockSpatialTransfers.Request translation(LivingEntity actor, BlockPos source, BlockPos offset) {
         var level = actor.level().dimension();
-        var request = new BlockSpatialTransfers.Request(level, List.of(source), level, source.offset(offset), Rotation.NONE);
-        return prepare(actor, request, permission, true);
+        return new BlockSpatialTransfers.Request(level, List.of(source), level, source.offset(offset), Rotation.NONE);
+    }
+
+    /** A direct preview never registers a plan. Execution owns its fresh plan only for this call. */
+    public static BlockSpatialTransfers.Result directTranslation(LivingEntity actor, BlockPos source, BlockPos offset,
+            BiPredicate<ServerLevel, BlockPos> permission, boolean execute) {
+        var mode = execute ? Preparation.DIRECT : Preparation.DIRECT_PREVIEW;
+        var result = prepare(actor, translation(actor, source, offset), permission, mode);
+        if (!execute || result.preview() == null) return result;
+        var id = result.preview().id();
+        try {
+            return commit(actor, id, permission);
+        } finally {
+            cancel(actor, id);
+        }
     }
 
     static BlockSpatialTransfers.Request alignTranslation(BlockSpatialTransfers.Request request, BlockPos origin) {
@@ -80,7 +100,7 @@ public final class BlockTransferRuntime {
     }
 
     private static BlockSpatialTransfers.Result prepare(LivingEntity actor, BlockSpatialTransfers.Request request,
-                                                        BiPredicate<ServerLevel, BlockPos> permission, boolean translate) {
+                                                        BiPredicate<ServerLevel, BlockPos> permission, Preparation mode) {
         var server = requireServer(actor);
         var source = server.getLevel(request.source());
         var destination = server.getLevel(request.destination());
@@ -88,9 +108,12 @@ public final class BlockTransferRuntime {
         if (!actor.isAlive() || actor.isRemoved() || actor.isSpectator()) return failure(Status.DENIED, "actor_unavailable");
         if (PLANS.values().stream().filter(plan -> plan.server == server).count() >= 128) return failure(Status.UNAVAILABLE, "plan_budget");
         try {
+            boolean direct = mode == Preparation.DIRECT || mode == Preparation.DIRECT_PREVIEW;
             var positions = expand(source, request.positions());
+            if (positions == null) return direct ? failure(Status.UNAVAILABLE, "source_unloaded")
+                    : failure(Status.UNSUPPORTED, "payload_unavailable");
             var origin = minimum(positions);
-            if (translate) request = alignTranslation(request, origin);
+            if (mode != Preparation.SELECTION) request = alignTranslation(request, origin);
             var maximum = maximum(positions);
             int width = maximum.getX() - origin.getX() + 1;
             int height = maximum.getY() - origin.getY() + 1;
@@ -99,22 +122,24 @@ public final class BlockTransferRuntime {
             var cells = new ArrayList<Cell>();
             var vacancies = new ArrayList<BlockPos>();
             for (var position : positions) {
-                if (!source.isLoaded(position)) return failure(Status.UNAVAILABLE, "source_unloaded");
+                if (!source.isLoaded(position) || direct && !neighborsLoaded(source, position))
+                    return failure(Status.UNAVAILABLE, "source_unloaded");
                 if (!permitted(actor, source, position, permission)) return failure(Status.DENIED, "source_permission");
                 var image = StructureCellPayload.read(source, position);
                 if (image.state().isAir()) { vacancies.add(position); continue; }
                 var offset = rotate(position.subtract(origin), width, depth, request.rotation());
                 var target = request.anchor().offset(offset);
                 if (source == destination && positions.contains(target)) return failure(Status.BLOCKED, "selection_overlap");
-                if (!destination.isLoaded(target)) return failure(Status.UNAVAILABLE, "destination_unloaded");
+                if (!destination.isLoaded(target) || direct && !neighborsLoaded(destination, target))
+                    return failure(Status.UNAVAILABLE, "destination_unloaded");
                 if (!permitted(actor, destination, target, permission)) return failure(Status.DENIED, "destination_permission");
                 if (PayloadIsolation.locked(source, position) || PayloadIsolation.locked(destination, target)) {
                     return failure(Status.BLOCKED, "payload_locked");
                 }
-                String rejected = rejection(source, position, image);
+                String rejected = rejection(source, position, image, direct);
                 if (rejected != null) return failure(Status.UNSUPPORTED, rejected);
                 var before = StructureCellPayload.read(destination, target);
-                if (!replaceable(before)) return failure(Status.BLOCKED, "destination_occupied");
+                if (!replaceable(before) || direct && !before.state().isAir()) return failure(Status.BLOCKED, "destination_occupied");
                 if (!destination.getEntities((Entity) null, new AABB(target), entity -> entity.isAlive() && entity.isPickable()).isEmpty()) {
                     return failure(Status.BLOCKED, "destination_entity");
                 }
@@ -123,9 +148,14 @@ public final class BlockTransferRuntime {
                         : adapter.transform(source, position, destination, target, request.rotation(), image);
                 moved = StructureCellPayload.normalize(Objects.requireNonNull(moved));
                 BlockStructureTransferState.validateWrite(destination, target, moved.state(), moved.blockEntityData());
+                // An upper half depends on the lower half being installed in this same transaction.
+                if (direct && !(moved.state().hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)
+                        && moved.state().getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER)
+                        && !moved.state().canSurvive(destination, target)) return failure(Status.BLOCKED, "destination_support");
                 cells.add(new Cell(position, target, image, before, moved, source.getBlockEntity(position)));
             }
             if (cells.isEmpty()) return failure(Status.STALE, "source_empty");
+            if (mode == Preparation.DIRECT_PREVIEW) return new BlockSpatialTransfers.Result(Status.READY, null, "ready");
             var id = UUID.randomUUID();
             var preview = new BlockSpatialTransfers.Preview(id, cells.stream().map(Cell::from).toList(),
                     cells.stream().map(Cell::to).toList(), cells.size());
@@ -162,7 +192,8 @@ public final class BlockTransferRuntime {
                     || cell.sourceEntity != null && plan.source.getBlockEntity(cell.from) != cell.sourceEntity
                     || cell.sourceEntity == null && !current.equals(cell.source)
                     || !StructureCellPayload.read(plan.destination, cell.to).equals(cell.before)) return failure(Status.STALE, "source_changed");
-            String rejected = rejection(plan.source, cell.from, current);
+            // The exact source state has already passed its mode-specific allowlist.
+            String rejected = rejection(plan.source, cell.from, current, cell.source.state().getBlock() instanceof BedBlock);
             if (rejected != null) return failure(Status.UNSUPPORTED, rejected);
             if (!plan.destination.getEntities((Entity) null, new AABB(cell.to), entity -> entity.isAlive() && entity.isPickable()).isEmpty()) {
                 return failure(Status.BLOCKED, "destination_entity");
@@ -225,6 +256,16 @@ public final class BlockTransferRuntime {
         if (plan != null && plan.actor == actor) PLANS.remove(id);
     }
 
+    // Support checks and neighbor notifications must not load a chunk across a cell boundary.
+    private static boolean neighborsLoaded(ServerLevel level, BlockPos pos) {
+        int x = pos.getX(), z = pos.getZ();
+        var chunks = level.getChunkSource();
+        return ((x & 15) != 0 || chunks.getChunkNow((x - 1) >> 4, z >> 4) != null)
+                && ((x & 15) != 15 || chunks.getChunkNow((x + 1) >> 4, z >> 4) != null)
+                && ((z & 15) != 0 || chunks.getChunkNow(x >> 4, (z - 1) >> 4) != null)
+                && ((z & 15) != 15 || chunks.getChunkNow(x >> 4, (z + 1) >> 4) != null);
+    }
+
     private static boolean permitted(LivingEntity actor, ServerLevel level, BlockPos position,
                                      BiPredicate<ServerLevel, BlockPos> permission) {
         return position.getY() >= level.getMinY() && position.getY() < level.getMaxY()
@@ -239,7 +280,7 @@ public final class BlockTransferRuntime {
                 && (data.state().isAir() || data.state().canBeReplaced());
     }
 
-    private static String rejection(ServerLevel source, BlockPos position, StructureBlockData image) {
+    private static String rejection(ServerLevel source, BlockPos position, StructureBlockData image, boolean allowBeds) {
         if (image.state().getDestroySpeed(source, position) < 0) return "unbreakable";
         if (!image.state().getFluidState().isEmpty() && !image.state().hasProperty(BlockStateProperties.WATERLOGGED)) return "fluid_unsupported";
         if (source.getBlockTicks().hasScheduledTick(position, image.state().getBlock()) && !StructureCellPayload.container(image.state())) {
@@ -258,7 +299,9 @@ public final class BlockTransferRuntime {
         if (image.state().hasBlockEntity()) {
             if (entity == null || image.blockEntityData() == null) return "block_entity_missing";
             var type = net.minecraft.core.registries.BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(entity.getType());
-            if (type == null || !type.getNamespace().equals("minecraft") || !VANILLA_ENTITIES.contains(type.getPath())) {
+            boolean bed = allowBeds && image.state().getBlock() instanceof BedBlock && type != null && type.getPath().equals("bed");
+            if (bed && image.state().getValue(BedBlock.OCCUPIED)) return "bed_occupied";
+            if (type == null || !type.getNamespace().equals("minecraft") || !bed && !VANILLA_ENTITIES.contains(type.getPath())) {
                 var adapter = adapter(image);
                 if (adapter == null) return "block_entity_unsupported";
             }
@@ -273,12 +316,12 @@ public final class BlockTransferRuntime {
     }
 
     /** Associated vanilla parts are selected together before charging or removing any block. */
-    private static List<BlockPos> expand(ServerLevel source, List<BlockPos> selected) {
+    private static @Nullable List<BlockPos> expand(ServerLevel source, List<BlockPos> selected) {
         var positions = new LinkedHashSet<>(selected);
         var queue = new ArrayList<>(selected);
         for (int index = 0; index < queue.size(); index++) {
             var position = queue.get(index);
-            if (!source.isLoaded(position)) throw new IllegalStateException("Source unloaded");
+            if (!source.isLoaded(position)) return null;
             var state = source.getBlockState(position);
             BlockPos partner = null;
             if (state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) {
@@ -290,7 +333,8 @@ public final class BlockTransferRuntime {
                 partner = position.relative(ChestBlock.getConnectedDirection(state));
             }
             if (partner != null) {
-                if (!source.isLoaded(partner) || !source.getBlockState(partner).is(state.getBlock())) throw new IllegalArgumentException("Incomplete associated blocks");
+                if (!source.isLoaded(partner)) return null;
+                if (!source.getBlockState(partner).is(state.getBlock())) throw new IllegalArgumentException("Incomplete associated blocks");
                 if (positions.add(partner)) queue.add(partner);
             }
             if (positions.size() > BlockSpatialTransfers.MAX_CELLS) throw new IllegalArgumentException("Associated block budget");

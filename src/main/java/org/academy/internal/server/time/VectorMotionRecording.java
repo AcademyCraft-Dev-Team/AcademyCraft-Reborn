@@ -4,7 +4,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.VoxelShape;
 import org.academy.api.server.ability.accelerator.VectorTimeEffects;
 import org.academy.api.server.team.TeamRelations;
 import org.academy.api.server.time.TemporalScope;
@@ -146,14 +145,7 @@ final class VectorMotionRecording extends VectorTimeRuntime.Session implements V
         if (!ProgramProjection.loadedArea(level, swept.inflate(1)) || !VectorTimeRuntime.permitted(level, actor, dest)) {
             return 0;
         }
-        double fraction = 1;
-        for (VoxelShape shape : level.getBlockCollisions(target, swept)) {
-            for (var box : shape.toAabbs()) fraction = Math.min(fraction, VectorMotionPath.fraction(body, delta, box));
-        }
-        for (VoxelShape shape : level.getEntityCollisions(target, swept)) {
-            for (var box : shape.toAabbs()) fraction = Math.min(fraction, VectorMotionPath.fraction(body, delta, box));
-        }
-        return fraction;
+        return VectorTimeRuntime.travelFraction(level, target, body, delta);
     }
 
     @Override void release() {

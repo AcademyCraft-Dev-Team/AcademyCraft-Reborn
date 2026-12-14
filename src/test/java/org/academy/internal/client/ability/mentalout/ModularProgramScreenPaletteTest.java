@@ -66,6 +66,15 @@ class ModularProgramScreenPaletteTest {
     }
 
     @Test
+    void compactInspectorCanReachTheLastTranslationFieldAndThePortsBelowIt() {
+        int sixRows = ModularProgramScreen.expandedConfigurationRowHeight(0) * 6 + 3;
+        assertEquals(0, ModularProgramScreen.configurationScrollLimit(360, 54, sixRows));
+        int scroll = ModularProgramScreen.configurationScrollLimit(156, 54, sixRows);
+        assertEquals(156 - 22, 36 + 54 + 4 + sixRows - scroll);
+        assertEquals(0, ModularProgramScreen.configurationScrollLimit(156, 12, 0));
+    }
+
+    @Test
     void longConfigurationSignaturesRequestAFullValueAndExpandTheInspectorRow() {
         assertTrue(ModularProgramScreen.configurationOptionNeedsTooltip(180.0f, 60));
         assertFalse(ModularProgramScreen.configurationOptionNeedsTooltip(40.0f, 200));

@@ -10,6 +10,28 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class VectorTimeEffectsTest {
     @Test
+    void instantTranslationOnlyProtectsCommittedMovementAndBlocksReentrantControl() {
+        var claims = new VectorTimeClaims();
+        var id = UUID.randomUUID();
+        assertFalse(claims.instant(id, 1, () -> {
+            assertFalse(claims.available(id, true, 1));
+            assertFalse(claims.instant(id, 1, () -> fail("Recursive control")));
+            return false;
+        }));
+        assertThrows(IllegalStateException.class, () -> claims.instant(id, 2, () -> {
+            throw new IllegalStateException("Teleport veto");
+        }));
+        assertTrue(claims.available(id, true, 2));
+        assertTrue(claims.instant(id, 3, () -> true));
+        assertFalse(claims.available(id, true, 62));
+        var pause = claims.acquire(id, true, 63);
+        assertFalse(claims.instant(id, 64, () -> fail("Control already active")));
+        pause.release(65);
+        assertFalse(claims.instant(id, 124, () -> fail("Recent hard control")));
+        assertTrue(claims.instant(id, 125, () -> true));
+    }
+
+    @Test
     void onePositiveRateAndOneMaskingPauseAcrossAllCasters() {
         var claims = new VectorTimeClaims();
         var target = UUID.randomUUID();

@@ -87,6 +87,10 @@ public final class ProgramGraphValidator {
                 ));
                 continue;
             }
+            // Retain the schema for edge diagnostics; a retired node is not a missing node.
+            if (type instanceof ProgramNodeExtension<?> extension && extension.requiresMigration()) {
+                diagnostics.add(ProgramDiagnostic.node(ProgramDiagnosticCode.MIGRATION_REQUIRED, node.id()));
+            }
             var scope = type.scope();
             if (!scope.allowsCategory(context.category())) {
                 diagnostics.add(ProgramDiagnostic.node(ProgramDiagnosticCode.CATEGORY_MISMATCH, node.id()));

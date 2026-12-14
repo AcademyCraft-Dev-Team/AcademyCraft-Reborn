@@ -13,20 +13,27 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.tutorial.TutorialSteps;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.common.NeoForge;
 import org.academy.AcademyCraft;
 import org.academy.api.client.gui.text.font.FontRepository;
+import org.academy.api.client.gui.widget.TextInputWidget;
+import org.academy.api.client.input.MouseScrollEvent;
 import org.academy.internal.client.ability.program.AbilityProgramEditorClient;
 import org.academy.internal.client.ability.program.ProgramPaletteCatalog;
 import org.academy.internal.client.gui.AcademyGuiFont;
@@ -35,6 +42,7 @@ import org.lwjgl.glfw.GLFW;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 import static org.academy.validation.VectorStudyScene.require;
@@ -48,8 +56,9 @@ public final class VectorStudySmoke {
         THROW, RATE_QUIZ, PEARL_FOCUS, PEARL_CLUE, PEARL_SELECT, PEARL_ARM, PEARL_THROW, PEARL_QUIZ,
         JOINT_SETUP, JOINT_REFRESH, JOINT_TOPICS, JOINT_FOCUS, JOINT_CLUE, JOINT_SELECT,
         JOINT_ARMED, JOINT_AUTO, JOINT_CONFIRM, JOINT_FIRE, JOINT_QUIZ, JOINT_MARK, JOINT_SUBMIT,
-        JOINT_EARNED, PROGRAM_START, PROGRAM_FINISH, RETURN_LIBRARY,
-        LIBRARY_ENTITIES, ENTITY_LIBRARY, EDITOR, ACTIONS, OBSERVATIONS, FINISH, DONE
+        JOINT_EARNED, TRANSLATION_FOCUS, TRANSLATION_PRESET, PROGRAM_START, PROGRAM_FINISH, RETURN_LIBRARY,
+        LIBRARY_ENTITIES, ENTITY_LIBRARY, EDITOR, ACTIONS, OBSERVATIONS, INSPECTOR_ADD, INSPECTOR_EDIT,
+        INSPECTOR_CHECK, KEY_SETUP, KEY_PRESS, KEY_RELEASE, KEY_VERIFY, FINISH, DONE
     }
 
     private static final String RUN = System.getenv("ACADEMY_VECTOR_STUDY_RUN");
@@ -63,6 +72,7 @@ public final class VectorStudySmoke {
     private static CompletableFuture<Void> capture;
     private static Object view;
     private static Screen creatures, phenomena, effects;
+    private static BlockPos keyTarget;
 
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
@@ -137,6 +147,18 @@ public final class VectorStudySmoke {
             photograph("00-creatures-" + LANGUAGE, Step.CREATURES);
             return;
         }
+        if (step == Step.FINISH) {
+            next(Step.DONE);
+            AcademyCraft.LOGGER.info("VECTOR_STUDY_SMOKE_PASS {}", RUN);
+            mc.stop();
+            return;
+        }
+        switch (step) {
+            case KEY_SETUP, KEY_PRESS, KEY_RELEASE, KEY_VERIFY -> {
+                keypad(mc);
+                return;
+            }
+        }
         var screen = mc.gui.screen();
         require(screen != null, "Unexpectedly closed UI");
         require(screen.getFont() == AcademyGuiFont.get(), "Wrong font on " + screen.getClass().getName());
@@ -175,13 +197,11 @@ public final class VectorStudySmoke {
             boolean query = step == Step.OBSERVATIONS;
             openFamily(screen, query);
             photograph(query ? "21-precision-observations" : "20-precision-actions",
-                    query ? Step.FINISH : Step.OBSERVATIONS);
+                    query ? Step.INSPECTOR_ADD : Step.OBSERVATIONS);
             return;
         }
-        if (step == Step.FINISH) {
-            next(Step.DONE);
-            AcademyCraft.LOGGER.info("VECTOR_STUDY_SMOKE_PASS {}", RUN);
-            mc.stop();
+        if (step == Step.INSPECTOR_ADD || step == Step.INSPECTOR_EDIT || step == Step.INSPECTOR_CHECK) {
+            if (frames >= 5) inspector(screen);
             return;
         }
         require(screen.getClass().getName().equals(ADDON + "PhenomenonScreen"), "Unexpected screen " + screen);
@@ -396,7 +416,16 @@ public final class VectorStudySmoke {
                 if (!notice.equals("learned")) return;
                 require(focus.equals("JOINT") && read(read(view, "focused"), "remaining").equals(0),
                         "Joint study not awarded " + view);
-                photograph("18a-joint-earned", Step.PROGRAM_START);
+                photograph("18a-joint-earned", Step.TRANSLATION_FOCUS);
+            }
+            case TRANSLATION_FOCUS -> {
+                click(screen, x + 30, y + 32 + Math.min(35, (h - 60) / 8) / 2);
+                next(Step.TRANSLATION_PRESET);
+            }
+            case TRANSLATION_PRESET -> {
+                if (!focus.equals("S1")) return;
+                require(read(read(view, "focused"), "remaining").equals(0), "Lost S1 grant");
+                photograph("18b-translation-preset-" + LANGUAGE, Step.PROGRAM_START);
             }
             case PROGRAM_START -> {
                 if (!VectorStudyPrecision.checkPalette()) return;
@@ -507,13 +536,99 @@ public final class VectorStudySmoke {
         var title = "screen.academy_inverse_reasoning.program.family." + (query ? "observations" : "actions");
         var cards = (List<ProgramPaletteCatalog.Card>) read(screen, "paletteCards");
         var family = cards.stream().filter(card -> card.titleTranslationKey().equals(title)).findFirst().orElseThrow();
-        int row = cards.indexOf(family);
-        int visible = Math.max(1, (number(screen, "canvasH") - 67) / 14);
-        for (; row >= visible; row--) require(screen.mouseScrolled(x, y + 70, 0, -1), "Cannot scroll the palette");
-        click(screen, x, y + 70 + row * 14);
+        clickPaletteRow(screen, x, y, cards.indexOf(family));
         var members = (List<ProgramPaletteCatalog.Card>) read(screen, "paletteCards");
         require(family.equals(read(screen, "selectedPaletteFamily")) && members.size() == 8
                 && members.stream().noneMatch(ProgramPaletteCatalog.Card::family), "Failed to open " + title);
+    }
+
+    private static void clickPaletteRow(Screen screen, int x, int y, int row) throws ReflectiveOperationException {
+        int visible = Math.max(1, (number(screen, "canvasH") - 67) / 14);
+        for (; row >= visible; row--) require(screen.mouseScrolled(x, y + 70, 0, -1), "Cannot scroll the palette");
+        click(screen, x, y + 70 + row * 14);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void inspector(Screen screen) throws ReflectiveOperationException {
+        int y = number(screen, "canvasY");
+        if (step == Step.INSPECTOR_ADD) {
+            var cards = (List<ProgramPaletteCatalog.Card>) read(screen, "paletteCards");
+            var measure = cards.stream().filter(card -> card.members().getFirst().id().getPath()
+                    .equals("program/accelerator/measure/displacement_copy")).findFirst().orElseThrow();
+            int x = (int) read(screen, "paletteX") + (int) read(screen, "paletteWidth") / 2;
+            clickPaletteRow(screen, x, y, cards.indexOf(measure));
+            if (!(boolean) read(screen, "inspectorVisible")) read(screen, "toggleRightSidebar");
+            next(Step.INSPECTOR_EDIT);
+            return;
+        }
+        var field = screen.getClass().getDeclaredField("configurationInputs");
+        field.setAccessible(true);
+        var inputs = (Map<String, TextInputWidget>) field.get(screen);
+        var input = inputs.get("z");
+        require(input != null, "Missing Z field: " + inputs.keySet());
+        if (step == Step.INSPECTOR_EDIT) {
+            if (!input.isVisible()) {
+                require(screen.mouseScrolled((int) read(screen, "inspectorX") + 40, y + 60, 0, -1),
+                        "Cannot scroll to Z");
+                frames = 0;
+                return;
+            }
+            input.setText("3");
+            next(Step.INSPECTOR_CHECK);
+            return;
+        }
+        require(input.isVisible() && Double.parseDouble(input.getText()) == 3
+                && input.getAbsoluteY() + 15 <= y + number(screen, "canvasH")
+                && (boolean) read(screen, "configurationInputsValid"), "Z edit lost or clipped");
+        AcademyCraft.LOGGER.info("VECTOR_STUDY_S1_INSPECTOR scroll={} z={}", number(screen, "inspectorConfigScroll"),
+                input.getText());
+        photograph("22-translation-inspector-" + LANGUAGE, Boolean.getBoolean("academy.vectorStudyKeys")
+                ? Step.KEY_SETUP : Step.FINISH);
+    }
+
+    private static void keypad(Minecraft mc) throws ReflectiveOperationException {
+        switch (step) {
+            case KEY_SETUP -> {
+                mc.gui.setScreen(null);
+                var server = mc.getSingleplayerServer();
+                var id = mc.player.getUUID();
+                keyTarget = mc.player.blockPosition().south(6);
+                pending = server.submit(() -> {
+                    var level = server.getPlayerList().getPlayer(id).level();
+                    require(level.isEmptyBlock(keyTarget) && level.isEmptyBlock(keyTarget.above(3)),
+                            "Keypad test area occupied");
+                    level.setBlockAndUpdate(keyTarget, Blocks.DIAMOND_BLOCK.defaultBlockState());
+                });
+                next(Step.KEY_PRESS);
+            }
+            case KEY_PRESS -> {
+                if (ticks < 35 || !mc.isWindowActive() || !mc.level.getBlockState(keyTarget).is(Blocks.DIAMOND_BLOCK)) return;
+                // No delay: the custom BEGIN request must not overtake this frame's vanilla rotation.
+                mc.player.lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(keyTarget));
+                translationKey(mc, InputConstants.PRESS);
+                var wheel = new MouseScrollEvent(0, 2);
+                NeoForge.EVENT_BUS.post(wheel);
+                require(wheel.isCanceled(), "S1 did not claim the mouse wheel");
+                photograph("23-translation-aim-" + LANGUAGE, Step.KEY_RELEASE);
+            }
+            case KEY_RELEASE -> {
+                require(mc.level.getBlockState(keyTarget).is(Blocks.DIAMOND_BLOCK), "Moved before key release");
+                translationKey(mc, InputConstants.RELEASE);
+                next(Step.KEY_VERIFY);
+            }
+            case KEY_VERIFY -> {
+                if (!mc.level.isEmptyBlock(keyTarget) || !mc.level.getBlockState(keyTarget.above(3)).is(Blocks.DIAMOND_BLOCK))
+                    return;
+                AcademyCraft.LOGGER.info("VECTOR_STUDY_S1_KEYPAD preset=1 wheel=2 released=3");
+                next(Step.FINISH);
+            }
+        }
+    }
+
+    private static void translationKey(Minecraft mc, int action) throws ReflectiveOperationException {
+        var key = mc.keyboardHandler.getClass().getDeclaredMethod("keyPress", long.class, int.class, KeyEvent.class);
+        key.setAccessible(true);
+        key.invoke(mc.keyboardHandler, mc.getWindow().handle(), action, new KeyEvent(GLFW.GLFW_KEY_KP_1, 0, 0));
     }
 
     private static void click(Screen screen, int x, int y) {

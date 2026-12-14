@@ -13,6 +13,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.server.ability.spatial.EntitySpatialTransfers;
 import org.academy.api.server.team.TeamRelations;
@@ -24,6 +25,7 @@ import org.academy.internal.common.ability.teleport.targeting.TeleportEntityLook
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.mixin.common.EntityStateAccessor;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.UUID;
@@ -38,6 +40,32 @@ public final class SingleEntityTransfer {
     public static EntitySpatialTransfers.Result transfer(LivingEntity caster,
             EntitySpatialTransfers.Target selection, EntitySpatialTransfers.Address destination,
             EntitySpatialTransfers.Admission admission) {
+        return transfer(caster, selection, destination, admission, false);
+    }
+
+    /** Read-only admission for an already resident same-level movement. Never settles defenses. */
+    public static @Nullable Status residentRejection(LivingEntity caster, LivingEntity target, AABB destination,
+                                                     EntitySpatialTransfers.Admission admission) {
+        if (!(caster.level() instanceof ServerLevel level) || target.level() != level
+                || !supported(target, admission)) return Status.UNSUPPORTED;
+        if (!admitted(caster, target, admission) || EntityMotionGuard.wouldBlockTeleportFrom(caster, target)) {
+            return Status.DENIED;
+        }
+        return boundsRejection(caster, target, level, level, destination);
+    }
+
+    /** Same transfer and recovery guarantees without creating a chunk lease or requesting a chunk. */
+    public static EntitySpatialTransfers.Result transferResident(LivingEntity caster, LivingEntity target,
+            Vec3 destination, EntitySpatialTransfers.Admission admission) {
+        var dimension = caster.level().dimension();
+        var start = new EntitySpatialTransfers.Address(dimension, target.position());
+        var end = new EntitySpatialTransfers.Address(dimension, destination);
+        return transfer(caster, new EntitySpatialTransfers.Target(target.getUUID(), start), end, admission, true);
+    }
+
+    private static EntitySpatialTransfers.Result transfer(LivingEntity caster,
+            EntitySpatialTransfers.Target selection, EntitySpatialTransfers.Address destination,
+            EntitySpatialTransfers.Admission admission, boolean resident) {
         Objects.requireNonNull(caster, "caster");
         Objects.requireNonNull(selection, "selection");
         Objects.requireNonNull(destination, "destination");
@@ -56,32 +84,28 @@ public final class SingleEntityTransfer {
         }
         if (!supported(entity, admission)) return result(Status.UNSUPPORTED, entity);
         try (var cooperation = EntityMotionGuard.cooperativeMotion(caster, entity, admission.cooperative())) {
-            if (caster == entity && !admission.self() || !admission.targets().test(entity)
-                    || !admission.allies() && (TeamRelations.areAllied(caster, entity) || TeamRelations.areAllied(entity, caster))
-                    || !admission.allies() && caster instanceof ServerPlayer player
-                            && FriendlyFireSetting.shouldPrevent(player, (LivingEntity) entity)
+            if (!admitted(caster, entity, admission)
                     || !EntityMotionGuard.canApplyMotionFrom(caster, entity)
                     || EntityMotionGuard.callWithMotionSource(caster, () -> EntityMotionGuard.shouldBlockTeleport(entity))) {
                 return result(Status.DENIED, entity);
             }
             var bounds = entity.getBoundingBox().move(destination.position().subtract(entity.position()));
-            if (bounds.minY < targetLevel.getMinY() || bounds.maxY > targetLevel.getMaxY()
-                    || !targetLevel.getWorldBorder().isWithinBounds(bounds)) return result(Status.BLOCKED, entity);
-            if (!permitted(caster, source, entity.getBoundingBox()) || !permitted(caster, targetLevel, bounds)) {
-                return result(Status.DENIED, entity);
-            }
+            var rejection = boundsRejection(caster, entity, source, targetLevel, bounds);
+            if (rejection != null) return result(rejection, entity);
             var min = BlockPos.containing(bounds.minX, bounds.minY, bounds.minZ);
             var max = BlockPos.containing(Math.nextDown(bounds.maxX), Math.nextDown(bounds.maxY), Math.nextDown(bounds.maxZ));
-            long chunks = (long) ((max.getX() >> 4) - (min.getX() >> 4) + 1)
-                    * ((max.getZ() >> 4) - (min.getZ() >> 4) + 1);
-            if (chunks < 1 || chunks > MAX_DESTINATION_CHUNKS) return result(Status.BUDGET_EXCEEDED, entity);
-            var operation = "single_entity_transfer_" + UUID.randomUUID();
+            var operation = resident ? null : "single_entity_transfer_" + UUID.randomUUID();
             try {
-                ChunkTicketLeaseManager.acquireSpatial(targetLevel, operation, new ChunkLeapRegion(targetLevel.dimension(),
-                        min.getX() >> 4, min.getZ() >> 4, (max.getX() >> 4) - (min.getX() >> 4) + 1,
-                        (max.getZ() >> 4) - (min.getZ() >> 4) + 1));
+                if (!resident) {
+                    ChunkTicketLeaseManager.acquireSpatial(targetLevel, operation, new ChunkLeapRegion(targetLevel.dimension(),
+                            min.getX() >> 4, min.getZ() >> 4, (max.getX() >> 4) - (min.getX() >> 4) + 1,
+                            (max.getZ() >> 4) - (min.getZ() >> 4) + 1));
+                }
                 for (int x = min.getX() >> 4; x <= max.getX() >> 4; x++) {
-                    for (int z = min.getZ() >> 4; z <= max.getZ() >> 4; z++) targetLevel.getChunk(x, z);
+                    for (int z = min.getZ() >> 4; z <= max.getZ() >> 4; z++) {
+                        if (!resident) targetLevel.getChunk(x, z);
+                        else if (targetLevel.getChunkSource().getChunkNow(x, z) == null) return result(Status.BLOCKED, entity);
+                    }
                 }
                 if (!targetLevel.noCollision(entity, bounds)) return result(Status.BLOCKED, entity);
                 if (targetLevel != source && TeleportEntityLookup.owns(targetLevel, entity.getUUID())) {
@@ -129,9 +153,29 @@ public final class SingleEntityTransfer {
                     return restore(source, targetLevel, entity, snapshot);
                 }
             } finally {
-                ChunkTicketLeaseManager.release(operation);
+                if (operation != null) ChunkTicketLeaseManager.release(operation);
             }
         }
+    }
+
+    private static boolean admitted(LivingEntity caster, Entity entity, EntitySpatialTransfers.Admission admission) {
+        return (caster != entity || admission.self()) && admission.targets().test(entity)
+                && (admission.allies() || !TeamRelations.areAllied(caster, entity) && !TeamRelations.areAllied(entity, caster)
+                && (!(caster instanceof ServerPlayer player) || !FriendlyFireSetting.shouldPrevent(player, (LivingEntity) entity)));
+    }
+
+    private static @Nullable Status boundsRejection(LivingEntity caster, Entity entity, ServerLevel source,
+                                                    ServerLevel destination, AABB bounds) {
+        if (bounds.minY < destination.getMinY() || bounds.maxY > destination.getMaxY()
+                || !destination.getWorldBorder().isWithinBounds(bounds)) return Status.BLOCKED;
+        if (!permitted(caster, source, entity.getBoundingBox()) || !permitted(caster, destination, bounds)) {
+            return Status.DENIED;
+        }
+        var min = BlockPos.containing(bounds.minX, bounds.minY, bounds.minZ);
+        var max = BlockPos.containing(Math.nextDown(bounds.maxX), Math.nextDown(bounds.maxY), Math.nextDown(bounds.maxZ));
+        long chunks = (long) ((max.getX() >> 4) - (min.getX() >> 4) + 1)
+                * ((max.getZ() >> 4) - (min.getZ() >> 4) + 1);
+        return chunks < 1 || chunks > MAX_DESTINATION_CHUNKS ? Status.BUDGET_EXCEEDED : null;
     }
 
     private static boolean supported(Entity entity, EntitySpatialTransfers.Admission admission) {

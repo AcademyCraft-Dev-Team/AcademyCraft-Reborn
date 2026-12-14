@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 
 /** Server-local admission, shared across casters. A pause can mask a rate without replacing its lease. */
 final class VectorTimeClaims {
@@ -24,6 +25,19 @@ final class VectorTimeClaims {
         if (!available(id, hard, now)) throw new IllegalStateException("Target already under temporal control");
         (hard ? paused : scaled).add(id);
         return new Claim(id, hard);
+    }
+
+    /** Reserve during movement callbacks, but only a committed displacement earns protection. */
+    boolean instant(UUID id, int now, BooleanSupplier movement) {
+        if (!available(id, true, now)) return false;
+        paused.add(id);
+        try {
+            if (!movement.getAsBoolean()) return false;
+            released.put(id, now);
+            return true;
+        } finally {
+            paused.remove(id);
+        }
     }
 
     void prune(int now) {

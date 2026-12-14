@@ -21,6 +21,44 @@ import java.util.function.Predicate;
 public final class VectorSpaceEffects {
     private VectorSpaceEffects() {}
 
+    public enum TranslationReason { OK, INVALID_TARGET, INVALID_OFFSET, OUT_OF_RANGE, BLOCKED, PROTECTED, UNLOADED, IMMUNE }
+
+    /** Expected (preview) or actual (execution) feet/cell center. Failures disclose no destination. */
+    public record Translation(TranslationReason reason, Vec3 destination) {
+        public boolean success() { return reason == TranslationReason.OK; }
+    }
+
+    /**
+     * Check a world-relative translation without reserving control, loading chunks or spending CP.
+     * Self: up to 16 blocks. Hostile non-player mob: up to 4, with continuous clearance and footing.
+     * The additional server policy must admit both endpoints; it cannot override built-in protection.
+     */
+    public static Translation previewTranslation(AbilityActorContext actor, LivingEntity target, Vec3 offset,
+                                                 Predicate<Vec3> allowed) {
+        return VectorSpaceRuntime.translation(actor, target, offset, allowed, false);
+    }
+
+    /** Recheck and apply a same-level translation immediately, without consuming or creating a sample. */
+    public static Translation translate(AbilityActorContext actor, LivingEntity target, Vec3 offset,
+                                        Predicate<Vec3> allowed) {
+        return VectorSpaceRuntime.translation(actor, target, offset, allowed, true);
+    }
+
+    /**
+     * Check a selected cell and all linked parts. Every source and destination center must be
+     * admitted. The world-relative offset must be integral, nonzero and at most 16 blocks long.
+     */
+    public static Translation previewTranslation(AbilityActorContext actor, BlockPos source, Vec3 offset,
+                                                 Predicate<Vec3> allowed) {
+        return VectorSpaceRuntime.translation(actor, source, offset, allowed, false);
+    }
+
+    /** Recheck the entire selection and move it atomically. A preview grants no editing authority. */
+    public static Translation translate(AbilityActorContext actor, BlockPos source, Vec3 offset,
+                                        Predicate<Vec3> allowed) {
+        return VectorSpaceRuntime.translation(actor, source, offset, allowed, true);
+    }
+
     /** Feet coordinates for entities, cell centers for blocks. Only pearls have an id. */
     public record Displacement(Vec3 from, Vec3 to, String source, @Nullable UUID projectile) {
         public Displacement {

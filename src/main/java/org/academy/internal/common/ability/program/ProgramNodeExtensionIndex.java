@@ -181,6 +181,7 @@ public final class ProgramNodeExtensionIndex {
                 update(digest, extension.getClass().getName() + "\n");
                 update(digest, extension.schemaVersion() + ":"
                         + extension.compatibilityVersion() + "\n");
+                if (extension.requiresMigration()) update(digest, "migration-required\n");
                 update(digest, extension.role() + ":" + extension.purity() + "\n");
                 extension.scope().allowedCategories().stream()
                         .sorted(Comparator.comparing(Identifier::toString))

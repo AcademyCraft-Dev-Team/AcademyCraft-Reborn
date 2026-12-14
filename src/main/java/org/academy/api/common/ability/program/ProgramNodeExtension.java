@@ -35,6 +35,15 @@ public interface ProgramNodeExtension<C> extends ProgramNodeType<C> {
     }
 
     /**
+     * Keeps the original id, schema and connections readable, but excludes the node from new
+     * programs and blocks execution of the entire graph until the owner replaces it.
+     * This is distinct from hiding a still-executable node via editor metadata.
+     */
+    default boolean requiresMigration() {
+        return false;
+    }
+
+    /**
      * Compatibility revision included in the deterministic extension fingerprint.
      *
      * <p>Increment this value when execution semantics change without changing the graph schema

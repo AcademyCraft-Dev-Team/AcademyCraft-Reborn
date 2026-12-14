@@ -140,6 +140,9 @@ public final class ProgramEditorDocument {
         }
         var entry = catalog.entry(typeId);
         if (entry == null) return failure(ProgramDiagnosticCode.UNKNOWN_NODE_TYPE, -1, null);
+        if (entry.type() instanceof ProgramNodeExtension<?> extension && extension.requiresMigration()) {
+            return failure(ProgramDiagnosticCode.MIGRATION_REQUIRED, -1, null);
+        }
         if (!entry.type().scope().allowsCategory(context.category())) {
             return failure(ProgramDiagnosticCode.CATEGORY_MISMATCH, -1, null);
         }

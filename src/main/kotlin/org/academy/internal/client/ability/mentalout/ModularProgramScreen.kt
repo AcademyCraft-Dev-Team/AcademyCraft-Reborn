@@ -136,6 +136,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
     private var paletteScroll = 0
     private var selectedNode = -1
     private var inspectorPortScroll = 0
+    private var inspectorConfigScroll = 0
     private val selectedNodes = LinkedHashSet<Int>()
     private var nodeDrag: NodeDrag? = null
     private var selectionDrag: SelectionDrag? = null
@@ -1090,13 +1091,29 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         val titleWidth = width - if (selected.entry.showsCategoryBadge()) 20 else 10
         headingText(graphics, nodeLabel(selected.entry).string, x + 5, canvasY + 21, TEXT, titleWidth)
         renderCategoryBadge(graphics, selected.entry, x + width - 13, canvasY + 23)
-        val descriptionHeight = smallWrappedText(
-            graphics, nodeDescription(selected.entry),
-            x + 5, canvasY + INSPECTOR_DESCRIPTION_Y, width - 10
-        )
-        val configY = canvasY + inspectorConfigurationOffset(descriptionHeight)
-        renderConfigurationEditor(graphics, selected, x + 5, configY, width - 10, mouseX, mouseY)
-        val portsY = configY + configurationEditorHeight(selected, width - 10)
+        val top = canvasY + INSPECTOR_DESCRIPTION_Y
+        val bottom = canvasY + canvasH
+        val maxScroll = inspectorConfigLimit(selected)
+        inspectorConfigScroll = inspectorConfigScroll.coerceIn(0, maxScroll)
+        val portsY: Int
+        graphics.enableScissor(x, top, x + width, bottom)
+        try {
+            val descriptionHeight = smallWrappedText(
+                graphics, nodeDescription(selected.entry), x + 5, top - inspectorConfigScroll, width - 10
+            )
+            val configY = inspectorConfigY(descriptionHeight)
+            renderConfigurationEditor(graphics, selected, x + 5, configY, width - 10, mouseX, mouseY)
+            portsY = configY + configurationEditorHeight(selected, width - 10)
+        } finally {
+            graphics.disableScissor()
+        }
+        if (maxScroll > 0) {
+            val track = minOf(portsY, bottom) - top
+            val thumb = maxOf(4, track * track / (track + maxScroll))
+            val thumbY = top + (track - thumb) * inspectorConfigScroll / maxScroll
+            graphics.fill(x + width - 3, top, x + width - 1, top + track, CONTROL_BACKGROUND)
+            graphics.fill(x + width - 3, thumbY, x + width - 1, thumbY + thumb, DIM)
+        }
         if (portsY + 10 > canvasY + canvasH) return
         headingText(
             graphics, Component.translatable("screen.academy.precision_operation.ports").string,
@@ -1122,12 +1139,21 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         }
     }
 
+    private fun inspectorConfigY(descriptionHeight: Int): Int =
+        canvasY + inspectorConfigurationOffset(descriptionHeight) - inspectorConfigScroll
+
+    private fun inspectorConfigLimit(node: NodeView): Int {
+        val width = inspectorWidth() - 10
+        val descriptionHeight = ProgramUiGraphics.wrappedHeight(
+            nodeDescription(node.entry).string, width.toFloat(), ProgramUiGraphics.BODY_FONT_SIZE, 9.0f)
+        return configurationScrollLimit(canvasH, descriptionHeight, configurationEditorHeight(node, width))
+    }
+
     private fun inspectorPortListY(node: NodeView): Int {
         val width = inspectorWidth() - 10
         val descriptionHeight = ProgramUiGraphics.wrappedHeight(
             nodeDescription(node.entry).string, width.toFloat(), ProgramUiGraphics.BODY_FONT_SIZE, 9.0f)
-        return canvasY + inspectorConfigurationOffset(descriptionHeight) +
-            configurationEditorHeight(node, width) + 11
+        return inspectorConfigY(descriptionHeight) + configurationEditorHeight(node, width) + 11
     }
 
     private fun inspectorPortRows(node: NodeView): Int = maxOf(0, (canvasY + canvasH - inspectorPortListY(node) - 2) / 9)
@@ -1843,7 +1869,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
     }
 
     private fun hoveredConfigurationTooltip(mouseX: Int, mouseY: Int): List<TooltipLine> {
-        if (!inspectorVisible()) return emptyList()
+        if (!inspectorVisible() || mouseY !in (canvasY + INSPECTOR_DESCRIPTION_Y) until (canvasY + canvasH))
+            return emptyList()
         val selected = node(selectedNode) ?: return emptyList()
         val fields = configurationFields(selected)
         if (fields.isEmpty()) return emptyList()
@@ -1852,7 +1879,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
             nodeDescription(selected.entry).string, width.toFloat(),
             ProgramUiGraphics.BODY_FONT_SIZE, 9.0f
         )
-        val y = canvasY + inspectorConfigurationOffset(descriptionHeight)
+        val y = inspectorConfigY(descriptionHeight)
         val x = inspectorX() + 5
         var rowY = y
         for (field in fields) {
@@ -2121,15 +2148,23 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
             val selected = node(selectedNode)
             if (selected != null) {
                 val selector = targetSelectorBounds(selected)
-                if (scrollY != 0.0 && selector?.contains(mouseX, mouseY) == true) {
+                if (scrollY != 0.0 && mouseY >= canvasY + INSPECTOR_DESCRIPTION_Y && selector?.contains(mouseX, mouseY) == true) {
                     val field = if (selected.entry.id() == CommonProgramNodeIds.FACTOR_ENTITY_TYPE) "type" else "kind"
                     val value = configurationValue(selected, field)
                     val options = ProgramConfigurationOptions.options(selected.entry, field, value)
                     if (options.isNotEmpty()) stepConfiguration(selected, field, value, options, -sign(scrollY).toInt())
                     return true
                 }
+                val step = -sign(scrollY).toInt()
+                val limit = inspectorConfigLimit(selected)
+                if (step > 0 && inspectorConfigScroll < limit ||
+                    step < 0 && inspectorPortScroll == 0 && inspectorConfigScroll > 0) {
+                    inspectorConfigScroll = (inspectorConfigScroll + step * CONFIGURATION_ROW_H).coerceIn(0, limit)
+                    syncConfigurationInputs()
+                    return true
+                }
                 val count = selected.schema.inputs().size + selected.schema.outputs().size
-                inspectorPortScroll = (inspectorPortScroll - sign(scrollY).toInt())
+                inspectorPortScroll = (inspectorPortScroll + step)
                     .coerceIn(0, maxOf(0, count - inspectorPortRows(selected)))
             }
             return true
@@ -2162,7 +2197,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         val descriptionHeight = ProgramUiGraphics.wrappedHeight(
             nodeDescription(selected.entry).string, width.toFloat(), ProgramUiGraphics.BODY_FONT_SIZE, 9.0f
         )
-        return ProgramEditorBounds(inspectorX() + 5, canvasY + inspectorConfigurationOffset(descriptionHeight) + 11,
+        return ProgramEditorBounds(inspectorX() + 5, inspectorConfigY(descriptionHeight) + 11,
             width, TOOL_SIZE)
     }
 
@@ -2890,6 +2925,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
             }
             return true
         }
+        if (mouseY < canvasY + INSPECTOR_DESCRIPTION_Y) return true
         val selected = node(selectedNode) ?: return false
         val fields = configurationFields(selected)
         if (fields.isEmpty()) return false
@@ -2898,7 +2934,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
             nodeDescription(selected.entry).string, width.toFloat(),
             ProgramUiGraphics.BODY_FONT_SIZE, 9.0f
         )
-        val y = canvasY + inspectorConfigurationOffset(descriptionHeight)
+        val y = inspectorConfigY(descriptionHeight)
         val x = inspectorX() + 5
         var rowY = y
         for (field in fields) {
@@ -3185,7 +3221,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         }
         val result = document.configureNode(selected.id(), obj)
         if (!result.successful()) {
-            showTransient(PrecisionGraph.Diagnostic.INVALID_PARAMETER)
+            showTransient(result.diagnostic())
             return
         }
         pushUndo()
@@ -4298,7 +4334,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
             nodeDescription(selected.entry).string, width.toFloat(),
             ProgramUiGraphics.BODY_FONT_SIZE, 9.0f
         )
-        val configurationY = canvasY + inspectorConfigurationOffset(descriptionHeight)
+        inspectorConfigScroll = inspectorConfigScroll.coerceIn(0, inspectorConfigLimit(selected))
+        val configurationY = inspectorConfigY(descriptionHeight)
         var rowY = configurationY
         for (field in fields) {
             val currentValue = configurationValue(selected, field)
@@ -4316,6 +4353,12 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
                 continue
             }
             val input = configurationInputs.getOrPut(field) { createConfigurationInput(field) }
+            // Text widgets live on a separate layer, outside the inspector's scissor.
+            if (fieldY + 11 < canvasY + INSPECTOR_DESCRIPTION_Y || fieldY + 26 > canvasY + canvasH) {
+                input.isFocused = false
+                input.visibility = Widget.Visibility.GONE
+                continue
+            }
             input.visibility = Widget.Visibility.VISIBLE
             setTextBoxBounds(input, inspectorX() + 5, fieldY + 11, width)
             val expected = currentValue.asString
@@ -4424,6 +4467,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
     private fun selectNodes(nodeIds: Set<Int>) {
         closeOptionPopup()
         inspectorPortScroll = 0
+        inspectorConfigScroll = 0
         selectedNodes.clear()
         document.program().graph().nodes().map { it.id() }.filter { it in nodeIds }.forEach { selectedNodes.add(it) }
         selectedNode = if (selectedNodes.size == 1) selectedNodes.iterator().next() else -1
@@ -4675,6 +4719,11 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         fun expandedConfigurationRowHeight(detailLineCount: Int): Int =
             if (detailLineCount <= 0) CONFIGURATION_ROW_H
             else CONFIGURATION_ROW_H + CONFIGURATION_DETAIL_GAP + detailLineCount * CONFIGURATION_DETAIL_LINE_H
+
+        /** Leave room for the port heading, one port and the lower inset after the last field. */
+        @JvmStatic
+        fun configurationScrollLimit(height: Int, descriptionHeight: Int, fieldsHeight: Int): Int =
+            maxOf(0, inspectorConfigurationOffset(descriptionHeight) + fieldsHeight + 22 - height)
 
         @JvmStatic
         fun portColor(type: ProgramValueType): Int {

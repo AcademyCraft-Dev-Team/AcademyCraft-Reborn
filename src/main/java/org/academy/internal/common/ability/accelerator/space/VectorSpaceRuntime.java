@@ -25,6 +25,8 @@ import org.academy.api.server.ability.AbilityActorContext;
 import org.academy.api.server.ability.AbilityExecutionHandle;
 import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.api.server.ability.accelerator.VectorSpaceEffects.Displacement;
+import org.academy.api.server.ability.accelerator.VectorSpaceEffects.Translation;
+import org.academy.api.server.ability.accelerator.VectorSpaceEffects.TranslationReason;
 import org.academy.api.server.ability.spatial.BlockSpatialTransfers;
 import org.academy.api.server.ability.spatial.EntitySpatialTransfers;
 import org.academy.internal.common.ability.teleport.effect.TeleportCompletedEvent;
@@ -45,6 +47,7 @@ import java.util.function.BiPredicate;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class VectorSpaceRuntime {
@@ -164,6 +167,34 @@ public final class VectorSpaceRuntime {
         completed(subject, event.sourceLevel(), from, "academy", null);
     }
 
+    public static Translation translation(AbilityActorContext actor, LivingEntity target, Vec3 offset,
+                                          Predicate<Vec3> allowed, boolean execute) {
+        return direct(actor, target, execute, () -> VectorTranslation.entity(actor, target, offset, allowed, execute));
+    }
+
+    public static Translation translation(AbilityActorContext actor, BlockPos source, Vec3 offset,
+                                          Predicate<Vec3> allowed, boolean execute) {
+        return direct(actor, actor.subject(), execute, () -> VectorTranslation.block(actor, source, offset, allowed, execute));
+    }
+
+    private static Translation direct(AbilityActorContext actor, LivingEntity subject, boolean execute,
+                                      Supplier<Translation> operation) {
+        var level = actor.level();
+        if (!level.getServer().isSameThread()) throw new IllegalStateException("Server thread required");
+        if (!live(actor.subject(), level) || !live(subject, level)) {
+            return new Translation(TranslationReason.INVALID_TARGET, Vec3.ZERO);
+        }
+        if (COPYING.contains(subject)) return new Translation(TranslationReason.BLOCKED, Vec3.ZERO);
+        if (!execute) return operation.get();
+        // TeleportCompletedEvent uses the moved entity. Block transfers report the caster instead.
+        COPYING.add(subject);
+        try {
+            return operation.get();
+        } finally {
+            COPYING.remove(subject);
+        }
+    }
+
     public static boolean copy(AbilityActorContext actor, Displacement displacement) {
         var level = requireActor(actor);
         var subject = actor.subject();
@@ -203,7 +234,7 @@ public final class VectorSpaceRuntime {
         });
     }
 
-    private static boolean editable(LivingEntity subject, ServerLevel level, BlockPos cell) {
+    static boolean editable(LivingEntity subject, ServerLevel level, BlockPos cell) {
         if (level.getBlockState(cell).getBlock() instanceof GameMasterBlock
                 && !(subject instanceof ServerPlayer player && player.canUseGameMasterBlocks())) return false;
         return !(subject instanceof ServerPlayer player)
