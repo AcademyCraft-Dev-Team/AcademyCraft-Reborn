@@ -34,6 +34,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramRuntime;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramStrength;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeCatalog;
+import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeCatalog.RelativeMode;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramRuntime;
 
 import java.util.ArrayList;
@@ -62,7 +63,7 @@ public final class ProgramFactorAbilityNodes {
         default -> DataResult.error(() -> "Unknown recharge mode");
     }).fieldOf("mode").codec();
     private static final List<ProgramFactorNodes.Entry<?>> ENTRIES = List.of(
-            action("relative_teleport", "teleport", "quick_location_teleport", UNIT, false,
+            action("relative_teleport", "teleport", "quick_location_teleport", RelativeMode.CODEC, RelativeMode.TARGET,
                     ignored -> List.of(requiredInput("target", FACTOR), requiredInput("offset", VECTOR),
                             optionalInput("dimension_offset", FLOAT)),
                     (context, configuration, inputs) -> {
@@ -82,7 +83,7 @@ public final class ProgramFactorAbilityNodes {
                         };
                         var offset = (ProgramVector) inputs.require("offset", VECTOR).value();
                         return stage(context, teleport(context).teleportRelative(raw, offset,
-                                integer(inputs, "dimension_offset", 0, Integer.MIN_VALUE, Integer.MAX_VALUE), kind));
+                                integer(inputs, "dimension_offset", 0, Integer.MIN_VALUE, Integer.MAX_VALUE), kind, configuration));
                     }),
             action("factor_airflow_push", "aeromanip", "pneumatic_grasp", UNIT, false,
                     ignored -> List.of(requiredInput("entity", FACTOR), requiredInput("direction", VECTOR),

@@ -11,12 +11,13 @@ import net.minecraft.world.item.ItemInstance;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import org.academy.internal.common.ability.teleport.program.TeleportPlacement;
 import org.academy.internal.common.structure.space.NativeStructurePlaceContext;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-/** Only an explicit native context changes these three coordinate-sensitive placement side effects. */
+/** Handle coordinate-sensitive effects for local and remote placements. */
 @Mixin(BlockItem.class)
 public abstract class MixinBlockItemNativeStructurePlacement {
     @Redirect(method = "placeBlock", at = @At(value = "INVOKE",
@@ -46,6 +47,8 @@ public abstract class MixinBlockItemNativeStructurePlacement {
                                                              BlockPlaceContext context) {
         // This trigger reads player.level().getBlockState(position). A local position must never
         // inspect an unrelated host block; structure-aware placement advancements remain deferred.
-        if (!(context instanceof NativeStructurePlaceContext)) trigger.trigger(player, position, item);
+        if (context instanceof NativeStructurePlaceContext
+                || context instanceof TeleportPlacement && context.getLevel() != player.level()) return;
+        trigger.trigger(player, position, item);
     }
 }

@@ -149,7 +149,7 @@ public final class TeleportProgramExecutionBridge {
                             .orElse(0);
                     stage(context, runtime(context).teleportBlockOrItem(
                             blockPosition(inputs, "position"), slot, configuration.mode(), configuration.damage(),
-                            configuration.power()));
+                            configuration.power(), optionalDirection(inputs, "direction")));
                     return ProgramNodeStep.next("flow");
                 });
         put(result, TeleportProgramNodeIds.SPACE_SAFETY, (context, _, inputs) -> data(

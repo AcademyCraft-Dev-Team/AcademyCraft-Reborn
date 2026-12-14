@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.StringRepresentable;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.AbilityCategoryNames;
@@ -131,6 +132,7 @@ public final class TeleportProgramNodeCatalog implements ProgramNodeLookup {
                 "position", ProgramValueTypes.BLOCK_POSITION));
         if (configuration.mode() == BlockItemTeleportMode.PLACE) {
             inputs.add(ProgramPortDefinition.optionalInput("slot", ProgramValueTypes.INTEGER));
+            inputs.add(ProgramPortDefinition.optionalInput("direction", ProgramValueTypes.DIRECTION));
         }
         return new ProgramNodeSchema(
                 List.copyOf(inputs),
@@ -209,6 +211,20 @@ public final class TeleportProgramNodeCatalog implements ProgramNodeLookup {
                         Codec.BOOL.optionalFieldOf("impact_damage", false).forGetter(BlockItemTeleportConfiguration::damage),
                         Codec.floatRange(0, 2).optionalFieldOf("power", 1.0f).forGetter(BlockItemTeleportConfiguration::power)
                 ).apply(instance, BlockItemTeleportConfiguration::new));
+    }
+
+    public enum RelativeMode implements StringRepresentable {
+        TARGET, CASTER;
+
+        // Graphs authored before the mode picker had no mode and used the caster's view.
+        public static final Codec<RelativeMode> CODEC = StringRepresentable
+                .fromEnum(RelativeMode::values).optionalFieldOf("mode")
+                .xmap(value -> value.orElse(CASTER), Optional::of).codec();
+
+        @Override
+        public String getSerializedName() {
+            return name().toLowerCase(Locale.ROOT);
+        }
     }
 
     public enum BlockItemTeleportMode {

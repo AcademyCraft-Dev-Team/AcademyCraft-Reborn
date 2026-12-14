@@ -297,6 +297,10 @@ class PrecisionNodeCatalogContractTest {
         if (context.contains("academy:program/aeromanip/action/airflow_push")) {
             inputPorts.add(3, new PortContract("velocity", "academy:program_type/float", false, 1));
         }
+        if (context.contains("academy:program/teleport/action/block_item_teleport")
+                && inputPorts.stream().anyMatch(port -> port.name().equals("slot"))) {
+            inputPorts.add(new PortContract("direction", "academy:program_type/direction", false, 1));
+        }
         assertEquals(inputPorts,
                 actual.inputs().stream().map(PortContract::of).toList(), context + " input schema");
         assertEquals(ports(expected.getAsJsonArray(outputs)),

@@ -168,6 +168,9 @@ public final class ProgramConfigurationOptions {
         if (entry.id().getPath().equals("program/core/flow/resource_threshold") && field.equals("resource")) {
             return stringOptions("screen.academy.program.threshold_resource.", "hp", "cp", "sp", "mp");
         }
+        if (field.equals("mode") && entry.id().equals(CommonProgramNodeIds.RELATIVE_TELEPORT)) {
+            return stringOptions("screen.academy.program.relative_teleport_mode.", "target", "caster");
+        }
         if (field.equals("mode") && entry.id().getPath().equals("program/core/action/factor_current_recharge")) {
             return stringOptions("screen.academy.program.factor_recharge_mode.", "redstone", "energy", "entity");
         }

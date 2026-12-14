@@ -42,6 +42,13 @@ public interface TeleportProgramRuntime extends ProgramTargetResolver {
         throw new UnsupportedOperationException("Relative teleport is unavailable");
     }
 
+    default ProgramActionTransaction.ProgramAction teleportRelative(
+            Object target, ProgramVector offset, int dimensions, TeleportProgramNodeCatalog.TargetType type,
+            TeleportProgramNodeCatalog.RelativeMode mode) {
+        if (mode == TeleportProgramNodeCatalog.RelativeMode.CASTER) return teleportRelative(target, offset, dimensions, type);
+        throw new UnsupportedOperationException("Target-relative teleport is unavailable");
+    }
+
     /** Successful block/item transfers are final. Implementations restore their own partial failures. */
     default ProgramActionTransaction.ProgramAction teleportBlockOrItem(
             ProgramBlockPosition position,
@@ -59,5 +66,11 @@ public interface TeleportProgramRuntime extends ProgramTargetResolver {
     default ProgramActionTransaction.ProgramAction teleportBlockOrItem(ProgramBlockPosition position, int hotbarSlot,
             TeleportProgramNodeCatalog.BlockItemTeleportMode mode, boolean damage, float power) {
         return teleportBlockOrItem(position, hotbarSlot, mode, damage);
+    }
+
+    default ProgramActionTransaction.ProgramAction teleportBlockOrItem(ProgramBlockPosition position, int hotbarSlot,
+            TeleportProgramNodeCatalog.BlockItemTeleportMode mode, boolean damage, float power,
+            @Nullable ProgramDirection direction) {
+        return teleportBlockOrItem(position, hotbarSlot, mode, damage, power);
     }
 }

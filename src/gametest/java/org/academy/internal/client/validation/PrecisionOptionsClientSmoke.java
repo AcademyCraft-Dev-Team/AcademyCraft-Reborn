@@ -24,8 +24,10 @@ import org.academy.api.common.ability.program.ProgramEditorLayout;
 import org.academy.api.common.ability.program.ProgramGraph;
 import org.academy.internal.client.ability.mentalout.ModularProgramEditorSession;
 import org.academy.internal.client.ability.mentalout.ModularProgramScreen;
+import org.academy.internal.client.ability.mentalout.ProgramUiGraphics;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeCatalog;
 
 import java.nio.file.Files;
 import java.util.List;
@@ -39,6 +41,7 @@ import java.util.concurrent.CompletableFuture;
 public final class PrecisionOptionsClientSmoke {
     private static final String ORIGINAL = "academy:program_type/world_position_set";
     private static final boolean ENABLED = Boolean.getBoolean("academy.precisionOptionsSmoke");
+    private static final boolean TELEPORT = Boolean.getBoolean("academy.relativeTeleportSmoke");
     private static ModularProgramScreen screen;
     private static Session session;
     private static CompletableFuture<Void> capture = CompletableFuture.completedFuture(null);
@@ -59,7 +62,7 @@ public final class PrecisionOptionsClientSmoke {
                         || !(client.gui.screen() instanceof TitleScreen)) return;
                 check(client.gameDirectory.toPath().toRealPath().getFileName().toString().startsWith("precision-options-"),
                         "Expected an isolated game directory");
-                session = new Session();
+                session = new Session(TELEPORT ? Session.legacyTeleport() : Session.fixture());
                 screen = new ModularProgramScreen(session);
                 client.gui.setScreen(screen);
                 inspect(0);
@@ -69,6 +72,10 @@ public final class PrecisionOptionsClientSmoke {
             if (ticks % 12 != 0 || !capture.isDone()) return;
             capture.join();
             check(client.gui.screen() == screen, "Editor closed unexpectedly");
+            if (TELEPORT) {
+                verifyRelativeMode(client);
+                return;
+            }
             switch (step++) {
                 case 0 -> open();
                 case 1 -> {
@@ -153,6 +160,42 @@ public final class PrecisionOptionsClientSmoke {
         }
     }
 
+    private static void verifyRelativeMode(Minecraft client) throws ReflectiveOperationException {
+        switch (step++) {
+            case 0 -> screenshot("relative-legacy");
+            case 1 -> {
+                stepRelativeMode();
+                check("target".equals(relativeMode()), "Legacy teleport was not in caster mode");
+            }
+            case 2 -> screenshot("relative-target");
+            case 3 -> {
+                stepRelativeMode();
+                check("caster".equals(relativeMode()), "Could not switch back to caster mode");
+                done = true;
+                AcademyCraft.LOGGER.info("PRECISION_OPTIONS_SMOKE_PASSED");
+                client.stop();
+            }
+        }
+    }
+
+    private static String relativeMode() {
+        return session.program.graph().nodes().getFirst().configuration().getAsJsonObject().get("mode").getAsString();
+    }
+
+    private static void stepRelativeMode() throws ReflectiveOperationException {
+        var x = ModularProgramScreen.class.getDeclaredMethod("inspectorX");
+        var width = ModularProgramScreen.class.getDeclaredMethod("inspectorWidth");
+        var y = ModularProgramScreen.class.getDeclaredMethod("inspectorConfigY", int.class);
+        x.setAccessible(true);
+        width.setAccessible(true);
+        y.setAccessible(true);
+        var entry = AbilityProgramDefinitions.require(TeleportProgramNodeCatalog.TELEPORT).editorCatalog()
+                .entry(CommonProgramNodeIds.RELATIVE_TELEPORT);
+        int height = ProgramUiGraphics.wrappedHeight(Component.translatable(entry.descriptionTranslationKey()).getString(),
+                (int) width.invoke(screen) - 10, ProgramUiGraphics.BODY_FONT_SIZE, 9);
+        click((int) x.invoke(screen) + 10, (int) y.invoke(screen, height) + 16);
+    }
+
     private static void inspect(int node) throws ReflectiveOperationException {
         var select = ModularProgramScreen.class.getDeclaredMethod("selectNode", int.class);
         select.setAccessible(true);
@@ -220,8 +263,23 @@ public final class PrecisionOptionsClientSmoke {
     }
 
     private static final class Session implements ModularProgramEditorSession {
-        private final AbilityProgram initial = fixture();
-        private AbilityProgram program = initial;
+        private final AbilityProgram initial;
+        private AbilityProgram program;
+
+        private Session(AbilityProgram initial) {
+            this.initial = initial;
+            this.program = initial;
+        }
+
+        private static AbilityProgram legacyTeleport() {
+            var definition = AbilityProgramDefinitions.require(TeleportProgramNodeCatalog.TELEPORT);
+            var id = CommonProgramNodeIds.RELATIVE_TELEPORT;
+            var node = new ProgramGraph.Node(0, id, definition.editorCatalog().entry(id).type().schemaVersion(),
+                    new com.google.gson.JsonObject());
+            return new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION, UUID.randomUUID(), "Teleport",
+                    definition.category(), new ProgramGraph(List.of(node), List.of()),
+                    new ProgramEditorLayout(Map.of(0, new ProgramEditorLayout.NodePosition(0, 0))));
+        }
 
         private static AbilityProgram fixture() {
             var nodes = List.of(variable(0, CommonProgramNodeIds.VARIABLE_SET),
@@ -243,7 +301,7 @@ public final class PrecisionOptionsClientSmoke {
             return new ProgramGraph.Node(id, type, entry.type().schemaVersion(), config);
         }
 
-        @Override public Component title() { return Component.translatable("screen.academy.program.editor.title", "Mental Out"); }
+        @Override public Component title() { return Component.translatable("screen.academy.program.editor.title", TELEPORT ? "Teleport" : "Mental Out"); }
         @Override public boolean precisionRules() { return true; }
         @Override public int slotCount() { return 10; }
         @Override public int selectedSlot() { return 0; }

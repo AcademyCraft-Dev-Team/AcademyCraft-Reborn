@@ -94,6 +94,28 @@ class ProgramFactorNodeContractTest {
     }
 
     @Test
+    void relativeTeleportDistinguishesNewNodesFromLegacyGraphs() {
+        var catalog = AbilityProgramDefinitions.require(AcademyCraft.academy("teleport")).editorCatalog();
+        var id = CommonProgramNodeIds.RELATIVE_TELEPORT;
+        var entry = catalog.entry(id);
+        var defaults = entry.defaultConfiguration().getAsJsonObject();
+        assertEquals("target", defaults.get("mode").getAsString());
+        assertEquals(List.of("target", "caster"), ProgramConfigurationOptions.options(entry, "mode", defaults.get("mode"))
+                .stream().map(option -> option.value().getAsString()).toList());
+        var legacy = new JsonObject();
+        assertEquals("caster", catalog.normalizeConfiguration(id, legacy).getAsJsonObject().get("mode").getAsString());
+        assertEquals(catalog.schema(id, legacy), catalog.schema(id, defaults));
+        legacy.addProperty("group_mode", true);
+        var normalized = catalog.normalizeConfiguration(id, legacy).getAsJsonObject();
+        assertEquals("caster", normalized.get("mode").getAsString());
+        assertTrue(normalized.get("group_mode").getAsBoolean());
+        normalized.addProperty("mode", "target");
+        assertEquals(ProgramValueTypes.FACTOR_COLLECTION, catalog.schema(id, normalized).input("target").orElseThrow().type());
+        normalized.addProperty("mode", "unknown");
+        assertNull(catalog.schema(id, normalized));
+    }
+
+    @Test
     void vectorThrowKeepsLegacyPositionWiresAndOffersDirectionalDistance() {
         var catalog = AbilityProgramDefinitions.require(AcademyCraft.academy("accelerator")).editorCatalog();
         var id = CommonProgramNodeIds.THROW_HELD_BLOCK;

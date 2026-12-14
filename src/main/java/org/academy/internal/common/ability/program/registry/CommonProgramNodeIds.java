@@ -147,6 +147,7 @@ public final class CommonProgramNodeIds {
     public static final Identifier FACTOR_ENTITY_TYPE = id("filter/factor_entity_type");
     public static final Identifier FACTOR_BOX_TARGETS = id("query/factor_box_targets");
     public static final Identifier FACTOR_VECTOR_PUSH = id("action/factor_vector_push");
+    public static final Identifier RELATIVE_TELEPORT = id("action/relative_teleport");
     public static final Identifier FILTER_ENTITY_HEALTH_AT_LEAST =
             id("filter/entity/health_at_least");
     public static final Identifier FILTER_ENTITY_HEALTH_AT_MOST =

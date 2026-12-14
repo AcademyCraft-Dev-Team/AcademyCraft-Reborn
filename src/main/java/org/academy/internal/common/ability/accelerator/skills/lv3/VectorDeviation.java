@@ -218,7 +218,7 @@ public class VectorDeviation extends Skill {
     public static final class Server {
         public static void playDeviationSound(ServerPlayer player) {
             AbilitySoundFeedback.playThrottled(player, "academy:vector_deviation", 10,
-                    SoundEvents.VECTOR_DEVIATION.get(), SoundSource.PLAYERS, 1.0f, 1.05f);
+                    SoundEvents.VECTOR_REFLECTION.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
         }
 
         private static final float[] DAMAGE_REDUCTION_BY_MILESTONE = {0.5f, 0.7f, 0.9f};

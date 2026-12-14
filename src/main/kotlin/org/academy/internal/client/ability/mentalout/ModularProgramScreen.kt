@@ -4817,7 +4817,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
                 if (field == "include_air") return JsonPrimitive(true)
             }
             return configuration.get(field)?.takeIf { it.isJsonPrimitive }
-                ?: if (field == "impact_damage") JsonPrimitive(false)
+                ?: if (node.entry.id() == CommonProgramNodeIds.RELATIVE_TELEPORT && field == "mode") JsonPrimitive("caster")
+                else if (field == "impact_damage") JsonPrimitive(false)
                 else if (field == "include_air") JsonPrimitive(false)
                 else if (field == "power") JsonPrimitive(ProgramPowerScale.DEFAULT)
                 else node.entry.defaultConfiguration().takeIf { it.isJsonObject }?.asJsonObject?.get(field)
@@ -4837,6 +4838,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         }
 
         private fun baseConfigurationFields(node: NodeView): List<String> {
+            if (node.entry.id() == CommonProgramNodeIds.RELATIVE_TELEPORT) return listOf("mode")
             if (node.entry.id() == CommonProgramNodeIds.THROW_HELD_BLOCK) return listOf("mode", "impact_damage", "destroy_blocks")
             if (ProgramFactorCatalog.source(node.entry.id()).path == "program/accelerator/action/kinetic_shockwave") {
                 return if (configurationValue(node, "directed").asBoolean) listOf("directed")
