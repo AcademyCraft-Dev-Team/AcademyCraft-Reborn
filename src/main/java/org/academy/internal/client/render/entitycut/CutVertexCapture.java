@@ -19,7 +19,8 @@ public final class CutVertexCapture implements VertexConsumer {
     private final IntSupplier components;
     private final @Nullable TextureAtlasSprite sprite;
     private final int material, verticesPerFace;
-    private int component;
+    private int component, segmentStart;
+    private boolean segmentExplicit;
     private Vec3 position;
     private Vec3 normal = new Vec3(0, 1, 0);
     private int color = -1, light, overlay;
@@ -37,6 +38,7 @@ public final class CutVertexCapture implements VertexConsumer {
         if (verticesPerFace == 0) throw new IllegalArgumentException("Unsupported snapshot topology " + topology);
         this.components = components;
         this.sprite = sprite;
+        this.segmentStart = output.size();
         component = components.getAsInt();
     }
 
@@ -48,12 +50,22 @@ public final class CutVertexCapture implements VertexConsumer {
     private void beginComponent() {
         flushVertex();
         if (!face.isEmpty()) throw new IllegalArgumentException("Incomplete face at cube boundary");
+        finalizeImplicitSegment();
+        segmentExplicit = true;
         component = components.getAsInt();
+        segmentStart = output.size();
     }
 
     void finish() {
         flushVertex();
         if (!face.isEmpty()) throw new IllegalArgumentException("Incomplete submitted face");
+        finalizeImplicitSegment();
+    }
+
+    private void finalizeImplicitSegment() {
+        if (!segmentExplicit && output.size() - segmentStart > 1) {
+            CutComponentSplitter.assignComponents(output, segmentStart, component, components);
+        }
     }
 
     private void flushVertex() {

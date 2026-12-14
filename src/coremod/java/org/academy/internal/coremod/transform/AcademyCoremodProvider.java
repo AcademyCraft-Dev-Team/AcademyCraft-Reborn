@@ -23,7 +23,6 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
         collector.add(integrity.restoreProcessor());
         collector.add(new InputMutationProcessor(startupIndexes));
         collector.add(new TemporalBoundaryProcessor());
-        collector.add(new WorldWeaverConfigProcessor());
         collector.add(new HealthReadProcessor());
         collector.add(new MisakaEntityProcessor());
         collector.add(new AuxiliaryHealthProcessor(startupIndexes));
@@ -166,29 +165,6 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
         public void transform(ClassNode input, SimpleTransformationContext context) {
             TemporalBoundaryTransformer.apply(input);
             LOGGER.debug("Applied temporal boundary processor to {}", input.name);
-        }
-    }
-
-    private static final class WorldWeaverConfigProcessor extends AfterMixinProcessor {
-        private static final Set<Target> TARGETS = Set.of(
-                new Target("net.minecraft.world.level.levelgen.feature.EndSpikeFeature"),
-                new Target("net.minecraft.world.level.levelgen.feature.EndSpikeFeature$EndSpike"),
-                new Target("net.minecraft.world.level.levelgen.feature.EndPodiumFeature"));
-
-        @Override
-        public ProcessorName name() {
-            return new ProcessorName("academy", "world_weaver_config");
-        }
-
-        @Override
-        public Set<Target> targets() {
-            return TARGETS;
-        }
-
-        @Override
-        public void transform(ClassNode input, SimpleTransformationContext context) {
-            var changed = WorldWeaverConfigTransformer.apply(input);
-            LOGGER.debug("Applied WorldWeaver config processor to {} ({} calls)", input.name, changed);
         }
     }
 

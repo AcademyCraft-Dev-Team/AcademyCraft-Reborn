@@ -21,7 +21,9 @@ class AcademyCoremodProviderTest {
         var processors = new ArrayList<ClassProcessor>();
         provider.createProcessors(new ClassProcessorProvider.Context(), processors::add);
 
-        assertEquals(10, processors.size());
+        assertEquals(9, processors.size());
+        assertFalse(processors.stream().anyMatch(processor ->
+                processor.name().path().equals("world_weaver_config")));
         assertTrue(processors.stream().anyMatch(processor ->
                 processor.name().path().equals("external_attachment_fields")));
         for (var processor : processors) {

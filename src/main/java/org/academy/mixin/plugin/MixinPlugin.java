@@ -1,6 +1,5 @@
 package org.academy.mixin.plugin;
 
-import net.neoforged.fml.loading.FMLLoader;
 import org.academy.api.client.compatibility.IrisIntegration;
 import org.academy.internal.common.compat.SableContainerMixinGate;
 import org.academy.internal.common.compat.SableStaffMixinGate;
@@ -25,9 +24,6 @@ public class MixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        if (mixinClassName.equals("org.academy.mixin.common.compat.MixinTensuraFlyingProjectileTemporal")) {
-            return FMLLoader.getCurrent().getLoadingModList().getModFileById("tensura") != null;
-        }
         if (mixinClassName.equals("org.academy.mixin.common.compat.MixinSablePhysicsStaffHandler")
                 || mixinClassName.equals("org.academy.mixin.common.compat.MixinSablePhysicsStaffDragSession")) {
             return SableStaffMixinGate.state() == SableStaffMixinGate.State.VERIFIED;
