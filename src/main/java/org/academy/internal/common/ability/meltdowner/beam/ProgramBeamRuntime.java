@@ -13,6 +13,8 @@ import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.vfx.SkillVfxState;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.program.ProgramProjection;
+import org.jspecify.annotations.Nullable;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.ability.shared.linear.LinearSegment;
 import org.academy.internal.common.ability.shared.linear.ResolvedLinearAttack;
@@ -39,8 +41,18 @@ public final class ProgramBeamRuntime {
 
     public static Runnable schedule(ServerLevel level, ServerPlayer owner, LinearSegment path,
                                     MeltdownerBeamActions.Pulse pulse, float scale, int delayTicks) {
+        return schedule(level, owner, path, pulse, scale, delayTicks, null);
+    }
+
+    public static boolean loaded(ProgramProjection projection, ServerPlayer owner, LinearSegment path) {
+        return projection.validOrigin(owner) && ProgramProjection.loadedArea(projection.level(),
+                new net.minecraft.world.phys.AABB(path.start(), path.end()).inflate(1.5));
+    }
+
+    public static Runnable schedule(ServerLevel level, ServerPlayer owner, LinearSegment path,
+            MeltdownerBeamActions.Pulse pulse, float scale, int delayTicks, @Nullable ProgramProjection projection) {
         if (!canSchedule(owner)) throw new IllegalStateException("Too many pending program beams");
-        var shot = new Shot(level, owner, path, pulse, scale, delayTicks);
+        var shot = new Shot(level, owner, path, pulse, scale, delayTicks, projection);
         PENDING.add(shot);
         if (delayTicks > 0) shot.visual.update(shot.snapshot(0, null));
         return () -> {
@@ -88,6 +100,7 @@ public final class ProgramBeamRuntime {
     private static final class Shot {
         final ServerLevel level;
         final ServerPlayer owner;
+        final @Nullable ProgramProjection projection;
         final LinearSegment path;
         final MeltdownerBeamActions.Pulse pulse;
         final float scale;
@@ -99,7 +112,8 @@ public final class ProgramBeamRuntime {
         long nextSample;
 
         Shot(ServerLevel level, ServerPlayer owner, LinearSegment path, MeltdownerBeamActions.Pulse pulse,
-             float scale, int delay) {
+             float scale, int delay, @Nullable ProgramProjection projection) {
+            this.projection = projection;
             this.level = level;
             this.owner = owner;
             this.path = path;
@@ -113,7 +127,8 @@ public final class ProgramBeamRuntime {
         }
 
         boolean available() {
-            return owner.level() == level && owner.isAlive() && !owner.hasDisconnected()
+            return (projection == null ? owner.level() == level : level == projection.level() && loaded(projection, owner, path))
+                    && owner.isAlive() && !owner.hasDisconnected()
                     && pulse.skill().isEnabled(owner) && level.hasChunkAt(BlockPos.containing(path.start()));
         }
 

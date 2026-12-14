@@ -127,7 +127,11 @@ public final class DarkmatterProgramExecutionBridge {
                  DarkmatterProgramNodeCatalog.PowerConfiguration configuration,
                  ProgramInputView inputs) -> {
                     var targets = (ProgramFactor.Collection) inputs.require("targets", ProgramValueTypes.FACTOR_COLLECTION).value();
-                    stage(context, runtime(context).disassemble(targets, configuration.power()));
+                    var runtime = runtime(context);
+                    stage(context, runtime instanceof ServerDarkmatterProgramRuntime server
+                            ? server.disassemble(targets, configuration.power(),
+                            phase -> org.academy.internal.common.ability.program.ProgramProjection.resolve(context, phase))
+                            : runtime.disassemble(targets, configuration.power()));
                     return ProgramNodeStep.next("flow");
                 });
         put(result, DarkmatterProgramNodeIds.DARKMATTER_CUT,

@@ -12,8 +12,19 @@ public final class AeromanipImpulse {
     }
 
     public static boolean apply(LivingEntity actor, Entity target, Vec3 delta, double speedLimit) {
-        if (!(actor.level() instanceof ServerLevel level) || target.level() != level
-                || !actor.isAlive() || !target.isAlive() || target.isRemoved()
+        if (!(actor.level() instanceof ServerLevel level) || target.level() != level) return false;
+        return applyChecked(actor, target, delta, speedLimit);
+    }
+
+    public static boolean applyProjected(net.minecraft.server.level.ServerPlayer actor, Entity target,
+            Vec3 delta, double speedLimit, org.academy.internal.common.ability.program.ProgramProjection projection) {
+        if (projection.requireLiving(actor) != target
+                || !projection.permitsMovement(actor, target, target.position(), true)) return false;
+        return applyChecked(actor, target, delta, speedLimit);
+    }
+
+    private static boolean applyChecked(LivingEntity actor, Entity target, Vec3 delta, double speedLimit) {
+        if (!actor.isAlive() || !target.isAlive() || target.isRemoved()
                 || !Double.isFinite(delta.lengthSqr()) || !Double.isFinite(speedLimit) || speedLimit <= 0
                 || !EntityMotionGuard.canApplyMotionFrom(actor, target)) return false;
         var velocity = target.getDeltaMovement().add(delta);

@@ -25,6 +25,7 @@ import org.academy.api.server.ability.AbilityActorContext;
 import org.academy.api.server.ability.AbilityExecutionHandle;
 import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.api.server.ability.accelerator.VectorSpaceEffects.Displacement;
+import org.academy.api.server.ability.accelerator.VectorSpaceEffects.ProjectileMove;
 import org.academy.api.server.ability.accelerator.VectorSpaceEffects.Translation;
 import org.academy.api.server.ability.accelerator.VectorSpaceEffects.TranslationReason;
 import org.academy.api.server.ability.spatial.BlockSpatialTransfers;
@@ -181,7 +182,9 @@ public final class VectorSpaceRuntime {
                                       Supplier<Translation> operation) {
         var level = actor.level();
         if (!level.getServer().isSameThread()) throw new IllegalStateException("Server thread required");
-        if (!live(actor.subject(), level) || !live(subject, level)) {
+        var binding = org.academy.api.server.ability.program.PrecisionTarget.current(actor.subject());
+        if (!live(actor.subject(), level) || !live(subject, binding == null || subject == actor.subject() ? level : binding.level())
+                || binding != null && binding.entity() != null && binding.entity() != subject) {
             return new Translation(TranslationReason.INVALID_TARGET, Vec3.ZERO);
         }
         if (COPYING.contains(subject)) return new Translation(TranslationReason.BLOCKED, Vec3.ZERO);
@@ -260,6 +263,20 @@ public final class VectorSpaceRuntime {
         }
     }
 
+    public static boolean ownedProjectile(LivingEntity owner, Projectile shot) {
+        return VectorProjectileFlight.admit(owner, shot) == TranslationReason.OK;
+    }
+
+    /** Revalidate a time lease without reapplying selection distance or requiring native steering. */
+    public static boolean originalFlight(LivingEntity owner, Projectile shot) {
+        return VectorProjectileFlight.originalFlight(owner, shot) && VectorProjectileFlight.moving(shot.getDeltaMovement());
+    }
+
+    public static ProjectileMove projectile(AbilityActorContext actor, Projectile shot, @Nullable Vec3 exit,
+                                            @Nullable Vec3 direction, boolean execute) {
+        return VectorProjectileFlight.direct(actor, shot, exit, direction, execute);
+    }
+
     public static AbilityExecutionHandle bend(AbilityActorContext actor, Vec3 point, Vec3 direction,
                                                 Consumer<Projectile> onSuccess) {
         var level = requireActor(actor);
@@ -279,15 +296,21 @@ public final class VectorSpaceRuntime {
     }
 
     private static void placement(ServerLevel level, LivingEntity actor, Vec3 point) {
-        var eye = actor.getEyePosition();
-        if (point == null || !Double.isFinite(point.lengthSqr()) || eye.distanceToSqr(point) > 24 * 24
-                || !loaded(level, new AABB(eye, point).inflate(.01))
-                || !permitted(level, actor, point)
-                || !level.noCollision(new AABB(point, point).inflate(.01))
-                || level.clipIncludingBorder(new ClipContext(eye, point, ClipContext.Block.COLLIDER,
-                ClipContext.Fluid.NONE, actor)).getType() != HitResult.Type.MISS) {
+        if (checkPlacement(level, actor, point) != TranslationReason.OK) {
             throw new IllegalArgumentException("Spatial point must be visible, loaded and within 24 blocks");
         }
+    }
+
+    static TranslationReason checkPlacement(ServerLevel level, LivingEntity actor, Vec3 point) {
+        if (point == null || !Double.isFinite(point.lengthSqr())) return TranslationReason.INVALID_OFFSET;
+        var eye = actor.getEyePosition();
+        if (eye.distanceToSqr(point) > 24 * 24) return TranslationReason.OUT_OF_RANGE;
+        if (!loaded(level, new AABB(eye, point).inflate(.01))) return TranslationReason.UNLOADED;
+        if (!permitted(level, actor, point)) return TranslationReason.PROTECTED;
+        if (!level.noCollision(new AABB(point, point).inflate(.01))
+                || level.clipIncludingBorder(new ClipContext(eye, point, ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, actor)).getType() != HitResult.Type.MISS) return TranslationReason.BLOCKED;
+        return TranslationReason.OK;
     }
 
     static boolean permitted(ServerLevel level, LivingEntity actor, Vec3 point) {

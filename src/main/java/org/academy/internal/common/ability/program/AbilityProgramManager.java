@@ -203,6 +203,8 @@ public final class AbilityProgramManager {
             ProgramTriggers.Type trigger,
             CommonProgramNodeCatalog.MovementCondition movement
     ) {
+        if (trigger == ProgramTriggers.Type.OWNED_PROJECTILE
+                && AbilityProgramTriggerRuntime.currentLaunch(player).isEmpty()) return;
         try (var observation = ProgramAutomaticMetrics.dispatch(player.getUUID(), trigger)) {
             if (!unlocked(player)) { ProgramAutomaticMetrics.count(ProgramAutomaticMetrics.Counter.LOCKED); return; }
             var currentCategory = AbilitySystemServer.getSystem(player)

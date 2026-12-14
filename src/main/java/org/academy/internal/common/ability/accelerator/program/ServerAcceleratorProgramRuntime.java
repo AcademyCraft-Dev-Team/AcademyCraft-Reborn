@@ -46,6 +46,8 @@ import org.academy.api.server.ability.AbilityCastResult;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
 import org.academy.internal.common.ability.program.ProgramActionFailure;
 import org.academy.internal.common.ability.program.ProgramProjection;
+import org.academy.internal.common.ability.program.CheckedProgramTarget;
+import org.academy.api.server.ability.program.PrecisionTarget;
 import org.academy.internal.common.ability.program.ProgramStructureCaptureMonitor;
 import org.academy.internal.common.ability.program.StructureProgramActions;
 import org.academy.internal.common.ability.program.SubLevelProgramControl;
@@ -127,14 +129,17 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
 
     @Override
     public ProgramActionTransaction.ProgramAction separateEntity(Object entityReference) {
+        var binding = entityReference instanceof ProgramProjection projection
+                ? CheckedProgramTarget.projected(player, projection) : null;
         return new ProgramActionTransaction.ProgramAction() {
             private LivingEntity target;
 
             @Override
             public void validate() {
                 requireCasterLearned(Skills.CROSSING_THE_ABYSS.get());
-                if (!(entityReference instanceof LivingEntity living)
-                        || !CrossingTheAbyss.Server.canSeparate(player, living, true)) {
+                if (!((binding == null ? entityReference : binding.entity()) instanceof LivingEntity living)
+                        || !(binding == null ? CrossingTheAbyss.Server.canSeparate(player, living, true)
+                        : binding.within(() -> CrossingTheAbyss.Server.canSeparate(player, living, true)))) {
                     throw new IllegalArgumentException("Soul separation target is unavailable");
                 }
                 target = living;
@@ -142,7 +147,8 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
 
             @Override
             public ProgramActionTransaction.Undo apply() {
-                var handle = CrossingTheAbyss.Server.tryProgramSeparation(player, target, costMultiplier);
+                var handle = binding == null ? CrossingTheAbyss.Server.tryProgramSeparation(player, target, costMultiplier)
+                        : binding.within(() -> CrossingTheAbyss.Server.tryProgramSeparation(player, target, costMultiplier));
                 if (handle == null) throw new IllegalStateException("Soul separation was rejected");
                 return handle::cancel;
             }
@@ -171,6 +177,11 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
 
     @Override
     public ProgramActionTransaction.ProgramAction guardEntities(ProgramFactor.Collection targets) {
+        return guardEntities(targets, java.util.Map.of());
+    }
+
+    ProgramActionTransaction.ProgramAction guardEntities(ProgramFactor.Collection targets,
+            java.util.Map<LivingEntity, PrecisionTarget> projected) {
         return new ProgramActionTransaction.ProgramAction() {
             private List<LivingEntity> subjects = List.of();
 
@@ -182,7 +193,13 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                         .filter(ProgramFactor.Entity.class::isInstance).map(ProgramFactor.Entity.class::cast)
                         .map(reference -> player.level().getEntity(reference.id()))
                         .filter(LivingEntity.class::isInstance).map(LivingEntity.class::cast).toList();
-                var result = WhiteWingActionsRuntime.checkGuard(player, subjects, costMultiplier);
+                if (!projected.isEmpty()) {
+                    if (projected.values().stream().anyMatch(binding -> !binding.valid())) throw ProgramProjection.unavailable();
+                    var combined = new java.util.LinkedHashSet<>(subjects);
+                    combined.addAll(projected.keySet());
+                    subjects = List.copyOf(combined);
+                }
+                var result = WhiteWingActionsRuntime.checkGuard(player, subjects, costMultiplier, projected);
                 if (result != AbilityCastResult.ACCEPTED) {
                     var diagnostic = switch (result) {
                         case INVALID_TARGET -> ProgramVmDiagnostic.TARGET_INVALID;
@@ -196,7 +213,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             @Override
             public ProgramActionTransaction.Undo apply() {
                 if (subjects.isEmpty()) return ProgramActionTransaction.Undo.NONE;
-                var handle = WhiteWingActionsRuntime.tryGuard(player, subjects, costMultiplier);
+                var handle = WhiteWingActionsRuntime.tryGuard(player, subjects, costMultiplier, projected);
                 if (handle == null) throw new ProgramActionFailure(ProgramVmDiagnostic.NATIVE_CAST_REJECTED, "white_wing_guard");
                 return handle::stop;
             }
@@ -296,16 +313,18 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
     public ProgramActionTransaction.ProgramAction pushVelocity(Object reference, ProgramDirection direction, double speed) {
         return () -> {
             requireCasterReady(Skills.VECTOR_ACCEL.get());
-            var target = requireMovableEntity(reference);
-            requireEntityInRange(target);
+            var projection = reference instanceof ProgramProjection handle ? handle : null;
+            var target = projection == null ? requireMovableEntity(reference) : projection.requireLiving(player);
+            if (projection == null) requireEntityInRange(target);
             requireFriendlyMovement(target);
             if (speed == 0) return ProgramActionTransaction.Undo.NONE;
             if (!EntityMotionGuard.canApplyMotionFrom(player, target)) {
                 throw new IllegalArgumentException("Target rejected vector movement");
             }
-            charge(Skills.VECTOR_ACCEL.get(), vectorCost(AcceleratorProgramStrength.STANDARD));
-            return impulses.add(player, target, vector(direction).scale(Math.clamp(speed / 20, -64, 64)),
-                    vectorImpulse(AcceleratorProgramStrength.MAXIMUM));
+            return StructureProgramActions.execute(player, Skills.VECTOR_ACCEL.get(),
+                    vectorCost(AcceleratorProgramStrength.STANDARD) * costMultiplier,
+                    () -> impulses.add(player, target, vector(direction).scale(Math.clamp(speed / 20, -64, 64)),
+                            vectorImpulse(AcceleratorProgramStrength.MAXIMUM), projection), ignored -> true);
         };
     }
 
@@ -331,6 +350,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             float power
     ) {
         var requested = new Vec3(motion.x(), motion.y(), motion.z());
+        var projection = entityReference instanceof ProgramProjection handle ? handle : null;
         var maximumSpeed = ProgramPowerScale.interpolate(power, 0.4, 1.2, 2.4);
         return new ProgramActionTransaction.ProgramAction() {
             private Entity target;
@@ -339,8 +359,8 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             @Override
             public void validate() {
                 requireCasterReady(Skills.VECTOR_ACCEL.get());
-                target = requireMovableEntity(entityReference);
-                requireEntityInRange(target);
+                target = projection == null ? requireMovableEntity(entityReference) : projection.requireLiving(player);
+                if (projection == null) requireEntityInRange(target);
                 requireFriendlyMovement(target);
                 if (!Double.isFinite(requested.x)
                         || !Double.isFinite(requested.y)
@@ -350,6 +370,8 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                 boundedMotion = requested.lengthSqr() > maximumSpeed * maximumSpeed
                         ? requested.normalize().scale(maximumSpeed)
                         : requested;
+                if (projection != null && !projection.permitsMovement(player, target, target.position().add(boundedMotion), true))
+                    throw ProgramProjection.unavailable();
             }
 
             @Override
@@ -364,7 +386,8 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                         8.0f + (float) delta * 4.0f, power));
                 setVelocity(target, boundedMotion);
                 return () -> {
-                    if (sameUsableLevel(target)) setVelocity(target, previous);
+                    if (projection == null ? sameUsableLevel(target) : target.level() == projection.level() && !target.isRemoved())
+                        setVelocity(target, previous);
                 };
             }
         };
@@ -381,6 +404,12 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
         return () -> {
             var skill = Skills.KINETIC_ENERGY_APPLIED.get();
             requireCasterReady(skill);
+            if (entityReference instanceof ProgramProjection projection) {
+                var living = projection.requireLiving(player);
+                charge(skill, level * 10.0f);
+                KineticEnergyApplied.Server.strikeTarget(player, living, velocityDirection, level, projection);
+                return ProgramActionTransaction.Undo.NONE;
+            }
             var target = requireMovableEntity(entityReference);
             if (!(target instanceof LivingEntity living)) {
                 throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_TYPE_UNSUPPORTED, "entity");
@@ -403,19 +432,35 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             boolean destroyBlocks,
             int radius
     ) {
-        return impactAction(
-                () -> {
-                    var point = targets.requireSameDimensionPosition(position);
-                    if (!actionReach.contains(point)) {
-                        throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_OUT_OF_RANGE, "position",
-                                Double.toString(actionReach.playerRadius()));
-                    }
-                    return point;
-                },
-                direction,
-                KineticEnergyApplied.PROGRAM_IMPACT_LEVEL,
-                new ConfiguredShockwave(power, destroyBlocks, radius)
-        );
+        var normalized = normalized(direction);
+        var center = new Vec3(position.x(), position.y(), position.z());
+        var projection = actionReach.projection(position);
+        impactBatch.add(ProgramPowerScale.cost(KineticEnergyApplied.PROGRAM_IMPACT_LEVEL * 10.0f, power) * costMultiplier);
+        return new ProgramActionTransaction.ProgramAction() {
+            @Override public void validate() {
+                requireCasterLearned(Skills.KINETIC_ENERGY_APPLIED.get());
+                if (radius < KineticEnergyApplied.MIN_PROGRAM_RADIUS || radius > KineticEnergyApplied.MAX_PROGRAM_RADIUS
+                        || !ProgramPowerScale.isAccepted(power)) throw new IllegalArgumentException("Invalid shockwave");
+                if (projection != null) {
+                    if (!projection.validOrigin(player) || destroyBlocks && !player.mayBuild()) throw ProgramProjection.unavailable();
+                } else {
+                    requirePositionInRange(targets.requireSameDimensionPosition(position));
+                    var block = BlockPos.containing(center);
+                    if (!level().hasChunkAt(block) || !level().getWorldBorder().isWithinBounds(block))
+                        throw ProgramProjection.unavailable();
+                }
+            }
+
+            @Override public ProgramActionTransaction.Undo apply() {
+                validate();
+                if (!impactBatch.reserve(player)) throw new ProgramActionFailure(ProgramVmDiagnostic.INSUFFICIENT_CP, null);
+                if (!KineticEnergyApplied.Server.executeConfiguredProgramImpact(
+                        player, center, normalized, power, destroyBlocks, radius, projection)) {
+                    throw new IllegalStateException("Kinetic shockwave was rejected");
+                }
+                return ProgramActionTransaction.Undo.NONE;
+            }
+        };
     }
 
     @Override
@@ -430,16 +475,21 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             @Override
             public void validate() {
                 requireCasterReady(Skills.VECTOR_REFLECTION.get());
-                if (!(projectileReference instanceof Projectile value)
-                        || !sameUsableLevel(value)) {
+                var ref = projectileReference instanceof ProgramProjection projection
+                        ? projection.requireEntity(player) : projectileReference;
+                if (!(ref instanceof Projectile value)
+                        || ref == projectileReference && !sameUsableLevel(value)) {
                     throw new IllegalArgumentException("Projectile target is invalid");
                 }
                 projectile = value;
-                requireEntityInRange(projectile);
+                if (ref == projectileReference) requireEntityInRange(projectile);
             }
 
             @Override
             public ProgramActionTransaction.Undo apply() {
+                if (projectileReference instanceof ProgramProjection projection && projection.requireEntity(player) != projectile)
+                    throw ProgramProjection.unavailable();
+                var world = projectile.level();
                 var previousVelocity = projectile.getDeltaMovement();
                 var speed = Math.clamp(previousVelocity.length(), 0.5, 4.0);
                 var previousOwner = projectile.getOwner();
@@ -448,7 +498,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                 VectorProjectileStateAdapter.applyRedirect(
                         projectile, normalized.scale(speed), previousOwner);
                 return () -> {
-                    if (!sameUsableLevel(projectile)) return;
+                    if (projectile.isRemoved() || projectile.level() != world) return;
                     projectile.setOwner(previousOwner);
                     VectorProjectileStateAdapter.applyRedirect(
                             projectile, previousVelocity, player);
@@ -464,8 +514,17 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
             AcceleratorProgramStrength strength
     ) {
         return switch (target) {
-            case ProgramFactor.Entity entity -> displaceEntity(entity, direction, strength);
-            case ProgramFactor.Vector block -> displaceBlock(block.value(), direction, strength);
+            case ProgramFactor.Entity entity -> {
+                if (level().getEntity(entity.id()) instanceof LivingEntity living && !actionReach.contains(living.position())
+                        && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
+                    var handle = ProgramProjection.target(player, level(), living.position(), living);
+                    if (handle == null) throw ProgramProjection.unavailable();
+                    yield displaceEntity(handle, direction, strength);
+                }
+                yield displaceEntity(entity, direction, strength);
+            }
+            case ProgramFactor.Vector block -> displaceBlock(block.value(), direction, strength,
+                    actionReach.projection(block.value().position(level().dimension().identifier())));
             case ProgramFactor.Empty ignored -> throw new ProgramActionFailure(ProgramVmDiagnostic.NO_SIGHT_TARGET, null);
             default -> throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_TYPE_UNSUPPORTED, null);
         };
@@ -517,11 +576,12 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
         };
     }
 
-    private ProgramActionTransaction.ProgramAction displaceBlock(
+    ProgramActionTransaction.ProgramAction displaceBlock(
             ProgramVector block,
             ProgramDirection direction,
-            AcceleratorProgramStrength strength
+            AcceleratorProgramStrength strength, @Nullable ProgramProjection projection
     ) {
+        var world = projection == null ? level() : projection.level();
         return new ProgramActionTransaction.ProgramAction() {
             private BlockPos sourcePos;
             private BlockPos destinationPos;
@@ -535,36 +595,42 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                     throw new IllegalStateException("Kinetic block operations are disabled");
                 }
 
-                sourcePos = BlockPos.containing(block.x(), block.y(), block.z());
-                requireBlockInRange(sourcePos);
+                sourcePos = projection == null ? BlockPos.containing(block.x(), block.y(), block.z()) : projection.requireBlock(player);
                 destinationPos = blockDisplacementDestination(sourcePos, direction, blockDisplacementRange(strength));
-                requireBlockInRange(destinationPos);
-                requireEditableBlock(sourcePos);
-                requireEditableBlock(destinationPos);
-                sourceState = level().getBlockState(sourcePos);
+                if (projection == null) {
+                    requireBlockInRange(sourcePos);
+                    requireBlockInRange(destinationPos);
+                } else if (!ProgramProjection.loadedArea(world, new AABB(sourcePos).minmax(new AABB(destinationPos)).inflate(1))) {
+                    throw ProgramProjection.unavailable();
+                }
+                requireEditableBlock(world, sourcePos);
+                requireEditableBlock(world, destinationPos);
+                sourceState = world.getBlockState(sourcePos);
                 if (sourceState.isAir()) {
                     throw new ProgramActionFailure(ProgramVmDiagnostic.BLOCK_DISPLACEMENT_SOURCE_AIR, "target", null);
                 }
                 if (sourceState.hasBlockEntity()
-                        || sourceState.getDestroySpeed(level(), sourcePos) < 0.0f
+                        || sourceState.getDestroySpeed(world, sourcePos) < 0.0f
                         || sourceState.is(Blocks.MOVING_PISTON)) {
                     throw new ProgramActionFailure(ProgramVmDiagnostic.BLOCK_DISPLACEMENT_SOURCE_IMMOVABLE, "target", null);
                 }
-                if (!level().getBlockState(destinationPos).isAir()) {
+                if (!world.getBlockState(destinationPos).isAir()) {
                     throw new ProgramActionFailure(ProgramVmDiagnostic.BLOCK_DISPLACEMENT_DESTINATION_OCCUPIED, "direction", null);
                 }
-                if (!sourceState.canSurvive(level(), destinationPos)) {
+                if (!sourceState.canSurvive(world, destinationPos)) {
                     throw new ProgramActionFailure(ProgramVmDiagnostic.BLOCK_DISPLACEMENT_DESTINATION_UNSUPPORTED, "direction", null);
                 }
-                if (!level().getEntities(null, new AABB(destinationPos)).isEmpty()) {
+                if (!world.getEntities(null, new AABB(destinationPos)).isEmpty()) {
                     throw new ProgramActionFailure(ProgramVmDiagnostic.BLOCK_DISPLACEMENT_DESTINATION_ENTITY, "direction", null);
                 }
             }
 
             @Override
             public ProgramActionTransaction.Undo apply() {
-                if (!level().getBlockState(sourcePos).equals(sourceState)
-                        || !level().getBlockState(destinationPos).isAir()) {
+                if (projection != null) projection.requireBlock(player);
+                if (!world.hasChunkAt(sourcePos) || !world.hasChunkAt(destinationPos)
+                        || !world.getBlockState(sourcePos).equals(sourceState)
+                        || !world.getBlockState(destinationPos).isAir()) {
                     throw new IllegalStateException("Block displacement target changed before execution");
                 }
                 charge(Skills.KINETIC_ENERGY_APPLIED.get(), blockDisplacementCost(strength));
@@ -573,7 +639,7 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
                         sourcePos,
                         destinationPos,
                         sourceState,
-                        blockMovementSpeed(strength)
+                        blockMovementSpeed(strength), projection
                 );
                 return movement::rollback;
             }
@@ -912,61 +978,6 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
         return targets.raycastEntity(origin, direction, maximumDistance);
     }
 
-    private ProgramActionTransaction.ProgramAction impactAction(
-            PositionSupplier position,
-            ProgramDirection direction,
-            int level,
-            ConfiguredShockwave configuredShockwave
-    ) {
-        var normalized = normalized(direction);
-        var cost = level * 10.0f;
-        if (configuredShockwave != null) {
-            cost = ProgramPowerScale.cost(cost, configuredShockwave.power());
-        }
-        impactBatch.add(cost * costMultiplier);
-        return new ProgramActionTransaction.ProgramAction() {
-            private Vec3 center;
-
-            @Override
-            public void validate() {
-                if (configuredShockwave == null) {
-                    requireCasterReady(Skills.KINETIC_ENERGY_APPLIED.get());
-                } else {
-                    requireCasterLearned(Skills.KINETIC_ENERGY_APPLIED.get());
-                }
-                center = Objects.requireNonNull(position.get(), "Impact position");
-                requirePositionInRange(center);
-                var block = BlockPos.containing(center);
-                if (!level().hasChunkAt(block)
-                        || !level().getWorldBorder().isWithinBounds(block)) {
-                    throw new IllegalArgumentException("Impact position is not loaded or in bounds");
-                }
-            }
-
-            @Override
-            public ProgramActionTransaction.Undo apply() {
-                if (!impactBatch.reserve(player)) {
-                    throw new IllegalStateException("Insufficient CP for kinetic shockwave batch");
-                }
-                var executed = configuredShockwave == null
-                        ? KineticEnergyApplied.Server.executeReservedProgramImpact(
-                        player, center, normalized, level)
-                        : KineticEnergyApplied.Server.executeConfiguredProgramImpact(
-                        player,
-                        center,
-                        normalized,
-                        configuredShockwave.power(),
-                        configuredShockwave.destroyBlocks(),
-                        configuredShockwave.radius()
-                );
-                if (!executed) {
-                    throw new IllegalStateException("Kinetic shockwave was rejected");
-                }
-                return ProgramActionTransaction.Undo.NONE;
-            }
-        };
-    }
-
     private void requireCasterReady(Skill skill) {
         if (!player.isAlive()
                 || player.hasDisconnected()
@@ -1027,12 +1038,10 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
         }
     }
 
-    private void requireEditableBlock(BlockPos position) {
-        if (position.getY() < level().getMinY()
-                || position.getY() >= level().getMaxY()
-                || !level().hasChunkAt(position)
-                || !level().getWorldBorder().isWithinBounds(position)
-                || !level().mayInteract(player, position)) {
+    private void requireEditableBlock(ServerLevel world, BlockPos position) {
+        if (!world.isInWorldBounds(position) || !world.hasChunkAt(position)
+                || !world.getWorldBorder().isWithinBounds(position)
+                || !world.mayInteract(player, position) || player.blockActionRestricted(world, position, player.gameMode.getGameModeForPlayer())) {
             throw new IllegalArgumentException("Block position is not editable");
         }
     }
@@ -1180,13 +1189,6 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
         return player.level();
     }
 
-    private static double requireQueryRange(double range) {
-        if (!Double.isFinite(range) || range < 0.0 || range > MAX_QUERY_RANGE) {
-            throw new IllegalArgumentException("Query range is outside the allowed limit");
-        }
-        return range;
-    }
-
     private static Vec3 vector(ProgramDirection direction) {
         Objects.requireNonNull(direction, "direction");
         return new Vec3(direction.x(), direction.y(), direction.z());
@@ -1295,11 +1297,4 @@ public final class ServerAcceleratorProgramRuntime implements AcceleratorProgram
         }
     }
 
-    private record ConfiguredShockwave(float power, boolean destroyBlocks, int radius) {
-    }
-
-    @FunctionalInterface
-    private interface PositionSupplier {
-        Vec3 get();
-    }
 }

@@ -55,6 +55,9 @@ import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.program.ProgramProjection;
+import org.academy.internal.common.ability.program.ProgramDamage;
+import org.jspecify.annotations.Nullable;
 import org.academy.internal.common.ability.darkmatter.damage.DarkmatterLawMark;
 import org.academy.internal.common.ability.darkmatter.resource.DarkmatterPhase;
 import org.academy.internal.common.ability.darkmatter.targeting.DarkmatterTargeting;
@@ -230,15 +233,21 @@ public final class DarkmatterDisassemble extends Skill {
                 BlockPos position,
                 java.util.function.Predicate<Vec3> reachable
         ) {
-            if (player == null
-                    || position == null
-                    || !(player.level() instanceof ServerLevel level)) {
+            return programBlockDestroyStatus(player, position, reachable, null);
+        }
+
+        public static ProgramBlockDestroyStatus programBlockDestroyStatus(ServerPlayer player, BlockPos position,
+                java.util.function.Predicate<Vec3> reachable, @Nullable ProgramProjection projection) {
+            if (player == null || position == null) {
                 return ProgramBlockDestroyStatus.INVALID_TARGET;
             }
-            if (!reachable.test(Vec3.atCenterOf(position))) {
+            var level = projection == null ? player.level() : projection.level();
+            if (projection == null ? !reachable.test(Vec3.atCenterOf(position))
+                    : !projection.blockAvailable(player, true) || !position.equals(BlockPos.containing(projection.origin()))) {
                 return ProgramBlockDestroyStatus.OUT_OF_RANGE;
             }
-            if (!DestroyBlocksSetting.canDestroyBlocks(
+            if (org.academy.api.server.ability.AbilityEffectPolicy.blockDestruction(level)
+                    == org.academy.api.server.ability.AbilityEffectPolicy.Decision.DENY || !DestroyBlocksSetting.canDestroyBlocks(
                     player, Skills.DARKMATTER_DISASSEMBLE.get())) {
                 return ProgramBlockDestroyStatus.DESTRUCTION_DISABLED;
             }
@@ -257,17 +266,24 @@ public final class DarkmatterDisassemble extends Skill {
                 java.util.function.Predicate<Vec3> reachable,
                 float baseCost
         ) {
+            return tryProgramDestroyBlock(player, position, reachable, baseCost, null);
+        }
+
+        public static boolean tryProgramDestroyBlock(ServerPlayer player, BlockPos position,
+                java.util.function.Predicate<Vec3> reachable, float baseCost, @Nullable ProgramProjection projection) {
             if (!Float.isFinite(baseCost)
                     || baseCost < 0.0f
-                    || !canProgramDestroyBlock(player, position, reachable)) {
+                    || programBlockDestroyStatus(player, position, reachable, projection) != ProgramBlockDestroyStatus.ALLOWED) {
                 return false;
             }
-            var level = player.level();
+            var level = projection == null ? player.level() : projection.level();
             var destroyed = new boolean[1];
             var skill = Skills.DARKMATTER_DISASSEMBLE.get();
             var executed = skill.executeProgramActive(player, _ -> baseCost, (context, _) -> {
-                if (!canProgramDestroyBlock(player, position, reachable)) return;
                 var phase = DarkmatterPhase.weights(player);
+                // The cancellable break event already ran before payment.
+                if (projection != null && !projection.blockAvailable(player, true)
+                        || !isStructurallyBreakable(level, player, position, phase.alpha(), context.milestone())) return;
                 destroyed[0] = destroyWithPhaseDrops(
                         level,
                         player,
@@ -275,9 +291,9 @@ public final class DarkmatterDisassemble extends Skill {
                         fortuneLevel(phase.beta()),
                         context.milestone() >= 3);
                 if (destroyed[0]) {
-                    moveNearbyDropsToPlayer(
+                    if (level == player.level()) moveNearbyDropsToPlayer(
                             level, player, Vec3.atCenterOf(position), 1.5);
-                    player.level().playSound(
+                    level.playSound(
                             null,
                             position,
                             SoundEvents.DARKMATTER_DISASSEMBLE.get(),
@@ -353,19 +369,24 @@ public final class DarkmatterDisassemble extends Skill {
                 float damageScale,
                 float baseCost
         ) {
+            return tryProgramAttack(player, target, reachable, damageScale, baseCost, null);
+        }
+
+        public static boolean tryProgramAttack(ServerPlayer player, LivingEntity target,
+                java.util.function.Predicate<Vec3> reachable, float damageScale, float baseCost, @Nullable ProgramProjection projection) {
             if (!Float.isFinite(damageScale)
                     || damageScale < 0.0f
                     || damageScale > 2.0f
                     || !Float.isFinite(baseCost)
                     || baseCost < 0.0f
-                    || !canProgramAttack(player, target, reachable)
-                    || !(player.level() instanceof ServerLevel level)) {
+                    || !canProgramAttack(player, target, reachable, projection)
+                    || !(target.level() instanceof ServerLevel level)) {
                 return false;
             }
             var attacked = new boolean[1];
             var skill = Skills.DARKMATTER_DISASSEMBLE.get();
             return skill.executeProgramActive(player, _ -> baseCost, (context, actualCost) -> {
-                if (!canProgramAttack(player, target, reachable)) return;
+                if (!canProgramAttack(player, target, reachable, projection)) return;
                 attacked[0] = true;
                 var system = AbilitySystemServer.getSystem(player);
                 var phase = DarkmatterPhase.weights(player);
@@ -374,13 +395,15 @@ public final class DarkmatterDisassemble extends Skill {
                         * system.getPlayerDamageMultiplier(player.getUUID())
                         * damageScale;
                 var source = SkillDamageSource.of(player, skill);
-                var hurt = hurtWithArmorPenetration(
-                        target, level, source, damage,
-                        penetration(phase.beta(), context.milestone()));
+                java.util.function.BooleanSupplier hit = () -> hurtWithArmorPenetration(
+                        target, level, source, damage, penetration(phase.beta(), context.milestone()));
+                var hurt = projection == null ? hit.getAsBoolean()
+                        : ProgramDamage.hurt(ProgramDamage.capture(), target, source, damage, 0, projection, hit);
                 if (hurt) {
                     org.academy.internal.common.ability.darkmatter.skills.lv3.DarkmatterRadiation.Server
                             .addDisassemblyExposure(player, target, phase.beta());
-                    DarkmatterGraphEffects.disassemble(player, target, target.getBoundingBox().getCenter());
+                    if (player.level() == level) DarkmatterGraphEffects.disassemble(player, target, target.getBoundingBox().getCenter());
+                    else DarkmatterGraphEffects.disassemble(target);
                 }
                 level.playSound(
                         null,
@@ -403,6 +426,12 @@ public final class DarkmatterDisassemble extends Skill {
                 LivingEntity target,
                 java.util.function.Predicate<Vec3> reachable
         ) {
+            return canProgramAttack(player, target, reachable, null);
+        }
+
+        public static boolean canProgramAttack(ServerPlayer player, LivingEntity target,
+                java.util.function.Predicate<Vec3> reachable, @Nullable ProgramProjection projection) {
+            if (projection != null) return projection.permits(player, target, true) && validTarget(player, target);
             return player != null
                     && target != null
                     && player.level() instanceof ServerLevel level

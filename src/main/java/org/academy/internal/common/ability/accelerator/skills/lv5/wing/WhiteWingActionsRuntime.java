@@ -2,6 +2,7 @@ package org.academy.internal.common.ability.accelerator.skills.lv5.wing;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import org.academy.api.server.ability.program.PrecisionTarget;
 import net.minecraft.sounds.SoundSource;
 import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.common.ability.SkillCastPoseId;
@@ -158,7 +159,12 @@ public final class WhiteWingActionsRuntime {
     }
 
     public static AbilityCastResult checkGuard(ServerPlayer player, List<LivingEntity> targets, float multiplier) {
-        if (targets.stream().noneMatch(target -> isGuardTarget(player, target))) return AbilityCastResult.INVALID_TARGET;
+        return checkGuard(player, targets, multiplier, Map.of());
+    }
+
+    public static AbilityCastResult checkGuard(ServerPlayer player, List<LivingEntity> targets, float multiplier,
+                                               Map<LivingEntity, PrecisionTarget> bindings) {
+        if (targets.stream().noneMatch(target -> isGuardTarget(player, target, bindings))) return AbilityCastResult.INVALID_TARGET;
         return checkGuard(context(player), true, multiplier);
     }
 
@@ -178,24 +184,31 @@ public final class WhiteWingActionsRuntime {
                 && VectorGuardActions.canRenewTargets(guard.protection) ? guard : null;
     }
 
-    private static boolean isGuardTarget(ServerPlayer player, LivingEntity target) {
+    private static boolean isGuardTarget(ServerPlayer player, LivingEntity target, Map<LivingEntity, PrecisionTarget> bindings) {
+        var binding = bindings.get(target);
+        if (binding != null) return binding.caster() == player && binding.entity() == target && binding.valid();
         return target.level() == player.level() && target.isAlive() && !target.isRemoved() && !target.isSpectator();
     }
 
     public static @Nullable AbilityExecutionHandle tryGuard(ServerPlayer player, List<LivingEntity> targets, float multiplier) {
-        var selected = targets.stream().filter(target -> isGuardTarget(player, target)).toList();
+        return tryGuard(player, targets, multiplier, Map.of());
+    }
+
+    public static @Nullable AbilityExecutionHandle tryGuard(ServerPlayer player, List<LivingEntity> targets, float multiplier,
+                                                            Map<LivingEntity, PrecisionTarget> bindings) {
+        var selected = targets.stream().filter(target -> isGuardTarget(player, target, bindings)).toList();
         if (selected.isEmpty()) return null;
-        return tryGuard(context(player), selected, multiplier);
+        return tryGuard(context(player), selected, multiplier, bindings);
     }
 
     private static @Nullable AbilityExecutionHandle tryGuard(AbilityActorContext actor,
-            @Nullable List<LivingEntity> targets, float multiplier) {
+            @Nullable List<LivingEntity> targets, float multiplier, Map<LivingEntity, PrecisionTarget> bindings) {
         var subject = actor.subject();
         boolean standalone = targets != null;
         if (checkGuard(actor, standalone, multiplier) != AbilityCastResult.ACCEPTED) return null;
         if (targets != null) {
             var existing = renewableGuard(subject);
-            if (existing != null) return VectorGuardActions.renewTargets(existing.protection, targets);
+            if (existing != null) return VectorGuardActions.renewTargets(existing.protection, targets, bindings);
         }
         var debit = actor.resource().debit(actionCost(actor, WhiteWingAction.GUARD, multiplier));
         if (debit == null) return null;
@@ -206,13 +219,13 @@ public final class WhiteWingActionsRuntime {
                 enabled.getAsBoolean();
         java.util.function.Consumer<VectorGuardActions.GuardImpact> impact = hit -> {
             if (SESSIONS.get(subject) != session || session.guard == null) return;
-            publish(subject, session, hit.resolution().absorbed() > 0 ? (float) hit.resolution().absorbed() : .5f,
+            if (hit.target().level() == subject.level()) publish(subject, session, hit.resolution().absorbed() > 0 ? (float) hit.resolution().absorbed() : .5f,
                     hit.position());
         };
         VectorGuardActions.Protection protection;
         try {
             protection = standalone
-                    ? VectorGuardActions.protectTargets(actor, targets, enabled, authority, impact)
+                    ? VectorGuardActions.protectTargets(actor, targets, enabled, authority, impact, bindings)
                     : VectorGuardActions.protectArea(actor, target -> maySupport(subject, target), enabled, authority, impact);
         } catch (RuntimeException failure) {
             debit.rollback();
@@ -274,7 +287,7 @@ public final class WhiteWingActionsRuntime {
             @Nullable LivingEntity ally, Predicate<LivingEntity> hostile, float programMultiplier, float damageScale) {
         var actor = authoritative(requestedActor);
         if (actor == null || !Float.isFinite(damageScale) || damageScale <= 0) return null;
-        if (action == WhiteWingAction.GUARD) return tryGuard(actor, null, programMultiplier);
+        if (action == WhiteWingAction.GUARD) return tryGuard(actor, null, programMultiplier, Map.of());
         if (check(actor, action, ally, programMultiplier) != AbilityCastResult.ACCEPTED) return null;
         var debit = actor.resource().debit(actionCost(actor, action, programMultiplier));
         if (debit == null) return null;

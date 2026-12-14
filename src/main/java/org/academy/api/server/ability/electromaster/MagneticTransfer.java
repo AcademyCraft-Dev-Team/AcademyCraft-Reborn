@@ -2,6 +2,7 @@ package org.academy.api.server.ability.electromaster;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -30,11 +31,15 @@ public final class MagneticTransfer {
     public record Plan(boolean magnetic, BooleanSupplier move) {}
 
     public static Plan plan(ServerPlayer player, BlockPos pos, int hotbarSlot, boolean collect) {
-        var level = player.level();
+        return plan(player.level(), player, pos, hotbarSlot, collect);
+    }
+
+    public static Plan plan(ServerLevel level, ServerPlayer player, BlockPos pos, int hotbarSlot, boolean collect) {
         var inventory = player.getInventory();
         if (hotbarSlot < 1 || hotbarSlot > 9) throw new IllegalArgumentException("Hotbar slot must be between 1 and 9");
         int slot = hotbarSlot - 1;
-        if (!level.getServer().isSameThread() || !player.mayBuild() || !level.mayInteract(player, pos)
+        if (level.getServer() != player.level().getServer() || !level.getServer().isSameThread()
+                || !player.mayBuild() || !level.mayInteract(player, pos)
                 || !level.hasChunkAt(pos) || !level.isInWorldBounds(pos) || !level.getWorldBorder().isWithinBounds(pos)
                 || player.blockActionRestricted(level, pos, player.gameMode.getGameModeForPlayer())) {
             throw new IllegalArgumentException("Magnetic transfer target is protected");

@@ -18,9 +18,19 @@ import java.util.List;
 public final class VectorTimeEffects {
     private VectorTimeEffects() {}
 
+    /** Check rate admission and current control availability without reserving a lease. */
+    public static boolean canApplyLocalRate(AbilityActorContext actor, Entity target, double scale, int ticks) {
+        return VectorTimeRuntime.canApplyLocalRate(actor, target, scale, ticks);
+    }
+
     /** Hold an owned projectile (0), slow an enemy (0.5), or accelerate self or an owned projectile (1.5). */
     public static AbilityExecutionHandle applyLocalRate(AbilityActorContext actor, Entity target, double scale, int ticks) {
         return VectorTimeRuntime.rate(actor, target, scale, ticks);
+    }
+
+    /** Check the fixed center and duration without establishing a field or claiming its occupants. */
+    public static boolean canStasis(AbilityActorContext actor, Vec3 center, int ticks) {
+        return VectorTimeRuntime.canStasis(actor, center, ticks);
     }
 
     /** Fixed five-block sphere. New entrants share its original expiry. */

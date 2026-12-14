@@ -17,6 +17,11 @@ public final class ProgramImpulseAccumulator {
     private long sliceTick = Long.MIN_VALUE;
 
     public ProgramActionTransaction.Undo add(ServerPlayer caster, Entity target, Vec3 amount, double maximumSpeed) {
+        return add(caster, target, amount, maximumSpeed, null);
+    }
+
+    public ProgramActionTransaction.Undo add(ServerPlayer caster, Entity target, Vec3 amount, double maximumSpeed,
+                                              @org.jspecify.annotations.Nullable ProgramProjection projection) {
         var tick = caster.level().getGameTime();
         beginSlice(tick);
         var id = target.getUUID();
@@ -24,7 +29,10 @@ public final class ProgramImpulseAccumulator {
         var previous = accumulated.get(id);
         var unclamped = previous != null && previous.velocity().equals(previousVelocity)
                 ? previous.unclamped().add(amount) : previousVelocity.add(amount);
-        if (!AeromanipImpulse.apply(caster, target, unclamped.subtract(previousVelocity), maximumSpeed)) {
+        var delta = unclamped.subtract(previousVelocity);
+        boolean applied = projection == null ? AeromanipImpulse.apply(caster, target, delta, maximumSpeed)
+                : AeromanipImpulse.applyProjected(caster, target, delta, maximumSpeed, projection);
+        if (!applied) {
             throw new IllegalArgumentException("Entity rejected the signed impulse");
         }
         var now = new Applied(unclamped, target.getDeltaMovement());

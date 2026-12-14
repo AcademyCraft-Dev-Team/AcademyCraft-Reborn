@@ -149,12 +149,20 @@ public final class ProgramFactorActionDispatchGameTest {
         nodes.add(new ProgramGraph.Node(0, entry.id(), entry.type().schemaVersion(), entry.defaultConfiguration()));
         nodes.add(new ProgramGraph.Node(1, action.id(), action.type().schemaVersion(), mode));
         edges.add(new ProgramGraph.Edge(new ProgramGraph.Endpoint(0, "flow"), new ProgramGraph.Endpoint(1, "flow")));
+        var path = action.id().getPath();
+        boolean spatial = path.equals("program/meltdowner/action/block_transfer")
+                || path.equals("program/meltdowner/action/entity_transfer");
+        boolean lease = path.equals("program/core/action/phase_load_chunk");
+        boolean flight = path.equals("program/core/action/throw_held_block");
         for (var port : Objects.requireNonNull(catalog.schema(action.id(), mode)).inputs()) {
             boolean motionInput = port.name().equals(motion)
                     || motion.equals("angular_velocity") && port.name().equals("axis");
             boolean entityTransferTarget = action.id().getPath().equals("program/meltdowner/action/entity_transfer")
                     && port.name().equals("entity");
-            if ((!port.required() && !motionInput && !entityTransferTarget) || port.type().equals(ProgramValueTypes.FLOW)) continue;
+            boolean destination = spatial && port.name().equals("target_position")
+                    || path.equals("program/teleport/action/entity_teleport") && port.name().equals("destination");
+            if ((!port.required() && !motionInput && !entityTransferTarget && !destination)
+                    || port.type().equals(ProgramValueTypes.FLOW)) continue;
             int id = nodes.size();
             String name = "dispatch_" + id;
             var config = new JsonObject();
@@ -166,9 +174,7 @@ public final class ProgramFactorActionDispatchGameTest {
         }
         var result = definition.compile(new ProgramGraph(nodes, edges), action.type().scope().requiredCapabilities());
         if (!result.valid()) throw new AssertionError(result.diagnostics());
-        boolean spatial = action.id().getPath().equals("program/meltdowner/action/block_transfer")
-                || action.id().getPath().equals("program/meltdowner/action/entity_transfer");
-        var transaction = spatial ? ProgramActionTransaction.sequential() : new ProgramActionTransaction();
+        var transaction = spatial || lease ? ProgramActionTransaction.sequential() : new ProgramActionTransaction();
         var invocation = new ProgramInvocationContext(UUID.randomUUID(), 0, null, null, 0, null, null, null);
         var callbacks = new ArrayList<String>();
         var time = player.level().getGameTime();
@@ -186,12 +192,18 @@ public final class ProgramFactorActionDispatchGameTest {
             var session = new ProgramVm.Session(result.program());
             var frame = new ProgramExecutionFrame(transaction, environment, invocation, null);
             vm = session.run(time, 256, definition.executors(), frame);
-            for (int i = 0; vm.status() == ProgramVmResult.Status.SUSPENDED && i < 8; i++) {
+            for (int i = 0; !flight && vm.status() == ProgramVmResult.Status.SUSPENDED && i < 8; i++) {
                 vm = session.run(session.wakeAt(), 256, definition.executors(), frame);
             }
         }
         int staged = transaction.size();
         transaction.abort();
+        if (lease && vm.status() == ProgramVmResult.Status.FAILED && vm.nodeId() == 1
+                && vm.diagnostic() == ProgramVmDiagnostic.PHASE_CHUNK_LOCKED && staged == 0)
+            return "unauthorized lease refused";
+        // Launch state is installed by settlement. Retrying before settlement would stage a second launch.
+        if (flight && vm.status() == ProgramVmResult.Status.SUSPENDED && vm.nodeId() == 1 && staged == 1)
+            return "launch staged";
         if (vm.status() != ProgramVmResult.Status.COMPLETED || invocation.runTrace().steps().stream()
                 .noneMatch(step -> step.nodeId() == 1 && step.flowOutput().equals("flow"))) {
             throw new AssertionError(vm + " " + invocation.runTrace().steps());
@@ -220,6 +232,8 @@ public final class ProgramFactorActionDispatchGameTest {
         if (port.type().equals(ProgramValueTypes.TEXT)) return new ProgramFactor.Text("dispatch");
         if (port.type().equals(ProgramValueTypes.BOOLEAN)) return new ProgramFactor.Logical(true);
         if (port.type().equals(ProgramValueTypes.FACTOR_COLLECTION)) {
+            if (name.contains("structure")) return new ProgramFactor.Collection(List.of(new ProgramFactor.Structure(structure)));
+            if (name.equals("direction")) return new ProgramFactor.Collection(List.of(new ProgramFactor.Vector(new ProgramVector(0, 0, 1))));
             return new ProgramFactor.Collection(List.of(name.contains("block") || name.contains("position") ? position : entity));
         }
         if (!port.type().equals(ProgramValueTypes.FACTOR)) throw new AssertionError("Unhandled port " + port);

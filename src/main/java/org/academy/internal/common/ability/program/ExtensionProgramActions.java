@@ -7,6 +7,7 @@ import org.academy.api.common.ability.program.*;
 import org.academy.api.common.registries.Registries;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.program.ProgramActionContext;
+import org.academy.api.server.ability.program.PrecisionTarget;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import java.util.ArrayList;
@@ -32,7 +33,7 @@ final class ExtensionProgramActions {
         actionReach = ProgramReach.action(player, category);
     }
 
-    void stage(int nodeId, ProgramNodeScope scope, ProgramAction action) {
+    void stage(int nodeId, ProgramNodeScope scope, ProgramAction action, List<PrecisionTarget> bindings) {
         Objects.requireNonNull(action);
         var key = Objects.requireNonNull(action.requiredSkill());
         if (!scope.allowsCategory(category) || !scope.requiredCapabilities().contains(key.identifier())) {
@@ -56,9 +57,12 @@ final class ExtensionProgramActions {
                         || !skill.isEnabled(player)) {
                     throw new IllegalStateException("Action skill is unavailable: " + key.identifier());
                 }
+                for (var binding : bindings) if (!binding.valid()) throw ProgramProjection.unavailable();
                 for (var target : targets) {
-                    if (!target.isAlive() || target.isRemoved() || target.level() != player.level()
-                            || !actionReach.contains(target.position())
+                    boolean bound = bindings.stream().anyMatch(binding -> binding.entity() == target);
+                    if (!target.isAlive() || target.isRemoved() || !bound && (target.level() != player.level()
+                            || !actionReach.contains(target.position()) && ProgramProjection.target(player, player.level(),
+                                    target.position(), target) == null)
                             || target != player && (PvpSetting.shouldPrevent(player, target)
                             || FriendlyFireSetting.shouldPrevent(player, target))) {
                         throw new IllegalArgumentException("Action target is unavailable or outside category bounds");
@@ -79,7 +83,7 @@ final class ExtensionProgramActions {
                 var effect = Objects.requireNonNull(action.apply(context), "Action effect");
                 var key = frame.invocation().map(invocation -> new ServerProgramScheduler.SessionKey(
                         player.getUUID(), category, invocation.programId(), invocation.slot())).orElse(null);
-                return ExtensionProgramEffects.track(player, targets, effect, key, category, skill);
+                return ExtensionProgramEffects.track(player, targets, effect, key, category, skill, bindings);
             }
         });
         costs.add(pending);

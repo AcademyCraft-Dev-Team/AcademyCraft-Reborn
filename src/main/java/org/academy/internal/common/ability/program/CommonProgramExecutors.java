@@ -35,6 +35,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramDirection;
+import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.ability.program.ProgramStructureAnchor;
 import org.academy.api.common.ability.program.ProgramStructurePose;
 import org.academy.api.common.ability.program.ProgramStructureReference;
@@ -479,6 +480,12 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         )) {
             put(result, id, (_, _, _) -> ProgramNodeStep.next("flow"));
         }
+        put(result, CommonProgramNodeIds.TRIGGER_OWNED_PROJECTILE, (context, _, _) -> {
+            var shot = context.launchedProjectile().orElseThrow(() ->
+                    new ProgramActionFailure(ProgramVmDiagnostic.ACTION_UNAVAILABLE, "projectile_launch_missing"));
+            return ProgramNodeStep.next("flow", Map.of("projectile",
+                    new ProgramValue<>(ProgramValueTypes.FACTOR, new ProgramFactor.Entity(shot))));
+        });
     }
 
     private static void registerSpatial(Map<Identifier, ProgramNodeExecutor<?>> result) {
@@ -869,7 +876,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                  ProgramInputView inputs) -> {
                     var targets = resolver(context);
                     var range = targets.caster() instanceof ServerPlayer player
-                            ? ProgramFactorSpatialNodes.queryLimit(player) : 32.0;
+                            ? ProgramReach.query(player).resolve().maximumRadius() : 32.0;
                     var normal = switch (configuration.mode()) {
                         case VIEW -> targets.blockNormalFromView(
                                 raw(inputs, "entity", ProgramValueTypes.ENTITY_REFERENCE),
@@ -1326,10 +1333,17 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
             ProgramBlockPosition position,
             List<String> selectors
     ) {
-        if (!position.dimension().equals(player.level().dimension().identifier())) return false;
+        var level = player.level();
+        var center = position.center();
+        if (ProgramProjection.remote(player, center, ProgramReach.query(player).resolve())) {
+            var handle = ProgramProjection.at(player, center);
+            if (handle == null) return false;
+            level = handle.level();
+        }
         var blockPosition = new BlockPos(position.x(), position.y(), position.z());
-        if (!player.level().hasChunkAt(blockPosition)) return false;
-        var state = player.level().getBlockState(blockPosition);
+        var chunk = ProgramProjection.loaded(level, blockPosition);
+        if (chunk == null) return false;
+        var state = chunk.getBlockState(blockPosition);
         var blockId = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         for (var selector : selectors) {
             if (selector.startsWith("#")) {

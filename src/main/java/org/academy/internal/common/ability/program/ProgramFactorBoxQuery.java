@@ -4,12 +4,14 @@ import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.ability.program.ProgramStructureReference;
 import org.academy.api.common.ability.program.ProgramVector;
+import org.academy.api.server.ability.program.PrecisionOperationAreas.Sphere;
 import org.academy.internal.common.structure.space.LoadedStructureProximity;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.jspecify.annotations.Nullable;
@@ -45,13 +47,33 @@ final class ProgramFactorBoxQuery {
                                    ProgramVector first, ProgramVector second) {
         var from = new Vec3(first.x(), first.y(), first.z());
         var to = new Vec3(second.x(), second.y(), second.z());
-        var sphere = ProgramReach.query(player).resolve().spheres().stream()
+        var area = ProgramReach.query(player).resolve();
+        var local = player.level().dimension().identifier();
+        var startAddress = first.position(local);
+        var endAddress = second.position(local);
+        if (!startAddress.dimension().equals(endAddress.dimension())) {
+            throw new ProgramActionFailure(ProgramVmDiagnostic.VOLUME_CROSS_DIMENSION, "to", null);
+        }
+        var sphere = area.spheres().stream()
                 .filter(candidate -> candidate.contains(from) && candidate.contains(to))
-                .findFirst().orElseThrow(() -> new IllegalArgumentException("Query corners must share an allowed area"));
-        var origin = sphere.center();
-        var radius = sphere.radius();
+                .findFirst().orElse(null);
         var box = new AABB(from, to);
         if (!player.isAlive() || player.isRemoved()) return List.of();
+        if (sphere == null || !local.equals(startAddress.dimension())) {
+            if (context == null) throw new IllegalArgumentException("Query corners must share an allowed area");
+            var level = ProgramProjection.requirePoint(player, startAddress).level();
+            ProgramProjection.requirePoint(player, endAddress);
+            if (from.distanceTo(to) > ProjectedQuery.SEARCH_LIMIT * 2) {
+                throw new ProgramActionFailure(ProgramVmDiagnostic.VOLUME_TOO_LARGE, "to", null);
+            }
+            if (kind.equals("entity")) {
+                return ProjectedQuery.entities(context, player, level, box, area, e -> contains(box, e.position()));
+            }
+            if (!kind.equals("block")) throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_TYPE_UNSUPPORTED, "from", null);
+            return blockPage(context, player, level, box, null, includeAir);
+        }
+        var origin = sphere.center();
+        var radius = sphere.radius();
         return switch (kind) {
             case "entity", "structure" -> {
                 var targets = kind.equals("entity") ? entities(player, box, sphere)
@@ -60,10 +82,10 @@ final class ProgramFactorBoxQuery {
                                 new ProgramFactor.Structure(new ProgramStructureReference(hit.reference(), hit.runtimeId())),
                                 hit.distance())).toList();
                 var ordered = targets.stream().sorted(Comparator.comparing(Target::key)).toList();
-                yield IDENTITIES.read(context, player, kind, box, radius, false,
+                yield IDENTITIES.read(context, player, player.level(), kind, box, radius, false,
                         (start, result) -> select(ordered, start, result));
             }
-            case "block" -> blockPage(context, player, box, sphere, includeAir);
+            case "block" -> blockPage(context, player, player.level(), box, sphere, includeAir);
             default -> throw new IllegalArgumentException("Unknown spatial target kind");
         };
     }
@@ -107,14 +129,14 @@ final class ProgramFactorBoxQuery {
                 new ProgramFactor.Entity(entity.getUUID()), 0)).toList();
     }
 
-    private static List<ProgramFactor> blockPage(@Nullable ProgramVmContext context, ServerPlayer player, AABB box,
-                                                org.academy.api.server.ability.program.PrecisionOperationAreas.Sphere sphere,
+    private static List<ProgramFactor> blockPage(@Nullable ProgramVmContext context, ServerPlayer player, ServerLevel level, AABB box,
+                                                @Nullable Sphere sphere,
                                                 boolean includeAir) {
         var minimum = BlockPos.containing(box.minX, box.minY, box.minZ);
         var maximum = BlockPos.containing(box.maxX, box.maxY, box.maxZ);
         var cells = new AABB(minimum.getX(), minimum.getY(), minimum.getZ(), maximum.getX(), maximum.getY(), maximum.getZ());
-        return BLOCKS.read(context, player, "block", cells, sphere.radius(), includeAir,
-                (start, result) -> scan(player, minimum, maximum, sphere, includeAir, start, result));
+        return BLOCKS.read(context, player, level, "block", cells, sphere == null ? 0 : sphere.radius(), includeAir,
+                (start, result) -> scan(context, player, level, minimum, maximum, sphere, includeAir, start, result));
     }
 
     private interface Scan<K> {
@@ -129,7 +151,7 @@ final class ProgramFactorBoxQuery {
             this.startsFor = startsFor;
         }
 
-        List<ProgramFactor> read(@Nullable ProgramVmContext context, ServerPlayer player, String kind, AABB bounds,
+        List<ProgramFactor> read(@Nullable ProgramVmContext context, ServerPlayer player, ServerLevel level, String kind, AABB bounds,
                                  double radius, boolean includeAir, Scan<K> scan) {
             var result = new ArrayList<ProgramFactor>();
             var invocation = context == null ? null : context.attachment(ProgramExecutionFrame.class)
@@ -139,7 +161,7 @@ final class ProgramFactorBoxQuery {
                 return result;
             }
             var key = new Selection(invocation.programId(), invocation.slot(), context.packagePath(), context.nodeId(),
-                    player.level().dimension().identifier(), bounds, radius, kind, includeAir);
+                    level.dimension().identifier(), bounds, radius, kind, includeAir);
             var starts = startsFor.apply(invocation.boxPages());
             var saved = starts.getIfPresent(key);
             if (saved != null) {
@@ -160,10 +182,10 @@ final class ProgramFactorBoxQuery {
         }
     }
 
-    private static @Nullable BlockPos scan(ServerPlayer player, BlockPos minimum, BlockPos maximum,
-                                          org.academy.api.server.ability.program.PrecisionOperationAreas.Sphere sphere,
+    private static @Nullable BlockPos scan(@Nullable ProgramVmContext context, ServerPlayer player, ServerLevel level,
+                                          BlockPos minimum, BlockPos maximum, @Nullable Sphere sphere,
                                           boolean includeAir, @Nullable BlockPos start, List<ProgramFactor> result) {
-        var level = player.level();
+        int limit = sphere == null ? ProgramProjectionIndex.PAGE : RESULT_LIMIT;
         var air = new ArrayList<ProgramFactor>();
         var minimumY = Math.max(minimum.getY(), level.getMinY());
         var maximumY = Math.min(maximum.getY(), level.getMaxY() - 1);
@@ -191,12 +213,21 @@ final class ProgramFactorBoxQuery {
                                 boolean empty = onlyAir || section.getBlockState(x & 15, y & 15, z & 15).isAir();
                                 if (empty && !includeAir) continue;
                                 var point = new Vec3(x + .5, y + .5, z + .5);
-                                if (!sphere.contains(point)) continue;
-                                if (result.size() + air.size() == RESULT_LIMIT) {
+                                if (sphere != null && !sphere.contains(point)) continue;
+                                if (result.size() + air.size() == limit) {
                                     result.addAll(air);
                                     return new BlockPos(x, y, z);
                                 }
-                                (empty ? air : result).add(new ProgramFactor.Vector(new ProgramVector(point.x, point.y, point.z)));
+                                var output = empty ? air : result;
+                                if (sphere == null) {
+                                    if (!ProgramProjectionIndex.take(player)) {
+                                        result.addAll(air);
+                                        return new BlockPos(x, y, z);
+                                    }
+                                    var handle = ProgramProjection.at(player, new org.academy.api.common.ability.program.ProgramWorldPosition(
+                                            level.dimension().identifier(), point.x, point.y, point.z));
+                                    if (handle != null) output.add(ProgramProjection.handles(context).issue(handle));
+                                } else output.add(new ProgramFactor.Vector(new ProgramVector(point.x, point.y, point.z)));
                             }
                         }
                     }

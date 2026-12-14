@@ -157,7 +157,9 @@ public final class ProgramVm {
                             ProgramVmDiagnostic.NONE
                     );
                 }
-                if (node.role() == ProgramNodeRole.ENTRY) {
+                // Data-bearing entries execute once so their event outputs stay latched across yields.
+                if (node.role() == ProgramNodeRole.ENTRY && node.schema().outputs().stream()
+                        .allMatch(port -> port.type().equals(ProgramValueTypes.FLOW))) {
                     if (trace != null) trace.record(node.id(), "", "");
                     var target = soleFlowTarget(node);
                     if (target == null) return complete();
@@ -482,9 +484,23 @@ public final class ProgramVm {
                                 fuel
                         );
                         try {
+                            if (input.type().equals(ProgramValueTypes.VECTOR)
+                                    && value.value() instanceof ProgramFactor.Projection phase) {
+                                var handle = ProgramProjection.handles(context).find(phase);
+                                if (handle == null || !(context.targetResolver().orElseThrow().caster() instanceof net.minecraft.server.level.ServerPlayer actor)
+                                        || !handle.blockAvailable(actor, false)) {
+                                    throw new ExecutionFailure(ProgramVmDiagnostic.WORLD_UNAVAILABLE, node.id(), input.name(), null);
+                                }
+                            }
                             resolved.add(ProgramValueTypes.bindFactor(value, input.type()));
                         } catch (IllegalArgumentException exception) {
                             if (value.value() == ProgramFactor.Empty.INSTANCE) {
+                                if (program.nodes().get(output.nodeId()).typeId().equals(AcademyCraft.academy("program/core/query/phase_coordinate"))
+                                        && context.targetResolver().orElseThrow().caster() instanceof net.minecraft.server.level.ServerPlayer actor) {
+                                    var reason = org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(actor)
+                                            ? ProgramVmDiagnostic.WORLD_UNAVAILABLE : ProgramVmDiagnostic.QUERY_OUT_OF_RANGE;
+                                    throw new ExecutionFailure(reason, output.nodeId(), "position", null);
+                                }
                                 throw new ExecutionFailure(ProgramVmDiagnostic.EMPTY_FACTOR_INPUT, node.id(), input.name(), null);
                             }
                             throw new ExecutionFailure(ProgramVmDiagnostic.FACTOR_TYPE_MISMATCH, node.id(),

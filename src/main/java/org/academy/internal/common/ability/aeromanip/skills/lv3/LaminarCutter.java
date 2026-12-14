@@ -60,6 +60,7 @@ import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.program.ProgramPowerScale;
+import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.ability.aeromanip.config.AeromanipConfig;
 import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeContext;
@@ -428,6 +429,13 @@ public final class LaminarCutter extends Skill {
                 @Nullable Vec3 bladePlaneDirection,
                 float airCostMultiplier
         ) {
+            return tryProgramCast(player, origin, direction, maximumRange, damageScale, baseCost, tier,
+                    bladePlaneDirection, airCostMultiplier, null);
+        }
+
+        public static boolean tryProgramCast(ServerPlayer player, Vec3 origin, Vec3 direction, float maximumRange,
+                float damageScale, float baseCost, AeromanipChargeTier tier, @Nullable Vec3 bladePlaneDirection,
+                float airCostMultiplier, @Nullable ProgramProjection projection) {
             if (player == null || origin == null || direction == null
                     || !Double.isFinite(origin.x)
                     || !Double.isFinite(origin.y)
@@ -451,6 +459,10 @@ public final class LaminarCutter extends Skill {
             }
             var skill = Skills.LAMINAR_CUTTER.get();
             var normalizedDirection = direction.normalize();
+            if (projection != null && (!projection.validOrigin(player) || !projection.origin().equals(origin)
+                    || maximumRange <= 0 || !ProgramProjection.loadedArea(projection.level(),
+                    new net.minecraft.world.phys.AABB(origin, origin.add(normalizedDirection.scale(maximumRange)))
+                            .inflate(bladeHalfWidth(tier) + 1)))) return false;
             var tierCp = baseCpCost(tier);
             var tierAir = baseAirCost(tier);
             return skill.executeActiveWithResource(player, context -> (baseCost < 0.0f
@@ -464,7 +476,7 @@ public final class LaminarCutter extends Skill {
                             damageScale,
                             context,
                             tier,
-                            bladePlaneDirection
+                            bladePlaneDirection, projection
                     ));
         }
 
@@ -476,9 +488,9 @@ public final class LaminarCutter extends Skill {
                 float damageScale,
                 Skill.SkillContext context,
                 AeromanipChargeTier tier,
-                @Nullable Vec3 bladePlaneDirection
+                @Nullable Vec3 bladePlaneDirection, @Nullable ProgramProjection projection
         ) {
-            if (!(player.level() instanceof ServerLevel level)) return;
+            var level = projection == null ? player.level() : projection.level();
             var skill = Skills.LAMINAR_CUTTER.get();
             var cutterLevel = Math.clamp(skill.getLevel(player), 0, 2);
             var length = (24.0 + cutterLevel * 4.0)
@@ -493,7 +505,7 @@ public final class LaminarCutter extends Skill {
             var bladeArea = new BladeArea(bladeRight, bladeNormal, halfWidth);
             var source = SkillDamageSource.of(player, Skills.LAMINAR_CUTTER.get(), DamageTypes.LAMINAR_CUT);
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_BREEZE_FLICK, 9);
-            level.playSound(null, player.blockPosition(),
+            level.playSound(null, BlockPos.containing(origin),
                     SoundEvents.AIRFLOW_IMPACT.get(),
                     SoundSource.PLAYERS, 0.65f, 1.15f);
             // The damage pipeline applies the skill's configured damage multiplier centrally.
@@ -518,6 +530,7 @@ public final class LaminarCutter extends Skill {
                                     origin,
                                     living.getBoundingBox().getCenter())
             )) {
+                if (projection != null && ProgramProjection.target(player, level, origin, target) == null) continue;
                 var maximumHealthPart = maximumHealthDamage(tier, target.getMaxHealth()) * damageScale;
                 var damage = flatDamage + maximumHealthPart;
                 var hurt = EntityCutEffects.apply(target, cutPlane, () -> tier == AeromanipChargeTier.FULL
@@ -543,7 +556,7 @@ public final class LaminarCutter extends Skill {
             }
             if (tier != AeromanipChargeTier.INSTANT) {
                 cutBlocks(player, level, origin, end,
-                        bladeRight, tier);
+                        bladeRight, tier, projection);
             }
             AeromanipVfx.blade(level, origin, direction, bladeRight, length, halfWidth * 2);
         }
@@ -635,21 +648,23 @@ public final class LaminarCutter extends Skill {
 
         private static void cutBlocks(ServerPlayer player, ServerLevel level,
                                       Vec3 start, Vec3 end, Vec3 bladeRight,
-                                      AeromanipChargeTier tier) {
+                                      AeromanipChargeTier tier, @Nullable ProgramProjection projection) {
             var skill = Skills.LAMINAR_CUTTER.get();
             if (!AeromanipConfig.settings(player).allowSoftBlockInteraction
                     || !DestroyBlocksSetting.canDestroyBlocks(player, skill)) return;
             int miningLevel = tier == AeromanipChargeTier.HALF
                     ? SkillTuning.halfChargeMiningLevel(level, skill) : SkillTuning.miningLevel(level, skill);
-            StructureDamages.service().cut(new StructureDamage.ActiveActor(
-                    new StructureOperation.ActorContext(level, player)),
-                    new StructureCutDamage.Request(start, end, bladeRight, bladeHalfWidth(tier), BLADE_HALF_THICKNESS,
+            var actor = new StructureDamage.ActiveActor(new StructureOperation.ActorContext(level, player));
+            var cut = new StructureCutDamage.Request(start, end, bladeRight, bladeHalfWidth(tier), BLADE_HALF_THICKNESS,
                             (state, view, pos) -> canCutBlock(miningLevel, state, view, pos),
                             StructureDamage.DropPolicy.EXISTING_SKILL_RULES, false,
-                            (world, pos, state, blockEntity, actor) -> {
-                                Block.dropResources(state, world, pos, blockEntity, actor, AbilityBlockDrops.miningTool(state));
+                            (world, pos, state, blockEntity, breaker) -> {
+                                Block.dropResources(state, world, pos, blockEntity, breaker, AbilityBlockDrops.miningTool(state));
                                 return true;
-                            }));
+                            });
+            if (projection == null) StructureDamages.service().cut(actor, cut);
+            else org.academy.internal.common.structure.upgrade.damage.LiveStructureDamage
+                    .projectedCut(StructureDamages.service(), actor, cut, projection);
         }
 
         /** The same material policy is used for world cells and both structure backends. */

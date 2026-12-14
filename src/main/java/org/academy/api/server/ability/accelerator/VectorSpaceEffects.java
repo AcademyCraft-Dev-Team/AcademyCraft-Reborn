@@ -1,14 +1,19 @@
 package org.academy.api.server.ability.accelerator;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.server.ability.AbilityActorContext;
 import org.academy.api.server.ability.AbilityExecutionHandle;
+import org.academy.api.server.ability.program.PrecisionOperationAreas;
+import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeCatalog;
 import org.academy.internal.common.ability.accelerator.space.VectorSpaceRuntime;
+import org.academy.internal.common.ability.program.OwnedProjectileLaunches;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -22,6 +27,19 @@ public final class VectorSpaceEffects {
     private VectorSpaceEffects() {}
 
     public enum TranslationReason { OK, INVALID_TARGET, INVALID_OFFSET, OUT_OF_RANGE, BLOCKED, PROTECTED, UNLOADED, IMMUNE }
+
+    /** Only this checked policy replaces manual acquisition distance. Displacement limits are unchanged. */
+    public record PrecisionTranslation(ServerPlayer caster, boolean preview, Predicate<Vec3> additional)
+            implements Predicate<Vec3> {
+        @Override public boolean test(Vec3 point) {
+            var binding = org.academy.api.server.ability.program.PrecisionTarget.current(caster);
+            if (binding != null) return binding.permits(point) && additional.test(point);
+            var category = AcceleratorProgramNodeCatalog.ACCELERATOR;
+            return PrecisionOperationAreas.permits(caster, category, PrecisionOperationAreas.Use.ACTION, point)
+                    && (!preview || PrecisionOperationAreas.permits(caster, category, PrecisionOperationAreas.Use.QUERY, point))
+                    && additional.test(point);
+        }
+    }
 
     /** Expected (preview) or actual (execution) feet/cell center. Failures disclose no destination. */
     public record Translation(TranslationReason reason, Vec3 destination) {
@@ -133,6 +151,34 @@ public final class VectorSpaceEffects {
     public static boolean copyBlock(AbilityActorContext actor, Displacement sample, BlockPos source,
                                     Predicate<BlockPos> allowed) {
         return VectorSpaceRuntime.copyBlock(actor, sample, source, allowed);
+    }
+
+    /** Expected or committed native flight. Failures disclose neither the position nor the velocity. */
+    public record ProjectileMove(boolean success, String reason, Vec3 position, Vec3 velocity) {}
+
+    /** A live, controllable shot within 24 blocks, still owned by its original shooter. No sight ray. */
+    public static boolean ownedProjectile(LivingEntity owner, Projectile shot) {
+        return VectorSpaceRuntime.ownedProjectile(owner, shot);
+    }
+
+    /** Most recently launched shot that still passes {@link #ownedProjectile}. Does not arm the next shot. */
+    public static Optional<Projectile> latestOwnedProjectile(LivingEntity owner) {
+        return OwnedProjectileLaunches.latest(owner);
+    }
+
+    /**
+     * Check a direct bend (no exit) or relay (visible exit within 16 blocks of the shot).
+     * A bend needs a direction; a relay without one keeps the complete current velocity.
+     */
+    public static ProjectileMove previewProjectile(AbilityActorContext actor, Projectile shot,
+                                                  @Nullable Vec3 exit, @Nullable Vec3 direction) {
+        return VectorSpaceRuntime.projectile(actor, shot, exit, direction, false);
+    }
+
+    /** Recheck and write the original shot once per physical tick, shared with the flight gates. */
+    public static ProjectileMove moveProjectile(AbilityActorContext actor, Projectile shot,
+                                               @Nullable Vec3 exit, @Nullable Vec3 direction) {
+        return VectorSpaceRuntime.projectile(actor, shot, exit, direction, true);
     }
 
     /** Redirect one of the actor's own supported shots as it enters a unit sphere, for up to 8 s. */

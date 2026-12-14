@@ -28,6 +28,7 @@ import org.academy.api.server.ability.spatial.EntitySpatialTransfers;
 import org.academy.api.server.ability.spatial.SpatialTransferOperations;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
+import org.academy.internal.common.ability.program.ProgramProjection;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.annotation.SubscribePacket;
 
@@ -188,11 +189,17 @@ public final class ZeroDimensionTransferServer {
         if (pre.isCanceled()) return null;
         var system = AbilitySystemServer.getSystem(player);
         var previousStatus = new SpatialTransferOperations.Status[1];
-        var authority = new SpatialTransferOperations.Authority(() -> skill.isEnabled(player) && active.getAsBoolean(),
+        var projected = !manual && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player);
+        var authority = new SpatialTransferOperations.Authority(() -> skill.isEnabled(player) && active.getAsBoolean()
+                && (!projected || org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)),
                 (base, iterations) -> AbilitySystemServer.resourceAccount(player, skill, iterations)
                         .debit(system.quoteTimedOccupation(player, base, skill) * SkillTuning.costMultiplier(player, skill) * costMultiplier),
-                entity -> canTarget(player, entity), entity -> cooperative(player, entity),
-                (level, position) -> true, maximumSpan(player), handle -> {
+                entity -> canTarget(player, entity) && (!projected || cooperative(player, entity)
+                        || entity instanceof LivingEntity living && entity.level() instanceof net.minecraft.server.level.ServerLevel level
+                        && ProgramProjection.target(player, level, living.position(), living) != null),
+                entity -> cooperative(player, entity),
+                (level, position) -> !projected || player.mayBuild() && level.mayInteract(player, position),
+                maximumSpan(player), handle -> {
                     if (manual) {
                         if (SpatialTransferOperations.current(player) == handle) MANUAL_OPERATIONS.add(handle.id());
                         else MANUAL_OPERATIONS.remove(handle.id());
@@ -207,7 +214,7 @@ public final class ZeroDimensionTransferServer {
                     }
                     previousStatus[0] = handle.status();
                 });
-        return SpatialTransferOperations.prepare(player, request, authority);
+        return org.academy.internal.common.ability.spatial.SpatialTransferRuntime.prepare(player, request, authority, projected);
     }
 
     /** The fetch destination shared by manual targeting and precision address queries. */

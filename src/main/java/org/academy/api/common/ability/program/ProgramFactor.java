@@ -25,7 +25,7 @@ public sealed interface ProgramFactor {
     record Vector(ProgramVector value) implements ProgramFactor {
         public Vector {
             Objects.requireNonNull(value, "value");
-            value = new ProgramVector(canonical(value.x()), canonical(value.y()), canonical(value.z()));
+            value = new ProgramVector(canonical(value.x()), canonical(value.y()), canonical(value.z()), value.dimension());
         }
 
         private static double canonical(double value) {

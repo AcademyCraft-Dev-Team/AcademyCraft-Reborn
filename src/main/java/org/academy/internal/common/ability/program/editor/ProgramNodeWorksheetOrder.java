@@ -64,6 +64,7 @@ final class ProgramNodeWorksheetOrder {
                 core/query/chat_trigger_message
                 core/query/factor_shared_variable
                 core/query/factor_variable
+                core/query/latest_owned_projectile
                 core/query/threat_projectiles
                 core/query/reflected_projectiles
                 factor/aeromanip/query/owned_jet_nozzle_count
@@ -155,6 +156,7 @@ final class ProgramNodeWorksheetOrder {
                 core/flow/trigger/loop
                 core/flow/end_run
                 core/flow/trigger/melee
+                core/flow/trigger/owned_projectile
                 core/flow/trigger/movement
                 core/flow/resource_threshold
                 core/flow/trigger/chat

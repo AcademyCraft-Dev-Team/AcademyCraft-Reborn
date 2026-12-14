@@ -3,6 +3,7 @@ package org.academy.api.server.ability;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import org.academy.api.server.ability.program.PrecisionTarget;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.Vec3;
@@ -80,8 +81,13 @@ public final class VectorGuardActions {
 
     /** Renews coverage in place. The returned handle restores the prior coverage on rollback. */
     public static @Nullable AbilityExecutionHandle renewTargets(Protection protection, Collection<LivingEntity> targets) {
+        return renewTargets(protection, targets, Map.of());
+    }
+
+    public static @Nullable AbilityExecutionHandle renewTargets(Protection protection, Collection<LivingEntity> targets,
+                                                                Map<LivingEntity, PrecisionTarget> bindings) {
         if (!(protection instanceof Guard guard) || !canRenewTargets(guard)) return null;
-        return guard.renewTargets(Set.copyOf(targets));
+        return guard.renewTargets(Set.copyOf(targets), bindings);
     }
 
     public static Protection protectArea(AbilityActorContext actor, Predicate<LivingEntity> friendly,
@@ -102,8 +108,16 @@ public final class VectorGuardActions {
     public static Protection protectTargets(AbilityActorContext actor, Collection<LivingEntity> targets,
                                             BooleanSupplier enabled, VectorOperationAuthority authority,
                                             Consumer<GuardImpact> impacts) {
+        return protectTargets(actor, targets, enabled, authority, impacts, Map.of());
+    }
+
+    public static Protection protectTargets(AbilityActorContext actor, Collection<LivingEntity> targets,
+                                            BooleanSupplier enabled, VectorOperationAuthority authority,
+                                            Consumer<GuardImpact> impacts, Map<LivingEntity, PrecisionTarget> bindings) {
         var selected = Set.copyOf(targets);
-        return protect(actor, () -> selected, _ -> true, enabled, authority, impacts, true);
+        var guard = (Guard) protect(actor, () -> selected, _ -> true, enabled, authority, impacts, true);
+        guard.coverage = new Coverage(() -> selected, guard.coverage.expires(), Map.copyOf(bindings));
+        return guard;
     }
 
     private static Protection protect(AbilityActorContext actor, Supplier<Collection<LivingEntity>> targets,
@@ -158,7 +172,7 @@ public final class VectorGuardActions {
 
     private record Interception(LivingEntity target, Vec3 point) {}
 
-    private record Coverage(Supplier<Collection<LivingEntity>> targets, long expires) {}
+    private record Coverage(Supplier<Collection<LivingEntity>> targets, long expires, Map<LivingEntity, PrecisionTarget> bindings) {}
 
     private static final class Guard implements Protection {
         private final AbilityActorContext actor;
@@ -186,7 +200,7 @@ public final class VectorGuardActions {
             this.authority = authority;
             this.impacts = impacts;
             source = Identifier.fromNamespaceAndPath("academy", "wing_guard/" + actor.subject().getUUID() + "/" + UUID.randomUUID());
-            coverage = new Coverage(targets, level.getGameTime() + DURATION_TICKS);
+            coverage = new Coverage(targets, level.getGameTime() + DURATION_TICKS, Map.of());
         }
 
         private boolean valid() {
@@ -201,11 +215,14 @@ public final class VectorGuardActions {
         }
 
         private boolean eligible(LivingEntity target) {
-            return target.level() == level && target.isAlive() && validTargetBoundary(target);
+            return target.isAlive() && validTargetBoundary(target);
         }
 
         private boolean validTargetBoundary(LivingEntity target) {
-            return target.level() == level && !target.isRemoved() && !target.isSpectator() && filter.test(target);
+            var binding = coverage.bindings().get(target);
+            return (binding == null ? target.level() == level
+                    : binding.caster() == actor.subject() && binding.entity() == target && binding.valid())
+                    && !target.isRemoved() && !target.isSpectator() && filter.test(target);
         }
 
         private void refresh() {
@@ -217,9 +234,9 @@ public final class VectorGuardActions {
             for (var target : targets) if (eligible(target)) add(target);
         }
 
-        private AbilityExecutionHandle renewTargets(Set<LivingEntity> targets) {
+        private AbilityExecutionHandle renewTargets(Set<LivingEntity> targets, Map<LivingEntity, PrecisionTarget> bindings) {
             var previous = coverage;
-            var renewed = new Coverage(() -> targets, level.getGameTime() + DURATION_TICKS);
+            var renewed = new Coverage(() -> targets, level.getGameTime() + DURATION_TICKS, Map.copyOf(bindings));
             coverage = renewed;
             refresh();
             return new AbilityExecutionHandle() {
@@ -302,7 +319,10 @@ public final class VectorGuardActions {
             if (!Double.isFinite(speed) || speed <= 1.0E-6) return false;
             var request = VectorOperationRequest.redirect(velocity.normalize().scale(-Math.min(128, speed)), 32);
             var observation = VectorOperationService.observe(projectile);
-            var preparation = VectorOperationService.prepare(actor, authority, observation.handle(), request);
+            var guard = coverage.bindings().get(target);
+            var binding = guard == null ? null : org.academy.internal.common.ability.program.CheckedProgramTarget.guardShot(guard, projectile);
+            var preparation = binding == null ? VectorOperationService.prepare(actor, authority, observation.handle(), request)
+                    : binding.within(() -> VectorOperationService.prepare(actor, authority, observation.handle(), request));
             if (!preparation.prepared() || preparation.plan().isEmpty()) return false;
             var cost = actualCost(VectorDefenseCpBudget.Channel.PROJECTILE,
                     VectorReflection.Server.projectileReflectionCost(speed));
@@ -333,7 +353,7 @@ public final class VectorGuardActions {
                         target.removeEffect(effect.getEffect());
                     }
                 }
-                for (var projectile : level.getEntitiesOfClass(Projectile.class,
+                for (var projectile : target.level().getEntitiesOfClass(Projectile.class,
                         target.getBoundingBox().inflate(INTERCEPTION_RADIUS))) {
                     VectorGuardActions.intercept(projectile);
                 }

@@ -18,6 +18,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
+import org.academy.internal.common.ability.program.ProgramProjection;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.Entity;
@@ -431,6 +432,31 @@ public final class HighSpeedJet extends Skill {
                     });
         }
 
+        private static final java.util.Map<ServerPlayer, java.util.Set<HighSpeedJetNozzle>> PROJECTED =
+                new java.util.WeakHashMap<>();
+
+        public static List<HighSpeedJetNozzle> projectedNozzles(ServerPlayer player) {
+            var nozzles = PROJECTED.get(player);
+            if (nozzles == null) return List.of();
+            nozzles.removeIf(nozzle -> nozzle.isRemoved() || !nozzle.projectedFor(player));
+            return List.copyOf(nozzles);
+        }
+
+        public static HighSpeedJetNozzle placeProjectedNozzle(ServerPlayer player, Object support, Vec3 direction,
+                float multiplier, ProgramProjection handle) {
+            var target = support instanceof Entity entity
+                    ? new EntityPlacement(entity, normalizedDirection(direction))
+                    : new BlockPlacement((BlockPos) support, nearestFace(direction));
+            var pos = support instanceof Entity entity ? entity.blockPosition() : (BlockPos) support;
+            if (!handle.validOrigin(player) || !handle.level().isPositionEntityTicking(pos)
+                    || !ProgramProjection.loadedArea(handle.level(), new net.minecraft.world.phys.AABB(pos).inflate(2)))
+                throw ProgramProjection.unavailable();
+            var nozzle = tryPlaceNozzle(player, target, true, multiplier, handle);
+            if (nozzle == null) throw ProgramProjection.unavailable();
+            PROJECTED.computeIfAbsent(player, ignored -> java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>())).add(nozzle);
+            return nozzle;
+        }
+
         public static HighSpeedJetNozzle placeTemporaryBlockNozzle(
                 ServerPlayer player,
                 BlockPos supportPos,
@@ -485,7 +511,7 @@ public final class HighSpeedJet extends Skill {
                 throw new IllegalArgumentException("Jet duration must be between 1 and 1200 ticks");
             }
             requireCostMultiplier(costMultiplier);
-            var nozzles = candidates.stream().filter(nozzle -> nozzle.level() == level
+            var nozzles = candidates.stream().filter(nozzle -> (nozzle.level() == level || nozzle.projectedFor(player))
                     && !nozzle.isRemoved() && nozzle.isOwnedBy(player)).distinct().toList();
             if (nozzles.isEmpty()) {
                 throw new IllegalStateException("No owned jet nozzles are available");
@@ -539,12 +565,18 @@ public final class HighSpeedJet extends Skill {
                 boolean temporary,
                 float costMultiplier
         ) {
-            if (!(player.level() instanceof ServerLevel level)
-                    || !Skills.HIGH_SPEED_JET.get().isEnabled(player)
+            return tryPlaceNozzle(player, target, temporary, costMultiplier, null);
+        }
+
+        private static HighSpeedJetNozzle tryPlaceNozzle(ServerPlayer player, PlacementTarget target,
+                boolean temporary, float costMultiplier, @org.jspecify.annotations.Nullable ProgramProjection projection) {
+            var level = projection == null ? player.level() : projection.level();
+            if (!Skills.HIGH_SPEED_JET.get().isEnabled(player)
                     || target == null) return null;
             requireCostMultiplier(costMultiplier);
-            var loaded = ownedNozzles(level, player);
-            if (loaded.stream().anyMatch(nozzle -> matches(nozzle, target))) return null;
+            var loaded = new java.util.LinkedHashSet<>(ownedNozzles(player.level(), player));
+            loaded.addAll(projectedNozzles(player));
+            if (loaded.stream().anyMatch(nozzle -> nozzle.level() == level && matches(nozzle, target))) return null;
             if (loaded.size() >= resolvedMaximumNozzles(
                     player, Skills.HIGH_SPEED_JET.get())) return null;
             if (target instanceof BlockPlacement block
@@ -573,6 +605,7 @@ public final class HighSpeedJet extends Skill {
                             nozzle.attach(player.getUUID(), entity.entity(), entity.direction());
                         }
                         if (temporary) nozzle.markTemporary();
+                        if (projection != null) nozzle.bindProjection(projection);
                         if (level.addFreshEntity(nozzle)) placed[0] = nozzle;
                     });
             if (!executed || placed[0] == null) return null;

@@ -2,6 +2,7 @@ package org.academy.internal.server.time;
 
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.server.ability.accelerator.VectorTimeEffects;
 import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
@@ -9,6 +10,35 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class VectorTimeEffectsTest {
+    @Test
+    void localRateOnlyAcceptsTheThreeModesAndTheirOwnDurations() {
+        for (double scale : new double[]{0, .5, 1.5}) {
+            int maximum = scale == 0 ? 40 : 60;
+            assertTrue(VectorTimeRuntime.validRate(scale, 1));
+            assertTrue(VectorTimeRuntime.validRate(scale, maximum));
+            assertFalse(VectorTimeRuntime.validRate(scale, 0));
+            assertFalse(VectorTimeRuntime.validRate(scale, maximum + 1));
+        }
+        for (double scale : new double[]{-.5, .25, 1, Math.nextUp(1.5), Double.NaN, Double.POSITIVE_INFINITY}) {
+            assertFalse(VectorTimeRuntime.validRate(scale, 10));
+        }
+        assertFalse(VectorTimeEffects.canApplyLocalRate(null, null, 0, 10));
+    }
+
+    @Test
+    void stasisUsesAThreeDimensionalEyeRangeAndNeverClampsBadCentersOrTicks() {
+        var eye = new Vec3(-15.25, 65.8, 1.125);
+        assertTrue(VectorTimeRuntime.validCenter(eye, eye, 1));
+        assertTrue(VectorTimeRuntime.validCenter(eye, eye.add(0, -16, 0), 30));
+        assertFalse(VectorTimeRuntime.validCenter(eye, eye.add(0, 16, .1), 30));
+        assertFalse(VectorTimeRuntime.validCenter(eye, eye.add(Double.NaN, 0, 0), 30));
+        assertFalse(VectorTimeRuntime.validCenter(eye, eye.add(0, 0, Double.POSITIVE_INFINITY), 30));
+        assertFalse(VectorTimeRuntime.validCenter(eye, null, 30));
+        assertFalse(VectorTimeRuntime.validCenter(eye, eye, 0));
+        assertFalse(VectorTimeRuntime.validCenter(eye, eye, 31));
+        assertFalse(VectorTimeEffects.canStasis(null, eye, 30));
+    }
+
     @Test
     void instantTranslationOnlyProtectsCommittedMovementAndBlocksReentrantControl() {
         var claims = new VectorTimeClaims();

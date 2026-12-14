@@ -284,6 +284,7 @@ public final class EntityExecutionRuntime {
         private final List<EntityExecutionProvider> providers = new ArrayList<>();
         private final Map<String, String> controllers = new HashMap<>();
         private final Set<String> reports = new LinkedHashSet<>();
+        private final org.academy.api.server.ability.program.PrecisionTarget binding;
         private final Set<UUID> waitingClients = new HashSet<>();
         private volatile EntityExecutionState state = EntityExecutionState.PREPARING;
         private volatile EntityExecutionReceipt receipt;
@@ -305,6 +306,7 @@ public final class EntityExecutionRuntime {
         private Session(EntityExecutionContext context, ServerLevel level, long commitTick,
                         BooleanSupplier authorizationStillValid, boolean lethalCompletion) {
             this.context = context;
+            binding = org.academy.api.server.ability.program.PrecisionTarget.current(context.actor());
             this.level = level;
             this.targetId = context.target().getUUID();
             this.targetEntityId = context.target().getId();
@@ -319,7 +321,9 @@ public final class EntityExecutionRuntime {
             var actor = context.actor();
             var target = context.target();
             return target.getUUID().equals(targetId) && target.getId() == targetEntityId
-                    && (actor.level() == level || lethalCompletion && org.academy.internal.common.ability.program.ProgramDamage
+                    && (actor.level() == level || !lethalCompletion && binding != null && binding.entity() == target
+                            && binding.level() == level && binding.valid()
+                            || lethalCompletion && org.academy.internal.common.ability.program.ProgramDamage
                             .permitsLethal(context.source(), actor, target))
                     && target.level() == level && actor.isAlive()
                     && (lethalCompletion ? org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime.effectiveHealth(target) <= 0

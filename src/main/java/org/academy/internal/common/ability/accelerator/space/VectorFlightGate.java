@@ -8,13 +8,9 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
-import org.academy.api.common.ability.vector.EffectOperation;
 import org.academy.api.server.ability.AbilityActorContext;
 import org.academy.api.server.ability.AbilityExecutionHandle;
 import org.academy.api.server.ability.accelerator.VectorSpaceEffects;
-import org.academy.api.server.ability.vector.VectorOperationService;
-import org.academy.internal.common.ability.accelerator.reflection.compat.VectorAttackAttributionResolver;
-import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileRedirects;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.server.time.TemporalEntityTracking;
 import org.jspecify.annotations.Nullable;
@@ -140,14 +136,12 @@ public final class VectorFlightGate implements AbilityExecutionHandle {
         if (!(shot.level() instanceof ServerLevel level) || ACTIVE.isEmpty() || shot.isRemoved()
                 || !(shot.getOwner() instanceof LivingEntity owner)) return null;
         var gates = ACTIVE.get(owner);
-        if (gates == null || CROSSED.getOrDefault(shot, -1) == level.getServer().getTickCount()) return null;
+        if (gates == null || crossed(level, shot)) return null;
         var start = shot.position();
         var velocity = shot.getDeltaMovement();
         // An arrow caches the segment before applying water drag, unlike thrown projectiles.
         var motion = arrowStep == null ? TemporalEntityTracking.clipMotion(shot, velocity) : arrowStep;
-        if (!Double.isFinite(velocity.lengthSqr()) || velocity.lengthSqr() > 128 * 128
-                || velocity.lengthSqr() <= EPSILON || !Double.isFinite(motion.lengthSqr())
-                || motion.lengthSqr() > 128 * 128 || motion.lengthSqr() <= EPSILON) return null;
+        if (!VectorProjectileFlight.moving(velocity) || !VectorProjectileFlight.moving(motion)) return null;
         VectorFlightGate selected = null;
         double first = Double.POSITIVE_INFINITY;
         for (var gate : gates) {
@@ -167,15 +161,8 @@ public final class VectorFlightGate implements AbilityExecutionHandle {
     }
 
     private @Nullable Flight route(Projectile shot, Vec3 point, Vec3 velocity, double distance) {
-        if (shot.isRemoved() || shot.isPassenger() || shot.isVehicle() || shot.getOwner() != owner
-                || VectorProjectileRedirects.isRedirected(shot)
-                || !owner.getUUID().equals(VectorAttackAttributionResolver.originalProjectileOwnerId(shot))
+        if (!VectorProjectileFlight.supported(owner, shot)
                 || EntityMotionGuard.wouldBlockTeleportFrom(owner, shot)) return null;
-        var descriptor = VectorOperationService.describe(shot);
-        // Only the native movement protocols hooked below can preserve sub-tick collision. A
-        // generic takeover would mark the shot reflected and reset arrow lifetime and pierce data.
-        if (!descriptor.providerId().equals(AcademyCraft.academy("standard_projectile"))
-                || !descriptor.supports(EffectOperation.REDIRECT_EXISTING)) return null;
         var path = incoming == null ? new VectorSpaceEffects.Path(point, outgoing.scale(velocity.length()))
                 : VectorSpaceEffects.transformPath(entry, incoming, exit, outgoing, point, velocity);
         var destination = path.position();
@@ -184,30 +171,50 @@ public final class VectorFlightGate implements AbilityExecutionHandle {
         if (!VectorSpaceRuntime.loaded(level, box.expandTowards(remainder))
                 || !VectorSpaceRuntime.permitted(level, owner, point)
                 || !VectorSpaceRuntime.permitted(level, owner, destination)
-                || !level.noCollision(shot, box)) return null;
-        var old = shot.position();
-        boolean moved = EntityMotionGuard.callWithMotionSource(owner, () -> {
-            if (EntityMotionGuard.shouldBlockTeleport(shot, destination) || EntityMotionGuard.shouldBlockVelocity(shot)) {
-                return false;
-            }
-            shot.setPos(destination);
-            if (shot.position().distanceToSqr(destination) > EPSILON) return false;
-            shot.setDeltaMovement(path.velocity());
-            if (shot.getDeltaMovement().distanceToSqr(path.velocity()) > EPSILON) {
-                shot.setPos(old);
-                return false;
-            }
-            return true;
-        });
-        if (!moved) return null;
-        // Never sweep through unrelated blocks between the two planes.
-        shot.setOldPosAndRot();
-        shot.needsSync = true;
-        shot.syncPosition = true;
-        shot.hurtMarked = true;
-        CROSSED.put(shot, level.getServer().getTickCount());
+                || !level.noCollision(shot, box) || !apply(level, owner, shot, destination, path.velocity())) return null;
         passed.add(shot.getUUID());
         return new Flight(shot, TemporalEntityTracking.clipMotion(shot, remainder), this);
+    }
+
+    static boolean crossed(ServerLevel level, Projectile shot) {
+        var tick = CROSSED.get(shot);
+        return tick != null && tick == level.getServer().getTickCount();
+    }
+
+    /** Reserve before motion callbacks so a direct operation cannot also trigger a gate in this tick. */
+    static boolean apply(ServerLevel level, LivingEntity owner, Projectile shot, Vec3 destination, Vec3 velocity) {
+        if (crossed(level, shot)) return false;
+        CROSSED.put(shot, level.getServer().getTickCount());
+        boolean moved = false;
+        try {
+            moved = EntityMotionGuard.callWithMotionSource(owner, () -> {
+                if (EntityMotionGuard.shouldBlockTeleport(shot, destination)
+                        || EntityMotionGuard.shouldBlockVelocity(shot)) return false;
+                var old = shot.position();
+                var previous = shot.getDeltaMovement();
+                if (!old.equals(destination)) shot.setPos(destination);
+                if (shot.position().distanceToSqr(destination) > EPSILON) {
+                    shot.setPos(old);
+                    return false;
+                }
+                shot.setDeltaMovement(velocity);
+                if (shot.getDeltaMovement().distanceToSqr(velocity) > EPSILON) {
+                    shot.setPos(old);
+                    shot.setDeltaMovement(previous);
+                    return false;
+                }
+                return true;
+            });
+            if (!moved) return false;
+            // Never sweep through unrelated blocks between the two planes.
+            shot.setOldPosAndRot();
+            shot.needsSync = true;
+            shot.syncPosition = true;
+            shot.hurtMarked = true;
+            return true;
+        } finally {
+            if (!moved) CROSSED.remove(shot);
+        }
     }
 
     /** The remaining path is shorter than one full tick. Damage and next tick still use full speed. */

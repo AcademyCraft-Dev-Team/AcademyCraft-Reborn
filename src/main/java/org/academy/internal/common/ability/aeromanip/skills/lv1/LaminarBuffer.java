@@ -38,6 +38,9 @@ import org.academy.api.server.ability.aeromanip.CompressedAirPlatforms;
 import org.academy.api.server.team.TeamRelations;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
+import org.academy.api.common.ability.program.ProgramBlockPosition;
+import org.academy.internal.common.ability.program.ProgramProjection;
+import org.academy.internal.common.ability.program.ProgramReach;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeContext;
@@ -317,9 +320,26 @@ public final class LaminarBuffer extends Skill {
         }
 
         public static boolean tryPlacePlatform(ServerPlayer player, BlockPos pos) {
-            var level = player.level();
             var range = CompressedAirPlatforms.PLACE_RANGE;
-            if (!level.getServer().isSameThread() || player.distanceToSqr(Vec3.atCenterOf(pos)) > range * range
+            return player.distanceToSqr(Vec3.atCenterOf(pos)) <= range * range
+                    && tryPlacePlatform(player, player.level(), pos);
+        }
+
+        public static boolean tryPlacePrecisionPlatform(ServerPlayer player, ProgramBlockPosition address) {
+            var pos = new BlockPos(address.x(), address.y(), address.z());
+            var level = player.level();
+            if (!address.dimension().equals(level.dimension().identifier())
+                    || !ProgramReach.action(player, AbilityCategories.AEROMANIP.get().getKey()).contains(Vec3.atCenterOf(pos))) {
+                var handle = ProgramProjection.requirePoint(player, address.center());
+                level = handle.level();
+                handle.requireBlock(player);
+                if (!ProgramProjection.loadedArea(level, new net.minecraft.world.phys.AABB(pos).inflate(1))) return false;
+            }
+            return tryPlacePlatform(player, level, pos);
+        }
+
+        private static boolean tryPlacePlatform(ServerPlayer player, ServerLevel level, BlockPos pos) {
+            if (!level.getServer().isSameThread()
                     || !level.hasChunkAt(pos) || !level.isInWorldBounds(pos) || !level.getWorldBorder().isWithinBounds(pos)
                     || !player.mayBuild() || !level.mayInteract(player, pos)
                     || player.blockActionRestricted(level, pos, player.gameMode.getGameModeForPlayer())
@@ -327,11 +347,10 @@ public final class LaminarBuffer extends Skill {
             var skill = Skills.LAMINAR_BUFFER.get();
             return skill.executeActiveWithResource(
                     player, _ -> cpCost(player, PLATFORM_CP_COST), _ -> PLATFORM_AIR_COST,
-                    (_, _) -> placePlatform(player, skill, pos));
+                    (_, _) -> placePlatform(player, skill, level, pos));
         }
 
-        private static void placePlatform(ServerPlayer player, LaminarBuffer skill, BlockPos pos) {
-            var level = player.level();
+        private static void placePlatform(ServerPlayer player, LaminarBuffer skill, ServerLevel level, BlockPos pos) {
             if (!canPlacePlatform(level, pos)) return;
             level.setBlockAndUpdate(pos, Blocks.COMPRESSED_AIR_PLATFORM.get().defaultBlockState());
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_DOME_HOLD, 10);

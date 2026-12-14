@@ -9,6 +9,7 @@ import org.academy.internal.common.ability.program.editor.ProgramPackageSelectio
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeIds;
+import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -42,6 +43,27 @@ class ProgramPackageVmTest {
         assertEquals(new ProgramFactor.Collection(List.of(new ProgramFactor.Numeric(-1.75),
                         new ProgramFactor.Text("label"), new ProgramFactor.Vector(new ProgramVector(-1.75, -1.75, -1.75)))),
                 vm.variables().get("mixed").value());
+    }
+
+    @Test
+    void eventEntityRemainsLatchedWhenTheFlowResumesAfterLaunch() {
+        var launch = CommonProgramNodeIds.TRIGGER_OWNED_PROJECTILE;
+        var wait = ProgramFactorCatalog.variant(CommonProgramNodeIds.WAIT);
+        var graph = program(List.of(node(1, launch), node(2, wait),
+                        node(3, CommonProgramNodeIds.FLOAT_CONSTANT, "value", 2.0),
+                        node(4, WRITE, "name", "shot")),
+                List.of(edge(1, "flow", 2, "flow"), edge(3, "value", 2, "ticks"),
+                        edge(2, "flow", 4, "flow"), edge(1, "projectile", 4, "value")));
+        var vm = session(graph);
+        var shot = new ProgramFactor.Entity(UUID.randomUUID());
+        ProgramNodeExecutor<Object> event = (_, _, _) -> ProgramNodeStep.next("flow",
+                Map.of("projectile", new ProgramValue<>(ProgramValueTypes.FACTOR, shot)));
+        var executors = AbilityProgramDefinitions.require(CATEGORY).executors();
+        var frame = frame(graph, Map.of());
+        assertEquals(ProgramVmResult.Status.SUSPENDED,
+                vm.run(0, 100, id -> id.equals(launch) ? event : executors.find(id), frame).status());
+        assertEquals(ProgramVmResult.Status.COMPLETED, vm.run(2, 100, executors, frame).status());
+        assertEquals(shot, vm.variables().get("shot").value());
     }
 
     @Test

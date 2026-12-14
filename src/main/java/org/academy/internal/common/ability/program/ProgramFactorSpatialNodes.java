@@ -9,6 +9,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
@@ -19,6 +20,8 @@ import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.program.PrecisionOperationAreas;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.electromaster.MagneticTargets;
 import org.academy.api.common.ability.program.*;
@@ -76,10 +79,12 @@ public final class ProgramFactorSpatialNodes {
                     output("value", FACTOR_COLLECTION), ProgramNodeScope.COMMON,
                     (context, kind, inputs) -> {
                         var center = position(context, inputs);
-                        var radius = queryRadius(inputs, queryLimit(caster(context)));
+                        var radius = kind.equals("entity") && ProgramSpacePolicy.canProject(caster(context))
+                                ? requestedRadius(inputs, Double.MAX_VALUE) : queryRadius(inputs, queryLimit(caster(context)));
                         return collection(switch (kind) {
                             case "entity" -> nearbyEntities(context, center, radius, false);
-                            case "structure" -> resolver(context).structuresAround(center, radius).stream()
+                            case "structure" -> resolver(context).structuresAround(center,
+                                            Math.min(radius, ProgramReach.query(caster(context)).resolve().maximumRadius())).stream()
                                     .limit(ProgramFactor.Collection.MAX_MEMBERS).map(ref -> (ProgramFactor) new ProgramFactor.Structure(ref)).toList();
                             default -> nearbyBlocks(context, center, radius, ProgramFactor.Collection.MAX_BLOCK_POSITIONS, _ -> true);
                         });
@@ -107,20 +112,17 @@ public final class ProgramFactorSpatialNodes {
             query("filter/darkmatter_factor", UNIT, false, List.of(requiredInput("collection", FACTOR_COLLECTION)),
                     output("value", FACTOR_COLLECTION), DARKMATTER, (context, config, inputs) ->
                             filterBlocks(context, inputs, target -> target.state().getBlock() instanceof DarkmatterConfigurableBlock,
-                                    factor -> factor instanceof ProgramFactor.Entity ref
-                                            && caster(context).level().getEntity(ref.id()) instanceof DarkmatterBeetle)),
+                                    factor -> entity(context, factor) instanceof DarkmatterBeetle)),
             query("filter/hostile_factor", UNIT, false, List.of(requiredInput("collection", FACTOR_COLLECTION)),
                     output("value", FACTOR_COLLECTION), ProgramNodeScope.COMMON, (context, config, inputs) -> collection(factors(inputs).stream()
-                            .filter(factor -> factor instanceof ProgramFactor.Entity ref
-                                    && caster(context).level().getEntity(ref.id()) instanceof Enemy).toList())),
+                            .filter(factor -> entity(context, factor) instanceof Enemy).toList())),
             query("filter/factor_spatial_immunity", Codec.BOOL.fieldOf("immune").codec(), false,
                     List.of(requiredInput("collection", FACTOR_COLLECTION)), output("value", FACTOR_COLLECTION),
                     new ProgramNodeScope(Set.of(AcademyCraft.academy("teleport"), AcademyCraft.academy("meltdowner")), Set.of()),
                     (context, immune, inputs) -> {
                         var player = caster(context);
                         return collection(factors(inputs).stream().filter(factor -> {
-                            if (!(factor instanceof ProgramFactor.Entity ref)) return false;
-                            var target = player.level().getEntity(ref.id());
+                            var target = entity(context, factor);
                             return target != null && target.isAlive() && resolver(context).positionOf(target).isPresent()
                                     && org.academy.api.server.ability.spatial.SpatialTransferProtection
                                     .isTeleportBlocked(player, target) == immune;
@@ -139,7 +141,9 @@ public final class ProgramFactorSpatialNodes {
                         var entity = entity(context, inputs, "entity");
                         var area = ProgramReach.query(player).resolve();
                         var distance = queryRadius(inputs, area.maximumRadius());
-                        var exists = entity != null && !entity.isRemoved() && area.contains(entity.position(), distance);
+                        var exists = entity != null && !entity.isRemoved() && (entity.level() == player.level()
+                                && area.contains(entity.position(), distance)
+                                || inputs.first("radius").isEmpty() && resolver(context).positionOf(entity).isPresent());
                         return ProgramNodeStep.data(Map.of("exists", new ProgramValue<>(BOOLEAN, exists),
                                 "alive", new ProgramValue<>(BOOLEAN, exists && entity.isAlive())));
                     }),
@@ -161,9 +165,8 @@ public final class ProgramFactorSpatialNodes {
                         var metrics = new ArrayList<MeasuredEntity>();
                         var metric = text(inputs, kind);
                         for (var factor : factors(inputs)) {
-                            if (factor instanceof ProgramFactor.Entity ref
-                                    && entityMetric(context, caster(context).level().getEntity(ref.id()), metric) instanceof ProgramFactor.Numeric number) {
-                                metrics.add(new MeasuredEntity(ref, number.value()));
+                            if (entityMetric(context, entity(context, factor), metric) instanceof ProgramFactor.Numeric number) {
+                                metrics.add(new MeasuredEntity(factor, number.value()));
                             }
                         }
                         var comparator = Comparator.comparingDouble(MeasuredEntity::data);
@@ -193,14 +196,22 @@ public final class ProgramFactorSpatialNodes {
                             optionalInput("radius", FLOAT)), output("value", FACTOR_COLLECTION), ProgramNodeScope.COMMON,
                     (context, config, inputs) -> {
                         var center = position(context, inputs);
-                        var radius = requestedRadius(inputs, queryLimit(caster(context)));
+                        // This filters a bounded input collection, not a search of the world.
+                        var radius = requestedRadius(inputs, ProgramSpacePolicy.canProject(caster(context))
+                                ? Double.MAX_VALUE : queryLimit(caster(context)));
                         var vector = ProgramVector.of(center);
-                        var player = caster(context);
                         return collection(factors(inputs).stream().filter(factor -> switch (factor) {
-                            case ProgramFactor.Vector point -> point.value().subtract(vector).lengthSquared() <= radius * radius;
-                            case ProgramFactor.Entity ref -> {
-                                var entity = player.level().getEntity(ref.id());
-                                yield entity != null && resolver(context).positionOf(entity).map(center::distanceTo).orElse(Double.POSITIVE_INFINITY) <= radius;
+                            case ProgramFactor.Vector point -> position(context, point.value()).dimension().equals(center.dimension())
+                                    && point.value().subtract(vector).lengthSquared() <= radius * radius;
+                            case ProgramFactor.Entity _, ProgramFactor.Projection _ -> {
+                                var entity = entity(context, factor);
+                                var address = entity == null ? Optional.<ProgramWorldPosition>empty() : resolver(context).positionOf(entity);
+                                if (factor instanceof ProgramFactor.Projection phase && phase.entity().isEmpty()
+                                        && ProgramProjection.resolve(context, phase).blockAvailable(caster(context), false)) {
+                                    address = Optional.of(phase.address());
+                                }
+                                yield address.filter(p -> center.dimension().equals(p.dimension()))
+                                        .map(center::distanceTo).orElse(Double.POSITIVE_INFINITY) <= radius;
                             }
                             case ProgramFactor.Structure ref -> resolver(context).structureDistanceTo(ref.value(), center).orElse(Double.POSITIVE_INFINITY) <= radius;
                             default -> false;
@@ -225,6 +236,14 @@ public final class ProgramFactorSpatialNodes {
                             new ProgramPortDefinition("end", FLOAT, true, 16)),
                     List.of(output("value", FACTOR_COLLECTION), output("remaining", FACTOR_COLLECTION)), ProgramNodeScope.COMMON,
                     (context, ignored, inputs) -> cutText(text(inputs, ""), inputs.all("start"), inputs.all("end"))),
+            query("query/latest_owned_projectile", UNIT, false, List.of(), output("value", FACTOR),
+                    ProgramNodeScope.COMMON, (context, config, inputs) -> {
+                        var resolver = resolver(context);
+                        return value(OwnedProjectileLaunches.latest(caster(context),
+                                        shot -> resolver.positionOf(shot).isPresent())
+                                .<ProgramFactor>map(shot -> new ProgramFactor.Entity(shot.getUUID()))
+                                .orElse(ProgramFactor.Empty.INSTANCE));
+                    }),
             query("query/threat_projectiles", UNIT, false, List.of(), output("value", FACTOR_COLLECTION),
                     ProgramNodeScope.COMMON, (context, config, inputs) -> {
                         var player = caster(context);
@@ -262,8 +281,13 @@ public final class ProgramFactorSpatialNodes {
                         var values = new ArrayList<>(nearbyEntities(context, center, range, false).stream()
                                 .filter(factor -> magneticEntityOrStructure(context, factor)).toList());
                         values.addAll(nearbyBlocks(context, center, range, ProgramFactor.Collection.MAX_MEMBERS, magneticBlocks()));
-                        resolver(context).structuresAround(center, range).stream().map(ProgramFactor.Structure::new)
-                                .filter(factor -> magneticEntityOrStructure(context, factor)).forEach(values::add);
+                        var actor = caster(context);
+                        var area = ProgramReach.query(actor).resolve();
+                        if (!ProgramProjection.remote(actor, center, area)) {
+                            resolver(context).structuresAround(center, Math.min(range, area.maximumRadius())).stream()
+                                    .map(ProgramFactor.Structure::new)
+                                    .filter(factor -> magneticEntityOrStructure(context, factor)).forEach(values::add);
+                        }
                         return collection(values.stream().limit(ProgramFactor.Collection.MAX_MEMBERS).toList());
                     }),
             query("filter/factor_block_hardness", Codec.STRING.fieldOf("operator").codec(), "greater",
@@ -317,15 +341,26 @@ public final class ProgramFactorSpatialNodes {
                                          ProgramDirection direction, ProgramInputView inputs) {
         var resolver = resolver(context);
         var player = caster(context);
-        var limit = queryLimit(player);
-        var radius = queryRadius(inputs, limit);
+        var area = ProgramReach.query(player).resolve();
+        if (!kind.equals("structure")) {
+            var start = new Vec3(origin.x(), origin.y(), origin.z());
+            if (ProgramProjection.remote(player, origin, area) || ProgramSpacePolicy.canProject(player)) {
+                return ProjectedQuery.ray(context, player, origin, direction,
+                        queryRadius(inputs, ProjectedQuery.RAY_LIMIT), kind, area, true);
+            }
+            if (area.spheres().size() > 1) {
+                var reach = area.spheres().stream().mapToDouble(s -> start.distanceTo(s.center()) + s.radius()).max().orElseThrow();
+                return ProjectedQuery.ray(context, player, origin, direction,
+                        queryRadius(inputs, Math.min(ProjectedQuery.RAY_LIMIT, reach)), kind, area, false);
+            }
+        }
+        var radius = queryRadius(inputs, area.maximumRadius());
         return switch (kind) {
             case "block" -> resolver.raycastBlock(origin, direction, radius)
                     .map(block -> (ProgramFactor) new ProgramFactor.Vector(ProgramVector.of(block.center())))
                     .orElse(ProgramFactor.Empty.INSTANCE);
             case "structure" -> {
                 var start = new Vec3(origin.x(), origin.y(), origin.z());
-                var area = ProgramReach.query(player).resolve();
                 if (!origin.dimension().equals(player.level().dimension().identifier()) || !area.contains(start)) {
                     yield ProgramFactor.Empty.INSTANCE;
                 }
@@ -344,9 +379,12 @@ public final class ProgramFactorSpatialNodes {
         var player = caster(context);
         var sight = context.attachment(ProgramExecutionFrame.class).flatMap(ProgramExecutionFrame::invocation)
                 .flatMap(ProgramInvocationContext::casterSight).orElseGet(() -> ProgramInvocationContext.CasterSight.capture(player));
-        var hit = resolver(context).raycastBlock(sight.eye(), sight.direction(), queryRadius(inputs, queryLimit(player)));
-        var anchor = hit.map(block -> ProgramVector.of(block.center()))
-                .orElseThrow(() -> new ProgramActionFailure(ProgramVmDiagnostic.NO_SIGHT_TARGET, null));
+        var hit = raycast(context, "block", sight.eye(), sight.direction(), inputs);
+        var anchor = switch (hit) {
+            case ProgramFactor.Vector v -> v.value();
+            case ProgramFactor.Projection phase -> ProgramVector.addressed(phase.address());
+            default -> throw new ProgramActionFailure(ProgramVmDiagnostic.NO_SIGHT_TARGET, null);
+        };
         var start = inputs.first("region_min_offset").isPresent() ? anchor.add(vector(inputs, "region_min_offset")) : anchor;
         var end = anchor.add(vector(inputs, "region_max_offset"));
         var targets = ProgramFactorBoxQuery.run(context, player, configuration.kind(), configuration.includeAir(), start, end);
@@ -356,10 +394,17 @@ public final class ProgramFactorSpatialNodes {
     }
 
     static double queryLimit(ServerPlayer player) {
-        return ProgramReach.query(player).resolve().maximumRadius();
+        var limit = ProgramReach.query(player).resolve().maximumRadius();
+        return ProgramSpacePolicy.canProject(player) ? Math.max(limit, ProjectedQuery.SEARCH_LIMIT) : limit;
     }
 
     private static List<ProgramFactor> nearbyEntities(ProgramVmContext context, ProgramWorldPosition center, double radius, boolean darkmatter) {
+        var actor = caster(context);
+        var area = ProgramReach.query(actor).resolve();
+        if (ProgramProjection.remote(actor, center, area) || ProgramSpacePolicy.canProject(actor)) {
+            return ProjectedQuery.near(context, actor, center, radius, area,
+                    entity -> !darkmatter || entity instanceof DarkmatterBeetle);
+        }
         return resolver(context).entitiesAround(center, radius).stream().filter(Entity.class::isInstance).map(Entity.class::cast)
                 .filter(entity -> !darkmatter || entity instanceof DarkmatterBeetle).limit(ProgramFactor.Collection.MAX_MEMBERS)
                 .map(entity -> (ProgramFactor) new ProgramFactor.Entity(entity.getUUID())).toList();
@@ -371,17 +416,23 @@ public final class ProgramFactorSpatialNodes {
         var level = player.level();
         var center = new Vec3(position.x(), position.y(), position.z());
         var area = ProgramReach.query(player).resolve();
-        if (!position.dimension().equals(level.dimension().identifier()) || !area.contains(center)) {
-            throw new IllegalArgumentException("Query center is out of range");
+        if (ProgramProjection.remote(player, position, area) || ProgramSpacePolicy.canProject(player)) {
+            var point = ProgramProjection.requirePoint(player, position);
+            var world = point.level();
+            var scan = new ProgramReach.Area(List.of(new PrecisionOperationAreas.Sphere(center, Math.max(1, radius))));
+            return new NearbyBlockQuery(center, radius, scan, Math.min(limit, ProgramProjectionIndex.PAGE))
+                    .find(world, (pos, state) -> world.mayInteract(player, pos) && accepts.test(new BlockTarget(world, pos, state)))
+                    .stream().map(f -> ProjectedQuery.block(context, player, world,
+                            ((ProgramFactor.Vector) f).value(), area)).filter(f -> f != ProgramFactor.Empty.INSTANCE).toList();
         }
         return new NearbyBlockQuery(center, radius, area, limit)
-                .find(level, (pos, state) -> accepts.test(new BlockTarget(pos, state)));
+                .find(level, (pos, state) -> accepts.test(new BlockTarget(level, pos, state)));
     }
 
     private static boolean magneticEntityOrStructure(ProgramVmContext context, ProgramFactor value) {
         return switch (value) {
-            case ProgramFactor.Entity reference -> {
-                var entity = caster(context).level().getEntity(reference.id());
+            case ProgramFactor.Entity _, ProgramFactor.Projection _ -> {
+                var entity = entity(context, value);
                 yield entity != null && MagneticTargets.isMagnetic(entity);
             }
             case ProgramFactor.Structure reference -> resolver(context).structureContents(reference.value())
@@ -401,7 +452,7 @@ public final class ProgramFactorSpatialNodes {
         if (state.isAir()) return false;
         // Piston bases accept power but are neither signal sources nor conductors.
         if (state.isSignalSource() || state.getBlock() instanceof PistonBaseBlock) return true;
-        var level = caster(context).level();
+        var level = target.level();
         return state.isRedstoneConductor(level, target.pos())
                 || org.academy.internal.common.util.EnergyChargeHelper.hasBlockEnergyStorage(level, target.pos());
     }
@@ -436,14 +487,15 @@ public final class ProgramFactorSpatialNodes {
     }
 
     private static ProgramFactor blockData(ProgramVmContext context, BlockTarget target, String kind) {
-        var level = caster(context).level();
+        var level = target.level();
         return switch (kind) {
             case "registry_name" -> new ProgramFactor.Text(BuiltInRegistries.BLOCK.getKey(target.state().getBlock()).toString());
             case "hardness" -> new ProgramFactor.Numeric(hardness(caster(context), target));
             case "explosion_resistance" -> new ProgramFactor.Numeric(target.state().getBlock() instanceof DarkmatterConfigurableBlock
                     ? DarkmatterConfigurableBlock.profile(level, target.pos()).explosionResistance()
                     : target.state().getBlock().getExplosionResistance());
-            case "redstone" -> new ProgramFactor.Numeric(level.getBestNeighborSignal(target.pos()));
+            case "redstone" -> ProgramProjection.loadedArea(level, new net.minecraft.world.phys.AABB(target.pos()).inflate(2))
+                    ? new ProgramFactor.Numeric(level.getBestNeighborSignal(target.pos())) : ProgramFactor.Empty.INSTANCE;
             case "energy" -> org.academy.internal.common.util.EnergyChargeHelper.blockEnergyFraction(level, target.pos())
                     .stream().mapToObj(ratio -> (ProgramFactor) new ProgramFactor.Numeric(ratio)).findFirst().orElse(ProgramFactor.Empty.INSTANCE);
             default -> {
@@ -454,7 +506,7 @@ public final class ProgramFactorSpatialNodes {
     }
 
     private static float hardness(ServerPlayer player, BlockTarget target) {
-        return target.state().getDestroySpeed(player.level(), target.pos());
+        return target.state().getDestroySpeed(target.level(), target.pos());
     }
 
     private static ProgramFactor parseTarget(ProgramVmContext context, String kind, String text) {
@@ -535,13 +587,19 @@ public final class ProgramFactorSpatialNodes {
                 .floorToInt(0, maximum)).orElse(fallback);
     }
 
-    private static ProgramNodeStep filterBlocks(ProgramVmContext context, ProgramInputView inputs,
+    static ProgramNodeStep filterBlocks(ProgramVmContext context, ProgramInputView inputs,
                                                 Predicate<BlockTarget> blocks, Predicate<ProgramFactor> others) {
         // Resolve providers once for this synchronous filter, never across nodes or deferred actions.
         var player = caster(context);
         var area = ProgramReach.query(player).resolve();
-        return collection(factors(inputs).stream().filter(factor -> factor instanceof ProgramFactor.Vector point
-                ? block(player, area, point.value()).filter(blocks).isPresent() : others.test(factor)).toList());
+        return collection(factors(inputs).stream().filter(factor -> {
+            if (factor instanceof ProgramFactor.Vector point) return block(player, area, point.value()).filter(blocks).isPresent();
+            if (factor instanceof ProgramFactor.Projection phase && phase.entity().isEmpty()) {
+                return ProgramProjection.resolve(context, phase).blockAvailable(player, false)
+                        && block(player, area, ProgramVector.addressed(phase.address())).filter(blocks).isPresent();
+            }
+            return others.test(factor);
+        }).toList());
     }
 
     private static Optional<BlockTarget> block(ProgramVmContext context, ProgramVector vector) {
@@ -551,15 +609,25 @@ public final class ProgramFactorSpatialNodes {
 
     private static Optional<BlockTarget> block(ServerPlayer player, ProgramReach.Area area, ProgramVector vector) {
         var local = new Vec3(vector.x(), vector.y(), vector.z());
-        if (!area.contains(local)) return Optional.empty();
+        var level = player.level();
+        var address = vector.position(level.dimension().identifier());
+        if (ProgramProjection.remote(player, address, area)) {
+            var point = ProgramProjection.at(player, address);
+            if (point == null) return Optional.empty();
+            level = point.level();
+        }
         var pos = BlockPos.containing(local);
-        if (player.level().isOutsideBuildHeight(pos) || !player.level().hasChunkAt(pos)) return Optional.empty();
-        return Optional.of(new BlockTarget(pos, player.level().getBlockState(pos)));
+        var chunk = ProgramProjection.loaded(level, pos);
+        if (chunk == null) return Optional.empty();
+        return Optional.of(new BlockTarget(level, pos, chunk.getBlockState(pos)));
     }
 
     private static ProgramWorldPosition position(ProgramVmContext context, ProgramInputView inputs) {
-        var vector = vector(inputs, "position");
-        return new ProgramWorldPosition(caster(context).level().dimension().identifier(), vector.x(), vector.y(), vector.z());
+        return position(context, vector(inputs, "position"));
+    }
+
+    private static ProgramWorldPosition position(ProgramVmContext context, ProgramVector vector) {
+        return vector.position(caster(context).level().dimension().identifier());
     }
 
     static double queryRadius(ProgramInputView inputs, double limit) {
@@ -594,8 +662,16 @@ public final class ProgramFactorSpatialNodes {
     }
 
     private static Entity entity(ProgramVmContext context, ProgramInputView inputs, String port) {
-        var value = inputs.requireCompatible(port, FACTOR).value();
-        return value instanceof ProgramFactor.Entity ref ? caster(context).level().getEntity(ref.id()) : null;
+        return entity(context, (ProgramFactor) inputs.requireCompatible(port, FACTOR).value());
+    }
+
+    static Entity entity(ProgramVmContext context, ProgramFactor value) {
+        if (value instanceof ProgramFactor.Projection phase && phase.entity().isPresent()) {
+            var handle = ProgramProjection.handles(context).find(phase);
+            return handle != null && handle.available(caster(context), false) ? handle.requireEntity(caster(context)) : null;
+        }
+        var entity = value instanceof ProgramFactor.Entity ref ? caster(context).level().getEntity(ref.id()) : null;
+        return entity != null && resolver(context).positionOf(entity).isPresent() ? entity : null;
     }
 
     private static ProgramNodeStep value(ProgramFactor value) {
@@ -606,7 +682,7 @@ public final class ProgramFactorSpatialNodes {
         return ProgramNodeStep.data(Map.of("value", new ProgramValue<>(FACTOR_COLLECTION, new ProgramFactor.Collection(values))));
     }
 
-    private record BlockTarget(BlockPos pos, BlockState state) {}
+    record BlockTarget(ServerLevel level, BlockPos pos, BlockState state) {}
     public record BoxConfiguration(String kind, boolean includeAir) {
         private static final Codec<BoxConfiguration> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.STRING.validate(kind -> switch (kind) {
@@ -623,5 +699,5 @@ public final class ProgramFactorSpatialNodes {
             }
         }
     }
-    private record MeasuredEntity(ProgramFactor.Entity reference, double data) {}
+    private record MeasuredEntity(ProgramFactor reference, double data) {}
 }

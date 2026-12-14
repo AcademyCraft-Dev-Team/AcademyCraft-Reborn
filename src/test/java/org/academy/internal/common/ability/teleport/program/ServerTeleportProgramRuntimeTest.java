@@ -35,6 +35,10 @@ class ServerTeleportProgramRuntimeTest {
         assertEquals(30.0f, ServerTeleportProgramRuntime.entityCost(2.0f, 16.0));
         assertEquals(60.0f, ServerTeleportProgramRuntime.entityCost(2.0f, 32.0));
         assertEquals(120.0f, ServerTeleportProgramRuntime.entityCost(2.0f, 64.0));
+        for (double distance : new double[]{64.01, 512, 30_000_000}) {
+            assertEquals(ServerTeleportProgramRuntime.entityCost(2.0f, 64),
+                    ServerTeleportProgramRuntime.entityCost(2.0f, distance));
+        }
     }
 
     @Test

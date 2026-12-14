@@ -37,6 +37,12 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeCatalog;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds;
 import org.academy.internal.common.ability.accelerator.program.ServerAcceleratorProgramRuntime;
+import org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeCatalog;
+import org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds;
+import org.academy.internal.common.ability.darkmatter.program.ServerDarkmatterProgramRuntime;
+import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeCatalog;
+import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds;
+import org.academy.internal.common.ability.meltdowner.program.ServerMeltdownerProgramRuntime;
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeCatalog;
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeIds;
 import org.academy.internal.common.ability.electromaster.program.ServerElectromasterProgramRuntime;
@@ -147,6 +153,32 @@ public final class ProgramSpaceGameTest {
                     && !CurrentRecharge.Server.hasArtificialSignal(local, netherPos), "Redstone pulse entered the wrong dimension");
             signal.transaction.rollback();
             check(!CurrentRecharge.Server.hasArtificialSignal(remote, netherPos), "Signal rollback failed");
+            enable(player, Skills.MAGNET_MANIPULATION.get());
+            var cell = netherPos.west(2);
+            var original = remote.getBlockState(cell);
+            var control = local.getBlockState(cell);
+            var slot = player.getInventory().getItem(8);
+            try {
+                player.getInventory().setItem(8, net.minecraft.world.item.ItemStack.EMPTY);
+                remote.setBlock(cell, Blocks.IRON_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
+                var transfer = new Run(player);
+                var address = (ProgramFactor.Projection) transfer.address(remote, cell).get("value").value();
+                var config = new ElectromasterProgramNodeCatalog.MagneticConfiguration(1,
+                        ElectromasterProgramNodeCatalog.EnergyTargetType.BLOCK,
+                        ElectromasterProgramNodeCatalog.MagneticMode.TRANSFER, false);
+                transfer.execute(ElectromasterProgramNodeIds.MAGNETIC_MOVE,
+                        new ProgramGroupAction.Configuration<>(config, false),
+                        Map.of("position", List.of(new ProgramValue<>(VECTOR, ProgramVector.addressed(address.address()))),
+                                "slot", List.of(new ProgramValue<>(FLOAT, 9.0)),
+                                "collect", List.of(new ProgramValue<>(BOOLEAN, true))));
+                transfer.commit();
+                check(remote.getBlockState(cell).isAir() && local.getBlockState(cell) == control
+                        && player.getInventory().getItem(8).is(Blocks.IRON_BLOCK.asItem()), "Magnetic transfer world mismatch");
+                System.out.println("PRECISION_PASS magnetic_transfer_remote_collect");
+            } finally {
+                player.getInventory().setItem(8, slot);
+                remote.setBlock(cell, original, Block.UPDATE_CLIENTS);
+            }
 
             var point = Vec3.atCenterOf(netherPos);
             victim.setPos(point.x, point.y + 1, point.z);
@@ -194,6 +226,7 @@ public final class ProgramSpaceGameTest {
             lethal.commit();
             check(victim.deaths == 1 && victim.killer == player && victim.cta, "Lethal arc lost attribution or settled twice");
             verifyMovement(player, remote, netherPos);
+            verifyMatter(player, remote, netherPos.east(2));
         } finally {
             ProgramSpacePolicy.release(player);
             owner = null;
@@ -206,6 +239,10 @@ public final class ProgramSpaceGameTest {
     }
 
     private static void verifyMovement(ServerPlayer player, ServerLevel remote, BlockPos pos) {
+        AbilityProgramDefinitions.all().stream().flatMap(definition -> definition.editorCatalog().entries().stream()
+                .filter(entry -> entry.type().role() == ProgramNodeRole.ACTION && entry.visible())
+                .map(entry -> entry.id().toString())).distinct().sorted()
+                .forEach(id -> System.out.println("PRECISION_ACTION " + id));
         var system = AbilitySystemServer.getSystem(player);
         var target = new Victim(remote);
         var start = Vec3.atCenterOf(pos.above());
@@ -242,6 +279,17 @@ public final class ProgramSpaceGameTest {
 
             system.setPlayerAbilityCategory(player.getUUID(), AbilityCategories.ACCELERATOR.get());
             enable(player, Skills.VECTOR_ACCEL.get());
+            var push = new Run(player, AcceleratorProgramNodeCatalog.ACCELERATOR, new ServerAcceleratorProgramRuntime(player));
+            var previousVelocity = target.getDeltaMovement();
+            push.execute(AcademyCraft.academy("program/core/action/factor_vector_push"),
+                    new ProgramGroupAction.Configuration<>("entity", false),
+                    Map.of("entity", List.of(push.subject(remote, pos, target)),
+                            "direction", List.of(new ProgramValue<>(VECTOR, new ProgramVector(1, 0, 0))),
+                            "velocity", List.of(new ProgramValue<>(FLOAT, 10.0))));
+            push.commit();
+            check(target.getDeltaMovement().x > previousVelocity.x, "Projected velocity did not reach the remote entity");
+            push.transaction.rollback();
+            check(target.getDeltaMovement().equals(previousVelocity), "Projected velocity did not roll back");
             var displacement = new Run(player, AcceleratorProgramNodeCatalog.ACCELERATOR, new ServerAcceleratorProgramRuntime(player));
             displacement.execute(AcceleratorProgramNodeIds.DISPLACE_TARGET,
                     new ProgramGroupAction.Configuration<>(new AcceleratorProgramNodeCatalog.DisplacementConfiguration(0), false),
@@ -251,10 +299,69 @@ public final class ProgramSpaceGameTest {
             displacement.commit();
             check(cp() < before && !VitalSuppressionService.isSuppressed(target), "Vector motion lost cost or inflicted damage");
             displacement.transaction.rollback();
+            enable(player, Skills.KINETIC_ENERGY_APPLIED.get());
+            var outside = new Victim(remote);
+            try {
+                outside.setPos(start.x + 4, start.y, start.z);
+                check(remote.addFreshEntity(outside), "Missing shockwave control");
+                var health = target.getHealth();
+                var control = outside.getHealth();
+                var wave = new Run(player, AcceleratorProgramNodeCatalog.ACCELERATOR, new ServerAcceleratorProgramRuntime(player));
+                var address = (ProgramFactor.Projection) wave.address(remote, pos.above()).get("value").value();
+                wave.execute(AcceleratorProgramNodeIds.KINETIC_SHOCKWAVE,
+                        new ProgramGroupAction.Configuration<>(new AcceleratorProgramNodeCatalog.ShockwaveConfiguration(1, false, 2), false),
+                        Map.of("position", List.of(new ProgramValue<>(VECTOR, ProgramVector.addressed(address.address()))),
+                                "direction", List.of(new ProgramValue<>(VECTOR, new ProgramVector(1, 0, 0)))));
+                wave.commit();
+                check(target.getHealth() < health && outside.getHealth() == control, "Wrong shockwave dimension or radius");
+            } finally {
+                outside.discard();
+            }
         } finally {
             target.discard();
             remote.setBlock(destination, previous, Block.UPDATE_CLIENTS);
             remote.setBlock(destination.above(), head, Block.UPDATE_CLIENTS);
+        }
+    }
+
+    private static void verifyMatter(ServerPlayer player, ServerLevel remote, BlockPos pos) {
+        var system = AbilitySystemServer.getSystem(player);
+        system.setPlayerAbilityCategory(player.getUUID(), AbilityCategories.DARKMATTER.get());
+        enable(player, Skills.DARKMATTER_GENERATION.get());
+        system.getDarkmatterResourceManager().reconcile(player);
+        enable(player, Skills.DARKMATTER_SHAPING.get());
+        enable(player, Skills.DARKMATTER_DISASSEMBLE.get());
+        check(system.getDarkmatterResourceManager().debugSetPools(player, 100, 0, 0, 0), "Missing matter");
+        var before = remote.getBlockState(pos);
+        var local = player.level().getBlockState(pos);
+        var target = new Victim(remote);
+        try {
+            remote.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            var shape = new Run(player, DarkmatterProgramNodeCatalog.DARKMATTER, new ServerDarkmatterProgramRuntime(player));
+            var address = (ProgramFactor.Projection) shape.address(remote, pos).get("value").value();
+            var config = new ProgramFactorAbilityNodes.Construction("solid",
+                    org.academy.api.common.ability.darkmatter.DarkmatterLiquid.WATER, 1, 2);
+            shape.execute(AcademyCraft.academy("program/core/action/darkmatter_construct"),
+                    new ProgramGroupAction.Configuration<>(config, false),
+                    Map.of("position", List.of(new ProgramValue<>(VECTOR, ProgramVector.addressed(address.address())))));
+            shape.commit();
+            check(!remote.getBlockState(pos).isAir() && player.level().getBlockState(pos) == local, "Wrong shaping world");
+            var point = Vec3.atCenterOf(pos.above());
+            target.setPos(point.x, point.y, point.z);
+            check(remote.addFreshEntity(target), "Missing disassembly subject");
+            var health = target.getHealth();
+            var destroy = new Run(player, DarkmatterProgramNodeCatalog.DARKMATTER, new ServerDarkmatterProgramRuntime(player));
+            var collection = new ProgramFactor.Collection(List.of((ProgramFactor) destroy.address(remote, pos).get("value").value(),
+                    destroy.subject(remote, pos, target).value()));
+            destroy.execute(DarkmatterProgramNodeIds.DISASSEMBLE,
+                    new ProgramGroupAction.Configuration<>(new DarkmatterProgramNodeCatalog.PowerConfiguration(1), true),
+                    Map.of("targets", List.of(new ProgramValue<>(FACTOR_COLLECTION, collection))));
+            destroy.commit();
+            check(remote.getBlockState(pos).isAir() && player.level().getBlockState(pos) == local
+                    && target.getHealth() < health, "Wrong disassembly dimension or target");
+        } finally {
+            target.discard();
+            remote.setBlock(pos, before, Block.UPDATE_CLIENTS);
         }
     }
 
@@ -281,7 +388,7 @@ public final class ProgramSpaceGameTest {
         if (!value) throw new IllegalStateException(failure);
     }
 
-    private static final class Run {
+    static final class Run {
         private final ProgramActionTransaction transaction;
         private final ProgramVmContext context;
         private final Identifier category;
@@ -307,7 +414,7 @@ public final class ProgramSpaceGameTest {
         }
 
         @SuppressWarnings("unchecked")
-        private <C> Map<String, ProgramValue<?>> execute(Identifier id, C config, Map<String, List<ProgramValue<?>>> inputs) {
+        <C> Map<String, ProgramValue<?>> execute(Identifier id, C config, Map<String, List<ProgramValue<?>>> inputs) {
             var definition = AbilityProgramDefinitions.require(category);
             var node = (ProgramNodeExecutor<C>) definition.executors().find(id);
             check(node != null, "Missing registered node " + id);
@@ -321,6 +428,17 @@ public final class ProgramSpaceGameTest {
 
         Map<String, ProgramValue<?>> status(ServerLevel level, BlockPos pos) {
             return execute(AcademyCraft.academy("program/core/query/phase_chunk_status"), false, inputs(level, pos));
+        }
+
+        @SuppressWarnings("unchecked")
+        ProgramNodeStep migrate(ProgramInputView inputs) {
+            var id = inputs.first("entity").isPresent() ? MeltdownerProgramNodeIds.ENTITY_TRANSFER
+                    : MeltdownerProgramNodeIds.BLOCK_TRANSFER;
+            var executor = (ProgramNodeExecutor<ProgramGroupAction.Configuration<MeltdownerProgramNodeCatalog.TransferConfiguration>>)
+                    AbilityProgramDefinitions.require(category).executors().find(id);
+            context.enterNode(1001, id);
+            return executor.execute(context, new ProgramGroupAction.Configuration<>(
+                    new MeltdownerProgramNodeCatalog.TransferConfiguration(false, 1, 1, 1, 0), false), inputs);
         }
 
         @SuppressWarnings("unchecked")
@@ -510,6 +628,7 @@ public final class ProgramSpaceGameTest {
             }
             check(!remote.getForceLoadedChunks().contains(ChunkPos.pack(pos)), "Persistent forced chunk leaked");
             verify(helper, peer.player());
+            verifyZeroTransfer();
             after(((Number) status.get("ticks").value()).intValue() + 1, () -> {
                 check(!ticket(pos) && request.status(remote, pos).get("reason").value().equals("COOLDOWN"),
                         "Action or query renewed the lease");
@@ -523,6 +642,96 @@ public final class ProgramSpaceGameTest {
                 }
                 after(ProgramChunkLeases.COOLDOWN_TICKS + 1, () -> await(newAction(), Finish.DISCONNECT));
             });
+        }
+
+        void verifyZeroTransfer() {
+            var player = peer.player();
+            owner = player;
+            var system = AbilitySystemServer.getSystem(player);
+            system.setPlayerAbilityCategory(player.getUUID(), AbilityCategories.MELTDOWNER.get());
+            enable(player, Skills.ZERO_DIMENSION_POINT.get());
+            var start = pos.above(3);
+            var end = new BlockPos((player.getBlockX() & ~15) + 8, 90, (player.getBlockZ() & ~15) + 8);
+            var home = player.level();
+            check(start.distSqr(end) > 64 * 64 && home.hasChunkAt(end), "Invalid long transfer fixture");
+            var target = new Victim(remote);
+            var center = Vec3.atCenterOf(start);
+            target.setPos(center.x, center.y, center.z);
+            target.setNoGravity(true);
+            target.setNoAi(true);
+            target.setInvulnerable(true);
+            check(remote.addFreshEntity(target), "Missing zero dimension subject");
+            var absent = new BlockPos(3_200_000, 76, -3_200_000);
+            var rejected = new Run(player, MeltdownerProgramNodeCatalog.MELTDOWNER,
+                    new ServerMeltdownerProgramRuntime(player), ProgramActionTransaction.sequential());
+            var before = cp();
+            try {
+                rejected.migrate(transferInputs(rejected, target, start, absent));
+                throw new IllegalStateException("Zero dimension loaded missing endpoint");
+            } catch (ProgramActionTransaction.SettlementException expected) {
+                check(cp() == before && !home.hasChunkAt(absent), "Denied transfer paid or loaded chunk");
+            }
+            var run = new Run(player, MeltdownerProgramNodeCatalog.MELTDOWNER,
+                    new ServerMeltdownerProgramRuntime(player), ProgramActionTransaction.sequential());
+            var inputs = transferInputs(run, target, start, end);
+            check(run.migrate(inputs).directive() == ProgramNodeStep.Directive.RETRY, "Zero dimension did not prepare");
+            after(22, () -> {
+                try {
+                    check(run.migrate(inputs).directive() == ProgramNodeStep.Directive.CONTINUE, "Zero dimension did not settle");
+                    run.commit();
+                    run.transaction.release();
+                    var arrived = home.getEntity(target.getUUID());
+                    check(arrived != null && arrived.position().distanceToSqr(Vec3.atCenterOf(end)) < 1e-8
+                            && remote.getEntity(target.getUUID()) == null && cp() < before, "Wrong zero dimension result");
+                    System.out.println("PRECISION_PASS zero_entity_transfer_cross_dimension " + Math.sqrt(start.distSqr(end)));
+                } finally {
+                    var arrived = home.getEntity(target.getUUID());
+                    if (arrived != null) arrived.discard();
+                    if (!target.isRemoved()) target.discard();
+                }
+                verifyZeroBlock(start, end);
+            });
+        }
+
+        void verifyZeroBlock(BlockPos start, BlockPos end) {
+            var player = peer.player();
+            var home = player.level();
+            var source = remote.getBlockState(start);
+            var previous = home.getBlockState(end);
+            remote.setBlock(start, Blocks.GOLD_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
+            home.setBlock(end, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            var run = new Run(player, MeltdownerProgramNodeCatalog.MELTDOWNER,
+                    new ServerMeltdownerProgramRuntime(player), ProgramActionTransaction.sequential());
+            var address = (ProgramFactor.Projection) run.address(remote, start).get("value").value();
+            var inputs = new ProgramInputView(Map.of(
+                    "source_position", List.of(new ProgramValue<>(VECTOR, ProgramVector.addressed(address.address()))),
+                    "target_position", List.of(new ProgramValue<>(VECTOR, new ProgramVector(end.getX() + .5,
+                            end.getY() + .5, end.getZ() + .5)))));
+            var before = cp();
+            check(run.migrate(inputs).directive() == ProgramNodeStep.Directive.RETRY, "Zero block did not prepare");
+            after(22, () -> {
+                try {
+                    check(run.migrate(inputs).directive() == ProgramNodeStep.Directive.CONTINUE, "Zero block did not settle");
+                    run.commit();
+                    run.transaction.release();
+                    check(remote.getBlockState(start).isAir() && home.getBlockState(end).is(Blocks.GOLD_BLOCK)
+                            && cp() < before, "Wrong zero block result");
+                    System.out.println("PRECISION_PASS zero_block_transfer_cross_dimension " + Math.sqrt(start.distSqr(end)));
+                } finally {
+                    remote.setBlock(start, source, Block.UPDATE_CLIENTS);
+                    home.setBlock(end, previous, Block.UPDATE_CLIENTS);
+                    owner = null;
+                }
+            });
+        }
+
+        ProgramInputView transferInputs(Run run, Victim target, BlockPos start, BlockPos end) {
+            var address = (ProgramFactor.Projection) run.address(remote, start).get("value").value();
+            return new ProgramInputView(Map.of(
+                    "entity", List.of(run.subject(remote, start, target)),
+                    "source_position", List.of(new ProgramValue<>(VECTOR, ProgramVector.addressed(address.address()))),
+                    "target_position", List.of(new ProgramValue<>(VECTOR, new ProgramVector(end.getX() + .5,
+                            end.getY() + .5, end.getZ() + .5)))));
         }
 
         void dieDuringScan() {

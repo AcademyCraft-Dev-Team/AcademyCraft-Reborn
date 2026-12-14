@@ -46,7 +46,9 @@ public final class SingleEntityTransfer {
     /** Read-only admission for an already resident same-level movement. Never settles defenses. */
     public static @Nullable Status residentRejection(LivingEntity caster, LivingEntity target, AABB destination,
                                                      EntitySpatialTransfers.Admission admission) {
-        if (!(caster.level() instanceof ServerLevel level) || target.level() != level
+        var binding = org.academy.api.server.ability.program.PrecisionTarget.current(caster);
+        if (!(target.level() instanceof ServerLevel level) || caster.level() != level
+                && (binding == null || binding.entity() != target || !binding.valid())
                 || !supported(target, admission)) return Status.UNSUPPORTED;
         if (!admitted(caster, target, admission) || EntityMotionGuard.wouldBlockTeleportFrom(caster, target)) {
             return Status.DENIED;
@@ -57,13 +59,16 @@ public final class SingleEntityTransfer {
     /** Same transfer and recovery guarantees without creating a chunk lease or requesting a chunk. */
     public static EntitySpatialTransfers.Result transferResident(LivingEntity caster, LivingEntity target,
             Vec3 destination, EntitySpatialTransfers.Admission admission) {
-        var dimension = caster.level().dimension();
+        var binding = org.academy.api.server.ability.program.PrecisionTarget.current(caster);
+        if (target.level() != caster.level() && (binding == null || binding.entity() != target || !binding.valid()))
+            return result(Status.DENIED, null);
+        var dimension = target.level().dimension();
         var start = new EntitySpatialTransfers.Address(dimension, target.position());
         var end = new EntitySpatialTransfers.Address(dimension, destination);
         return transfer(caster, new EntitySpatialTransfers.Target(target.getUUID(), start), end, admission, true);
     }
 
-    private static EntitySpatialTransfers.Result transfer(LivingEntity caster,
+    static EntitySpatialTransfers.Result transfer(LivingEntity caster,
             EntitySpatialTransfers.Target selection, EntitySpatialTransfers.Address destination,
             EntitySpatialTransfers.Admission admission, boolean resident) {
         Objects.requireNonNull(caster, "caster");

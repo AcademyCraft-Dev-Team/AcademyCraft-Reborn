@@ -82,7 +82,10 @@ public final class BlockTransferRuntime {
     public static BlockSpatialTransfers.Result directTranslation(LivingEntity actor, BlockPos source, BlockPos offset,
             BiPredicate<ServerLevel, BlockPos> permission, boolean execute) {
         var mode = execute ? Preparation.DIRECT : Preparation.DIRECT_PREVIEW;
-        var result = prepare(actor, translation(actor, source, offset), permission, mode);
+        var binding = org.academy.api.server.ability.program.PrecisionTarget.current(actor);
+        var world = binding == null ? actor.level().dimension() : binding.level().dimension();
+        var request = new BlockSpatialTransfers.Request(world, List.of(source), world, source.offset(offset), Rotation.NONE);
+        var result = prepare(actor, request, permission, mode);
         if (!execute || result.preview() == null) return result;
         var id = result.preview().id();
         try {

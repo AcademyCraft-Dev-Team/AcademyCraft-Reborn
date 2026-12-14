@@ -5,6 +5,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import org.academy.api.server.ability.program.PrecisionTarget;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -136,7 +137,8 @@ public final class VectorOperationRuntime {
         Objects.requireNonNull(authority);
         Objects.requireNonNull(effect);
         Objects.requireNonNull(request);
-        var level = actor.level();
+        var binding = PrecisionTarget.current(actor.subject());
+        var level = binding == null ? actor.level() : binding.level();
         var state = state(level.getServer());
         prunePlans(state, level.getServer().getTickCount());
         var projectile = resolve(level, state, effect);
@@ -145,7 +147,7 @@ public final class VectorOperationRuntime {
         if (selected.provider == null || !selected.descriptor.supports(request.operation())) {
             return rejectedPreparation(selected.descriptor.detail());
         }
-        var reason = admission(actor, authority, projectile, request);
+        var reason = admission(actor, authority, projectile, request, binding);
         if (!reason.isEmpty()) return rejectedPreparation(reason);
         if (unavailableClaim(state, actor, projectile)) {
             return rejectedPreparation("effect_already_claimed");
@@ -197,9 +199,10 @@ public final class VectorOperationRuntime {
             state.plans.remove(plan.token());
             return result(VectorOperationResult.Status.STALE, "expired_plan");
         }
-        var projectile = resolve(actor.level(), state, pending.effect);
+        var level = pending.binding == null ? actor.level() : pending.binding.level();
+        var projectile = resolve(level, state, pending.effect);
         if (projectile == null) return finish(pending, VectorOperationResult.Status.STALE, "stale_effect");
-        var reason = admission(actor, pending.authority, projectile, pending.request);
+        var reason = admission(actor, pending.authority, projectile, pending.request, pending.binding);
         if (!reason.isEmpty()) return finish(pending, VectorOperationResult.Status.REJECTED, reason);
         var selection = select(projectile);
         if (selection.provider != pending.provider || !selection.descriptor.supports(pending.request.operation())) {
@@ -234,8 +237,8 @@ public final class VectorOperationRuntime {
             var delegate = Objects.requireNonNull(pending.provider.start(actor, projectile, pending.request), "Provider returned no handle");
             claim.lease = new VectorControlLease(server.getTickCount(), pending.request.durationTicks(),
                     () -> { requireThread(server); return server.getTickCount(); },
-                    () -> resolve(actor.level(), state, pending.effect) == projectile
-                            && admission(actor, pending.authority, projectile, pending.request).isEmpty()
+                    () -> resolve(level, state, pending.effect) == projectile
+                            && admission(actor, pending.authority, projectile, pending.request, pending.binding).isEmpty()
                             && pending.provider.bindingGeneration(projectile) == pending.bindingGeneration
                             && "".equals(pending.provider.rejectionReason(actor, projectile, pending.request))
                             && projectile.getOwner() == actor.subject(),
@@ -250,14 +253,15 @@ public final class VectorOperationRuntime {
     }
 
     private static String admission(AbilityActorContext actor, VectorOperationAuthority authority,
-                                    Projectile projectile, VectorOperationRequest request) {
+                                    Projectile projectile, VectorOperationRequest request, PrecisionTarget binding) {
         var subject = actor.subject();
         if (!subject.isAlive() || subject.isRemoved() || subject.isSpectator()
                 || subject instanceof ServerPlayer player && player.hasDisconnected()) return "actor_unavailable";
-        if (projectile.isRemoved() || projectile.level() != actor.level()
+        if (projectile.isRemoved() || projectile.level() != (binding == null ? actor.level() : binding.level())
                 || actor.level().getEntity(subject.getUUID()) != subject) return "world_or_instance_changed";
         if (!Double.isFinite(projectile.position().lengthSqr())
-                || subject.distanceToSqr(projectile) > request.maximumRange() * request.maximumRange()) return "out_of_range";
+                || (binding == null ? subject.distanceToSqr(projectile) > request.maximumRange() * request.maximumRange()
+                : binding.entity() != projectile || !binding.valid())) return "out_of_range";
         try {
             return authority.mayOperate(actor, projectile, request) ? "" : "authority_denied";
         } catch (RuntimeException failure) {
@@ -277,7 +281,7 @@ public final class VectorOperationRuntime {
         if (claim == null || claim.reference.get() != projectile) return false;
         var pending = claim.pending;
         var actor = pending.actor.subject();
-        if (!admission(pending.actor, pending.authority, projectile, pending.request).isEmpty()) {
+        if (!admission(pending.actor, pending.authority, projectile, pending.request, pending.binding).isEmpty()) {
             // A native impact may split into several damage calls. Releasing a revoked lease
             // must not admit the second part of that same tick's impact.
             state.deniedImpacts.put(projectile.getUUID(),
@@ -389,6 +393,7 @@ public final class VectorOperationRuntime {
     private record RequestKey(UUID actorId, UUID requestId) {}
 
     private static final class Pending {
+        final PrecisionTarget binding;
         final VectorOperationPlan plan;
         final RequestKey key;
         final AbilityActorContext actor;
@@ -406,6 +411,7 @@ public final class VectorOperationRuntime {
             this.plan = plan;
             this.key = key;
             this.actor = actor;
+            binding = PrecisionTarget.current(actor.subject());
             this.authority = authority;
             this.effect = effect;
             this.request = request;

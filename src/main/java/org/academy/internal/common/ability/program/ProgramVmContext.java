@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 public final class ProgramVmContext implements ProgramExecutionContext {
     private final long gameTime;
@@ -57,6 +58,14 @@ public final class ProgramVmContext implements ProgramExecutionContext {
     public Optional<ProgramTargetResolver> targetResolver() {
         return attachment(ProgramExecutionFrame.class)
                 .flatMap(frame -> frame.environment(ProgramTargetResolver.class));
+    }
+
+    @Override
+    public Optional<UUID> launchedProjectile() {
+        return attachment(ProgramExecutionFrame.class).flatMap(ProgramExecutionFrame::invocation)
+                .flatMap(ProgramInvocationContext::launchedProjectile)
+                .filter(id -> targetResolver().flatMap(resolver ->
+                        AbilityProgramTriggerRuntime.currentLaunch(resolver.caster())).filter(id::equals).isPresent());
     }
 
     public Optional<ProgramValue<?>> variable(String name) {

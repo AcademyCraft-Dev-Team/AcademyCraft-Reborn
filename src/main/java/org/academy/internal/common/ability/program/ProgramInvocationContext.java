@@ -42,6 +42,7 @@ public final class ProgramInvocationContext {
     private boolean errorsSilenced;
     private @Nullable PackageLibrary packages;
     private @Nullable Event blockEvent;
+    private @Nullable UUID launchedProjectile;
     private Map<String, org.academy.api.common.ability.program.ProgramValue<?>> eventArguments = Map.of();
     private boolean attentionCaptured;
     private boolean loopStopRequested;
@@ -149,6 +150,17 @@ public final class ProgramInvocationContext {
 
     public Optional<String> chatMessage() {
         return Optional.ofNullable(chatMessage);
+    }
+
+    void bindLaunch(UUID projectile) {
+        if (trigger != ProgramTriggers.Type.OWNED_PROJECTILE || launchedProjectile != null) {
+            throw new IllegalStateException("Not an unbound projectile launch");
+        }
+        launchedProjectile = Objects.requireNonNull(projectile);
+    }
+
+    Optional<UUID> launchedProjectile() {
+        return Optional.ofNullable(launchedProjectile);
     }
 
     public ProgramRunTrace runTrace() {

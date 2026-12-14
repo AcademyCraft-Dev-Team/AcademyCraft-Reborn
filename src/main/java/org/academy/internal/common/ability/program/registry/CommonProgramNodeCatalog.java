@@ -290,6 +290,14 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
                 ProgramNodeRole.ENTRY,
                 ProgramNodePurity.PURE
         ));
+        put(result, CommonProgramNodeIds.TRIGGER_OWNED_PROJECTILE, type(
+                unitCodec(),
+                _ -> new ProgramNodeSchema(List.of(), List.of(
+                        ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW),
+                        ProgramPortDefinition.output("projectile", ProgramValueTypes.FACTOR))),
+                ProgramNodeRole.ENTRY,
+                ProgramNodePurity.PURE
+        ));
         put(result, CommonProgramNodeIds.TRIGGER_MOVEMENT, type(
                 MovementTriggerConfiguration.CODEC,
                 _ -> entrySchema(),

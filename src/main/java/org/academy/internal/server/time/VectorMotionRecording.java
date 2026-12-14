@@ -47,7 +47,8 @@ final class VectorMotionRecording extends VectorTimeRuntime.Session implements V
 
     private boolean admitted() {
         if (teleportAttempted || !eligible(target, true) || target.noPhysics
-                || actor.distanceToSqr(target) > CONTROL_RANGE * CONTROL_RANGE) return false;
+                || (binding == null ? actor.distanceToSqr(target) > CONTROL_RANGE * CONTROL_RANGE
+                : !binding.valid())) return false;
         if (actor == target) return !redirect;
         if (target instanceof Player || TeamRelations.areAllied(actor, target) || TeamRelations.areAllied(target, actor)
                 || actor instanceof Player player && FriendlyFireSetting.shouldPrevent(player, target)) return false;
@@ -137,7 +138,8 @@ final class VectorMotionRecording extends VectorTimeRuntime.Session implements V
 
     private double travel(Vec3 start, Vec3 end) {
         if (!Double.isFinite(end.lengthSqr()) || start.distanceToSqr(end) > MAX_STEP * MAX_STEP + 1.0e-6
-                || actor != target && actor.position().distanceToSqr(end) > CONTROL_RANGE * CONTROL_RANGE) return 0;
+                || actor != target && (binding == null ? actor.position().distanceToSqr(end) > CONTROL_RANGE * CONTROL_RANGE
+                : !binding.permits(end))) return 0;
         var delta = end.subtract(start);
         var body = target.getBoundingBox().move(start.subtract(target.position()));
         var swept = body.expandTowards(delta);

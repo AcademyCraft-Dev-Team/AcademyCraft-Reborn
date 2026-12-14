@@ -211,6 +211,11 @@ public final class DarkmatterShaping extends Skill {
 
         public static boolean constructBlock(ServerPlayer player, net.minecraft.core.BlockPos position,
                                              DarkmatterBlockProfile profile, float costMultiplier, net.minecraft.core.Direction face) {
+            return constructBlock(player.level(), player, position, profile, costMultiplier, face);
+        }
+
+        public static boolean constructBlock(net.minecraft.server.level.ServerLevel level, ServerPlayer player,
+                net.minecraft.core.BlockPos position, DarkmatterBlockProfile profile, float costMultiplier, net.minecraft.core.Direction face) {
             var skill = Skills.DARKMATTER_SHAPING.get();
             if (!skill.isEnabled(player) || !Float.isFinite(costMultiplier) || costMultiplier <= 0) return false;
             var system = AbilitySystemServer.getSystem(player);
@@ -220,8 +225,8 @@ public final class DarkmatterShaping extends Skill {
                     * costMultiplier / shape.outputCount();
             java.util.function.BooleanSupplier settle = () -> system.getDarkmatterResourceManager().consume(player, cost, skill, skill.getIterationTicks(player));
             var placed = profile.behavior().realShaping()
-                    ? org.academy.api.server.ability.darkmatter.RealShaping.placeAt(player, position, face, profile, settle)
-                    : DarkmatterBlocks.place(player, position, profile, settle);
+                    ? org.academy.api.server.ability.darkmatter.RealShaping.placeAt(level, player, position, face, profile, settle)
+                    : DarkmatterBlocks.place(level, player, position, profile, settle);
             if (placed) {
                 skill.reportTrigger(player);
                 skill.reportActivity(player, true);
@@ -232,6 +237,11 @@ public final class DarkmatterShaping extends Skill {
 
         public static DarkmatterBlocks.LiquidPlacement constructLiquid(ServerPlayer player, net.minecraft.core.BlockPos position,
                                                                       DarkmatterLiquid liquid, float multiplier) {
+            return constructLiquid(player.level(), player, position, liquid, multiplier);
+        }
+
+        public static DarkmatterBlocks.LiquidPlacement constructLiquid(net.minecraft.server.level.ServerLevel level,
+                ServerPlayer player, net.minecraft.core.BlockPos position, DarkmatterLiquid liquid, float multiplier) {
             var skill = Skills.DARKMATTER_SHAPING.get();
             var system = AbilitySystemServer.getSystem(player);
             if (!skill.isEnabled(player) || !DarkmatterShape.BLOCK.isUnlockedAt(system.getPlayerLevel(player.getUUID()))
@@ -239,7 +249,7 @@ public final class DarkmatterShaping extends Skill {
                 return DarkmatterBlocks.LiquidPlacement.UNAVAILABLE;
             }
             var cost = shapingCost(liquid.baseMatterCost(), skill.getEffectiveProficiencyMilestone(player)) * multiplier;
-            var result = DarkmatterBlocks.placeLiquid(player, position, liquid, () ->
+            var result = DarkmatterBlocks.placeLiquid(level, player, position, liquid, () ->
                     system.getDarkmatterResourceManager().consume(player, cost, skill, skill.getIterationTicks(player)));
             if (result == DarkmatterBlocks.LiquidPlacement.PLACED) {
                 skill.reportTrigger(player);

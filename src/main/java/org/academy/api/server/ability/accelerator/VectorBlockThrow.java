@@ -89,11 +89,26 @@ public final class VectorBlockThrow implements AutoCloseable {
     }
 
     public static VectorBlockThrow launch(ServerPlayer player, Vec3 target, boolean directional, boolean damage, boolean breakBlocks) {
+        return launch(player, target, directional, damage, breakBlocks, RANGE);
+    }
+
+    public static double precisionRange(ServerPlayer player) {
+        return org.academy.api.server.ability.program.PrecisionOperationAreas.playerRadius(player,
+                org.academy.AcademyCraft.academy("accelerator"),
+                org.academy.api.server.ability.program.PrecisionOperationAreas.Use.ACTION);
+    }
+
+    public static VectorBlockThrow launchPrecision(ServerPlayer player, Vec3 target, boolean directional, boolean damage, boolean breakBlocks) {
+        return launch(player, target, directional, damage, breakBlocks, precisionRange(player));
+    }
+
+    private static VectorBlockThrow launch(ServerPlayer player, Vec3 target, boolean directional, boolean damage,
+                                           boolean breakBlocks, double range) {
         var origin = origin(player);
         var slot = player.getMainHandItem();
         var destination = BlockPos.containing(target);
         if (!(slot.getItem() instanceof BlockItem item) || !player.isAlive() || !player.mayBuild()
-                || !(origin.distanceToSqr(target) <= RANGE * RANGE + 1E-8)
+                || !(origin.distanceToSqr(target) <= range * range + 1E-8)
                 || !canTarget(player, destination, directional)) throw new IllegalArgumentException("Invalid vector block launch");
         var reserved = slot.copyWithCount(1);
         var block = reserved.getOrDefault(DataComponents.BLOCK_STATE, BlockItemStateProperties.EMPTY)

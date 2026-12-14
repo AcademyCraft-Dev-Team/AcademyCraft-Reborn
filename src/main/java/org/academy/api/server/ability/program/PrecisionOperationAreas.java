@@ -28,7 +28,8 @@ import java.util.function.Consumer;
  * and emit the returned sphere for each supported category and use.</p>
  */
 public final class PrecisionOperationAreas {
-    public static final double MAX_RADIUS = 128.0;
+    public static final double MAX_RADIUS = 256.0;
+    public static final double MAX_EXTRA_RADIUS = 128.0;
     public static final int MAX_EXTRA_AREAS = 8;
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Map<Identifier, Provider> PROVIDERS = new TreeMap<>();
@@ -62,11 +63,23 @@ public final class PrecisionOperationAreas {
      * The provider must check ownership before granting this sphere.
      */
     public static Optional<Sphere> atBlock(ServerPlayer player, BlockEntity anchor, double radius) {
+        if (radius > MAX_EXTRA_RADIUS) throw new IllegalArgumentException("Bound area radius exceeds 128");
         var level = player.level();
         var pos = anchor.getBlockPos();
         if (anchor.isRemoved() || anchor.getLevel() != level || !level.hasChunkAt(pos)
                 || level.getBlockEntity(pos) != anchor) return Optional.empty();
         return Optional.of(new Sphere(Vec3.atCenterOf(pos), radius));
+    }
+
+    /** Same-world precision endpoint. A projected endpoint never grants a chunk ticket. */
+    public static boolean permits(ServerPlayer player, Identifier category, Use use, Vec3 point) {
+        if (!Double.isFinite(point.lengthSqr())) return false;
+        var level = player.level();
+        var pos = BlockPos.containing(point);
+        if (!level.isInWorldBounds(pos) || !level.getWorldBorder().isWithinBounds(pos)
+                || level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) == null) return false;
+        return resolve(player, category, use).stream().anyMatch(area -> area.contains(point))
+                || ProgramSpacePolicy.canProject(player) && level.mayInteract(player, pos);
     }
 
     /** The player-centered radius, after applying the player's precision operation attribute. */
@@ -94,7 +107,7 @@ public final class PrecisionOperationAreas {
                 entry.getValue().collect(player, category, use, area -> {
                     var pos = BlockPos.containing(area.center());
                     var level = player.level();
-                    if (areas.size() + result.size() <= MAX_EXTRA_AREAS
+                    if (area.radius() <= MAX_EXTRA_RADIUS && areas.size() + result.size() <= MAX_EXTRA_AREAS
                             && level.isInWorldBounds(pos) && level.hasChunkAt(pos)) areas.add(area);
                 });
                 result.addAll(areas);

@@ -10,6 +10,7 @@ import org.academy.api.common.structure.SpaceBlockRef;
 import org.academy.api.common.structure.upgrade.*;
 import org.academy.api.common.util.LevelUtil;
 import org.academy.api.server.ability.AbilityEffectPolicy;
+import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.structure.upgrade.launch.LiveStructureLaunches;
 import org.jspecify.annotations.Nullable;
 
@@ -21,8 +22,13 @@ final class DamageAuthorization {
     private final StructureDamage.Authority authority;
     private final ServerLevel host;
     private final UUID budgetPrincipal;
+    record Projected(StructureDamage.ActiveActor actor, ProgramProjection handle) {}
+    static final ScopedValue<Projected> PROJECTION = ScopedValue.newInstance();
+    private final @Nullable ProgramProjection projection;
     private DamageAuthorization(StructureDamage.Authority authority, ServerLevel host, UUID budgetPrincipal) {
         this.authority = authority; this.host = host; this.budgetPrincipal = budgetPrincipal;
+        var grant = PROJECTION.isBound() ? PROJECTION.get() : null;
+        projection = grant != null && grant.actor() == authority ? grant.handle() : null;
     }
     static @Nullable DamageAuthorization resolve(StructureDamage.Authority authority) {
         if (authority instanceof StructureDamage.ActiveActor active && active.context().actor() instanceof ServerPlayer) {
@@ -44,15 +50,18 @@ final class DamageAuthorization {
     boolean available() {
         if (authority instanceof StructureDamage.Launched launched) return LiveStructureLaunches.resolve(launched.authority()).isPresent();
         var player = player();
-        return player != null && player.level() == host && player.isAlive() && !player.isRemoved() && !player.hasDisconnected()
-                && host.getEntity(player.getUUID()) == player && host.getServer().getLevel(host.dimension()) == host;
+        if (player == null || !player.isAlive() || player.isRemoved() || player.hasDisconnected()
+                || host.getServer().getLevel(host.dimension()) != host) return false;
+        if (projection != null) return projection.level() == host && projection.validOrigin(player) && player.mayBuild();
+        return player.level() == host && host.getEntity(player.getUUID()) == player;
     }
     boolean allowed() { return available() && AbilityEffectPolicy.blockDestruction(host) != AbilityEffectPolicy.Decision.DENY; }
     boolean mayBreak(BlockPos world, BlockState block, Optional<SpaceBlockRef> cell) {
         if (!allowed()) return false;
         if (authority instanceof StructureDamage.Launched launched) return LiveStructureLaunches.mayBreak(launched.authority(), world, block, cell);
         var player = player();
-        return player != null && host.mayInteract(player, world) && LevelUtil.canAbilityBreak(host, world, block, player)
+        return player != null && (projection == null || ProgramProjection.loadedArea(host, new net.minecraft.world.phys.AABB(world).inflate(1)))
+                && host.mayInteract(player, world) && LevelUtil.canAbilityBreak(host, world, block, player)
                 && allowed() && host.mayInteract(player, world);
     }
     boolean claim(UUID effect) {

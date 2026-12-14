@@ -138,7 +138,20 @@ public final class AcceleratorProgramExecutionBridge {
         });
         put(result, AcceleratorProgramNodeIds.GUARD_ENTITY, (context, _, inputs) -> {
             var targets = (ProgramFactor.Collection) inputs.require("entities", ProgramValueTypes.FACTOR_COLLECTION).value();
-            stage(context, runtime(context).guardEntities(targets));
+            var runtime = runtime(context);
+            if (runtime instanceof ServerAcceleratorProgramRuntime server) {
+                var player = (net.minecraft.server.level.ServerPlayer) server.caster();
+                var bindings = new java.util.IdentityHashMap<net.minecraft.world.entity.LivingEntity,
+                        org.academy.api.server.ability.program.PrecisionTarget>();
+                for (var factor : targets.values()) {
+                    if (!(factor instanceof ProgramFactor.Projection || factor instanceof ProgramFactor.Entity)) continue;
+                    var binding = org.academy.internal.common.ability.program.CheckedProgramTarget.resolve(context, player, factor, false);
+                    if (binding == null || !(binding.entity() instanceof net.minecraft.world.entity.LivingEntity living))
+                        throw org.academy.internal.common.ability.program.ProgramProjection.unavailable();
+                    bindings.put(living, binding);
+                }
+                stage(context, server.guardEntities(targets, bindings));
+            } else stage(context, runtime.guardEntities(targets));
             return ProgramNodeStep.next("flow");
         });
         put(result, AcceleratorProgramNodeIds.CASTER, (context, _, _) -> data(
@@ -220,8 +233,11 @@ public final class AcceleratorProgramExecutionBridge {
                     var target = (ProgramFactor) inputs.require("target", ProgramValueTypes.FACTOR).value();
                     var runtime = runtime(context);
                     if (target instanceof ProgramFactor.Projection phase && runtime instanceof ServerAcceleratorProgramRuntime server) {
-                        stage(context, server.displaceEntity(ProgramProjection.resolve(context, phase),
-                                vector.direction(), configuration.tier()));
+                        var handle = ProgramProjection.resolve(context, phase);
+                        stage(context, phase.entity().isPresent()
+                                ? server.displaceEntity(handle, vector.direction(), configuration.tier())
+                                : server.displaceBlock(ProgramVector.addressed(phase.address()),
+                                vector.direction(), configuration.tier(), handle));
                     } else {
                         stage(context, runtime.displaceTarget(target, vector.direction(), configuration.tier()));
                     }

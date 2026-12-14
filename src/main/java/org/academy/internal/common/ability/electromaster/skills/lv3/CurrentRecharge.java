@@ -198,7 +198,12 @@ public final class CurrentRecharge extends Skill {
                 @Nullable LivingEntity entity,
                 @Nullable BlockPos block
         ) {
-            var context = new ProgramChargeContext(player, entity, block);
+            return startProgramCharge(player, entity, block, null);
+        }
+
+        public static ServerContext startProgramCharge(ServerPlayer player, @Nullable LivingEntity entity,
+                @Nullable BlockPos block, @Nullable ProgramProjection projection) {
+            var context = new ProgramChargeContext(player, entity, block, projection);
             AbilitySystemServer.registerContext(context);
             context.setChanneling(true);
             return context;
@@ -486,6 +491,7 @@ public final class CurrentRecharge extends Skill {
     }
 
     private static final class ProgramChargeContext extends ChargeContext {
+        private final @Nullable ProgramProjection projection;
         private final ServerLevel startedLevel;
         private final @Nullable LivingEntity entity;
         private final @Nullable BlockPos block;
@@ -495,13 +501,14 @@ public final class CurrentRecharge extends Skill {
         private ProgramChargeContext(
                 ServerPlayer player,
                 @Nullable LivingEntity entity,
-                @Nullable BlockPos block
+                @Nullable BlockPos block, @Nullable ProgramProjection projection
         ) {
             super(player);
             if ((entity == null) == (block == null)) {
                 throw new IllegalArgumentException("Program charge needs exactly one target");
             }
-            startedLevel = player.level();
+            this.projection = projection;
+            startedLevel = projection == null ? player.level() : projection.level();
             this.entity = entity;
             this.block = block == null ? null : block.immutable();
         }
@@ -510,7 +517,9 @@ public final class CurrentRecharge extends Skill {
         public void onTick(ServerTickEvent.Pre event) {
             if (player.hasDisconnected()
                     || !player.isAlive()
-                    || player.level() != startedLevel
+                    || (projection == null ? player.level() != startedLevel
+                    : entity == null ? !projection.blockAvailable(player, true) || !Server.signalAreaLoaded(startedLevel, block)
+                    : !projection.permits(player, entity, true))
                     || !Skills.CURRENT_RECHARGE.get().isEnabled(player)
                     || ++ticks > 10) {
                 unregister();

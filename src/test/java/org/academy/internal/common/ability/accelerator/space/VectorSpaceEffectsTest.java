@@ -12,6 +12,7 @@ import java.util.UUID;
 
 import static org.academy.api.server.ability.accelerator.VectorSpaceEffects.TranslationReason.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -20,6 +21,53 @@ class VectorSpaceEffectsTest {
     private static final Vec3 EAST = new Vec3(1, 0, 0);
     private static final Vec3 UP = new Vec3(0, 1, 0);
     private static final double TOLERANCE = 1e-9;
+
+    @Test
+    void directBendAndRelayPreserveInstantaneousSpeedWithoutASecondGate() {
+        var start = new Vec3(-9.75, 65.25, 4.5);
+        var velocity = new Vec3(.125, -.2, -1.25);
+        var bend = VectorProjectileFlight.path(start, velocity, null, EAST.scale(23));
+        assertTrue(bend.success());
+        assertEquals(start, bend.position());
+        assertVector(EAST.scale(velocity.length()), bend.velocity());
+
+        var exit = start.add(0, 0, 16);
+        var straight = VectorProjectileFlight.path(start, velocity, exit, null);
+        assertTrue(straight.success());
+        assertEquals(exit, straight.position());
+        assertEquals(velocity, straight.velocity());
+
+        var direction = new Vec3(3, 4, -2);
+        var turned = VectorProjectileFlight.path(start, velocity, exit, direction);
+        assertTrue(turned.success());
+        assertEquals(exit, turned.position());
+        assertVector(direction.normalize().scale(velocity.length()), turned.velocity());
+    }
+
+    @Test
+    void directFlightRejectsInvalidPathsWithoutDisclosingAPositionOrVelocity() {
+        var start = new Vec3(4, 65, -12);
+        var exit = start.add(EAST);
+        var invalid = new Vec3(Double.NaN, 0, 1);
+        for (var result : List.of(
+                VectorProjectileFlight.path(start, NORTH, null, null),
+                VectorProjectileFlight.path(start, NORTH, null, Vec3.ZERO),
+                VectorProjectileFlight.path(start, NORTH, start, EAST),
+                VectorProjectileFlight.path(start, NORTH, exit, invalid),
+                VectorProjectileFlight.path(start, NORTH, invalid, null),
+                VectorProjectileFlight.path(start, NORTH, exit, UP.scale(Double.POSITIVE_INFINITY)))) {
+            assertFalse(result.success());
+            assertEquals("invalid_offset", result.reason());
+            assertEquals(Vec3.ZERO, result.position());
+            assertEquals(Vec3.ZERO, result.velocity());
+        }
+        assertEquals("out_of_range",
+                VectorProjectileFlight.path(start, NORTH, start.add(16, .01, 0), null).reason());
+        for (var velocity : List.of(Vec3.ZERO, invalid, UP.scale(128.001))) {
+            assertEquals("invalid_target", VectorProjectileFlight.path(start, velocity, exit, EAST).reason());
+        }
+        assertTrue(VectorProjectileFlight.path(start, NORTH.scale(128), exit, EAST).success());
+    }
 
     @Test
     void directOffsetsRejectInvalidInputsInsteadOfBorrowingSampleClamping() {

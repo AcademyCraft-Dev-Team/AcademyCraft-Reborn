@@ -7,6 +7,7 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import org.academy.internal.common.ability.program.ProgramProjection;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
@@ -55,6 +56,20 @@ public final class HighSpeedJetNozzle extends Entity {
     private Direction structureSupportFace;
     private int missingSupportTicks;
     private boolean temporary;
+    private ProgramProjection projection;
+
+    public void bindProjection(ProgramProjection handle) {
+        if (!temporary || handle.level() != level()) throw ProgramProjection.unavailable();
+        projection = handle;
+    }
+
+    public boolean projectedFor(ServerPlayer player) {
+        if (projection == null || !isOwnedBy(player) || !projection.validOrigin(player)
+                || !ProgramProjection.loadedArea(projection.level(), getBoundingBox().inflate(2))) return false;
+        if (!isEntityMounted()) return projection.blockAvailable(player, true);
+        return supportEntity() instanceof net.minecraft.world.entity.LivingEntity living
+                && projection.permits(player, living, true);
+    }
 
     public HighSpeedJetNozzle(EntityType<? extends HighSpeedJetNozzle> type, Level level) {
         super(type, level);
@@ -229,6 +244,11 @@ public final class HighSpeedJetNozzle extends Entity {
         super.tick();
         setDeltaMovement(Vec3.ZERO);
         if (!(level() instanceof ServerLevel serverLevel)) return;
+        var owner = ownerUuid == null ? null : serverLevel.getServer().getPlayerList().getPlayer(ownerUuid);
+        if (projection != null && (owner == null || !projectedFor(owner))) {
+            discard();
+            return;
+        }
         if (hasSupport()) {
             missingSupportTicks = 0;
             snapToSurface();
@@ -237,9 +257,7 @@ public final class HighSpeedJetNozzle extends Entity {
             if (++missingSupportTicks > 100) discard();
             return;
         }
-        var owner = ownerUuid == null ? null
-                : serverLevel.getServer().getPlayerList().getPlayer(ownerUuid);
-        if (owner != null && (owner.level() != serverLevel
+        if (projection == null && owner != null && (owner.level() != serverLevel
                 || HighSpeedJet.isOutsideNozzleRetentionRange(owner.position(), position()))) {
             discard();
             return;
@@ -275,7 +293,7 @@ public final class HighSpeedJetNozzle extends Entity {
                         owner,
                         support,
                         HighSpeedJet.entityThrustDirection(direction),
-                        acceleration);
+                        acceleration, projection);
             }
         }
 
@@ -291,12 +309,12 @@ public final class HighSpeedJetNozzle extends Entity {
                         && !(target instanceof HighSpeedJetNozzle))) {
             if (!insideCapsule(target.getBoundingBox().getCenter(), origin, resolvedEnd,
                     JET_RADIUS * rangeScale + target.getBbWidth() * 0.5)) continue;
-            HighSpeedJetThrust.push(owner, target, direction, acceleration);
+            HighSpeedJetThrust.push(owner, target, direction, acceleration, projection);
         }
     }
 
     public boolean jetIntersects(AABB bounds, ServerPlayer owner) {
-        if (bounds == null || owner == null || owner.level() != level()) return false;
+        if (bounds == null || owner == null || owner.level() != level() && !projectedFor(owner)) return false;
         var direction = direction();
         var rangeScale = AeromanipConfig.rangeMultiplier(owner, SkillNames.HIGH_SPEED_JET);
         var origin = position().add(direction.scale(0.18));

@@ -744,7 +744,7 @@ public final class MentaloutControlContext extends ServerContext {
         var occupationsChanged = clearStupor || clearImpression;
         var changedEntries = new ArrayList<Entry>();
         for (var entry : List.copyOf(entries.values())) {
-            if (!MentaloutTargetValidation.isRetained(player, entry.subject)) {
+            if (!MentaloutTargetValidation.isRetained(player, entry.subject, entry.projection)) {
                 remove(entry.subject.getUUID());
                 continue;
             }
@@ -800,6 +800,11 @@ public final class MentaloutControlContext extends ServerContext {
 
     private ToggleResult add(LivingEntity subject) {
         var entry = new Entry(subject, costWeight(subject));
+        if (subject.level() != player.level()) {
+            entry.projection = org.academy.internal.common.ability.program.ProgramProjection.target(player,
+                    (net.minecraft.server.level.ServerLevel) subject.level(), subject.position(), subject);
+            if (entry.projection == null) return ToggleResult.INVALID;
+        }
         var applyStupor = stuporEnabled
                 && MentalControlApi.supports(subject, ControlCapability.FREEZE_AI);
         var applyImpression = impressionEnabled
@@ -1222,6 +1227,7 @@ public final class MentaloutControlContext extends ServerContext {
     }
 
     private static final class Entry {
+        private org.academy.internal.common.ability.program.ProgramProjection projection;
         private final LivingEntity subject;
         private final float costWeight;
         private ControlHandle stupor;
@@ -1288,7 +1294,10 @@ public final class MentaloutControlContext extends ServerContext {
             }
             return subject.isAlive()
                     && !subject.isRemoved()
-                    && subject.level() == player.level();
+                    && (subject.level() == player.level()
+                    || org.academy.api.server.ability.mentalout.MentaloutEffects.inProgram(player)
+                    && subject.level() instanceof net.minecraft.server.level.ServerLevel level
+                    && org.academy.internal.common.ability.program.ProgramProjection.target(player, level, subject.position(), subject) != null);
         }
 
         private static boolean isValidForcedTarget(ServerPlayer player, LivingEntity target) {
@@ -1296,10 +1305,11 @@ public final class MentaloutControlContext extends ServerContext {
                     player, target, MentaloutTargeting.PROFICIENCY_MAX_SIGHT_RANGE);
         }
 
-        private static boolean isRetained(ServerPlayer player, LivingEntity subject) {
+        private static boolean isRetained(ServerPlayer player, LivingEntity subject,
+                org.academy.internal.common.ability.program.ProgramProjection projection) {
             return subject.isAlive()
                     && !subject.isRemoved()
-                    && subject.level() == player.level()
+                    && (projection == null ? subject.level() == player.level() : projection.permits(player, subject, true))
                     && (!(subject instanceof ServerPlayer targetPlayer)
                     || MentaloutConfig.allowPlayerRoster(player) && !targetPlayer.isSpectator()
                     && !PvpSetting.shouldPrevent(player, targetPlayer));

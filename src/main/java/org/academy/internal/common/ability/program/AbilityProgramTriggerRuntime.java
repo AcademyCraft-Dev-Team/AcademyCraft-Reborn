@@ -4,6 +4,7 @@ import org.academy.internal.common.ability.program.registry.CommonProgramNodeCat
 
 
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -34,9 +35,26 @@ public final class AbilityProgramTriggerRuntime {
     private static final Map<UUID, String> CHAT_MESSAGES = new HashMap<>();
     private static final Map<UUID, UUID> CHAT_SENDERS = new HashMap<>();
     private static final Map<UUID, Identifier> TRIGGER_SKILLS = new HashMap<>();
+    private static final ScopedValue<Launch> LAUNCH = ScopedValue.newInstance();
 
     private AbilityProgramTriggerRuntime() {
     }
+
+    static boolean executing(ServerPlayer player) {
+        return EXECUTING.contains(player.getUUID());
+    }
+
+    static void launch(ServerPlayer player, Projectile shot) {
+        var launch = new Launch(player, shot.getUUID());
+        ScopedValue.where(LAUNCH, launch).run(() -> dispatch(player, ProgramTriggers.Type.OWNED_PROJECTILE, null));
+    }
+
+    static Optional<UUID> currentLaunch(Object caster) {
+        return LAUNCH.isBound() && LAUNCH.get().player() == caster
+                ? Optional.of(LAUNCH.get().projectile()) : Optional.empty();
+    }
+
+    private record Launch(ServerPlayer player, UUID projectile) {}
 
     @SubscribeEvent
     public static void onSkillFinished(SkillExecutionFinishEvent event) {
@@ -155,7 +173,7 @@ public final class AbilityProgramTriggerRuntime {
             long loopIndex
     ) {
         var id = player.getUUID();
-        return new ProgramInvocationContext(
+        var invocation = new ProgramInvocationContext(
                 programId,
                 slot,
                 trigger,
@@ -166,6 +184,10 @@ public final class AbilityProgramTriggerRuntime {
                 MELEE_TARGETS.get(id),
                 CHAT_MESSAGES.get(id)
         );
+        if (trigger == ProgramTriggers.Type.OWNED_PROJECTILE) {
+            currentLaunch(player).ifPresent(invocation::bindLaunch);
+        }
+        return invocation;
     }
 
     @SubscribeEvent

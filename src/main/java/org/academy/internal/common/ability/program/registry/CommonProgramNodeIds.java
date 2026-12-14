@@ -68,6 +68,7 @@ public final class CommonProgramNodeIds {
     public static final Identifier TRIGGER_HURT = id("flow/trigger/hurt");
     public static final Identifier TRIGGER_LOOP = id("flow/trigger/loop");
     public static final Identifier TRIGGER_MELEE = id("flow/trigger/melee");
+    public static final Identifier TRIGGER_OWNED_PROJECTILE = id("flow/trigger/owned_projectile");
     public static final Identifier TRIGGER_MOVEMENT = id("flow/trigger/movement");
     public static final Identifier TRIGGER_HEALTH_THRESHOLD =
             id("flow/trigger/health_threshold");

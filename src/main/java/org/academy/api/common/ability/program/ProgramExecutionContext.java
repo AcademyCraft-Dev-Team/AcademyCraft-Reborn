@@ -3,6 +3,7 @@ package org.academy.api.common.ability.program;
 import net.minecraft.resources.Identifier;
 
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Read-only information exposed to an externally registered program-node executor.
@@ -30,6 +31,24 @@ public interface ProgramExecutionContext {
      * remain inaccessible.</p>
      */
     default Optional<ProgramTargetResolver> targetResolver() {
+        return Optional.empty();
+    }
+
+    /** Resolve a current invocation's projection for a same-world extension. Not a durable permission. */
+    default Optional<ProgramFactor> localProjection(ProgramFactor.Projection handle) {
+        return Optional.empty();
+    }
+
+    /** Resolve a spatial input in this execution only. Recheck the result before delayed effects. */
+    default Optional<org.academy.api.server.ability.program.PrecisionTarget> precisionTarget(ProgramFactor factor) {
+        return Optional.empty();
+    }
+
+    /**
+     * Exact shot of a server-authorized launch, only during its synchronous dispatch.
+     * A saved factor can outlive this permission. Always recheck ownership before acting.
+     */
+    default Optional<UUID> launchedProjectile() {
         return Optional.empty();
     }
 }

@@ -54,6 +54,7 @@ class ProgramFactorNodeContractTest {
             "filter/hostile_factor", "query/factor_entity_exists", "query/factor_block_exists", "query/factor_block_data",
             "query/factor_entity_data", "filter/factor_block_hardness", "collection/factor_sort_entity_data",
             "logic/key_down", "filter/factor_distance", "query/text_to_factor", "logic/text_split", "logic/text_cut",
+            "flow/trigger/owned_projectile", "query/latest_owned_projectile",
             "query/threat_projectiles", "query/reflected_projectiles", "filter/reflected_factor", "filter/magnetic_factor",
             "filter/chargeable_factor", "query/factor_chargeable_nearby", "query/factor_magnetic_nearby",
             "action/factor_vector_push", "action/factor_magnetic_push", "filter/factor_spatial_immunity",

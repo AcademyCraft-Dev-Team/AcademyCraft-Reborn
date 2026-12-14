@@ -4,6 +4,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import org.academy.internal.common.ability.program.ProgramProjection;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.Brain;
@@ -40,8 +41,12 @@ public final class MentalPerceptionRuntime {
         if (controller == null || observer == null || hidden == null || source == null) {
             throw new IllegalArgumentException("Perception mask arguments must not be null");
         }
+        var projection = controller.level() != observer.level() && observer.level() instanceof net.minecraft.server.level.ServerLevel level
+                && (source.equals(org.academy.AcademyCraft.academy("precision_operation"))
+                || org.academy.api.server.ability.mentalout.MentaloutEffects.inProgram(controller))
+                ? ProgramProjection.target(controller, level, observer.position(), observer) : null;
         if (observer == hidden || !observer.isAlive() || !hidden.isAlive()
-                || observer.level() != hidden.level() || controller.level() != observer.level()) {
+                || observer.level() != hidden.level() || controller.level() != observer.level() && projection == null) {
             throw new IllegalArgumentException("Perception mask entities must be alive in one level");
         }
         if (expiresAt < 0L || MentalControlRuntime.isProtectedTarget(observer)) {
@@ -61,7 +66,7 @@ public final class MentalPerceptionRuntime {
                 priority,
                 expiresAt,
                 relation.nextOrder++,
-                Skills.SENSORY_DISTORTION.get().hasProficiencyMilestone(controller, 2)
+                Skills.SENSORY_DISTORTION.get().hasProficiencyMilestone(controller, 2), projection
         );
         relation.leases.put(id, lease);
         LEASES.put(id, lease);
@@ -94,7 +99,9 @@ public final class MentalPerceptionRuntime {
         var expired = new ArrayList<UUID>();
         for (var lease : List.copyOf(LEASES.values())) {
             var relation = RELATIONS.get(lease.key);
-            if (relation == null
+            var controller = server.getPlayerList().getPlayer(lease.controllerId);
+            if (relation == null || lease.projection != null && (controller == null
+                    || !lease.projection.permits(controller, relation.observer, true))
                     || lease.expiresAt != Long.MAX_VALUE && now >= lease.expiresAt
                     || !relation.observer.isAlive()
                     || !relation.hidden.isAlive()
@@ -104,7 +111,6 @@ public final class MentalPerceptionRuntime {
                     || MentalControlRuntime.isProtectedTarget(relation.observer)) {
                 expired.add(lease.id);
             } else {
-                var controller = server.getPlayerList().getPlayer(lease.controllerId);
                 if (controller != null) {
                     MentalResistanceManager.markAffected(controller, relation.observer, false);
                 }
@@ -271,7 +277,7 @@ public final class MentalPerceptionRuntime {
             int priority,
             long expiresAt,
             long order,
-            boolean suppressAmbient
+            boolean suppressAmbient, ProgramProjection projection
     ) {
     }
 

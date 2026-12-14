@@ -232,12 +232,14 @@ public final class CrossingTheAbyss extends Skill {
             var skill = Skills.CROSSING_THE_ABYSS.get();
             if (!Float.isFinite(costMultiplier) || costMultiplier <= 0 || !canSeparate(player, target, precision)) return null;
             var accepted = new EntityExecutionHandle[1];
+            var binding = precision ? org.academy.api.server.ability.program.PrecisionTarget.current(player) : null;
             SkillAction action = (context, actualCost) -> {
                 if (!canSeparate(player, target, precision)) return;
                 var source = SkillDamageSource.of(player, skill, DamageTypes.CTA);
                 accepted[0] = EntityExecutionService.authorize(
                         player, target, source, skill.getKey(), SEPARATION_DELAY_TICKS,
-                        () -> permittedSeparation(player, target, precision));
+                        () -> binding == null ? permittedSeparation(player, target, precision)
+                                : binding.valid() && binding.within(() -> permittedSeparation(player, target, true)));
             };
             if (precision) skill.executeLearnedProgramActive(player, context -> SEPARATION_CP * costMultiplier, action);
             else skill.executeActive(player, context -> SEPARATION_CP * costMultiplier, action);
@@ -251,7 +253,7 @@ public final class CrossingTheAbyss extends Skill {
                 AbilityCastPresentation.triggerPose(actor, SkillCastPoseId.VECTOR_CHARGE_BRACE, SEPARATION_DELAY_TICKS);
             }
             AbilitySoundFeedback.play(target, SoundEvents.CROSSING_THE_ABYSS.get(), SoundSource.PLAYERS, 0.8f, 1.0f);
-            AcceleratorVisualEffects.abyssSeparateLock(actor, target);
+            if (actor.level() == target.level()) AcceleratorVisualEffects.abyssSeparateLock(actor, target);
         }
 
         public static boolean canSeparate(ServerPlayer player, LivingEntity target) {
@@ -267,9 +269,16 @@ public final class CrossingTheAbyss extends Skill {
             if (player == null || !player.isAlive() || player.hasDisconnected()
                     || (precision ? Skills.CROSSING_THE_ABYSS.get().getRuntimeData(player).isEmpty() : !isActive(player))
                     || player.isSpectator() || target == null || target == player
-                    || target.level() != player.level() || target.isRemoved() || !target.isAlive()
+                    || target.isRemoved() || !target.isAlive()
                     || target.isSpectator() || CtaFriendlyFireWhitelist.shouldProtect(player, target)
                     || PvpSetting.shouldPrevent(player, target)) return false;
+            if (precision) {
+                var binding = org.academy.api.server.ability.program.PrecisionTarget.current(player);
+                if (binding != null) return binding.entity() == target && binding.valid();
+                return target.level() == player.level()
+                        && org.academy.internal.common.ability.program.ProgramReach.action(player).contains(target.position());
+            }
+            if (target.level() != player.level()) return false;
             var range = Skills.CROSSING_THE_ABYSS.get().scaledRange(player, SEPARATION_RANGE);
             return player.distanceToSqr(target) <= range * range
                     && StructureQueries.clearSightline(player.level(), player.getEyePosition(),

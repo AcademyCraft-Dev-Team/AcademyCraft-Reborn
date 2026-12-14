@@ -24,12 +24,16 @@ import org.academy.api.server.ability.AbilityActorContext;
 import org.academy.api.server.ability.AbilityExecutionHandle;
 import org.academy.api.server.ability.HostileProjectiles;
 import org.academy.api.server.ability.HostileTargets;
+import org.academy.api.server.ability.program.PrecisionTarget;
+import org.jspecify.annotations.Nullable;
 import org.academy.api.server.ability.accelerator.VectorTimeEffects;
 import org.academy.api.server.ability.spatial.SpatialTransferProtection;
 import org.academy.api.server.ability.vector.VectorOperationService;
 import org.academy.api.server.team.TeamRelations;
 import org.academy.api.server.time.*;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorAttackAttributionResolver;
+import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileRedirects;
+import org.academy.internal.common.ability.accelerator.space.VectorSpaceRuntime;
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
 import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.ability.teleport.effect.TeleportCompletedEvent;
@@ -95,37 +99,75 @@ public final class VectorTimeRuntime {
         if (state != null) List.copyOf(state.sessions).forEach(Session::stop);
     }
 
-    public static AbilityExecutionHandle rate(AbilityActorContext context, Entity target, double scale, int ticks) {
+    static boolean validRate(double scale, int ticks) {
+        return ticks >= 1 && (scale == 0 ? ticks <= 40 : (scale == 0.5 || scale == 1.5) && ticks <= 60);
+    }
+
+    private static Rate prepareRate(AbilityActorContext context, Entity target, double scale, int ticks, boolean preview) {
         var actor = actor(context);
-        if (target == null || ticks < 1 || ticks > (scale == 0 ? 40 : 60)
-                || scale != 0 && scale != 0.5 && scale != 1.5) {
+        if (target == null || !validRate(scale, ticks)) {
             throw new IllegalArgumentException("Invalid vector rate or duration");
         }
-        var session = new Rate(actor, target, scale, duration(ticks, target instanceof Player && target != actor, scale == 0));
-        if (actor.distanceToSqr(target) > 24 * 24 || !session.allowed()) {
+        var session = new Rate(actor, target, scale,
+                duration(ticks, target instanceof Player && target != actor, scale == 0), preview);
+        if (!(session.binding == null ? actor.distanceToSqr(target) <= 24 * 24
+                : session.binding.entity() == target && session.binding.valid()) || !session.allowed()) {
             throw new IllegalArgumentException("Target cannot receive this rate");
         }
+        return session;
+    }
+
+    public static boolean canApplyLocalRate(AbilityActorContext context, Entity target, double scale, int ticks) {
+        try {
+            return prepareRate(context, target, scale, ticks, true).canStart(target, scale);
+        } catch (IllegalArgumentException | IllegalStateException denied) {
+            return false;
+        }
+    }
+
+    public static AbilityExecutionHandle rate(AbilityActorContext context, Entity target, double scale, int ticks) {
+        var session = prepareRate(context, target, scale, ticks, false);
         session.field = session.acquire(target, scale);
         return session.start();
     }
 
-    public static AbilityExecutionHandle stasis(AbilityActorContext context, Vec3 center, int ticks) {
+    static boolean validCenter(Vec3 eye, Vec3 center, int ticks) {
+        return ticks >= 1 && ticks <= 30 && center != null && eye.distanceToSqr(center) <= 16 * 16 + 1.0e-6;
+    }
+
+    private static Stasis prepareStasis(AbilityActorContext context, Vec3 center, int ticks, boolean preview) {
         var actor = actor(context);
-        var level = context.level();
-        if (ticks < 1 || ticks > 30 || center == null || !Double.isFinite(center.lengthSqr())
-                || actor.getEyePosition().distanceToSqr(center) > 16 * 16 + 1.0e-6
-                || !ProgramProjection.loadedArea(level, new AABB(actor.getEyePosition(), center))
-                || !permitted(level, actor, BlockPos.containing(center))) {
+        var binding = PrecisionTarget.current(actor);
+        var level = binding == null ? context.level() : binding.level();
+        var eye = binding == null ? actor.getEyePosition() : center;
+        if (!validCenter(eye, center, ticks)
+                || !ProgramProjection.loadedArea(level, new AABB(eye, center).inflate(.01))
+                || !permitted(level, actor, BlockPos.containing(center))
+                || binding != null && !binding.permits(center)) {
             throw new IllegalArgumentException("Invalid stasis volume");
         }
-        var hit = level.clipIncludingBorder(new ClipContext(actor.getEyePosition(), center, ClipContext.Block.COLLIDER,
+        if (binding != null) return new Stasis(actor, center, ticks, preview);
+        var hit = level.clipIncludingBorder(new ClipContext(eye, center, ClipContext.Block.COLLIDER,
                 ClipContext.Fluid.NONE, actor));
         if (hit.getType() != HitResult.Type.MISS && hit.getLocation().distanceToSqr(center) > 1.0e-6) {
             throw new IllegalArgumentException("Stasis center is occluded");
         }
-        var session = new Stasis(actor, center, ticks);
+        return new Stasis(actor, center, ticks, preview);
+    }
+
+    public static boolean canStasis(AbilityActorContext context, Vec3 center, int ticks) {
+        try {
+            prepareStasis(context, center, ticks, true);
+            return true;
+        } catch (IllegalArgumentException | IllegalStateException denied) {
+            return false;
+        }
+    }
+
+    public static AbilityExecutionHandle stasis(AbilityActorContext context, Vec3 center, int ticks) {
+        var session = prepareStasis(context, center, ticks, false);
         session.start();
-        session.tick();
+        if (!session.tick()) throw new IllegalStateException("Stasis could not start");
         return session;
     }
 
@@ -169,7 +211,9 @@ public final class VectorTimeRuntime {
 
     public static VectorTimeEffects.Recording record(AbilityActorContext context, LivingEntity target, boolean redirect) {
         var actor = actor(context);
-        if (target == null || actor.distanceToSqr(target) > 24 * 24) {
+        var binding = PrecisionTarget.current(actor);
+        if (target == null || (binding == null ? actor.distanceToSqr(target) > 24 * 24
+                : binding.entity() != target || !binding.valid())) {
             throw new IllegalArgumentException("Out of recording range");
         }
         var session = new VectorMotionRecording(actor, target, redirect);
@@ -202,6 +246,8 @@ public final class VectorTimeRuntime {
 
     abstract static class Session implements AbilityExecutionHandle {
         final LivingEntity actor;
+        final @Nullable PrecisionTarget binding;
+        final ServerLevel home;
         final ServerLevel level;
         final MinecraftServer server;
         final TemporalService time;
@@ -212,11 +258,19 @@ public final class VectorTimeRuntime {
         boolean stopped;
 
         Session(LivingEntity actor) {
+            this(actor, false);
+        }
+
+        Session(LivingEntity actor, boolean preview) {
             this.actor = actor;
-            level = (ServerLevel) actor.level();
+            home = (ServerLevel) actor.level();
+            binding = PrecisionTarget.current(actor);
+            level = binding == null ? home : binding.level();
             server = level.getServer();
             time = TemporalApi.get(server);
-            state = SERVERS.computeIfAbsent(server, _ -> new State());
+            var existing = SERVERS.get(server);
+            state = existing == null ? new State() : existing;
+            if (!preview && existing == null) SERVERS.put(server, state);
             claims = state.claims;
             started = lastTick = server.getTickCount();
         }
@@ -235,7 +289,8 @@ public final class VectorTimeRuntime {
         }
 
         final boolean current() {
-            return !stopped && server.getLevel(level.dimension()) == level && present(level, actor);
+            return !stopped && server.getLevel(level.dimension()) == level && present(home, actor)
+                    && (binding == null || binding.valid());
         }
 
         final boolean eligible(Entity target, boolean hard) {
@@ -255,7 +310,7 @@ public final class VectorTimeRuntime {
                         : HostileTargets.isHostile(actor, target));
             }
             if (actor instanceof Player player && FriendlyFireSetting.shouldPrevent(player, target)) return false;
-            return HostileTargets.isHostile(actor, target);
+            return home == level ? HostileTargets.isHostile(actor, target) : HostileTargets.isDetectable(actor, target);
         }
 
         final boolean canStart(Entity entity, double scale) {
@@ -321,19 +376,18 @@ public final class VectorTimeRuntime {
         private final int ticks;
         private Field field;
 
-        Rate(LivingEntity actor, Entity target, double scale, int ticks) {
-            super(actor);
+        Rate(LivingEntity actor, Entity target, double scale, int ticks, boolean preview) {
+            super(actor, preview);
             this.target = target;
             this.scale = scale;
             this.ticks = ticks;
         }
 
         boolean allowed() {
-            if (!eligible(target, scale == 0)) return false;
+            if (!eligible(target, scale == 0) || !permitted(level, actor, target.blockPosition())) return false;
             if (scale == 0.5) return target instanceof LivingEntity living && hostile(living);
             if (target == actor) return scale == 1.5;
-            return target instanceof Projectile projectile && projectile.getOwner() == actor
-                    && actor.getUUID().equals(VectorAttackAttributionResolver.originalProjectileOwnerId(projectile))
+            return target instanceof Projectile projectile && VectorSpaceRuntime.originalFlight(actor, projectile)
                     && VectorOperationService.describe(projectile).supports(EffectOperation.CONTROL_EXISTING);
         }
 
@@ -351,20 +405,23 @@ public final class VectorTimeRuntime {
         private final int ticks;
         private final Map<Entity, Field> active = new IdentityHashMap<>();
 
-        Stasis(LivingEntity actor, Vec3 center, int ticks) {
-            super(actor);
+        Stasis(LivingEntity actor, Vec3 center, int ticks, boolean preview) {
+            super(actor, preview);
             this.center = center;
             this.ticks = ticks;
         }
 
         private boolean inside(Entity target) {
             if (target == actor || target.position().distanceToSqr(center) > RADIUS * RADIUS
-                    || !eligible(target, true)) return false;
+                    || !eligible(target, true) || !permitted(level, actor, target.blockPosition())) return false;
             if (target instanceof LivingEntity living) return hostile(living);
             if (!(target instanceof Projectile projectile)) return false;
-            if (projectile.getOwner() == actor) return true;
-            if (projectile.getOwner() instanceof LivingEntity owner) return hostile(owner);
-            return HostileProjectiles.isThreatTo(actor, projectile);
+            if (projectile.getOwner() instanceof LivingEntity owner) {
+                return VectorSpaceRuntime.originalFlight(owner, projectile) && (owner == actor || hostile(owner));
+            }
+            return !VectorProjectileRedirects.isRedirected(projectile)
+                    && VectorAttackAttributionResolver.originalProjectileOwnerId(projectile) == null
+                    && HostileProjectiles.isThreatTo(actor, projectile);
         }
 
         @Override boolean advance() {

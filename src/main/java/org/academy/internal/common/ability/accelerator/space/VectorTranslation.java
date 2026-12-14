@@ -13,6 +13,7 @@ import net.neoforged.neoforge.event.EventHooks;
 import org.academy.api.server.ability.AbilityActorContext;
 import org.academy.api.server.ability.HostileTargets;
 import org.academy.api.server.ability.accelerator.VectorSpaceEffects.Translation;
+import org.academy.api.server.ability.accelerator.VectorSpaceEffects.PrecisionTranslation;
 import org.academy.api.server.ability.accelerator.VectorSpaceEffects.TranslationReason;
 import org.academy.api.server.ability.spatial.EntitySpatialTransfers;
 import org.academy.internal.common.ability.program.ProgramProjection;
@@ -49,14 +50,17 @@ final class VectorTranslation {
                              boolean execute) {
         if (source == null) return failure(INVALID_TARGET);
         var actor = context.subject();
-        var level = context.level();
+        var binding = org.academy.api.server.ability.program.PrecisionTarget.current(actor);
+        var level = binding == null ? context.level() : binding.level();
+        if (binding != null && !source.equals(BlockPos.containing(binding.origin()))) return failure(INVALID_TARGET);
         var start = Vec3.atCenterOf(source);
-        if (actor.getEyePosition().distanceToSqr(start) > 24 * 24) return failure(OUT_OF_RANGE);
+        if (!(allowed instanceof PrecisionTranslation policy && policy.caster() == actor)
+                && actor.getEyePosition().distanceToSqr(start) > 24 * 24) return failure(OUT_OF_RANGE);
         var result = landing(Kind.BLOCK, start, offset, allowed);
         if (!result.success()) return result;
         if (!(actor instanceof ServerPlayer) && !EventHooks.canEntityGrief(level, actor)) return failure(PROTECTED);
         var transfer = BlockTransferRuntime.directTranslation(actor, source, BlockPos.containing(offset),
-                (world, cell) -> world == level && VectorSpaceRuntime.live(actor, level)
+                (world, cell) -> world == level && VectorSpaceRuntime.live(actor, context.level())
                         && level.areEntitiesLoaded(ChunkPos.pack(cell)) && allowed.test(Vec3.atCenterOf(cell))
                         && (actor instanceof ServerPlayer || !protectedSpawn(level, cell))
                         && VectorSpaceRuntime.editable(actor, level, cell), execute);
@@ -83,10 +87,12 @@ final class VectorTranslation {
     static Translation entity(AbilityActorContext context, LivingEntity target, Vec3 offset, Predicate<Vec3> allowed,
                               boolean execute) {
         var actor = context.subject();
-        var level = context.level();
+        var binding = org.academy.api.server.ability.program.PrecisionTarget.current(actor);
+        var level = binding == null ? context.level() : binding.level();
         boolean self = actor == target;
         if (!self && (!(target instanceof Mob) || target.noPhysics)) return failure(INVALID_TARGET);
-        if (actor.distanceToSqr(target) > 24 * 24) return failure(OUT_OF_RANGE);
+        var precision = allowed instanceof PrecisionTranslation policy && policy.caster() == actor;
+        if (!precision && actor.distanceToSqr(target) > 24 * 24) return failure(OUT_OF_RANGE);
         var start = target.position();
         var result = landing(self ? Kind.SELF : Kind.HOSTILE, start, offset, allowed);
         if (!result.success()) return result;
@@ -98,9 +104,11 @@ final class VectorTranslation {
                 || !level.areEntitiesLoaded(ChunkPos.pack(BlockPos.containing(end)))) return failure(UNLOADED);
         if (!self && !VectorTimeRuntime.canTranslateMob(level, target)) return failure(IMMUNE);
         var admission = new EntitySpatialTransfers.Admission(entity -> entity == target
-                && VectorSpaceRuntime.live(actor, level) && VectorSpaceRuntime.live(target, level)
-                && target.position().equals(start) && actor.distanceToSqr(target) <= 24 * 24
-                && allowed.test(start) && allowed.test(end) && (self || HostileTargets.isHostile(actor, target)),
+                && VectorSpaceRuntime.live(actor, context.level()) && VectorSpaceRuntime.live(target, level)
+                && target.position().equals(start) && (precision || actor.distanceToSqr(target) <= 24 * 24)
+                && allowed.test(start) && allowed.test(end) && (self || HostileTargets.isHostile(actor, target)
+                || level != context.level() && HostileTargets.isDetectable(actor, target)
+                && !org.academy.api.server.team.TeamRelations.areAllied(target, actor)),
                 self, true, self, self, self);
         var rejection = SingleEntityTransfer.residentRejection(actor, target, destination, admission);
         if (rejection != null) {

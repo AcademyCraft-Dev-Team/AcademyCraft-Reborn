@@ -6,6 +6,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -52,7 +54,7 @@ public final class ProgramProjection {
     private final @Nullable BlockPos targetStart;
 
     private ProgramProjection(ServerPlayer owner, ServerLevel level, Vec3 origin, LevelChunk chunk,
-                              @Nullable LivingEntity entity) {
+                              @Nullable Entity entity) {
         this.owner = owner;
         this.level = level;
         this.origin = origin;
@@ -90,21 +92,64 @@ public final class ProgramProjection {
 
     static @Nullable ProgramProjection at(ServerPlayer player, ProgramWorldPosition address) {
         if (!ProgramSpacePolicy.canProject(player)) return null;
-        var dimension = ResourceKey.create(Registries.DIMENSION, address.dimension());
-        var level = player.level().getServer().getLevel(dimension);
-        if (level == null) return null;
-        var origin = new Vec3(address.x(), address.y(), address.z());
-        var pos = BlockPos.containing(origin);
-        var chunk = loaded(level, pos);
-        if (chunk == null || !level.mayInteract(player, pos)) return null;
-        return new ProgramProjection(player, level, origin, chunk, null);
+        return point(player, address, false);
     }
 
-    static @Nullable ProgramProjection target(ServerPlayer actor, ServerLevel level, Vec3 origin, LivingEntity target) {
+    public static ProgramProjection requirePoint(ServerPlayer actor, ProgramWorldPosition address) {
+        if (!ProgramSpacePolicy.canProject(actor)) {
+            throw new ProgramActionFailure(ProgramVmDiagnostic.QUERY_OUT_OF_RANGE, "position", "UNAUTHORIZED");
+        }
+        var point = point(actor, address, true);
+        if (point == null) throw unavailable();
+        return point;
+    }
+
+    private static @Nullable ProgramProjection point(ServerPlayer actor, ProgramWorldPosition address, boolean report) {
+        var level = actor.level().getServer().getLevel(ResourceKey.create(Registries.DIMENSION, address.dimension()));
+        var origin = new Vec3(address.x(), address.y(), address.z());
+        var pos = BlockPos.containing(origin);
+        var chunk = level == null ? null : loaded(level, pos);
+        if (chunk == null) return null;
+        if (!level.mayInteract(actor, pos)) {
+            if (report) throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_PROTECTED, "position", null);
+            return null;
+        }
+        return new ProgramProjection(actor, level, origin, chunk, null);
+    }
+
+    static Handles handles(ProgramVmContext context) {
+        return context.attachment(ProgramExecutionFrame.class).orElseThrow().projections();
+    }
+
+    static boolean remote(ServerPlayer actor, ProgramWorldPosition address, ProgramReach.Area area) {
+        return !address.dimension().equals(actor.level().dimension().identifier())
+                || !area.contains(new Vec3(address.x(), address.y(), address.z()));
+    }
+
+    static ProgramFactor entityFactor(ProgramVmContext context, ServerPlayer actor, ServerLevel level,
+                                      Vec3 origin, Entity entity) {
+        var target = target(actor, level, origin, entity);
+        return target == null ? ProgramFactor.Empty.INSTANCE : handles(context).issue(target);
+    }
+
+    public static @Nullable ProgramProjection target(ServerPlayer actor, ServerLevel level, Vec3 origin, LivingEntity target) {
+        return target(actor, level, origin, (Entity) target);
+    }
+
+    static @Nullable ProgramProjection target(ServerPlayer actor, ServerLevel level, Vec3 origin, Entity target) {
         var chunk = loaded(level, BlockPos.containing(origin));
         if (chunk == null || !ProgramSpacePolicy.canProject(actor) || !level.mayInteract(actor, BlockPos.containing(origin))
-                || !accepts(actor, level, target, true)) return null;
+                || !(target instanceof LivingEntity living ? accepts(actor, level, living, true)
+                : target instanceof Projectile shot && acceptsShot(actor, level, shot))) return null;
         return new ProgramProjection(actor, level, origin, chunk, target);
+    }
+
+    private static boolean acceptsShot(ServerPlayer actor, ServerLevel level, Projectile shot) {
+        if (shot.level() != level || !shot.isAlive() || shot.isRemoved() || level.getEntity(shot.getUUID()) != shot
+                || loaded(level, shot.blockPosition()) == null || !level.mayInteract(actor, shot.blockPosition())) return false;
+        var owner = shot.getOwner();
+        return owner == actor || owner instanceof LivingEntity living && accepts(actor, level, living, true)
+                || owner == null && org.academy.api.server.ability.HostileProjectiles.isThreatTo(actor, shot);
     }
 
     static @Nullable LevelChunk loaded(ServerLevel level, BlockPos pos) {
@@ -123,21 +168,21 @@ public final class ProgramProjection {
                 && level.mayInteract(actor, entity.blockPosition());
     }
 
-    private boolean validOrigin(ServerPlayer player) {
+    public boolean validOrigin(ServerPlayer player) {
         if (player != owner || !ProgramSpacePolicy.canProject(player)
                 || player.level().getServer().getLevel(level.dimension()) != level) return false;
         var chunk = loaded(level, pos);
         return chunk != null && GENERATIONS.get(chunk) == generation && level.mayInteract(player, pos);
     }
 
-    boolean permits(ServerPlayer actor, LivingEntity entity, boolean requireAlive) {
+    public boolean permits(ServerPlayer actor, LivingEntity entity, boolean requireAlive) {
         if (entityId == null || !entity.getUUID().equals(entityId) || !validOrigin(actor)
                 || GENERATIONS.get(entity) != entityGeneration || !accepts(actor, level, entity, requireAlive)) return false;
         return targetStart != null && GENERATIONS.get(loaded(level, targetStart)) == targetChunk;
     }
 
     public static ProgramProjection resolve(ProgramVmContext context, ProgramFactor factor) {
-        return context.attachment(ProgramExecutionFrame.class).orElseThrow().projections().require(factor);
+        return handles(context).require(factor);
     }
 
     public boolean permitsMovement(ServerPlayer actor, net.minecraft.world.entity.Entity entity, Vec3 destination,
@@ -169,6 +214,11 @@ public final class ProgramProjection {
         return true;
     }
 
+    public Entity requireEntity(ServerPlayer player) {
+        if (entityId == null || !available(player, false)) throw unavailable();
+        return java.util.Objects.requireNonNull(level.getEntity(entityId));
+    }
+
     public LivingEntity requireLiving(ServerPlayer player) {
         if (entityId == null || !(level.getEntity(entityId) instanceof LivingEntity entity)
                 || !permits(player, entity, true)) throw unavailable();
@@ -189,8 +239,12 @@ public final class ProgramProjection {
     }
 
     boolean available(ServerPlayer actor, boolean write) {
-        return entityId == null ? blockAvailable(actor, write)
-                : level.getEntity(entityId) instanceof LivingEntity living && permits(actor, living, true);
+        if (entityId == null) return blockAvailable(actor, write);
+        var entity = level.getEntity(entityId);
+        if (entity instanceof LivingEntity living) return permits(actor, living, true);
+        return entity instanceof Projectile shot && validOrigin(actor) && GENERATIONS.get(shot) == entityGeneration
+                && targetStart != null && GENERATIONS.get(loaded(level, targetStart)) == targetChunk
+                && acceptsShot(actor, level, shot);
     }
 
     public ServerLevel level() { return level; }

@@ -7,6 +7,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.BlockItem;
@@ -67,6 +68,8 @@ public final class ProgramFactorAbilityNodes {
                     (context, configuration, inputs) -> {
                         var target = factor(inputs, "target");
                         var kind = switch (target) {
+                            case ProgramFactor.Projection phase -> phase.entity().isPresent()
+                                    ? TeleportProgramNodeCatalog.TargetType.ENTITY : TeleportProgramNodeCatalog.TargetType.BLOCK;
                             case ProgramFactor.Entity ignored -> TeleportProgramNodeCatalog.TargetType.ENTITY;
                             case ProgramFactor.Vector ignored -> TeleportProgramNodeCatalog.TargetType.BLOCK;
                             case ProgramFactor.Structure ignored -> TeleportProgramNodeCatalog.TargetType.STRUCTURE;
@@ -97,8 +100,8 @@ public final class ProgramFactorAbilityNodes {
             action("compressed_air_platform", "aeromanip", "laminar_buffer", UNIT, false,
                     ignored -> List.of(requiredInput("position", VECTOR)),
                     (context, ignored, inputs) -> stage(context, () -> {
-                        var position = workPosition(context, factor(inputs, "position"));
-                        if (!CompressedAirPlatforms.place(caster(context), position)) {
+                        var position = (ProgramBlockPosition) BridgeKind.BLOCK.unpack(context, factor(inputs, "position"));
+                        if (!CompressedAirPlatforms.placePrecision(caster(context), position)) {
                             throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_REJECTED, "position");
                         }
                         return ProgramActionTransaction.Undo.NONE;
@@ -132,8 +135,11 @@ public final class ProgramFactorAbilityNodes {
             action("darkmatter_contact_thrust", "darkmatter", "darkmatter_shaping", UNIT, false,
                     ignored -> List.of(requiredInput("entity", FACTOR), requiredInput("position", VECTOR)),
                     (context, ignored, inputs) -> stage(context, () -> {
-                        var undo = DarkmatterBlocks.thrustFromOwnedBlock(caster(context),
-                                workPosition(context, factor(inputs, "position")), living(context, inputs, "entity"));
+                        var actor = caster(context);
+                        var address = (ProgramBlockPosition) BridgeKind.BLOCK.unpack(context, factor(inputs, "position"));
+                        var handle = ProgramReach.action(actor, AcademyCraft.academy("darkmatter")).projection(address.center());
+                        var pos = handle == null ? new BlockPos(address.x(), address.y(), address.z()) : handle.requireBlock(actor);
+                        var undo = DarkmatterBlocks.thrustFromOwnedBlock(actor, pos, living(context, inputs, "entity"), true, handle);
                         if (undo.isEmpty()) throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_REJECTED, "entity");
                         return undo.get()::run;
                     })),
@@ -182,10 +188,16 @@ public final class ProgramFactorAbilityNodes {
                         var redstone = mode.equals("redstone");
                         var parameter = redstone ? integer(inputs, "ticks", 10, 1, 1200)
                                 : integer(inputs, "power", 1000, 1, Integer.MAX_VALUE);
-                        if (factors.values().stream().anyMatch(ProgramFactor.Projection.class::isInstance)) {
+                        var actor = caster(context);
+                        var local = actor.level().dimension().identifier();
+                        var area = ProgramReach.action(actor).resolve();
+                        if (factors.values().stream().anyMatch(f -> f instanceof ProgramFactor.Projection
+                                || f instanceof ProgramFactor.Vector v && ProgramProjection.remote(actor, v.value().position(local), area))) {
                             var handles = frame(context).projections();
                             return stage(context, runtime.rechargeProjectedBlocks(
-                                    factors.values().stream().map(handles::require).toList(), redstone, parameter));
+                                    factors.values().stream().map(f -> f instanceof ProgramFactor.Vector v
+                                            ? ProgramProjection.requirePoint(actor, v.value().position(local))
+                                            : handles.require(f)).toList(), redstone, parameter));
                         }
                         var blocks = factors.values().stream()
                                 .map(value -> (ProgramBlockPosition) BridgeKind.BLOCK.unpack(context, value)).toList();
@@ -328,24 +340,35 @@ public final class ProgramFactorAbilityNodes {
                             ProgramPortDefinition.output("combat_members", FACTOR_COLLECTION),
                             ProgramPortDefinition.output("guard_members", FACTOR_COLLECTION))),
                     ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY, (context, ignored, inputs) ->
-                    ProgramNodeStep.data(Map.of("work_members", roster(caster(context), MentalRosterRole.WORK),
-                            "combat_members", roster(caster(context), MentalRosterRole.COMBAT),
-                            "guard_members", roster(caster(context), MentalRosterRole.GUARD))),
+                    ProgramNodeStep.data(Map.of("work_members", roster(context, MentalRosterRole.WORK),
+                            "combat_members", roster(context, MentalRosterRole.COMBAT),
+                            "guard_members", roster(context, MentalRosterRole.GUARD))),
                     new ProgramNodeScope(Set.of(AcademyCraft.academy("mentalout")), Set.of())),
             action("mental_area_attack", "mentalout", "target_misidentification", UNIT, false,
                     ignored -> List.of(requiredInput("entities", FACTOR_COLLECTION), requiredInput("region_start", VECTOR),
                             requiredInput("region_end", VECTOR), optionalInput("rally_point", VECTOR),
                             optionalInput("spread_targets", BOOLEAN), optionalInput("ticks", FLOAT)),
                     (context, ignored, inputs) -> {
-                        var bounds = new AABB(point(inputs, "region_start"), point(inputs, "region_end")).inflate(0.51);
-                        var rally = inputs.first("rally_point").isPresent() ? point(inputs, "rally_point")
+                        var player = caster(context);
+                        var start = (ProgramVector) inputs.require("region_start", VECTOR).value();
+                        var address = start.position(player.level().dimension().identifier());
+                        var projection = ProgramReach.action(player).projection(address);
+                        var world = projection == null ? player.level() : projection.level();
+                        var bounds = new AABB(new Vec3(start.x(), start.y(), start.z()),
+                                combatPoint(inputs, "region_end", address.dimension())).inflate(0.51);
+                        var rally = inputs.first("rally_point").isPresent() ? combatPoint(inputs, "rally_point", address.dimension())
                                 : new Vec3(bounds.getCenter().x, Math.floor(bounds.getCenter().y), bounds.getCenter().z);
                         var spread = inputs.first("spread_targets").map(value -> (boolean) value.value()).orElse(false);
                         var ticks = integer(inputs, "ticks", 400, 1, 1200);
                         var members = subjects(context, inputs);
                         return stage(context, () -> {
-                            var handles = MentaloutEffects.orderAreaAttack(caster(context), members, bounds, rally, spread, ticks);
-                            if (handles.isEmpty()) throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_REJECTED, "entities");
+                            if (projection != null && !projection.validOrigin(player) || !ProgramProjection.loadedArea(world, bounds)
+                                    || members.stream().anyMatch(member -> member.level() != world))
+                                throw ProgramProjection.unavailable();
+                            var handles = new java.util.ArrayList<org.academy.api.common.entitycontrol.ControlHandle>();
+                            if (!MentaloutEffects.precision(player, () -> handles.addAll(MentaloutEffects.orderAreaAttack(
+                                    player, world, members, bounds, rally, spread, ticks))))
+                                throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_REJECTED, "entities");
                             return () -> handles.forEach(org.academy.api.common.entitycontrol.ControlHandle::close);
                         });
                     }),
@@ -371,8 +394,12 @@ public final class ProgramFactorAbilityNodes {
                     ignored -> List.of(requiredInput("entities", FACTOR_COLLECTION)),
                     (context, ignored, inputs) -> mental(context, () -> {
                         var members = (ProgramFactor.Collection) inputs.require("entities", FACTOR_COLLECTION).value();
-                        var ids = members.values().stream().filter(ProgramFactor.Entity.class::isInstance)
-                                .map(ProgramFactor.Entity.class::cast).map(ProgramFactor.Entity::id)
+                        var ids = members.values().stream().map(member -> switch (member) {
+                                    case ProgramFactor.Entity entity -> entity.id();
+                                    case ProgramFactor.Projection phase -> ProgramProjection.resolve(context, phase)
+                                            .requireLiving(caster(context)).getUUID();
+                                    default -> throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_TYPE_UNSUPPORTED, "entities");
+                                })
                                 .collect(java.util.stream.Collectors.toUnmodifiableSet());
                         MentaloutEffects.release(caster(context), ids);
                         return true;
@@ -469,10 +496,11 @@ public final class ProgramFactorAbilityNodes {
         }
         var player = caster(context);
         var origin = VectorBlockThrow.origin(player);
+        var range = VectorBlockThrow.precisionRange(player);
         Vec3 aim;
         if (config.directional()) {
             var distance = ((Number) inputs.requireCompatible("distance", FLOAT).value()).doubleValue();
-            if (!(distance > 0 && distance <= VectorBlockThrow.RANGE)) {
+            if (!(distance > 0 && distance <= range)) {
                 throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_OUT_OF_RANGE, "distance");
             }
             var vector = (ProgramVector) inputs.requireCompatible("direction", VECTOR).value();
@@ -482,8 +510,8 @@ public final class ProgramFactorAbilityNodes {
             var unit = vector.direction();
             aim = origin.add(unit.x() * distance, unit.y() * distance, unit.z() * distance);
         } else {
-            aim = point(inputs, "position");
-            if (origin.distanceToSqr(aim) > VectorBlockThrow.RANGE * VectorBlockThrow.RANGE) {
+            aim = point(context, inputs, "position");
+            if (origin.distanceToSqr(aim) > range * range) {
                 throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_OUT_OF_RANGE, targetPort);
             }
         }
@@ -498,7 +526,7 @@ public final class ProgramFactorAbilityNodes {
             var cost = 3 + (config.damage() ? 2 : 0) + (config.destroyBlocks() ? 2 : 0);
             VectorBlockThrow flight;
             try {
-                flight = VectorBlockThrow.launch(player, aim, config.directional(), config.damage(), config.destroyBlocks());
+                flight = VectorBlockThrow.launchPrecision(player, aim, config.directional(), config.damage(), config.destroyBlocks());
             } catch (IllegalArgumentException | IllegalStateException failure) {
                 AcademyCraft.LOGGER.debug("Vector block delivery could not launch", failure);
                 throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_REJECTED, targetPort, failure.getMessage());
@@ -626,7 +654,8 @@ public final class ProgramFactorAbilityNodes {
 
     private static ProgramNodeStep mental(ProgramVmContext context, java.util.function.BooleanSupplier operation) {
         return stage(context, () -> {
-            if (!operation.getAsBoolean()) throw new IllegalArgumentException("Mentalout action was rejected");
+            if (!MentaloutEffects.precision(caster(context), operation))
+                throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_REJECTED, "entity", null);
             return ProgramActionTransaction.Undo.NONE;
         });
     }
@@ -644,10 +673,13 @@ public final class ProgramFactorAbilityNodes {
                         ProgramPortDefinition.output("work_order", TEXT))), ProgramNodeRole.ACTION, ProgramNodePurity.ACTION,
                 (context, ignored, inputs) -> {
                     var members = (ProgramFactor.Collection) inputs.require("work_positions", FACTOR_COLLECTION).value();
-                    var positions = members.values().stream().filter(ProgramFactor.Vector.class::isInstance)
-                            .map(value -> workPosition(context, value)).distinct().toList();
-                    var destination = workPosition(context, factor(inputs, "work_destination"));
-                    var supply = inputs.first("work_supply").map(value -> workPosition(context,
+                    var anchor = factor(inputs, "work_destination");
+                    var world = workWorld(context, anchor);
+                    var positions = members.values().stream().filter(value -> value instanceof ProgramFactor.Vector
+                                    || value instanceof ProgramFactor.Projection projection && projection.entity().isEmpty())
+                            .map(value -> workPosition(context, world, value)).distinct().toList();
+                    var destination = workPosition(context, world, anchor);
+                    var supply = inputs.first("work_supply").map(value -> workPosition(context, world,
                             (ProgramFactor) bindFactor(value, FACTOR).value()));
                     var crop = text(inputs, "work_crop").map(String::strip);
                     if (crop.filter(value -> value.length() > 128
@@ -658,7 +690,7 @@ public final class ProgramFactorAbilityNodes {
                     var order = UUID.randomUUID();
                     frame(context).markWorkPending(order);
                     frame(context).stage(context, () -> {
-                        var result = MentaloutEffects.orderWork(caster(context), workers, positions, destination, mode,
+                        var result = MentaloutEffects.orderPrecisionWork(caster(context), world, workers, positions, destination, mode,
                                 supply, crop, order);
                         if (result.applied() == 0) {
                             throw new ProgramActionFailure(ProgramVmDiagnostic.MENTAL_WORK_REJECTED, null);
@@ -692,18 +724,20 @@ public final class ProgramFactorAbilityNodes {
                         throw new ProgramActionFailure(ProgramVmDiagnostic.INVALID_BLOCK_TAG, "work_item");
                     }
                     var item = selector.isEmpty() ? Optional.<String>empty() : Optional.of(selector);
-                    var source = workPosition(context, factor(inputs, "material_source"));
+                    var anchor = factor(inputs, "material_source");
+                    var world = workWorld(context, anchor);
+                    var source = workPosition(context, world, anchor);
                     var positions = construction
                             ? ((ProgramFactor.Collection) inputs.require("work_positions", FACTOR_COLLECTION).value()).values()
-                                    .stream().map(value -> workPosition(context, value)).distinct().toList()
-                            : List.<BlockPos>of();
+                                    .stream().map(value -> workPosition(context, world, value)).distinct().toList()
+                            : List.of(source);
                     var workers = subjects(context, inputs);
                     var order = UUID.randomUUID();
                     frame(context).markWorkPending(order);
                     frame(context).stage(context, () -> {
-                        var result = construction
-                                ? MentaloutEffects.orderConstruction(caster(context), workers, source, positions, item, order)
-                                : MentaloutEffects.orderEquipment(caster(context), workers, source, item, order);
+                        var result = MentaloutEffects.orderPrecisionWork(caster(context), world, workers, positions, source,
+                                construction ? WorkSettings.Mode.BUILDING : WorkSettings.Mode.EQUIPPING,
+                                Optional.of(source), item, order);
                         if (result.applied() == 0) throw new ProgramActionFailure(ProgramVmDiagnostic.MENTAL_WORK_REJECTED, null);
                         return () -> result.handles().forEach(GroupControlHandle::close);
                     });
@@ -712,36 +746,68 @@ public final class ProgramFactorAbilityNodes {
                         Set.of(AcademyCraft.academy("wide_area_interference"))));
     }
 
-    private static BlockPos workPosition(ProgramVmContext context, ProgramFactor value) {
+    private static ServerLevel workWorld(ProgramVmContext context, ProgramFactor value) {
         var position = (ProgramBlockPosition) BridgeKind.BLOCK.unpack(context, value);
+        var projection = ProgramReach.action(caster(context)).projection(position.center());
+        return projection == null ? caster(context).level() : projection.level();
+    }
+
+    private static BlockPos workPosition(ProgramVmContext context, ServerLevel world, ProgramFactor value) {
+        var position = (ProgramBlockPosition) BridgeKind.BLOCK.unpack(context, value);
+        if (!position.dimension().equals(world.dimension().identifier()))
+            throw new ProgramActionFailure(ProgramVmDiagnostic.VOLUME_CROSS_DIMENSION, "work_positions", null);
         return new BlockPos(position.x(), position.y(), position.z());
     }
 
-    private static Vec3 point(ProgramInputView inputs, String port) {
+    private static Vec3 point(ProgramVmContext context, ProgramInputView inputs, String port) {
         var position = (ProgramVector) inputs.requireCompatible(port, VECTOR).value();
+        if (position.dimension() != null && !position.dimension().equals(caster(context).level().dimension().identifier())) {
+            throw ProgramProjection.unavailable();
+        }
         return new Vec3(position.x(), position.y(), position.z());
     }
 
-    private static ProgramValue<?> roster(ServerPlayer player, MentalRosterRole role) {
+    private static Vec3 combatPoint(ProgramInputView inputs, String port, Identifier dimension) {
+        var p = (ProgramVector) inputs.require(port, VECTOR).value();
+        if (p.dimension() != null && !p.dimension().equals(dimension))
+            throw new ProgramActionFailure(ProgramVmDiagnostic.VOLUME_CROSS_DIMENSION, port, null);
+        return new Vec3(p.x(), p.y(), p.z());
+    }
+
+    private static ProgramValue<?> roster(ProgramVmContext context, MentalRosterRole role) {
+        var player = caster(context);
         return new ProgramValue<>(FACTOR_COLLECTION, new ProgramFactor.Collection(
                 MentalControlRosterApi.subjects(player, role).stream().limit(ProgramFactor.Collection.MAX_MEMBERS)
-                        .<ProgramFactor>map(subject -> new ProgramFactor.Entity(subject.getUUID())).toList()));
+                        .map(subject -> BridgeKind.LIVING.pack(context, subject))
+                        .filter(factor -> factor != ProgramFactor.Empty.INSTANCE).toList()));
     }
 
     private static LivingEntity living(ProgramVmContext context, ProgramInputView inputs, String port) {
-        return (LivingEntity) BridgeKind.LIVING.unpack(context, factor(inputs, port));
+        var target = factor(inputs, port);
+        return target instanceof ProgramFactor.Projection phase
+                ? ProgramProjection.resolve(context, phase).requireLiving(caster(context))
+                : (LivingEntity) BridgeKind.LIVING.unpack(context, target);
     }
 
     private static List<LivingEntity> subjects(ProgramVmContext context, ProgramInputView inputs) {
         var collection = (ProgramFactor.Collection) inputs.require("entities", FACTOR_COLLECTION).value();
         var level = caster(context).level();
-        return collection.values().stream().filter(ProgramFactor.Entity.class::isInstance)
-                .map(ProgramFactor.Entity.class::cast).map(reference -> level.getEntity(reference.id()))
+        return collection.values().stream().map(member -> switch (member) {
+                    case ProgramFactor.Entity entity -> level.getEntity(entity.id());
+                    case ProgramFactor.Projection phase -> ProgramProjection.resolve(context, phase).requireLiving(caster(context));
+                    default -> null;
+                })
                 .filter(LivingEntity.class::isInstance).map(LivingEntity.class::cast).toList();
     }
 
     private static Object entanglementTarget(ProgramVmContext context, ProgramInputView inputs) {
         var target = factor(inputs, "target");
+        if (target instanceof ProgramFactor.Projection phase) {
+            var handle = ProgramProjection.resolve(context, phase);
+            if (phase.entity().isPresent()) return handle.requireLiving(caster(context)).getUUID();
+            handle.requireBlock(caster(context));
+            return ProgramBlockPosition.containing(phase.address());
+        }
         if (target instanceof ProgramFactor.Vector) {
             var position = (ProgramBlockPosition) BridgeKind.BLOCK.unpack(context, target);
             return text(inputs, "dimension").map(Identifier::parse)

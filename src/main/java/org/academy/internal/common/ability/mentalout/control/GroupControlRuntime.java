@@ -40,6 +40,7 @@ import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.academy.api.common.entitycontrol.*;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.server.storage.SpatialStorageService;
@@ -49,6 +50,7 @@ import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 
 public final class GroupControlRuntime {
+    public static final Identifier PROJECTED_WORK = AcademyCraft.academy("precision_projected_work");
     private static final int PATH_GRACE_TICKS = 40;
     private static final int PATH_STALL_TICKS = 200;
     private static final int FARM_RESCAN_TICKS = 20;
@@ -263,6 +265,14 @@ public final class GroupControlRuntime {
             if (controller == null || !controller.isAlive()) continue;
             if (entry.returning()) {
                 if (budget.spend(WorkBudget.Operation.RESTORE)) returnCargo(server, entry);
+                continue;
+            }
+            if (entry.source().equals(PROJECTED_WORK) && !ProgramSpacePolicy.canProject(controller)) {
+                if (!budget.spend(WorkBudget.Operation.RESTORE)) break;
+                var returning = entry.asReturning();
+                data.put(returning);
+                data.remove(entry.key());
+                returnCargo(server, returning);
                 continue;
             }
             var level = server.getLevel(net.minecraft.resources.ResourceKey.create(
@@ -593,6 +603,10 @@ public final class GroupControlRuntime {
                 return;
             }
             if (settings != null) {
+                if (source.equals(PROJECTED_WORK) && !ProgramSpacePolicy.canProject(controller)) {
+                    finish(GroupControlTaskEvent.Status.CANCELLED);
+                    return;
+                }
                 if (aiControl != null && aiControl.state().isTerminal()) {
                     aiControl = null;
                     closeMovement();
@@ -646,7 +660,7 @@ public final class GroupControlRuntime {
         private void tickSupplyOrder(ServerPlayer controller, BlockWorkRegion region) {
             var level = (ServerLevel) subject.level();
             var sourcePos = settings.input().orElseThrow();
-            if (controller.level() != level || !(subject instanceof Mob mob)) {
+            if (controller.level() != level && !source.equals(PROJECTED_WORK) || !(subject instanceof Mob mob)) {
                 finish(GroupControlTaskEvent.Status.PATH_FAILED);
                 return;
             }
@@ -803,6 +817,7 @@ public final class GroupControlRuntime {
                 return;
             }
             if (settings != null) {
+                if (!subject.level().hasChunkAt(currentBlock)) { deferCurrentBlock(); return; }
                 var blockState = subject.level().getBlockState(currentBlock);
                 if (blockState.isAir() || !matchesWorkBlock(currentBlock, blockState)) { advanceBlock(); return; }
                 if (!isHarvestable(blockState, miningTool(blockState))
@@ -989,6 +1004,7 @@ public final class GroupControlRuntime {
                 closeMovement();
                 return;
             }
+            if (!subject.level().hasChunkAt(currentBlock)) { deferCurrentBlock(); return; }
             if (settings != null && subject.level().getBlockState(currentBlock).isAir()) {
                 if (!subject.level().getBlockState(currentBlock.below()).is(Blocks.FARMLAND)
                         && !(ControlledEquipment.tool(subject, Items.IRON_HOE).getItem() instanceof HoeItem)

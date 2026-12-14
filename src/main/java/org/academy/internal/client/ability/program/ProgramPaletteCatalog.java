@@ -33,7 +33,8 @@ public final class ProgramPaletteCatalog {
             List.of("accelerator", "electromaster", "aeromanip");
     private static final List<Identifier> TARGETS = List.of(
             ProgramFactorCatalog.variant(CommonProgramNodeIds.CASTER), core("query/factor_look_target"),
-            core("query/factor_raycast"), core("query/factor_nearby"), CommonProgramNodeIds.VECTOR_CONSTRUCT);
+            core("query/factor_raycast"), core("query/factor_nearby"), core("query/latest_owned_projectile"),
+            CommonProgramNodeIds.VECTOR_CONSTRUCT);
     private static final List<Identifier> VALUES = List.of(
             CommonProgramNodeIds.FLOAT_CONSTANT, CommonProgramNodeIds.BOOLEAN_CONSTANT, core("value/random_factor_number"),
             CommonProgramNodeIds.TEXT_CONSTANT, core("value/pi"), core("value/e"));
@@ -175,7 +176,8 @@ public final class ProgramPaletteCatalog {
         addFamily(result, entries, "triggers", Group.FLOW,
                 entry -> builtIn(entry) && (entry.id().getPath().endsWith("/entry/on_cast")
                         || List.of(CommonProgramNodeIds.TRIGGER_LOOP, CommonProgramNodeIds.TRIGGER_HURT,
-                        CommonProgramNodeIds.TRIGGER_CHAT).contains(entry.id())));
+                        CommonProgramNodeIds.TRIGGER_CHAT, CommonProgramNodeIds.TRIGGER_OWNED_PROJECTILE)
+                        .contains(entry.id())));
         addFamily(result, entries, "flow", Group.FLOW, entry -> FLOW.contains(entry.id()));
         addFamily(result, entries, "actions", Group.ACTION,
                 entry -> builtIn(entry) && entry.group() == Group.ACTION

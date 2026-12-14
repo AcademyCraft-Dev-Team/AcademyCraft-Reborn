@@ -43,6 +43,7 @@ import org.academy.internal.common.ability.program.SubLevelProgramControl;
 import org.academy.internal.common.ability.program.ProgramOrientationControl;
 import org.academy.internal.common.ability.program.StructureStaticizationRunner;
 import org.academy.internal.common.ability.program.ProgramReach;
+import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.ability.program.registry.AbilityProgramSpatialRanges;
 import org.academy.internal.common.ability.program.ProgramPowerScale;
 import org.academy.internal.common.ability.program.ServerProgramTargetResolver;
@@ -183,8 +184,9 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
             var multiplier = requireForceMultiplier(target);
             var cap = airflowPushSpeed(power) * multiplier;
             var delta = vector(direction).scale(Math.clamp(speed / 20, -64, 64));
-            charge(skill, airflowPushCost(power));
-            var undo = impulses.add(player, target, delta, cap);
+            var projection = entityReference instanceof ProgramProjection handle ? handle : null;
+            var undo = StructureProgramActions.execute(player, skill, airflowPushCost(power) * costMultiplier,
+                    () -> impulses.add(player, target, delta, cap, projection), ignored -> true);
             target.resetFallDistance();
             spawnPushEffect(target);
             return undo;
@@ -195,7 +197,10 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     public ProgramActionTransaction.ProgramAction vortexPull(ProgramWorldPosition position) {
         return () -> {
             requireCasterReady(Skills.VORTEX_PULL.get());
-            if (!VortexPull.Server.pullAt(player, targets.requireSameDimensionPosition(position), costMultiplier, actionReach::contains)) {
+            var projection = actionReach.projection(position);
+            if (!(projection == null
+                    ? VortexPull.Server.pullAt(player, targets.requireSameDimensionPosition(position), costMultiplier, actionReach::contains)
+                    : VortexPull.Server.pullProjected(player, projection, costMultiplier))) {
                 throw new IllegalStateException("Vortex pull was rejected");
             }
             return ProgramActionTransaction.Undo.NONE;
@@ -206,7 +211,10 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     public ProgramActionTransaction.ProgramAction adiabaticCompression(ProgramWorldPosition position, int ticks) {
         return () -> {
             requireCasterReady(Skills.ADIABATIC_COMPRESSION.get());
-            var close = AdiabaticCompression.Server.startAt(player, targets.requireSameDimensionPosition(position), ticks, actionReach::contains);
+            var projection = actionReach.projection(position);
+            var close = projection == null
+                    ? AdiabaticCompression.Server.startAt(player, targets.requireSameDimensionPosition(position), ticks, actionReach::contains)
+                    : AdiabaticCompression.Server.startProjected(player, projection, ticks);
             if (close == null) throw new IllegalStateException("Adiabatic compression was rejected");
             return close::run;
         };
@@ -222,6 +230,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
             @Nullable ProgramDirection planeDirection,
             AeromanipProgramNodeCatalog.BladePlaneMode planeMode
     ) {
+        var projection = origin == null ? null : actionReach.projection(origin);
         return new ProgramActionTransaction.ProgramAction() {
             private Vec3 castOrigin;
             private Vec3 normalizedDirection;
@@ -229,7 +238,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
             @Override
             public void validate() {
                 requireCasterReady(Skills.LAMINAR_CUTTER.get());
-                castOrigin = requireLaminarOrigin(origin);
+                castOrigin = projection == null ? requireLaminarOrigin(origin) : projection.origin();
                 normalizedDirection = vector(direction);
                 requireChargeCostMultiplier(chargeCostMultiplier);
                 requireBladePlane(normalizedDirection, planeDirection, planeMode, false);
@@ -237,9 +246,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
 
             @Override
             public ProgramActionTransaction.Undo apply() {
-                requireCasterReady(Skills.LAMINAR_CUTTER.get());
-                castOrigin = requireLaminarOrigin(origin);
-                normalizedDirection = vector(direction);
+                validate();
                 var bladePlane = requireBladePlane(
                         normalizedDirection, planeDirection, planeMode, true);
                 if (!LaminarCutter.Server.tryProgramCast(
@@ -252,7 +259,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
                                 * requireChargeCostMultiplier(chargeCostMultiplier),
                         chargeTier,
                         bladePlane,
-                        ProgramPowerScale.costMultiplier(power)
+                        ProgramPowerScale.costMultiplier(power), projection
                 )) {
                     throw new IllegalStateException("Laminar Cutter program cast was rejected");
                 }
@@ -267,26 +274,31 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
             ProgramDirection direction,
             AeromanipProgramNodeCatalog.NozzleTargetType targetType
     ) {
+        var projection = targetReference instanceof ProgramProjection handle ? handle
+                : targetReference instanceof ProgramBlockPosition block ? actionReach.projection(block.center()) : null;
         return new ProgramActionTransaction.ProgramAction() {
             private Vec3 normalizedDirection;
+            private Object support;
 
             @Override
             public void validate() {
                 requireCasterReady(Skills.HIGH_SPEED_JET.get());
                 normalizedDirection = normalizedVector(direction);
-                requireNozzleTarget(targetReference, targetType);
+                support = projection == null ? requireNozzleTarget(targetReference, targetType)
+                        : targetType == AeromanipProgramNodeCatalog.NozzleTargetType.ENTITY
+                        ? projection.requireLiving(player) : projection.requireBlock(player);
             }
 
             @Override
             public ProgramActionTransaction.Undo apply() {
-                requireCasterReady(Skills.HIGH_SPEED_JET.get());
-                normalizedDirection = normalizedVector(direction);
-                var target = requireNozzleTarget(targetReference, targetType);
-                var nozzle = targetType == AeromanipProgramNodeCatalog.NozzleTargetType.ENTITY
+                validate();
+                var nozzle = projection != null ? HighSpeedJet.Server.placeProjectedNozzle(player, support,
+                        normalizedDirection, costMultiplier, projection)
+                        : targetType == AeromanipProgramNodeCatalog.NozzleTargetType.ENTITY
                         ? HighSpeedJet.Server.placeTemporaryEntityNozzle(
-                        player, (Entity) target, normalizedDirection, costMultiplier)
+                        player, (Entity) support, normalizedDirection, costMultiplier)
                         : HighSpeedJet.Server.placeTemporaryBlockNozzle(
-                        player, (BlockPos) target, normalizedDirection, costMultiplier);
+                        player, (BlockPos) support, normalizedDirection, costMultiplier);
                 return () -> {
                     if (!nozzle.isRemoved()) nozzle.discard();
                 };
@@ -310,8 +322,9 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
                 requireCasterReady(Skills.HIGH_SPEED_JET.get());
                 durationTicks = requireJetDuration(durationSeconds);
                 var previousTicks = new LinkedHashMap<HighSpeedJetNozzle, Integer>();
-                var nozzles = actionReach.resolve().entities(player, HighSpeedJetNozzle.class, Double.POSITIVE_INFINITY,
-                        nozzle -> !nozzle.isRemoved() && nozzle.isOwnedBy(player));
+                var nozzles = new java.util.ArrayList<>(actionReach.resolve().entities(player, HighSpeedJetNozzle.class,
+                        Double.POSITIVE_INFINITY, nozzle -> !nozzle.isRemoved() && nozzle.isOwnedBy(player)));
+                nozzles.addAll(HighSpeedJet.Server.projectedNozzles(player));
                 for (var nozzle : nozzles) {
                     previousTicks.put(nozzle, nozzle.activeTicks());
                 }
@@ -333,11 +346,20 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
             @Nullable ProgramDirection direction
     ) {
         requireCasterReady(Skills.HIGH_SPEED_JET.get());
-        var resolvedCenter = targets.requireLocalPosition(center);
-        var area = ProgramReach.query(player, AeromanipProgramNodeCatalog.AEROMANIP).resolve();
+        var reach = ProgramReach.query(player, AeromanipProgramNodeCatalog.AEROMANIP);
+        var area = reach.resolve();
         if (!Double.isFinite(radius) || radius < 1.0) {
             throw new IllegalArgumentException("Invalid query radius");
         }
+        var handle = reach.projection(center);
+        if (handle != null) {
+            var forward = direction == null ? null : normalizedVector(direction);
+            return (int) HighSpeedJet.Server.projectedNozzles(player).stream()
+                    .filter(nozzle -> nozzle.level() == handle.level()
+                            && nozzle.position().distanceToSqr(handle.origin()) <= radius * radius
+                            && (forward == null || nozzle.direction().dot(forward) > 0)).count();
+        }
+        var resolvedCenter = targets.requireLocalPosition(center);
         return HighSpeedJetStructureService.countOwnedNozzles(
                 player,
                 resolvedCenter,
@@ -693,6 +715,10 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
 
     @Override
     public Optional<ProgramWorldPosition> positionOf(Object entityReference) {
+        if (entityReference instanceof ProgramProjection handle) {
+            var pos = handle.requireLiving(player).position();
+            return Optional.of(new ProgramWorldPosition(handle.level().dimension().identifier(), pos.x, pos.y, pos.z));
+        }
         return targets.positionOf(entityReference);
     }
 
@@ -725,13 +751,15 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     }
 
     private Entity requirePushTarget(Object value, double range) {
+        var projection = value instanceof ProgramProjection handle ? handle : null;
+        if (projection != null) value = projection.requireLiving(player);
         if (!(value instanceof Entity entity)
-                || !targets.sameUsableLevel(entity)
+                || projection == null && !targets.sameUsableLevel(entity)
                 || (entity != player && (!AeromanipTargeting.canAffectNegatively(player, entity)
                 || AeromanipTargeting.isBoss(entity)))) {
             throw new IllegalArgumentException("Entity cannot be pushed by this program");
         }
-        if (!actionReach.contains(entity.position())) {
+        if (projection == null && !actionReach.contains(entity.position())) {
             throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_OUT_OF_RANGE, "entity", Double.toString(actionReach.playerRadius()));
         }
         if (!EntityMotionGuard.canApplyMotionFrom(player, entity)) {
@@ -820,7 +848,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
 
     private void spawnPushEffect(Entity target) {
         var center = target.getBoundingBox().getCenter();
-        AeromanipVfx.burst(targets.level(), center,
+        AeromanipVfx.burst((ServerLevel) target.level(), center,
                 Math.max(0.35, target.getBbWidth() * 0.55));
     }
 

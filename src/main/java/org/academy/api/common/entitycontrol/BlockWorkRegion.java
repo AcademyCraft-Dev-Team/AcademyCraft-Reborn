@@ -16,7 +16,7 @@ public record BlockWorkRegion(
 ) {
     public static final int MAX_AXIS_LENGTH = 32;
     public static final int MAX_VOLUME = 4096;
-    private static final int MAX_SPARSE_AXIS_LENGTH = 65;
+    public static final int MAX_SPARSE_AXIS_LENGTH = 65;
 
     public BlockWorkRegion(Identifier dimension, BlockPos minimum, BlockPos maximum) {
         this(dimension, minimum, maximum, false);

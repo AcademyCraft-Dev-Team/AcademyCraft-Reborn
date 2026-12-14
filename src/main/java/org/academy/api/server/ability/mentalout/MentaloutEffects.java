@@ -18,6 +18,8 @@ import org.academy.api.common.entitycontrol.*;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.MentaloutVisualEffects;
 import org.academy.api.server.ability.SkillAvailability;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
+import org.academy.internal.common.ability.program.ProgramReach;
 import org.academy.api.server.damage.HealthLossGuards;
 import net.minecraft.network.chat.Component;
 import org.academy.internal.common.ability.Skills;
@@ -50,9 +52,28 @@ public final class MentaloutEffects {
     private MentaloutEffects() {
     }
 
+    private static final ScopedValue<ServerPlayer> PRECISION = ScopedValue.newInstance();
+
+    public static boolean precision(ServerPlayer caster, java.util.function.BooleanSupplier action) {
+        return ScopedValue.where(PRECISION, caster).call(action::getAsBoolean);
+    }
+
+    public static boolean inProgram(ServerPlayer caster) {
+        return PRECISION.isBound() && PRECISION.get() == caster;
+    }
+
+    private static boolean reachable(ServerPlayer caster, LivingEntity subject) {
+        if (!inProgram(caster))
+            return subject.level() == caster.level() && caster.distanceToSqr(subject) <= RANGE * RANGE;
+        if (subject.level() == caster.level() && org.academy.internal.common.ability.program.ProgramReach
+                .action(caster, org.academy.AcademyCraft.academy("mentalout")).contains(subject.position())) return true;
+        return subject.level() instanceof ServerLevel level && org.academy.internal.common.ability.program.ProgramProjection
+                .target(caster, level, subject.position(), subject) != null;
+    }
+
     public static boolean offsetAttention(ServerPlayer caster, LivingEntity subject, LivingEntity replacement) {
-        if (!valid(caster, subject) || replacement.level() != caster.level() || !replacement.isAlive()
-                || caster.distanceToSqr(replacement) > RANGE * RANGE || subject == replacement
+        if (!valid(caster, subject) || replacement.level() != subject.level() || !replacement.isAlive()
+                || !reachable(caster, replacement) || subject == replacement
                 || MentalControlApi.hasMentalProtection(subject)) return false;
         if (!(subject instanceof ServerPlayer) && (!(subject instanceof Mob mob)
                 || !mob.canAttack(replacement) || !MentalControlApi.isHostilityAllowed(mob, replacement))) return false;
@@ -115,7 +136,7 @@ public final class MentaloutEffects {
 
     public static boolean disarm(ServerPlayer caster, LivingEntity subject) {
         if (!valid(caster, subject) || subject instanceof Player || MentalControlApi.hasMentalProtection(subject)) return false;
-        var level = caster.level();
+        var level = (ServerLevel) subject.level();
         var dropped = false;
         for (var slot : EquipmentSlot.values()) {
             var stack = subject.getItemBySlot(slot);
@@ -148,7 +169,8 @@ public final class MentaloutEffects {
 
     public static boolean filterSenses(ServerPlayer caster, List<LivingEntity> observers, LivingEntity hidden, int ticks) {
         var skill = Skills.SENSORY_DISTORTION.get();
-        if (!skill.isEnabled(caster) || hidden.level() != caster.level() || !hidden.isAlive()
+        if (!skill.isEnabled(caster) || !hidden.isAlive() || hidden != caster && !reachable(caster, hidden)
+                || observers.stream().anyMatch(observer -> observer.level() != hidden.level())
                 || !enroll(caster, observers)) return false;
         var roster = MentaloutControlContext.get(caster);
         var targets = observers.stream().filter(observer -> observer != hidden && valid(caster, observer)
@@ -183,17 +205,41 @@ public final class MentaloutEffects {
     public static GroupControlResult orderWork(ServerPlayer caster, List<LivingEntity> subjects,
                                                List<BlockPos> positions, BlockPos destination, WorkSettings.Mode mode,
                                                Optional<BlockPos> supply, Optional<String> crop, UUID orderId) {
+        return orderWork(caster, caster.level(), subjects, positions, destination, mode, supply, crop, orderId);
+    }
+
+    public static GroupControlResult orderPrecisionWork(ServerPlayer caster, ServerLevel level, List<LivingEntity> subjects,
+            List<BlockPos> positions, BlockPos destination, WorkSettings.Mode mode,
+            Optional<BlockPos> supply, Optional<String> crop, UUID orderId) {
+        return ScopedValue.where(PRECISION, caster).call(() ->
+                orderWork(caster, level, subjects, positions, destination, mode, supply, crop, orderId));
+    }
+
+    private static GroupControlResult orderWork(ServerPlayer caster, ServerLevel level, List<LivingEntity> subjects,
+            List<BlockPos> positions, BlockPos destination, WorkSettings.Mode mode,
+            Optional<BlockPos> supply, Optional<String> crop, UUID orderId) {
         var skill = Skills.WIDE_AREA_INTERFERENCE.get();
+        var area = inProgram(caster) ? ProgramReach.action(caster).resolve() : null;
+        boolean projected = area != null && (level != caster.level() || !area.contains(Vec3.atCenterOf(destination))
+                || supply.filter(pos -> !area.contains(Vec3.atCenterOf(pos))).isPresent()
+                || positions.stream().anyMatch(pos -> !area.contains(Vec3.atCenterOf(pos)))
+                || subjects.stream().anyMatch(subject -> !area.contains(subject.position())));
         if (mode != WorkSettings.Mode.MINING && mode != WorkSettings.Mode.FARMING && !mode.supplyOrder()
                 || mode.supplyOrder() && supply.isEmpty()
                 || !skill.isEnabled(caster) || positions.isEmpty() || positions.size() > WorkSettings.MAX_POSITIONS
-                || !validWorkPosition(caster, destination)
-                || supply.filter(pos -> !validWorkPosition(caster, pos)).isPresent()
-                || positions.stream().anyMatch(pos -> !validWorkPosition(caster, pos))) {
+                || level.getServer() != caster.level().getServer() || projected && !ProgramSpacePolicy.canProject(caster)
+                || subjects.stream().anyMatch(subject -> subject.level() != level)
+                || !validWorkPosition(caster, level, destination)
+                || supply.filter(pos -> !validWorkPosition(caster, level, pos)).isPresent()
+                || positions.stream().anyMatch(pos -> !validWorkPosition(caster, level, pos))) {
             return new GroupControlResult(0, 0, subjects.size(), List.of());
         }
         var bounds = BoundingBox.encapsulatingPositions(positions).orElseThrow();
-        var region = new BlockWorkRegion(caster.level().dimension().identifier(),
+        if (bounds.getXSpan() > BlockWorkRegion.MAX_SPARSE_AXIS_LENGTH
+                || bounds.getYSpan() > BlockWorkRegion.MAX_SPARSE_AXIS_LENGTH
+                || bounds.getZSpan() > BlockWorkRegion.MAX_SPARSE_AXIS_LENGTH)
+            return new GroupControlResult(0, 0, subjects.size(), List.of());
+        var region = new BlockWorkRegion(level.dimension().identifier(),
                 new BlockPos(bounds.minX(), bounds.minY(), bounds.minZ()),
                 new BlockPos(bounds.maxX(), bounds.maxY(), bounds.maxZ()), true);
         var controlled = mode.supplyOrder()
@@ -215,7 +261,8 @@ public final class MentaloutEffects {
                 supply, Optional.of(destination), WorkSettings.MiningReach.NEARBY, positions);
         var ids = workers.stream().map(LivingEntity::getUUID).collect(Collectors.toUnmodifiableSet());
         GroupControlApi.cancelWork(caster.level().getServer(), caster.getUUID(), ids);
-        var result = GroupControlApi.dispatch(new GroupControlRequest(caster, skill.getKey(), workers,
+        var result = GroupControlApi.dispatch(new GroupControlRequest(caster,
+                projected ? GroupControlRuntime.PROJECTED_WORK : skill.getKey(), workers,
                 new GroupControlCommand.Work(region, settings, Optional.of(orderId)), WideAreaInterference.FARMING_PRIORITY));
         if (result.applied() > 0) skill.reportTrigger(caster);
         return result;
@@ -239,22 +286,27 @@ public final class MentaloutEffects {
 
     public static List<ControlHandle> orderAreaAttack(ServerPlayer caster, List<LivingEntity> subjects, AABB bounds,
                                                       Vec3 rally, boolean spread, int durationTicks) {
+        return orderAreaAttack(caster, caster.level(), subjects, bounds, rally, spread, durationTicks);
+    }
+
+    public static List<ControlHandle> orderAreaAttack(ServerPlayer caster, ServerLevel level,
+            List<LivingEntity> subjects, AABB bounds, Vec3 rally, boolean spread, int durationTicks) {
         var skill = Skills.TARGET_MISIDENTIFICATION.get();
         if (!skill.isEnabled(caster) || durationTicks < 1 || durationTicks > 1200
-                || !validCombatPoint(caster, bounds.getMinPosition()) || !validCombatPoint(caster, bounds.getMaxPosition())
-                || !validCombatPoint(caster, rally) || bounds.getXsize() > 32 || bounds.getYsize() > 32
+                || !validCombatPoint(caster, level, bounds.getMinPosition()) || !validCombatPoint(caster, level, bounds.getMaxPosition())
+                || !validCombatPoint(caster, level, rally) || bounds.getXsize() > 32 || bounds.getYsize() > 32
                 || bounds.getZsize() > 32) return List.of();
         var workers = subjects.stream().distinct()
                 .filter(subject -> subject instanceof Mob && !(subject instanceof EnderDragon)
                         && MentaloutControlContext.permitsRole(caster, subject, MentalRosterRole.COMBAT)
-                        && subject.isAlive() && subject.level() == caster.level()
-                        && subject.distanceToSqr(caster) <= COMBAT_RANGE * COMBAT_RANGE
+                        && subject.isAlive() && subject.level() == level
+                        && (inProgram(caster) ? reachable(caster, subject) : subject.distanceToSqr(caster) <= COMBAT_RANGE * COMBAT_RANGE)
                         && !MentalControlApi.hasMentalProtection(subject)
                         && MentalControlApi.supports(subject, ControlCapability.GUARD_CONTROL)
                         && MentalControlApi.supports(subject, ControlCapability.FORCE_TARGET)).toList();
         if (workers.isEmpty()) return List.of();
         var ids = workers.stream().map(LivingEntity::getUUID).collect(Collectors.toUnmodifiableSet());
-        var destination = new ControlDestination.Position(caster.level().dimension().identifier(), rally);
+        var destination = new ControlDestination.Position(level.dimension().identifier(), rally);
         var directive = new ControlDirective.Guard(destination, 16, 1, COMBAT_RANGE,
                 Optional.of(new ControlDirective.Guard.AttackArea(bounds, ids, spread)));
         var handles = new ArrayList<ControlHandle>();
@@ -274,25 +326,27 @@ public final class MentaloutEffects {
         }
     }
 
-    private static boolean validCombatPoint(ServerPlayer caster, Vec3 point) {
-        var level = caster.level();
+    private static boolean validCombatPoint(ServerPlayer caster, ServerLevel level, Vec3 point) {
         var block = BlockPos.containing(point);
-        return caster.position().distanceToSqr(point) <= COMBAT_RANGE * COMBAT_RANGE
+        boolean reachable = inProgram(caster)
+                ? level == caster.level() && org.academy.internal.common.ability.program.ProgramReach.action(caster).contains(point)
+                    || org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(caster)
+                : level == caster.level() && caster.position().distanceToSqr(point) <= COMBAT_RANGE * COMBAT_RANGE;
+        return reachable && level.getServer() == caster.level().getServer() && level.mayInteract(caster, block)
                 && !level.isOutsideBuildHeight(block) && level.getWorldBorder().isWithinBounds(block)
                 && level.hasChunkAt(block);
     }
 
-    private static boolean validWorkPosition(ServerPlayer caster, BlockPos pos) {
-        var level = caster.level();
+    private static boolean validWorkPosition(ServerPlayer caster, ServerLevel level, BlockPos pos) {
         return pos.getY() >= level.getMinY() && pos.getY() < level.getMaxY()
                 && level.getWorldBorder().isWithinBounds(pos) && level.hasChunkAt(pos)
                 && level.mayInteract(caster, pos)
-                && pos.distToCenterSqr(caster.getX(), caster.getY(), caster.getZ()) <= RANGE * RANGE;
+                && (inProgram(caster) || pos.distToCenterSqr(caster.getX(), caster.getY(), caster.getZ()) <= RANGE * RANGE);
     }
 
     private static boolean valid(ServerPlayer caster, LivingEntity subject) {
         return caster.isAlive() && !caster.isSpectator() && caster != subject && subject.isAlive()
-                && subject.level() == caster.level() && caster.distanceToSqr(subject) <= RANGE * RANGE
+                && reachable(caster, subject)
                 && !PvpSetting.shouldPrevent(caster, subject);
     }
 

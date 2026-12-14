@@ -182,7 +182,7 @@ interface PrecisionProgramRuntimeView {
         }
 
         private static double requireRange(double range) {
-            if (!Double.isFinite(range) || range < 0.0 || range > PrecisionGraph.MAX_RANGE) {
+            if (!Double.isFinite(range) || range < 0.0) {
                 throw new IllegalArgumentException("Precision query range is outside the allowed limit");
             }
             return range;

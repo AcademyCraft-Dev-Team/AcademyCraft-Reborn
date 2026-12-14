@@ -56,6 +56,7 @@ final class ProgramFactorStorage {
                 result.add(vector.value().x());
                 result.add(vector.value().y());
                 result.add(vector.value().z());
+                if (vector.value().dimension() != null) result.add(vector.value().dimension().toString());
             }
             case ProgramFactor.Entity entity -> {
                 result.add("entity");
@@ -103,8 +104,9 @@ final class ProgramFactorStorage {
             case "entity" -> { requireSize(array, 2); yield new ProgramFactor.Entity(uuid(array, 1)); }
             case "package" -> { requireSize(array, 2); yield new ProgramFactor.PackageReference(text(array, 1)); }
             case "vector" -> {
-                requireSize(array, 4);
-                yield new ProgramFactor.Vector(new ProgramVector(number(array, 1), number(array, 2), number(array, 3)));
+                if (array.size() != 5) requireSize(array, 4);
+                yield new ProgramFactor.Vector(new ProgramVector(number(array, 1), number(array, 2), number(array, 3),
+                        array.size() == 5 ? Identifier.parse(text(array, 4)) : null));
             }
             case "structure" -> {
                 requireSize(array, 6);

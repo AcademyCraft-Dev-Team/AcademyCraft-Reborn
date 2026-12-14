@@ -160,7 +160,7 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
         for (var port : schema.inputs()) arguments.put(port.name(), inputs.all(port.name()));
         if (!configuration.enabled()) {
             var value = (ProgramFactor) inputs.require(target.name(), FACTOR).value();
-            arguments.put(target.name(), List.of(memberValue(target, value)));
+            arguments.put(target.name(), List.of(memberValue(context, target, value)));
             return executor.execute(context, action, new ProgramInputView(arguments));
         }
 
@@ -183,7 +183,7 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
             try {
                 bindTarget(context, target, members.get(index), arguments, inputs);
                 if (destination != null && destinations != null) {
-                    arguments.put(destination.name(), List.of(memberValue(destination, destinations.get(index))));
+                    arguments.put(destination.name(), List.of(memberValue(context, destination, destinations.get(index))));
                 }
                 step = executor.execute(context, action, new ProgramInputView(arguments));
             } catch (ProgramActionFailure failure) {
@@ -215,6 +215,13 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
                 && adapted.source().getPath().equals("program/meltdowner/action/entity_transfer")) {
             arguments.put("entity", inputs.all("entity"));
             arguments.put("source_dimension", inputs.all("source_dimension"));
+            if (member instanceof ProgramFactor.Projection phase && phase.entity().isPresent()) {
+                var player = (net.minecraft.server.level.ServerPlayer) context.targetResolver().orElseThrow().caster();
+                var subject = ProgramProjection.resolve(context, phase).requireLiving(player);
+                arguments.put("entity", List.of(new ProgramValue<>(FACTOR, phase)));
+                arguments.put("source_dimension", List.of(new ProgramValue<>(TEXT, subject.level().dimension().identifier().toString())));
+                member = vectorFactor(subject.position());
+            }
         }
         if (original instanceof ProgramFactorCatalog.Adapter<?> adapted && member instanceof ProgramFactor.Entity entity) {
             var id = adapted.source().getPath();
@@ -237,7 +244,7 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
                 member = vectorFactor(aim);
             }
         }
-        arguments.put(port.name(), List.of(memberValue(port, member)));
+        arguments.put(port.name(), List.of(memberValue(context, port, member)));
     }
 
     private static boolean isAimedTarget(String port) {
@@ -248,13 +255,18 @@ public record ProgramGroupAction<C>(ProgramNodeType<C> original, List<String> ta
         return new ProgramFactor.Vector(new ProgramVector(vector.x, vector.y, vector.z));
     }
 
-    private static ProgramValue<?> memberValue(ProgramPortDefinition port, ProgramFactor factor) {
+    private static ProgramValue<?> memberValue(ProgramVmContext context, ProgramPortDefinition port, ProgramFactor factor) {
         if (port.type().equals(FACTOR)) return new ProgramValue<>(FACTOR, factor);
         if (port.type().equals(FACTOR_COLLECTION)) {
             return new ProgramValue<>(FACTOR_COLLECTION, new ProgramFactor.Collection(List.of(factor)));
         }
         if (port.type().equals(VECTOR) && factor instanceof ProgramFactor.Vector vector) {
             return new ProgramValue<>(VECTOR, vector.value());
+        }
+        if (port.type().equals(VECTOR) && factor instanceof ProgramFactor.Projection phase && phase.entity().isEmpty()) {
+            var actor = (net.minecraft.server.level.ServerPlayer) context.targetResolver().orElseThrow().caster();
+            if (!ProgramProjection.resolve(context, phase).blockAvailable(actor, false)) throw ProgramProjection.unavailable();
+            return new ProgramValue<>(VECTOR, ProgramVector.addressed(phase.address()));
         }
         throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_INPUT_INVALID, port.name(), "group_member_type");
     }

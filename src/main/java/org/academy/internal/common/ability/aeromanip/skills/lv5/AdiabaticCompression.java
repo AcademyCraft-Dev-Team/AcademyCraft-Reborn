@@ -6,6 +6,8 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import org.academy.internal.common.ability.program.ProgramProjection;
+import org.academy.internal.common.ability.program.ProgramDamage;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
@@ -241,12 +243,23 @@ public final class AdiabaticCompression extends Skill {
 
         private static @Nullable Context start(ServerPlayer player, @Nullable Vec3 center, int durationTicks,
                                                java.util.function.Predicate<Vec3> reachable) {
+            return start(player, center, durationTicks, reachable, null);
+        }
+
+        public static @Nullable Runnable startProjected(ServerPlayer player, ProgramProjection handle, int ticks) {
+            if (ticks < 20 || ticks > 60 || !handle.validOrigin(player)) return null;
+            var context = start(player, handle.origin(), ticks, _ -> handle.validOrigin(player), handle);
+            return context == null ? null : context::end;
+        }
+
+        private static @Nullable Context start(ServerPlayer player, @Nullable Vec3 center, int durationTicks,
+                java.util.function.Predicate<Vec3> reachable, @Nullable ProgramProjection projection) {
             var skill = Skills.ADIABATIC_COMPRESSION.get();
             if (ACTIVE.containsKey(player) || !skill.isEnabled(player)) return null;
             if (center != null && !OutputControl.callWithoutOutputAdjustment(() -> payMaintenance(player, skill))) {
                 return null;
             }
-            var context = new Context(player, center, durationTicks, reachable);
+            var context = new Context(player, center, durationTicks, reachable, projection);
             ACTIVE.put(player, context);
             AbilitySystemServer.registerContext(context);
             skill.reportTrigger(player);
@@ -280,13 +293,16 @@ public final class AdiabaticCompression extends Skill {
             private final int durationTicks;
             private final AeromanipResourceManager.UsageLease usageLease;
             private final java.util.function.Predicate<Vec3> reachable;
+            private final @Nullable ProgramProjection projection;
+            private final ProgramDamage.@Nullable Origin origin = ProgramDamage.capture();
             private final Map<UUID, DamageStack> damageStacks = new HashMap<>();
             private int activeTicks;
             private boolean ended;
 
             private Context(ServerPlayer player, @Nullable Vec3 center, int durationTicks,
-                            java.util.function.Predicate<Vec3> reachable) {
+                            java.util.function.Predicate<Vec3> reachable, @Nullable ProgramProjection projection) {
                 super(player);
+                this.projection = projection;
                 dimension = player.level().dimension();
                 this.durationTicks = durationTicks;
                 this.reachable = reachable;
@@ -318,7 +334,7 @@ public final class AdiabaticCompression extends Skill {
                 }
                 var center = lockedTarget == null ? lockedPoint : lockedTarget.getBoundingBox().getCenter();
                 if (!reachable.test(center)
-                        || durationTicks != Integer.MAX_VALUE && !pointVisible(player, center)
+                        || projection == null && durationTicks != Integer.MAX_VALUE && !pointVisible(player, center)
                         || (lockedTarget != null && (lockedTarget.level() != player.level()
                         || !canAffect(lockedTarget) || !player.hasLineOfSight(lockedTarget)))) {
                     end();
@@ -353,7 +369,7 @@ public final class AdiabaticCompression extends Skill {
             }
 
             private void affectArea(AdiabaticCompression skill, Vec3 center, int milestone) {
-                if (!(player.level() instanceof ServerLevel level)) return;
+                var level = projection == null ? player.level() : projection.level();
                 var radius = radiusForMilestone(milestone)
                         * AeromanipConfig.rangeMultiplier(
                         player, SkillNames.ADIABATIC_COMPRESSION);
@@ -363,9 +379,11 @@ public final class AdiabaticCompression extends Skill {
                 var cap = ProficiencyPolicy.server(player).maxBonusEntitiesPerTick();
                 for (var target : targets) {
                     if (handled++ >= cap) break;
+                    var handle = projection == null ? null : ProgramProjection.target(player, level, center, target);
+                    if (projection != null && handle == null) continue;
                     applySlow(target);
                     if (activeTicks % DAMAGE_INTERVAL_TICKS == 0) {
-                        damage(skill, level, target, milestone);
+                        damage(skill, level, target, milestone, handle);
                     }
                 }
                 damageStacks.entrySet().removeIf(
@@ -383,7 +401,7 @@ public final class AdiabaticCompression extends Skill {
                     AdiabaticCompression skill,
                     ServerLevel level,
                     LivingEntity target,
-                    int milestone
+                    int milestone, @Nullable ProgramProjection handle
             ) {
                 var previous = damageStacks.get(target.getUUID());
                 var previousStacks = previous == null
@@ -409,9 +427,13 @@ public final class AdiabaticCompression extends Skill {
                         LAST_HEALTH_BONUS.put(target, target.tickCount);
                     }
                 }
-                AbilityDamageService.applySource(level, target,
-                        SkillDamageSource.of(player, skill, DamageTypes.ADIABATIC_COMPRESSION),
-                        damage + healthPart, healthPart);
+                var source = SkillDamageSource.of(player, skill, DamageTypes.ADIABATIC_COMPRESSION);
+                float bonus = healthPart;
+                if (handle == null) AbilityDamageService.applySource(level, target, source, damage + bonus, bonus);
+                else ProgramDamage.hurt(origin, target, source, damage + bonus, bonus, handle, () -> {
+                    AbilityDamageService.applySource(level, target, source, damage + bonus, bonus);
+                    return true;
+                });
             }
 
             private void spawnVisual(ServerLevel level, Vec3 center, double radius) {

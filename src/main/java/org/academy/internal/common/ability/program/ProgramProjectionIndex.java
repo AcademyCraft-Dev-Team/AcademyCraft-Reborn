@@ -28,6 +28,7 @@ import static net.minecraft.util.AbortableIterationConsumer.Continuation.CONTINU
 public final class ProgramProjectionIndex {
     static final int PAGE = 64;
     private static final NavigableMap<UUID, WeakReference<LivingEntity>> LOADED = new TreeMap<>();
+    private static final Map<ServerPlayer, UUID> DISTANT_START = new WeakHashMap<>();
     private static final Budget BUDGET = new Budget();
 
     private ProgramProjectionIndex() {}
@@ -50,6 +51,7 @@ public final class ProgramProjectionIndex {
     @SubscribeEvent
     public static void stop(ServerStoppedEvent event) {
         LOADED.clear();
+        DISTANT_START.clear();
         BUDGET.reset(-1);
     }
 
@@ -60,7 +62,7 @@ public final class ProgramProjectionIndex {
         var level = point.level();
         var origin = point.origin();
         var box = new AABB(origin, origin).inflate(radius);
-        level.getEntities().get(EntityTypeTest.forClass(LivingEntity.class), box, entity -> {
+        level.getEntities().get(EntityTypeTest.forClass(net.minecraft.world.entity.Entity.class), box, entity -> {
             if (!take(player)) return ABORT;
             var offset = entity.position().subtract(origin);
             if (offset.lengthSqr() > radius * radius || direction != null && direction.dot(offset) < 0) return CONTINUE;
@@ -91,8 +93,27 @@ public final class ProgramProjectionIndex {
         return new Page(results, iterator.hasNext() ? handles.cursors.save(new Cursor(filter, last)) : "");
     }
 
-    private static boolean take(ServerPlayer player) {
+    static boolean take(ServerPlayer player) {
         return BUDGET.take(player.getUUID(), player.level().getServer().getTickCount());
+    }
+
+    /** Skip the already queried neighborhood. The shared per-tick budget bounds even an infinite radius. */
+    static void distant(ServerPlayer actor, ServerLevel level, Vec3 center, double inner, double outer,
+                        java.util.function.Predicate<LivingEntity> acceptMore) {
+        if (!ProgramSpacePolicy.canProject(actor)) return;
+        var last = DISTANT_START.get(actor);
+        var entries = (last == null ? LOADED : LOADED.tailMap(last, false)).entrySet().iterator();
+        // Reserve budget for subsequent nodes; repeated queries can advance beyond a busy first page.
+        for (int visited = 0; visited < PAGE && entries.hasNext() && take(actor); visited++) {
+            var entry = entries.next();
+            last = entry.getKey();
+            var entity = entry.getValue().get();
+            if (entity == null || entity.level() != level) continue;
+            var distance = entity.position().distanceToSqr(center);
+            if (distance > inner * inner && distance <= outer * outer && !acceptMore.test(entity)) break;
+        }
+        if (entries.hasNext() && last != null) DISTANT_START.put(actor, last);
+        else DISTANT_START.remove(actor);
     }
 
     record Page(List<ProgramFactor> values, String cursor) {}

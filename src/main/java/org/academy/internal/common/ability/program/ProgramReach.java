@@ -5,6 +5,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.ability.program.ProgramWorldPosition;
+import org.jspecify.annotations.Nullable;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.program.PrecisionOperationAreas;
 import org.academy.api.server.ability.program.PrecisionOperationAreas.Sphere;
@@ -26,6 +28,10 @@ public record ProgramReach(ServerPlayer player, Identifier category, Use use) {
         return new ProgramReach(player, category, Use.ACTION);
     }
 
+    public static ProgramReach action(ServerPlayer player) {
+        return action(player, AbilitySystemServer.getSystem(player).getPlayerAbilityCategory(player.getUUID()).getKey());
+    }
+
     public Area resolve() {
         return new Area(PrecisionOperationAreas.resolve(player, category, use));
     }
@@ -36,6 +42,21 @@ public record ProgramReach(ServerPlayer player, Identifier category, Use use) {
 
     public boolean contains(Vec3 point) {
         return resolve().contains(point);
+    }
+
+    /** Only the origin is extended. Callers still bound the effect around it. */
+    public @Nullable ProgramProjection projection(ProgramWorldPosition address) {
+        if (!ProgramProjection.remote(player, address, resolve())) return null;
+        if (!org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
+            throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_OUT_OF_RANGE, "position",
+                    Double.toString(playerRadius()));
+        }
+        return ProgramProjection.requirePoint(player, address);
+    }
+
+    /** A step inside a binding is limited by its own radius, not by an unrelated larger sphere. */
+    public boolean permitsStep(Vec3 from, Vec3 to) {
+        return resolve().permitsStep(from, to);
     }
 
     public record Area(List<Sphere> spheres) {
@@ -57,6 +78,12 @@ public record ProgramReach(ServerPlayer player, Identifier category, Use use) {
 
         public boolean intersects(AABB bounds) {
             return spheres.stream().anyMatch(sphere -> sphere.intersects(bounds));
+        }
+
+        public boolean permitsStep(Vec3 from, Vec3 to) {
+            double distance = from.distanceToSqr(to);
+            return spheres.stream().anyMatch(sphere -> sphere.contains(from) && sphere.contains(to)
+                    && distance <= sphere.radius() * sphere.radius());
         }
 
         public double maximumRadius() {

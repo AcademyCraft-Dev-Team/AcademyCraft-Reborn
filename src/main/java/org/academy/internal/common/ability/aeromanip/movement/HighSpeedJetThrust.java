@@ -13,6 +13,8 @@ import org.academy.AcademyCraft;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileStateAdapter;
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.academy.internal.common.ability.program.ProgramProjection;
+import org.jspecify.annotations.Nullable;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -25,9 +27,19 @@ public final class HighSpeedJetThrust {
     private HighSpeedJetThrust() {}
 
     public static void push(ServerPlayer owner, Entity target, Vec3 direction, double acceleration) {
-        if (target.level() != owner.level() || !EntityMotionGuard.canApplyMotionFrom(owner, target)) return;
-        var pending = PENDING.computeIfAbsent(owner.level(), ignored -> new IdentityHashMap<>())
-                .computeIfAbsent(target, ignored -> new Pending(owner, new Thrust()));
+        push(owner, target, direction, acceleration, null);
+    }
+
+    public static void push(ServerPlayer owner, Entity target, Vec3 direction, double acceleration,
+                            @Nullable ProgramProjection projection) {
+        var level = projection == null ? owner.level() : projection.level();
+        if (target.level() != level || !EntityMotionGuard.canApplyMotionFrom(owner, target)) return;
+        if (projection != null && (!projection.validOrigin(owner) || !level.mayInteract(owner, target.blockPosition())
+                || !ProgramProjection.loadedArea(level, target.getBoundingBox().inflate(1))
+                || target instanceof net.minecraft.world.entity.LivingEntity living
+                && ProgramProjection.target(owner, level, target.position(), living) == null)) return;
+        var pending = PENDING.computeIfAbsent(level, ignored -> new IdentityHashMap<>())
+                .computeIfAbsent(target, ignored -> new Pending(owner, new Thrust(), projection));
         pending.thrust.add(direction, acceleration);
     }
 
@@ -38,7 +50,8 @@ public final class HighSpeedJetThrust {
         if (targets == null) return;
         targets.forEach((target, pending) -> {
             var thrust = pending.thrust;
-            if (!target.isAlive() || target.level() != level || pending.owner.level() != level
+            if (!target.isAlive() || target.level() != level
+                    || (pending.projection == null ? pending.owner.level() != level : !pending.projection.validOrigin(pending.owner))
                     || thrust.delta.lengthSqr() <= 1.0e-8) return;
             EntityMotionGuard.runWithMotionSource(pending.owner, () -> {
                 var limit = thrust.speedLimit();
@@ -56,7 +69,7 @@ public final class HighSpeedJetThrust {
         PENDING.clear();
     }
 
-    private record Pending(ServerPlayer owner, Thrust thrust) {}
+    private record Pending(ServerPlayer owner, Thrust thrust, @Nullable ProgramProjection projection) {}
 
     static final class Thrust {
         private int count;

@@ -9,6 +9,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.entitycontrol.ControlDestination;
+import org.academy.api.server.ability.WorldBlockTargets;
+import org.academy.internal.common.ability.program.ProgramReach;
 import org.academy.internal.common.entitycontrol.MultipartEntityTargeting;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.jspecify.annotations.Nullable;
@@ -30,7 +32,8 @@ public final class MentaloutTargeting {
     }
 
     public static LivingEntity findPrecisionLookedAtLiving(ServerPlayer player) {
-        return findLookedAtLiving(player, MAX_SIGHT_RANGE, MAX_SIGHT_RANGE, true);
+        var range = ProgramReach.query(player).playerRadius();
+        return findLookedAtLiving(player, range, range, true);
     }
 
     public static LivingEntity findLookedAtLivingExtended(ServerPlayer player, double range) {
@@ -59,16 +62,9 @@ public final class MentaloutTargeting {
         if (look.lengthSqr() <= 1.0e-6) return null;
 
         var end = eye.add(look.normalize().scale(range));
-        var blockHit = level.clip(new ClipContext(
-                eye,
-                end,
-                ClipContext.Block.COLLIDER,
-                ClipContext.Fluid.NONE,
-                player
-        ));
-        var entityRayEnd = blockHit.getType() == HitResult.Type.MISS
-                ? end
-                : blockHit.getLocation();
+        var entityRayEnd = skipPvpProtectedPlayers
+                ? WorldBlockTargets.clip(player, eye, end, ClipContext.Block.COLLIDER).position()
+                : level.clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getLocation();
         var entityHit = ProjectileUtil.getEntityHitResult(
                 level,
                 player,
@@ -108,22 +104,28 @@ public final class MentaloutTargeting {
             @Nullable ServerPlayer pvpActor
     ) {
         if (observer == null || !observer.isAlive() || observer.isRemoved()) return null;
-        range = Math.clamp(Double.isFinite(range) ? range : PROFICIENCY_MAX_SIGHT_RANGE,
-                1.0, PROFICIENCY_MAX_SIGHT_RANGE);
+        var maximum = pvpActor == null ? PROFICIENCY_MAX_SIGHT_RANGE : ProgramReach.query(pvpActor).resolve().maximumRadius();
+        range = Math.clamp(Double.isFinite(range) ? range : maximum, 1.0, maximum);
         var level = observer.level();
         var eye = observer.getEyePosition();
         var look = observer.getLookAngle();
         if (look.lengthSqr() <= 1.0e-6) return null;
 
-        var end = eye.add(look.normalize().scale(range));
-        var blockHit = level.clip(new ClipContext(
-                eye,
-                end,
-                ClipContext.Block.COLLIDER,
-                ClipContext.Fluid.NONE,
-                observer
-        ));
-        var entityRayEnd = blockHit.getType() == HitResult.Type.MISS ? end : blockHit.getLocation();
+        var end = pvpActor == null ? eye.add(look.normalize().scale(range))
+                : ProgramReach.query(pvpActor).resolve().rayEnd(eye, look.normalize(), range);
+        Vec3 entityRayEnd;
+        Vec3 destination;
+        if (pvpActor == null) {
+            var hit = level.clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, observer));
+            entityRayEnd = hit.getLocation();
+            destination = hit.getType() == HitResult.Type.BLOCK
+                    ? Vec3.atBottomCenterOf(hit.getBlockPos().relative(hit.getDirection())) : null;
+        } else {
+            var hit = WorldBlockTargets.clip(observer, eye, end, ClipContext.Block.COLLIDER);
+            entityRayEnd = hit.position();
+            destination = hit.terrainBlock() != null && hit.normal() != null
+                    ? Vec3.atBottomCenterOf(hit.terrainBlock()).add(hit.normal()) : null;
+        }
         var entityHit = ProjectileUtil.getEntityHitResult(
                 level,
                 observer,
@@ -139,12 +141,7 @@ public final class MentaloutTargeting {
         if (living != null) {
             return new ControlDestination.Entity(living.getUUID());
         }
-        return blockHit.getType() == HitResult.Type.BLOCK
-                ? new ControlDestination.Position(
-                level.dimension().identifier(),
-                Vec3.atBottomCenterOf(blockHit.getBlockPos().relative(blockHit.getDirection()))
-        )
-                : null;
+        return destination == null ? null : new ControlDestination.Position(level.dimension().identifier(), destination);
     }
 
     private static boolean isTargetableHitEntity(

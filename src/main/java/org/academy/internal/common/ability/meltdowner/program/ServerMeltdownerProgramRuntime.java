@@ -38,6 +38,7 @@ import org.academy.internal.common.ability.program.ProgramActionFailure;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
 import org.academy.internal.common.ability.program.ProgramVmDiagnostic;
 import org.academy.internal.common.ability.program.ProgramReach;
+import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.ability.program.registry.AbilityProgramSpatialRanges;
 import org.academy.internal.common.ability.program.ProgramPowerScale;
 import org.academy.internal.common.ability.program.ServerProgramTargetResolver;
@@ -133,6 +134,12 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
             @Nullable ProgramWorldPosition secondCorner,
             MeltdownerProgramNodeCatalog.TransferConfiguration configuration, java.util.function.BooleanSupplier active) {
         requireCasterReady(Skills.ZERO_DIMENSION_POINT.get());
+        if (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
+            var from = ProgramProjection.requirePoint(player, source);
+            var to = ProgramProjection.requirePoint(player, destination);
+            var previous = active;
+            active = () -> previous.getAsBoolean() && from.validOrigin(player) && to.validOrigin(player);
+        }
         var sourceAddress = address(source);
         var destinationAddress = address(destination);
         List<BlockPos> cells = List.of();
@@ -146,6 +153,12 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
             cells = ZeroDimensionTransferData.selection(first, last, ZeroDimensionTransferServer.maximumSpan(player));
         }
         java.util.UUID target = null;
+        if (entityReference instanceof ProgramProjection projection) {
+            var living = projection.requireLiving(player);
+            var previous = active;
+            active = () -> previous.getAsBoolean() && projection.permits(player, living, true);
+            entityReference = living;
+        }
         if (entityReference instanceof java.util.UUID id) {
             target = id;
         } else if (entityReference != null) {
@@ -209,7 +222,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
                         Skills.RADIATION_INTENSIFY.get().isEnabled(player),
                         electronBeamScale(power),
                         configuredBeamAttackDelayTicks(),
-                        null
+                        null, plan.projection()
                 );
                 return cancel::run;
             }
@@ -251,7 +264,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
                         false,
                         miningBeamScale(power),
                         configuredBeamAttackDelayTicks(),
-                        null
+                        null, plan.projection()
                 );
                 return cancel::run;
             }
@@ -272,7 +285,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
             @Override
             public void validate() {
                 requireCasterReady(Skills.JET_STRIKE.get());
-                target = requireEntity(entityReference);
+                target = entityReference instanceof ProgramProjection handle ? handle.requireLiving(player) : requireEntity(entityReference);
                 launchDirection = normalize(direction);
                 if (!EntityMotionGuard.canApplyMotionFrom(player, target)) {
                     throw new IllegalArgumentException("Atomic Jet target rejected movement");
@@ -298,7 +311,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
                         false,
                         electronBeamScale(power),
                         0,
-                        target
+                        target, entityReference instanceof ProgramProjection handle ? handle : null
                 );
                 setVelocity(player, target, previousMotion.add(launchDirection.scale(-1.1)));
                 if (target == player) {
@@ -306,7 +319,8 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
                 }
                 return () -> {
                     cancel.run();
-                    if (targets.sameUsableLevel(target)) {
+                    if (targets.sameUsableLevel(target) || entityReference instanceof ProgramProjection handle
+                            && target.level() == handle.level() && !target.isRemoved()) {
                         setVelocity(player, target, previousMotion);
                     }
                 };
@@ -359,10 +373,11 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
             if (!DestroyBlocksSetting.canDestroyBlocks(player, Skills.MINING_BEAM.get())) {
                 throw new IllegalStateException("Mining Beam block destruction is disabled");
             }
-            return new MiningPlan(plan.origin(), plan.direction(), plan.length());
+            return new MiningPlan(plan.origin(), plan.direction(), plan.length(), plan.projection());
         }
         var targetBlock = legacyTarget;
-        var level = targets.level();
+        var projection = origin == null ? null : actionReach.projection(origin);
+        var level = projection == null ? targets.level() : projection.level();
         if (!targetBlock.dimension().equals(level.dimension().identifier())) {
             throw new IllegalArgumentException("Mining target is in another dimension");
         }
@@ -387,7 +402,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
                 && !player.canUseGameMasterBlocks()) {
             throw new IllegalArgumentException("Mining target is protected");
         }
-        var eye = requireBeamOrigin(origin);
+        var eye = projection == null ? requireBeamOrigin(origin) : projection.origin();
         var center = Vec3.atCenterOf(position);
         var offset = center.subtract(eye);
         var distance = offset.length();
@@ -397,7 +412,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         if (!Double.isFinite(distance) || distance > maximumRange) {
             throw new IllegalArgumentException("Mining target is outside program range");
         }
-        return new MiningPlan(eye, offset.scale(1.0 / distance), distance);
+        return new MiningPlan(eye, offset.scale(1.0 / distance), distance, projection);
     }
 
     private BeamPlan requireBeamPlan(
@@ -406,10 +421,14 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
             @Nullable ProgramWorldPosition requestedTarget,
             double length
     ) {
-        var origin = requireBeamOrigin(requestedOrigin);
+        var projection = requestedOrigin == null ? null : actionReach.projection(requestedOrigin);
+        var origin = projection == null ? requireBeamOrigin(requestedOrigin) : projection.origin();
         Vec3 direction;
         if (requestedTarget != null) {
-            var target = targets.requireSameDimensionPosition(requestedTarget);
+            var level = projection == null ? targets.level() : projection.level();
+            if (!requestedTarget.dimension().equals(level.dimension().identifier()))
+                throw new ProgramActionFailure(ProgramVmDiagnostic.VOLUME_CROSS_DIMENSION, "target_position", null);
+            var target = new Vec3(requestedTarget.x(), requestedTarget.y(), requestedTarget.z());
             direction = target.subtract(origin);
             if (direction.lengthSqr() < 1.0e-12) {
                 throw new ProgramActionFailure(ProgramVmDiagnostic.BEAM_AIM_POINTS_COINCIDE, "target_position", null);
@@ -423,7 +442,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         } else {
             throw new IllegalArgumentException("Beam direction or target is required");
         }
-        return new BeamPlan(origin, normalize(direction), length);
+        return new BeamPlan(origin, normalize(direction), length, projection);
     }
 
     private Vec3 requireBeamOrigin(@Nullable ProgramWorldPosition requestedOrigin) {
@@ -449,9 +468,12 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
             boolean radiationEnabled,
             float scale,
             int attackDelayTicks,
-            @Nullable Entity ignoredTarget
+            @Nullable Entity ignoredTarget, @Nullable ProgramProjection projection
     ) {
-        var level = targets.level();
+        var level = projection == null ? targets.level() : projection.level();
+        var path = new LinearSegment(origin, origin.add(direction.scale(length)));
+        if (projection != null && !ProgramBeamRuntime.loaded(projection, player, path))
+            throw ProgramProjection.unavailable();
         var system = AbilitySystemServer.getSystem(player);
         if (!ProgramBeamRuntime.canSchedule(player)) {
             throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_BUSY, null);
@@ -467,11 +489,10 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
                 skill.getEffectiveProficiencyMilestone(player),
                 ignoredTarget == null ? null : ignoredTarget.getUUID()
         );
-        var cancel = ProgramBeamRuntime.schedule(level, player, new LinearSegment(origin, origin.add(direction.scale(length))),
-                pulse, scale, attackDelayTicks);
+        var cancel = ProgramBeamRuntime.schedule(level, player, path, pulse, scale, attackDelayTicks, projection);
         level.playSound(
                 null,
-                player,
+                BlockPos.containing(origin),
                 SoundEvents.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get(),
                 SoundSource.PLAYERS,
                 1.0f,
@@ -485,14 +506,19 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         return () -> {
             var skill = Skills.LIGHT_SHIELD.get();
             requireCasterReady(skill);
-            if (!(reference instanceof net.minecraft.world.entity.projectile.Projectile projectile)
-                    || !targets.sameUsableLevel(projectile)
-                    || !actionReach.contains(projectile.position())
-                    || !org.academy.api.server.ability.meltdowner.MeltdownerProjectileEffects.canDissolve(player, projectile)) {
+            var ref = reference instanceof ProgramProjection projection ? projection.requireEntity(player) : reference;
+            if (!(ref instanceof net.minecraft.world.entity.projectile.Projectile projectile)
+                    || ref == reference && (!targets.sameUsableLevel(projectile) || !actionReach.contains(projectile.position()))
+                    || projectile.getOwner() == player || !projectile.isAlive() || projectile.isRemoved()) {
                 throw new IllegalArgumentException("Projectile cannot be dissolved");
             }
             charge(skill, skill.getCpCost(player));
-            if (!org.academy.api.server.ability.meltdowner.MeltdownerProjectileEffects.dissolve(player, projectile, true)) {
+            if (ref != reference) {
+                var world = (net.minecraft.server.level.ServerLevel) projectile.level();
+                var end = projectile.position();
+                projectile.discard();
+                org.academy.internal.server.vfx.SkillVfxRuntime.emitBeamFlash(world, end.add(0, 1, 0), end);
+            } else if (!org.academy.api.server.ability.meltdowner.MeltdownerProjectileEffects.dissolve(player, projectile, true)) {
                 throw new IllegalStateException("Projectile was not dissolved");
             }
             return ProgramActionTransaction.Undo.NONE;
@@ -605,9 +631,9 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         return delay;
     }
 
-    private record BeamPlan(Vec3 origin, Vec3 direction, double length) {
+    private record BeamPlan(Vec3 origin, Vec3 direction, double length, @Nullable ProgramProjection projection) {
     }
 
-    private record MiningPlan(Vec3 origin, Vec3 direction, double length) {
+    private record MiningPlan(Vec3 origin, Vec3 direction, double length, @Nullable ProgramProjection projection) {
     }
 }

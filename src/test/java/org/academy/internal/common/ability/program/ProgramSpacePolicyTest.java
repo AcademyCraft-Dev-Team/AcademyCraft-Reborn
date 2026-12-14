@@ -6,6 +6,8 @@ import org.academy.api.common.ability.program.ProgramNodePurity;
 import org.academy.api.common.ability.program.ProgramNodeRole;
 import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
+import org.academy.api.common.ability.program.ProgramValue;
+import org.academy.api.common.ability.program.ProgramVector;
 import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.junit.jupiter.api.Test;
 
@@ -16,6 +18,22 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramSpacePolicyTest {
+    @Test
+    void phaseAddressSurvivesPositionPortsOffsetsAndStorageWithoutPersistingAuthority() {
+        var nether = Identifier.parse("minecraft:the_nether");
+        var origin = new ProgramWorldPosition(nether, 10, 11, 12);
+        var phase = new ProgramFactor.Projection(UUID.randomUUID(), origin, Optional.empty());
+        var point = (ProgramVector) ProgramValueTypes.bindFactor(new ProgramValue<>(ProgramValueTypes.FACTOR, phase),
+                ProgramValueTypes.VECTOR).value();
+        var shifted = new ProgramFactor.Vector(point.add(new ProgramVector(1, 0, 0)));
+        assertEquals(nether, shifted.value().dimension());
+        assertEquals(shifted, ProgramFactorStorage.decode(ProgramFactorStorage.encode(shifted)));
+        assertEquals(new ProgramVector(1, 0, 0), shifted.value().subtract(point));
+        assertThrows(IllegalArgumentException.class, () -> point.add(new ProgramVector(1, 0, 0,
+                Identifier.parse("minecraft:overworld"))));
+        assertThrows(IllegalArgumentException.class, () -> ProgramFactorStorage.encode(phase));
+    }
+
     @Test
     void standaloneInstallationDoesNotExposeProjectionNodes() {
         assertFalse(ProgramSpacePolicy.installed());

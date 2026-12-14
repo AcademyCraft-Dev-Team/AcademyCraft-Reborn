@@ -38,6 +38,10 @@ public final class SpatialTransferRuntime {
     private SpatialTransferRuntime() {}
 
     public static Handle prepare(LivingEntity caster, Request request, Authority authority) {
+        return prepare(caster, request, authority, false);
+    }
+
+    public static Handle prepare(LivingEntity caster, Request request, Authority authority, boolean residentOnly) {
         if (!(caster.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) {
             throw new IllegalStateException("Spatial operations require the owning server thread");
         }
@@ -52,9 +56,10 @@ public final class SpatialTransferRuntime {
         if (request.blocks().stream().anyMatch(position -> !source.getWorldBorder().isWithinBounds(position)
                 || position.getY() < source.getMinY() || position.getY() >= source.getMaxY())) return null;
         if (request.kind() == Kind.BLOCKS && !withinSpan(request.blocks(), authority.maximumBlockSpan())) return null;
+        if (residentOnly && !Operation.loadedEndpoints(request, source, destination)) return null;
         var fee = authority.charge().debit(20, 5);
         if (fee == null) return null;
-        var operation = new Operation(caster, request, authority, fee, source, destination);
+        var operation = new Operation(caster, request, authority, fee, source, destination, residentOnly);
         ACTIVE.put(caster, operation);
         operation.startLoading();
         operation.notifyChange();
@@ -117,9 +122,16 @@ public final class SpatialTransferRuntime {
         private boolean committing;
         private boolean relocating;
         private boolean cooperativeTarget;
+        private final boolean residentOnly;
+
+        private static boolean loadedEndpoints(Request request, ServerLevel source, ServerLevel destination) {
+            var from = request.kind() == Kind.BLOCKS ? blockRegion(request.blocks()) : region(request.source().position(), 4);
+            return resident(source, from) && resident(destination, region(request.destination().position(), 4));
+        }
 
         Operation(LivingEntity caster, Request request, Authority authority, AbilityResourceAccount.Debit fee,
-                  ServerLevel source, ServerLevel destination) {
+                  ServerLevel source, ServerLevel destination, boolean residentOnly) {
+            this.residentOnly = residentOnly;
             this.caster = caster;
             server = source.getServer();
             casterLevel = (ServerLevel) caster.level();
@@ -158,6 +170,10 @@ public final class SpatialTransferRuntime {
             int x0 = min.getX() >> 4, z0 = min.getZ() >> 4, x1 = maxX >> 4, z1 = maxZ >> 4;
             long count = (long) (x1 - x0 + 1) * (z1 - z0 + 1);
             if (count > 4 || count < 1) throw new IllegalArgumentException("Spatial chunk budget");
+            if (residentOnly) {
+                if (!resident(level, positions)) throw new IllegalStateException("Spatial endpoint unloaded");
+                return CompletableFuture.completedFuture(null);
+            }
             return ChunkTicketLeaseManager.acquireSpatialAndLoad(level, owner(endpoint),
                     new ChunkLeapRegion(level.dimension(), x0, z0, x1 - x0 + 1, z1 - z0 + 1));
         }
@@ -215,6 +231,7 @@ public final class SpatialTransferRuntime {
         private boolean authorized() {
             return caster.isAlive() && !caster.isRemoved() && !caster.isSpectator() && caster.level() == casterLevel
                     && (!(caster instanceof ServerPlayer player) || !player.hasDisconnected())
+                    && (!residentOnly || loadedEndpoints(request, source, destination))
                     && authority.authorized().getAsBoolean();
         }
 
@@ -357,8 +374,8 @@ public final class SpatialTransferRuntime {
                 boolean recovery;
                 if (request.kind() == Kind.ENTITY) {
                     var sourceAddress = new EntitySpatialTransfers.Address(source.dimension(), entity.position());
-                    var result = EntitySpatialTransfers.transfer(caster, new EntitySpatialTransfers.Target(entity.getUUID(), sourceAddress), arrival(),
-                            new EntitySpatialTransfers.Admission(authority.targets(), true, true, true, true, cooperativeTarget));
+                    var result = SingleEntityTransfer.transfer(caster, new EntitySpatialTransfers.Target(entity.getUUID(), sourceAddress), arrival(),
+                            new EntitySpatialTransfers.Admission(authority.targets(), true, true, true, true, cooperativeTarget), residentOnly);
                     success = result.transferred();
                     refund = result.status() == EntitySpatialTransfers.Status.REJECTED || result.status() == EntitySpatialTransfers.Status.RECOVERY_REQUIRED;
                     recovery = result.status() == EntitySpatialTransfers.Status.RECOVERY_REQUIRED;
@@ -395,7 +412,7 @@ public final class SpatialTransferRuntime {
             if (blockPlan != null) BlockSpatialTransfers.cancel(caster, blockPlan.id());
             ChunkTicketLeaseManager.release(owner("source"));
             ChunkTicketLeaseManager.release(owner("destination"));
-            if (refund) fee.rollback(); else fee.commit();
+            if (refund || residentOnly && result != Status.TRANSFERRED) fee.rollback(); else fee.commit();
             notifyChange();
         }
 

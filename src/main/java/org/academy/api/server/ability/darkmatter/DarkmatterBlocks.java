@@ -52,12 +52,26 @@ public final class DarkmatterBlocks {
 
     /** Pushes an adjacent target away from a shaped block owned by the caster. */
     public static Optional<Runnable> thrustFromOwnedBlock(ServerPlayer caster, BlockPos origin, Entity target) {
-        var level = caster.level();
+        return thrustFromOwnedBlock(caster, origin, target, false);
+    }
+
+    public static Optional<Runnable> thrustFromOwnedBlock(ServerPlayer caster, BlockPos origin, Entity target, boolean precision) {
+        return thrustFromOwnedBlock(caster, origin, target, precision, null);
+    }
+
+    public static Optional<Runnable> thrustFromOwnedBlock(ServerPlayer caster, BlockPos origin, Entity target, boolean precision,
+            org.academy.internal.common.ability.program.@Nullable ProgramProjection projection) {
+        var level = projection == null ? caster.level() : projection.level();
         var center = Vec3.atCenterOf(origin);
         var displacement = target.getBoundingBox().getCenter().subtract(center);
         var skill = Skills.DARKMATTER_SHAPING.get();
         if (!level.getServer().isSameThread() || target.level() != level || !target.isAlive() || target.isSpectator()
-                || !skill.isEnabled(caster) || !level.hasChunkAt(origin) || caster.distanceToSqr(center) > 24 * 24
+                || !skill.isEnabled(caster) || !level.hasChunkAt(origin)
+                || (projection != null ? !projection.requireBlock(caster).equals(origin)
+                        || !org.academy.internal.common.ability.program.ProgramProjection.loadedArea(level, target.getBoundingBox().inflate(2))
+                        : precision ? !org.academy.internal.common.ability.program.ProgramReach.action(caster,
+                        org.academy.AcademyCraft.academy("darkmatter")).permitsStep(center, target.position())
+                        : caster.distanceToSqr(center) > 24 * 24)
                 || displacement.lengthSqr() < 1.0e-6 || displacement.lengthSqr() > 9
                 || !(level.getBlockEntity(origin) instanceof DarkmatterBlockEntity block)
                 || !caster.getUUID().equals(block.owner())
@@ -85,7 +99,11 @@ public final class DarkmatterBlocks {
     /** Places one source and publishes fluid updates only after protection and payment succeed. */
     public static LiquidPlacement placeLiquid(ServerPlayer owner, BlockPos pos, DarkmatterLiquid liquid,
                                                BooleanSupplier settle) {
-        var level = owner.level();
+        return placeLiquid(owner.level(), owner, pos, liquid, settle);
+    }
+
+    public static LiquidPlacement placeLiquid(ServerLevel level, ServerPlayer owner, BlockPos pos,
+                                              DarkmatterLiquid liquid, BooleanSupplier settle) {
         if (!owner.isAlive() || owner.isSpectator() || !level.hasChunkAt(pos)
                 || level.isOutsideBuildHeight(pos) || !level.getWorldBorder().isWithinBounds(pos)) {
             return LiquidPlacement.UNAVAILABLE;
@@ -124,7 +142,10 @@ public final class DarkmatterBlocks {
     }
 
     public static boolean canPlace(ServerPlayer owner, BlockPos pos, DarkmatterBlockProfile profile) {
-        var level = owner.level();
+        return canPlace(owner.level(), owner, pos, profile);
+    }
+
+    private static boolean canPlace(ServerLevel level, ServerPlayer owner, BlockPos pos, DarkmatterBlockProfile profile) {
         return owner.isAlive() && !owner.isSpectator() && owner.mayBuild() && level.hasChunkAt(pos)
                 && level.getWorldBorder().isWithinBounds(pos) && !level.isOutsideBuildHeight(pos)
                 && owner.mayInteract(level, pos) && level.mayInteract(owner, pos)
@@ -143,14 +164,25 @@ public final class DarkmatterBlocks {
 
     public static boolean place(ServerPlayer owner, BlockPos pos, DarkmatterBlockProfile profile,
                                 java.util.function.BooleanSupplier settle) {
-        if (profile.behavior().realShaping()) return RealShaping.placeAt(owner, pos, net.minecraft.core.Direction.UP, profile, settle);
-        if (!canPlace(owner, pos, profile)) return false;
-        var level = owner.level();
+        return place(owner.level(), owner, pos, profile, settle);
+    }
+
+    public static boolean place(ServerLevel level, ServerPlayer owner, BlockPos pos, DarkmatterBlockProfile profile,
+                                BooleanSupplier settle) {
+        if (profile.behavior().realShaping()) return RealShaping.placeAt(level, owner, pos, net.minecraft.core.Direction.UP, profile, settle);
+        if (!canPlace(level, owner, pos, profile)
+                || AbilityEffectPolicy.blockDestruction(level) == AbilityEffectPolicy.Decision.DENY) return false;
+        var snapshot = BlockSnapshot.create(level.dimension(), level, pos);
         var state = Blocks.DARKMATTER_BLOCK.get().stateForProfile(profile, level, pos);
         if (!level.setBlock(pos, state, Block.UPDATE_CLIENTS)) return false;
-        if (!settle.getAsBoolean()) {
-            level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-            return false;
+        boolean paid = false;
+        try {
+            if (NeoForge.EVENT_BUS.post(new BlockEvent.EntityPlaceEvent(snapshot, snapshot.getState(), owner)).isCanceled()
+                    || level.getBlockState(pos) != state || !(level.getBlockEntity(pos) instanceof DarkmatterBlockEntity)
+                    || !settle.getAsBoolean()) return false;
+            paid = true;
+        } finally {
+            if (!paid && level.getBlockState(pos) == state) level.setBlock(pos, snapshot.getState(), Block.UPDATE_CLIENTS);
         }
         if (initialize(level, pos, owner.getUUID(), profile, owner)) return true;
         level.removeBlock(pos, false);

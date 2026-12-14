@@ -95,6 +95,9 @@ public final class ProgramValueTypes {
             if (target.equals(BOOLEAN) && factor instanceof ProgramFactor.Logical logical) return new ProgramValue<>(BOOLEAN, logical.value());
             if (target.equals(TEXT) && factor instanceof ProgramFactor.Text text) return new ProgramValue<>(TEXT, text.value());
             if (target.equals(VECTOR) && factor instanceof ProgramFactor.Vector vector) return new ProgramValue<>(VECTOR, vector.value());
+            if (target.equals(VECTOR) && factor instanceof ProgramFactor.Projection phase && phase.entity().isEmpty()) {
+                return new ProgramValue<>(VECTOR, ProgramVector.addressed(phase.address()));
+            }
             if (target.equals(FACTOR_COLLECTION) && factor instanceof ProgramFactor.Collection collection) {
                 return new ProgramValue<>(FACTOR_COLLECTION, collection);
             }

@@ -1,8 +1,10 @@
 package org.academy.internal.common.ability.program;
 
 import net.minecraft.resources.Identifier;
+import org.academy.api.server.ability.program.PrecisionTarget;
 import org.academy.api.common.ability.program.*;
 import java.util.Optional;
+import java.util.UUID;
 
 /** Independent view prevents exposing ProgramVmContext or accepting submissions after the executor returns. */
 final class ExtensionExecutionView implements ProgramExecutionContext {
@@ -11,6 +13,7 @@ final class ExtensionExecutionView implements ProgramExecutionContext {
     private final int nodeId;
     private final Identifier nodeType;
     private boolean active = true;
+    private final java.util.List<PrecisionTarget> bindings = new java.util.ArrayList<>();
 
     ExtensionExecutionView(ProgramVmContext vm, ProgramNodeExtension<?> extension) {
         this.vm = vm;
@@ -23,6 +26,26 @@ final class ExtensionExecutionView implements ProgramExecutionContext {
     @Override public int nodeId() { return nodeId; }
     @Override public Identifier nodeType() { return nodeType; }
     @Override public Optional<ProgramTargetResolver> targetResolver() { return vm.targetResolver(); }
+    @Override public Optional<UUID> launchedProjectile() { return active ? vm.launchedProjectile() : Optional.empty(); }
+
+    @Override public Optional<ProgramFactor> localProjection(ProgramFactor.Projection handle) {
+        if (!active || !(targetResolver().map(ProgramTargetResolver::caster).orElse(null)
+                instanceof net.minecraft.server.level.ServerPlayer player)) return Optional.empty();
+        var projection = ProgramProjection.handles(vm).find(handle);
+        if (projection == null || projection.level() != player.level() || !projection.available(player, false)) {
+            return Optional.empty();
+        }
+        return Optional.of(handle.entity().isPresent() ? new ProgramFactor.Entity(handle.entity().get())
+                : new ProgramFactor.Vector(ProgramVector.addressed(handle.address())));
+    }
+
+    @Override public Optional<PrecisionTarget> precisionTarget(ProgramFactor factor) {
+        if (!active || !(targetResolver().map(ProgramTargetResolver::caster).orElse(null)
+                instanceof net.minecraft.server.level.ServerPlayer player)) return Optional.empty();
+        var target = CheckedProgramTarget.resolve(vm, player, factor, extension.role() == ProgramNodeRole.QUERY);
+        if (target != null) bindings.add(target);
+        return Optional.ofNullable(target);
+    }
 
     ProgramProjection.Handles projections() {
         if (!active || !(extension instanceof ProgramProjectionNodes.Node)) {
@@ -45,7 +68,7 @@ final class ExtensionExecutionView implements ProgramExecutionContext {
         }
         var frame = vm.attachment(ProgramExecutionFrame.class)
                 .orElseThrow(() -> new IllegalStateException("No server action frame"));
-        frame.extensionActions().stage(nodeId, extension.scope(), action);
+        frame.extensionActions().stage(nodeId, extension.scope(), action, java.util.List.copyOf(bindings));
     }
 
     void close() { active = false; }

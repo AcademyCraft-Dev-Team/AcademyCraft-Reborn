@@ -38,6 +38,46 @@ class ProgramTriggersTest {
     }
 
     @Test
+    void ownLaunchIsAnAutomaticEntryWithTheSameEntityFactorAsTheSelector() {
+        var id = CommonProgramNodeIds.TRIGGER_OWNED_PROJECTILE;
+        var selector = Identifier.parse("academy:program/core/query/latest_owned_projectile");
+        for (var definition : AbilityProgramDefinitions.all()) {
+            var catalog = definition.editorCatalog();
+            var entry = catalog.entry(id);
+            assertEquals(ProgramNodeRole.ENTRY, entry.type().role());
+            assertTrue(entry.defaultSchema().inputs().isEmpty());
+            assertEquals(ProgramValueTypes.FLOW, entry.defaultSchema().output("flow").orElseThrow().type());
+            assertEquals(ProgramValueTypes.FACTOR, entry.defaultSchema().output("projectile").orElseThrow().type());
+            var query = catalog.entry(selector);
+            assertEquals(ProgramNodeRole.QUERY, query.type().role());
+            assertTrue(query.defaultSchema().inputs().isEmpty());
+            assertEquals(ProgramValueTypes.FACTOR, query.defaultSchema().output("value").orElseThrow().type());
+        }
+        var program = program(id, new JsonObject());
+        for (var trigger : ProgramTriggers.Type.values()) {
+            assertEquals(trigger == ProgramTriggers.Type.OWNED_PROJECTILE,
+                    ProgramTriggers.matches(program, trigger, null, 0));
+        }
+        assertFalse(ProgramTriggers.acceptsManualExecution(compiled(id, new JsonObject())));
+    }
+
+    @Test
+    void fabricatedLaunchSnapshotDoesNotAuthorizeTheEntry() {
+        var invocation = new ProgramInvocationContext(UUID.randomUUID(), 0,
+                ProgramTriggers.Type.OWNED_PROJECTILE, null, 0, null, null, null);
+        invocation.bindLaunch(UUID.randomUUID());
+        assertThrows(IllegalStateException.class, () -> invocation.bindLaunch(UUID.randomUUID()));
+        var wrongTrigger = new ProgramInvocationContext(UUID.randomUUID(), 0,
+                ProgramTriggers.Type.MELEE, null, 0, null, null, null);
+        assertThrows(IllegalStateException.class, () -> wrongTrigger.bindLaunch(UUID.randomUUID()));
+        var frame = new ProgramExecutionFrame(ProgramActionTransaction.sequential(), null, invocation, null);
+        var session = new ProgramVm.Session(compiled(CommonProgramNodeIds.TRIGGER_OWNED_PROJECTILE, new JsonObject()));
+        var result = session.run(0, 16, AbilityProgramDefinitions.mentalout().executors(), frame);
+        assertEquals(ProgramVmResult.Status.FAILED, result.status());
+        assertEquals(ProgramVmDiagnostic.ACTION_UNAVAILABLE, result.diagnostic());
+    }
+
+    @Test
     void periodicAndMovementTriggersMatchTheirConfiguration() {
         var loop = configuration("interval", 20);
         var loopProgram = program(CommonProgramNodeIds.TRIGGER_LOOP, loop);

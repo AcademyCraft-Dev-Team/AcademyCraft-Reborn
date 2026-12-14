@@ -4,6 +4,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import org.academy.internal.common.ability.program.ProgramProjection;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import org.academy.AcademyCraft;
@@ -42,7 +43,11 @@ public final class MentalControlRuntime {
         var controller = request.controller();
         var subject = request.subject();
         var server = controller.level().getServer();
-        if (server == null || subject.level().getServer() != server || controller.level() != subject.level()
+        var projection = controller.level() != subject.level() && subject.level() instanceof net.minecraft.server.level.ServerLevel level
+                && (request.source().equals(org.academy.AcademyCraft.academy("precision_operation"))
+                || org.academy.api.server.ability.mentalout.MentaloutEffects.inProgram(controller))
+                ? ProgramProjection.target(controller, level, subject.position(), subject) : null;
+        if (server == null || subject.level().getServer() != server || controller.level() != subject.level() && projection == null
                 && !GroupControlRuntime.ownsWorkScope(controller.getUUID(), subject.getUUID(), request.scopeId())) {
             throw new IllegalArgumentException("Controller and subject must be in the same server level");
         }
@@ -156,6 +161,7 @@ public final class MentalControlRuntime {
         var handle = new RuntimeHandle(server, leaseId, Set.copyOf(directives.keySet()));
         synchronized (state) {
             state.handles.put(leaseId, new WeakReference<>(handle));
+            if (projection != null) state.projections.put(leaseId, projection);
         }
         return handle;
     }
@@ -856,6 +862,7 @@ public final class MentalControlRuntime {
                         || !controller.level().dimension().identifier().equals(lease.controllerDimension())
                         || subject == null || !subject.isAlive() || subject.isRemoved()
                         || !subject.level().dimension().identifier().equals(lease.subjectDimension())
+                        || state.projections.containsKey(lease.id()) && !state.projections.get(lease.id()).permits(controller, subject, true)
                         || !bypassProtection && MentalControlProtection.rejectionReason(subject) != null
                         || lease.source().equals(IMPRESSION_GUARD_SOURCE)
                         && !state.leases.hasImpressionAlliance(
@@ -1414,6 +1421,7 @@ public final class MentalControlRuntime {
             ControlState terminalState
     ) {
         for (var leaseId : leaseIds) {
+            state.projections.remove(leaseId);
             var reference = state.handles.get(leaseId);
             var handle = reference == null ? null : reference.get();
             if (handle != null) handle.recordTerminal(terminalState);
@@ -1626,6 +1634,7 @@ public final class MentalControlRuntime {
     }
 
     private static final class ServerState {
+        private final Map<UUID, ProgramProjection> projections = new HashMap<>();
         private final LeaseTable leases = new LeaseTable();
         private final SubjectBindingIndex<ActiveBinding> activeBindings = new SubjectBindingIndex<>();
         private final TargetWhitelist targetWhitelist = new TargetWhitelist();

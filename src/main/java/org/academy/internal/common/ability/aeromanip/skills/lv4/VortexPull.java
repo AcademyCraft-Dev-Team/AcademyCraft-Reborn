@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
+import org.academy.internal.common.ability.program.ProgramProjection;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
@@ -267,8 +268,20 @@ public final class VortexPull extends Skill {
 
         private static void cast(ServerPlayer player, VortexPull skill, AeromanipChargeTier tier, Vec3 center,
                                  java.util.function.Predicate<Vec3> effectReach) {
+            cast(player, skill, tier, center, effectReach, null);
+        }
+
+        public static boolean pullProjected(ServerPlayer player, ProgramProjection handle, float multiplier) {
+            if (!handle.validOrigin(player) || !Float.isFinite(multiplier) || multiplier <= 0) return false;
+            var skill = Skills.VORTEX_PULL.get();
+            return skill.executeActiveWithResource(player, _ -> 24.0f * multiplier, _ -> 24.0f,
+                    (_, _) -> cast(player, skill, AeromanipChargeTier.INSTANT, handle.origin(), _ -> true, handle));
+        }
+
+        private static void cast(ServerPlayer player, VortexPull skill, AeromanipChargeTier tier, Vec3 center,
+                java.util.function.Predicate<Vec3> effectReach, @org.jspecify.annotations.Nullable ProgramProjection handle) {
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_VORTEX_WEAVE, 11);
-            var level = player.level();
+            var level = handle == null ? player.level() : handle.level();
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var radius = baseRadius(tier)
                     * (milestone >= 2 ? 1.2 : 1.0)
@@ -284,13 +297,13 @@ public final class VortexPull extends Skill {
                     strength, duration, milestone);
             var capture = new ProjectileCapture();
             if (tier == AeromanipChargeTier.INSTANT) {
-                pull(player, field, 0, capture, true, effectReach);
+                pull(player, field, 0, capture, true, effectReach, handle);
                 spawnBurst(level, center, radius);
                 return;
             }
             AeromanipFieldManager.activate(
                     player, skill, field,
-                    (owner, activeField, age) -> pull(owner, activeField, age, capture, false, effectReach),
+                    (owner, activeField, age) -> pull(owner, activeField, age, capture, false, effectReach, null),
                     (owner, activeField, age) -> capture.release(owner));
         }
 
@@ -307,14 +320,20 @@ public final class VortexPull extends Skill {
                 AirflowField field,
                 int age,
                 ProjectileCapture capture,
-                boolean pulse, java.util.function.Predicate<Vec3> effectReach
+                boolean pulse, java.util.function.Predicate<Vec3> effectReach,
+                @org.jspecify.annotations.Nullable ProgramProjection handle
         ) {
             var handled = 0;
             var cap = ProficiencyPolicy.server(owner).maxBonusEntitiesPerTick();
-            for (var target : owner.level().getEntities(owner, field.bounds().inflate(1.0), Entity::isAlive)) {
+            var level = handle == null ? owner.level() : handle.level();
+            for (var target : level.getEntities(owner, field.bounds().inflate(1.0), Entity::isAlive)) {
                 if (!effectReach.test(target.position())) continue;
                 if (handled++ >= cap) break;
                 if (!field.contains(target.getBoundingBox().getCenter(), target.getBbWidth() * 0.5)) continue;
+                if (handle != null && (!handle.validOrigin(owner) || !level.mayInteract(owner, target.blockPosition())
+                        || !ProgramProjection.loadedArea(level, target.getBoundingBox().inflate(2))
+                        || target instanceof net.minecraft.world.entity.LivingEntity living
+                        && ProgramProjection.target(owner, level, handle.origin(), living) == null)) continue;
                 if (!(target instanceof Projectile)
                         && !AeromanipTargeting.canAffectNegatively(owner, target)) continue;
                 var delta = field.center().subtract(target.getBoundingBox().getCenter());

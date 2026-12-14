@@ -4,7 +4,6 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.AcademyCraft;
@@ -21,7 +20,6 @@ import java.util.function.Predicate;
 
 import static org.academy.api.common.ability.program.ProgramPortDefinition.*;
 import static org.academy.api.common.ability.program.ProgramValueTypes.*;
-import static org.academy.internal.common.ability.program.ProgramFactorNodes.BridgeKind;
 
 public final class ProgramFactorAlgebra {
     private static final Codec<Boolean> UNIT = MapCodec.unit(false).codec();
@@ -107,7 +105,8 @@ public final class ProgramFactorAlgebra {
                             "value", FACTOR_COLLECTION), ProgramNodeRole.VALUE, ProgramNodePurity.PURE,
                     (context, config, inputs) -> {
                         var limit = new ProgramFactor.Numeric(number(inputs, "count", 0)).floorToInt(0, Integer.MAX_VALUE);
-                        return collection(factors(inputs).stream().filter(ProgramFactor.Entity.class::isInstance).limit(limit).toList());
+                        return collection(factors(inputs).stream().filter(factor -> factor instanceof ProgramFactor.Entity
+                                || factor instanceof ProgramFactor.Projection phase && phase.entity().isPresent()).limit(limit).toList());
                     }, MENTALOUT),
             filter("filter/factor_entity_type", EntityKind.CODEC.fieldOf("type").codec(), EntityKind.PLAYER,
                     List.of(optionalInput("type", TEXT)), (config, inputs) -> {
@@ -129,13 +128,7 @@ public final class ProgramFactorAlgebra {
                             throw new ProgramActionFailure(ProgramVmDiagnostic.INVALID_BLOCK_TAG, "selectors", null);
                         }
                         var tag = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BLOCK, id);
-                        var level = BridgeKind.level(context);
-                        return collection(factors(inputs).stream().filter(factor -> {
-                            if (!(factor instanceof ProgramFactor.Vector)) return false;
-                            var address = (ProgramBlockPosition) BridgeKind.BLOCK.unpack(context, factor);
-                            var pos = new net.minecraft.core.BlockPos(address.x(), address.y(), address.z());
-                            return level.hasChunkAt(pos) && level.getBlockState(pos).is(tag);
-                        }).toList());
+                        return ProgramFactorSpatialNodes.filterBlocks(context, inputs, target -> target.state().is(tag), _ -> false);
                     })
     );
 
@@ -221,11 +214,9 @@ public final class ProgramFactorAlgebra {
                 ignored -> schema(ports, "value", FACTOR_COLLECTION), ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY,
                 (context, config, inputs) -> {
                     var test = predicate.apply(config, inputs);
-                    ServerLevel level = BridgeKind.level(context);
                     Predicate<ProgramFactor> matches = factor -> {
-                        if (!(factor instanceof ProgramFactor.Entity reference)) return false;
-                        var entity = level.getEntity(reference.id());
-                        return entity != null && !entity.isRemoved() && test.test(entity);
+                        var entity = ProgramFactorSpatialNodes.entity(context, factor);
+                        return entity != null && context.targetResolver().orElseThrow().positionOf(entity).isPresent() && test.test(entity);
                     };
                     return collection(factors(inputs).stream().filter(matches).toList());
                 });

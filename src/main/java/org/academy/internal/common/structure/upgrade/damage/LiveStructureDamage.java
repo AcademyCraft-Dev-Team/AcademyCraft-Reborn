@@ -106,6 +106,14 @@ public final class LiveStructureDamage implements StructureDamage {
         return path(authority, path, null, Objects.requireNonNull(transmission));
     }
 
+    public static void projectedCut(StructureDamage service, ActiveActor actor, StructureCutDamage.Request request,
+            org.academy.internal.common.ability.program.ProgramProjection projection) {
+        if (actor.context().host() != projection.level() || !projection.origin().equals(request.start()))
+            throw new IllegalArgumentException("Projection must match the cut origin");
+        ScopedValue.where(DamageAuthorization.PROJECTION, new DamageAuthorization.Projected(actor, projection))
+                .run(() -> service.cut(actor, request));
+    }
+
     @Override public StructureCutDamage.Result cut(Authority authority, StructureCutDamage.Request cut) {
         // Round up: the float broad phase must enclose the double-precision blade cross section.
         float radius = (float) Math.hypot(cut.halfWidth(), cut.halfThickness());
@@ -347,6 +355,14 @@ public final class LiveStructureDamage implements StructureDamage {
 
     private static StructurePathDamage.Result pathFailure(StructureOperation.Status status, String detail) {
         return new StructurePathDamage.Result(status, detail, 0, new Receipt(0, 0, 0));
+    }
+
+    public static StructureOperation.Result<Batch> projectedQuery(StructureDamage service, ActiveActor actor,
+            Request request, org.academy.internal.common.ability.program.ProgramProjection projection) {
+        if (!projection.origin().equals(request.center()) || actor.context().host() != projection.level())
+            throw new IllegalArgumentException("Projection must match the impact origin");
+        return ScopedValue.where(DamageAuthorization.PROJECTION, new DamageAuthorization.Projected(actor, projection))
+                .call(() -> service.query(actor, request));
     }
 
     @Override public StructureOperation.Result<Batch> query(Authority authority, Request request) {

@@ -258,7 +258,7 @@ public final class ProgramFactorNodes {
         return context.attachment(ProgramExecutionFrame.class).orElseThrow();
     }
 
-    private static ServerPlayer player(ProgramVmContext context) {
+    static ServerPlayer player(ProgramVmContext context) {
         if (context.targetResolver().orElseThrow().caster() instanceof ServerPlayer player) return player;
         throw new IllegalStateException("Program chat requires a server player");
     }
@@ -345,16 +345,23 @@ public final class ProgramFactorNodes {
         var resolver = context.targetResolver().orElseThrow();
         var level = BridgeKind.level(context);
         var caster = selecting ? player(context) : null;
-        double limit = caster == null ? Double.POSITIVE_INFINITY : ProgramFactorSpatialNodes.queryLimit(caster);
-        var casterPosition = caster == null ? null : new Vec3(caster.getX(), caster.getY(), caster.getZ());
-        if (casterPosition != null && !ServerProgramTargetResolver.isWithinRadius(
-                casterPosition, new Vec3(origin.x(), origin.y(), origin.z()), limit)) {
-            throw new ProgramActionFailure(ProgramVmDiagnostic.QUERY_OUT_OF_RANGE, "position", null);
+        var dimension = level.dimension().identifier();
+        var address = origin.position(dimension);
+        var area = caster == null ? null : ProgramReach.query(caster).resolve();
+        if (area != null && ProgramProjection.remote(caster, address, area)) {
+            ProgramProjection.requirePoint(caster, address);
         }
         var measured = new ArrayList<Measured>();
         for (var value : targets(inputs, kind)) {
             var position = switch (value) {
                 case ProgramFactor.Vector vector -> vector.value();
+                case ProgramFactor.Projection phase -> {
+                    var projection = ProgramProjection.handles(context).find(phase);
+                    if (projection == null || !projection.available(player(context), false)) yield null;
+                    if (phase.entity().isEmpty()) yield ProgramVector.addressed(phase.address());
+                    var p = projection.requireEntity(player(context)).position();
+                    yield new ProgramVector(p.x, p.y, p.z, phase.address().dimension());
+                }
                 case ProgramFactor.Entity entity -> {
                     var candidate = level.getEntity(entity.id());
                     yield candidate == null ? null : resolver.positionOf(candidate).map(ProgramVector::of).orElse(null);
@@ -366,10 +373,12 @@ public final class ProgramFactorNodes {
                 default -> null;
             };
             if (position == null) continue;
-            if (casterPosition != null && !ServerProgramTargetResolver.isWithinRadius(
-                    casterPosition, new Vec3(position.x(), position.y(), position.z()), limit)) continue;
+            var candidate = position.position(dimension);
+            if (!address.dimension().equals(candidate.dimension())) continue;
+            if (area != null && (!dimension.equals(candidate.dimension()) || !area.permitsStep(
+                    new Vec3(origin.x(), origin.y(), origin.z()), new Vec3(position.x(), position.y(), position.z())))
+                    && ProgramProjection.at(caster, candidate) == null) continue;
             var offset = position.subtract(origin);
-            if (selecting && offset.lengthSquared() > limit * limit) continue;
             var distance = direction == null ? offset.lengthSquared()
                     : offset.subtract(direction.scale(Math.max(0, offset.dot(direction)))).lengthSquared();
             if (Double.isFinite(distance)) measured.add(new Measured(value, distance));
@@ -430,7 +439,12 @@ public final class ProgramFactorNodes {
                 case DIRECTION -> new ProgramFactor.Vector(ProgramVector.of((ProgramDirection) value));
                 case COORDINATE -> fromPosition(context, (ProgramWorldPosition) value);
                 case BLOCK -> fromPosition(context, ((ProgramBlockPosition) value).center());
-                case ENTITY, LIVING -> new ProgramFactor.Entity(((Entity) value).getUUID());
+                case ENTITY, LIVING -> {
+                    var entity = (Entity) value;
+                    if (entity.level() instanceof ServerLevel world && world != level(context))
+                        yield ProgramProjection.entityFactor(context, player(context), world, entity.position(), entity);
+                    yield new ProgramFactor.Entity(entity.getUUID());
+                }
                 case STRUCTURE -> new ProgramFactor.Structure((ProgramStructureReference) value);
             };
         }
@@ -439,20 +453,50 @@ public final class ProgramFactorNodes {
             return switch (this) {
                 case DIRECTION -> require(factor, ProgramFactor.Vector.class).value().direction();
                 case COORDINATE -> position(context, factor);
-                case BLOCK -> ProgramBlockPosition.containing(position(context, factor));
+                case BLOCK -> {
+                    if (factor instanceof ProgramFactor.Projection phase && phase.entity().isEmpty()) {
+                        if (!ProgramProjection.resolve(context, phase).blockAvailable(player(context), false)) {
+                            throw ProgramProjection.unavailable();
+                        }
+                        yield ProgramBlockPosition.containing(phase.address());
+                    }
+                    yield ProgramBlockPosition.containing(position(context, factor));
+                }
                 case ENTITY, LIVING -> {
+                    var node = ProgramFactorCatalog.source(context.nodeType());
+                    if (factor instanceof ProgramFactor.Entity ref && node.getNamespace().equals(AcademyCraft.MOD_ID)
+                            && projectedAction(node.getPath()) && level(context).getEntity(ref.id()) instanceof Entity living) {
+                        var actor = player(context);
+                        if (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(actor)
+                                && !ProgramReach.action(actor).contains(living.position())) {
+                            var projection = ProgramProjection.target(actor, actor.level(), living.position(), living);
+                            if (projection == null) throw ProgramProjection.unavailable();
+                            yield projection;
+                        }
+                    }
                     if (factor instanceof ProgramFactor.Projection phase && phase.entity().isPresent()) {
-                        var node = ProgramFactorCatalog.source(context.nodeType());
                         if (node.getNamespace().equals(AcademyCraft.MOD_ID)) {
                             var handle = frame(context).projections().require(phase);
+                            if (projectedAction(node.getPath())) yield handle;
                             switch (node.getPath()) {
-                                case "program/electromaster/action/arc_discharge",
-                                     "program/teleport/action/entity_teleport", "program/teleport/logic/space_safety",
-                                     "program/core/action/spatial_impact" -> { yield handle; }
+                                case "program/mentalout/action/mental_stupor", "program/mentalout/action/impression_manipulation",
+                                     "program/mentalout/action/perception_mask", "program/mentalout/action/target_misidentification",
+                                     "program/mentalout/action/view_control", "program/mentalout/action/path_to",
+                                     "program/mentalout/action/guard_mode", "program/mentalout/action/remove_control",
+                                     "program/mentalout/action/start_intrusion" -> { yield handle.requireLiving(player(context)); }
                                 case "program/teleport/filter/spatial_immunity",
-                                     "program/mentalout/filter/mental_immunity" -> { yield handle.requireLiving(player(context)); }
+                                     "program/core/filter/entity/exact", "program/core/filter/entity/alive",
+                                     "program/core/filter/entity/allied_to", "program/core/filter/entity/hostile_to",
+                                     "program/core/filter/entity/visible_from", "program/core/filter/entity/last_damaged_by",
+                                     "program/core/query/entity_position", "program/core/query/entity_motion",
+                                     "program/core/query/entity_height", "program/core/query/entity_look_direction",
+                                     "program/mentalout/filter/mental_immunity" -> { yield this == LIVING
+                                        ? handle.requireLiving(player(context)) : handle.requireEntity(player(context)); }
                             }
                         }
+                    }
+                    if (factor instanceof ProgramFactor.Projection) {
+                        throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_TYPE_UNSUPPORTED, "entity", "projection");
                     }
                     var entity = level(context).getEntity(require(factor, ProgramFactor.Entity.class).id());
                     if (entity == null || entity.isRemoved() || (this == LIVING
@@ -471,16 +515,36 @@ public final class ProgramFactorNodes {
             };
         }
 
+        private static boolean projectedAction(String path) {
+            return switch (path) {
+                case "program/electromaster/action/arc_discharge", "program/core/action/factor_vector_push",
+                     "program/accelerator/action/redirect_projectile", "program/core/action/destroy_projectile",
+                     "program/accelerator/action/separate_entity",
+                     "program/core/action/factor_airflow_push", "program/core/action/factor_magnetic_push",
+                     "program/teleport/action/entity_teleport", "program/teleport/logic/space_safety",
+                     "program/accelerator/action/kinetic_shockwave", "program/core/action/vector_kinetic_strike",
+                     "program/core/action/relative_teleport", "program/accelerator/action/rewrite_motion",
+                     "program/meltdowner/action/atomic_jet",
+                     "program/electromaster/action/chain_discharge", "program/electromaster/action/current_recharge",
+                     "program/electromaster/action/magnetic_move", "program/aeromanip/action/airflow_push",
+                     "program/aeromanip/action/converging_airflow",
+                     "program/aeromanip/action/place_temporary_jet_nozzle",
+                     "program/core/action/spatial_impact" -> true;
+                default -> false;
+            };
+        }
+
         private static ProgramFactor fromPosition(ProgramVmContext context, ProgramWorldPosition position) {
             if (!level(context).dimension().identifier().equals(position.dimension())) {
-                throw new IllegalArgumentException("Factor coordinates must be local");
+                ProgramProjection.requirePoint(player(context), position);
+                return new ProgramFactor.Vector(ProgramVector.addressed(position));
             }
             return new ProgramFactor.Vector(ProgramVector.of(position));
         }
 
         private static ProgramWorldPosition position(ProgramVmContext context, ProgramFactor factor) {
             var vector = require(factor, ProgramFactor.Vector.class).value();
-            return new ProgramWorldPosition(level(context).dimension().identifier(), vector.x(), vector.y(), vector.z());
+            return vector.position(level(context).dimension().identifier());
         }
 
         static ServerLevel level(ProgramVmContext context) {

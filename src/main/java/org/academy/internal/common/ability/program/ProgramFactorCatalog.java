@@ -53,6 +53,7 @@ public final class ProgramFactorCatalog {
             "core/query/factor_to_text", "core/query/text_concat",
             "core/query/dimension_id", "core/query/damage_amount", "core/query/chat_trigger_message",
             "core/query/factor_shared_variable", "core/query/factor_variable", "core/query/threat_projectiles",
+            "core/query/latest_owned_projectile",
             "core/query/reflected_projectiles", "darkmatter/query/phase_state", "core/query/factor_darkmatter_nearby",
             "core/query/factor_chargeable_nearby", "core/query/factor_magnetic_nearby", "core/query/factor_last_attacked",
             "core/query/darkmatter_entanglement",
@@ -73,6 +74,7 @@ public final class ProgramFactorCatalog {
             "core/logic/text_split", "core/logic/text_cut", "core/logic/boolean/and", "core/logic/boolean/or", "core/logic/boolean/not",
             "core/logic/factor_select", "core/logic/key_down", "core/query/factor_entity_exists", "core/query/factor_block_exists",
             "core/flow/trigger/hurt", "core/flow/trigger/loop", "core/flow/trigger/melee", "core/flow/trigger/movement",
+            "core/flow/trigger/owned_projectile",
             "core/flow/resource_threshold", "core/flow/trigger/chat", "core/flow/skill_trigger", "core/flow/end_run",
             "core/collection/factor_foreach", "core/flow/branch", "core/flow/continue_loop", "core/flow/break_loop",
             "core/state/factor_sample", "core/flow/jump", "core/value/float", "core/value/random_factor_number",
@@ -187,6 +189,8 @@ public final class ProgramFactorCatalog {
         private static net.minecraft.world.entity.Entity mentalControlDestination(
                 ProgramVmContext context, String port, ProgramFactor factor
         ) {
+            if (factor instanceof ProgramFactor.Projection phase && phase.entity().isPresent())
+                return ProgramProjection.resolve(context, phase).requireLiving(ProgramFactorNodes.player(context));
             if (!(factor instanceof ProgramFactor.Entity entity)) {
                 throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_INPUT_INVALID, port, null);
             }
@@ -227,15 +231,23 @@ public final class ProgramFactorCatalog {
                     } else if (port.type().equals(INTEGER)) {
                         values.add(narrowNumber(value));
                     } else if (port.type().equals(ENTITY_REFERENCE) && isSpatialTransfer()) {
-                        if (!(value.value() instanceof ProgramFactor.Entity entity)) {
+                        if (value.value() instanceof ProgramFactor.Projection phase && phase.entity().isPresent()) {
+                            values.add(new ProgramValue<>(ENTITY_REFERENCE, ProgramProjection.resolve(context, phase)));
+                        } else if (value.value() instanceof ProgramFactor.Entity entity) {
+                            values.add(new ProgramValue<>(ENTITY_REFERENCE, entity.id()));
+                        } else {
                             throw new IllegalArgumentException("Spatial transfer requires an entity factor");
                         }
-                        values.add(new ProgramValue<>(ENTITY_REFERENCE, entity.id()));
                     } else if (port.type().equals(CONTROL_DESTINATION)) {
                         var factor = (ProgramFactor) value.value();
                         if (source.equals(TeleportProgramNodeIds.ENTITY_TELEPORT)
                                 && factor instanceof ProgramFactor.Projection phase) {
                             values.add(new ProgramValue<>(ENTITY_REFERENCE, ProgramProjection.resolve(context, phase)));
+                        } else if (isMentalControlDestination() && factor instanceof ProgramFactor.Projection phase
+                                && phase.entity().isEmpty()) {
+                            var handle = ProgramProjection.resolve(context, phase);
+                            if (!handle.blockAvailable(ProgramFactorNodes.player(context), false)) throw ProgramProjection.unavailable();
+                            values.add(new ProgramValue<>(WORLD_POSITION, phase.address()));
                         } else if (factor instanceof ProgramFactor.Vector) {
                             values.add(new ProgramValue<>(WORLD_POSITION, BridgeKind.COORDINATE.unpack(context, factor)));
                         } else {
@@ -252,7 +264,7 @@ public final class ProgramFactorCatalog {
                         if (dimension.isEmpty() && inputs.first(dimensionPort).isPresent()) {
                             throw new IllegalArgumentException("Invalid dimension identifier for " + dimensionPort);
                         }
-                        var level = dimension.orElseGet(() -> BridgeKind.level(context).dimension().identifier());
+                        var level = dimension.orElseGet(() -> vector.position(BridgeKind.level(context).dimension().identifier()).dimension());
                         values.add(new ProgramValue<>(WORLD_POSITION, new ProgramWorldPosition(
                                 level, vector.x(), vector.y(), vector.z())));
                     } else if (kind != null) {
@@ -320,7 +332,7 @@ public final class ProgramFactorCatalog {
                     outputs.put(port.name(), structureResult(value));
                 } else if (source.equals(MeltdownerProgramNodeIds.SPATIAL_ADDRESS) && type.equals(WORLD_POSITION)) {
                     var position = (ProgramWorldPosition) value.value();
-                    outputs.put(port.name(), new ProgramValue<>(VECTOR, ProgramVector.of(position)));
+                    outputs.put(port.name(), new ProgramValue<>(VECTOR, ProgramVector.addressed(position)));
                     outputs.put("dimension", new ProgramValue<>(TEXT, position.dimension().toString()));
                 } else if (kind != null) {
                     var factor = kind.pack(context, value.value());

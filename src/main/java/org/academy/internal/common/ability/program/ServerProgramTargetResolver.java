@@ -95,7 +95,7 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
         if (!(entityReference instanceof Entity entity) || !sameQueryableEntity(entity)) {
             return Optional.empty();
         }
-        return Optional.of(worldPosition(entity.position()));
+        return Optional.of(new ProgramWorldPosition(entity.level().dimension().identifier(), entity.getX(), entity.getY(), entity.getZ()));
     }
 
     @Override
@@ -358,8 +358,9 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
     }
 
     private boolean sameQueryableEntity(Entity entity) {
-        return sameUsableLevel(entity)
-                && queryArea.get().contains(entity.position());
+        return sameUsableLevel(entity) && queryArea.get().contains(entity.position())
+                || entity.level() instanceof ServerLevel level
+                && ProgramProjection.target(player, level, entity.position(), entity) != null;
     }
 
     private boolean perceives(Entity entity) {

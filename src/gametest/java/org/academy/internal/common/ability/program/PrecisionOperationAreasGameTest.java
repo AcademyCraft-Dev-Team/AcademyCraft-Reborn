@@ -23,6 +23,9 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ProgramDirection;
+import org.academy.api.common.ability.program.ProgramFactor;
+import org.academy.api.common.ability.program.ProgramValue;
+import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.api.common.ability.program.ProgramVector;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.api.common.attribute.PlayerAttributes;
@@ -34,6 +37,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeCatalog;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramStrength;
 import org.academy.internal.common.ability.accelerator.program.ServerAcceleratorProgramRuntime;
+import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 
 import java.util.HashMap;
 import java.util.List;
@@ -70,6 +74,7 @@ public final class PrecisionOperationAreasGameTest {
     private static void verify(GameTestHelper helper, ServerPlayer player) throws Exception {
         var level = player.level();
         var ability = AbilitySystemServer.getSystem(player);
+        verifyRegisteredQueries(helper, player);
         ability.setPlayerAbilityCategory(player.getUUID(), AbilityCategories.ACCELERATOR.get());
         ability.setPlayerLevel(player.getUUID(), 5);
         ability.setPlayerBaseMaxCP(player.getUUID(), 10000);
@@ -104,6 +109,18 @@ public final class PrecisionOperationAreasGameTest {
                     .applyVector(target, new ProgramDirection(1, 0, 0), AcceleratorProgramStrength.CONTROLLED);
             rejects(action::validate);
             BINDINGS.put(player.getUUID(), anchor);
+            var bound = new ProgramSpaceGameTest.Run(player, category, query);
+            var nearby = bound.execute(AcademyCraft.academy("program/core/query/factor_nearby"), "entity",
+                    Map.of("position", List.of(vector(Vec3.atCenterOf(anchor)))));
+            checkTarget(nearby, target, true, "bound area");
+            var ray = AcademyCraft.academy("program/core/query/factor_raycast");
+            var start = vector(targetPosition.add(-44, 1, 0));
+            for (int i = 0; i <= 44; i += 8) level.getChunkAt(anchor.west(i));
+            var east = vector(new Vec3(1, 0, 0));
+            checkTarget(bound.execute(ray, "entity", Map.of("position", List.of(start), "direction", List.of(east))),
+                    target, true, "bound ray");
+            checkTarget(bound.execute(ray, "entity", Map.of("position", List.of(start), "direction", List.of(east),
+                    "radius", List.of(new ProgramValue<>(ProgramValueTypes.FLOAT, 5.0)))), target, false, "short bound ray");
             helper.assertTrue(query.positionOf(target).isPresent(), Component.literal("The bound block did not grant query access"));
             var center = new ProgramWorldPosition(level.dimension().identifier(), target.getX(), target.getY(), target.getZ());
             helper.assertTrue(query.entitiesAround(center, 2).contains(target), Component.literal("Remote target was not acquired"));
@@ -121,6 +138,67 @@ public final class PrecisionOperationAreasGameTest {
             BINDINGS.remove(player.getUUID());
             target.discard();
             level.setBlock(anchor, previous, Block.UPDATE_CLIENTS);
+        }
+    }
+
+    private static ProgramValue<ProgramVector> vector(Vec3 point) {
+        return new ProgramValue<>(ProgramValueTypes.VECTOR, new ProgramVector(point.x, point.y, point.z));
+    }
+
+    private static void checkTarget(Map<String, ProgramValue<?>> outputs, ArmorStand target, boolean expected, String label) {
+        var value = outputs.get("value").value();
+        var ref = new ProgramFactor.Entity(target.getUUID());
+        boolean found = value instanceof ProgramFactor.Collection c ? c.values().contains(ref) : value.equals(ref);
+        if (found != expected) throw new AssertionError(label + " expected=" + expected + " got " + value);
+    }
+
+    private static void verifyRegisteredQueries(GameTestHelper helper, ServerPlayer player) {
+        var level = player.level();
+        var original = player.position();
+        var attribute = player.getAttribute(PlayerAttributes.PRECISION_OPERATION_RANGE_MULTIPLIER);
+        var pos = Vec3.atCenterOf(helper.absolutePos(new BlockPos(4, 10, 4)));
+        var target = new ArmorStand(level, pos.x, pos.y, pos.z);
+        helper.assertTrue(level.addFreshEntity(target), Component.literal("Range fixture failed to spawn"));
+        try {
+            for (var type : List.of(AbilityCategories.ACCELERATOR.get(), AbilityCategories.TELEPORT.get(),
+                    AbilityCategories.ELECTROMASTER.get(), AbilityCategories.MELTDOWNER.get(), AbilityCategories.MENTALOUT.get(),
+                    AbilityCategories.AEROMANIP.get(), AbilityCategories.DARKMATTER.get())) {
+                AbilitySystemServer.getSystem(player).setPlayerAbilityCategory(player.getUUID(), type);
+                var category = type.getKey();
+                var limits = AbilityProgramDefinitions.require(category).spatialLimits();
+                var run = new ProgramSpaceGameTest.Run(player, category, new ServerProgramTargetResolver(player, category, 128));
+                var base = limits.queryRange();
+                for (int multiplier : new int[]{1, 2, 4}) {
+                    attribute.setBaseValue(multiplier);
+                    if (ProgramReach.action(player, category).playerRadius() != multiplier * limits.actionRange())
+                        throw new AssertionError("Action range " + category);
+                    for (double distance : new double[]{base, base + 3, base * multiplier, base * multiplier + 3}) {
+                        boolean expected = distance <= base * multiplier;
+                        var label = category + " x" + multiplier + " d=" + distance;
+                        var origin = pos.add(0, 0, -distance);
+                        player.snapTo(origin.x, origin.y, origin.z, 0, 0);
+                        for (int i = 0; i < distance; i += 16) level.getChunkAt(BlockPos.containing(origin.add(0, 0, i)));
+                        var look = AcademyCraft.academy("program/core/query/factor_look_target");
+                        var near = AcademyCraft.academy("program/core/query/factor_nearby");
+                        checkTarget(run.execute(look, "entity", Map.of()), target, expected, label + " sight");
+                        checkTarget(run.execute(near, "entity", Map.of("position", List.of(vector(origin)))),
+                                target, expected, label + " nearby");
+                        checkTarget(run.execute(near, "entity", Map.of("position", List.of(vector(origin)),
+                                "radius", List.of(new ProgramValue<>(ProgramValueTypes.FLOAT, 2.0)))), target, false, label + " small");
+                        checkTarget(run.execute(AcademyCraft.academy("program/core/query/factor_raycast"), "entity",
+                                Map.of("position", List.of(vector(origin.add(0, 1, 0))),
+                                        "direction", List.of(vector(new Vec3(0, 0, 1))))), target, expected, label + " ray");
+                        if (expected) checkTarget(run.execute(AcademyCraft.academy("program/core/query/factor_box_targets"),
+                                new ProgramFactorSpatialNodes.BoxConfiguration("entity", false),
+                                Map.of("from", List.of(vector(pos)), "to", List.of(vector(pos)))), target, true, label + " box");
+                    }
+                }
+                AcademyCraft.LOGGER.info("RANGE PASS {} base={} x1/x2/x4", category, base);
+            }
+        } finally {
+            attribute.setBaseValue(1);
+            player.snapTo(original.x, original.y, original.z, 0, 0);
+            target.discard();
         }
     }
 

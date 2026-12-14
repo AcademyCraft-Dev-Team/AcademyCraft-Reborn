@@ -122,7 +122,8 @@ public final class ProgramPortText {
         }
         if (coreNode.isEmpty()) return collection ? "collection" : "any";
         if (coreNode.equals("value/empty_factor") && !input) return "empty";
-        if (coreNode.equals("query/factor_last_attacked") && !input) return "entity";
+        if (!input && (coreNode.equals("query/factor_last_attacked")
+                || coreNode.equals("query/latest_owned_projectile"))) return "entity";
         if (collection) {
             if (!input && (coreNode.equals("logic/text_split") || coreNode.equals("logic/text_cut"))) return "strings";
             return switch (port) {

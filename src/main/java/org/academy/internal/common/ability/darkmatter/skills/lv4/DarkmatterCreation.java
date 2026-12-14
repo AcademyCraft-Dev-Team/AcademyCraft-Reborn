@@ -434,7 +434,12 @@ public final class DarkmatterCreation extends Skill {
         private static @Nullable SummonResult programCreationFailure(
                 ServerPlayer player, Vec3 position, java.util.function.Predicate<Vec3> reachable, boolean checkCasterMatter
         ) {
-            if (!isUsable(player) || !(player.level() instanceof ServerLevel level)) return SummonResult.UNAVAILABLE;
+            return programCreationFailure(player.level(), player, position, reachable, checkCasterMatter);
+        }
+
+        public static @Nullable SummonResult programCreationFailure(ServerLevel level, ServerPlayer player,
+                Vec3 position, java.util.function.Predicate<Vec3> reachable, boolean checkCasterMatter) {
+            if (!isUsable(player)) return SummonResult.UNAVAILABLE;
             if (!validProgramPosition(level, position, reachable)) return SummonResult.NO_SPAWN_SPACE;
             var creation = data(player).orElse(null);
             if (creation == null) return SummonResult.UNAVAILABLE;
@@ -464,25 +469,29 @@ public final class DarkmatterCreation extends Skill {
 
         public static ProgramCreationResult tryProgramCreateDetailed(ServerPlayer player, Vec3 position,
                                                                      java.util.function.Predicate<Vec3> reachable) {
+            return tryProgramCreateDetailed(player.level(), player, position, reachable);
+        }
+
+        public static ProgramCreationResult tryProgramCreateDetailed(ServerLevel level, ServerPlayer player, Vec3 position,
+                                                                     java.util.function.Predicate<Vec3> reachable) {
             var resource = AbilitySystemServer.getSystem(player).getDarkmatterResourceManager();
             var skill = Skills.DARKMATTER_CREATION.get();
-            return createProgramCreature(player, position, reachable, true,
+            return createProgramCreature(level, player, position, reachable, true,
                     matter -> resource.consume(player, matter, skill, skill.getIterationTicks(player)));
         }
 
         public static Optional<UUID> tryProgramCreate(ServerPlayer player, Vec3 position,
                                                       double maximumRange, java.util.function.Predicate<Float> payment) {
-            return Optional.ofNullable(createProgramCreature(player, position, legacyReach(player, maximumRange), false, payment).entity());
+            return Optional.ofNullable(createProgramCreature(player.level(), player, position, legacyReach(player, maximumRange), false, payment).entity());
         }
 
         public record ProgramCreationResult(SummonResult outcome, @Nullable UUID entity) {
         }
 
-        private static ProgramCreationResult createProgramCreature(ServerPlayer player, Vec3 position, java.util.function.Predicate<Vec3> reachable,
+        private static ProgramCreationResult createProgramCreature(ServerLevel level, ServerPlayer player, Vec3 position, java.util.function.Predicate<Vec3> reachable,
                 boolean checkCasterMatter, java.util.function.Predicate<Float> payment) {
-            var failure = programCreationFailure(player, position, reachable, checkCasterMatter);
+            var failure = programCreationFailure(level, player, position, reachable, checkCasterMatter);
             if (failure != null) return new ProgramCreationResult(failure, null);
-            if (!(player.level() instanceof ServerLevel level)) return new ProgramCreationResult(SummonResult.UNAVAILABLE, null);
             var creationData = data(player).orElseThrow();
             var slot = creationData.getSelectedSlot();
             var blueprint = creationData.getBlueprint(slot, abilityLevel(player));

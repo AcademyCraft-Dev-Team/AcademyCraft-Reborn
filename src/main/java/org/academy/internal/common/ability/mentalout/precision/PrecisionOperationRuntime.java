@@ -30,6 +30,7 @@ import org.academy.internal.common.ability.program.*;
 import org.academy.internal.common.ability.program.compile.CompiledProgram;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.ProgramReach;
+import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeCatalog;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.internal.common.world.damagesource.PvpSetting;
@@ -716,7 +717,7 @@ public final class PrecisionOperationRuntime {
                 case SIGHT_POSITION -> {
                     var observer = entityInput(inputs, "observer");
                     var destination = MentaloutTargeting.findPrecisionSightDestination(
-                            player, observer, MentaloutTargeting.MAX_SIGHT_RANGE);
+                            player, observer, ProgramReach.query(player).resolve().maximumRadius());
                     if (destination == null) {
                         throw new ProgramActionFailure(ProgramVmDiagnostic.MENTAL_SIGHT_NO_HIT, "observer", null);
                     }
@@ -879,6 +880,9 @@ public final class PrecisionOperationRuntime {
                 }
                 case START_INTRUSION -> {
                     var target = entityInput(inputs, "target");
+                    // The intrusion camera binds to an entity tracked in the client's current world.
+                    if (target.level() != player.level())
+                        throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_CROSS_DIMENSION, "target", null);
                     requireActionRange(player, target);
                     ensureUnprotected(player, List.of(target));
                     requireSkill(Skills.MENTAL_INTRUSION.get(), player);
@@ -940,8 +944,10 @@ public final class PrecisionOperationRuntime {
                         PrecisionGraph.Diagnostic.PLANNING_BUDGET_EXHAUSTED);
             }
             var planned = action;
+            checkWorlds(player, planned);
             actions.add(planned);
             context.attachment(ProgramExecutionFrame.class).orElseThrow().stage(context, () -> {
+                checkWorlds(player, planned);
                 var active = applyPendingAction(player, planned, costMultiplier);
                 if (active == null) return ProgramActionTransaction.Undo.NONE;
                 activeActions.add(active);
@@ -1089,7 +1095,7 @@ public final class PrecisionOperationRuntime {
                     case SIGHT_POSITION -> {
                         var observer = requireLivingEntity(input(program, values, node, 0));
                         var destination = MentaloutTargeting.findPrecisionSightDestination(
-                                player, observer, MentaloutTargeting.MAX_SIGHT_RANGE);
+                                player, observer, ProgramReach.query(player).resolve().maximumRadius());
                         if (destination == null) {
                             return Evaluation.error(PrecisionGraph.Diagnostic.NO_SIGHT_TARGET, node.id());
                         }
@@ -1553,6 +1559,7 @@ public final class PrecisionOperationRuntime {
             throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_ENTITY_UNAVAILABLE,
                     "destination", null);
         }
+        if (projectedPosition(player, position)) return destination;
         if (!position.dimension().equals(player.level().dimension().identifier())) {
             throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_CROSS_DIMENSION,
                     "destination", null);
@@ -1675,10 +1682,36 @@ public final class PrecisionOperationRuntime {
         }
     }
 
+    private static boolean projectedPosition(ServerPlayer player, ResolvedPosition position) {
+        if (position.dimension().equals(player.level().dimension().identifier())
+                && actionReach(player).contains(position.value())) return false;
+        if (!org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) return false;
+        var p = position.value();
+        ProgramProjection.requirePoint(player, new ProgramWorldPosition(position.dimension(), p.x, p.y, p.z));
+        return true;
+    }
+
+    private static void checkWorlds(ServerPlayer player, PendingAction action) {
+        if (action.entity != null) requireActionRange(player, action.entity);
+        if (action.destination != null) requireActionRange(player, action.destination);
+        var dimension = action.destination != null ? resolvedPosition(action.destination, player).dimension()
+                : action.entity == null ? null : action.entity.level().dimension().identifier();
+        for (var subject : action.entities) {
+            requireActionRange(player, subject);
+            if (dimension != null && !dimension.equals(subject.level().dimension().identifier()))
+                throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_CROSS_DIMENSION, "destination", null);
+        }
+    }
+
+    private static boolean projectedSubject(ServerPlayer player, Entity entity) {
+        return entity instanceof LivingEntity living && entity.level() instanceof net.minecraft.server.level.ServerLevel level
+                && ProgramProjection.target(player, level, entity.position(), living) != null;
+    }
+
     private static void requireActionRange(ServerPlayer player, Entity entity) {
         requireUsable(entity);
-        if (entity.level() != player.level()
-                || !actionReach(player).contains(entity.position())) {
+        if ((entity.level() != player.level()
+                || !actionReach(player).contains(entity.position())) && !projectedSubject(player, entity)) {
             throw new EvaluationFailure(PrecisionGraph.Diagnostic.TARGET_UNAVAILABLE);
         }
     }
@@ -1688,6 +1721,7 @@ public final class PrecisionOperationRuntime {
             ControlDestination destination
     ) {
         var resolved = resolvedPosition(destination, player);
+        if (projectedPosition(player, resolved)) return;
         if (!resolved.dimension().equals(player.level().dimension().identifier())
                 || !actionReach(player).contains(resolved.value())) {
             throw new EvaluationFailure(PrecisionGraph.Diagnostic.TARGET_UNAVAILABLE);
@@ -1721,8 +1755,8 @@ public final class PrecisionOperationRuntime {
                 .map(LivingEntity.class::cast)
                 .filter(LivingEntity::isAlive)
                 .filter(entity -> !entity.isRemoved())
-                .filter(entity -> entity.level() == player.level())
-                .filter(entity -> area.contains(entity.position()))
+                .filter(entity -> entity.level() == player.level() && area.contains(entity.position())
+                        || projectedSubject(player, entity))
                 .toList();
     }
 

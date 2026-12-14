@@ -112,7 +112,7 @@ public final class ProgramTriggers {
                     yield false;
                 }
             }
-            case MELEE, HURT, CHAT -> true;
+            case MELEE, HURT, CHAT, OWNED_PROJECTILE -> true;
             case SKILL -> false;
             case HEALTH -> false;
         };
@@ -210,6 +210,7 @@ public final class ProgramTriggers {
         if (id.equals(CommonProgramNodeIds.TRIGGER_HURT)) return Type.HURT;
         if (id.equals(CommonProgramNodeIds.TRIGGER_LOOP)) return Type.LOOP;
         if (id.equals(CommonProgramNodeIds.TRIGGER_MELEE)) return Type.MELEE;
+        if (id.equals(CommonProgramNodeIds.TRIGGER_OWNED_PROJECTILE)) return Type.OWNED_PROJECTILE;
         if (id.equals(CommonProgramNodeIds.TRIGGER_MOVEMENT)) return Type.MOVEMENT;
         if (id.equals(CommonProgramNodeIds.TRIGGER_HEALTH_THRESHOLD)) return Type.HEALTH;
         if (id.equals(CommonProgramNodeIds.TRIGGER_CHAT)) return Type.CHAT;
@@ -225,7 +226,8 @@ public final class ProgramTriggers {
         HURT,
         HEALTH,
         CHAT,
-        SKILL
+        SKILL,
+        OWNED_PROJECTILE
     }
 
     public record LoopToggle(AbilityProgram program, boolean enabled) {
