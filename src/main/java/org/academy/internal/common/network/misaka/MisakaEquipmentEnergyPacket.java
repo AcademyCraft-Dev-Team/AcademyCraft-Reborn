@@ -67,6 +67,7 @@ public final class MisakaEquipmentEnergyPacket extends Packet<ClientPacketListen
         for (var network : packet.networks) {
             MisakaPacketCodecs.encodeUuid(buf, network.id());
             ByteBufCodecs.STRING_UTF8.encode(buf, network.name());
+            buf.writeBoolean(network.canRename());
         }
         ByteBufCodecs.VAR_INT.encode(buf, packet.equipment.size());
         for (var item : packet.equipment) {
@@ -86,7 +87,8 @@ public final class MisakaEquipmentEnergyPacket extends Packet<ClientPacketListen
         int count = count(buf);
         var networks = new ArrayList<SatelliteEnergyService.Network>(count);
         for (int index = 0; index < count; index++) {
-            networks.add(new SatelliteEnergyService.Network(MisakaPacketCodecs.decodeUuid(buf), ByteBufCodecs.STRING_UTF8.decode(buf)));
+            networks.add(new SatelliteEnergyService.Network(MisakaPacketCodecs.decodeUuid(buf),
+                    ByteBufCodecs.STRING_UTF8.decode(buf), buf.readBoolean()));
         }
         count = count(buf);
         var equipment = new ArrayList<EquipmentEnergy.StoredEnergy>(count);

@@ -6,6 +6,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.network.misaka.MisakaEquipmentChargingPacket;
+import org.academy.internal.common.network.misaka.RenameMisakaNetworkPacket;
 import org.academy.internal.common.network.misaka.MisakaEquipmentEnergyPacket;
 import org.academy.internal.common.network.misaka.MisakaEquipmentActionPacket;
 import org.academy.internal.common.network.misaka.MisakaEquipmentStatePacket;
@@ -1270,6 +1271,10 @@ public final class PacketTypes {
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, SetMisakaDeviceAllocationPacket>>
             SET_MISAKA_DEVICE_ALLOCATION = PACKET_TYPES.register("set_misaka_device_allocation",
             () -> new PacketType<>(SetMisakaDeviceAllocationPacket.class, SetMisakaDeviceAllocationPacket.CODEC));
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, RenameMisakaNetworkPacket>>
+            RENAME_MISAKA_NETWORK = PACKET_TYPES.register("rename_misaka_network",
+            () -> new PacketType<>(RenameMisakaNetworkPacket.class, RenameMisakaNetworkPacket.CODEC));
+
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, MisakaEquipmentChargingPacket>>
             MISAKA_EQUIPMENT_CHARGING = PACKET_TYPES.register("misaka_equipment_charging",
             () -> new PacketType<>(MisakaEquipmentChargingPacket.class, MisakaEquipmentChargingPacket.CODEC));

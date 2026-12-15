@@ -31,13 +31,18 @@ public final class MisakaNetworkRegistry extends SavedData {
     /** Test-only override; when non-null, {@link #get(MinecraftServer)} returns it. */
     public static final AtomicReference<@Nullable MisakaNetworkRegistry> TESTING_OVERRIDE = new AtomicReference<>();
 
-    public record NetworkMeta(UUID networkId) {
+    public record NetworkMeta(UUID networkId, String name) {
+        public NetworkMeta(UUID networkId) {
+            this(networkId, "");
+        }
+
         public NetworkMeta {
             networkId = networkId == null ? new UUID(0L, 0L) : networkId;
         }
 
         public static final Codec<NetworkMeta> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                MisakaSavedDataCodecs.UUID_STRING_CODEC.fieldOf("network_id").forGetter(NetworkMeta::networkId)
+                MisakaSavedDataCodecs.UUID_STRING_CODEC.fieldOf("network_id").forGetter(NetworkMeta::networkId),
+                Codec.STRING.optionalFieldOf("name", "").forGetter(NetworkMeta::name)
         ).apply(instance, NetworkMeta::new));
     }
 
@@ -113,6 +118,24 @@ public final class MisakaNetworkRegistry extends SavedData {
 
     public Set<UUID> knownNetworkIds() {
         return Set.copyOf(networks.keySet());
+    }
+
+    public String name(UUID id) {
+        var meta = networks.get(id);
+        return meta == null ? "" : meta.name();
+    }
+
+    public boolean rename(UUID id, String input) {
+        var meta = networks.get(id);
+        if (meta == null || input.codePointCount(0, input.length()) > 24 || input.codePoints().anyMatch(c ->
+                Character.isISOControl(c) || c == 0xA7 || Character.getType(c) == Character.FORMAT
+                        || Character.getType(c) == Character.SURROGATE || c == 0x2028 || c == 0x2029)) return false;
+        String name = input.strip();
+        if (!meta.name().equals(name)) {
+            networks.put(id, new NetworkMeta(id, name));
+            setDirty();
+        }
+        return true;
     }
 
     /**

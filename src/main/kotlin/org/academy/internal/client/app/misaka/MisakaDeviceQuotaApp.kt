@@ -21,6 +21,7 @@ import org.academy.internal.common.network.misaka.MisakaEquipmentActionPacket
 import org.academy.internal.common.world.item.MisakaEquipmentItem
 import org.academy.internal.common.network.misaka.MisakaEquipmentChargingPacket
 import org.academy.internal.common.network.misaka.MisakaEquipmentEnergyPacket
+import org.academy.internal.common.network.misaka.RenameMisakaNetworkPacket
 import org.academy.internal.common.network.misaka.MisakaDeviceQuotaSyncPacket
 import org.academy.internal.common.network.misaka.SetMisakaDeviceAllocationPacket
 import org.misaka.MisakaNetworkClient
@@ -56,6 +57,7 @@ object MisakaDeviceQuotaApp : App.Targeted {
         private var suppress = false
         private var lastSyncRevision = -1
         private var lastEnergyState: MisakaEquipmentEnergyPacket? = null
+        private var editingNetwork: java.util.UUID? = null
         private var nextEnergyRequest = 0L
         private var energySelected = targetDevice == null
         private val computeScroll = ScrollPanelWidget(Orientation.VERTICAL)
@@ -110,7 +112,8 @@ object MisakaDeviceQuotaApp : App.Targeted {
                         MisakaNetworkClient.send(MisakaEquipmentChargingPacket(false, false, null))
                     }
                     val energy = MisakaEquipmentEnergyClient.state()
-                    if (energy !== lastEnergyState) {
+                    if (energy !== lastEnergyState && energy.networks().none { it.id() == editingNetwork && it.canRename() }) {
+                        editingNetwork = null
                         lastEnergyState = energy
                         rebuildEnergy(energy)
                     }
@@ -236,11 +239,46 @@ object MisakaDeviceQuotaApp : App.Targeted {
             energyRows.addChild("settings", settings)
             energyRows.addChild("network_label", energyLabel(L10n["app.academy.misaka_energy.network"]))
             for (network in state.networks()) {
-                energyRows.addChild("network_${network.id()}", action(network.name()) {
-                    MisakaNetworkClient.send(MisakaEquipmentChargingPacket(true, state.enabled(), network.id()))
+                val id = network.id()
+                val row = LinearLayoutWidget().apply {
+                    orientation = Orientation.HORIZONTAL
+                    spacing = 3f
+                    layoutParams = LinearLayoutWidget.LayoutParams().widthMode(SizeMode.MATCH_PARENT).height(16f)
+                }
+                energyRows.addChild("network_row_$id", row)
+                if (editingNetwork == id) {
+                    val input = TextInputWidget(24).apply {
+                        text = network.name()
+                        textSize = 7f
+                        gravity = Gravity.CENTER_VERTICAL
+                        background = StateListDrawable().apply {
+                            addState(Widget.FOCUSED, ColorDrawable(0x5F5A5A5A))
+                            setDefault(ColorDrawable(0x5F1F1F1F))
+                        }
+                        layoutParams = LinearLayoutWidget.LayoutParams().weight(1f).height(16f).paddingHorizontal(3f)
+                    }
+                    row.addChild("network_name", input)
+                    row.addChild("save", action(L10n["app.academy.misaka_energy.save"]) {
+                        MisakaNetworkClient.send(RenameMisakaNetworkPacket(id, input.text))
+                        editNetwork(null)
+                    }.apply { layoutParams = LinearLayoutWidget.LayoutParams().size(40f, 16f) })
+                    row.addChild("cancel", action(L10n["app.academy.misaka_energy.cancel"]) {
+                        editNetwork(null)
+                    }.apply { layoutParams = LinearLayoutWidget.LayoutParams().size(40f, 16f) })
+                    continue
+                }
+                val label = "${network.name()} #${id.toString().take(8)}"
+                row.addChild("network_$id", action(label) {
+                    MisakaNetworkClient.send(MisakaEquipmentChargingPacket(true, state.enabled(), id))
                 }.apply {
-                    alpha = if (state.networkId() == network.id()) 1f else 0.55f
+                    layoutParams = LinearLayoutWidget.LayoutParams().weight(1f).height(16f)
+                    alpha = if (state.networkId() == id) 1f else 0.65f
                 })
+                if (network.canRename()) {
+                    row.addChild("rename_$id", action(L10n["app.academy.misaka_energy.rename"]) {
+                        editNetwork(id)
+                    }.apply { layoutParams = LinearLayoutWidget.LayoutParams().size(48f, 16f) })
+                }
             }
             if (state.networks().isEmpty()) {
                 energyRows.addChild("no_networks", energyLabel(L10n["app.academy.misaka_energy.no_networks"]))
@@ -258,6 +296,12 @@ object MisakaDeviceQuotaApp : App.Targeted {
             if (state.equipment().isEmpty()) {
                 energyRows.addChild("no_equipment", energyLabel(L10n["app.academy.misaka_energy.state.no_equipment"]))
             }
+        }
+
+        private fun editNetwork(id: java.util.UUID?) {
+            editingNetwork = id
+            lastEnergyState = MisakaEquipmentEnergyClient.state()
+            rebuildEnergy(MisakaEquipmentEnergyClient.state())
         }
 
         private fun energyLabel(value: String) = TextWidget(value).apply {

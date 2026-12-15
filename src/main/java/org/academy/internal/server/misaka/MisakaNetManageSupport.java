@@ -9,6 +9,8 @@ import org.academy.internal.common.world.entity.misaka.favor.FavorService;
 import org.academy.internal.common.world.entity.misaka.perception.PerceptionService;
 import org.academy.internal.server.world.level.storage.MisakaNetworkAllocations;
 import org.academy.internal.server.world.level.storage.MisakaNetworkGovernance;
+import org.academy.internal.server.world.level.storage.MisakaNetworkRegistry;
+import org.academy.internal.server.world.level.storage.MisakaRelayEntry;
 import org.academy.internal.server.world.level.storage.MisakaSisterRecord;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
 import org.academy.internal.server.world.level.storage.WirelessNetworkData;
@@ -143,6 +145,8 @@ public final class MisakaNetManageSupport {
         boolean canEdit = governance.hasPermission(player, networkId, MisakaNetworkPermission.ADMIN);
         return new MisakaNetManageDataPacket(
                 misakaUuid,
+                networkId == null ? "" : (MisakaNetworkRegistry.get(server).name(networkId)
+                        + " #" + MisakaRelayEntry.shortId(networkId)).strip(),
                 safePage,
                 total,
                 totalMsk,

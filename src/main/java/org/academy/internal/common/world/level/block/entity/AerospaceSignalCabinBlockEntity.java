@@ -33,6 +33,7 @@ import org.academy.internal.common.world.item.LaserDesignatorItem;
 import org.academy.internal.common.world.level.block.AerospaceSignalCabinBlock;
 import org.academy.internal.common.world.level.block.MultiBlock;
 import org.academy.internal.server.world.level.storage.MisakaNetworkGovernance;
+import org.academy.internal.server.world.level.storage.MisakaNetworkRegistry;
 import org.academy.internal.server.world.level.storage.MisakaRelayEntry;
 import org.academy.internal.server.misaka.MisakaNetworkLasers;
 import org.academy.internal.server.world.level.storage.MisakaRelayRegistry;
@@ -70,7 +71,7 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
     ) {
     }
 
-    public record RetargetNetRow(String nodeName, boolean isCurrentSatNetwork) {
+    public record RetargetNetRow(String nodeName, String displayName, boolean isCurrentSatNetwork) {
     }
 
     private @Nullable BlockPos connectedNodePos;
@@ -309,21 +310,22 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
             int idx = Mth.clamp(selectedSatelliteIndex, 0, sats.size() - 1);
             selectedNet = sats.get(idx).networkId;
         }
+        var registry = MisakaNetworkRegistry.get(level.getServer());
         selectedSatNetworkName = "";
         if (selectedNet != null) {
-            var match = byNetwork.get(selectedNet);
-            if (match != null) {
-                selectedSatNetworkName = match;
-            } else {
-                selectedSatNetworkName = selectedNet.toString();
-            }
+            selectedSatNetworkName = registry.name(selectedNet);
+            if (selectedSatNetworkName.isEmpty())
+                selectedSatNetworkName = byNetwork.getOrDefault(selectedNet, selectedNet.toString());
         }
         var names = new ArrayList<>(byNetwork.entrySet());
         names.sort((a, b) -> String.CASE_INSENSITIVE_ORDER.compare(a.getValue(), b.getValue()));
         var rows = new ArrayList<RetargetNetRow>(names.size());
         for (var e : names) {
             boolean current = selectedNet != null && selectedNet.equals(e.getKey());
-            rows.add(new RetargetNetRow(e.getValue(), current));
+            // Keep routing by the representative node, never by a non-unique display name.
+            var alias = registry.name(e.getKey());
+            var label = (alias.isEmpty() ? e.getValue() : alias) + " #" + MisakaRelayEntry.shortId(e.getKey());
+            rows.add(new RetargetNetRow(e.getValue(), label, current));
         }
         retargetNetworkList = List.copyOf(rows);
     }
@@ -760,6 +762,7 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
         var nets = new ArrayList<RetargetNetRow>();
         input.childrenListOrEmpty(OPS_RETARGET_NETS).stream().forEach(row -> nets.add(new RetargetNetRow(
                 row.getString("name").orElse(""),
+                row.getString("display_name").orElse(row.getString("name").orElse("")),
                 row.getBooleanOr("current", false)
         )));
         retargetNetworkList = List.copyOf(nets);
@@ -797,6 +800,7 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
         for (var row : retargetNetworkList) {
             var c = new CompoundTag();
             c.putString("name", row.nodeName());
+            c.putString("display_name", row.displayName());
             c.putBoolean("current", row.isCurrentSatNetwork());
             nets.add(c);
         }

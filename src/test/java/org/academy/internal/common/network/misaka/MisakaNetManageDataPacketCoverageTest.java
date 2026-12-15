@@ -19,6 +19,7 @@ class MisakaNetManageDataPacketCoverageTest {
     void codecRoundTripsInCoverage() {
         var original = new MisakaNetManageDataPacket(
                 UUID.fromString("00000000-0000-0000-0000-000000000001"),
+                "远征电网 #00000001",
                 0,
                 2,
                 12.5f,
@@ -43,6 +44,7 @@ class MisakaNetManageDataPacketCoverageTest {
         var buf = Unpooled.buffer();
         MisakaNetManageDataPacket.CODEC.encode(buf, original);
         var decoded = MisakaNetManageDataPacket.CODEC.decode(buf);
+        assertEquals(original.networkLabel(), decoded.networkLabel());
         assertEquals(2, decoded.sisters().size());
         assertEquals(SISTER_A, decoded.sisters().get(0).misakaUuid());
         assertEquals(SISTER_B, decoded.sisters().get(1).misakaUuid());

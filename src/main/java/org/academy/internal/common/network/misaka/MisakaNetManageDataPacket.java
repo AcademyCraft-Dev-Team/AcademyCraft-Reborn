@@ -31,6 +31,9 @@ public final class MisakaNetManageDataPacket
     private static boolean clientInitialized;
 
     private final UUID misakaUuid;
+    private final String networkLabel;
+
+    public String networkLabel() { return networkLabel; }
     private final int pageIndex;
     private final int totalCount;
     private final float totalMskPerSecond;
@@ -48,6 +51,7 @@ public final class MisakaNetManageDataPacket
 
     public MisakaNetManageDataPacket(
             UUID misakaUuid,
+            String networkLabel,
             int pageIndex,
             int totalCount,
             float totalMskPerSecond,
@@ -64,6 +68,7 @@ public final class MisakaNetManageDataPacket
             boolean viewerCanEditMembers
     ) {
         this.misakaUuid = misakaUuid;
+        this.networkLabel = networkLabel;
         this.pageIndex = pageIndex;
         this.totalCount = totalCount;
         this.totalMskPerSecond = totalMskPerSecond;
@@ -103,6 +108,7 @@ public final class MisakaNetManageDataPacket
 
     private static void encode(ByteBuf buf, MisakaNetManageDataPacket packet) {
         MisakaPacketCodecs.encodeUuid(buf, packet.misakaUuid);
+        ByteBufCodecs.STRING_UTF8.encode(buf, packet.networkLabel);
         ByteBufCodecs.VAR_INT.encode(buf, packet.pageIndex);
         ByteBufCodecs.VAR_INT.encode(buf, packet.totalCount);
         buf.writeFloat(packet.totalMskPerSecond);
@@ -143,6 +149,7 @@ public final class MisakaNetManageDataPacket
 
     private static MisakaNetManageDataPacket decode(ByteBuf buf) {
         UUID misakaUuid = MisakaPacketCodecs.decodeUuid(buf);
+        String networkLabel = ByteBufCodecs.STRING_UTF8.decode(buf);
         int pageIndex = ByteBufCodecs.VAR_INT.decode(buf);
         int totalCount = ByteBufCodecs.VAR_INT.decode(buf);
         float totalMskPerSecond = buf.readFloat();
@@ -188,6 +195,7 @@ public final class MisakaNetManageDataPacket
         boolean viewerCanEditMembers = buf.readBoolean();
         return new MisakaNetManageDataPacket(
                 misakaUuid,
+                networkLabel,
                 pageIndex,
                 totalCount,
                 totalMskPerSecond,

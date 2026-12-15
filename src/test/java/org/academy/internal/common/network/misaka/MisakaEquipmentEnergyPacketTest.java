@@ -17,7 +17,7 @@ class MisakaEquipmentEnergyPacketTest {
     void roundTripKeepsPerSlotEnergyAndNetworkSelection() {
         var network = UUID.randomUUID();
         var packet = new MisakaEquipmentEnergyPacket(true, network, "charging", 700, 1000,
-                List.of(new SatelliteEnergyService.Network(network, "远征电网")),
+                List.of(new SatelliteEnergyService.Network(network, "远征电网", true)),
                 List.of(new EquipmentEnergy.StoredEnergy("head", "item.academy.test", 500, 1000),
                         new EquipmentEnergy.StoredEnergy("curios.necklace.0", "item.academy.test", 17, 2000)));
         var buffer = Unpooled.buffer();

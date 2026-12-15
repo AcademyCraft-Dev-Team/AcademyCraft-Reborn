@@ -33,7 +33,10 @@ public final class SatelliteEnergyService {
     private SatelliteEnergyService() {
     }
 
-    public record Network(UUID id, String name) {
+    public record Network(UUID id, String name, boolean canRename) {
+        public Network(UUID id, String name) {
+            this(id, name, false);
+        }
     }
 
     public static int playerChargeLimit(MinecraftServer server) {
@@ -47,21 +50,29 @@ public final class SatelliteEnergyService {
         var candidates = new HashSet<>(networks.knownNetworkIds());
         for (var relay : MisakaRelayRegistry.get(server).all()) candidates.add(relay.networkId);
         var result = new ArrayList<Network>();
-        for (var id : candidates.stream().sorted().toList()) {
+        var fallback = new HashMap<UUID, String>();
+        var nodes = WirelessNetworkData.get(server.overworld());
+        networks.nodeBindingsView().forEach((pos, id) -> {
+            var config = nodes.getNodeConfig(pos);
+            if (config != null && !config.name.isBlank())
+                fallback.merge(id, config.name, (a, b) -> a.compareToIgnoreCase(b) <= 0 ? a : b);
+        });
+        for (var id : candidates) {
             if (!mayUse(player, id)) continue;
-            String name = MisakaRelayEntry.shortId(id);
-            for (var binding : networks.nodeBindingsView().entrySet().stream()
-                    .sorted(Map.Entry.comparingByKey()).toList()) {
-                if (!id.equals(binding.getValue())) continue;
-                var config = WirelessNetworkData.get(server.overworld()).getNodeConfig(binding.getKey());
-                if (config != null) {
-                    name = config.name;
-                    break;
-                }
-            }
-            result.add(new Network(id, name));
+            String name = networks.name(id);
+            result.add(new Network(id, name.isEmpty() ? fallback.getOrDefault(id, "") : name, canRename(player, id)));
         }
+        result.sort(Comparator.comparing(Network::canRename).reversed()
+                .thenComparing(Network::name, String.CASE_INSENSITIVE_ORDER).thenComparing(Network::id));
         return List.copyOf(result);
+    }
+
+    public static boolean canRename(ServerPlayer player, UUID networkId) {
+        var server = player.level().getServer();
+        var governance = MisakaNetworkGovernance.get(server);
+        if (governance.hasPermission(player, networkId, MisakaNetworkPermission.ADMIN)) return true;
+        if (governance.hasEverIntegrated(networkId) || !governance.hasEmptyAdminList(networkId)) return false;
+        return ownsFacility(player, networkId);
     }
 
     public static boolean mayUse(ServerPlayer player, @Nullable UUID networkId) {
@@ -70,7 +81,11 @@ public final class SatelliteEnergyService {
         if (MisakaNetworkGovernance.get(server).hasPermission(player, networkId, MisakaNetworkPermission.ENERGY_USE)) {
             return true;
         }
-        // First-integration networks still have physical owners before governance is configured.
+        return ownsFacility(player, networkId);
+    }
+
+    private static boolean ownsFacility(ServerPlayer player, UUID networkId) {
+        var server = player.level().getServer();
         for (var entry : MisakaRelayRegistry.get(server).listByNetwork(networkId)) {
             var tower = loadedTower(server, entry);
             if (tower != null && tower.isOwner(player)) return true;

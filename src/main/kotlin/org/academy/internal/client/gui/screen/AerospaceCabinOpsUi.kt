@@ -1268,7 +1268,7 @@ internal class AerospaceCabinOpsUi(
             if (row >= AerospaceSignalCabinMenu.BUTTON_RETARGET_NET_MAX) {
                 return@forEachIndexed
             }
-            val name = entry.nodeName
+            val name = entry.displayName
             val current = entry.isCurrentSatNetwork
             val label = if (current) {
                 Component.translatable("gui.academy.aerospace_signal_cabin.ops_network_row_current", name).string

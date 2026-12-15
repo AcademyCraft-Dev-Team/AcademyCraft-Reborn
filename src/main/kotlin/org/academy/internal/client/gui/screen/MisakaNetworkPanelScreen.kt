@@ -168,6 +168,13 @@ class MisakaNetworkPanelScreen(
             return
         }
         managePageIndex = packet.pageIndex()
+        val bar = managePage.children["top_bar"] as LinearLayoutWidget
+        (bar.children["title"] as TextWidget).apply {
+            text = listOf(Component.translatable("screen.academy.misaka_net_manage").string, packet.networkLabel())
+                .filter { it.isNotBlank() }.joinToString("  ")
+            tooltipText = text
+            ellipsize = org.academy.api.client.gui.text.model.Ellipsize.END
+        }
         manageTotalCount = packet.totalCount()
         manageTotalMsk = packet.totalMskPerSecond()
         manageDemandMsk = packet.totalDemandMsk()

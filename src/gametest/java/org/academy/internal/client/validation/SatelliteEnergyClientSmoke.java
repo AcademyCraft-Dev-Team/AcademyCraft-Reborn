@@ -115,7 +115,31 @@ public final class SatelliteEnergyClientSmoke {
                     if (state.networks().stream().noneMatch(network -> network.id().equals(fixture.network()))) return;
                     var button = find(TerminalHud.INSTANCE.getRoot(), "network_" + fixture.network());
                     if (!(button instanceof ButtonWidget) || !button.isAbsoluteEnabled()) return;
+                    click("rename_" + fixture.network());
+                    var input = (TextInputWidget) find(TerminalHud.INSTANCE.getRoot(), "network_name");
+                    input.setText("第七学区 Main Grid");
+                    requestCapture("network-editor-zh-scale2");
+                    phase = 20;
+                    waitTicks = 0;
+                }
+                case 20 -> {
+                    if (!captured || waitTicks < 35) return;
+                    var input = (TextInputWidget) find(TerminalHud.INSTANCE.getRoot(), "network_name");
+                    require("第七学区 Main Grid".equals(input.getText()), "Refresh must preserve the rename draft");
+                    click("save");
+                    next();
+                }
+                case 21 -> {
+                    if (waitTicks < 15 || MisakaEquipmentEnergyClient.state().networks().stream().noneMatch(
+                            n -> fixture.network().equals(n.id()) && "第七学区 Main Grid".equals(n.name()))) return;
+                    CHECKS.add("Terminal rename survives polling and synchronizes the same network UUID");
+                    requestCapture("network-label-zh-scale2");
+                    next();
+                }
+                case 22 -> {
+                    if (!captured) return;
                     click("network_" + fixture.network());
+                    phase = 2;
                     next();
                 }
                 case 3 -> {

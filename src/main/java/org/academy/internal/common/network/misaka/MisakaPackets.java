@@ -19,6 +19,7 @@ public final class MisakaPackets {
         DisconnectMisakaFromNetworkPacket.initServer();
         TransferDeviceOwnerPacket.initServer();
         MisakaEquipmentChargingPacket.initServer();
+        RenameMisakaNetworkPacket.initServer();
         MisakaEquipmentActionPacket.initServer();
     }
 
