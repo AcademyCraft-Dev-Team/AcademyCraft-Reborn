@@ -11,6 +11,7 @@ import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlers
 import org.academy.AcademyCraft;
 import org.academy.internal.common.network.ControlTerminalPackets.Action;
 import org.academy.internal.common.network.ControlTerminalPackets.Request;
+import org.academy.internal.common.network.ControlTerminalPackets.RewindState;
 import org.academy.internal.common.network.ControlTerminalPackets.State;
 import org.academy.internal.common.world.item.Items;
 
@@ -24,6 +25,9 @@ public final class ControlTerminalClient {
             var gui = Minecraft.getInstance().gui;
             if (state.open()) gui.setScreen(new ControlTerminalScreen(state));
             else if (gui.screen() instanceof ControlTerminalScreen screen) screen.update(state);
+        });
+        event.register(RewindState.TYPE, (state, context) -> {
+            if (Minecraft.getInstance().gui.screen() instanceof ControlTerminalScreen screen) screen.update(state);
         });
     }
 

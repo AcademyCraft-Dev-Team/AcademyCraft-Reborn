@@ -46,6 +46,7 @@ import org.academy.internal.common.network.ControlTerminalPackets.Action;
 import org.academy.internal.common.network.ControlTerminalPackets.Ai;
 import org.academy.internal.common.network.ControlTerminalPackets.Mode;
 import org.academy.internal.common.network.ControlTerminalPackets.Request;
+import org.academy.internal.common.network.ControlTerminalPackets.RewindRequest;
 import org.academy.internal.common.network.ControlTerminalPackets.State;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
@@ -159,7 +160,18 @@ public final class ControlTerminal {
         }
     }
 
+    public static void handle(ServerPlayer player, RewindRequest packet) {
+        if (!canUse(player)) return;
+        var state = SERVERS.get(player.level().getServer());
+        var setting = state == null ? null : state.players.get(player.getUUID());
+        if (setting != null && setting.mode == Mode.REWIND) setting.rewind.handle(player, packet);
+    }
+
     private static void click(ServerPlayer player, Settings setting, RuntimeState state, boolean left) {
+        if (setting.mode == Mode.REWIND) {
+            setting.rewind.click(player, left);
+            return;
+        }
         if (setting.mode == Mode.DIMENSION_TIME) {
             var dimension = player.level().dimension().identifier();
             int rate = adjustedRate(state.data.rate(dimension), setting.dimensionStep, left);
@@ -394,7 +406,7 @@ public final class ControlTerminal {
         else message(actor, "teleported", moved.getDisplayName(), level.dimension().identifier().toString());
     }
 
-    private static @Nullable IndexedTarget aimed(ServerPlayer player, boolean includeInactive) {
+    static @Nullable IndexedTarget aimed(ServerPlayer player, boolean includeInactive) {
         var level = player.level();
         var start = player.getEyePosition();
         var end = level.clip(new ClipContext(start, start.add(player.getLookAngle().scale(RANGE)),
@@ -477,6 +489,7 @@ public final class ControlTerminal {
         PacketDistributor.sendToPlayer(player, new State(setting.mode, setting.ai, setting.dimensionStep,
                 setting.entityStep, setting.drops, setting.group, setting.bypassProtection, setting.faction, state.data.factions(),
                 dimensions, dimension, scale(state.data.rate(dimension)), player.getX(), player.getY(), player.getZ(), open));
+        if (setting.mode == Mode.REWIND) setting.rewind.sync(player);
     }
 
     @SubscribeEvent
@@ -502,6 +515,7 @@ public final class ControlTerminal {
 
     private static final class Settings {
         private Mode mode = Mode.DIMENSION_TIME;
+        private final ControlTerminalRewind rewind = new ControlTerminalRewind();
         private Ai ai = Ai.STUPOR;
         private int dimensionStep = 10;
         private int entityStep = 10;

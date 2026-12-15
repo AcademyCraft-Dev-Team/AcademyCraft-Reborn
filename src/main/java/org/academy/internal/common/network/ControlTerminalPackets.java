@@ -9,17 +9,86 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.server.time.TemporalTimeline;
 import org.academy.internal.server.terminal.ControlTerminal;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.UUID;
 
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class ControlTerminalPackets {
     private ControlTerminalPackets() {}
 
     public enum Action { OPEN, LEFT, RIGHT, CONFIGURE, REMOVE, TELEPORT, FOLLOW, ADD_FACTION, DELETE_FACTION, RESET }
-    public enum Mode { DIMENSION_TIME, ENTITY_TIME, AI, REMOVE, TELEPORT }
+    public enum Mode { DIMENSION_TIME, ENTITY_TIME, AI, REMOVE, TELEPORT, REWIND }
     public enum Ai { STUPOR, IMPRESSION, MISIDENTIFICATION, FACTION, RELEASE }
+
+    public enum Scope { ENTITY, SPHERE, DIMENSION }
+    public enum Operation { STATUS, APPLY, SELECT, RECORD, REWIND, PAUSE, RESUME, CLOSE }
+    public enum Result { NONE, SAVED, RECORDING, REWINDING, PAUSED, RESUMED, CLOSED, INVALID, MISSING, IMMUNE,
+        CONFLICT, UNAVAILABLE, EMPTY }
+
+    public record Options(Scope scope, TemporalTimeline.Profile profile, int radius, int ticks, double speed) {
+        public static final Options DEFAULT = new Options(Scope.ENTITY, TemporalTimeline.Profile.MOTION, 8, 100, 1);
+
+        public boolean valid() {
+            return radius >= 1 && radius <= TemporalTimeline.MAX_RADIUS && ticks >= 1 && ticks <= TemporalTimeline.MAX_TICKS
+                    && speed >= TemporalTimeline.MIN_SPEED && speed <= TemporalTimeline.MAX_SPEED;
+        }
+
+        private void write(FriendlyByteBuf buf) {
+            buf.writeEnum(scope);
+            buf.writeEnum(profile);
+            buf.writeVarInt(radius);
+            buf.writeVarInt(ticks);
+            buf.writeDouble(speed);
+        }
+
+        private static Options read(FriendlyByteBuf buf) {
+            return new Options(buf.readEnum(Scope.class), buf.readEnum(TemporalTimeline.Profile.class),
+                    buf.readVarInt(), buf.readVarInt(), buf.readDouble());
+        }
+    }
+
+    public record RewindRequest(Operation operation, Options options, @Nullable UUID id) implements CustomPacketPayload {
+        public static final Type<RewindRequest> TYPE = new Type<>(AcademyCraft.academy("control_terminal_rewind"));
+        public static final StreamCodec<FriendlyByteBuf, RewindRequest> CODEC = StreamCodec.of((buf, value) -> {
+            buf.writeEnum(value.operation);
+            value.options.write(buf);
+            buf.writeNullable(value.id, (out, id) -> out.writeUUID(id));
+        }, buf -> new RewindRequest(buf.readEnum(Operation.class), Options.read(buf),
+                buf.readNullable(in -> in.readUUID())));
+
+        @Override public Type<RewindRequest> type() { return TYPE; }
+    }
+
+    public record Timeline(UUID id, Scope scope, String subject, TemporalTimeline.Profile profile,
+                           TemporalTimeline.Mode mode, int available, int skipped) {}
+
+    public record RewindState(Options options, @Nullable UUID selected, List<Timeline> timelines, Result result)
+            implements CustomPacketPayload {
+        public static final Type<RewindState> TYPE = new Type<>(AcademyCraft.academy("control_terminal_rewind_state"));
+        public static final StreamCodec<FriendlyByteBuf, RewindState> CODEC = StreamCodec.of((buf, value) -> {
+            value.options.write(buf);
+            buf.writeNullable(value.selected, (out, id) -> out.writeUUID(id));
+            buf.writeCollection(value.timelines, (out, line) -> {
+                out.writeUUID(line.id);
+                out.writeEnum(line.scope);
+                out.writeUtf(line.subject, 80);
+                out.writeEnum(line.profile);
+                out.writeEnum(line.mode);
+                out.writeVarInt(line.available);
+                out.writeVarInt(line.skipped);
+            });
+            buf.writeEnum(value.result);
+        }, buf -> new RewindState(Options.read(buf), buf.readNullable(in -> in.readUUID()),
+                buf.readList(in -> new Timeline(in.readUUID(), in.readEnum(Scope.class), in.readUtf(80),
+                        in.readEnum(TemporalTimeline.Profile.class), in.readEnum(TemporalTimeline.Mode.class),
+                        in.readVarInt(), in.readVarInt())), buf.readEnum(Result.class)));
+
+        @Override public Type<RewindState> type() { return TYPE; }
+    }
 
     public record Request(Action action, Mode mode, Ai ai, int step, boolean drops, boolean group, boolean bypassProtection,
                           String faction, String target, String dimension, double x, double y, double z)
@@ -87,8 +156,10 @@ public final class ControlTerminalPackets {
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("2").playToServer(Request.TYPE, Request.CODEC, (packet, context) -> {
+        event.registrar("3").playToServer(Request.TYPE, Request.CODEC, (packet, context) -> {
             if (context.player() instanceof ServerPlayer player) ControlTerminal.handle(player, packet);
-        }).playToClient(State.TYPE, State.CODEC);
+        }).playToServer(RewindRequest.TYPE, RewindRequest.CODEC, (packet, context) -> {
+            if (context.player() instanceof ServerPlayer player) ControlTerminal.handle(player, packet);
+        }).playToClient(State.TYPE, State.CODEC).playToClient(RewindState.TYPE, RewindState.CODEC);
     }
 }

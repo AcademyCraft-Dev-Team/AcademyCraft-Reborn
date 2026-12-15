@@ -18,11 +18,19 @@ import org.academy.api.client.gui.widget.TextInputWidget
 import org.academy.api.client.gui.widget.TextWidget
 import org.academy.api.client.gui.widget.ToggleButtonWidget
 import org.academy.api.client.gui.widget.Widget
+import org.academy.api.server.time.TemporalTimeline
 import org.academy.internal.common.network.ControlTerminalPackets.Action
 import org.academy.internal.common.network.ControlTerminalPackets.Ai
 import org.academy.internal.common.network.ControlTerminalPackets.Mode
+import org.academy.internal.common.network.ControlTerminalPackets.Operation
+import org.academy.internal.common.network.ControlTerminalPackets.Options
 import org.academy.internal.common.network.ControlTerminalPackets.Request
+import org.academy.internal.common.network.ControlTerminalPackets.Result
+import org.academy.internal.common.network.ControlTerminalPackets.RewindRequest
+import org.academy.internal.common.network.ControlTerminalPackets.RewindState
+import org.academy.internal.common.network.ControlTerminalPackets.Scope
 import org.academy.internal.common.network.ControlTerminalPackets.State
+import org.academy.internal.common.network.ControlTerminalPackets.Timeline
 import java.math.BigDecimal
 import java.util.Locale
 import kotlin.math.min
@@ -46,6 +54,15 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
     private var destination = ""
     private var dropdown = false
     private var confirmRemoval = false
+    private var rewind: RewindState? = null
+    private var scope = Options.DEFAULT.scope()
+    private var profile = Options.DEFAULT.profile()
+    private var radius = ""
+    private var ticks = ""
+    private var speed = ""
+    private var statusTicks = 0
+    private lateinit var status: TextWidget
+    private val playback = mutableMapOf<Operation, ButtonWidget>()
     private var contentWidth = 0f
     private lateinit var panel: FrameLayoutWidget
     private lateinit var body: FrameLayoutWidget
@@ -53,6 +70,39 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
 
     override fun isPauseScreen() = false
     override fun onInit() = rebuild()
+
+    override fun tick() {
+        super.tick()
+        if (mode == Mode.REWIND && ++statusTicks >= 10) {
+            statusTicks = 0
+            ClientPacketDistributor.sendToServer(RewindRequest(Operation.STATUS, Options.DEFAULT, null))
+        }
+    }
+
+    fun update(next: RewindState) {
+        if (mode != Mode.REWIND) return
+        val previous = rewind
+        if (previous == null) {
+            val options = next.options()
+            scope = options.scope()
+            profile = options.profile()
+            radius = options.radius().toString()
+            ticks = options.ticks().toString()
+            speed = options.speed().toString()
+        }
+        rewind = next
+        if (previous == null || previous.selected() != next.selected() ||
+            previous.timelines().map { it.id() } != next.timelines().map { it.id() }) {
+            rebuild()
+        } else {
+            updateStatus(next.timelines().find { it.id() == next.selected() })
+        }
+        if (next.result() == Result.SAVED && next.options().profile() == TemporalTimeline.Profile.WORLD) {
+            feedback.text = label("rewind.world_warning")
+        } else if (next.result() != Result.NONE) {
+            feedback.text = resultText(next.result())
+        }
+    }
 
     fun update(next: State) {
         val refresh = state.factions() != next.factions() || state.rate() != next.rate()
@@ -85,10 +135,11 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
                     mode = tab
                     dropdown = false
                     confirmRemoval = false
+                    rewind = null
                     configure()
                     rebuild()
                 }
-            }, 8f, 32f + index * 24f, 92f, 19f)
+            }, 8f, 32f + index * 23f, 92f, 19f)
         }
         body = FrameLayoutWidget()
         put(panel, body, 112f, 30f, contentWidth - 8f, 136f)
@@ -99,7 +150,104 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
             Mode.AI -> aiPage()
             Mode.REMOVE -> removePage()
             Mode.TELEPORT -> teleportPage()
+            Mode.REWIND -> rewindPage()
         }
+    }
+
+    private fun rewindPage() {
+        val state = rewind ?: return
+        val w = contentWidth - 8f
+        val third = (w - 8f) / 3f
+        for ((i, choice) in Scope.entries.withIndex()) {
+            put(body, button(label("rewind.scope.${choice.name.lowercase(Locale.ROOT)}"), choice == scope) {
+                scope = choice
+                rebuild()
+                operate(Operation.APPLY)
+            }, i * (third + 4f), 0f, third, 18f)
+        }
+        toggle("rewind.world", 22f, profile == TemporalTimeline.Profile.WORLD, w - third - 66f) {
+            profile = if (it) TemporalTimeline.Profile.WORLD else TemporalTimeline.Profile.MOTION
+            operate(Operation.APPLY)
+        }
+        if (scope == Scope.SPHERE) {
+            put(body, text(label("rewind.radius")), w - third - 65f, 22f, 30f, 18f)
+            input(radius, "1-64", 2, w - third - 34f, 22f, 30f) { radius = it }
+        }
+        command(label("rewind.record"), 22f, w - third, third) { operate(Operation.RECORD) }
+        put(body, text(label("rewind.ticks")), 0f, 44f, 29f, 18f)
+        input(ticks, "1-200", 3, 30f, 44f, third - 30f) { ticks = it }
+        put(body, text(label("rewind.speed")), third + 4f, 44f, 26f, 18f)
+        input(speed, "1.00", 5, third + 30f, 44f, third - 26f) { speed = it }
+        command(label("apply"), 44f, w - third, third) { operate(Operation.APPLY) }
+        put(body, FillWidget(0x55FFFFFF), 0f, 67f, w, 1f)
+
+        val lines = state.timelines()
+        val index = lines.indexOfFirst { it.id() == state.selected() }
+        val line = lines.getOrNull(index)
+        val name = when {
+            lines.isEmpty() -> label("rewind.none")
+            line == null -> label("rewind.select") + " (${lines.size})"
+            else -> {
+                val type = label("rewind.scope.${line.scope().name.lowercase(Locale.ROOT)}")
+                val kind = label("rewind.profile.${line.profile().name.lowercase(Locale.ROOT)}")
+                "${index + 1}/${lines.size}  ${line.id().toString().take(8)}  $kind  $type  ${line.subject()}"
+            }
+        }
+        put(body, text(name).apply {
+            tooltipText = line?.let { "${it.subject()}  ${it.id()}" }
+        }, 22f, 73f, w - 44f, 18f)
+        for (direction in listOf(-1, 1)) {
+            val cycle = button(if (direction < 0) "<" else ">", false) {
+                val next = if (index < 0 && direction < 0) lines.lastIndex else (index + direction).mod(lines.size)
+                ClientPacketDistributor.sendToServer(RewindRequest(Operation.SELECT, state.options(), lines[next].id()))
+            }
+            cycle.available(lines.isNotEmpty() && (line == null || lines.size > 1))
+            put(body, cycle, if (direction < 0) 0f else w - 18f, 73f, 18f, 18f)
+        }
+        status = text("", 0xDFFFFFFF.toInt())
+        put(body, status, 0f, 93f, w, 18f)
+        val col = (w - 12f) / 4f
+        val actions = listOf(Operation.REWIND, Operation.PAUSE, Operation.RESUME, Operation.CLOSE)
+        for ((i, action) in actions.withIndex()) {
+            val control = button(label("rewind.${action.name.lowercase(Locale.ROOT)}"), false) { operate(action) }
+            playback[action] = control
+            put(body, control, i * (col + 4f), 116f, col, 18f)
+        }
+        updateStatus(line)
+    }
+
+    private fun ButtonWidget.available(enabled: Boolean) {
+        isEnabled = enabled
+        alpha = if (enabled) 1f else 0.4f
+    }
+
+    private fun updateStatus(line: Timeline?) {
+        status.text = if (line == null) "" else Component.translatable("screen.academy.control_terminal.rewind.status",
+            label("rewind.status.${line.mode().name.lowercase(Locale.ROOT)}"), line.available(), line.skipped()).string
+        for ((action, control) in playback) {
+            control.available(line != null && when (action) {
+                Operation.REWIND -> line.available() > 0
+                Operation.PAUSE -> line.mode() != TemporalTimeline.Mode.PAUSED
+                Operation.RESUME -> line.mode() != TemporalTimeline.Mode.RECORDING
+                else -> true
+            })
+        }
+    }
+
+    private fun resultText(result: Result) = label("rewind.result.${result.name.lowercase(Locale.ROOT)}")
+
+    private fun operate(action: Operation) {
+        val state = rewind ?: return
+        val options = if (action == Operation.APPLY || action == Operation.RECORD || action == Operation.REWIND) {
+            val range = if (scope == Scope.SPHERE) radius.toIntOrNull() ?: 0 else state.options().radius()
+            val values = Options(scope, profile, range, ticks.toIntOrNull() ?: 0, speed.toDoubleOrNull() ?: 0.0)
+            if (!values.valid()) {
+                feedback.text = resultText(Result.INVALID)
+                return
+            }
+            values
+        } else state.options()
+        ClientPacketDistributor.sendToServer(RewindRequest(action, options, state.selected()))
     }
 
     private fun timePage() {
@@ -239,8 +387,8 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
         put(body, text(value), 70f, y, contentWidth - 78f, 17f)
     }
 
-    private fun toggle(key: String, y: Float, checked: Boolean, changed: (Boolean) -> Unit) {
-        put(body, text(label(key)), 27f, y, contentWidth - 36f, 18f)
+    private fun toggle(key: String, y: Float, checked: Boolean, width: Float = contentWidth - 9f, changed: (Boolean) -> Unit) {
+        put(body, text(label(key)), 27f, y, width - 27f, 18f)
         put(body, ToggleButtonWidget().apply {
             isChecked = checked
             onCheckedChangeListener = object : ToggleButtonWidget.OnCheckedChangeListener {
@@ -276,6 +424,10 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
             textSize = 8f
             gravity = Gravity.CENTER_LEFT
             setOnTextChanged { changed(it) }
+            if (mode == Mode.REWIND) {
+                setClearWhenEnter(false)
+                setWhenEnter { operate(Operation.APPLY) }
+            }
         }, x, y, w, 18f)
     }
 
