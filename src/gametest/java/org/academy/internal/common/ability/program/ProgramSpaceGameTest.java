@@ -277,6 +277,72 @@ public final class ProgramSpaceGameTest {
             teleport.transaction.rollback();
             check(target.position().distanceToSqr(start) < 1.0e-8, "Projected teleport did not roll back");
 
+            // Remote non-living ItemEntity recycled back to the player (entity destination) beyond 64 blocks.
+            var dropped = new net.minecraft.world.entity.item.ItemEntity(
+                    remote, start.x, start.y, start.z,
+                    new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND));
+            check(remote.addFreshEntity(dropped), "Could not add remote item entity");
+            var droppedId = dropped.getUUID();
+            try {
+                var itemProjection = ProgramProjection.targetAny(player, remote, dropped.position(), dropped);
+                check(itemProjection != null, "Projected non-living item entity was rejected");
+                var pullItem = new Run(player, TeleportProgramNodeCatalog.TELEPORT, new ServerTeleportProgramRuntime(player));
+                var itemFactor = pullItem.subject(remote, pos, dropped);
+                var playerFactor = new ProgramValue<>(FACTOR, new ProgramFactor.Entity(player.getUUID()));
+                pullItem.execute(TeleportProgramNodeIds.ENTITY_TELEPORT,
+                        new ProgramGroupAction.Configuration<>(config, false),
+                        Map.of("entity", List.of(itemFactor), "destination", List.of(playerFactor)));
+                pullItem.commit();
+                var movedItem = player.level().getEntity(droppedId);
+                check(movedItem instanceof net.minecraft.world.entity.item.ItemEntity arrivedItem
+                        && remote.getEntity(droppedId) == null
+                        && arrivedItem.position().distanceToSqr(player.position()) < 4.0
+                        && arrivedItem.getItem().is(net.minecraft.world.item.Items.DIAMOND),
+                        "Remote item entity was not recycled to player");
+                pullItem.transaction.rollback();
+                var restoredItem = remote.getEntity(droppedId);
+                check(restoredItem instanceof net.minecraft.world.entity.item.ItemEntity returnedItem
+                        && player.level().getEntity(droppedId) == null
+                        && returnedItem.position().distanceToSqr(start) < 1.0e-8
+                        && returnedItem.getItem().is(net.minecraft.world.item.Items.DIAMOND),
+                        "Remote item entity did not roll back cleanly");
+            } finally {
+                var inLocal = player.level().getEntity(droppedId);
+                if (inLocal != null) inLocal.discard();
+                var inRemote = remote.getEntity(droppedId);
+                if (inRemote != null) inRemote.discard();
+                if (!dropped.isRemoved()) dropped.discard();
+            }
+
+            // Remote block teleported back near the player beyond 64 blocks / cross-dimension.
+            var localRecyclePos = player.blockPosition().offset(2, 0, 0);
+            var remoteBlockBefore = remote.getBlockState(destination);
+            var localRecycleBefore = player.level().getBlockState(localRecyclePos);
+            try {
+                remote.setBlock(destination, Blocks.GOLD_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
+                player.level().setBlock(localRecyclePos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                var pullBlock = new Run(player, TeleportProgramNodeCatalog.TELEPORT, new ServerTeleportProgramRuntime(player));
+                var blockConfig = new TeleportProgramNodeCatalog.TargetTeleportConfiguration(
+                        1, TeleportProgramNodeCatalog.TargetType.BLOCK);
+                var remoteBlockAddr = pullBlock.address(remote, destination);
+                var localDestVec = new ProgramValue<>(VECTOR, new ProgramVector(
+                        localRecyclePos.getX() + 0.5, localRecyclePos.getY() + 0.5, localRecyclePos.getZ() + 0.5));
+                pullBlock.execute(TeleportProgramNodeIds.ENTITY_TELEPORT,
+                        new ProgramGroupAction.Configuration<>(blockConfig, false),
+                        Map.of("block", List.of(remoteBlockAddr.get("value")), "destination", List.of(localDestVec)));
+                pullBlock.commit();
+                check(remote.getBlockState(destination).isAir()
+                        && player.level().getBlockState(localRecyclePos).is(Blocks.GOLD_BLOCK),
+                        "Remote block was not recycled near player");
+                pullBlock.transaction.rollback();
+                check(remote.getBlockState(destination).is(Blocks.GOLD_BLOCK)
+                        && player.level().getBlockState(localRecyclePos).isAir(),
+                        "Remote block recycle did not roll back");
+            } finally {
+                remote.setBlock(destination, remoteBlockBefore, Block.UPDATE_CLIENTS);
+                player.level().setBlock(localRecyclePos, localRecycleBefore, Block.UPDATE_CLIENTS);
+            }
+
             system.setPlayerAbilityCategory(player.getUUID(), AbilityCategories.ACCELERATOR.get());
             enable(player, Skills.VECTOR_ACCEL.get());
             var push = new Run(player, AcceleratorProgramNodeCatalog.ACCELERATOR, new ServerAcceleratorProgramRuntime(player));
@@ -463,7 +529,7 @@ public final class ProgramSpaceGameTest {
                     "blocks", List.of(location.get("blocks"))));
         }
 
-        ProgramValue<ProgramFactor> subject(ServerLevel level, BlockPos pos, Cow target) {
+        ProgramValue<ProgramFactor> subject(ServerLevel level, BlockPos pos, net.minecraft.world.entity.Entity target) {
             var location = address(level, pos);
             var projected = execute(AcademyCraft.academy("program/core/query/phase_origin"), false,
                     Map.of("value", List.of(location.get("value"))));

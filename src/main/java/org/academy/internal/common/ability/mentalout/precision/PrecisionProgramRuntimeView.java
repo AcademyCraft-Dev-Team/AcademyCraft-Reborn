@@ -72,16 +72,47 @@ interface PrecisionProgramRuntimeView {
 
         @Override
         public List<?> nearbyLiving(double range) {
-            return entitySet(queryArea().entities(player, LivingEntity.class, requireRange(range),
-                    entity -> entity.isAlive() && !entity.isRemoved() && !PvpSetting.shouldPrevent(player, entity)
-            ));
+            return queryEntities(LivingEntity.class, requireRange(range));
         }
 
         @Override
         public List<?> nearbyEntities(double range) {
-            return entitySet(queryArea().entities(player, Entity.class, requireRange(range),
-                    entity -> entity.isAlive() && !entity.isRemoved() && !PvpSetting.shouldPrevent(player, entity)
-            ));
+            return queryEntities(Entity.class, requireRange(range));
+        }
+
+        private <T extends Entity> List<Entity> queryEntities(Class<T> type, double range) {
+            var area = queryArea();
+            if (!org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
+                return entitySet(area.entities(player, type, range,
+                        entity -> entity.isAlive() && !entity.isRemoved() && !PvpSetting.shouldPrevent(player, entity)));
+            }
+            var level = player.level();
+            var origin = player.position();
+            var localRadius = Math.min(range, Math.max(128.0, area.maximumRadius()));
+            var localSq = localRadius * localRadius;
+            var results = new java.util.ArrayList<Entity>(level.getEntitiesOfClass(type,
+                    new net.minecraft.world.phys.AABB(origin, origin).inflate(localRadius),
+                    entity -> entity != player && entity.isAlive() && !entity.isRemoved()
+                            && !entity.isSpectator()
+                            && !PvpSetting.shouldPrevent(player, entity)
+                            && origin.distanceToSqr(entity.position()) <= localSq
+                            && (area.contains(entity.position())
+                                    || org.academy.internal.common.ability.program.ProgramProjection.loaded(level, entity.blockPosition()) != null
+                                            && level.mayInteract(player, entity.blockPosition()))));
+            if (range > localRadius) {
+                org.academy.internal.common.ability.program.ProgramProjectionIndex.distant(
+                        player, level, origin, localRadius, range, entity -> {
+                            if (type.isInstance(entity) && entity != player && entity.isAlive() && !entity.isRemoved()
+                                    && !entity.isSpectator()
+                                    && !PvpSetting.shouldPrevent(player, entity)
+                                    && org.academy.internal.common.ability.program.ProgramProjection.loaded(level, entity.blockPosition()) != null
+                                    && level.mayInteract(player, entity.blockPosition())) {
+                                results.add(entity);
+                            }
+                            return results.size() < org.academy.api.common.ability.program.ProgramFactor.Collection.MAX_MEMBERS * 4;
+                        });
+            }
+            return entitySet(results);
         }
 
         @Override
@@ -107,8 +138,15 @@ interface PrecisionProgramRuntimeView {
 
         @Override
         public boolean withinDistance(Object value, double range) {
-            return value instanceof Entity entity && entity.level() == player.level()
-                    && queryArea().contains(entity.position(), requireRange(range));
+            var limit = requireRange(range);
+            if (!(value instanceof Entity entity) || entity.level() != player.level()) return false;
+            if (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
+                var pos = entity.blockPosition();
+                return entity.position().distanceToSqr(player.position()) <= limit * limit
+                        && org.academy.internal.common.ability.program.ProgramProjection.loaded(player.level(), pos) != null
+                        && player.level().mayInteract(player, pos);
+            }
+            return queryArea().contains(entity.position(), limit);
         }
 
         @Override

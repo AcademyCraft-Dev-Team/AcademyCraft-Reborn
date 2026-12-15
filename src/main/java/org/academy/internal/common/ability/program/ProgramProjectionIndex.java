@@ -3,7 +3,7 @@ package org.academy.internal.common.ability.program;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -27,7 +27,9 @@ import static net.minecraft.util.AbortableIterationConsumer.Continuation.CONTINU
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class ProgramProjectionIndex {
     static final int PAGE = 64;
-    private static final NavigableMap<UUID, WeakReference<LivingEntity>> LOADED = new TreeMap<>();
+    private static final NavigableMap<UUID, WeakReference<Entity>> LOADED = new TreeMap<>();
+    private static final Map<ServerLevel, Set<org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle>> NOZZLES =
+            new WeakHashMap<>();
     private static final Map<ServerPlayer, UUID> DISTANT_START = new WeakHashMap<>();
     private static final Budget BUDGET = new Budget();
 
@@ -35,24 +37,50 @@ public final class ProgramProjectionIndex {
 
     @SubscribeEvent
     public static void join(EntityJoinLevelEvent event) {
-        if (ProgramSpacePolicy.installed() && event.getLevel() instanceof ServerLevel
-                && event.getEntity() instanceof LivingEntity living) {
-            LOADED.put(living.getUUID(), new WeakReference<>(living));
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
+        var entity = event.getEntity();
+        if (entity instanceof org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle nozzle) {
+            NOZZLES.computeIfAbsent(level, ignored -> Collections.newSetFromMap(new WeakHashMap<>())).add(nozzle);
+        }
+        if (ProgramSpacePolicy.installed() && !entity.isSpectator()) {
+            LOADED.put(entity.getUUID(), new WeakReference<>(entity));
         }
     }
 
     @SubscribeEvent
     public static void leave(EntityLeaveLevelEvent event) {
-        if (!ProgramSpacePolicy.installed() || !(event.getLevel() instanceof ServerLevel)) return;
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
         var entity = event.getEntity();
+        if (entity instanceof org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle nozzle) {
+            var set = NOZZLES.get(level);
+            if (set != null) set.remove(nozzle);
+        }
+        if (!ProgramSpacePolicy.installed()) return;
         LOADED.computeIfPresent(entity.getUUID(), (id, current) -> current.get() == entity ? null : current);
     }
 
     @SubscribeEvent
     public static void stop(ServerStoppedEvent event) {
         LOADED.clear();
+        NOZZLES.clear();
         DISTANT_START.clear();
         BUDGET.reset(-1);
+    }
+
+    /** Authoritative index of loaded owned jet nozzles in a level, independent of discovery budgets. */
+    public static List<org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle> ownedNozzles(
+            ServerLevel level, ServerPlayer player
+    ) {
+        var set = NOZZLES.get(level);
+        if (set == null || set.isEmpty()) return List.of();
+        set.removeIf(nozzle -> nozzle.isRemoved() || nozzle.level() != level);
+        var result = new ArrayList<org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle>();
+        for (var nozzle : set) {
+            if (nozzle.isOwnedBy(player) && ProgramProjection.loaded(level, nozzle.blockPosition()) != null) {
+                result.add(nozzle);
+            }
+        }
+        return result;
     }
 
     static List<ProgramFactor> near(ServerPlayer player, ProgramProjection.Handles handles, ProgramProjection point,
@@ -61,15 +89,26 @@ public final class ProgramProjectionIndex {
         var results = new ArrayList<ProgramFactor>();
         var level = point.level();
         var origin = point.origin();
-        var box = new AABB(origin, origin).inflate(radius);
-        level.getEntities().get(EntityTypeTest.forClass(net.minecraft.world.entity.Entity.class), box, entity -> {
+        var localRadius = Math.min(radius, ProjectedQuery.SEARCH_LIMIT);
+        var box = new AABB(origin, origin).inflate(localRadius);
+        level.getEntities().get(EntityTypeTest.forClass(Entity.class), box, entity -> {
             if (!take(player)) return ABORT;
             var offset = entity.position().subtract(origin);
-            if (offset.lengthSqr() > radius * radius || direction != null && direction.dot(offset) < 0) return CONTINUE;
-            var projection = ProgramProjection.target(player, level, origin, entity);
+            if (offset.lengthSqr() > localRadius * localRadius || direction != null && direction.dot(offset) < 0) return CONTINUE;
+            var projection = ProgramProjection.targetAny(player, level, origin, entity);
             if (projection != null) results.add(handles.issue(projection));
             return results.size() == PAGE ? ABORT : CONTINUE;
         });
+        if (radius > localRadius && results.size() < PAGE) {
+            distant(player, level, origin, localRadius, radius, candidate -> {
+                var offset = candidate.position().subtract(origin);
+                if (direction == null || direction.dot(offset) >= 0) {
+                    var projection = ProgramProjection.targetAny(player, level, origin, candidate);
+                    if (projection != null) results.add(handles.issue(projection));
+                }
+                return results.size() < PAGE;
+            });
+        }
         return results;
     }
 
@@ -83,11 +122,11 @@ public final class ProgramProjectionIndex {
         while (iterator.hasNext() && results.size() < PAGE && take(player)) {
             var entry = iterator.next();
             last = entry.getKey();
-            var living = entry.getValue().get();
-            if (living == null || !(living.level() instanceof ServerLevel level)
+            var entity = entry.getValue().get();
+            if (entity == null || !(entity.level() instanceof ServerLevel level)
                     || filter.dimension != null && !level.dimension().identifier().equals(filter.dimension)
-                    || filter.type != null && !living.getType().builtInRegistryHolder().is(filter.type)) continue;
-            var projection = ProgramProjection.target(player, level, living.position(), living);
+                    || filter.type != null && !entity.getType().builtInRegistryHolder().is(filter.type)) continue;
+            var projection = ProgramProjection.targetAny(player, level, entity.position(), entity);
             if (projection != null) results.add(handles.issue(projection));
         }
         return new Page(results, iterator.hasNext() ? handles.cursors.save(new Cursor(filter, last)) : "");
@@ -98,8 +137,8 @@ public final class ProgramProjectionIndex {
     }
 
     /** Skip the already queried neighborhood. The shared per-tick budget bounds even an infinite radius. */
-    static void distant(ServerPlayer actor, ServerLevel level, Vec3 center, double inner, double outer,
-                        java.util.function.Predicate<LivingEntity> acceptMore) {
+    public static void distant(ServerPlayer actor, ServerLevel level, Vec3 center, double inner, double outer,
+                        java.util.function.Predicate<Entity> acceptMore) {
         if (!ProgramSpacePolicy.canProject(actor)) return;
         var last = DISTANT_START.get(actor);
         var entries = (last == null ? LOADED : LOADED.tailMap(last, false)).entrySet().iterator();

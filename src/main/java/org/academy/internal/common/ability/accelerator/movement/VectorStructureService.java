@@ -477,10 +477,14 @@ public final class VectorStructureService {
         if (!level.hasChunkAt(block) || !level.getWorldBorder().isWithinBounds(block)) {
             return ProgramResult.rejected("target_unavailable");
         }
+        var canProject = org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player);
+        if (canProject && !level.mayInteract(player, block)) {
+            return ProgramResult.rejected("target_unavailable");
+        }
         var motion = StructureDynamics.motion(level, held.reference).orElse(null);
         if (motion == null) return ProgramResult.rejected("motion_unavailable");
         var com = motion.pose().localToWorldPoint(motion.localCenterOfMass());
-        if (com.distanceTo(target) > MAXIMUM_PROGRAM_MOVE_RANGE) {
+        if (!canProject && com.distanceTo(target) > MAXIMUM_PROGRAM_MOVE_RANGE) {
             return ProgramResult.rejected("target_out_of_range");
         }
         held.programMove = true;
@@ -500,10 +504,17 @@ public final class VectorStructureService {
                                                List<org.academy.api.server.ability.program.PrecisionOperationAreas.Sphere> areas) {
         requireThread(player);
         var level = player.level();
-        if (StructureDirectControl.occupied(reference, runtimeId) || areas.stream().noneMatch(area ->
-                StructureQueries.proximity(level, reference, area.center()).filter(hit ->
-                        hit.runtimeId().equals(runtimeId) && hit.distance() <= area.radius()
-                                && level.mayInteract(player, BlockPos.containing(hit.closestPoint()))).isPresent())) {
+        var canProject = org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player);
+        var permitted = canProject
+                ? StructureQueries.proximity(level, reference, player.position()).filter(hit ->
+                        hit.runtimeId().equals(runtimeId)
+                                && level.hasChunkAt(BlockPos.containing(hit.closestPoint()))
+                                && level.mayInteract(player, BlockPos.containing(hit.closestPoint()))).isPresent()
+                : areas.stream().anyMatch(area ->
+                        StructureQueries.proximity(level, reference, area.center()).filter(hit ->
+                                hit.runtimeId().equals(runtimeId) && hit.distance() <= area.radius()
+                                        && level.mayInteract(player, BlockPos.containing(hit.closestPoint()))).isPresent());
+        if (StructureDirectControl.occupied(reference, runtimeId) || !permitted) {
             return Optional.empty();
         }
         var access = StructureBackendRouter.orientationAccess(level, reference).orElse(null);

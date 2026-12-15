@@ -59,16 +59,20 @@ public final class ServerStructureGroupMovement implements AutoCloseable {
         var motion = StructureDynamics.motion(host, member.target().reference()).orElseThrow();
         var offset = request.displacement();
         target = motion.pose().localToWorldPoint(motion.localCenterOfMass()).add(offset.x(), offset.y(), offset.z());
-        nozzles = profile.get().mode() == Mode.JET ? reach.resolve().entities(player, HighSpeedJetNozzle.class,
-                Double.POSITIVE_INFINITY, nozzle -> nozzle.isOwnedBy(player)).stream()
-                .filter(nozzle -> nozzle.structureMount().filter(mount -> mount.reference().equals(member.target().reference())).isPresent())
-                .toList() : List.of();
+        nozzles = profile.get().mode() == Mode.JET
+                ? (reach.canProject()
+                        ? SubLevelProgramControl.ownedMountedNozzles(host, player, member.target().reference())
+                        : reach.resolve().entities(player, HighSpeedJetNozzle.class,
+                                Double.POSITIVE_INFINITY, nozzle -> nozzle.isOwnedBy(player)).stream()
+                                .filter(nozzle -> nozzle.structureMount().filter(mount -> mount.reference().equals(member.target().reference())).isPresent())
+                                .toList())
+                : List.of();
     }
 
     @Nullable String rejection() {
         var block = BlockPos.containing(target);
         if (!host.isInWorldBounds(block) || !host.hasChunkAt(block) || !host.getWorldBorder().isWithinBounds(block)) return "group_target_unavailable";
-        if (!reach.contains(target)) return "group_target_out_of_range";
+        if (!reach.permitsPoint(host, target)) return "group_target_out_of_range";
         var settings = profile.get();
         if (settings.mode() == Mode.MAGNETIC && settings.participation() <= 0) return "no_magnetic_participation";
         if (settings.mode() == Mode.JET && (nozzles.isEmpty() || nozzles.size() > 64 || nozzles.stream().anyMatch(nozzle -> nozzle.isRemoved()

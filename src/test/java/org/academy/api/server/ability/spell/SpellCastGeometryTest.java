@@ -40,6 +40,26 @@ class SpellCastGeometryTest {
         assertInvalid(new SpatialCastRequest(null, new Vec3(0, 0, 65), null, null));
     }
 
+    @Test void unboundedDistancePermitsFarOriginsAndEndpointsWhileKeepingValidation() {
+        var farOrigin = new Vec3(500, 0, 0);
+        var farEndpoint = new Vec3(1000, 0, 0);
+        var geometry = SpellCastGeometry.resolve(
+                new SpatialCastRequest(farOrigin, farEndpoint, null, null),
+                Vec3.ZERO, new Vec3(0, 0, 1), true);
+        assertEquals(farOrigin, geometry.origin());
+        assertEquals(new Vec3(1, 0, 0), geometry.direction());
+
+        var conflict = assertThrows(SpellGeometryException.class, () -> SpellCastGeometry.resolve(
+                new SpatialCastRequest(farOrigin, farEndpoint, new Vec3(0, 1, 0), null),
+                Vec3.ZERO, new Vec3(0, 0, 1), true));
+        assertEquals(SpellGeometryException.Reason.CONFLICTING_INPUTS, conflict.reason());
+
+        var nonFinite = assertThrows(SpellGeometryException.class, () -> SpellCastGeometry.resolve(
+                new SpatialCastRequest(new Vec3(Double.NaN, 0, 0), farEndpoint, null, null),
+                Vec3.ZERO, new Vec3(0, 0, 1), true));
+        assertEquals(SpellGeometryException.Reason.INVALID_INPUT, nonFinite.reason());
+    }
+
     private static void assertInvalid(SpatialCastRequest request) {
         var failure = assertThrows(SpellGeometryException.class, () -> SpellCastGeometry.resolve(request, Vec3.ZERO, new Vec3(1, 0, 0)));
         assertEquals(SpellGeometryException.Reason.INVALID_INPUT, failure.reason());

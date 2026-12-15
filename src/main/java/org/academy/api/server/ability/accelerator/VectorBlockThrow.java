@@ -40,6 +40,8 @@ public final class VectorBlockThrow implements AutoCloseable {
     private static final double SPEED = 1.25;
     private static final double HALF_BLOCK = 0.499;
     private static final int MAX_FLIGHT_TICKS = 80;
+    private static final int MAX_PROJECTED_FLIGHT_TICKS = 1200;
+    public static final double MAX_PROJECTED_RANGE = (MAX_PROJECTED_FLIGHT_TICKS - 40) * SPEED;
     private final ServerPlayer player;
     private final ServerLevel level;
     private final VectorDeliveryBody body;
@@ -49,6 +51,7 @@ public final class VectorBlockThrow implements AutoCloseable {
     private final boolean directional;
     private final boolean damage;
     private final boolean breakBlocks;
+    private final int maxFlightTicks;
     private final Set<UUID> hitEntities = new HashSet<>();
     private Vec3 center;
     private int flightTicks;
@@ -57,7 +60,8 @@ public final class VectorBlockThrow implements AutoCloseable {
     private State state = State.FLYING;
 
     private VectorBlockThrow(ServerPlayer player, VectorDeliveryBody body, ItemStack reserved, boolean consumed,
-                             Vec3 origin, Vec3 aim, boolean directional, boolean damage, boolean breakBlocks) {
+                             Vec3 origin, Vec3 aim, boolean directional, boolean damage, boolean breakBlocks,
+                             int maxFlightTicks) {
         this.player = player;
         this.level = player.level();
         this.body = body;
@@ -68,6 +72,7 @@ public final class VectorBlockThrow implements AutoCloseable {
         this.directional = directional;
         this.damage = damage;
         this.breakBlocks = breakBlocks;
+        this.maxFlightTicks = maxFlightTicks;
     }
 
     public static Vec3 origin(ServerPlayer player) {
@@ -93,6 +98,9 @@ public final class VectorBlockThrow implements AutoCloseable {
     }
 
     public static double precisionRange(ServerPlayer player) {
+        if (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
+            return Double.POSITIVE_INFINITY;
+        }
         return org.academy.api.server.ability.program.PrecisionOperationAreas.playerRadius(player,
                 org.academy.AcademyCraft.academy("accelerator"),
                 org.academy.api.server.ability.program.PrecisionOperationAreas.Use.ACTION);
@@ -107,8 +115,12 @@ public final class VectorBlockThrow implements AutoCloseable {
         var origin = origin(player);
         var slot = player.getMainHandItem();
         var destination = BlockPos.containing(target);
+        var withinRange = Double.isFinite(range)
+                ? origin.distanceToSqr(target) <= range * range + 1E-8
+                : origin.distanceToSqr(target) <= MAX_PROJECTED_RANGE * MAX_PROJECTED_RANGE + 1E-8
+                        && player.level().mayInteract(player, destination);
         if (!(slot.getItem() instanceof BlockItem item) || !player.isAlive() || !player.mayBuild()
-                || !(origin.distanceToSqr(target) <= range * range + 1E-8)
+                || !withinRange
                 || !canTarget(player, destination, directional)) throw new IllegalArgumentException("Invalid vector block launch");
         var reserved = slot.copyWithCount(1);
         var block = reserved.getOrDefault(DataComponents.BLOCK_STATE, BlockItemStateProperties.EMPTY)
@@ -119,8 +131,13 @@ public final class VectorBlockThrow implements AutoCloseable {
             slot.shrink(1);
             player.getInventory().setChanged();
         }
-        return new VectorBlockThrow(player, body, reserved, consumed, origin, directional ? target : Vec3.atCenterOf(destination),
-                directional, damage, breakBlocks);
+        var finalAim = directional ? target : Vec3.atCenterOf(destination);
+        var flightLimit = Double.isFinite(range)
+                ? MAX_FLIGHT_TICKS
+                : Math.clamp((int) Math.ceil(origin.distanceTo(finalAim) / SPEED) + 40,
+                        MAX_FLIGHT_TICKS, MAX_PROJECTED_FLIGHT_TICKS);
+        return new VectorBlockThrow(player, body, reserved, consumed, origin, finalAim,
+                directional, damage, breakBlocks, flightLimit);
     }
 
     public State tick() {
@@ -130,7 +147,7 @@ public final class VectorBlockThrow implements AutoCloseable {
             return state;
         }
         var observed = body.center().orElse(null);
-        if (observed == null || ++flightTicks > MAX_FLIGHT_TICKS) {
+        if (observed == null || ++flightTicks > maxFlightTicks) {
             close();
             return state;
         }

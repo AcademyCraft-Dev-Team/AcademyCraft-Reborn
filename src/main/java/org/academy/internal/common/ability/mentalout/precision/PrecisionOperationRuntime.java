@@ -1463,18 +1463,14 @@ public final class PrecisionOperationRuntime {
         return values.get(edge.fromNode());
     }
 
+    @SuppressWarnings("unchecked")
     private static List<Entity> nearbyLiving(ServerPlayer player, double range) {
-        return entitySet(ProgramReach.query(player, PrecisionProgramNodeCatalog.MENTALOUT).resolve().entities(
-                player, LivingEntity.class, range,
-                entity -> entity.isAlive() && !entity.isRemoved() && !PvpSetting.shouldPrevent(player, entity)
-        ));
+        return (List<Entity>) PrecisionProgramRuntimeView.server(player).nearbyLiving(range);
     }
 
+    @SuppressWarnings("unchecked")
     private static List<Entity> nearbyEntities(ServerPlayer player, double range) {
-        return entitySet(ProgramReach.query(player, PrecisionProgramNodeCatalog.MENTALOUT).resolve().entities(
-                player, Entity.class, range,
-                entity -> entity.isAlive() && !entity.isRemoved() && !PvpSetting.shouldPrevent(player, entity)
-        ));
+        return (List<Entity>) PrecisionProgramRuntimeView.server(player).nearbyEntities(range);
     }
 
     private static List<LivingEntity> livingSet(List<? extends LivingEntity> entities) {
@@ -1552,7 +1548,7 @@ public final class PrecisionOperationRuntime {
         ControlDestination destination;
         ResolvedPosition position;
         try {
-            destination = requireDestination(value);
+            destination = requireDestination(player, value);
             position = resolvedPosition(destination, player);
         } catch (EvaluationFailure failure) {
             if (failure.diagnostic != PrecisionGraph.Diagnostic.TARGET_UNAVAILABLE) throw failure;
@@ -1570,6 +1566,19 @@ public final class PrecisionOperationRuntime {
                     "destination", Double.toString(reach.playerRadius()));
         }
         return destination;
+    }
+
+    private static ControlDestination requireDestination(ServerPlayer player, Object value) {
+        if (value instanceof ProgramProjection projection) {
+            if (projection.isEntityProjection()) {
+                var target = projection.requireEntity(player);
+                return target instanceof LivingEntity living
+                        ? new ControlDestination.Entity(living.getUUID())
+                        : new ControlDestination.Position(target.level().dimension().identifier(), target.position());
+            }
+            return new ControlDestination.Position(projection.level().dimension().identifier(), projection.origin());
+        }
+        return requireDestination(value);
     }
 
     private static ControlDestination requireDestination(Object value) {
@@ -1704,8 +1713,8 @@ public final class PrecisionOperationRuntime {
     }
 
     private static boolean projectedSubject(ServerPlayer player, Entity entity) {
-        return entity instanceof LivingEntity living && entity.level() instanceof net.minecraft.server.level.ServerLevel level
-                && ProgramProjection.target(player, level, entity.position(), living) != null;
+        return entity.level() instanceof net.minecraft.server.level.ServerLevel level
+                && ProgramProjection.targetAny(player, level, entity.position(), entity) != null;
     }
 
     private static void requireActionRange(ServerPlayer player, Entity entity) {

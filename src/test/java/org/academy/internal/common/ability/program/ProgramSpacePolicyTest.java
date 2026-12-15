@@ -110,4 +110,13 @@ class ProgramSpacePolicyTest {
         assertFalse(budget.take(next, 1));
         assertTrue(budget.take(next, 2));
     }
+
+    @Test
+    void projectedDistanceBillingStaysCappedBeyondStandardRange() {
+        var at64 = org.academy.internal.common.ability.teleport.program.ServerTeleportProgramRuntime
+                .entityCostForTest(1.0f, 64.0);
+        var at10000 = org.academy.internal.common.ability.teleport.program.ServerTeleportProgramRuntime
+                .entityCostForTest(1.0f, 10_000.0);
+        assertEquals(at64, at10000, 1.0e-6f);
+    }
 }

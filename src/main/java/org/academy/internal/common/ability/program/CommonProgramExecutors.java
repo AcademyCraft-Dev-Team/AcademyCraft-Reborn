@@ -876,7 +876,10 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                  ProgramInputView inputs) -> {
                     var targets = resolver(context);
                     var range = targets.caster() instanceof ServerPlayer player
-                            ? ProgramReach.query(player).resolve().maximumRadius() : 32.0;
+                            ? (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
+                                    ? ProjectedQuery.RAY_LIMIT
+                                    : ProgramReach.query(player).resolve().maximumRadius())
+                            : 32.0;
                     var normal = switch (configuration.mode()) {
                         case VIEW -> targets.blockNormalFromView(
                                 raw(inputs, "entity", ProgramValueTypes.ENTITY_REFERENCE),

@@ -612,11 +612,15 @@ public final class MagneticStructureService {
         if (!level.hasChunkAt(block) || !level.getWorldBorder().isWithinBounds(block)) {
             return ProgramResult.rejected("target_unavailable");
         }
+        var canProject = org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player);
+        if (canProject && !level.mayInteract(player, block)) {
+            return ProgramResult.rejected("target_unavailable");
+        }
         var motion = StructureDynamics.motion(level, reference).orElse(null);
         var referencePoint = motion != null
                 ? motion.pose().localToWorldPoint(motion.localCenterOfMass())
                 : session.positions.isEmpty() ? null : selectionCenter(session.positions);
-        if (referencePoint != null && referencePoint.distanceTo(target) > MAXIMUM_PROGRAM_MOVE_RANGE) {
+        if (!canProject && referencePoint != null && referencePoint.distanceTo(target) > MAXIMUM_PROGRAM_MOVE_RANGE) {
             return ProgramResult.rejected("target_out_of_range");
         }
         if (control.participation(level.getGameTime()) <= 0.0) {
@@ -854,8 +858,10 @@ public final class MagneticStructureService {
             session.forcePoint = control.localForcePoint;
             var milestone = Skills.MAGNET_MANIPULATION.get().getEffectiveProficiencyMilestone(player);
             var speed = MagneticFieldTuning.targetPullSpeed(milestone);
+            var controlRange = org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
+                    ? Double.POSITIVE_INFINITY : PROGRAM_CONTROL_RANGE;
             if (!session.tick(player, control.target, Vec3.ZERO, speed,
-                    PROGRAM_STOP_DISTANCE, PROGRAM_CONTROL_RANGE, milestone)) {
+                    PROGRAM_STOP_DISTANCE, controlRange, milestone)) {
                 releaseProgram(playerId, "session_ended");
             }
         }
@@ -1234,7 +1240,10 @@ public final class MagneticStructureService {
             if (motion == null) return continueOrGiveUp();
             unavailableTicks = 0;
             var center = motion.pose().localToWorldPoint(motion.localCenterOfMass());
-            if (player.getEyePosition().distanceToSqr(center) > range * range) {
+            if (Double.isFinite(range)
+                    ? player.getEyePosition().distanceToSqr(center) > range * range
+                    : (!level.hasChunkAt(BlockPos.containing(center))
+                            || !level.mayInteract(player, BlockPos.containing(center)))) {
                 close();
                 return false;
             }
@@ -1389,7 +1398,11 @@ public final class MagneticStructureService {
                 return false;
             }
             var center = motion.pose().localToWorldPoint(motion.localCenterOfMass());
-            if (player.getEyePosition().distanceToSqr(center) > range * range) {
+            if (Double.isFinite(range)
+                    ? player.getEyePosition().distanceToSqr(center) > range * range
+                    : (!(player.level() instanceof ServerLevel hostLevel)
+                            || !hostLevel.hasChunkAt(BlockPos.containing(center))
+                            || !hostLevel.mayInteract(player, BlockPos.containing(center)))) {
                 close();
                 return false;
             }

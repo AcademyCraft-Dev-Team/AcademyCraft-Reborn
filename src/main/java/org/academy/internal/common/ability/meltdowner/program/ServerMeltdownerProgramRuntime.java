@@ -154,15 +154,15 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         }
         java.util.UUID target = null;
         if (entityReference instanceof ProgramProjection projection) {
-            var living = projection.requireLiving(player);
+            var entity = projection.requireEntity(player);
             var previous = active;
-            active = () -> previous.getAsBoolean() && projection.permits(player, living, true);
-            entityReference = living;
+            active = () -> previous.getAsBoolean() && projection.permitsEntity(player, entity, true);
+            entityReference = entity;
         }
         if (entityReference instanceof java.util.UUID id) {
             target = id;
         } else if (entityReference != null) {
-            if (!(entityReference instanceof LivingEntity entity) || !entity.isAlive() || entity.isRemoved()
+            if (!(entityReference instanceof Entity entity) || !entity.isAlive() || entity.isRemoved()
                     || entity.level().dimension() != sourceAddress.dimension()
                     || entity.position().distanceToSqr(sourceAddress.position()) > 4) {
                 throw new IllegalArgumentException("Spatial entity reference does not belong to the selected source");
@@ -281,14 +281,35 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         return new ProgramActionTransaction.ProgramAction() {
             private Entity target;
             private Vec3 launchDirection;
+            private @Nullable ProgramProjection activeProjection;
 
             @Override
             public void validate() {
                 requireCasterReady(Skills.JET_STRIKE.get());
-                target = entityReference instanceof ProgramProjection handle ? handle.requireLiving(player) : requireEntity(entityReference);
+                activeProjection = entityReference instanceof ProgramProjection handle ? handle : null;
+                if (activeProjection != null) {
+                    target = activeProjection.requireEntity(player);
+                } else if (entityReference instanceof Entity raw && raw.isAlive() && !raw.isRemoved()
+                        && (raw.level() != targets.level() || !actionReach.contains(raw.position()))
+                        && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
+                        && raw.level() instanceof net.minecraft.server.level.ServerLevel rawLevel) {
+                    activeProjection = ProgramProjection.targetAny(player, rawLevel, raw.position(), raw);
+                    if (activeProjection == null) throw ProgramProjection.unavailable();
+                    target = raw;
+                } else {
+                    target = requireEntity(entityReference);
+                }
                 launchDirection = normalize(direction);
                 if (!EntityMotionGuard.canApplyMotionFrom(player, target)) {
                     throw new IllegalArgumentException("Atomic Jet target rejected movement");
+                }
+                if (activeProjection != null) {
+                    var recoilVelocity = target.getDeltaMovement().add(launchDirection.scale(-1.1));
+                    if (!Double.isFinite(recoilVelocity.x) || !Double.isFinite(recoilVelocity.y)
+                            || !Double.isFinite(recoilVelocity.z)
+                            || !activeProjection.permitsMovement(player, target, target.position().add(recoilVelocity), true)) {
+                        throw ProgramProjection.unavailable();
+                    }
                 }
             }
 
@@ -298,6 +319,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
                 var skill = Skills.JET_STRIKE.get();
                 var previousMotion = target.getDeltaMovement();
                 var origin = target.getBoundingBox().getCenter();
+                var projection = activeProjection;
                 var cancel = scheduleBeam(
                         skill,
                         ProgramPowerScale.cost(20.0f, power),
@@ -311,7 +333,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
                         false,
                         electronBeamScale(power),
                         0,
-                        target, entityReference instanceof ProgramProjection handle ? handle : null
+                        target, projection
                 );
                 setVelocity(player, target, previousMotion.add(launchDirection.scale(-1.1)));
                 if (target == player) {
@@ -319,8 +341,8 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
                 }
                 return () -> {
                     cancel.run();
-                    if (targets.sameUsableLevel(target) || entityReference instanceof ProgramProjection handle
-                            && target.level() == handle.level() && !target.isRemoved()) {
+                    if (targets.sameUsableLevel(target) || projection != null
+                            && target.level() == projection.level() && !target.isRemoved()) {
                         setVelocity(player, target, previousMotion);
                     }
                 };
@@ -409,8 +431,14 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         if (distance < 1.0e-6) {
             throw new ProgramActionFailure(ProgramVmDiagnostic.BEAM_AIM_POINTS_COINCIDE, "block", null);
         }
-        if (!Double.isFinite(distance) || distance > maximumRange) {
+        var canProject = org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player);
+        var maxDistance = canProject ? 4095.0 : maximumRange;
+        if (!Double.isFinite(distance) || distance > maxDistance) {
             throw new IllegalArgumentException("Mining target is outside program range");
+        }
+        if (projection == null && canProject && distance > maximumRange) {
+            projection = ProgramProjection.requirePoint(player, new ProgramWorldPosition(
+                    level.dimension().identifier(), eye.x, eye.y, eye.z));
         }
         return new MiningPlan(eye, offset.scale(1.0 / distance), distance, projection);
     }
@@ -423,6 +451,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
     ) {
         var projection = requestedOrigin == null ? null : actionReach.projection(requestedOrigin);
         var origin = projection == null ? requireBeamOrigin(requestedOrigin) : projection.origin();
+        var effectiveLength = length;
         Vec3 direction;
         if (requestedTarget != null) {
             var level = projection == null ? targets.level() : projection.level();
@@ -433,8 +462,16 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
             if (direction.lengthSqr() < 1.0e-12) {
                 throw new ProgramActionFailure(ProgramVmDiagnostic.BEAM_AIM_POINTS_COINCIDE, "target_position", null);
             }
-            if (direction.lengthSqr() > length * length) {
-                throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_OUT_OF_RANGE, "target_position", Double.toString(length));
+            var distance = direction.length();
+            if (distance > length) {
+                if (!org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player) || distance > 4095.0) {
+                    throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_OUT_OF_RANGE, "target_position", Double.toString(length));
+                }
+                effectiveLength = distance;
+                if (projection == null) {
+                    projection = ProgramProjection.requirePoint(player, new ProgramWorldPosition(
+                            level.dimension().identifier(), origin.x, origin.y, origin.z));
+                }
             }
         } else if (requestedDirection != null) {
             direction = new Vec3(
@@ -442,7 +479,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         } else {
             throw new IllegalArgumentException("Beam direction or target is required");
         }
-        return new BeamPlan(origin, normalize(direction), length, projection);
+        return new BeamPlan(origin, normalize(direction), effectiveLength, projection);
     }
 
     private Vec3 requireBeamOrigin(@Nullable ProgramWorldPosition requestedOrigin) {
@@ -506,14 +543,28 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         return () -> {
             var skill = Skills.LIGHT_SHIELD.get();
             requireCasterReady(skill);
-            var ref = reference instanceof ProgramProjection projection ? projection.requireEntity(player) : reference;
+            var projection = reference instanceof ProgramProjection handle ? handle : null;
+            Object ref;
+            if (projection != null) {
+                ref = projection.requireHostileProjectile(player);
+            } else if (reference instanceof net.minecraft.world.entity.projectile.Projectile raw
+                    && raw.isAlive() && !raw.isRemoved()
+                    && (raw.level() != targets.level() || !actionReach.contains(raw.position()))
+                    && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
+                    && raw.level() instanceof net.minecraft.server.level.ServerLevel rawLevel) {
+                projection = ProgramProjection.target(player, rawLevel, raw.position(), raw);
+                if (projection == null) throw ProgramProjection.unavailable();
+                ref = raw;
+            } else {
+                ref = reference;
+            }
             if (!(ref instanceof net.minecraft.world.entity.projectile.Projectile projectile)
-                    || ref == reference && (!targets.sameUsableLevel(projectile) || !actionReach.contains(projectile.position()))
+                    || projection == null && (!targets.sameUsableLevel(projectile) || !actionReach.contains(projectile.position()))
                     || projectile.getOwner() == player || !projectile.isAlive() || projectile.isRemoved()) {
                 throw new IllegalArgumentException("Projectile cannot be dissolved");
             }
             charge(skill, skill.getCpCost(player));
-            if (ref != reference) {
+            if (projection != null) {
                 var world = (net.minecraft.server.level.ServerLevel) projectile.level();
                 var end = projectile.position();
                 projectile.discard();

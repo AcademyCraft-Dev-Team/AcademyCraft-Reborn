@@ -69,6 +69,22 @@ final class ProgramFactorBoxQuery {
             if (kind.equals("entity")) {
                 return ProjectedQuery.entities(context, player, level, box, area, e -> contains(box, e.position()));
             }
+            if (kind.equals("structure") && local.equals(startAddress.dimension())) {
+                var center = box.getCenter();
+                var halfDiagonal = from.distanceTo(to) * 0.5 + 1.0;
+                var targets = LoadedStructureProximity.intersecting(level, box, center, halfDiagonal).stream()
+                        .filter(hit -> {
+                            var pos = BlockPos.containing(hit.closestPoint());
+                            return ProgramProjection.loaded(level, pos) != null && level.mayInteract(player, pos);
+                        })
+                        .map(hit -> new Target(hit.reference().backend() + "/" + hit.reference().id(),
+                                new ProgramFactor.Structure(new ProgramStructureReference(hit.reference(), hit.runtimeId())),
+                                hit.distance()))
+                        .sorted(Comparator.comparing(Target::key))
+                        .toList();
+                return IDENTITIES.read(context, player, level, kind, box, halfDiagonal, false,
+                        (start, result) -> select(targets, start, result));
+            }
             if (!kind.equals("block")) throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_TYPE_UNSUPPORTED, "from", null);
             return blockPage(context, player, level, box, null, includeAir);
         }

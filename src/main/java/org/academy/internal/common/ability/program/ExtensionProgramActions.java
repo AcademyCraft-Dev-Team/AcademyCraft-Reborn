@@ -60,9 +60,10 @@ final class ExtensionProgramActions {
                 for (var binding : bindings) if (!binding.valid()) throw ProgramProjection.unavailable();
                 for (var target : targets) {
                     boolean bound = bindings.stream().anyMatch(binding -> binding.entity() == target);
-                    if (!target.isAlive() || target.isRemoved() || !bound && (target.level() != player.level()
-                            || !actionReach.contains(target.position()) && ProgramProjection.target(player, player.level(),
-                                    target.position(), target) == null)
+                    boolean outsideLocal = target.level() != player.level() || !actionReach.contains(target.position());
+                    if (!target.isAlive() || target.isRemoved()
+                            || !bound && outsideLocal && (!(target.level() instanceof net.minecraft.server.level.ServerLevel targetLevel)
+                                    || ProgramProjection.targetAny(player, targetLevel, target.position(), target) == null)
                             || target != player && (PvpSetting.shouldPrevent(player, target)
                             || FriendlyFireSetting.shouldPrevent(player, target))) {
                         throw new IllegalArgumentException("Action target is unavailable or outside category bounds");

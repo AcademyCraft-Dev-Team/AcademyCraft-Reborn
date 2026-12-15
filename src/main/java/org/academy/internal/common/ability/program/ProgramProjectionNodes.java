@@ -137,7 +137,8 @@ public final class ProgramProjectionNodes {
         var handles = handles(context);
         var point = handles.find((ProgramFactor) inputs.requireCompatible("value", FACTOR).value());
         var radius = inputs.first("radius").map(input -> ((Number) input.value()).doubleValue()).orElse(8.0);
-        if (!Double.isFinite(radius) || radius <= 0 || radius > ProgramFactorSpatialNodes.queryLimit(actor)) {
+        if (!Double.isFinite(radius) || radius <= 0
+                || (!ProgramSpacePolicy.canProject(actor) && radius > ProgramFactorSpatialNodes.queryLimit(actor))) {
             throw new ProgramActionFailure(ProgramVmDiagnostic.QUERY_RADIUS_INVALID, "radius");
         }
         var direction = inputs.first("direction").map(input -> {
@@ -176,12 +177,22 @@ public final class ProgramProjectionNodes {
         if (action && inputs.first("destination").isPresent()) {
             var end = (ProgramFactor) inputs.requireCompatible("destination", FACTOR).value();
             var destination = handles(context).find(end);
-            action = inputs.requireCompatible("value", FACTOR).value() instanceof ProgramFactor.Projection subject
+            if (inputs.requireCompatible("value", FACTOR).value() instanceof ProgramFactor.Projection subject
                     && subject.entity().isPresent() && end instanceof ProgramFactor.Projection point
-                    && destination != null && destination.level() == target.level()
-                    && destination.blockAvailable(actor, false)
-                    && context.targetResolver().orElseThrow() instanceof TeleportProgramRuntime teleport
-                    && teleport.isSpaceSafe(target, point.address());
+                    && destination != null
+                    && context.targetResolver().orElseThrow() instanceof TeleportProgramRuntime teleport) {
+                ProgramWorldPosition resolvedDestination = null;
+                if (destination.isEntityProjection() && destination.available(actor, false)) {
+                    var entity = destination.requireEntity(actor);
+                    resolvedDestination = new ProgramWorldPosition(entity.level().dimension().identifier(),
+                            entity.getX(), entity.getY(), entity.getZ());
+                } else if (destination.blockAvailable(actor, false)) {
+                    resolvedDestination = point.address();
+                }
+                action = resolvedDestination != null && teleport.isSpaceSafe(target, resolvedDestination);
+            } else {
+                action = false;
+            }
             if (!action) reason = "UNAVAILABLE";
         }
         return ProgramNodeStep.data(Map.of("available", new ProgramValue<>(BOOLEAN, query),

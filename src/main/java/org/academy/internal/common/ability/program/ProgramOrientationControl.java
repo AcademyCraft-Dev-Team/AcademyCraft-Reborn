@@ -156,7 +156,9 @@ public final class ProgramOrientationControl {
                 != StructureDirectControl.Status.ACTIVE) return "structure_control_expired";
         var motion = StructureDynamics.motion(player.level(), control.reference()).orElse(null);
         if (motion == null) return "structure_motion_unavailable";
-        if (!reach.contains(motion.pose().localToWorldPoint(motion.localCenterOfMass()))) return "structure_out_of_range";
+        if (!reach.permitsPoint(player.level(), motion.pose().localToWorldPoint(motion.localCenterOfMass()))) {
+            return "structure_out_of_range";
+        }
         return null;
     }
 

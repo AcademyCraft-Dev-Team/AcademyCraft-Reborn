@@ -160,10 +160,24 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
         for (var member : members.values()) {
             var handle = member instanceof ProgramFactor.Projection phase ? resolve.apply(phase) : null;
             if (member instanceof ProgramFactor.Entity || member instanceof ProgramFactor.Projection phase && phase.entity().isPresent()) {
-                var subject = handle == null ? level.getEntity(((ProgramFactor.Entity) member).id()) : handle.requireLiving(player);
+                net.minecraft.world.entity.Entity subject;
+                if (handle != null) {
+                    subject = handle.requireHostileLiving(player);
+                } else {
+                    var id = ((ProgramFactor.Entity) member).id();
+                    subject = level.getEntity(id);
+                    if (subject == null && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
+                        for (var other : level.getServer().getAllLevels()) {
+                            if (other == level) continue;
+                            subject = other.getEntity(id);
+                            if (subject != null) break;
+                        }
+                    }
+                }
                 if (!(subject instanceof LivingEntity living) || !living.isAlive() || !entities.add(living.getUUID())) continue;
-                if (handle == null && !actionReach.contains(living.position())) {
-                    handle = ProgramProjection.target(player, level, living.position(), living);
+                if (handle == null && (living.level() != level || !actionReach.contains(living.position()))) {
+                    handle = living.level() instanceof net.minecraft.server.level.ServerLevel targetLevel
+                            ? ProgramProjection.target(player, targetLevel, living.position(), living) : null;
                     if (handle == null) throw ProgramProjection.unavailable();
                 }
                 actions.add(disassembleEntity(living, power, handle));

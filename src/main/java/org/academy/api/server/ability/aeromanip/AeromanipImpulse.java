@@ -18,7 +18,7 @@ public final class AeromanipImpulse {
 
     public static boolean applyProjected(net.minecraft.server.level.ServerPlayer actor, Entity target,
             Vec3 delta, double speedLimit, org.academy.internal.common.ability.program.ProgramProjection projection) {
-        if (projection.requireLiving(actor) != target
+        if (projection.requireEntity(actor) != target
                 || !projection.permitsMovement(actor, target, target.position(), true)) return false;
         return applyChecked(actor, target, delta, speedLimit);
     }

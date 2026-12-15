@@ -189,18 +189,25 @@ public final class ProgramFactorCatalog {
         private static net.minecraft.world.entity.Entity mentalControlDestination(
                 ProgramVmContext context, String port, ProgramFactor factor
         ) {
+            var actor = ProgramFactorNodes.player(context);
             if (factor instanceof ProgramFactor.Projection phase && phase.entity().isPresent())
-                return ProgramProjection.resolve(context, phase).requireLiving(ProgramFactorNodes.player(context));
+                return ProgramProjection.resolve(context, phase).requireEntity(actor);
             if (!(factor instanceof ProgramFactor.Entity entity)) {
                 throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_INPUT_INVALID, port, null);
             }
             var level = BridgeKind.level(context);
             var target = level.getEntity(entity.id());
             if (target != null && target.isAlive() && !target.isRemoved()) return target;
+            var canProject = org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(actor);
             for (var other : level.getServer().getAllLevels()) {
                 if (other == level) continue;
                 var moved = other.getEntity(entity.id());
                 if (moved != null && moved.isAlive() && !moved.isRemoved()) {
+                    if (canProject) {
+                        var projected = ProgramProjection.targetAny(actor, other, moved.position(), moved);
+                        if (projected == null) throw ProgramProjection.unavailable();
+                        return moved;
+                    }
                     throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_CROSS_DIMENSION, port, null);
                 }
             }
@@ -281,7 +288,9 @@ public final class ProgramFactorCatalog {
                             .map(ProgramTargetResolver::caster).orElse(null);
                     values.add(new ProgramValue<>(FLOAT,
                             caster instanceof net.minecraft.server.level.ServerPlayer player
-                                    ? ProgramFactorSpatialNodes.queryLimit(player)
+                                    ? (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
+                                            ? Double.MAX_VALUE
+                                            : ProgramFactorSpatialNodes.queryLimit(player))
                                     : org.academy.internal.common.ability.aeromanip.program.ServerAeromanipProgramRuntime.MAX_QUERY_RANGE));
                 }
                 converted.put(port.name(), values);
@@ -319,11 +328,16 @@ public final class ProgramFactorCatalog {
                     var factor = switch ((ControlDestination) value.value()) {
                         case ControlDestination.Entity entity -> new ProgramFactor.Entity(entity.uuid());
                         case ControlDestination.Position position -> {
-                            if (!position.dimension().equals(BridgeKind.level(context).dimension().identifier())) {
-                                throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_CROSS_DIMENSION,
-                                        port.name(), null);
-                            }
                             var point = position.value();
+                            if (!position.dimension().equals(BridgeKind.level(context).dimension().identifier())) {
+                                var actor = ProgramFactorNodes.player(context);
+                                if (!org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(actor)) {
+                                    throw new ProgramActionFailure(ProgramVmDiagnostic.CONTROL_DESTINATION_CROSS_DIMENSION,
+                                            port.name(), null);
+                                }
+                                yield new ProgramFactor.Vector(ProgramVector.addressed(new ProgramWorldPosition(
+                                        position.dimension(), point.x, point.y, point.z)));
+                            }
                             yield new ProgramFactor.Vector(new ProgramVector(point.x, point.y, point.z));
                         }
                     };

@@ -437,10 +437,18 @@ public final class HighSpeedJetStructureService {
         }
         if (target != null) {
             if (!finite(target)) return ProgramResult.rejected("invalid_target");
-            var motion = StructureDynamics.motion((ServerLevel) player.level(), reference).orElse(null);
+            var hostLevel = (ServerLevel) player.level();
+            var canProject = org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player);
+            if (canProject) {
+                var targetBlock = BlockPos.containing(target);
+                if (!hostLevel.hasChunkAt(targetBlock) || !hostLevel.mayInteract(player, targetBlock)) {
+                    return ProgramResult.rejected("target_out_of_range");
+                }
+            }
+            var motion = StructureDynamics.motion(hostLevel, reference).orElse(null);
             if (motion == null) return ProgramResult.rejected("motion_unavailable");
             var center = motion.pose().localToWorldPoint(motion.localCenterOfMass());
-            if (center.distanceTo(target) > MAXIMUM_PROGRAM_MOVE_RANGE) {
+            if (!canProject && center.distanceTo(target) > MAXIMUM_PROGRAM_MOVE_RANGE) {
                 return ProgramResult.rejected("target_out_of_range");
             }
         }

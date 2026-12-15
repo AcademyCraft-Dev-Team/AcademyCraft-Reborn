@@ -181,7 +181,7 @@ public final class ServerStructureGroupControl implements ProgramStructureGroupR
                 ? null : "no_magnetic_participation";
     }
     public static @Nullable String jetRejection(ServerPlayer player, ProgramStructureReference target) {
-        return HighSpeedJet.Server.ownedNozzles(player.level(), player).stream().filter(nozzle -> !nozzle.isRemoved())
+        return SubLevelProgramControl.ownedMountedNozzles(player.level(), player, target.reference()).stream()
                 .anyMatch(nozzle -> nozzle.structureMount().filter(mount -> mount.reference().equals(target.reference())
                         && HighSpeedJetStructureService.resolvesSupportCell(player.level(), target.reference(), mount.offset())).isPresent())
                 ? null : "support_unresolved";
@@ -209,7 +209,7 @@ public final class ServerStructureGroupControl implements ProgramStructureGroupR
             if (!target.reference().dimension().equals(level.dimension().identifier()) || !target.matches(handle)
                     || handle.lifecycle() != StructureLifecycle.ACTIVE) return "structure_unavailable";
             var motion = StructureDynamics.motion(level, target.reference()).orElse(null);
-            if (motion == null || !reach.contains(motion.pose().localToWorldPoint(motion.localCenterOfMass()))) {
+            if (motion == null || !reach.permitsPoint(level, motion.pose().localToWorldPoint(motion.localCenterOfMass()))) {
                 return "structure_out_of_range_or_unavailable";
             }
             if (acquired && StructureDirectControl.validate(level, target.reference(), player, member.controlId())

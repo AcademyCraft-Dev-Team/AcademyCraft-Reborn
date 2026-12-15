@@ -499,9 +499,10 @@ public final class ProgramFactorAbilityNodes {
         var origin = VectorBlockThrow.origin(player);
         var range = VectorBlockThrow.precisionRange(player);
         Vec3 aim;
+        var effectiveRange = Double.isFinite(range) ? range : VectorBlockThrow.MAX_PROJECTED_RANGE;
         if (config.directional()) {
             var distance = ((Number) inputs.requireCompatible("distance", FLOAT).value()).doubleValue();
-            if (!(distance > 0 && distance <= range)) {
+            if (!Double.isFinite(distance) || !(distance > 0 && distance <= effectiveRange)) {
                 throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_OUT_OF_RANGE, "distance");
             }
             var vector = (ProgramVector) inputs.requireCompatible("direction", VECTOR).value();
@@ -512,7 +513,7 @@ public final class ProgramFactorAbilityNodes {
             aim = origin.add(unit.x() * distance, unit.y() * distance, unit.z() * distance);
         } else {
             aim = point(context, inputs, "position");
-            if (origin.distanceToSqr(aim) > range * range) {
+            if (origin.distanceToSqr(aim) > effectiveRange * effectiveRange) {
                 throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_OUT_OF_RANGE, targetPort);
             }
         }
@@ -792,10 +793,22 @@ public final class ProgramFactorAbilityNodes {
 
     private static List<LivingEntity> subjects(ProgramVmContext context, ProgramInputView inputs) {
         var collection = (ProgramFactor.Collection) inputs.require("entities", FACTOR_COLLECTION).value();
-        var level = caster(context).level();
+        var player = caster(context);
+        var level = player.level();
+        var canProject = org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player);
         return collection.values().stream().map(member -> switch (member) {
-                    case ProgramFactor.Entity entity -> level.getEntity(entity.id());
-                    case ProgramFactor.Projection phase -> ProgramProjection.resolve(context, phase).requireLiving(caster(context));
+                    case ProgramFactor.Entity entity -> {
+                        var found = level.getEntity(entity.id());
+                        if (found == null && canProject) {
+                            for (var other : level.getServer().getAllLevels()) {
+                                if (other == level) continue;
+                                found = other.getEntity(entity.id());
+                                if (found != null) break;
+                            }
+                        }
+                        yield found;
+                    }
+                    case ProgramFactor.Projection phase -> ProgramProjection.resolve(context, phase).requireLiving(player);
                     default -> null;
                 })
                 .filter(LivingEntity.class::isInstance).map(LivingEntity.class::cast).toList();

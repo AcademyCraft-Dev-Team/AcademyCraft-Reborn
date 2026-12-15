@@ -519,7 +519,7 @@ public final class CurrentRecharge extends Skill {
                     || !player.isAlive()
                     || (projection == null ? player.level() != startedLevel
                     : entity == null ? !projection.blockAvailable(player, true) || !Server.signalAreaLoaded(startedLevel, block)
-                    : !projection.permits(player, entity, true))
+                    : !projection.permitsEntity(player, entity, true))
                     || !Skills.CURRENT_RECHARGE.get().isEnabled(player)
                     || ++ticks > 10) {
                 unregister();

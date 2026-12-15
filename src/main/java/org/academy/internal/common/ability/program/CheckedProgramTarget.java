@@ -54,7 +54,7 @@ public final class CheckedProgramTarget implements PrecisionTarget {
             if (entity == null) return null;
             point = entity.position();
             if (!local(player, point, query)) {
-                projection = ProgramProjection.target(player, player.level(), point, entity);
+                projection = ProgramProjection.targetAny(player, player.level(), point, entity);
                 if (projection == null) return null;
             }
         } else return null;
@@ -68,7 +68,7 @@ public final class CheckedProgramTarget implements PrecisionTarget {
 
     public static @Nullable PrecisionTarget guardShot(PrecisionTarget guard, net.minecraft.world.entity.projectile.Projectile shot) {
         if (!guard.valid() || guard.entity() == null || guard.level() != shot.level()) return null;
-        var projection = ProgramProjection.target(guard.caster(), guard.level(), guard.entity().position(), shot);
+        var projection = ProgramProjection.targetAny(guard.caster(), guard.level(), guard.entity().position(), shot);
         return projection == null ? null : projected(guard.caster(), projection);
     }
 

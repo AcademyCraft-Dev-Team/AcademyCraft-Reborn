@@ -18,7 +18,7 @@ public final class ProgramStructureControlChecks {
             return ProgramStructureOperationResult.rejected("control_lease_lost");
         }
         var motion = StructureDynamics.motion(player.level(), control.reference()).orElse(null);
-        if (motion == null || !reach.contains(motion.pose().localToWorldPoint(motion.localCenterOfMass()))) {
+        if (motion == null || !reach.permitsPoint(player.level(), motion.pose().localToWorldPoint(motion.localCenterOfMass()))) {
             return ProgramStructureOperationResult.rejected("structure_out_of_range");
         }
         return ProgramStructureOperationResult.completed("control_active");

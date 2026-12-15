@@ -86,10 +86,20 @@ public final class OwnedProjectileLaunches {
     static Optional<Projectile> latest(LivingEntity owner, Predicate<Projectile> inScope) {
         if (owner == null || !(owner.level() instanceof ServerLevel level)
                 || !level.getServer().isSameThread() || !owner.isAlive()) return Optional.empty();
-        return level.getEntitiesOfClass(Projectile.class, owner.getBoundingBox().inflate(24),
-                        shot -> shot.getOwner() == owner && inScope.test(shot)
-                                && VectorSpaceEffects.ownedProjectile(owner, shot))
-                .stream().max(RECENCY);
+        var candidates = new java.util.ArrayList<>(level.getEntitiesOfClass(Projectile.class, owner.getBoundingBox().inflate(24),
+                shot -> shot.getOwner() == owner && inScope.test(shot)
+                        && VectorSpaceEffects.ownedProjectile(owner, shot)));
+        if (owner instanceof ServerPlayer player
+                && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
+            ProgramProjectionIndex.distant(player, level, owner.position(), 24.0, Double.MAX_VALUE, entity -> {
+                if (entity instanceof Projectile shot && shot.getOwner() == owner && inScope.test(shot)
+                        && VectorSpaceEffects.ownedProjectile(owner, shot)) {
+                    candidates.add(shot);
+                }
+                return true;
+            });
+        }
+        return candidates.stream().max(RECENCY);
     }
 
     @SubscribeEvent

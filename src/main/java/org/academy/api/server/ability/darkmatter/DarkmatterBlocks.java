@@ -69,8 +69,12 @@ public final class DarkmatterBlocks {
                 || !skill.isEnabled(caster) || !level.hasChunkAt(origin)
                 || (projection != null ? !projection.requireBlock(caster).equals(origin)
                         || !org.academy.internal.common.ability.program.ProgramProjection.loadedArea(level, target.getBoundingBox().inflate(2))
-                        : precision ? !org.academy.internal.common.ability.program.ProgramReach.action(caster,
-                        org.academy.AcademyCraft.academy("darkmatter")).permitsStep(center, target.position())
+                        : precision ? (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(caster)
+                                ? org.academy.internal.common.ability.program.ProgramProjection.loaded(level, origin) == null
+                                        || !level.mayInteract(caster, origin)
+                                        || !org.academy.internal.common.ability.program.ProgramProjection.loadedArea(level, target.getBoundingBox().inflate(2))
+                                : !org.academy.internal.common.ability.program.ProgramReach.action(caster,
+                                        org.academy.AcademyCraft.academy("darkmatter")).permitsStep(center, target.position()))
                         : caster.distanceToSqr(center) > 24 * 24)
                 || displacement.lengthSqr() < 1.0e-6 || displacement.lengthSqr() > 9
                 || !(level.getBlockEntity(origin) instanceof DarkmatterBlockEntity block)

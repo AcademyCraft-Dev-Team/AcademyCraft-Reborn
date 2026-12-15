@@ -32,8 +32,41 @@ public final class MentaloutTargeting {
     }
 
     public static LivingEntity findPrecisionLookedAtLiving(ServerPlayer player) {
+        if (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
+            return findProjectedLookedAtLiving(player, 4095.0);
+        }
         var range = ProgramReach.query(player).playerRadius();
         return findLookedAtLiving(player, range, range, true);
+    }
+
+    private static LivingEntity findProjectedLookedAtLiving(ServerPlayer player, double range) {
+        var level = player.level();
+        var eye = player.getEyePosition();
+        var look = player.getLookAngle();
+        if (look.lengthSqr() <= 1.0e-6) return null;
+        var end = eye.add(look.normalize().scale(range));
+        var stop = WorldBlockTargets.clip(player, eye, end, ClipContext.Block.COLLIDER).position();
+        int steps = Math.max(1, (int) Math.ceil(eye.distanceTo(stop) / 32.0));
+        for (int i = 0; i < steps; i++) {
+            var a = eye.lerp(stop, (double) i / steps);
+            var b = eye.lerp(stop, (double) (i + 1) / steps);
+            var entityHit = ProjectileUtil.getEntityHitResult(
+                    level,
+                    player,
+                    a,
+                    b,
+                    new AABB(a, b).inflate(1.0),
+                    entity -> {
+                        if (!isTargetableHitEntity(player, entity, player)) return false;
+                        var pos = entity.blockPosition();
+                        return level.hasChunkAt(pos) && level.mayInteract(player, pos);
+                    },
+                    0.3f
+            );
+            var living = entityHit == null ? null : MultipartEntityTargeting.resolveLiving(entityHit.getEntity());
+            if (living != null) return living;
+        }
+        return null;
     }
 
     public static LivingEntity findLookedAtLivingExtended(ServerPlayer player, double range) {
@@ -104,14 +137,16 @@ public final class MentaloutTargeting {
             @Nullable ServerPlayer pvpActor
     ) {
         if (observer == null || !observer.isAlive() || observer.isRemoved()) return null;
-        var maximum = pvpActor == null ? PROFICIENCY_MAX_SIGHT_RANGE : ProgramReach.query(pvpActor).resolve().maximumRadius();
+        var projected = pvpActor != null && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(pvpActor);
+        var maximum = pvpActor == null ? PROFICIENCY_MAX_SIGHT_RANGE
+                : projected ? 4095.0 : ProgramReach.query(pvpActor).resolve().maximumRadius();
         range = Math.clamp(Double.isFinite(range) ? range : maximum, 1.0, maximum);
         var level = observer.level();
         var eye = observer.getEyePosition();
         var look = observer.getLookAngle();
         if (look.lengthSqr() <= 1.0e-6) return null;
 
-        var end = pvpActor == null ? eye.add(look.normalize().scale(range))
+        var end = pvpActor == null || projected ? eye.add(look.normalize().scale(range))
                 : ProgramReach.query(pvpActor).resolve().rayEnd(eye, look.normalize(), range);
         Vec3 entityRayEnd;
         Vec3 destination;
@@ -124,20 +159,48 @@ public final class MentaloutTargeting {
             var hit = WorldBlockTargets.clip(observer, eye, end, ClipContext.Block.COLLIDER);
             entityRayEnd = hit.position();
             destination = hit.terrainBlock() != null && hit.normal() != null
+                    && (!projected || (level.hasChunkAt(hit.terrainBlock())
+                            && level instanceof net.minecraft.server.level.ServerLevel serverLevel
+                            && serverLevel.mayInteract(pvpActor, hit.terrainBlock())))
                     ? Vec3.atBottomCenterOf(hit.terrainBlock()).add(hit.normal()) : null;
         }
-        var entityHit = ProjectileUtil.getEntityHitResult(
-                level,
-                observer,
-                eye,
-                entityRayEnd,
-                new AABB(eye, entityRayEnd).inflate(1.0),
-                entity -> isTargetableHitEntity(observer, entity, pvpActor),
-                0.3f
-        );
-        var living = entityHit == null
-                ? null
-                : MultipartEntityTargeting.resolveLiving(entityHit.getEntity());
+        LivingEntity living = null;
+        if (projected) {
+            int steps = Math.max(1, (int) Math.ceil(eye.distanceTo(entityRayEnd) / 32.0));
+            for (int i = 0; i < steps; i++) {
+                var a = eye.lerp(entityRayEnd, (double) i / steps);
+                var b = eye.lerp(entityRayEnd, (double) (i + 1) / steps);
+                var entityHit = ProjectileUtil.getEntityHitResult(
+                        level,
+                        observer,
+                        a,
+                        b,
+                        new AABB(a, b).inflate(1.0),
+                        entity -> isTargetableHitEntity(observer, entity, pvpActor)
+                                && level.hasChunkAt(entity.blockPosition())
+                                && level instanceof net.minecraft.server.level.ServerLevel serverLevel
+                                && serverLevel.mayInteract(pvpActor, entity.blockPosition()),
+                        0.3f
+                );
+                if (entityHit != null) {
+                    living = MultipartEntityTargeting.resolveLiving(entityHit.getEntity());
+                    if (living != null) break;
+                }
+            }
+        } else {
+            var entityHit = ProjectileUtil.getEntityHitResult(
+                    level,
+                    observer,
+                    eye,
+                    entityRayEnd,
+                    new AABB(eye, entityRayEnd).inflate(1.0),
+                    entity -> isTargetableHitEntity(observer, entity, pvpActor),
+                    0.3f
+            );
+            living = entityHit == null
+                    ? null
+                    : MultipartEntityTargeting.resolveLiving(entityHit.getEntity());
+        }
         if (living != null) {
             return new ControlDestination.Entity(living.getUUID());
         }

@@ -33,33 +33,61 @@ public final class SpellCastGeometry {
         var target = request.target();
         if (target != null && (target.level() != level || !target.isAlive() || target.isRemoved()
                 || level.getEntity(target.getUUID()) != target)) throw new SpellGeometryException(TARGET_UNREACHABLE, "Target unavailable");
-        var resolved = resolve(request, caster.getEyePosition(), caster.getLookAngle());
-        if (request.origin() != null && !level.hasChunkAt(BlockPos.containing(resolved.origin)))
-            throw new SpellGeometryException(INVALID_INPUT, "Origin chunk is not loaded");
-        if (request.endpoint() != null && !level.hasChunkAt(BlockPos.containing(request.endpoint())))
-            throw new SpellGeometryException(INVALID_INPUT, "Endpoint chunk is not loaded");
+        var unbounded = caster instanceof net.minecraft.server.level.ServerPlayer player
+                && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player);
+        var resolved = resolve(request, caster.getEyePosition(), caster.getLookAngle(), unbounded);
+        if (request.origin() != null) {
+            var originPos = BlockPos.containing(resolved.origin);
+            if (!level.hasChunkAt(originPos)
+                    || (unbounded && !level.mayInteract((net.minecraft.server.level.ServerPlayer) caster, originPos))) {
+                throw new SpellGeometryException(INVALID_INPUT, "Origin chunk is not loaded");
+            }
+        }
+        if (request.endpoint() != null) {
+            var endpointPos = BlockPos.containing(request.endpoint());
+            if (!level.hasChunkAt(endpointPos)
+                    || (unbounded && !level.mayInteract((net.minecraft.server.level.ServerPlayer) caster, endpointPos))) {
+                throw new SpellGeometryException(INVALID_INPUT, "Endpoint chunk is not loaded");
+            }
+        }
+        if (unbounded && target != null) {
+            var targetPos = target.blockPosition();
+            if (!level.hasChunkAt(targetPos) || !level.mayInteract((net.minecraft.server.level.ServerPlayer) caster, targetPos)) {
+                throw new SpellGeometryException(TARGET_UNREACHABLE, "Target chunk is not loaded");
+            }
+        }
         return resolved;
     }
 
     /** Pure geometry normalization; callers executing a spell must also use the actor overload. */
     public static SpellCastGeometry resolve(SpatialCastRequest request, Vec3 nativeOrigin, Vec3 nativeDirection) {
+        return resolve(request, nativeOrigin, nativeDirection, false);
+    }
+
+    /** Pure geometry normalization with optional unbounded distance for Crossing-the-Abyss actors. */
+    public static SpellCastGeometry resolve(
+            SpatialCastRequest request,
+            Vec3 nativeOrigin,
+            Vec3 nativeDirection,
+            boolean unboundedDistance
+    ) {
         Objects.requireNonNull(request, "request");
         finite(nativeOrigin, "native origin");
         var origin = request.origin() == null ? nativeOrigin : finite(request.origin(), "origin");
-        if (origin.distanceToSqr(nativeOrigin) > MAX_ORIGIN_DISTANCE * MAX_ORIGIN_DISTANCE)
+        if (!unboundedDistance && origin.distanceToSqr(nativeOrigin) > MAX_ORIGIN_DISTANCE * MAX_ORIGIN_DISTANCE)
             throw new SpellGeometryException(INVALID_INPUT, "Origin is out of range");
         Vec3 aim = request.endpoint();
         if (aim != null) finite(aim, "endpoint");
         if (request.target() != null) {
             var center = finite(request.target().getBoundingBox().getCenter(), "target");
-            if (center.distanceToSqr(origin) > MAX_AIM_DISTANCE * MAX_AIM_DISTANCE)
+            if (!unboundedDistance && center.distanceToSqr(origin) > MAX_AIM_DISTANCE * MAX_AIM_DISTANCE)
                 throw new SpellGeometryException(TARGET_UNREACHABLE, "Target is out of range");
             if (aim == null && request.direction() == null) aim = center;
         }
         Vec3 derived = null;
         if (aim != null) {
             var delta = aim.subtract(origin);
-            if (delta.lengthSqr() > MAX_AIM_DISTANCE * MAX_AIM_DISTANCE)
+            if (!unboundedDistance && delta.lengthSqr() > MAX_AIM_DISTANCE * MAX_AIM_DISTANCE)
                 throw new SpellGeometryException(INVALID_INPUT, "Endpoint is out of range");
             derived = unit(delta, "origin and endpoint must differ");
         }
@@ -68,7 +96,11 @@ public final class SpellCastGeometry {
             throw new SpellGeometryException(CONFLICTING_INPUTS, "Direction conflicts with endpoint");
         var direction = explicit != null ? explicit : derived != null ? derived : unit(nativeDirection, "native direction");
         if (request.target() != null && (request.endpoint() != null || request.direction() != null)) {
-            double distance = request.endpoint() == null ? MAX_AIM_DISTANCE : request.endpoint().distanceTo(origin);
+            double distance = request.endpoint() != null
+                    ? request.endpoint().distanceTo(origin)
+                    : unboundedDistance
+                            ? Math.max(MAX_AIM_DISTANCE, request.target().getBoundingBox().getCenter().distanceTo(origin) + 1.0)
+                            : MAX_AIM_DISTANCE;
             var box = request.target().getBoundingBox().inflate(.1);
             if (!box.contains(origin) && box.clip(origin, origin.add(direction.scale(distance))).isEmpty())
                 throw new SpellGeometryException(CONFLICTING_INPUTS, "Direction or endpoint does not aim at the requested target");

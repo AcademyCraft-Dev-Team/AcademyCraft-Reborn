@@ -45,8 +45,16 @@ public final class ProgramBeamRuntime {
     }
 
     public static boolean loaded(ProgramProjection projection, ServerPlayer owner, LinearSegment path) {
-        return projection.validOrigin(owner) && ProgramProjection.loadedArea(projection.level(),
-                new net.minecraft.world.phys.AABB(path.start(), path.end()).inflate(1.5));
+        if (!projection.validOrigin(owner)) return false;
+        var level = projection.level();
+        var start = path.start();
+        var end = path.end();
+        var length = start.distanceTo(end);
+        if (length <= 64.0) {
+            return ProgramProjection.loadedArea(level, new net.minecraft.world.phys.AABB(start, end).inflate(1.5));
+        }
+        return ProgramProjection.loadedSegment(level, new net.minecraft.world.phys.AABB(start, start).inflate(0.5),
+                end.subtract(start));
     }
 
     public static Runnable schedule(ServerLevel level, ServerPlayer owner, LinearSegment path,

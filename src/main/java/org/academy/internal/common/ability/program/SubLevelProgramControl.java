@@ -169,7 +169,7 @@ public final class SubLevelProgramControl {
         var block = BlockPos.containing(destination);
         if (!player.level().hasChunkAt(block) || !player.level().isInWorldBounds(block)
                 || !player.level().getWorldBorder().isWithinBounds(block)) return rejected("target_unavailable");
-        if (!reach.contains(destination)) {
+        if (!reach.permitsPoint(player.level(), destination)) {
             return rejected("target_out_of_range");
         }
         var nativeParticipation = magnetic ? magneticParticipation(control.reference()) : 1.0;
@@ -229,7 +229,7 @@ public final class SubLevelProgramControl {
             return rejected("target_dimension_mismatch");
         }
         var destination = target == null ? null : new Vec3(target.x(), target.y(), target.z());
-        if (destination != null && !reach.contains(destination)) {
+        if (destination != null && !reach.permitsPoint(player.level(), destination)) {
             return rejected("target_out_of_range");
         }
         var nozzles = jetNozzles(control.reference()).stream().filter(nozzle -> anchor == null
@@ -253,9 +253,34 @@ public final class SubLevelProgramControl {
     }
 
     private List<HighSpeedJetNozzle> jetNozzles(StructureRef reference) {
-        return HighSpeedJet.Server.ownedNozzles(player.level(), player).stream()
-                .filter(nozzle -> nozzle.structureMount().filter(mount -> mount.reference().equals(reference)).isPresent())
-                .toList();
+        return ownedMountedNozzles(player.level(), player, reference);
+    }
+
+    static List<HighSpeedJetNozzle> ownedMountedNozzles(
+            net.minecraft.server.level.ServerLevel level,
+            ServerPlayer player,
+            StructureRef reference
+    ) {
+        var found = new java.util.LinkedHashSet<HighSpeedJetNozzle>();
+        for (var nozzle : HighSpeedJet.Server.ownedNozzles(level, player)) {
+            if (!nozzle.isRemoved() && nozzle.structureMount().filter(mount -> mount.reference().equals(reference)).isPresent()) {
+                found.add(nozzle);
+            }
+        }
+        if (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
+            for (var nozzle : HighSpeedJet.Server.projectedNozzles(player)) {
+                if (!nozzle.isRemoved() && nozzle.level() == level
+                        && nozzle.structureMount().filter(mount -> mount.reference().equals(reference)).isPresent()) {
+                    found.add(nozzle);
+                }
+            }
+            for (var nozzle : ProgramProjectionIndex.ownedNozzles(level, player)) {
+                if (nozzle.structureMount().filter(mount -> mount.reference().equals(reference)).isPresent()) {
+                    found.add(nozzle);
+                }
+            }
+        }
+        return List.copyOf(found);
     }
 
     public ProgramStructureOperationResult rotate(ProgramStructureControl control, @Nullable ProgramStructurePose pose) {
@@ -312,7 +337,7 @@ public final class SubLevelProgramControl {
                 == StructureDirectControl.Status.ACTIVE)) return rejected("structure_controlled");
         var id = SubLevelStructureRefs.id(structure.reference()).orElseThrow();
         var position = target == null ? null : new BlockPos(target.x(), target.y(), target.z());
-        var restored = SubLevelSkillSupport.staticize(player.level().getServer(), id, position, player, reach.resolve()::contains);
+        var restored = SubLevelSkillSupport.staticize(player.level().getServer(), id, position, player, point -> reach.permitsPoint(player.level(), point));
         if (!restored.succeeded()) return rejected(restored.detail());
         for (var control : controls.values().stream()
                 .filter(value -> value.reference().equals(structure.reference())).toList()) release(control);
@@ -333,7 +358,7 @@ public final class SubLevelProgramControl {
         if (subLevel == null || subLevel.state() != SubLevelState.ACTIVE && subLevel.state() != SubLevelState.SLEEPING) {
             return "structure_unavailable";
         }
-        if (!reach.resolve().intersects(subLevel.worldBounds())) {
+        if (!reach.permitsArea(player.level(), subLevel.worldBounds())) {
             return "structure_out_of_range";
         }
         return null;
@@ -431,7 +456,7 @@ public final class SubLevelProgramControl {
             var motion = StructureDynamics.motion(player.level(), control.reference()).orElse(null);
             if (motion == null) return false;
             var origin = motion.pose().localToWorldPoint(localPoint);
-            if (!owner.reach.contains(origin)) return false;
+            if (!owner.reach.permitsPoint(player.level(), origin)) return false;
             StructurePhysicsControl command;
             if (magnetic) {
                 var participation = MagneticImbuement.active(player.level(), control.reference())
@@ -460,7 +485,7 @@ public final class SubLevelProgramControl {
                     != StructureDirectControl.Status.ACTIVE) return false;
             var motion = StructureDynamics.motion(player.level(), control.reference()).orElse(null);
             if (motion == null) return false;
-            if (!owner.reach.contains(motion.pose().localToWorldPoint(motion.localCenterOfMass()))) return false;
+            if (!owner.reach.permitsPoint(player.level(), motion.pose().localToWorldPoint(motion.localCenterOfMass()))) return false;
             var directions = new java.util.ArrayList<Vec3>();
             var localCenter = Vec3.ZERO;
             for (var nozzle : previousTicks.keySet()) {

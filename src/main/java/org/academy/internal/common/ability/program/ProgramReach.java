@@ -1,11 +1,14 @@
 package org.academy.internal.common.ability.program;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.jspecify.annotations.Nullable;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.program.PrecisionOperationAreas;
@@ -44,10 +47,37 @@ public record ProgramReach(ServerPlayer player, Identifier category, Use use) {
         return resolve().contains(point);
     }
 
+    public boolean canProject() {
+        return ProgramSpacePolicy.canProject(player);
+    }
+
+    /** Same-dimension point reachable either inside local areas or via loaded-space projection. */
+    public boolean permitsPoint(ServerLevel level, Vec3 point) {
+        if (!Double.isFinite(point.lengthSqr())) return false;
+        if (level == player.level() && resolve().contains(point)) return true;
+        var pos = BlockPos.containing(point);
+        return ProgramSpacePolicy.canProject(player)
+                && ProgramProjection.loaded(level, pos) != null
+                && level.mayInteract(player, pos);
+    }
+
+    public boolean permitsPoint(Vec3 point) {
+        return permitsPoint(player.level(), point);
+    }
+
+    /** Same-dimension bounds reachable either via local areas or loaded-space projection. */
+    public boolean permitsArea(ServerLevel level, AABB bounds) {
+        if (level == player.level() && resolve().intersects(bounds)) return true;
+        var center = BlockPos.containing(bounds.getCenter());
+        return ProgramSpacePolicy.canProject(player)
+                && ProgramProjection.loadedArea(level, bounds)
+                && level.mayInteract(player, center);
+    }
+
     /** Only the origin is extended. Callers still bound the effect around it. */
     public @Nullable ProgramProjection projection(ProgramWorldPosition address) {
         if (!ProgramProjection.remote(player, address, resolve())) return null;
-        if (!org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
+        if (!ProgramSpacePolicy.canProject(player)) {
             throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_OUT_OF_RANGE, "position",
                     Double.toString(playerRadius()));
         }
