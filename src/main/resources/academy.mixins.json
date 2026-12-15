@@ -139,6 +139,7 @@
     "common.MixinSensing",
     "common.MixinServerAdvancementManager",
     "common.MixinServerChunkCacheTemporalScaling",
+    "common.MixinTicketStorage",
     "common.MixinServerEntity",
     "common.MixinServerGamePacketListenerImpl",
     "common.MixinServerGamePacketListenerTemporal",
