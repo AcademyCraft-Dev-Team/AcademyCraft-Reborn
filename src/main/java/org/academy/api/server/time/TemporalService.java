@@ -24,6 +24,16 @@ public interface TemporalService {
         throw new UnsupportedOperationException("This temporal service does not support timelines.");
     }
 
+    /**
+     * Starts an explicitly scoped recording on the server thread. WORLD is a best-effort
+     * rewind, not a transaction over the whole save. Inspect {@link TemporalTimeline#skippedChanges()}
+     * for conflicts. An implementation must never silently downgrade a WORLD request.
+     */
+    default TemporalTimeline record(TemporalScope scope, int historyTicks, TemporalTimeline.Profile profile) {
+        if (profile == TemporalTimeline.Profile.MOTION) return record(scope, historyTicks);
+        throw new UnsupportedOperationException("This temporal service does not support world state replay.");
+    }
+
     /** Effective non-spatial scale for a level-wide channel. */
     double effectiveScale(ServerLevel level, TemporalChannel channel);
 

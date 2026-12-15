@@ -9,11 +9,15 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 
-/** Only kinematics are reversible. Never load NBT or call tick/move while seeking. */
+/** Kinematics stay separate from discrete state; seeking never invokes tick or move. */
 record TemporalMotion(int entityId, Vec3 position, Vec3 velocity, float yaw, float pitch,
                       float body, float head, boolean grounded, double fallDistance) {
     static TemporalMotion capture(Entity entity) {
-        return new TemporalMotion(entity.getId(), entity.position(), entity.getDeltaMovement(),
+        return capture(entity, entity.getId());
+    }
+
+    static TemporalMotion capture(Entity entity, int recordedId) {
+        return new TemporalMotion(recordedId, entity.position(), entity.getDeltaMovement(),
                 entity.getYRot(), entity.getXRot(),
                 entity instanceof LivingEntity living ? living.yBodyRot : entity.getYRot(),
                 entity.getYHeadRot(), entity.onGround(), entity.fallDistance);
@@ -29,7 +33,11 @@ record TemporalMotion(int entityId, Vec3 position, Vec3 velocity, float yaw, flo
     }
 
     boolean apply(ServerLevel level, Entity entity) {
-        if (entity.getId() != entityId || !Double.isFinite(position.lengthSqr())
+        return apply(level, entity, entity.getId());
+    }
+
+    boolean apply(ServerLevel level, Entity entity, int recordedId) {
+        if (recordedId != entityId || !Double.isFinite(position.lengthSqr())
                 || !Double.isFinite(velocity.lengthSqr()) || !Float.isFinite(yaw) || !Float.isFinite(pitch)
                 || !Float.isFinite(head) || !Float.isFinite(body) || !Double.isFinite(fallDistance)) return false;
         var pos = BlockPos.containing(position);

@@ -12,8 +12,10 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.item.SwingAnimationType;
 import net.neoforged.api.distmarker.Dist;
@@ -62,6 +64,30 @@ public final class TemporalAnimationHistory {
         return track != null && track.playing();
     }
 
+    static void leave(Entity entity) {
+        if (session == null) return;
+        var history = ACTORS.get(entity.getUUID());
+        if (history == null) return;
+        var track = TemporalReplayClient.track(entity);
+        if (track != null && track.id().equals(session) && track.world()
+                && entity instanceof Mob mob && mob.isDeadOrDying()) {
+            // Retain only the snapshots and the registry type, never the discarded actor or level.
+            history.awaiting = entity.getType();
+        } else {
+            ACTORS.remove(entity.getUUID());
+        }
+    }
+
+    static void anchored(Entity entity) {
+        if (session == null || !entity.isAlive()) return;
+        var history = ACTORS.get(entity.getUUID());
+        if (history == null || history.awaiting != entity.getType()) return;
+        var track = TemporalReplayClient.track(entity);
+        if (track != null && track.id().equals(session) && track.world() && track.playing()) {
+            history.awaiting = null;
+        }
+    }
+
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
         if (!TemporalReplayClient.active()) return;
@@ -70,9 +96,14 @@ public final class TemporalAnimationHistory {
         if (level == null || client.isPaused()) return;
         var current = session == null ? null : TemporalReplayClient.get(session);
         // Losing eligibility breaks continuity, even for a single tick of immunity.
-        ACTORS.keySet().removeIf(id -> {
-            var entity = level.getEntity(id);
-            return entity == null || !entity.isAlive() || TemporalReplayClient.track(entity) == null;
+        ACTORS.entrySet().removeIf(entry -> {
+            var history = entry.getValue();
+            if (current == null || history.newest < current.firstTick()) return true;
+            var entity = level.getEntity(entry.getKey());
+            if (entity == null) return history.awaiting == null;
+            if (TemporalReplayClient.track(entity) != current) return true;
+            if (history.awaiting != null) return !current.playing() || entity.getType() != history.awaiting;
+            return !entity.isAlive() && !(current.world() && entity instanceof Mob mob && mob.isDeadOrDying());
         });
         if (current != null && current.playing()) return;
         // Include offscreen entities and the local player, whose body need not be rendered.
@@ -94,8 +125,8 @@ public final class TemporalAnimationHistory {
         }
         var actor = entity.getUUID();
         var history = ACTORS.get(actor);
-        if (history == null) {
-            if (ACTORS.size() >= MAX_ACTORS) return null;
+        if (history == null || history.awaiting != null) {
+            if (history == null && ACTORS.size() >= MAX_ACTORS) return null;
             history = new History();
             ACTORS.put(actor, history);
         }
@@ -109,9 +140,9 @@ public final class TemporalAnimationHistory {
     }
 
     private static @Nullable Sample sample(Entity entity, Track track, float partialTick) {
-        if (!track.id().equals(session)) return null;
+        if (!track.id().equals(session) || !entity.isAlive()) return null;
         var history = ACTORS.get(entity.getUUID());
-        return history == null ? null : history.sample(track.time(partialTick), track.firstTick());
+        return history == null || history.awaiting != null ? null : history.sample(track.time(partialTick), track.firstTick());
     }
 
     public static double sampleAge(Entity entity, float frame, double fallback) {
@@ -223,6 +254,7 @@ public final class TemporalAnimationHistory {
     static final class History {
         // N intervals require N+1 distinct endpoints.
         private final Frame[] frames = new Frame[TemporalTimeline.MAX_TICKS + 1];
+        private @Nullable EntityType<?> awaiting;
         private long newest = -1;
 
         void store(Frame frame) {

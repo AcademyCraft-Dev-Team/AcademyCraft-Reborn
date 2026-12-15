@@ -35,11 +35,13 @@ final class TemporalTimelineCommands {
                 .then(literal("record")
                         .then(literal("entity")
                                 .then(argument("target", EntityArgument.entity())
-                                        .executes(ctx -> execute(ctx, Action.ENTITY))))
+                                        .executes(ctx -> execute(ctx, Action.ENTITY))
+                                        .then(literal("world").executes(ctx -> execute(ctx, Action.ENTITY_WORLD)))))
                         .then(literal("sphere")
                                 .then(argument("center", Vec3Argument.vec3())
                                         .then(argument("radius", DoubleArgumentType.doubleArg(0.01, TemporalTimeline.MAX_RADIUS))
-                                                .executes(ctx -> execute(ctx, Action.SPHERE))))))
+                                                .executes(ctx -> execute(ctx, Action.SPHERE))
+                                                .then(literal("world").executes(ctx -> execute(ctx, Action.SPHERE_WORLD)))))))
                 .then(literal("rewind")
                         .then(argument("ticks", IntegerArgumentType.integer(1, TemporalTimeline.MAX_TICKS))
                                 .executes(ctx -> execute(ctx, Action.REWIND))
@@ -52,22 +54,24 @@ final class TemporalTimelineCommands {
                 .then(literal("status").executes(ctx -> execute(ctx, Action.STATUS)));
     }
 
-    private enum Action { ENTITY, SPHERE, REWIND, RATE, PAUSE, RESUME, CLOSE, STATUS }
+    private enum Action { ENTITY, SPHERE, ENTITY_WORLD, SPHERE_WORLD, REWIND, RATE, PAUSE, RESUME, CLOSE, STATUS }
 
     private static int execute(CommandContext<CommandSourceStack> ctx, Action action) throws CommandSyntaxException {
         var source = ctx.getSource();
         var level = source.getLevel();
         var runtime = (TemporalRuntime) TemporalApi.get(source.getServer());
         try {
+            var profile = action == Action.ENTITY_WORLD || action == Action.SPHERE_WORLD
+                    ? TemporalTimeline.Profile.WORLD : TemporalTimeline.Profile.MOTION;
             var session = switch (action) {
-                case ENTITY -> {
+                case ENTITY, ENTITY_WORLD -> {
                     var target = EntityArgument.getEntity(ctx, "target");
                     if (target.level() != level) throw new IllegalArgumentException("Select an entity in this dimension");
-                    yield runtime.recordDebug(TemporalScope.entities(Set.of(target.getUUID())), TemporalTimeline.MAX_TICKS);
+                    yield runtime.recordDebug(TemporalScope.entities(Set.of(target.getUUID())), TemporalTimeline.MAX_TICKS, profile);
                 }
-                case SPHERE -> runtime.recordDebug(TemporalScope.sphere(level.dimension(),
+                case SPHERE, SPHERE_WORLD -> runtime.recordDebug(TemporalScope.sphere(level.dimension(),
                         Vec3Argument.getVec3(ctx, "center"), DoubleArgumentType.getDouble(ctx, "radius")),
-                        TemporalTimeline.MAX_TICKS);
+                        TemporalTimeline.MAX_TICKS, profile);
                 default -> runtime.debugTimeline(level);
             };
             int result = 1;
@@ -82,8 +86,8 @@ final class TemporalTimelineCommands {
                 case CLOSE -> session.close();
                 default -> {}
             }
-            var message = "Timeline " + session.mode() + " | " + session.availableTicks()
-                    + " ticks available | " + session.scope()
+            var message = "Timeline " + session.profile() + " " + session.mode() + " | " + session.availableTicks()
+                    + " ticks available | " + session.skippedChanges() + " skipped | " + session.scope()
                     + (action == Action.REWIND || action == Action.RATE ? " | rewinding " + result + " ticks" : "");
             source.sendSuccess(() -> Component.literal(message), false);
             return result;

@@ -10,10 +10,12 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import org.academy.AcademyCraft;
@@ -88,12 +90,29 @@ public final class TemporalEntityPresentation {
             }
             TemporalReplayClient.anchor(entity, FROZEN.put(entity, packet.anchor()));
             hold(entity);
+            TemporalAnimationHistory.anchored(entity);
         }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void join(EntityJoinLevelEvent event) {
+        if (!(event.getLevel() instanceof ClientLevel level) || DEATH_TAILS.isEmpty()) return;
+        var replacement = event.getEntity();
+        var track = TemporalReplayClient.track(replacement);
+        if (track == null || !track.world() || !track.playing()) return;
+        var old = level.getEntity(replacement.getUUID());
+        if (!(old instanceof LivingEntity living) || old.getType() != replacement.getType()) return;
+        var tail = DEATH_TAILS.get(living);
+        if (tail == null || !tail.removeRequested) return;
+        // A deferred death can outlive its server removal. UUID lookup rejects the new actor until it leaves.
+        DEATH_TAILS.remove(living);
+        level.removeEntity(old.getId(), Entity.RemovalReason.DISCARDED);
     }
 
     @SubscribeEvent
     public static void leave(EntityLeaveLevelEvent event) {
         if (event.getLevel() instanceof ClientLevel) {
+            TemporalAnimationHistory.leave(event.getEntity());
             FROZEN.remove(event.getEntity());
             SCALED.remove(event.getEntity());
             DEATH_TAILS.remove(event.getEntity());

@@ -4,7 +4,7 @@ import java.util.UUID;
 
 /**
  * An owner-bound server-thread timeline. Samples are taken once per physical server tick,
- * after rate-scaled simulation. No inventory, damage, spawn or block transactions are undone.
+ * after rate-scaled simulation. Only the opt-in WORLD profile changes non-motion state.
  */
 public interface TemporalTimeline extends AutoCloseable {
     int MAX_TICKS = 200;
@@ -14,10 +14,22 @@ public interface TemporalTimeline extends AutoCloseable {
 
     enum Mode { RECORDING, REWINDING, PAUSED, CLOSED }
 
+    enum Profile {
+        /** Motion and presentation only. */
+        MOTION,
+        /** Also rewind supported living state, item arrangements, lifecycles and sphere block edits. */
+        WORLD
+    }
+
     UUID id();
     TemporalScope scope();
     Mode mode();
     int availableTicks();
+
+    default Profile profile() { return Profile.MOTION; }
+
+    /** Cumulative refused state changes, e.g. missing drops or changed inventory contents. */
+    default int skippedChanges() { return 0; }
 
     /**
      * Plays up to {@code ticks} recorded intervals at the given positive speed, then pauses.

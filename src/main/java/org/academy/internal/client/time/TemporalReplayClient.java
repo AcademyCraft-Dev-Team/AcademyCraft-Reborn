@@ -101,6 +101,7 @@ public final class TemporalReplayClient {
         public long firstTick() { return state.firstTick(); }
         public long tick() { return (long) state.time(); }
         public boolean spatial() { return state.subject() == null; }
+        public boolean world() { return state.profile() == TemporalTimeline.Profile.WORLD; }
         public boolean playing() { return state.mode() != TemporalTimeline.Mode.RECORDING; }
         public boolean matches(TemporalVisualFields.Field field) {
             return spatial() && playing() && field.scale() == 0 && field.radius() == state.radius()

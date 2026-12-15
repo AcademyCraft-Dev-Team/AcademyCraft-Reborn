@@ -5,6 +5,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.server.time.TemporalTimeline.Mode;
+import org.academy.api.server.time.TemporalTimeline.Profile;
 import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
@@ -18,8 +19,25 @@ class TemporalReplayStateTest {
     void roundTripsBothScopesAndAllModesWithoutLosingFractionalTime() {
         var id = UUID.randomUUID();
         for (var mode : Mode.values()) {
-            roundTrip(new TemporalReplayState(DIMENSION, id, mode, 8, 13.75, UUID.randomUUID(), Vec3.ZERO, 0));
-            roundTrip(new TemporalReplayState(DIMENSION, id, mode, 512, 518.25, null, new Vec3(-3, 40, 6.5), 12));
+            for (var profile : Profile.values()) {
+                roundTrip(new TemporalReplayState(DIMENSION, id, mode, 8, 13.75, UUID.randomUUID(), Vec3.ZERO, 0, profile));
+                roundTrip(new TemporalReplayState(DIMENSION, id, mode, 512, 518.25, null, new Vec3(-3, 40, 6.5), 12, profile));
+            }
+        }
+    }
+
+    @Test
+    void motionAndOldClientsUseTheUnextendedCursor() {
+        var packet = new TemporalReplayState(DIMENSION, UUID.randomUUID(), Mode.RECORDING, 0, 0, null, Vec3.ZERO, 6);
+        var buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            TemporalReplayState.CODEC.encode(buffer, packet);
+            assertEquals(Profile.MOTION, packet.profile());
+            buffer.writeEnum(Profile.WORLD);
+            assertEquals(Profile.WORLD, TemporalReplayState.CODEC.decode(buffer).profile());
+            assertFalse(buffer.isReadable());
+        } finally {
+            buffer.release();
         }
     }
 

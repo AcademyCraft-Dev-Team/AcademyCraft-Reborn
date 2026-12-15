@@ -39,6 +39,7 @@ import org.academy.internal.common.network.TemporalImmunitySyncPacket;
 import org.academy.internal.common.authority.CallerAuthority;
 import org.academy.internal.common.time.TemporalPlayerImmunity;
 import org.academy.mixin.common.LevelTicksAccessor;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -157,18 +158,24 @@ public final class TemporalRuntime implements TemporalService {
 
     @Override
     public TemporalTimeline record(TemporalScope scope, int historyTicks) {
-        return startTimeline(scope, historyTicks, leaseOwnerAfterAcquire("record"), false);
+        return startTimeline(scope, historyTicks, TemporalTimeline.Profile.MOTION, leaseOwnerAfterAcquire("record"), false);
     }
 
-    public TemporalTimeline recordDebug(TemporalScope scope, int historyTicks) {
+    @Override
+    public TemporalTimeline record(TemporalScope scope, int historyTicks, TemporalTimeline.Profile profile) {
+        return startTimeline(scope, historyTicks, profile, leaseOwnerAfterAcquire("record"), false);
+    }
+
+    public TemporalTimeline recordDebug(TemporalScope scope, int historyTicks, TemporalTimeline.Profile profile) {
         requireAcademyStateCaller("recordDebug");
-        return startTimeline(scope, historyTicks, leaseOwnerAfterAcquire("recordDebug"), true);
+        return startTimeline(scope, historyTicks, profile, leaseOwnerAfterAcquire("recordDebug"), true);
     }
 
-    private TemporalTimeline startTimeline(TemporalScope scope, int historyTicks,
+    private TemporalTimeline startTimeline(TemporalScope scope, int historyTicks, TemporalTimeline.Profile profile,
                                            CallerAuthority.Origin owner, boolean debug) {
         requireServerThread();
         requireActive();
+        java.util.Objects.requireNonNull(profile, "profile");
         ServerLevel level;
         if (scope instanceof TemporalScope.Sphere sphere && sphere.radius() <= TemporalTimeline.MAX_RADIUS) {
             level = server.getLevel(sphere.dimension());
@@ -177,7 +184,8 @@ public final class TemporalRuntime implements TemporalService {
             if (entity == null || !entity.isAlive() || entity.isPassenger() || entity.isVehicle()) {
                 throw new IllegalArgumentException("Target must be alive, loaded and not riding or carrying passengers");
             }
-            if (isImmune(entity, TemporalPauseSource.ACADEMY_PAUSE)) {
+            if (isImmune(entity, TemporalPauseSource.ACADEMY_PAUSE)
+                    || isRateImmune(entity, TemporalPauseSource.ACADEMY_PAUSE)) {
                 throw new IllegalArgumentException("Target is immune to Academy time reversal");
             }
             level = (ServerLevel) entity.level();
@@ -186,10 +194,21 @@ public final class TemporalRuntime implements TemporalService {
         }
         if (level == null) throw new IllegalStateException("Timeline dimension is unavailable");
         if (timelines.containsKey(level)) throw new IllegalStateException("This dimension already has a timeline");
-        var session = new TemporalReplaySession(this, level, scope, historyTicks, owner, debug);
-        session.sync();
+        var session = new TemporalReplaySession(this, level, scope, historyTicks, owner, debug, profile);
         timelines.put(level, session);
+        try {
+            session.sync();
+        } catch (RuntimeException error) {
+            session.stop();
+            throw error;
+        }
         return session;
+    }
+
+    @Nullable TemporalReplaySession recording(ServerLevel level) {
+        var session = timelines.get(level);
+        return session != null && session.profile() == TemporalTimeline.Profile.WORLD
+                && session.mode() == TemporalTimeline.Mode.RECORDING ? session : null;
     }
 
     public TemporalTimeline debugTimeline(ServerLevel level) {
@@ -209,10 +228,10 @@ public final class TemporalRuntime implements TemporalService {
         return installField(field, leaseOwnerAfterAcquire("acquireField"), true);
     }
 
-    TemporalFieldLease acquireReplayHold(TemporalScope scope) {
+    TemporalFieldLease acquireReplayHold(TemporalScope scope, Set<TemporalChannel> channels) {
         requireAcademyStateCaller("acquireReplayHold");
-        // Preserve fractional credit under the hold. It never changes block or fluid schedules.
-        var field = TemporalField.pause(scope, TemporalReplaySession.CHANNELS, TemporalPauseSource.ACADEMY_PAUSE);
+        // Preserve fractional tick credit under the hold, including existing slow-motion fields.
+        var field = TemporalField.pause(scope, channels, TemporalPauseSource.ACADEMY_PAUSE);
         return installField(field, leaseOwnerAfterAcquire("acquireReplayHold"), false);
     }
 
@@ -227,6 +246,7 @@ public final class TemporalRuntime implements TemporalService {
         temporalFields.put(fieldId, field);
         entityTracking.fieldsChanged(temporalFields.values());
         if (resetAccumulators) resetScaleAccumulators(field);
+        else if (field.channels().contains(TemporalChannel.SCHEDULED_BLOCK)) rebaseScheduledQueues();
         clientStateDirty = true;
         return new FieldLease(fieldId, field, owner, resetAccumulators);
     }
@@ -2130,6 +2150,7 @@ public final class TemporalRuntime implements TemporalService {
             if (!stopped && temporalFields.remove(fieldId) != null) {
                 entityTracking.fieldsChanged(temporalFields.values());
                 if (resetAccumulators) resetScaleAccumulators(field);
+                else if (field.channels().contains(TemporalChannel.SCHEDULED_BLOCK)) rebaseScheduledQueues();
                 clientStateDirty = true;
             }
         }
