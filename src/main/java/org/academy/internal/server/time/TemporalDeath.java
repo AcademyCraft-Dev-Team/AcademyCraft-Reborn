@@ -75,7 +75,7 @@ final class TemporalDeath {
         if (rejected) return;
         if (!observed || immune(actor, runtime) || actor.isAlive()
                 || actor.isRemoved() && actor.getRemovalReason() != Entity.RemovalReason.KILLED
-                || scope instanceof TemporalScope.Sphere && !scope.contains(level.dimension(), actor.position())) {
+                || !scope.contains(level.dimension(), actor.position(), actor.getUUID())) {
             rejected = true;
             return;
         }
@@ -99,8 +99,10 @@ final class TemporalDeath {
     private boolean owned(ServerLevel level, TemporalScope scope, TemporalRuntime runtime, Entity entity) {
         return !entity.isRemoved() && entity.level() == level && level.getEntity(entity.getUUID()) == entity
                 && !immune(entity, runtime) && !entity.isPassenger() && !entity.isVehicle()
-                && (scope instanceof TemporalScope.Sphere ? scope.contains(level.dimension(), entity.position())
-                : entity.distanceToSqr(actor) <= 16 * 16);
+                && !runtime.hasSingleTimeline(entity.getUUID())
+                && (scope instanceof TemporalScope.Entities ? entity.distanceToSqr(actor) <= 16 * 16
+                && !runtime.inAreaTimeline(entity)
+                : scope.contains(level.dimension(), entity.position()));
     }
 
     @Nullable Mob revive(ServerLevel level, TemporalScope scope, TemporalRuntime runtime, TemporalActorFrame state) {

@@ -1,5 +1,7 @@
 package org.academy.internal.server.commands;
 
+import com.mojang.brigadier.tree.ArgumentCommandNode;
+import net.minecraft.commands.arguments.UuidArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import org.academy.api.server.time.TemporalChannel;
@@ -11,8 +13,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TemporalTickDebugCommandsTest {
@@ -37,15 +40,25 @@ class TemporalTickDebugCommandsTest {
                 .getChild("channels"));
         assertNotNull(tick.getChild("immunity").getChild("add"));
         var timeline = tick.getChild("timeline");
+        assertNotNull(timeline.getChild("record").getChild("dimension").getCommand());
+        assertNotNull(timeline.getChild("record").getChild("dimension").getChild("world").getCommand());
         assertNotNull(timeline.getChild("record").getChild("entity").getChild("target").getCommand());
         assertNotNull(timeline.getChild("record").getChild("sphere").getChild("center").getChild("radius").getCommand());
         assertNotNull(timeline.getChild("record").getChild("entity").getChild("target").getChild("world").getCommand());
         assertNotNull(timeline.getChild("record").getChild("sphere").getChild("center").getChild("radius")
                 .getChild("world").getCommand());
-        assertNotNull(timeline.getChild("rewind").getChild("ticks").getCommand());
-        assertNotNull(timeline.getChild("rewind").getChild("ticks").getChild("speed").getCommand());
-        for (var name : List.of("pause", "resume", "close", "status")) {
-            assertNotNull(timeline.getChild(name).getCommand());
+        assertNotNull(timeline.getChild("list").getCommand());
+        var selected = timeline.getChild("id").getChild("uuid");
+        var argument = assertInstanceOf(ArgumentCommandNode.class, selected);
+        assertInstanceOf(UuidArgument.class, argument.getType());
+        assertNotNull(argument.getCustomSuggestions());
+        for (var controls : List.of(timeline, selected)) {
+            assertNotNull(controls.getCommand());
+            assertNotNull(controls.getChild("rewind").getChild("ticks").getCommand());
+            assertNotNull(controls.getChild("rewind").getChild("ticks").getChild("speed").getCommand());
+            for (var name : List.of("pause", "resume", "close", "status")) {
+                assertNotNull(controls.getChild(name).getCommand());
+            }
         }
     }
 

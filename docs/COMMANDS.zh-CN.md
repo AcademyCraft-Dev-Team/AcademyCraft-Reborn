@@ -233,13 +233,16 @@
 | `/academy debug tick immunity add <targets> [<pause_source>]` 等 | 授予/查询/撤销时间场免疫租约，子命令为 `add`、`list`、`remove <control_id>`、`clear`。 |
 | `/academy debug tick timeline record entity <target> [world]` | 开始记录当前维度的一个实体。加 `world` 可回退支持的生命状态、装备背包排列及普通生物死亡。 |
 | `/academy debug tick timeline record sphere <center> <radius> [world]` | 开始记录固定球形区域，半径不超过 64 格。加 `world` 还可回退区域内受支持的方块变化和生物生成。 |
+| `/academy debug tick timeline record dimension [world]` | 独占当前维度，记录已加载的实体。加 `world` 可回退与球形区域相同的世界状态，不加载远处区块。 |
+| `/academy debug tick timeline list` | 列出当前维度的调试时间线及其 UUID、模式、可用刻数、跳过次数和范围。 |
+| `/academy debug tick timeline id <uuid> <操作>` | 单独管理指定时间线；操作可用 `rewind <ticks> [speed]`、`pause`、`resume`、`close`、`status`，省略操作时查看状态。UUID 支持补全。 |
 | `/academy debug tick timeline rewind <ticks> [speed]` | 逆放已记录的 1 到 200 刻，速度 0.25 到 4 倍，默认 1 倍。到达终点自动暂停。 |
 | `/academy debug tick timeline pause` / `resume` / `close` / `status` | 暂停、从当前状态续录、释放当前维度调试时间线、查看状态。 |
 | `/academy debug tick list` / `clear` / `help` | 列出时间场与免疫调试控制、清空全部调试控制（含调试时间线）、打印参数说明。 |
 
 `<scale>` 为 `0`～`TemporalScale.DEFAULT_MAX_SCALE` 的浮点数，`0` 表示完全暂停。`<channels>` 与 `<pause_source>` 均带补全：前者可选 `integrated`、`spatial`、`world`、`all` 或单个通道名，后者可选 `all` 或单个暂停来源名。
 
-逆流需要先录制，不使用负倍率。示例：`/academy debug tick timeline record sphere ~ ~ ~ 24 world`，等待约 5 秒，再执行 `/academy debug tick timeline rewind 100`。省略 `world` 时只录制运动和表现。倒放结束后用 `status` 查看跳过次数，`close` 恢复模拟，或 `resume` 从落点续录。详见[时间逆流](temporal_rewind.md)。
+逆流需要先录制，不使用负倍率。示例：`/academy debug tick timeline record sphere ~ ~ ~ 24 world`，等待约 5 秒，再执行 `/academy debug tick timeline rewind 100`。省略 `world` 时只录制运动和表现。当前维度有多条调试时间线时必须用 `id <uuid>` 指定目标，例如 `timeline id <uuid> rewind 100 0.5`。倒放结束后用 `status` 查看跳过次数，`close` 恢复模拟，或 `resume` 从落点续录。详见[时间逆流](temporal_rewind.md)。
 
 ### 原生结构投影调试
 

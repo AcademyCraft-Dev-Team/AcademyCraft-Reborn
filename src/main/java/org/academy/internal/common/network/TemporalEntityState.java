@@ -113,8 +113,9 @@ public record TemporalEntityState(
         @SubscribeEvent
         public static void register(RegisterPayloadHandlersEvent event) {
             event.registrar("3").playToClient(TYPE, CODEC);
+            // A v1 client rejects dimension cursors and replaces the active track on each new UUID.
+            event.registrar("2").playToClient(TemporalReplayState.TYPE, TemporalReplayState.CODEC);
             event.registrar("1").playToClient(TemporalVisualFields.TYPE, TemporalVisualFields.CODEC)
-                    .playToClient(TemporalReplayState.TYPE, TemporalReplayState.CODEC)
                     .playToClient(TemporalClockState.TYPE, TemporalClockState.CODEC);
         }
     }

@@ -512,8 +512,9 @@ final class TemporalTickDebugCommands {
                 field add save <scale> <channels> [pause_source]
                 field list | field remove <uuid> | field clear
                 immunity add <selector> [sources] | immunity list | immunity remove <uuid> | immunity clear
-                timeline record entity <target> | timeline record sphere <x y z> <radius>
-                timeline rewind <ticks> [speed] | timeline pause | timeline resume | timeline status | timeline close
+                timeline record entity <target> [world] | timeline record sphere <x y z> <radius> [world]
+                timeline record dimension [world] | timeline list
+                timeline [id <uuid>] rewind <ticks> [speed] | timeline [id <uuid>] pause|resume|status|close
                 list | clear
                 channels: integrated, spatial, world, all, or comma-separated channel names
                 scale: 0=pause, 0..1=slow, 1=normal, 1..8=accelerate

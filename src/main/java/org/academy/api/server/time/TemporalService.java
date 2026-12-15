@@ -1,8 +1,10 @@
 package org.academy.api.server.time;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 
 import java.util.Set;
 
@@ -15,10 +17,12 @@ public interface TemporalService {
     TemporalFieldLease acquireField(TemporalField field);
 
     /**
-     * Starts a bounded motion and presentation recording for a loaded sphere or one entity.
-     * One timeline per dimension; the owner must release it on the server thread.
+     * Starts a bounded motion and presentation recording for one entity, a sphere or
+     * the loaded part of a dimension. A dimension recording is exclusive. Spheres must
+     * be disjoint and single targets must start outside them. A single target that
+     * later enters a sphere retains ownership of its history. Close on the server thread.
      * @throws IllegalArgumentException for an unsupported scope, unavailable or immune target, or invalid history size
-     * @throws IllegalStateException if the dimension is unavailable or already recording
+     * @throws IllegalStateException if the level is unavailable, scopes conflict or a recording budget is exceeded
      */
     default TemporalTimeline record(TemporalScope scope, int historyTicks) {
         throw new UnsupportedOperationException("This temporal service does not support timelines.");
@@ -32,6 +36,17 @@ public interface TemporalService {
     default TemporalTimeline record(TemporalScope scope, int historyTicks, TemporalTimeline.Profile profile) {
         if (profile == TemporalTimeline.Profile.MOTION) return record(scope, historyTicks);
         throw new UnsupportedOperationException("This temporal service does not support world state replay.");
+    }
+
+    /**
+     * Register a unique, namespaced state channel before starting a WORLD recording.
+     * Registration is per server, on its thread, for exactly one entity type. A new
+     * registration never inherits another adapter's existing samples, even with the same id.
+     */
+    default TemporalReplayAdapter.Registration registerReplayAdapter(
+            Identifier id, EntityType<?> type, TemporalReplayAdapter adapter
+    ) {
+        throw new UnsupportedOperationException("This temporal service does not support replay adapters.");
     }
 
     /** Effective non-spatial scale for a level-wide channel. */

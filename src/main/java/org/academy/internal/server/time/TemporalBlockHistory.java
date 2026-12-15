@@ -32,10 +32,10 @@ public final class TemporalBlockHistory implements AutoCloseable {
     private static final int MAX_DISPLAY_BYTES = 4 * 1024 * 1024;
     private static final int MAX_DROPS = 512;
     private static final StackWalker WALKER = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
-    private static final ThreadLocal<Map<ServerLevel, TemporalBlockHistory>> ACTIVE = new ThreadLocal<>();
+    private static final ThreadLocal<Map<ServerLevel, List<TemporalBlockHistory>>> ACTIVE = new ThreadLocal<>();
 
     private final ServerLevel level;
-    private final TemporalScope.Sphere sphere;
+    private final TemporalScope scope;
     private final NavigableMap<Long, List<Change>> frames = new TreeMap<>();
     private final Map<BlockPos, Change> pending = new LinkedHashMap<>();
     private final Set<Change> withDrops = new HashSet<>();
@@ -50,28 +50,49 @@ public final class TemporalBlockHistory implements AutoCloseable {
     private int pendingDrops;
     private int skipped;
 
-    TemporalBlockHistory(ServerLevel level, TemporalScope.Sphere sphere) {
+    TemporalBlockHistory(ServerLevel level, TemporalScope scope) {
+        if (!(scope instanceof TemporalScope.Sphere) && !(scope instanceof TemporalScope.Dimension)) {
+            throw new IllegalArgumentException("Block history requires a sphere or a dimension");
+        }
         this.level = level;
-        this.sphere = sphere;
+        this.scope = scope;
         if (ACTIVE.get() == null) ACTIVE.set(new IdentityHashMap<>());
-        if (ACTIVE.get().putIfAbsent(level, this) != null) throw new IllegalStateException("Duplicate block timeline");
+        ACTIVE.get().computeIfAbsent(level, ignored -> new ArrayList<>()).add(this);
     }
 
-    private static @Nullable TemporalBlockHistory active(ServerLevel level) {
+    private static @Nullable List<TemporalBlockHistory> active(ServerLevel level) {
         var map = ACTIVE.get();
         return map == null ? null : map.get(level);
     }
 
+    // The runtime admits only disjoint regions, so a cell has at most one journal.
+    private static @Nullable TemporalBlockHistory at(@Nullable List<TemporalBlockHistory> histories, BlockPos pos) {
+        if (histories == null) return null;
+        for (int i = 0; i < histories.size(); i++) {
+            var history = histories.get(i);
+            if (history.restoring || history.overflow) continue;
+            if (history.scope instanceof TemporalScope.Sphere sphere
+                    && sphere.center().distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5)
+                    > sphere.radius() * sphere.radius()) continue;
+            return history;
+        }
+        return null;
+    }
+
     public static void changed(ServerLevel level, BlockPos pos, BlockState before, BlockState after, int flags) {
-        var history = active(level);
-        if (history == null || history.restoring || !history.contains(pos)) return;
+        var history = at(active(level), pos);
+        if (history == null || history.locked && !history.watched.contains(pos)) return;
         if (!CallerAuthority.after(TemporalBlockHistory.class, "changed").isAcademy()) return;
         if (history.locked) {
-            if (history.watched.contains(pos)) history.blocked.add(pos.immutable());
+            history.blocked.add(pos.immutable());
             return;
         }
         var change = history.edit(pos);
         if (change == null) return;
+        if (change.rejected) {
+            change.last = after;
+            return;
+        }
         try {
             if (change.last == null) change.before = TemporalBlockImage.capture(level, pos, before);
             else if (change.last != before) change.rejected = true;
@@ -97,13 +118,8 @@ public final class TemporalBlockHistory implements AutoCloseable {
         }));
     }
 
-    private boolean contains(BlockPos pos) {
-        return sphere.center().distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5)
-                <= sphere.radius() * sphere.radius();
-    }
-
     private @Nullable Change edit(BlockPos pos) {
-        if (locked || overflow || !contains(pos)) return null;
+        if (locked) return null;
         var existing = pending.get(pos);
         if (existing != null) return existing;
         if (pending.size() >= MAX_FRAME) {
@@ -118,10 +134,10 @@ public final class TemporalBlockHistory implements AutoCloseable {
     // NeoForge can fire this either before destroyBlock or after playerDestroy removes the cell.
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void drops(BlockDropsEvent event) {
-        var history = active(event.getLevel());
+        var history = at(active(event.getLevel()), event.getPos());
         if (history == null) return;
         var change = history.edit(event.getPos());
-        if (change == null) return;
+        if (change == null || change.rejected) return;
         var items = event.getDrops();
         if (event.isCanceled() || event.getDroppedExperience() != 0 || change.dropState != null
                 || items.isEmpty() || items.size() > 16) {
@@ -141,9 +157,11 @@ public final class TemporalBlockHistory implements AutoCloseable {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void exploded(ExplosionEvent.Detonate event) {
         if (!(event.getLevel() instanceof ServerLevel level)) return;
-        var history = active(level);
-        if (history == null) return;
+        var histories = active(level);
+        if (histories == null) return;
         for (var pos : event.getAffectedBlocks()) {
+            var history = at(histories, pos);
+            if (history == null) continue;
             var change = history.edit(pos);
             if (change != null) change.rejected = true;
         }
@@ -227,11 +245,12 @@ public final class TemporalBlockHistory implements AutoCloseable {
     }
 
     void validate() {
+        if (withDrops.isEmpty()) return;
         var live = withDrops.iterator();
         while (live.hasNext()) {
             var change = live.next();
             for (var drop : change.drops) {
-                if (drop.find(level, sphere) == null) {
+                if (drop.find(level, scope) == null) {
                     change.rejected = true;
                     live.remove();
                     break;
@@ -246,7 +265,7 @@ public final class TemporalBlockHistory implements AutoCloseable {
         if (change.drops.isEmpty()) return change.before.restore(level, change.pos);
         var items = new ArrayList<ItemEntity>(change.drops.size());
         for (var drop : change.drops) {
-            var item = drop.find(level, sphere);
+            var item = drop.find(level, scope);
             if (item == null) return false;
             items.add(item);
         }
@@ -255,7 +274,7 @@ public final class TemporalBlockHistory implements AutoCloseable {
             if (!change.before.restore(level, change.pos)) return false;
             // A synchronous block callback may have moved, consumed, or changed the original drops.
             for (int i = 0; i < items.size(); i++) {
-                if (change.drops.get(i).find(level, sphere) != items.get(i)) return false;
+                if (change.drops.get(i).find(level, scope) != items.get(i)) return false;
             }
             for (var item : items) {
                 item.discard();
@@ -290,7 +309,11 @@ public final class TemporalBlockHistory implements AutoCloseable {
     @Override
     public void close() {
         var map = ACTIVE.get();
-        if (map != null && map.remove(level, this) && map.isEmpty()) ACTIVE.remove();
+        var histories = map == null ? null : map.get(level);
+        if (histories != null && histories.remove(this) && histories.isEmpty()) {
+            map.remove(level);
+            if (map.isEmpty()) ACTIVE.remove();
+        }
         frames.clear();
         pending.clear();
         withDrops.clear();
@@ -318,11 +341,12 @@ public final class TemporalBlockHistory implements AutoCloseable {
     private record Drop(UUID uuid, int id, ItemStack stack) {
         Drop(ItemEntity entity) { this(entity.getUUID(), entity.getId(), entity.getItem().copy()); }
 
-        @Nullable ItemEntity find(ServerLevel level, TemporalScope.Sphere scope) {
+        @Nullable ItemEntity find(ServerLevel level, TemporalScope scope) {
             if (!(level.getEntity(uuid) instanceof ItemEntity entity) || entity.getId() != id || !entity.isAlive()
                     || entity.isPassenger() || entity.isVehicle() || !scope.contains(level.dimension(), entity.position())
                     || stack.isEmpty() || !ItemStack.matches(stack, entity.getItem())) return null;
-            var service = TemporalApi.get(level.getServer());
+            var service = (TemporalRuntime) TemporalApi.get(level.getServer());
+            if (service.hasSingleTimeline(uuid)) return null;
             var source = TemporalPauseSource.ACADEMY_PAUSE;
             return service.isImmune(entity, source) || service.isRateImmune(entity, source) ? null : entity;
         }

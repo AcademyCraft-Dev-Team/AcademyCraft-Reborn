@@ -41,21 +41,18 @@ import java.util.UUID;
 /** Render-only history for the active client level. Never retain an entity, item stack or render state. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
 public final class TemporalAnimationHistory {
-    private static final int MAX_ACTORS = 256;
-    private static final Map<UUID, History> ACTORS = new HashMap<>();
-    private static @Nullable UUID session;
-    private static long oldestTick;
+    private static final Map<UUID, Actor> ACTORS = new HashMap<>();
+
+    private record Actor(UUID session, History history) {}
 
     private TemporalAnimationHistory() {}
 
     public static void forget(UUID id) {
-        if (!id.equals(session)) return;
-        session = null;
-        ACTORS.clear();
+        ACTORS.values().removeIf(actor -> id.equals(actor.session));
     }
 
     public static void branch(UUID id, long tick) {
-        if (id.equals(session)) ACTORS.values().removeIf(history -> !history.branch(tick));
+        ACTORS.values().removeIf(actor -> id.equals(actor.session) && !actor.history.branch(tick));
     }
 
     public static boolean playing(Entity entity) {
@@ -65,26 +62,26 @@ public final class TemporalAnimationHistory {
     }
 
     static void leave(Entity entity) {
-        if (session == null) return;
-        var history = ACTORS.get(entity.getUUID());
-        if (history == null) return;
+        if (!TemporalReplayClient.inLevel(entity.level())) return;
+        var actor = ACTORS.get(entity.getUUID());
+        if (actor == null) return;
         var track = TemporalReplayClient.track(entity);
-        if (track != null && track.id().equals(session) && track.world()
+        if (track != null && track.id().equals(actor.session) && track.world()
                 && entity instanceof Mob mob && mob.isDeadOrDying()) {
             // Retain only the snapshots and the registry type, never the discarded actor or level.
-            history.awaiting = entity.getType();
+            actor.history.awaiting = entity.getType();
         } else {
             ACTORS.remove(entity.getUUID());
         }
     }
 
     static void anchored(Entity entity) {
-        if (session == null || !entity.isAlive()) return;
-        var history = ACTORS.get(entity.getUUID());
-        if (history == null || history.awaiting != entity.getType()) return;
+        if (!entity.isAlive()) return;
+        var actor = ACTORS.get(entity.getUUID());
+        if (actor == null || actor.history.awaiting != entity.getType()) return;
         var track = TemporalReplayClient.track(entity);
-        if (track != null && track.id().equals(session) && track.world() && track.playing()) {
-            history.awaiting = null;
+        if (track != null && track.id().equals(actor.session) && track.world() && track.playing()) {
+            actor.history.awaiting = null;
         }
     }
 
@@ -94,10 +91,11 @@ public final class TemporalAnimationHistory {
         var client = Minecraft.getInstance();
         var level = client.level;
         if (level == null || client.isPaused()) return;
-        var current = session == null ? null : TemporalReplayClient.get(session);
         // Losing eligibility breaks continuity, even for a single tick of immunity.
         ACTORS.entrySet().removeIf(entry -> {
-            var history = entry.getValue();
+            var actor = entry.getValue();
+            var current = TemporalReplayClient.get(actor.session);
+            var history = actor.history;
             if (current == null || history.newest < current.firstTick()) return true;
             var entity = level.getEntity(entry.getKey());
             if (entity == null) return history.awaiting == null;
@@ -105,31 +103,24 @@ public final class TemporalAnimationHistory {
             if (history.awaiting != null) return !current.playing() || entity.getType() != history.awaiting;
             return !entity.isAlive() && !(current.world() && entity instanceof Mob mob && mob.isDeadOrDying());
         });
-        if (current != null && current.playing()) return;
-        // Include offscreen entities and the local player, whose body need not be rendered.
-        for (var entity : level.entitiesForRendering()) {
-            var track = TemporalReplayClient.track(entity);
-            if (track != null && !track.playing()) record(entity, track);
+        TemporalReplayClient.forEachRecording(level, TemporalAnimationHistory::record);
+    }
+
+    static @Nullable History recording(UUID uuid, UUID session) {
+        var actor = ACTORS.get(uuid);
+        // The same UUID can cross from a sphere to an independent track with unrelated tick numbers.
+        if (actor == null || !actor.session.equals(session) || actor.history.awaiting != null) {
+            if (actor == null && ACTORS.size() >= TemporalTimeline.MAX_DIMENSION_ENTITIES) return null;
+            actor = new Actor(session, new History());
+            ACTORS.put(uuid, actor);
         }
+        return actor.history;
     }
 
     private static @Nullable Frame record(Entity entity, Track track) {
         if (!entity.isAlive()) return null;
-        if (!track.id().equals(session)) {
-            ACTORS.clear();
-            session = track.id();
-            oldestTick = track.firstTick();
-        } else if (oldestTick != track.firstTick()) {
-            oldestTick = track.firstTick();
-            ACTORS.values().removeIf(history -> history.newest < oldestTick);
-        }
-        var actor = entity.getUUID();
-        var history = ACTORS.get(actor);
-        if (history == null || history.awaiting != null) {
-            if (history == null && ACTORS.size() >= MAX_ACTORS) return null;
-            history = new History();
-            ACTORS.put(actor, history);
-        }
+        var history = recording(entity.getUUID(), track.id());
+        if (history == null) return null;
         var frame = history.at(track.tick());
         if (frame == null) {
             frame = new Frame(track.tick());
@@ -140,9 +131,10 @@ public final class TemporalAnimationHistory {
     }
 
     private static @Nullable Sample sample(Entity entity, Track track, float partialTick) {
-        if (!track.id().equals(session) || !entity.isAlive()) return null;
-        var history = ACTORS.get(entity.getUUID());
-        return history == null || history.awaiting != null ? null : history.sample(track.time(partialTick), track.firstTick());
+        if (!entity.isAlive()) return null;
+        var actor = ACTORS.get(entity.getUUID());
+        if (actor == null || !track.id().equals(actor.session) || actor.history.awaiting != null) return null;
+        return actor.history.sample(track.time(partialTick), track.firstTick());
     }
 
     public static double sampleAge(Entity entity, float frame, double fallback) {

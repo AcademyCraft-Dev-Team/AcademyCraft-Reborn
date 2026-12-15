@@ -22,15 +22,15 @@ public final class TemporalLifecycleHooks {
 
     private TemporalLifecycleHooks() {}
 
-    private static @Nullable TemporalReplaySession recording(ServerLevel level) {
+    private static @Nullable TemporalReplaySession recording(ServerLevel level, Entity entity) {
         var server = level.getServer();
         if (!server.isSameThread() || !((MinecraftServerContext) server).hasAcademyCraftServer()) return null;
         var runtime = (TemporalRuntime) ((MinecraftServerContext) server).getAcademyCraftServer().getTemporalService();
-        return runtime.recording(level);
+        return runtime.recording(level, entity);
     }
 
     public static void death(LivingEntity actor, ServerLevel level, DamageSource source, Operation<Void> original) {
-        var session = recording(level);
+        var session = recording(level, actor);
         if (session == null || !CallerAuthority.after(TemporalLifecycleHooks.class, "death").isAcademy()) {
             original.call(actor, level, source);
             return;
@@ -72,7 +72,7 @@ public final class TemporalLifecycleHooks {
                 else entry.reject();
             }
         } else if (entity instanceof Mob && entity.level() instanceof ServerLevel level) {
-            var session = recording(level);
+            var session = recording(level, entity);
             if (session != null && CallerAuthority.after(TemporalLifecycleHooks.class, "spawned").isAcademy()) {
                 session.spawned(entity);
             }

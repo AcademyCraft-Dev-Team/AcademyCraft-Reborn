@@ -57,6 +57,7 @@ final class TemporalLifecycle {
 
     private boolean supported(Mob mob) {
         return mob.level() == level && SUPPORTED.contains(mob.getType()) && !mob.isPassenger()
+                && (scope instanceof TemporalScope.Entities || !runtime.hasSingleTimeline(mob.getUUID()))
                 && !mob.isVehicle() && !mob.isLeashed() && !immune(mob)
                 && scope.contains(level.dimension(), mob.position(), mob.getUUID())
                 && !EntityExecutionRuntime.isTerminal(mob) && !EntityExecutionRuntime.isDeathCommit(mob)

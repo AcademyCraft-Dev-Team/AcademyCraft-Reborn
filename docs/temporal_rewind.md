@@ -4,11 +4,12 @@
 
 ## 游戏内使用
 
-需要游戏管理员权限。每个维度同时允许一条时间线。以下两种录制方式任选一种：
+需要游戏管理员权限。以下三种录制方式任选一种：
 
 ```mcfunction
 /academy debug tick timeline record entity @e[type=minecraft:cow,sort=nearest,limit=1]
 /academy debug tick timeline record sphere ~ ~ ~ 24
+/academy debug tick timeline record dimension
 ```
 
 需要回退游戏状态时，在**录制**命令末尾加 `world`，例如：
@@ -16,9 +17,10 @@
 ```mcfunction
 /academy debug tick timeline record entity @s world
 /academy debug tick timeline record sphere ~ ~ ~ 24 world
+/academy debug tick timeline record dimension world
 ```
 
-单体跟随选中实体，球心固定在执行命令时的位置。让目标移动或施放技能，正常 20 TPS 下等约 5 秒，然后：
+单体跟随选中实体，球心固定在执行命令时的位置。`dimension` 选择命令所在维度，覆盖已加载的实体和区域，不会为了回放加载区块。让目标移动或施放技能，正常 20 TPS 下等约 5 秒，然后：
 
 ```mcfunction
 /academy debug tick timeline status
@@ -34,9 +36,28 @@
 
 `resume` 丢弃刚才倒过的未来，从当前落点继续录制；`close` 释放时间线并清空记录。两者只撤销自身的暂停，已有时间场继续生效。`/academy debug tick clear` 会清理所有维度的调试控制，不会接管技能或附属模组持有的时间线。
 
+## 多条时间线
+
+例如在同一维度录制两个互不相交的球，等待几秒后，分别以两倍速和半速倒放。`list` 和 `id` 的补全只列出当前维度的调试时间线，下面的 `<A>`、`<B>` 替换为对应的 UUID：
+
+```mcfunction
+/academy debug tick timeline record sphere ~ ~ ~ 8 world
+/academy debug tick timeline record sphere ~24 ~ ~ 8 world
+/academy debug tick timeline list
+/academy debug tick timeline id <A> rewind 80 2
+/academy debug tick timeline id <B> rewind 80 0.5
+/academy debug tick timeline id <A> close
+/academy debug tick timeline id <B> resume
+```
+
+- 只有一条调试时间线时可省略 `id <uuid>`。多条时不指定 ID 会报错；不会自动操作最新的一条。关闭或续录只清理该条的未来历史、动画、粒子和特效。
+- 每维度最多 8 条。维度录制与同维度的其他录制互斥；球不能相切或相交，不能重复选择同一实体，单体目标与球在建立时也不能重叠。这些限制不排斥普通加速、缓速和时停场。
+- 单体后来进入球内时，单体时间线保留该实体的状态与绑定表现，球不重复采样或回写。球的普通暂停仍然生效。单体结束后，球只能从下一次有效采样开始接管，不补录缺失历史。物品和经验由另一条时间线控制时，不核销跨线掉落。
+
 ## 范围与免疫
 
-- 记录窗口最多 200 刻，速度 0.25 到 4 倍，球半径最大 64 格。每帧最多记录 256 个符合条件的实体，超出时拒绝创建或终止该时间线。不会主动加载未加载的区块；历史记录只存在于内存。
+- 记录窗口最多 200 刻，速度 0.25 到 4 倍，球半径最大 64 格。单球每帧最多 256 个符合条件的实体，维度最多 2,048 个。服务端最多 32 条时间线，按单体 1、球 256、维度 2,048 预留容量，总和不超过 8,192。达到限制时拒绝新建；录制或续录超出单条预算时终止该条并释放暂停，不截断成部分实体的历史。
+- 维度范围与球形区域沿用相同的 `world` 支持列表和方块增量预算。只处理当前维度的加载内容，并非全存档回滚。实体通过游戏索引限量查询，未变动的样本共享上一帧数据；历史只保存在内存中。
 - 逆放和暂停复用 `ACADEMY_PAUSE` 来源的实体、学院调度和客户端表现通道。创造、旁观、此来源的时停免疫或全倍率免疫均生效。仅有其他来源的免疫不会自动豁免。用 `@s` 测试自身时请先切换为无免疫的生存玩家。
 - 只恢复连续在场、未骑乘或载客的实体。跨出球体、丢失记录、获得免疫或落点受阻后，本次回放不会越过断点继续写入。球内没有连续记录的非免疫实体仍受区域暂停约束。单体卸载、跨维度或没有可回退记录的死亡会结束时间线。
 - 两种模式都恢复位置、速度、朝向、着地状态及下落距离。不会倒扣游戏刻数、重复施法或撤销技能结算、成就、统计和外部系统的副作用。恢复模拟时仍按当前世界判定碰撞。
@@ -59,9 +80,9 @@
 
 ## 客户端表现
 
-客户端按服务端游标采样动作和相机，包括原版步态、挥手、受击、学院施法和飞翼，以及已接入的 GeckoLib 渲染器。粒子和技能特效使用录制的表现数据，已结束的效果可在对应时段重现，不重新施放技能。HUD、声音和未接入的第三方自定义动画不在回放范围内。
+客户端按每条时间线的独立游标采样动作和相机，包括原版步态、挥手、受击、学院施法和飞翼，以及已接入的 GeckoLib 渲染器。粒子和技能特效使用录制的表现数据，已结束的效果可在对应时段重现，不重新施放技能。HUD、声音和未接入的第三方自定义动画不在回放范围内。多时间线和维度使用逆流协议 v2，联机时客户端与服务端均需更新。
 
-单体只关联能确定来源的粒子或绑定主体的特效；没有主体的坐标效果按区域位置判定。物品拾取反馈不倒放。每个客户端只保存自己实际采集的画面数据；中途加入、未渲染、低帧率或超出缓存预算时，可能缺少部分视觉历史。原版粒子最多 65,536 个样本，VFXGraph 历史预算 64 MiB，独立手绘与后处理通道另有上限。
+单体只关联能确定来源的粒子或绑定主体的特效；没有主体的坐标效果按区域位置判定。物品拾取反馈不倒放。每个客户端只保存自己实际采集的画面数据；中途加入、未渲染、低帧率或超出缓存预算时，可能缺少部分视觉历史。多条时间线共享客户端预算：最多 2,048 个动画主体、65,536 个原版粒子样本、64 MiB VFXGraph 历史，独立手绘与后处理通道另有上限。
 
 ## 开发接入
 
@@ -81,7 +102,30 @@ var scope = TemporalScope.sphere(level.dimension(), center, radius);
 var timeline = TemporalApi.get(level.getServer()).record(scope, 200, TemporalTimeline.Profile.WORLD);
 ```
 
+维度模式使用 `TemporalScope.dimension(level.dimension())`，不接受全存档范围 `TemporalScope.save()`。
+
 由同一调用方管理 `mode()`、`profile()`、`availableTicks()`、`skippedChanges()`、`pause()`、`resume()` 和 `close()`，在能力结束、取消或异常退出时释放。不要在开始录制的同一刻就关闭句柄。复活后按 UUID 重新从服务端查找实体，不继续使用死亡前的对象。客户端新建跟随图可直接使用 `spawnFollow`；自定义定位的图可调用 `ActiveEffect.bindReplaySubject(actor)` 指定归属，不会更改图的实际锚点。
+
+### 附属实体状态
+
+在服务端线程、建立 `WORLD` 时间线之前，按实体类型注册独立的状态通道。例如下方的 `phase()` 和 `setPhaseAndSync()` 由附属实体自行实现：
+
+```java
+var registration = TemporalApi.get(server).registerReplayAdapter(
+        Identifier.fromNamespaceAndPath("example", "phase"), MY_ENTITY_TYPE, new TemporalReplayAdapter() {
+            @Override public byte[] capture(Entity entity) {
+                return new byte[]{((MyEntity) entity).phase()};
+            }
+            @Override public boolean restore(Entity entity, byte[] state) {
+                ((MyEntity) entity).setPhaseAndSync(state[0]);
+                return true;
+            }
+        });
+```
+
+`capture` 必须无副作用且同值同编码，可返回 `null` 留下断点。回放只在当前数据仍匹配后帧时传入前帧的副本。遇到断点、外部改写或 `restore` 返回 `false`，本轮不再对该实体的该通道继续向前追溯。拒绝时不要先写一部分。不要在回调中操作时间线、推进模拟、生成物品或结算技能。普通 `MOTION` 模式不会调用适配器。
+
+每服最多 64 个唯一 ID，每种实体最多 4 个通道，单样本最多 4 KiB，每条时间线每帧合计最多 32 KiB。超限或回调异常会在该条时间线内停用出错通道并计入 `skipped`。注册方在服务端线程直接调用 `registration.close()` 注销；现有录制立即停止调用，重新注册同名通道也不继承旧数据。未注册的模组私有数据不会自动录制。
 
 ## 验证
 

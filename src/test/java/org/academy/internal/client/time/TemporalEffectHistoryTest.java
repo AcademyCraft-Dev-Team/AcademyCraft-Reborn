@@ -13,6 +13,23 @@ class TemporalEffectHistoryTest {
     private final History<String> history = new History<>(64, 48);
 
     @Test
+    void branchingAndClosingOneTrackKeepsTheOthersGeometryAndSamples() {
+        var other = UUID.randomUUID();
+        var shared = new TemporalEffectHistory.SharedGeometry(48);
+        history.begin();
+        history.add(history.recording(id, 3, 0), null, 8, shared, () -> "first");
+        history.add(history.recording(other, 3, 0), null, 8, shared, () -> "second");
+        assertEquals("first", history.samples(id, 3).getFirst().data());
+        history.branch(id, 2);
+        history.forget(id);
+        assertEquals("second", history.samples(other, 3).getFirst().data());
+        history.begin();
+        history.add(history.recording(other, 4, 0), null, 8, shared, () -> "third");
+        assertEquals("second", history.samples(other, 3).getFirst().data());
+        assertEquals("third", history.samples(other, 4).getFirst().data());
+    }
+
+    @Test
     void earlyMasksDoNotAdvanceAgainWhenTheVisualPassStarts() {
         var masks = TemporalEffectHistory.Projection.<String>early(64, 48);
         masks.beginFrame();

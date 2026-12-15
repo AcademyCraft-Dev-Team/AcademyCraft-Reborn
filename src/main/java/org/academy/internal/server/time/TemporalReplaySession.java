@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PositionMoveRotation;
+import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -13,15 +14,16 @@ import org.academy.internal.common.authority.CallerAuthority;
 import org.academy.internal.common.network.TemporalReplayState;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** One server-thread recording per dimension; an entity cannot participate in two histories. */
+/** One independent cursor and hold. The coordinator assigns each actor to at most one writer. */
 final class TemporalReplaySession implements TemporalTimeline {
-    private static final int MAX_ENTITIES = 256;
+    private static final EntityTypeTest<Entity, Entity> ALL = EntityTypeTest.forClass(Entity.class);
     private static final Set<TemporalChannel> CHANNELS =
             Set.of(TemporalChannel.ENTITY, TemporalChannel.ACADEMY_SCHEDULER, TemporalChannel.CLIENT_VISUAL);
     private static final Set<TemporalChannel> REGION_CHANNELS = Set.of(
@@ -35,11 +37,14 @@ final class TemporalReplaySession implements TemporalTimeline {
     private final ServerLevel level;
     private final TemporalScope scope;
     private final @Nullable UUID subject;
+    private final @Nullable AABB bounds;
+    private final ArrayList<Entity> candidates = new ArrayList<>();
     private final int originalId;
     private final Profile profile;
     private final TemporalHistory<Map<UUID, TemporalActorFrame>> history;
     private final @Nullable TemporalBlockHistory blocks;
     private final @Nullable TemporalLifecycle life;
+    private final TemporalReplayAdapters.@Nullable Recording adapters;
     private int skipped;
     private final CallerAuthority.Origin owner;
     private final Set<UUID> continuous = new HashSet<>();
@@ -57,20 +62,24 @@ final class TemporalReplaySession implements TemporalTimeline {
         this.debug = debug;
         this.profile = profile;
         subject = scope instanceof TemporalScope.Entities entities ? entities.entityIds().iterator().next() : null;
+        bounds = scope instanceof TemporalScope.Sphere sphere
+                ? new AABB(sphere.center(), sphere.center()).inflate(sphere.radius()) : null;
         originalId = subject == null ? -1 : level.getEntity(subject).getId();
         life = profile == Profile.WORLD ? new TemporalLifecycle(runtime, level, scope) : null;
+        adapters = profile == Profile.WORLD ? runtime.replayAdapters().open() : null;
         history = new TemporalHistory<>(ticks, capture(Map.of()));
-        blocks = profile == Profile.WORLD && scope instanceof TemporalScope.Sphere sphere
-                ? new TemporalBlockHistory(level, sphere) : null;
+        blocks = profile == Profile.WORLD && subject == null ? new TemporalBlockHistory(level, scope) : null;
     }
 
+    ServerLevel level() { return level; }
     @Override public UUID id() { return id; }
     @Override public TemporalScope scope() { return scope; }
     @Override public Mode mode() { return mode; }
     @Override public int availableTicks() { return mode == Mode.CLOSED ? 0 : history.available(); }
     @Override public Profile profile() { return profile; }
     @Override public int skippedChanges() {
-        return skipped + (blocks == null ? 0 : blocks.skipped()) + (life == null ? 0 : life.skipped());
+        return skipped + (blocks == null ? 0 : blocks.skipped()) + (life == null ? 0 : life.skipped())
+                + (adapters == null ? 0 : adapters.skipped());
     }
 
     @Override
@@ -122,12 +131,20 @@ final class TemporalReplaySession implements TemporalTimeline {
         // A plain pause can happen between an event and its first post-event sample.
         if (traversed) {
             // Do not bridge an immunity/visibility gap by resuming at that gap.
-            var endpoint = new HashMap<>(capture(history.frame((long) history.time())));
+            Map<UUID, TemporalActorFrame> endpoint;
+            try {
+                endpoint = new HashMap<>(capture(history.frame((long) history.time())));
+            } catch (RuntimeException failure) {
+                // An area can exceed its recording budget while held. Never strand the pause.
+                stop();
+                throw failure;
+            }
             endpoint.keySet().retainAll(continuous);
             history.branch(endpoint);
             if (life != null) life.branch(history.upperTick());
         }
         if (blocks != null) blocks.branch(history.upperTick());
+        if (adapters != null) adapters.resume();
         mode = Mode.RECORDING;
         sync();
         unlock();
@@ -144,6 +161,7 @@ final class TemporalReplaySession implements TemporalTimeline {
         if (!level.getServer().isSameThread() || mode == Mode.CLOSED) {
             throw new IllegalStateException("Timeline is closed or accessed off the server thread");
         }
+        runtime.replayAdapters().requireIdle();
         if (!CallerAuthority.sameOwner(CallerAuthority.after(TemporalReplaySession.class, method), owner)) {
             throw new SecurityException("Timeline is owned by another mod");
         }
@@ -152,7 +170,7 @@ final class TemporalReplaySession implements TemporalTimeline {
     void stop() {
         if (mode == Mode.CLOSED) return;
         mode = Mode.CLOSED;
-        runtime.removeTimeline(level, this);
+        runtime.removeTimeline(this);
         try {
             sync();
         } finally {
@@ -211,12 +229,15 @@ final class TemporalReplaySession implements TemporalTimeline {
             if (blocks != null) blocks.rewind(t + 1, t);
             if (life != null) life.rewind(t, frame, continuous);
             continuous.retainAll(frame.keySet());
-            if (life != null) continuous.removeIf(uuid -> !restoreState(uuid, frame.get(uuid)));
+            if (life != null) {
+                var later = adapters == null ? null : history.frame(t + 1);
+                continuous.removeIf(uuid -> !restoreState(uuid, frame.get(uuid), later == null ? null : later.get(uuid)));
+            }
         }
         continuous.removeIf(uuid -> !restore(uuid));
     }
 
-    private boolean restoreState(UUID uuid, TemporalActorFrame state) {
+    private boolean restoreState(UUID uuid, TemporalActorFrame state, @Nullable TemporalActorFrame later) {
         var entity = level.getEntity(uuid);
         if (!eligible(entity) || !state.motion().apply(level, entity, recordedId(entity))) {
             skipped++;
@@ -224,6 +245,10 @@ final class TemporalReplaySession implements TemporalTimeline {
         }
         if (state.living() != null && entity instanceof LivingEntity living && !state.living().restore(living)) {
             skipped++;
+        }
+        if (adapters != null && eligible(entity)) {
+            var expected = later != null && later.motion().entityId() == state.motion().entityId() ? later.custom() : null;
+            adapters.restore(entity, expected, state.custom());
         }
         return true;
     }
@@ -242,7 +267,9 @@ final class TemporalReplaySession implements TemporalTimeline {
                 state = later.motion().towards(state, fraction);
             }
         }
-        if (!state.apply(level, entity, recordedId(entity))) return false;
+        // Integer WORLD seeks already applied the final motion while crossing the discrete frame.
+        int recorded = recordedId(entity);
+        if (state.entityId() != recorded || !state.matches(entity) && !state.apply(level, entity, recorded)) return false;
         runtime.entityTracking().update(entity, 0);
         return true;
     }
@@ -267,6 +294,7 @@ final class TemporalReplaySession implements TemporalTimeline {
     private boolean eligible(@Nullable Entity entity) {
         return entity != null && entity.isAlive() && !entity.isPassenger() && !entity.isVehicle()
                 && scope.contains(level.dimension(), entity.position(), entity.getUUID())
+                && (subject != null || !runtime.hasSingleTimeline(entity.getUUID()))
                 && !runtime.isImmune(entity, SOURCE) && !runtime.isRateImmune(entity, SOURCE);
     }
 
@@ -283,28 +311,61 @@ final class TemporalReplaySession implements TemporalTimeline {
 
     private TemporalActorFrame snapshot(Entity entity, @Nullable TemporalActorFrame previous) {
         int recorded = recordedId(entity);
-        var prior = previous != null && previous.motion().entityId() == recorded ? previous.living() : null;
+        if (previous != null && previous.motion().entityId() != recorded) previous = null;
         var state = life != null && entity instanceof LivingEntity living
-                ? TemporalLivingFrame.capture(living, prior) : null;
-        return new TemporalActorFrame(TemporalMotion.capture(entity, recorded), state);
+                ? TemporalLivingFrame.capture(living, previous == null ? null : previous.living()) : null;
+        var custom = adapters == null ? null : adapters.capture(entity, previous == null ? null : previous.custom());
+        if (previous != null && previous.living() == state && previous.custom() == custom
+                && previous.motion().matches(entity)) return previous;
+        return new TemporalActorFrame(TemporalMotion.capture(entity, recorded), state, custom);
     }
 
     private Map<UUID, TemporalActorFrame> capture(Map<UUID, TemporalActorFrame> previous) {
+        if (adapters != null) adapters.beginFrame();
         if (subject != null) {
             var entity = level.getEntity(subject);
-            return eligible(entity) ? Map.of(subject, snapshot(entity, previous.get(subject))) : Map.of();
+            if (!eligible(entity)) return Map.of();
+            var prior = previous.get(subject);
+            var frame = snapshot(entity, prior);
+            return frame == prior ? previous : Map.of(subject, frame);
         }
-        var sphere = (TemporalScope.Sphere) scope;
-        var bounds = new AABB(sphere.center(), sphere.center()).inflate(sphere.radius());
-        var frame = new HashMap<UUID, TemporalActorFrame>();
-        for (var entity : level.getEntities((Entity) null, bounds, this::eligible)) {
-            if (frame.size() == MAX_ENTITIES) throw new IllegalStateException("Timeline exceeds 256 entities");
-            frame.put(entity.getUUID(), snapshot(entity, previous.get(entity.getUUID())));
+        int limit = TemporalReplayCoordinator.capacity(scope);
+        try {
+            // Bound the query itself, before copying equipment or invoking any external samplers.
+            if (bounds == null) level.getEntities(ALL, this::eligible, candidates, limit + 1);
+            else level.getEntities(ALL, bounds, this::eligible, candidates, limit + 1);
+            if (candidates.size() > limit) throw new IllegalStateException("Timeline exceeds " + limit + " entities");
+            return sampleCandidates(previous);
+        } finally {
+            candidates.clear();
         }
-        return frame;
+    }
+
+    private Map<UUID, TemporalActorFrame> sampleCandidates(Map<UUID, TemporalActorFrame> previous) {
+        int size = candidates.size();
+        if (size == 0) return Map.of();
+        Map<UUID, TemporalActorFrame> frame = size == previous.size() ? null : HashMap.newHashMap(size);
+        for (int i = 0; i < size; i++) {
+            var entity = candidates.get(i);
+            var uuid = entity.getUUID();
+            var prior = previous.get(uuid);
+            var next = snapshot(entity, prior);
+            if (frame == null) {
+                if (next == prior) continue;
+                // Allocate only on the first difference; unchanged frames share the entire map.
+                frame = HashMap.newHashMap(size);
+                for (int j = 0; j < i; j++) {
+                    var key = candidates.get(j).getUUID();
+                    frame.put(key, previous.get(key));
+                }
+            }
+            frame.put(uuid, next);
+        }
+        return frame == null ? previous : frame;
     }
 
     void sync() {
+        if (level.players().isEmpty()) return;
         var sphere = scope instanceof TemporalScope.Sphere s ? s : null;
         var packet = new TemporalReplayState(level.dimension().identifier(), id, mode, history.firstTick(),
                 history.time(), subject, sphere == null ? Vec3.ZERO : sphere.center(), sphere == null ? 0 : sphere.radius(),

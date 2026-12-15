@@ -158,7 +158,10 @@ public final class TemporalEffectHistory {
             var level = Minecraft.getInstance().level;
             if (level == null) return false;
             var entity = level.getEntity(actor);
-            if (entity == null || entity.isRemoved()) return track.spatial();
+            if (entity == null || entity.isRemoved()) {
+                var owner = TemporalReplayClient.subject(actor);
+                return owner != null ? owner == track : track.spatial();
+            }
             var current = TemporalReplayClient.track(entity);
             return current != null && current.id().equals(track.id());
         }
@@ -208,7 +211,10 @@ public final class TemporalEffectHistory {
                     || mesh != null && mesh.bytes > limit - bytes) return;
             while (retained + bytes + (mesh == null ? 0 : mesh.cost()) > limit) {
                 NavigableMap<Long, Frame<T>> oldest = null;
-                for (var frames : tracks.values()) {
+                for (var entry : tracks.entrySet()) {
+                    var track = TemporalReplayClient.get(entry.getKey());
+                    if (track != null && track.playing()) continue;
+                    var frames = entry.getValue();
                     if (!frames.isEmpty() && (oldest == null
                             || frames.firstEntry().getValue().sequence < oldest.firstEntry().getValue().sequence)) {
                         oldest = frames;

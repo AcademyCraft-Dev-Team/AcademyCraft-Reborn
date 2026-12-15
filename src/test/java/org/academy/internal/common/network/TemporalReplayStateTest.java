@@ -16,18 +16,21 @@ class TemporalReplayStateTest {
     private static final Identifier DIMENSION = Identifier.withDefaultNamespace("overworld");
 
     @Test
-    void roundTripsBothScopesAndAllModesWithoutLosingFractionalTime() {
+    void roundTripsAllScopesAndModesWithoutLosingFractionalTime() {
         var id = UUID.randomUUID();
         for (var mode : Mode.values()) {
             for (var profile : Profile.values()) {
                 roundTrip(new TemporalReplayState(DIMENSION, id, mode, 8, 13.75, UUID.randomUUID(), Vec3.ZERO, 0, profile));
                 roundTrip(new TemporalReplayState(DIMENSION, id, mode, 512, 518.25, null, new Vec3(-3, 40, 6.5), 12, profile));
+                var level = new TemporalReplayState(DIMENSION, id, mode, 3, 4.5, null, Vec3.ZERO, 0, profile);
+                assertTrue(level.dimensionWide());
+                roundTrip(level);
             }
         }
     }
 
     @Test
-    void motionAndOldClientsUseTheUnextendedCursor() {
+    void motionUsesTheUnextendedCursor() {
         var packet = new TemporalReplayState(DIMENSION, UUID.randomUUID(), Mode.RECORDING, 0, 0, null, Vec3.ZERO, 6);
         var buffer = new FriendlyByteBuf(Unpooled.buffer());
         try {
@@ -59,9 +62,13 @@ class TemporalReplayStateTest {
             assertThrows(IllegalArgumentException.class, () ->
                     new TemporalReplayState(DIMENSION, id, Mode.REWINDING, 1, time, null, Vec3.ZERO, 4));
         }
-        for (double radius : new double[]{-1, 0, 65, Double.NaN}) {
+        for (double radius : new double[]{-1, 65, Double.NaN}) {
             assertThrows(IllegalArgumentException.class, () ->
                     new TemporalReplayState(DIMENSION, id, Mode.RECORDING, 0, 0, null, Vec3.ZERO, radius));
         }
+        assertThrows(IllegalArgumentException.class, () ->
+                new TemporalReplayState(DIMENSION, id, Mode.RECORDING, 0, 0, null, new Vec3(1, 0, 0), 0));
+        assertThrows(IllegalArgumentException.class, () ->
+                new TemporalReplayState(DIMENSION, id, Mode.RECORDING, 0, 0, id, Vec3.ZERO, 1));
     }
 }

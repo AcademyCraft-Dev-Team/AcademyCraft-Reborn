@@ -5,6 +5,7 @@ import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.server.time.TemporalTimeline;
 import org.academy.internal.common.network.TemporalEntityState.Anchor;
@@ -12,18 +13,22 @@ import org.academy.internal.common.network.TemporalReplayState;
 import org.academy.internal.common.network.TemporalVisualFields;
 import org.jspecify.annotations.Nullable;
 
+import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 
-/** Client-thread projection of the server's current recording. Never drives gameplay ticks. */
+/** Client-thread projection of the server's independent cursors. Never drives gameplay ticks. */
 public final class TemporalReplayClient {
-    private static @Nullable Track current;
+    private static final Tracks TRACKS = new Tracks();
+    private static @Nullable ClientLevel level;
 
     private TemporalReplayClient() {}
 
     public static boolean active() {
-        return current != null;
+        return !TRACKS.byId.isEmpty();
     }
 
     public static boolean immune(Entity entity) {
@@ -31,68 +36,127 @@ public final class TemporalReplayClient {
     }
 
     public static @Nullable Track get(UUID id) {
-        return current != null && current.id().equals(id) ? current : null;
+        return TRACKS.byId.get(id);
+    }
+
+    static @Nullable Track subject(UUID uuid) {
+        return TRACKS.subjects.get(uuid);
+    }
+
+    static boolean inLevel(Level current) {
+        return current == level;
     }
 
     public static @Nullable Track track(Entity entity) {
-        var track = current;
-        if (track == null || entity.level() != track.level || immune(entity)
+        if (!active() || entity.level() != level || immune(entity)
                 || entity.isPassenger() || entity.isVehicle()) return null;
-        if (!track.spatial()) return entity.getUUID().equals(track.state.subject()) ? track : null;
-        return track(entity.getX(), entity.getY(), entity.getZ());
+        return TRACKS.find(entity.getUUID(), entity.getX(), entity.getY(), entity.getZ());
     }
 
     public static @Nullable Track track(double x, double y, double z) {
-        var track = current;
-        if (track == null || !track.spatial()) return null;
-        var state = track.state;
-        return state.center().distanceToSqr(x, y, z) <= state.radius() * state.radius() ? track : null;
+        return TRACKS.find(null, x, y, z);
     }
 
-    static void receive(ClientLevel level, TemporalReplayState state) {
-        if (!level.dimension().identifier().equals(state.dimension())) return;
-        if (state.mode() == TemporalTimeline.Mode.CLOSED) {
-            if (get(state.id()) != null) clear();
+    static void forEachRecording(ClientLevel current, BiConsumer<Entity, Track> record) {
+        if (current != level) return;
+        for (var area : TRACKS.areas) {
+            if (area.playing()) continue;
+            // Include offscreen entities and the local player, whose body need not be rendered.
+            for (var entity : current.entitiesForRendering()) {
+                var track = track(entity);
+                if (track != null && !track.playing()) record.accept(entity, track);
+            }
             return;
         }
-        if (current == null || current.level != level || !current.id().equals(state.id())) {
-            clear();
-            current = new Track(level, state);
-            return;
-        }
-        var track = current;
-        boolean branch = track.playing() && state.mode() == TemporalTimeline.Mode.RECORDING;
-        track.previous.clear();
-        track.start = state.mode() == TemporalTimeline.Mode.REWINDING ? track.state.time() : state.time();
-        track.state = state;
-        if (branch) {
-            TemporalAnimationHistory.branch(track.id(), track.tick());
-            TemporalParticleHistory.branch(track.id(), track.tick());
-            TemporalEffectHistory.branch(track.id(), track.tick());
+        // Single-subject recordings do not need a sweep of every loaded entity.
+        for (var track : TRACKS.subjects.values()) {
+            if (track.playing()) continue;
+            var entity = current.getEntity(track.state.subject());
+            if (entity != null && track(entity) == track) record.accept(entity, track);
         }
     }
 
-    static void unload(ClientLevel level) {
-        if (current != null && current.level == level) clear();
+    static void receive(ClientLevel current, TemporalReplayState state) {
+        if (!current.dimension().identifier().equals(state.dimension())) return;
+        if (level != current) clear();
+        level = current;
+        TRACKS.receive(state);
+    }
+
+    static void unload(ClientLevel unloaded) {
+        if (level == unloaded) clear();
     }
 
     static void clear() {
-        if (current == null) return;
-        var id = current.id();
-        current = null;
-        TemporalAnimationHistory.forget(id);
-        TemporalParticleHistory.forget(id);
-        TemporalEffectHistory.forget(id);
+        level = null;
+        for (var id : List.copyOf(TRACKS.byId.keySet())) TRACKS.forget(id);
+    }
+
+    static final class Tracks {
+        private final Map<UUID, Track> byId = new HashMap<>();
+        private final Map<UUID, Track> subjects = new HashMap<>();
+        private Track[] areas = {};
+
+        @Nullable Track find(@Nullable UUID actor, double x, double y, double z) {
+            if (actor != null) {
+                var subject = subjects.get(actor);
+                if (subject != null) return subject;
+            }
+            for (var track : areas) {
+                var state = track.state;
+                if (state.dimensionWide() || state.center().distanceToSqr(x, y, z) <= state.radius() * state.radius()) {
+                    return track;
+                }
+            }
+            return null;
+        }
+
+        void receive(TemporalReplayState state) {
+            if (state.mode() == TemporalTimeline.Mode.CLOSED) {
+                forget(state.id());
+                return;
+            }
+            var track = byId.get(state.id());
+            if (track == null) {
+                if (byId.size() >= TemporalTimeline.MAX_TIMELINES_PER_DIMENSION) return;
+                track = new Track(state);
+                byId.put(state.id(), track);
+                if (track.spatial()) indexAreas();
+                else subjects.put(state.subject(), track);
+                return;
+            }
+            boolean branch = track.playing() && state.mode() == TemporalTimeline.Mode.RECORDING;
+            track.previous.clear();
+            track.start = state.mode() == TemporalTimeline.Mode.REWINDING ? track.state.time() : state.time();
+            track.state = state;
+            if (branch) {
+                TemporalAnimationHistory.branch(track.id(), track.tick());
+                TemporalParticleHistory.branch(track.id(), track.tick());
+                TemporalEffectHistory.branch(track.id(), track.tick());
+            }
+        }
+
+        private void forget(UUID id) {
+            var track = byId.remove(id);
+            if (track == null) return;
+            if (track.spatial()) indexAreas();
+            else subjects.remove(track.state.subject(), track);
+            TemporalAnimationHistory.forget(id);
+            TemporalParticleHistory.forget(id);
+            TemporalEffectHistory.forget(id);
+        }
+
+        private void indexAreas() {
+            areas = byId.values().stream().filter(Track::spatial).toArray(Track[]::new);
+        }
     }
 
     public static final class Track {
-        private final ClientLevel level;
         private final Map<Entity, Anchor> previous = new IdentityHashMap<>();
         private TemporalReplayState state;
         private double start;
 
-        private Track(ClientLevel level, TemporalReplayState state) {
-            this.level = level;
+        private Track(TemporalReplayState state) {
             this.state = state;
             this.start = state.time();
         }
@@ -114,21 +178,22 @@ public final class TemporalReplayClient {
     }
 
     static void anchor(Entity entity, @Nullable Anchor previous) {
-        if (previous == null || current == null || current.start == current.state.time()) return;
+        if (previous == null) return;
         var track = track(entity);
-        if (track != null) track.previous.putIfAbsent(entity, previous);
+        if (track != null && track.start != track.state.time()) track.previous.putIfAbsent(entity, previous);
     }
 
     static @Nullable Vec3 position(Entity entity, float frame) {
-        if (current == null || current.previous.isEmpty()) return null;
-        var previous = current.previous.get(entity);
-        return previous != null && track(entity) != null ? previous.position().lerp(entity.position(), frame) : null;
+        var track = track(entity);
+        var previous = track == null ? null : track.previous.get(entity);
+        return previous == null ? null : previous.position().lerp(entity.position(), frame);
     }
 
     public static @Nullable Anchor interpolatedAnchor(Entity entity, float frame) {
-        var position = position(entity, frame);
-        if (position == null) return null;
-        var previous = current.previous.get(entity);
+        var track = track(entity);
+        var previous = track == null ? null : track.previous.get(entity);
+        if (previous == null) return null;
+        var position = previous.position().lerp(entity.position(), frame);
         float body = entity instanceof net.minecraft.world.entity.LivingEntity living ? living.yBodyRot : entity.getYRot();
         return new Anchor(position, Mth.rotLerp(frame, previous.yaw(), entity.getYRot()),
                 Mth.lerp(frame, previous.pitch(), entity.getXRot()), Mth.rotLerp(frame, previous.bodyYaw(), body),

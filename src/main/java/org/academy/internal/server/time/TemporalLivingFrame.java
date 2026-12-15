@@ -15,10 +15,14 @@ record TemporalLivingFrame(float health, float absorption, int air, int fire, in
     static TemporalLivingFrame capture(LivingEntity entity, @Nullable TemporalLivingFrame previous) {
         var effects = TemporalStatusFrame.capture(entity, previous == null ? null : previous.effects);
         var equipment = TemporalEquipmentFrame.capture(entity, previous == null ? null : previous.equipment);
-        var sample = new TemporalLivingFrame(entity.getHealth(), entity.getAbsorptionAmount(), entity.getAirSupply(),
+        if (previous != null && previous.effects == effects && previous.equipment == equipment
+                && previous.health == entity.getHealth() && previous.absorption == entity.getAbsorptionAmount()
+                && previous.air == entity.getAirSupply() && previous.fire == entity.getRemainingFireTicks()
+                && previous.frozen == entity.getTicksFrozen() && previous.hurtTime == entity.hurtTime
+                && previous.hurtDuration == entity.hurtDuration) return previous;
+        return new TemporalLivingFrame(entity.getHealth(), entity.getAbsorptionAmount(), entity.getAirSupply(),
                 entity.getRemainingFireTicks(), entity.getTicksFrozen(), entity.hurtTime, entity.hurtDuration,
                 effects, equipment);
-        return sample.equals(previous) ? previous : sample;
     }
 
     boolean restore(LivingEntity entity) {

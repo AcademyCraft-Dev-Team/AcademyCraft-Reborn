@@ -8,6 +8,51 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class TemporalParticleHistoryTest {
     @Test
+    void sharesOneBudgetInCaptureOrderAcrossUnrelatedTickCounters() {
+        var budget = new TemporalParticleHistory.Budget<Object, String>(3);
+        var first = new TemporalParticleHistory.Frames<>(budget);
+        var second = new TemporalParticleHistory.Frames<>(budget);
+        var particle = new Object();
+        first.begin(100, 100);
+        first.put(particle, "oldest");
+        second.begin(0, 0);
+        second.put(particle, "second");
+        first.begin(101, 100);
+        first.put(particle, "newer");
+        second.begin(1, 0);
+        second.put(particle, "newest");
+        assertTrue(first.at(100).isEmpty());
+        assertEquals("second", second.at(0).get(particle));
+        assertEquals("newer", first.at(101).get(particle));
+        assertEquals("newest", second.at(1).get(particle));
+    }
+
+    @Test
+    void protectsPlayingHistoryAndReleasesSamplesOnBranchAndClose() {
+        var budget = new TemporalParticleHistory.Budget<Object, Integer>(2);
+        var first = new TemporalParticleHistory.Frames<>(budget);
+        var second = new TemporalParticleHistory.Frames<>(budget);
+        var particle = new Object();
+        first.begin(1, 0);
+        first.put(particle, 1);
+        first.begin(2, 0);
+        first.put(particle, 2);
+        first.hold();
+        second.begin(1, 0);
+        second.put(particle, 3);
+        assertTrue(second.at(1).isEmpty());
+        assertEquals(1, first.at(1).get(particle));
+        first.branch(1);
+        second.put(particle, 4);
+        assertEquals(4, second.at(1).get(particle));
+        first.clear();
+        second.begin(2, 0);
+        second.put(particle, 5);
+        assertEquals(4, second.at(1).get(particle));
+        assertEquals(5, second.at(2).get(particle));
+    }
+
+    @Test
     void reverseCrossesDeathAndBirthWithoutTreatingMissingPacketsAsDeath() {
         var frames = new TemporalParticleHistory.Frames<Object, Integer>(12);
         var particle = new Object();

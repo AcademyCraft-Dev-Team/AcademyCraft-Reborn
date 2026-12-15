@@ -1,6 +1,7 @@
 package org.academy.internal.server.time;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.ServerTickRateManager;
@@ -10,6 +11,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.BlockEventData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
@@ -31,6 +33,7 @@ import org.academy.api.server.time.TemporalFieldLease;
 import org.academy.api.server.time.TemporalImmunityLease;
 import org.academy.api.server.time.TemporalImmunityPolicy;
 import org.academy.api.server.time.TemporalPauseSource;
+import org.academy.api.server.time.TemporalReplayAdapter;
 import org.academy.api.server.time.TemporalService;
 import org.academy.api.server.time.TemporalScope;
 import org.academy.api.server.time.TemporalTimeline;
@@ -97,7 +100,8 @@ public final class TemporalRuntime implements TemporalService {
             new TemporalImmunityState();
     private final TemporalImmunityState transientRateImmunities = new TemporalImmunityState();
     private final Map<UUID, TemporalField> temporalFields = new LinkedHashMap<>();
-    private final Map<ServerLevel, TemporalReplaySession> timelines = new IdentityHashMap<>();
+    private final TemporalReplayCoordinator timelines = new TemporalReplayCoordinator();
+    private final TemporalReplayAdapters replayAdapters;
     private final TemporalEntityTracking entityTracking = new TemporalEntityTracking(this);
     private final Map<UUID, TemporalFieldLease> debugFieldLeases =
             new LinkedHashMap<>();
@@ -153,7 +157,21 @@ public final class TemporalRuntime implements TemporalService {
 
     public TemporalRuntime(MinecraftServer server) {
         this.server = server;
+        replayAdapters = new TemporalReplayAdapters(server);
         savedData = TemporalSavedData.get(server);
+    }
+
+    @Override
+    public TemporalReplayAdapter.Registration registerReplayAdapter(
+            Identifier id, EntityType<?> type, TemporalReplayAdapter adapter
+    ) {
+        requireServerThread();
+        requireActive();
+        return replayAdapters.register(id, type, adapter, leaseOwnerAfterAcquire("registerReplayAdapter"));
+    }
+
+    TemporalReplayAdapters replayAdapters() {
+        return replayAdapters;
     }
 
     @Override
@@ -175,9 +193,15 @@ public final class TemporalRuntime implements TemporalService {
                                            CallerAuthority.Origin owner, boolean debug) {
         requireServerThread();
         requireActive();
+        replayAdapters.requireIdle();
         java.util.Objects.requireNonNull(profile, "profile");
+        if (historyTicks < 1 || historyTicks > TemporalTimeline.MAX_TICKS) {
+            throw new IllegalArgumentException("History must be 1.." + TemporalTimeline.MAX_TICKS + " ticks");
+        }
         ServerLevel level;
-        if (scope instanceof TemporalScope.Sphere sphere && sphere.radius() <= TemporalTimeline.MAX_RADIUS) {
+        if (scope instanceof TemporalScope.Dimension dimension) {
+            level = server.getLevel(dimension.dimension());
+        } else if (scope instanceof TemporalScope.Sphere sphere && sphere.radius() <= TemporalTimeline.MAX_RADIUS) {
             level = server.getLevel(sphere.dimension());
         } else if (scope instanceof TemporalScope.Entities entities && entities.entityIds().size() == 1) {
             var entity = resolveEntity(entities.entityIds().iterator().next());
@@ -190,12 +214,12 @@ public final class TemporalRuntime implements TemporalService {
             }
             level = (ServerLevel) entity.level();
         } else {
-            throw new IllegalArgumentException("Select one entity or a sphere of radius <= 64");
+            throw new IllegalArgumentException("Select one entity, a sphere of radius <= 64, or one dimension");
         }
         if (level == null) throw new IllegalStateException("Timeline dimension is unavailable");
-        if (timelines.containsKey(level)) throw new IllegalStateException("This dimension already has a timeline");
+        timelines.check(level, scope);
         var session = new TemporalReplaySession(this, level, scope, historyTicks, owner, debug, profile);
-        timelines.put(level, session);
+        timelines.add(session);
         try {
             session.sync();
         } catch (RuntimeException error) {
@@ -205,22 +229,42 @@ public final class TemporalRuntime implements TemporalService {
         return session;
     }
 
-    @Nullable TemporalReplaySession recording(ServerLevel level) {
-        var session = timelines.get(level);
-        return session != null && session.profile() == TemporalTimeline.Profile.WORLD
-                && session.mode() == TemporalTimeline.Mode.RECORDING ? session : null;
+    boolean hasSingleTimeline(UUID id) {
+        return timelines.hasSingle(id);
+    }
+
+    boolean inAreaTimeline(Entity entity) {
+        return timelines.inArea(entity);
+    }
+
+    @Nullable TemporalReplaySession recording(ServerLevel level, Entity entity) {
+        return timelines.recording(level, entity);
+    }
+
+    public List<TemporalTimeline> debugTimelines(ServerLevel level) {
+        requireAcademyStateCaller("debugTimelines");
+        requireServerThread();
+        return timelines.debug(level);
     }
 
     public TemporalTimeline debugTimeline(ServerLevel level) {
         requireAcademyStateCaller("debugTimeline");
         requireServerThread();
-        var session = timelines.get(level);
-        if (session == null || !session.debug) throw new IllegalStateException("No debug timeline in this dimension");
-        return session;
+        var sessions = timelines.debug(level);
+        if (sessions.isEmpty()) throw new IllegalStateException("No debug timeline in this dimension");
+        if (sessions.size() > 1) throw new IllegalStateException("Use timeline list and timeline id <uuid> ...");
+        return sessions.getFirst();
     }
 
-    void removeTimeline(ServerLevel level, TemporalReplaySession session) {
-        timelines.remove(level, session);
+    public TemporalTimeline debugTimeline(ServerLevel level, UUID id) {
+        requireAcademyStateCaller("debugTimeline");
+        requireServerThread();
+        for (var session : timelines.debug(level)) if (session.id().equals(id)) return session;
+        throw new IllegalStateException("No such debug timeline in this dimension");
+    }
+
+    void removeTimeline(TemporalReplaySession session) {
+        timelines.remove(session);
     }
 
     @Override
@@ -502,9 +546,8 @@ public final class TemporalRuntime implements TemporalService {
     public int clearDebugControls() {
         requireAcademyStateCaller("clearDebugControls");
         requireServerThread();
-        var debugTimelines = timelines.values().stream().filter(session -> session.debug).toList();
-        debugTimelines.forEach(TemporalReplaySession::stop);
-        return debugTimelines.size() + clearDebugFields() + clearDebugImmunities();
+        replayAdapters.requireIdle();
+        return timelines.stop(true) + clearDebugFields() + clearDebugImmunities();
     }
 
     @Override
@@ -1167,16 +1210,7 @@ public final class TemporalRuntime implements TemporalService {
         requireServerThread();
         if (stopped) return;
         heartbeat++;
-        if (!timelines.isEmpty()) {
-            for (var session : List.copyOf(timelines.values())) {
-                try {
-                    session.tick();
-                } catch (RuntimeException failure) {
-                    AcademyCraft.LOGGER.warn("Releasing failed temporal timeline {}", session.id(), failure);
-                    session.stop();
-                }
-            }
-        }
+        timelines.tick();
         entityTracking.flushVisualFields(server.getPlayerList().getPlayers());
         entityTracking.refreshFrozen();
         preparePlayerTickPlans();
@@ -1286,9 +1320,12 @@ public final class TemporalRuntime implements TemporalService {
     }
 
     public void shutdown() {
+        requireAcademyStateCaller("shutdown");
         requireServerThread();
+        replayAdapters.requireIdle();
         if (stopped) return;
-        List.copyOf(timelines.values()).forEach(TemporalReplaySession::stop);
+        timelines.stop(false);
+        replayAdapters.clear();
         stopped = true;
         entityTracking.clear();
         debugFieldLeases.clear();

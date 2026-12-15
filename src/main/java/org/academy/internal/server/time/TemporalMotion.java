@@ -23,6 +23,13 @@ record TemporalMotion(int entityId, Vec3 position, Vec3 velocity, float yaw, flo
                 entity.getYHeadRot(), entity.onGround(), entity.fallDistance);
     }
 
+    boolean matches(Entity entity) {
+        return position.equals(entity.position()) && velocity.equals(entity.getDeltaMovement())
+                && yaw == entity.getYRot() && pitch == entity.getXRot()
+                && body == (entity instanceof LivingEntity living ? living.yBodyRot : entity.getYRot())
+                && head == entity.getYHeadRot() && grounded == entity.onGround() && fallDistance == entity.fallDistance;
+    }
+
     TemporalMotion towards(TemporalMotion earlier, double fraction) {
         float t = (float) fraction;
         return new TemporalMotion(entityId, position.lerp(earlier.position, fraction),

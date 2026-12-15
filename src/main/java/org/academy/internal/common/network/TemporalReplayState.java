@@ -32,9 +32,15 @@ public record TemporalReplayState(Identifier dimension, UUID id, TemporalTimelin
         Objects.requireNonNull(profile);
         if (firstTick < 0 || !Double.isFinite(time) || time < firstTick || time - firstTick > TemporalTimeline.MAX_TICKS
                 || !Double.isFinite(center.lengthSqr()) || !Double.isFinite(radius)
-                || (subject == null ? radius <= 0 || radius > TemporalTimeline.MAX_RADIUS : radius != 0)) {
+                || radius < 0 || radius > TemporalTimeline.MAX_RADIUS
+                || (subject != null && radius != 0) || (radius == 0 && !Vec3.ZERO.equals(center))) {
             throw new IllegalArgumentException("Invalid temporal replay cursor or scope");
         }
+    }
+
+    /** Matches the zero-radius convention used by dimension-wide visual fields. */
+    public boolean dimensionWide() {
+        return subject == null && radius == 0;
     }
 
     private void write(FriendlyByteBuf buf) {
@@ -51,7 +57,7 @@ public record TemporalReplayState(Identifier dimension, UUID id, TemporalTimelin
             buf.writeDouble(center.z);
             buf.writeDouble(radius);
         }
-        // Motion-only recordings keep their original payload, including on mixed-version servers.
+        // Motion-only recordings keep their original payload.
         if (profile != Profile.MOTION) buf.writeEnum(profile);
     }
 
