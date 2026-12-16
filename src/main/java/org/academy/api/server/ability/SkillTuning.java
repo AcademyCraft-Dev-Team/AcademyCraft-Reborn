@@ -25,9 +25,11 @@ import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Server-owned numeric tuning for every registered skill: damage, range, cost, iteration and stacks,
@@ -46,6 +48,8 @@ public final class SkillTuning {
     private static final float MAX_MULTIPLIER = 4.0f;
     private static final int MAX_ITERATION_TICKS = 20 * 60;
     private static final int MAX_STACKS = 512;
+    private static final int MAX_SYNC_ENTRIES = 4096;
+    private static final int MAX_SYNC_FLOAT_PARAMS = 64;
 
     /**
      * Skill paths that combine a percentage max-health term into their damage. Kept here so the
@@ -64,6 +68,8 @@ public final class SkillTuning {
 
     private static volatile Map<String, Entry> clientSnapshot = Map.of();
     private static volatile float clientGlobalDamageMultiplier = 1.0f;
+    private static volatile CategoryTuningSnapshot clientCategoryTuning = CategoryTuningSnapshot.DEFAULT;
+    private static final AtomicInteger CLIENT_REVISION = new AtomicInteger(0);
 
     private SkillTuning() {
     }
@@ -81,11 +87,77 @@ public final class SkillTuning {
             float costMultiplier,
             int iterationTicks,
             int maxStacks,
-            boolean blockDestruction
+            boolean blockDestruction,
+            float maxHealthDamageMultiplier,
+            boolean allowsMaxHealthDamage,
+            Map<String, Float> floatParams
     ) {
         public static final Entry DEFAULT = new Entry(true, 1.0f, 1.0f, 1.0f,
                 AbilityConfig.SkillSettings.USE_DEFAULT,
-                AbilityConfig.SkillSettings.USE_DEFAULT, true);
+                AbilityConfig.SkillSettings.USE_DEFAULT, true,
+                1.0f, true, Map.of());
+
+        public Entry {
+            floatParams = sanitizeFloatParams(floatParams);
+        }
+
+        public Entry(
+                boolean enabled,
+                float damageMultiplier,
+                float rangeMultiplier,
+                float costMultiplier,
+                int iterationTicks,
+                int maxStacks,
+                boolean blockDestruction
+        ) {
+            this(enabled, damageMultiplier, rangeMultiplier, costMultiplier,
+                    iterationTicks, maxStacks, blockDestruction, 1.0f, true, Map.of());
+        }
+
+        public float floatParam(String key, float fallback) {
+            if (key == null) return fallback;
+            var value = floatParams.get(key);
+            return value != null && Float.isFinite(value) ? value : fallback;
+        }
+    }
+
+    /** Resolved category-level tuning fields synchronized for client-side display and quotes. */
+    public record CategoryTuningSnapshot(
+            float mentalStuporCostPerTarget,
+            float impressionManipulationCostPerTarget,
+            float commandPositioningCostPerTarget,
+            float mentalTakeoverOccupation,
+            float mentalIntrusionMaxDistance,
+            boolean paralysisDamageEnabled,
+            float paralysisMinimumDamage,
+            float paralysisMaxHealthFraction,
+            int compressedAirCapacity,
+            float compressedAirRecoveryPerTick
+    ) {
+        public static final CategoryTuningSnapshot DEFAULT = new CategoryTuningSnapshot(
+                10.0f, 10.0f, 10.0f, 100.0f, 96.0f,
+                true, 2.0f, 0.01f,
+                128, 4.0f
+        );
+
+        public static CategoryTuningSnapshot from(@Nullable AbilityConfig config) {
+            if (config == null) return DEFAULT;
+            var m = config.mentalout;
+            var e = config.electromaster;
+            var a = config.aeromanip;
+            return new CategoryTuningSnapshot(
+                    m == null ? DEFAULT.mentalStuporCostPerTarget : nonNegative(m.mentalStuporCostPerTarget, 10.0f),
+                    m == null ? DEFAULT.impressionManipulationCostPerTarget : nonNegative(m.impressionManipulationCostPerTarget, 10.0f),
+                    m == null ? DEFAULT.commandPositioningCostPerTarget : nonNegative(m.commandPositioningCostPerTarget, 10.0f),
+                    m == null ? DEFAULT.mentalTakeoverOccupation : nonNegative(m.mentalTakeoverOccupation, 100.0f),
+                    m == null ? DEFAULT.mentalIntrusionMaxDistance : Math.clamp(finite(m.mentalIntrusionMaxDistance, 96.0f), 16.0f, 256.0f),
+                    e == null ? DEFAULT.paralysisDamageEnabled : e.paralysisDamageEnabled,
+                    e == null ? DEFAULT.paralysisMinimumDamage : nonNegative(e.paralysisMinimumDamage, 2.0f),
+                    e == null ? DEFAULT.paralysisMaxHealthFraction : Math.clamp(finite(e.paralysisMaxHealthFraction, 0.01f), 0.0f, 1.0f),
+                    a == null ? DEFAULT.compressedAirCapacity : Math.max(0, a.compressedAirCapacity),
+                    a == null ? DEFAULT.compressedAirRecoveryPerTick : nonNegative(a.compressedAirRecoveryPerTick, 4.0f)
+            );
+        }
     }
 
     // ------------------------------------------------------------------
@@ -416,25 +488,92 @@ public final class SkillTuning {
         return Float.isFinite(value) ? Math.clamp(value, 0.0f, MAX_MULTIPLIER) : 1.0f;
     }
 
+    private static float finite(float value, float fallback) {
+        return Float.isFinite(value) ? value : fallback;
+    }
+
+    private static float nonNegative(float value, float fallback) {
+        return Math.max(0.0f, finite(value, fallback));
+    }
+
+    private static Map<String, Float> sanitizeFloatParams(@Nullable Map<String, Float> raw) {
+        if (raw == null || raw.isEmpty()) return Map.of();
+        var clean = new HashMap<String, Float>();
+        for (var entry : raw.entrySet()) {
+            if (clean.size() >= MAX_SYNC_FLOAT_PARAMS) break;
+            var key = entry.getKey();
+            var value = entry.getValue();
+            if (key != null && !key.isBlank() && value != null && Float.isFinite(value)) {
+                clean.put(key, value);
+            }
+        }
+        return clean.isEmpty() ? Map.of() : Collections.unmodifiableMap(clean);
+    }
+
     // ------------------------------------------------------------------
     // Client snapshot
     // ------------------------------------------------------------------
 
+    public static int clientRevision() {
+        return CLIENT_REVISION.get();
+    }
+
     public static float clientDamageMultiplier(Skill skill) {
         var entry = clientEntry(skill);
-        return clampMultiplier(entry.damageMultiplier() * clientGlobalDamageMultiplier);
+        return clampMultiplier(entry.damageMultiplier()) * clampMultiplier(clientGlobalDamageMultiplier);
+    }
+
+    public static float clientDamageMultiplier(@Nullable String skillPath) {
+        var entry = clientEntry(skillPath);
+        return clampMultiplier(entry.damageMultiplier()) * clampMultiplier(clientGlobalDamageMultiplier);
     }
 
     public static float clientRangeMultiplier(Skill skill) {
         return clampMultiplier(clientEntry(skill).rangeMultiplier());
     }
 
+    public static float clientRangeMultiplier(@Nullable String skillPath) {
+        return clampMultiplier(clientEntry(skillPath).rangeMultiplier());
+    }
+
     public static float clientCostMultiplier(Skill skill) {
         return clampMultiplier(clientEntry(skill).costMultiplier());
     }
 
+    public static float clientCostMultiplier(@Nullable String skillPath) {
+        return clampMultiplier(clientEntry(skillPath).costMultiplier());
+    }
+
+    public static float clientMaxHealthDamageMultiplier(Skill skill) {
+        return clampMultiplier(clientEntry(skill).maxHealthDamageMultiplier());
+    }
+
+    public static float clientMaxHealthDamageMultiplier(@Nullable String skillPath) {
+        return clampMultiplier(clientEntry(skillPath).maxHealthDamageMultiplier());
+    }
+
+    public static boolean clientAllowsMaxHealthDamage(Skill skill) {
+        return clientEntry(skill).allowsMaxHealthDamage();
+    }
+
+    public static boolean clientAllowsMaxHealthDamage(@Nullable String skillPath) {
+        return clientEntry(skillPath).allowsMaxHealthDamage();
+    }
+
+    public static float clientSkillFloat(Skill skill, String key, float fallback) {
+        return clientEntry(skill).floatParam(key, fallback);
+    }
+
+    public static float clientSkillFloat(@Nullable String skillPath, String key, float fallback) {
+        return clientEntry(skillPath).floatParam(key, fallback);
+    }
+
     public static int clientIterationTicks(Skill skill, int fallback) {
-        var value = clientEntry(skill).iterationTicks();
+        return clientIterationTicks(path(skill), fallback);
+    }
+
+    public static int clientIterationTicks(@Nullable String skillPath, int fallback) {
+        var value = clientEntry(skillPath).iterationTicks();
         return value == AbilityConfig.SkillSettings.USE_DEFAULT
                 ? fallback : Math.clamp(value, 0, MAX_ITERATION_TICKS);
     }
@@ -456,13 +595,55 @@ public final class SkillTuning {
         return clientEntry(skill).blockDestruction();
     }
 
-    private static Entry clientEntry(Skill skill) {
+    public static CategoryTuningSnapshot clientCategoryTuning() {
+        return clientCategoryTuning;
+    }
+
+    public static Entry clientEntry(@Nullable Skill skill) {
         if (skill == null) return Entry.DEFAULT;
+        var byPath = clientSnapshot.get(path(skill));
+        if (byPath != null) return byPath;
         return clientSnapshot.getOrDefault(skill.getKeyString(), Entry.DEFAULT);
+    }
+
+    public static Entry clientEntry(@Nullable String skillIdOrPath) {
+        if (skillIdOrPath == null || skillIdOrPath.isBlank()) return Entry.DEFAULT;
+        var direct = clientSnapshot.get(skillIdOrPath);
+        if (direct != null) return direct;
+        var colon = skillIdOrPath.indexOf(':');
+        if (colon >= 0 && colon + 1 < skillIdOrPath.length()) {
+            var byPath = clientSnapshot.get(skillIdOrPath.substring(colon + 1));
+            if (byPath != null) return byPath;
+        }
+        return Entry.DEFAULT;
     }
 
     public static void initClient() {
         MisakaNetworkClient.NETWORK_MANAGER.register(Client.class);
+    }
+
+    public static void syncToAll(@Nullable MinecraftServer server) {
+        if (server == null) return;
+        var packet = snapshot(config(server));
+        for (var player : server.getPlayerList().getPlayers()) {
+            MisakaNetworkServer.send(player, packet);
+        }
+    }
+
+    /** Package-private test hook for exercising client snapshot resolution and resetting state. */
+    static void applyClientSnapshotForTest(
+            Map<String, Entry> entries,
+            float globalDamageMultiplier,
+            CategoryTuningSnapshot categoryTuning
+    ) {
+        clientSnapshot = entries == null ? Map.of() : Map.copyOf(entries);
+        clientGlobalDamageMultiplier = clampMultiplier(globalDamageMultiplier);
+        clientCategoryTuning = categoryTuning == null ? CategoryTuningSnapshot.DEFAULT : categoryTuning;
+        CLIENT_REVISION.incrementAndGet();
+    }
+
+    static void resetClientSnapshotForTest() {
+        applyClientSnapshotForTest(Map.of(), 1.0f, CategoryTuningSnapshot.DEFAULT);
     }
 
     @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
@@ -478,26 +659,37 @@ public final class SkillTuning {
         }
     }
 
-    private static SyncPacket snapshot(@Nullable AbilityConfig config) {
-        if (config == null) return new SyncPacket(Map.of(), 1.0f);
+    static SyncPacket snapshot(@Nullable AbilityConfig config) {
+        if (config == null) return new SyncPacket(Map.of(), 1.0f, CategoryTuningSnapshot.DEFAULT);
         var resolved = new HashMap<String, Entry>();
         for (var group : config.skills.values()) {
             if (group == null) continue;
             for (var entry : group.entrySet()) {
+                if (resolved.size() >= MAX_SYNC_ENTRIES) break;
                 var settings = entry.getValue();
-                if (settings == null) continue;
-                resolved.put(entry.getKey(), new Entry(
+                if (settings == null || entry.getKey() == null) continue;
+                var key = entry.getKey();
+                var colon = key.indexOf(':');
+                var normalizedKey = colon >= 0 && colon + 1 < key.length() ? key.substring(colon + 1) : key;
+                resolved.put(normalizedKey, new Entry(
                         settings.enabled,
                         clampMultiplier(settings.damageMultiplier),
                         clampMultiplier(settings.rangeMultiplier),
                         clampMultiplier(settings.costMultiplier),
                         settings.iterationTicks,
                         settings.maxStacks,
-                        settings.advanced.blockDestruction
+                        settings.advanced.blockDestruction,
+                        clampMultiplier(settings.maxHealthDamageMultiplier),
+                        settings.advanced.maxHealthDamage,
+                        settings.floatMap
                 ));
             }
         }
-        return new SyncPacket(Map.copyOf(resolved), clampMultiplier(config.damageMultiplier));
+        return new SyncPacket(
+                Map.copyOf(resolved),
+                clampMultiplier(config.damageMultiplier),
+                CategoryTuningSnapshot.from(config)
+        );
     }
 
     public static final class Client {
@@ -507,7 +699,9 @@ public final class SkillTuning {
         @SubscribePacket
         public static void receive(SyncPacket packet) {
             clientSnapshot = packet.entries;
-            clientGlobalDamageMultiplier = packet.globalDamageMultiplier;
+            clientGlobalDamageMultiplier = clampMultiplier(packet.globalDamageMultiplier);
+            clientCategoryTuning = packet.categoryTuning;
+            CLIENT_REVISION.incrementAndGet();
         }
     }
 
@@ -519,10 +713,32 @@ public final class SkillTuning {
         );
         private final Map<String, Entry> entries;
         private final float globalDamageMultiplier;
+        private final CategoryTuningSnapshot categoryTuning;
 
         public SyncPacket(Map<String, Entry> entries, float globalDamageMultiplier) {
+            this(entries, globalDamageMultiplier, CategoryTuningSnapshot.DEFAULT);
+        }
+
+        public SyncPacket(
+                Map<String, Entry> entries,
+                float globalDamageMultiplier,
+                CategoryTuningSnapshot categoryTuning
+        ) {
             this.entries = entries == null ? Map.of() : Map.copyOf(entries);
-            this.globalDamageMultiplier = globalDamageMultiplier;
+            this.globalDamageMultiplier = clampMultiplier(globalDamageMultiplier);
+            this.categoryTuning = categoryTuning == null ? CategoryTuningSnapshot.DEFAULT : categoryTuning;
+        }
+
+        public Map<String, Entry> entries() {
+            return entries;
+        }
+
+        public float globalDamageMultiplier() {
+            return globalDamageMultiplier;
+        }
+
+        public CategoryTuningSnapshot categoryTuning() {
+            return categoryTuning;
         }
 
         @Override
@@ -532,8 +748,10 @@ public final class SkillTuning {
 
         private static void write(ByteBuf buf, SyncPacket packet) {
             var keys = new ArrayList<>(packet.entries.keySet());
-            ByteBufCodecs.VAR_INT.encode(buf, keys.size());
-            for (var key : keys) {
+            var entryCount = Math.min(keys.size(), MAX_SYNC_ENTRIES);
+            ByteBufCodecs.VAR_INT.encode(buf, entryCount);
+            for (var i = 0; i < entryCount; i++) {
+                var key = keys.get(i);
                 var entry = packet.entries.get(key);
                 ByteBufCodecs.STRING_UTF8.encode(buf, key);
                 ByteBufCodecs.BOOL.encode(buf, entry.enabled());
@@ -543,26 +761,78 @@ public final class SkillTuning {
                 ByteBufCodecs.VAR_INT.encode(buf, entry.iterationTicks());
                 ByteBufCodecs.VAR_INT.encode(buf, entry.maxStacks());
                 ByteBufCodecs.BOOL.encode(buf, entry.blockDestruction());
+                ByteBufCodecs.FLOAT.encode(buf, entry.maxHealthDamageMultiplier());
+                ByteBufCodecs.BOOL.encode(buf, entry.allowsMaxHealthDamage());
+                var floatKeys = new ArrayList<>(entry.floatParams().keySet());
+                var floatCount = Math.min(floatKeys.size(), MAX_SYNC_FLOAT_PARAMS);
+                ByteBufCodecs.VAR_INT.encode(buf, floatCount);
+                for (var j = 0; j < floatCount; j++) {
+                    var fk = floatKeys.get(j);
+                    ByteBufCodecs.STRING_UTF8.encode(buf, fk);
+                    ByteBufCodecs.FLOAT.encode(buf, entry.floatParams().get(fk));
+                }
             }
             ByteBufCodecs.FLOAT.encode(buf, packet.globalDamageMultiplier);
+            var c = packet.categoryTuning;
+            ByteBufCodecs.FLOAT.encode(buf, c.mentalStuporCostPerTarget());
+            ByteBufCodecs.FLOAT.encode(buf, c.impressionManipulationCostPerTarget());
+            ByteBufCodecs.FLOAT.encode(buf, c.commandPositioningCostPerTarget());
+            ByteBufCodecs.FLOAT.encode(buf, c.mentalTakeoverOccupation());
+            ByteBufCodecs.FLOAT.encode(buf, c.mentalIntrusionMaxDistance());
+            ByteBufCodecs.BOOL.encode(buf, c.paralysisDamageEnabled());
+            ByteBufCodecs.FLOAT.encode(buf, c.paralysisMinimumDamage());
+            ByteBufCodecs.FLOAT.encode(buf, c.paralysisMaxHealthFraction());
+            ByteBufCodecs.VAR_INT.encode(buf, c.compressedAirCapacity());
+            ByteBufCodecs.FLOAT.encode(buf, c.compressedAirRecoveryPerTick());
         }
 
         private static SyncPacket read(ByteBuf buf) {
-            var size = ByteBufCodecs.VAR_INT.decode(buf);
-            var entries = new HashMap<String, Entry>(Math.max(16, size));
-            for (var i = 0; i < size; i++) {
+            var rawSize = ByteBufCodecs.VAR_INT.decode(buf);
+            if (rawSize < 0 || rawSize > MAX_SYNC_ENTRIES) {
+                throw new IllegalArgumentException("Invalid SkillTuning sync entry count: " + rawSize);
+            }
+            var entries = new HashMap<String, Entry>(Math.max(16, rawSize));
+            for (var i = 0; i < rawSize; i++) {
                 var key = ByteBufCodecs.STRING_UTF8.decode(buf);
+                var enabled = ByteBufCodecs.BOOL.decode(buf);
+                var damageMultiplier = clampMultiplier(ByteBufCodecs.FLOAT.decode(buf));
+                var rangeMultiplier = clampMultiplier(ByteBufCodecs.FLOAT.decode(buf));
+                var costMultiplier = clampMultiplier(ByteBufCodecs.FLOAT.decode(buf));
+                var iterationTicks = ByteBufCodecs.VAR_INT.decode(buf);
+                var maxStacks = ByteBufCodecs.VAR_INT.decode(buf);
+                var blockDestruction = ByteBufCodecs.BOOL.decode(buf);
+                var maxHealthDamageMultiplier = clampMultiplier(ByteBufCodecs.FLOAT.decode(buf));
+                var allowsMaxHealthDamage = ByteBufCodecs.BOOL.decode(buf);
+                var floatSize = ByteBufCodecs.VAR_INT.decode(buf);
+                if (floatSize < 0 || floatSize > MAX_SYNC_FLOAT_PARAMS) {
+                    throw new IllegalArgumentException("Invalid SkillTuning floatParam count: " + floatSize);
+                }
+                var floatParams = new HashMap<String, Float>(Math.max(4, floatSize));
+                for (var j = 0; j < floatSize; j++) {
+                    var fk = ByteBufCodecs.STRING_UTF8.decode(buf);
+                    var fv = ByteBufCodecs.FLOAT.decode(buf);
+                    if (Float.isFinite(fv)) floatParams.put(fk, fv);
+                }
                 entries.put(key, new Entry(
-                        ByteBufCodecs.BOOL.decode(buf),
-                        ByteBufCodecs.FLOAT.decode(buf),
-                        ByteBufCodecs.FLOAT.decode(buf),
-                        ByteBufCodecs.FLOAT.decode(buf),
-                        ByteBufCodecs.VAR_INT.decode(buf),
-                        ByteBufCodecs.VAR_INT.decode(buf),
-                        ByteBufCodecs.BOOL.decode(buf)
+                        enabled, damageMultiplier, rangeMultiplier, costMultiplier,
+                        iterationTicks, maxStacks, blockDestruction,
+                        maxHealthDamageMultiplier, allowsMaxHealthDamage, floatParams
                 ));
             }
-            return new SyncPacket(entries, ByteBufCodecs.FLOAT.decode(buf));
+            var globalDamageMultiplier = clampMultiplier(ByteBufCodecs.FLOAT.decode(buf));
+            var categoryTuning = new CategoryTuningSnapshot(
+                    nonNegative(ByteBufCodecs.FLOAT.decode(buf), 10.0f),
+                    nonNegative(ByteBufCodecs.FLOAT.decode(buf), 10.0f),
+                    nonNegative(ByteBufCodecs.FLOAT.decode(buf), 10.0f),
+                    nonNegative(ByteBufCodecs.FLOAT.decode(buf), 100.0f),
+                    Math.clamp(finite(ByteBufCodecs.FLOAT.decode(buf), 96.0f), 16.0f, 256.0f),
+                    ByteBufCodecs.BOOL.decode(buf),
+                    nonNegative(ByteBufCodecs.FLOAT.decode(buf), 2.0f),
+                    Math.clamp(finite(ByteBufCodecs.FLOAT.decode(buf), 0.01f), 0.0f, 1.0f),
+                    Math.max(0, ByteBufCodecs.VAR_INT.decode(buf)),
+                    nonNegative(ByteBufCodecs.FLOAT.decode(buf), 4.0f)
+            );
+            return new SyncPacket(entries, globalDamageMultiplier, categoryTuning);
         }
     }
 }

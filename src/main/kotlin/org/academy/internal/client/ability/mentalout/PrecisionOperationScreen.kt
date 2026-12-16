@@ -7,6 +7,7 @@ import net.minecraft.client.input.CharacterEvent
 import net.minecraft.client.input.KeyEvent
 import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.network.chat.Component
+import org.academy.api.client.ability.AbilityDescriptionResolver
 import org.academy.api.client.gui.screen.UiScreen
 import org.academy.api.client.gui.widget.Widget
 import org.academy.api.common.ability.program.AbilityProgram
@@ -396,7 +397,7 @@ class PrecisionOperationScreen(
                 graphics.setComponentTooltipForNextFrame(
                     font, listOf(
                         nodeLabel(kind),
-                        Component.translatable(nodeDescriptionKey(kind)).withColor(DIM)
+                        nodeDescription(kind).copy().withColor(DIM)
                     ), mouseX, mouseY
                 )
             }
@@ -494,7 +495,7 @@ class PrecisionOperationScreen(
         if (insideNode(mouseX.toDouble(), mouseY.toDouble(), node)) {
             val lines = ArrayList<Component>()
             lines.add(nodeLabel(node.kind()))
-            lines.add(Component.translatable(nodeDescriptionKey(node.kind())).withColor(DIM))
+            lines.add(nodeDescription(node.kind()).copy().withColor(DIM))
             if (hasError) {
                 val shown = if (diagnostic != PrecisionGraph.Diagnostic.OK) diagnostic else validation.diagnostic()
                 lines.add(Component.translatable(shown.translationKey()).withColor(ERROR))
@@ -545,7 +546,7 @@ class PrecisionOperationScreen(
             return
         }
         smallText(graphics, nodeLabel(selected.kind()).string, x + 5, canvasY + 22, TEXT, w - 10)
-        val description = Component.translatable(nodeDescriptionKey(selected.kind()))
+        val description = nodeDescription(selected.kind())
         val descriptionHeight = smallWrappedText(graphics, description, x + 5, canvasY + 36, w - 10)
         val parameterY = canvasY + maxOf(58, descriptionHeight + 40)
         renderParameterEditor(graphics, selected, x + 5, parameterY, w - 10, mouseX, mouseY)
@@ -984,7 +985,7 @@ class PrecisionOperationScreen(
     private fun parameterEditorLayout(selected: PrecisionGraph.Node): IntArray {
         val x = inspectorX() + 5
         val width = inspectorWidth() - 10
-        val description = Component.translatable(nodeDescriptionKey(selected.kind()))
+        val description = nodeDescription(selected.kind())
         val descriptionHeight = ceil(
             font.wordWrapHeight(description, (width / SMALL_TEXT_SCALE).toInt()).toDouble() * SMALL_TEXT_SCALE
         ).toInt()
@@ -1445,7 +1446,7 @@ class PrecisionOperationScreen(
         return PrecisionGraph.NodeKind.entries.filter { kind ->
             if (query.isEmpty()) return@filter kind.group() == selectedGroup
             val label = nodeLabel(kind).string.lowercase(Locale.ROOT)
-            val description = Component.translatable(nodeDescriptionKey(kind)).string.lowercase(Locale.ROOT)
+            val description = nodeDescription(kind).string.lowercase(Locale.ROOT)
             val group = Component.translatable(groupKey(kind.group())).string.lowercase(Locale.ROOT)
             label.contains(query) || description.contains(query) || group.contains(query)
                     || kind.name.lowercase(Locale.ROOT).contains(query)
@@ -1949,6 +1950,9 @@ class PrecisionOperationScreen(
 
         private fun nodeDescriptionKey(kind: PrecisionGraph.NodeKind): String =
             "screen.academy.precision_operation.node." + kind.name.lowercase(Locale.ROOT) + ".description"
+
+        private fun nodeDescription(kind: PrecisionGraph.NodeKind): Component =
+            Component.literal(AbilityDescriptionResolver.resolvePrecisionNodeDescription(nodeDescriptionKey(kind)))
 
         private fun portKey(key: String): String = "screen.academy.precision_operation.port.$key"
 

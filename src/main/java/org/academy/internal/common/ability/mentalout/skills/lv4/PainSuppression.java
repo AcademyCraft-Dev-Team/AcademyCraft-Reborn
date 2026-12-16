@@ -59,8 +59,8 @@ public final class PainSuppression extends Skill {
     public static final double TRUE_RESISTANCE = 8.0;
     public static final float DAMAGE_THRESHOLD = 2.0f;
     public static final float MAX_DAMAGE_CP = 20.0f;
-    public static final float NODE_X = 112.0f;
-    public static final float NODE_Y = 110.0f;
+    public static final float NODE_X = 205.5f;
+    public static final float NODE_Y = 90.0f;
     private static final Identifier RESISTANCE_ID = AcademyCraft.academy("pain_suppression_true_resistance");
 
     public PainSuppression() {

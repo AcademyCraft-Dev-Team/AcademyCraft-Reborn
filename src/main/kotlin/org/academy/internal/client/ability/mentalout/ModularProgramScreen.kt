@@ -11,6 +11,7 @@ import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
 import net.minecraft.locale.Language
+import org.academy.api.client.ability.AbilityDescriptionResolver
 import org.academy.api.client.ability.program.ProgramNodePalette
 import org.academy.api.client.gui.environment.UiEnvironment
 import org.academy.api.client.gui.event.MouseEvent
@@ -1021,7 +1022,12 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
             ?: Component.translatable(entry.translationKey())
 
     private fun nodeDescription(entry: ProgramEditorNodeCatalog.Entry): Component {
-        val description = Component.translatable(entry.descriptionTranslationKey())
+        val description = Component.literal(
+            AbilityDescriptionResolver.resolveProgramNodeDescription(
+                definition.category(),
+                entry.descriptionTranslationKey()
+            )
+        )
         val status = entry.presentationStatus()
         val titleKey = status.titleTranslationKey() ?: return description
         val detailKey = status.descriptionTranslationKey() ?: return description
@@ -1816,7 +1822,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
                 val detail = if (index < tasks.size) tasks[index].descriptionTranslationKey()
                     else "screen.academy.program.starter.hint"
                 return listOf(TooltipLine(starterRowLabel(index).string, TEXT),
-                    TooltipLine(Component.translatable(detail).string, DIM),
+                    TooltipLine(AbilityDescriptionResolver.resolveProgramNodeDescription(definition.category(), detail), DIM),
                     TooltipLine(Component.translatable("screen.academy.program.task_template.hint").string, DIM))
             }
         }

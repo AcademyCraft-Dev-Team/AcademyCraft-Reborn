@@ -4,11 +4,13 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.attribute.PlayerAttributes;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
@@ -84,8 +86,13 @@ public final class PrecisionOperationAreas {
 
     /** The player-centered radius, after applying the player's precision operation attribute. */
     public static double playerRadius(ServerPlayer player, Identifier category, Use use) {
+        return playerRadius((LivingEntity) player, category, use);
+    }
+
+    /** Shared client/server radius calculation using the entity's precision range attribute. */
+    public static double playerRadius(@Nullable LivingEntity entity, Identifier category, Use use) {
         var limits = AbilityProgramDefinitions.require(category).spatialLimits();
-        var attribute = player.getAttribute(PlayerAttributes.PRECISION_OPERATION_RANGE_MULTIPLIER);
+        var attribute = entity == null ? null : entity.getAttribute(PlayerAttributes.PRECISION_OPERATION_RANGE_MULTIPLIER);
         var multiplier = attribute == null ? 1.0 : attribute.getValue();
         if (!Double.isFinite(multiplier)) multiplier = 1.0;
         var base = use == Use.QUERY ? limits.queryRange() : limits.actionRange();

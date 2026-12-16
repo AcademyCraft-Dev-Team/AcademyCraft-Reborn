@@ -120,8 +120,8 @@ class SkillProficiencyCoverageTest {
         var chinese = loadLanguage("zh_cn");
         var english = loadLanguage("en_us");
         for (var key : keys) {
-            assertTrue(chinese.get(key).getAsString().contains("（暂未完成）"), "zh_cn marker missing: " + key);
-            assertTrue(english.get(key).getAsString().contains("(Not yet implemented)"),
+            assertTrue(chinese.get(key).getAsString().contains("当前版本开发中"), "zh_cn marker missing: " + key);
+            assertTrue(english.get(key).getAsString().contains("Currently in development"),
                     "en_us marker missing: " + key);
         }
     }

@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
 import net.minecraft.util.Mth
 import net.neoforged.neoforge.common.NeoForge
+import org.academy.api.client.ability.AbilityDescriptionResolver
 import org.academy.api.client.ability.AbilitySystemClient
 import org.academy.api.client.gui.animation.*
 import org.academy.api.client.gui.command.ImageDrawCommand
@@ -1447,7 +1448,7 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
                         this.gravity = Gravity.CENTER
                         width(240f)
                     }
-                    text(skill.translatedDescription, "desc") {
+                    text(AbilityDescriptionResolver.resolveSkillDescription(skill), "desc") {
                         textSize = 8f
                         singleLine = false
                         gravity(Gravity.CENTER)
@@ -1483,7 +1484,7 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
                         }
                     }
 
-                    details.text(skill.translatedDescription, "desc") {
+                    details.text(AbilityDescriptionResolver.resolveSkillDescription(skill), "desc") {
                         textSize = 8f
                         singleLine = false
                         gravity(Gravity.CENTER)
@@ -1497,9 +1498,9 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
                             val reached = milestone > index
                             val next = milestone == index
                             val marker = if (reached) "✓" else if (next) "→" else "•"
-                            val key = "${skill.descriptionId}.proficiency.$threshold"
+                            val resolvedText = AbilityDescriptionResolver.resolveSkillProficiency(skill, threshold)
                             details.text(
-                                "$marker $threshold  ${Language.getInstance().getOrDefault(key)}",
+                                "$marker $threshold  $resolvedText",
                                 "proficiency_$threshold"
                             ) {
                                 textSize = 7f

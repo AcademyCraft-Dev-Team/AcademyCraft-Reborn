@@ -5,6 +5,7 @@ import com.mojang.blaze3d.textures.FilterMode
 import net.minecraft.client.Minecraft
 import net.minecraft.resources.Identifier
 import org.academy.AcademyCraftClient
+import org.academy.api.client.ability.AbilityDescriptionResolver
 import org.academy.api.client.ability.AbilitySystemClient
 import org.academy.api.client.app.App
 import org.academy.api.client.config.KeyBindingConfig
@@ -55,6 +56,7 @@ object SkillSettingsApp : App.Targeted {
         private var skillTooltipHeight = 1f
         private var tooltipSkill: Skill? = null
         private var tooltipBindingRevision = -1L
+        private var tooltipDynamicStamp = Long.MIN_VALUE
         private var capturing: CaptureTarget? = null
         override val captureTarget: CaptureTarget? get() = capturing
         private var pendingType: InputSystem.InputType? = null
@@ -378,9 +380,11 @@ object SkillSettingsApp : App.Targeted {
             }
 
             val bindingRevision = InputSystem.getBindingRevision()
-            if (tooltipSkill !== hovered.key || tooltipBindingRevision != bindingRevision) {
+            val dynamicStamp = AbilityDescriptionResolver.clientCacheStamp()
+            if (tooltipSkill !== hovered.key || tooltipBindingRevision != bindingRevision || tooltipDynamicStamp != dynamicStamp) {
                 tooltipSkill = hovered.key
                 tooltipBindingRevision = bindingRevision
+                tooltipDynamicStamp = dynamicStamp
                 val text = wrapTooltipText(buildSkillTooltipText(hovered.key))
                 skillTooltipText.text = text
                 val textHeight = TextWidget.getTextHeight(text, TOOLTIP_FONT_SIZE)
@@ -409,7 +413,7 @@ object SkillSettingsApp : App.Targeted {
             val localizedDescription = L10n[descriptionKey]
             val description = if (localizedDescription == descriptionKey) {
                 translate("app.academy.skill_settings.tooltip.description_missing")
-            } else localizedDescription
+            } else AbilityDescriptionResolver.resolveSkillDescription(skill, localizedDescription)
 
             val lines = mutableListOf(
                 skill.translatedName,
