@@ -7,6 +7,8 @@ import net.minecraft.util.TriState;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.vehicle.DismountHelper;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
@@ -15,6 +17,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.CanContinueSleepingEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerWakeUpEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.internal.common.world.level.block.entity.AbilityDeveloperBlockEntity;
 import org.academy.mixin.common.PlayerSleepCounterAccessor;
@@ -38,6 +41,10 @@ public final class AbilityDeveloperSleep {
         if (mainDeveloper == null) return;
 
         var sleepPosition = getSleepPosition(mainDeveloper);
+        if (findExit(player, mainDeveloper) == null) {
+            player.sendOverlayMessage(Component.translatable("academy.ability_developer.blocked_exit"));
+            return;
+        }
         var occupied = player.level().players().stream()
                 .filter(other -> other != player && other.isSleeping())
                 .anyMatch(other -> other.getSleepingPos()
@@ -125,6 +132,43 @@ public final class AbilityDeveloperSleep {
 
         event.setUseBlock(TriState.TRUE);
         event.setUseItem(TriState.FALSE);
+    }
+
+    @SubscribeEvent
+    public static void wakeFromDeveloper(PlayerWakeUpEvent event) {
+        var player = event.getEntity();
+        var developer = player.getSleepingPos().map(pos -> getDeveloperAt(player.level(), pos)).orElse(null);
+        if (developer == null) return;
+        var exit = findExit(player, developer);
+        if (exit == null) return;
+        // Vanilla's bed fallback is inside the upper half of this three-block-tall pod.
+        // The developer has no bed occupancy property; vanilla still restores pose and sleep counters.
+        player.clearSleepingPos();
+        player.setPos(exit);
+        player.setDeltaMovement(Vec3.ZERO);
+        player.resetFallDistance();
+    }
+
+    @Nullable
+    static Vec3 findExit(Player player, AbilityDeveloperBlockEntity developer) {
+        var level = player.level();
+        var main = developer.getBlockPos();
+        var facing = developer.getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING);
+        var middle = main.relative(facing.getOpposite());
+        for (int dy : new int[]{0, 1, -1, 2, 3}) {
+            for (int longitudinal : new int[]{0, 1, -1, 2, -2}) {
+                var row = middle.relative(facing, longitudinal).above(dy);
+                for (int lateral : new int[]{1, -1, 0}) {
+                    var feet = row.relative(facing.getClockWise(), lateral);
+                    if (!level.hasChunkAt(feet) || !level.isInWorldBounds(feet)) continue;
+                    var exit = DismountHelper.findSafeDismountLocation(player.getType(), level, feet, true);
+                    if (exit == null || !level.getFluidState(feet).isEmpty()) continue;
+                    var bounds = player.getDimensions(Pose.STANDING).makeBoundingBox(exit);
+                    if (level.noCollision(player, bounds) && level.getWorldBorder().isWithinBounds(bounds)) return exit;
+                }
+            }
+        }
+        return null;
     }
 
     @SubscribeEvent

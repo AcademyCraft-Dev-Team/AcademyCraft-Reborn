@@ -1,12 +1,36 @@
 package org.academy.api.server.ability;
 
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.internal.server.ability.SkillCastPoseRuntime;
 
 /** Presentation for authorized casts. Call from the logical server thread after the cast succeeds. */
 public final class AbilityCastPresentation {
     private AbilityCastPresentation() {
+    }
+
+    /** Show authoritative charge on the caster's action bar, never rounding up before release is ready. */
+    public static void showCharge(ServerPlayer player, Skill skill, long ticks, long fullTicks) {
+        showCharge(player, skill, ticks, fullTicks, 1);
+    }
+
+    public static void showCharge(ServerPlayer player, Skill skill, long ticks, long fullTicks, int stages) {
+        if (fullTicks <= 0 || ticks <= 0) return;
+        Component label;
+        if (ticks >= fullTicks) {
+            if (ticks != fullTicks && player.tickCount % 20 != 0) return;
+            label = Component.translatable("hud.academy.aeromanip_charge.full");
+        } else {
+            if (ticks != 1 && ticks % 4 != 0) return;
+            var percent = ticks * 100 / fullTicks + "%";
+            label = stages > 1 ? Component.translatable("hud.academy.charge.stage",
+                    ticks * stages / fullTicks, stages, percent) : Component.literal(percent);
+        }
+        player.sendOverlayMessage(Component.translatable("hud.academy.aeromanip_charge",
+                Component.translatable(skill.getDescriptionId()), label));
     }
 
     public static void triggerPose(LivingEntity actor, SkillCastPoseId pose, int durationTicks) {

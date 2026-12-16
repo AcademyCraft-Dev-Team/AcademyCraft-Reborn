@@ -356,6 +356,9 @@ public final class KineticThrow extends Skill {
                 CHARGES.remove(player.getUUID());
             } else {
                 charge.ticks++;
+                var skill = Skills.KINETIC_THROW.get();
+                AbilityCastPresentation.showCharge(player, skill, charge.ticks,
+                        Math.round(2 * TICKS_PER_CHARGE_TIER * (skill.hasProficiencyMilestone(player, 2) ? 0.8 : 1)));
                 Skills.KINETIC_THROW.get().reportActivity(player, true);
             }
         }

@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=south": { "model": "academy:block/geothermal_gen" },
+    "facing=west": { "model": "academy:block/geothermal_gen", "y": 90 },
+    "facing=north": { "model": "academy:block/geothermal_gen", "y": 180 },
+    "facing=east": { "model": "academy:block/geothermal_gen", "y": 270 }
+  }
+}

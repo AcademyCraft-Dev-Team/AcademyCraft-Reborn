@@ -37,11 +37,13 @@ import org.academy.internal.common.world.item.ItemDataComponents;
 import org.academy.internal.common.world.item.Items;
 import org.academy.internal.common.world.level.block.Blocks;
 import org.academy.internal.common.world.level.block.entity.EnergyLaserTowerBlockEntity;
+import org.academy.internal.common.world.level.block.entity.SolarGenBlockEntity;
 import org.academy.internal.common.world.level.block.entity.WirelessNodeBlockEntity;
 import org.academy.internal.server.misaka.MisakaOrbitalStrikeSupport;
 import org.academy.internal.server.world.level.storage.MisakaNetworkGovernance;
 import org.academy.internal.server.world.level.storage.MisakaRelayEntry;
 import org.academy.internal.server.world.level.storage.MisakaRelayRegistry;
+import org.academy.internal.server.world.level.storage.WirelessNetworkData;
 
 import java.util.List;
 import java.util.Map;
@@ -237,6 +239,41 @@ public final class SatelliteEnergyGameTests {
             transaction.commit();
         }
         helper.assertTrue(node.getEnergyStored() == 10_000, "All committed FE output is deducted exactly once");
+        verifyGeothermalCharging(helper, pos.south(4));
+    }
+
+    private static void verifyGeothermalCharging(GameTestHelper helper, BlockPos pos) {
+        var level = helper.getLevel();
+        var source = pos.west();
+        level.setBlockAndUpdate(pos, Blocks.WIRELESS_NODE.get().defaultBlockState());
+        level.setBlockAndUpdate(source, Blocks.GEOTHERMAL_GEN.get().defaultBlockState());
+        level.setBlockAndUpdate(source.above(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        var node = (WirelessNodeBlockEntity) level.getBlockEntity(pos);
+        var generator = (SolarGenBlockEntity) level.getBlockEntity(source);
+        node.setEnergyStored(0);
+        generator.setConnectedNodePosition(pos);
+        var network = WirelessNetworkData.get(level);
+        network.ensureNodeRegistered(pos);
+        helper.assertTrue(network.connectUserToNode(pos, source), "Connect geothermal generator to empty node");
+        level.setBlockAndUpdate(source.below(), net.minecraft.world.level.block.Blocks.MAGMA_BLOCK.defaultBlockState());
+        SolarGenBlockEntity.tick(level, source, generator.getBlockState(), generator);
+        node.serverTick(level, pos);
+        helper.assertTrue(node.getEnergyStored() == 128 && generator.getEnergyStored() == 0, "Magma powers a covered generator");
+        level.setBlockAndUpdate(source.below(), net.minecraft.world.level.block.Blocks.LAVA.defaultBlockState());
+        SolarGenBlockEntity.tick(level, source, generator.getBlockState(), generator);
+        node.serverTick(level, pos);
+        helper.assertTrue(node.getEnergyStored() == 384, "Lava source adds 256 E");
+        level.setBlockAndUpdate(source.below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        SolarGenBlockEntity.tick(level, source, generator.getBlockState(), generator);
+        helper.assertTrue(generator.getEnergyStored() == 0, "No generation after heat is removed");
+        for (int slot = 0; slot < 2; slot++) {
+            node.setEnergyStored(384);
+            node.setItem(slot, new ItemStack(Items.ABILITY_CONTROL_TABLET.get()));
+            node.serverTick(level, pos);
+            helper.assertTrue(stored(node.getItem(slot)) == 384 && node.getEnergyStored() == 0,
+                    "Charge tablet from stored node energy in slot " + slot);
+            node.removeItemNoUpdate(slot);
+        }
     }
 
     private static void verifyUnloadedTower(GameTestHelper helper, ServerPlayer receiver) {

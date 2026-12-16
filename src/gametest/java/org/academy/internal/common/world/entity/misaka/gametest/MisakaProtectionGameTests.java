@@ -24,6 +24,7 @@ import net.minecraft.world.level.entity.EntityLookup;
 import net.minecraft.world.level.entity.PersistentEntitySectionManager;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
@@ -112,10 +113,14 @@ public final class MisakaProtectionGameTests {
         near(helper, 15, sister.getHealth(), "ordinary damage committed once");
         sister.heal(2);
         near(helper, 17, sister.getHealth(), "legitimate healing");
+        var carrier = FakePlayerFactory.getMinecraft(helper.getLevel());
+        carrier.snapTo(sister.position());
+        helper.assertTrue(sister.startRiding(carrier, true, true), "Pick up before incapacitation");
         sister.invulnerableTime = 0;
         helper.assertTrue(sister.hurtServer(helper.getLevel(), sister.damageSources().generic(), 100), "lethal damage accepted");
         near(helper, 1, sister.getHealth(), "lethal damage reaches floor");
         helper.assertTrue(sister.isIncapacitated(), "only accepted 1 HP enters incap");
+        helper.assertFalse(sister.isPassenger() || carrier.hasPassenger(sister), "Incapacitation releases the passenger");
         helper.assertTrue(sister.isAlive(), "downed sister is alive");
         helper.assertFalse(sister.isDeadOrDying(), "downed sister is not dead");
     }

@@ -30,6 +30,12 @@ public final class MisakaPickupClient {
         if (player == null || level == null || minecraft.gui.screen() != null) {
             return;
         }
+        for (var passenger : player.getPassengers()) {
+            if (passenger instanceof MisakaSisterEntity) {
+                MisakaNetworkClient.send(new TogglePickUpMisakaPacket(passenger.getUUID()));
+                return;
+            }
+        }
         var box = player.getBoundingBox().inflate(MisakaSisterEntity.PICKUP_RANGE);
         MisakaSisterEntity nearest = null;
         double nearestDistance = Double.MAX_VALUE;

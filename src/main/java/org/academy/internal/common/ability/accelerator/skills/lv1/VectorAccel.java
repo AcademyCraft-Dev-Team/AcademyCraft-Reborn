@@ -518,7 +518,7 @@ public final class VectorAccel extends Skill {
                 clearCharge(player);
                 return;
             }
-            if (charge.ticks < MAX_CHARGE_TICKS) charge.ticks++;
+            charge.ticks++;
             if (!skill.isEnabled(player)) {
                 charge.poseActive = false;
                 endChargePose(player);
@@ -526,6 +526,7 @@ public final class VectorAccel extends Skill {
             }
             if (charge.poseActive) {
                 var maxTicks = skill.hasProficiencyMilestone(player, 2) ? 30L : MAX_CHARGE_TICKS;
+                AbilityCastPresentation.showCharge(player, skill, charge.ticks, maxTicks);
                 AbilityCastPresentation.updateChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE,
                         VectorAccel.class, getChargeRatio(0, charge.ticks, maxTicks));
             }

@@ -166,6 +166,8 @@ public final class Items {
             ITEMS.registerSimpleBlockItem("cat_engine", Blocks.CAT_ENGINE);
     public static final DeferredHolder<Item, BlockItem> SOLAR_GEN =
             ITEMS.registerSimpleBlockItem("solar_gen", Blocks.SOLAR_GEN);
+    public static final DeferredHolder<Item, BlockItem> GEOTHERMAL_GEN =
+            ITEMS.registerSimpleBlockItem("geothermal_gen", Blocks.GEOTHERMAL_GEN);
     public static final DeferredHolder<Item, BlockItem> IMAG_PHASE_VEGETATION =
             ITEMS.registerSimpleBlockItem("imag_phase_vegetation", Blocks.IMAG_PHASE_VEGETATION);
     public static final DeferredHolder<Item, BlockItem> IMAG_PHASE_LEAVES =

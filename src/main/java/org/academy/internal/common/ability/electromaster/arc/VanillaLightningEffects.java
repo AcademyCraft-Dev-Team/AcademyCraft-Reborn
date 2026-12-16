@@ -16,10 +16,14 @@ public final class VanillaLightningEffects {
     }
 
     public static void trigger(ServerLevel level, Vec3 impact, @Nullable ServerPlayer cause) {
+        trigger(level, impact, cause, true);
+    }
+
+    public static void trigger(ServerLevel level, Vec3 impact, @Nullable ServerPlayer cause, boolean ignite) {
         if (level == null || impact == null || !isFinite(impact)
                 || !level.hasChunkAt(BlockPos.containing(impact))) return;
 
-        var lightning = new LightningBolt(EntityTypes.LIGHTNING_BOLT, level);
+        var lightning = ignite ? new LightningBolt(EntityTypes.LIGHTNING_BOLT, level) : new ColdBolt(level);
         lightning.setPos(impact.x, impact.y, impact.z);
         lightning.setCause(cause);
         // AcademyCraft applies its own skill-scaled damage after vanilla transformations.
@@ -28,6 +32,13 @@ public final class VanillaLightningEffects {
             lightning.tick();
         } finally {
             lightning.discard();
+        }
+    }
+
+    /** Marker for the single vanilla tick; visualOnly would also suppress mob transformations. */
+    public static final class ColdBolt extends LightningBolt {
+        private ColdBolt(ServerLevel level) {
+            super(EntityTypes.LIGHTNING_BOLT, level);
         }
     }
 

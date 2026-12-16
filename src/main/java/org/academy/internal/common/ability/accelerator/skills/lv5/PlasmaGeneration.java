@@ -217,17 +217,19 @@ public class PlasmaGeneration extends Skill {
             if (state != null) state.releaseRequested = true;
         }
 
+        private static int fullChargeTicks(ServerPlayer player) {
+            return Skills.PLASMA_GENERATION.get().hasProficiencyMilestone(player, 2)
+                    ? Math.round(MAX_CHARGE_TICKS * 0.8f) : MAX_CHARGE_TICKS;
+        }
+
         private static void finishCharge(ServerPlayer player, Plasma plasma, int chargeTicks) {
-            var skill = Skills.PLASMA_GENERATION.get();
-            var effectiveChargeTicks = skill.hasProficiencyMilestone(player, 2)
-                    ? Math.round(chargeTicks / 0.8)
-                    : chargeTicks;
-            var stage = calculateStage(effectiveChargeTicks);
+            var fullTicks = fullChargeTicks(player);
+            var stage = calculateStage((long) chargeTicks * MAX_CHARGE_TICKS / fullTicks);
             if (stage == 0) {
                 plasma.discard();
                 return;
             }
-            launch(player, plasma, stage, PlasmaChargeVisuals.formation(getChargeProgress(chargeTicks)));
+            launch(player, plasma, stage, PlasmaChargeVisuals.formation(Math.min(1f, (float) chargeTicks / fullTicks)));
             AbilityCastPresentation.releaseChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE,
                     PlasmaGeneration.class, SkillCastPoseId.VECTOR_PALM_SNAP, 11);
         }
@@ -311,9 +313,12 @@ public class PlasmaGeneration extends Skill {
                     return;
                 }
             }
-            plasma.setGatherProgress(Math.max(0.01f, getChargeProgress(state.chargeTicks)));
+            var fullTicks = fullChargeTicks(player);
+            AbilityCastPresentation.showCharge(player, skill, state.chargeTicks, fullTicks, MAX_STAGE);
+            var progress = Math.min(1f, (float) state.chargeTicks / fullTicks);
+            plasma.setGatherProgress(Math.max(0.01f, progress));
             AbilityCastPresentation.updateChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE,
-                    PlasmaGeneration.class, getChargeProgress(state.chargeTicks));
+                    PlasmaGeneration.class, progress);
         }
 
         private static Vec3 chargeFocus(ServerPlayer player, ServerLevel level) {

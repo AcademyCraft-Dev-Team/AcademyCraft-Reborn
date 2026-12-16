@@ -2,12 +2,14 @@ package org.academy.internal.common.world.entity.misaka.protection;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import org.academy.api.server.damage.HealthLossGuards;
 import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
+import org.academy.internal.common.network.misaka.TogglePickUpMisakaPacket;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterRosterSync;
 import org.academy.internal.common.world.entity.misaka.favor.FavorContext;
@@ -329,7 +331,11 @@ public final class MisakaVitalState {
             }
         });
         if (downed) {
-            if (sister.isPassenger()) sister.stopRiding();
+            if (sister.getVehicle() instanceof ServerPlayer carrier) {
+                TogglePickUpMisakaPacket.Server.release(carrier, sister);
+            } else if (sister.isPassenger()) {
+                sister.stopRiding();
+            }
             if (sister.isSleeping()) sister.stopSleeping();
             sister.applyIncapacitatedHold();
         } else {

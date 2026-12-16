@@ -30,6 +30,8 @@ public final class Blocks {
             BLOCKS.registerBlock("cat_engine", CatEngineBlock::new, Blocks::machineProperties);
     public static final DeferredHolder<Block, SolarGenBlock> SOLAR_GEN =
             BLOCKS.registerBlock("solar_gen", SolarGenBlock::new, Blocks::machineProperties);
+    public static final DeferredHolder<Block, GeothermalGenBlock> GEOTHERMAL_GEN =
+            BLOCKS.registerBlock("geothermal_gen", GeothermalGenBlock::new, Blocks::machineProperties);
     public static final DeferredHolder<Block, Block> LABORATORY_LIGHT_WALL_PANEL =
             BLOCKS.registerSimpleBlock("laboratory_light_wall_panel", Blocks::laboratoryBlockProperties);
     public static final DeferredHolder<Block, Block> LABORATORY_GRAY_WALL_PANEL =

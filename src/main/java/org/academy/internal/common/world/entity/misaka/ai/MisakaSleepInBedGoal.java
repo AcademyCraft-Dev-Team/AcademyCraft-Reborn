@@ -1,10 +1,10 @@
 package org.academy.internal.common.world.entity.misaka.ai;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.level.block.BedBlock;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.world.entity.misaka.MisakaDayTime;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
@@ -52,10 +52,20 @@ public final class MisakaSleepInBedGoal extends Goal {
 
     @Override
     public boolean canContinueToUse() {
+        var path = sister.getNavigation().getPath();
         return bedPos != null
                 && sister.getWanderStyle() != WanderStyle.WAITING
                 && !sister.isSleeping()
-                && sister.distanceToSqr(Vec3.atCenterOf(bedPos)) > 1.5;
+                && sister.level() instanceof ServerLevel level && isAvailable(level, bedPos)
+                && (sister.distanceToSqr(Vec3.atCenterOf(bedPos)) <= 2.25
+                || path != null && !path.isDone() && level.isPositionEntityTicking(path.getNextNodePos()));
+    }
+
+    @Override
+    public void stop() {
+        sister.getNavigation().stop();
+        bedPos = null;
+        cooldown = 100;
     }
 
     @Override
@@ -70,7 +80,8 @@ public final class MisakaSleepInBedGoal extends Goal {
         if (bedPos == null) {
             return;
         }
-        if (sister.distanceToSqr(Vec3.atCenterOf(bedPos)) <= 2.25) {
+        if (sister.distanceToSqr(Vec3.atCenterOf(bedPos)) <= 2.25
+                && sister.level() instanceof ServerLevel level && isAvailable(level, bedPos)) {
             sister.startSleeping(bedPos);
             sister.rosterRecord().ifPresent(record -> {
                 if (!record.dailySleep) {
@@ -87,18 +98,22 @@ public final class MisakaSleepInBedGoal extends Goal {
     }
 
     private BlockPos findBed() {
+        if (!(sister.level() instanceof ServerLevel level)) return null;
         var origin = sister.blockPosition();
         for (int dx = -SEARCH_RADIUS; dx <= SEARCH_RADIUS; dx++) {
             for (int dy = -2; dy <= 2; dy++) {
                 for (int dz = -SEARCH_RADIUS; dz <= SEARCH_RADIUS; dz++) {
                     var pos = origin.offset(dx, dy, dz);
-                    BlockState state = sister.level().getBlockState(pos);
-                    if (state.is(BlockTags.BEDS) && !state.getValue(BedBlock.OCCUPIED)) {
-                        return pos.immutable();
-                    }
+                    if (isAvailable(level, pos)) return pos;
                 }
             }
         }
         return null;
+    }
+
+    private static boolean isAvailable(ServerLevel level, BlockPos pos) {
+        if (!level.isPositionEntityTicking(pos)) return false;
+        var state = level.getBlockState(pos);
+        return state.is(BlockTags.BEDS) && !state.getValueOrElse(BedBlock.OCCUPIED, true);
     }
 }

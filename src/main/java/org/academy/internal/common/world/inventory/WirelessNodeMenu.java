@@ -8,6 +8,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import org.academy.internal.common.util.EnergyChargeHelper;
 
 public final class WirelessNodeMenu extends AbstractContainerMenu {
     public final ContainerLevelAccess access;
@@ -18,8 +19,14 @@ public final class WirelessNodeMenu extends AbstractContainerMenu {
         access = levelAccess;
         container = nodeContainer;
 
-        addSlot(new Slot(nodeContainer, 0, 44, -11));
-        addSlot(new Slot(nodeContainer, 1, 44, 59));
+        for (int i = 0; i < 2; i++) {
+            addSlot(new Slot(nodeContainer, i, 44, -11 + i * 70) {
+                @Override
+                public boolean mayPlace(ItemStack stack) {
+                    return EnergyChargeHelper.hasEnergyStorage(stack);
+                }
+            });
+        }
 
         for (var i = 0; i < 3; ++i) {
             for (var j = 0; j < 9; ++j) {

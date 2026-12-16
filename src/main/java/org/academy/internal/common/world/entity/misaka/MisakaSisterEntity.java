@@ -232,7 +232,7 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     /** Hard gate for Mob.serverAiStep in MC 26.2 (goals + navigation). */
     @Override
     public boolean isEffectiveAi() {
-        if (isIncapacitated() || getVehicle() instanceof Player) {
+        if (isSleeping() || isIncapacitated() || getVehicle() instanceof Player) {
             return false;
         }
         return super.isEffectiveAi();
@@ -241,11 +241,15 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     /** Immobile also zeroes walk/jump input in LivingEntity.aiStep (MC 26.2). */
     @Override
     protected boolean isImmobile() {
-        return isIncapacitated() || super.isImmobile();
+        return isSleeping() || isIncapacitated() || super.isImmobile();
     }
 
     @Override
     public void travel(Vec3 travelVector) {
+        if (isSleeping()) {
+            setDeltaMovement(Vec3.ZERO);
+            return;
+        }
         if (isIncapacitated() && !(getVehicle() instanceof Player)) {
             if (onGround()) {
                 setDeltaMovement(Vec3.ZERO);
@@ -406,6 +410,14 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     }
 
     @Override
+    public void startSleeping(BlockPos bedPosition) {
+        getNavigation().stop();
+        setTarget(null);
+        setJumping(false);
+        super.startSleeping(bedPosition);
+    }
+
+    @Override
     public void stopSleeping() {
         super.stopSleeping();
         // One-shot upright restore at the wake transition (server syncs pose to clients).
@@ -434,8 +446,12 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
                 || getWanderStyle() == WanderStyle.WAITING
                 || isStarving()
                 || isIncapacitated()
-                || isPassenger()) {
+                || isPassenger()
+                || getSleepingPos().filter(pos -> level().getBlockState(pos).isBed(level(), pos, this)).isEmpty()) {
             stopSleeping();
+        } else {
+            setDeltaMovement(Vec3.ZERO);
+            getSleepingPos().ifPresent(pos -> setPos(Vec3.upFromBottomCenterOf(pos, 0.6875)));
         }
     }
 

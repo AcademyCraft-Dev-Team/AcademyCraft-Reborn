@@ -98,6 +98,7 @@
     "common.MixinFlowingFluidWaterSuppression",
     "common.MixinGhast",
     "common.MixinLivingEntity",
+    "common.MixinLightningBolt",
     "common.ExecutionPersistentManagerAccess",
     "common.ExecutionEntityLookupAccess",
     "common.ExecutionEntitySectionsAccess",

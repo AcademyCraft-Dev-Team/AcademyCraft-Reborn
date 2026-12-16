@@ -39,26 +39,29 @@ public final class AbilityDeveloperSleepClient {
 
     public static void applyModelTransform(AvatarRenderState renderState, PoseStack poseStack) {
         var podPose = renderState.getRenderData(CONTEXT_KEY);
-        if (podPose == null || podPose.angleDegrees() <= 0.0f) return;
+        if (podPose == null) return;
 
-        var pivotX = podPose.mainPosition().getX() - podPose.sleepingPosition().getX();
-        var pivotZ = podPose.mainPosition().getZ() - podPose.sleepingPosition().getZ();
-        poseStack.translate(pivotX, 0.0, pivotZ);
+        // LivingEntityRenderer has already translated from the bed head to the avatar's feet.
+        var feet = new Vec3(renderState.x, renderState.y, renderState.z)
+                .relative(podPose.facing(), renderState.eyeHeight - 0.1f);
+        var offset = podPose.hinge().subtract(feet).scale(1.0 / renderState.scale);
+        poseStack.translate(offset.x, offset.y, offset.z);
         poseStack.mulPose(rotation(podPose));
-        poseStack.translate(-pivotX, 0.0, -pivotZ);
+        poseStack.translate(-podPose.facing().getStepX() * 0.25, 0, -podPose.facing().getStepZ() * 0.25);
     }
 
     @Nullable
     public static CameraAdjustment cameraAdjustment(Camera camera, float partialTick) {
         if (!(camera.entity() instanceof LivingEntity livingEntity)) return null;
         var podPose = sample(livingEntity, partialTick);
-        if (podPose == null || podPose.angleDegrees() <= 0.0f) return null;
+        if (podPose == null) return null;
 
-        var pivot = Vec3.atBottomCenterOf(podPose.mainPosition()).add(0.0, SLEEPING_HEIGHT, 0.0);
+        var pivot = Vec3.upFromBottomCenterOf(podPose.sleepingPosition(), SLEEPING_HEIGHT)
+                .relative(podPose.facing(), livingEntity.getEyeHeight(Pose.STANDING) - 0.1 + 0.25);
         var rotatedOffset = camera.position().subtract(pivot).toVector3f();
         rotation(podPose).transform(rotatedOffset);
         return new CameraAdjustment(
-                pivot.add(rotatedOffset.x, rotatedOffset.y, rotatedOffset.z),
+                podPose.hinge().add(rotatedOffset.x, rotatedOffset.y, rotatedOffset.z),
                 podPose.angleDegrees()
         );
     }
@@ -89,7 +92,8 @@ public final class AbilityDeveloperSleepClient {
                 developer.getBlockPos(),
                 sleepingPosition,
                 facing,
-                developer.getPodRotationDegrees(partialTick)
+                developer.getPodRotationDegrees(partialTick),
+                Math.min(1, developer.getPodStandingTime(partialTick) / 0.2083f)
         );
     }
 
@@ -107,8 +111,14 @@ public final class AbilityDeveloperSleepClient {
             BlockPos mainPosition,
             BlockPos sleepingPosition,
             Direction facing,
-            float angleDegrees
+            float angleDegrees,
+            float lift
     ) {
+        // AbilityDeveloperModel's "up" bone: 16 - 20.9 + 1.9 pixels, plus the standing keyframes.
+        Vec3 hinge() {
+            return Vec3.upFromBottomCenterOf(mainPosition, 0.5 + lift / 16.0)
+                    .relative(facing, (3.0 - 2.0 * angleDegrees / 60.0) / 16.0);
+        }
     }
 
     public record CameraAdjustment(Vec3 position, float pitchOffset) {

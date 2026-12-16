@@ -438,8 +438,12 @@ public final class Railgun extends Skill {
                 }
                 var skill = Skills.RAILGUN.get();
                 skill.reportActivity(player, false);
-                updateChargeReadyHint();
-                float ratio = chargeRatio();
+                var hand = findHeldAmmoHand(player, false);
+                var kind = hand == null ? null : ammoKind(player.getItemInHand(hand));
+                var requiredTicks = kind == null ? 0 : minimumChargeTicks(kind);
+                updateChargeReadyHint(kind, requiredTicks);
+                if (requiredTicks > 0) AbilityCastPresentation.showCharge(player, skill, ticks, requiredTicks);
+                float ratio = Math.min(1f, ticks / (float) (requiredTicks > 0 ? requiredTicks : CHARGE_TIME));
                 if (!chargePoseSaturated || ratio < 1.0f) {
                     AbilityCastPresentation.updateChargePose(player, SkillCastPoseId.ELECTRO_COIN_CHARGE,
                             Railgun.class, ratio);
@@ -453,23 +457,14 @@ public final class Railgun extends Skill {
                 if (coinReturnHintTicks > 0) coinReturnHintTicks--;
             }
 
-            private void updateChargeReadyHint() {
-                var hand = findHeldAmmoHand(player, false);
-                var kind = hand == null ? null : ammoKind(player.getItemInHand(hand));
-                if (kind == null || kind == AmmoKind.COIN || ticks < minimumChargeTicks(kind)) {
+            private void updateChargeReadyHint(@Nullable AmmoKind kind, int requiredTicks) {
+                if (kind == null || kind == AmmoKind.COIN || ticks < requiredTicks) {
                     readyHintAmmo = null;
                     return;
                 }
                 if (readyHintAmmo == kind) return;
                 readyHintAmmo = kind;
                 flashCoinReturnHint();
-            }
-
-            private float chargeRatio() {
-                var hand = findHeldAmmoHand(player, false);
-                var kind = hand == null ? null : ammoKind(player.getItemInHand(hand));
-                var requiredTicks = kind == null ? 0 : minimumChargeTicks(kind);
-                return Math.min(1f, ticks / (float) (requiredTicks > 0 ? requiredTicks : CHARGE_TIME));
             }
 
             private void flashCoinReturnHint() {

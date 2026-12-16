@@ -7,6 +7,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -106,6 +107,12 @@ public class LightningStorm extends Skill {
                             "sky_strike_feedback",
                             "app.academy.skill_settings.advanced.sky_strike_feedback",
                             List.of(
+                                    new SkillSettingsRegistry.Toggle("ignite",
+                                            "app.academy.skill_settings.advanced.sky_strike_ignite",
+                                            () -> CONFIG.ignite, enabled -> {
+                                                CONFIG.ignite = enabled;
+                                                persistVisualSettings();
+                                            }),
                                     new SkillSettingsRegistry.FloatRange(
                                             "flash_intensity",
                                             "app.academy.skill_settings.advanced.sky_strike_flash",
@@ -140,10 +147,11 @@ public class LightningStorm extends Skill {
             var mc = Minecraft.getInstance();
             if (mc.player == null || mc.gui.screen() != null
                     || !AbilitySystemClient.canUseSkill(Skills.LIGHTNING_STORM.get())) return;
-            MisakaNetworkClient.send(ActivatePacket.INSTANCE);
+            MisakaNetworkClient.send(new ActivatePacket(CONFIG.ignite));
         }
 
         public static class Config extends KeyBindingConfig {
+            private boolean ignite = true;
             private float flashIntensity = 1.0f;
             private float shakeIntensity = 1.0f;
 
@@ -201,7 +209,7 @@ public class LightningStorm extends Skill {
             if (!player.level().hasChunkAt(BlockPos.containing(center))) return;
             skill.executeActive(player,
                     (context, _) -> {
-                        AbilitySystemServer.registerContext(new Context(player, center, context.milestone()));
+                        AbilitySystemServer.registerContext(new Context(player, center, context.milestone(), packet.ignite));
                         AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_SKY_CALL, 14);
                     });
         }
@@ -215,10 +223,13 @@ public class LightningStorm extends Skill {
         private int cooldown;
         private boolean ended;
 
-        private Context(ServerPlayer player, Vec3 center, int milestone) {
+        private final boolean ignite;
+
+        private Context(ServerPlayer player, Vec3 center, int milestone, boolean ignite) {
             super(player);
             this.center = center;
             this.milestone = milestone;
+            this.ignite = ignite;
         }
 
         @SubscribeEvent
@@ -261,7 +272,7 @@ public class LightningStorm extends Skill {
                 var topPos = serverLevel.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, strikePos);
                 var impact = Vec3.atBottomCenterOf(topPos);
                 ElectromasterArcEffects.spawnSkyStrike(serverLevel, impact, SkyStrikeProfile.LIGHTNING_STORM);
-                VanillaLightningEffects.trigger(serverLevel, impact, player);
+                VanillaLightningEffects.trigger(serverLevel, impact, player, ignite);
 
                 var targets = AreaEffectTargets.inSphere(serverLevel, impact,
                         skill.scaledRange(player, SkyStrikeProfile.LIGHTNING_STORM.ringEndRadius()),
@@ -294,10 +305,12 @@ public class LightningStorm extends Skill {
 
     @PacketTarget(ThreadType.SERVER)
     public static final class ActivatePacket extends Packet<ServerGamePacketListenerImpl, ActivatePacket> {
-        public static final ActivatePacket INSTANCE = new ActivatePacket();
-        public static final StreamCodec<ByteBuf, ActivatePacket> CODEC = StreamCodec.unit(INSTANCE);
+        public static final ActivatePacket INSTANCE = new ActivatePacket(true);
+        public static final StreamCodec<ByteBuf, ActivatePacket> CODEC = ByteBufCodecs.BOOL.map(ActivatePacket::new, p -> p.ignite);
+        private final boolean ignite;
 
-        private ActivatePacket() {
+        private ActivatePacket(boolean ignite) {
+            this.ignite = ignite;
         }
 
         @Override

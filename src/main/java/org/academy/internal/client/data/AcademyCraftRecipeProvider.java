@@ -243,6 +243,18 @@ public final class AcademyCraftRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_cooked_cod", has(COOKED_COD))
                 .save(output);
 
+        shaped(RecipeCategory.REDSTONE, Items.GEOTHERMAL_GEN.get())
+                .define('I', Items.IMAG_PHASE_INGOT.get())
+                .define('C', COPPER_INGOT)
+                .define('M', MAGMA_BLOCK)
+                .define('R', REDSTONE)
+                .define('P', Items.IMAG_PHASE_POLYMER.get())
+                .pattern("CRC")
+                .pattern("IMI")
+                .pattern("PCP")
+                .unlockedBy("has_magma_block", has(MAGMA_BLOCK))
+                .save(output);
+
         shaped(RecipeCategory.REDSTONE, Items.SOLAR_GEN.get())
                 .define('G', STAINED_GLASS_PANE.gray())
                 .define('I', Items.IMAG_PHASE_INGOT.get())

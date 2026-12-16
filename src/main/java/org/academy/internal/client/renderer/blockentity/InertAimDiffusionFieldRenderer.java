@@ -11,6 +11,7 @@ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.render.Render;
+import org.academy.internal.client.render.vfx.WorldLineOverlayPass;
 import org.academy.internal.common.world.level.block.ImaginaryDistrictPhase;
 import org.academy.internal.common.world.level.block.entity.InertAimDiffusionFieldBlockEntity;
 import org.joml.Matrix4f;
@@ -44,7 +45,7 @@ final class InertAimDiffusionFieldRenderer
         pose.pushPose();
         pose.translate(0.5, 0.53 + Math.sin(state.age * Math.PI / 40) * 0.035, 0.5);
         pose.mulPose(Axis.YP.rotationDegrees(state.age * 1.5F));
-        collector.submitCustomGeometry(pose, Render.RenderTypes.POS_COLOR_QUADS, (transform, vertices) -> {
+        WorldLineOverlayPass.blockEffects(collector).submitCustomGeometry(pose, Render.RenderTypes.POS_COLOR_QUADS, (transform, vertices) -> {
             Matrix4f matrix = transform.pose();
             for (int side = 0; side < 3; side++) {
                 int next = (side + 1) % 3;

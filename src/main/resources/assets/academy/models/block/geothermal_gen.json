@@ -1,0 +1,87 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "academy:block/laboratory_dark_wall_panel_side",
+    "base": "academy:block/laboratory_dark_wall_panel_top",
+    "shell": "academy:block/laboratory_light_wall_panel_side",
+    "fin": "academy:block/laboratory_gray_wall_panel_top",
+    "coil": "minecraft:block/cut_copper",
+    "heat": "minecraft:block/magma",
+    "panel": "academy:block/laboratory_dark_grate"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0], "to": [16, 3, 16],
+      "faces": {
+        "down": {"texture": "#coil", "cullface": "down"}, "up": {"texture": "#base"},
+        "north": {"texture": "#base"}, "south": {"texture": "#base"},
+        "west": {"texture": "#base"}, "east": {"texture": "#base"}
+      }
+    },
+    {
+      "from": [2, 3, 2], "to": [14, 13, 14],
+      "faces": {
+        "north": {"texture": "#heat"}, "south": {"texture": "#coil"},
+        "west": {"texture": "#heat"}, "east": {"texture": "#heat"}
+      }
+    },
+    {
+      "from": [1, 4, 1], "to": [15, 5, 15],
+      "faces": {
+        "down": {"texture": "#base"}, "up": {"texture": "#fin"},
+        "north": {"texture": "#coil"}, "south": {"texture": "#coil"},
+        "west": {"texture": "#coil"}, "east": {"texture": "#coil"}
+      }
+    },
+    {
+      "from": [1, 6, 1], "to": [15, 7, 15],
+      "faces": {
+        "down": {"texture": "#base"}, "up": {"texture": "#fin"},
+        "north": {"texture": "#fin"}, "south": {"texture": "#fin"},
+        "west": {"texture": "#fin"}, "east": {"texture": "#fin"}
+      }
+    },
+    {
+      "from": [1, 8, 1], "to": [15, 9, 15],
+      "faces": {
+        "down": {"texture": "#base"}, "up": {"texture": "#fin"},
+        "north": {"texture": "#fin"}, "south": {"texture": "#fin"},
+        "west": {"texture": "#fin"}, "east": {"texture": "#fin"}
+      }
+    },
+    {
+      "from": [1, 10, 1], "to": [15, 11, 15],
+      "faces": {
+        "down": {"texture": "#base"}, "up": {"texture": "#fin"},
+        "north": {"texture": "#fin"}, "south": {"texture": "#fin"},
+        "west": {"texture": "#fin"}, "east": {"texture": "#fin"}
+      }
+    },
+    {
+      "from": [0, 3, 0], "to": [3, 13, 16],
+      "faces": {
+        "north": {"texture": "#shell"}, "south": {"texture": "#shell"},
+        "west": {"texture": "#shell"}, "east": {"texture": "#base"}
+      }
+    },
+    {
+      "from": [13, 3, 0], "to": [16, 13, 16],
+      "faces": {
+        "north": {"texture": "#shell"}, "south": {"texture": "#shell"},
+        "west": {"texture": "#base"}, "east": {"texture": "#shell"}
+      }
+    },
+    {
+      "from": [3, 3, 13], "to": [13, 13, 16],
+      "faces": {"south": {"texture": "#panel", "uv": [0, 0, 16, 16]}}
+    },
+    {
+      "from": [0, 13, 0], "to": [16, 16, 16],
+      "faces": {
+        "down": {"texture": "#base"}, "up": {"texture": "#panel"},
+        "north": {"texture": "#shell"}, "south": {"texture": "#shell"},
+        "west": {"texture": "#shell"}, "east": {"texture": "#shell"}
+      }
+    }
+  ]
+}

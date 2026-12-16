@@ -533,6 +533,12 @@ public final class MisakaSisterGameTests {
             var bed = helper.absolutePos(new BlockPos(1, 1, 1));
             sister.startSleeping(bed);
             helper.assertTrue(sister.isSleeping(), "Sister should start sleeping");
+            helper.assertFalse(sister.isEffectiveAi(), "No navigation or combat while asleep");
+            var atRest = sister.position();
+            sister.setDeltaMovement(1, 0, 0);
+            sister.travel(new net.minecraft.world.phys.Vec3(1, 0, 0));
+            helper.assertTrue(sister.position().equals(atRest) && sister.getDeltaMovement().lengthSqr() == 0,
+                    "Travel cannot move a sleeping sister");
             sister.setWanderStyle(WanderStyle.WAITING);
         });
         helper.runAtTickTime(3L, () -> {

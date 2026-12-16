@@ -243,8 +243,7 @@ public final class ScatterBomb extends Skill {
         private static void release(ServerPlayer player) {
             var state = CHARGING.get(player.getUUID());
             if (state == null) return;
-            var minimumCharge = state.milestone >= 2 ? Math.round(MIN_CHARGE_TICKS * 0.8f) : MIN_CHARGE_TICKS;
-            if (state.ticks < minimumCharge || state.level != player.level()) {
+            if (state.ticks < state.minimumChargeTicks() || state.level != player.level()) {
                 cancel(player);
                 return;
             }
@@ -305,6 +304,8 @@ public final class ScatterBomb extends Skill {
                     state.poseActive = false;
                     AbilityCastPresentation.endChargePose(player, SkillCastPoseId.MELT_CANNON_CHARGE, ScatterBomb.class);
                 } else {
+                    AbilityCastPresentation.showCharge(player, Skills.SCATTER_BOMB.get(), state.ticks,
+                            state.minimumChargeTicks());
                     AbilityCastPresentation.updateChargePose(player, SkillCastPoseId.MELT_CANNON_CHARGE,
                             ScatterBomb.class, state.ticks / (float) MAX_CHARGE_TICKS);
                 }
@@ -330,6 +331,10 @@ public final class ScatterBomb extends Skill {
                 this.milestone = milestone;
                 // The client can abandon the hold without sending a release packet.
                 poseExpiresAt = level.getGameTime() + MAX_CHARGE_TICKS + FULL_CHARGE_POSE_HOLD_TICKS;
+            }
+
+            private int minimumChargeTicks() {
+                return milestone >= 2 ? Math.round(MIN_CHARGE_TICKS * 0.8f) : MIN_CHARGE_TICKS;
             }
 
             private void ensureAllBeams(ServerPlayer player) {

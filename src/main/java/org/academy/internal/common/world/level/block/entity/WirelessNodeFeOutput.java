@@ -48,6 +48,15 @@ final class WirelessNodeFeOutput implements EnergyHandler {
         return node.getEnergyStored();
     }
 
+    int extractForItem(int amount, boolean simulate) {
+        int extracted = Math.clamp(amount, 0, available());
+        if (!simulate && extracted > 0) {
+            outputUsed += extracted;
+            node.setEnergyStored(node.getEnergyStored() - extracted);
+        }
+        return extracted;
+    }
+
     @Override
     public long getCapacityAsLong() {
         return node.getMaxEnergyStorage();

@@ -44,6 +44,7 @@ public final class AcademyCraftModelProvider extends ModelProvider {
         // These blockstates are maintained in src/main/resources.
         return super.getKnownBlocks().filter(holder ->
                 holder.value() != Blocks.PHASED_IRON.get()
+                        && holder.value() != Blocks.GEOTHERMAL_GEN.get()
                         && holder.value() != Blocks.INERT_AIM_DIFFUSION_FIELD.get());
     }
 
@@ -139,6 +140,7 @@ public final class AcademyCraftModelProvider extends ModelProvider {
         blockModels.createTrivialBlock(Blocks.WIND_GEN_PILLAR.get(), providerW);
         blockModels.createTrivialBlock(Blocks.OMNI_CRAFTING_TABLE.get(), providerDB);
         blockModels.createTrivialBlock(Blocks.SOLAR_GEN.get(), providerDB);
+        blockModels.registerSimpleItemModel(Blocks.GEOTHERMAL_GEN.get(), ModelLocationUtils.getModelLocation(Blocks.GEOTHERMAL_GEN.get()));
         blockModels.createTrivialBlock(Blocks.AEROSPACE_SIGNAL_CABIN.get(), providerW);
         blockModels.createTrivialBlock(Blocks.SATELLITE_LAUNCH_PAD.get(), providerW);
         blockModels.createTrivialBlock(Blocks.ENERGY_LASER_TOWER.get(), providerW);

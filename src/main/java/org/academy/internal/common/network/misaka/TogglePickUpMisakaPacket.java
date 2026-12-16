@@ -60,7 +60,15 @@ public final class TogglePickUpMisakaPacket
 
         @SubscribePacket
         public static void handle(TogglePickUpMisakaPacket packet) {
-            var session = MisakaPanelSupport.load(packet.getPacketListener().getPlayer(), packet.entityUuid());
+            var player = packet.getPacketListener().getPlayer();
+            // Losing pickup privileges must never lock a passenger onto her carrier.
+            for (var passenger : player.getPassengers()) {
+                if (passenger instanceof MisakaSisterEntity sister && sister.getUUID().equals(packet.entityUuid())) {
+                    release(player, sister);
+                    return;
+                }
+            }
+            var session = MisakaPanelSupport.load(player, packet.entityUuid());
             if (session == null || !session.player().isAlive()) {
                 return;
             }
@@ -73,19 +81,16 @@ public final class TogglePickUpMisakaPacket
             }
             session.touch();
             MisakaSisterRoster.get(session.level().getServer()).setDirty();
-            togglePickup(session.player(), session.sister());
-        }
-
-        private static void togglePickup(ServerPlayer player, MisakaSisterEntity sister) {
-            if (sister.isPassenger() && sister.getVehicle() == player) {
-                sister.stopRiding();
-                syncPassengers(player);
-                return;
-            }
-            if (!sister.startRiding(player, true, true)) {
+            if (!session.sister().startRiding(player, true, true)) {
                 MisakaInteractionFeedback.pickupDenied(player);
                 return;
             }
+            syncPassengers(player);
+        }
+
+        public static void release(ServerPlayer player, MisakaSisterEntity sister) {
+            if (sister.getVehicle() != player) return;
+            sister.stopRiding();
             syncPassengers(player);
         }
 

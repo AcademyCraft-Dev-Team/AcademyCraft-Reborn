@@ -18,6 +18,7 @@ class MachineBlockMiningPropertiesTest {
             "omni_crafting_table",
             "satellite_launch_pad",
             "solar_gen",
+            "geothermal_gen",
             "wind_gen_base",
             "wind_gen_pillar",
             "wind_gen_top",

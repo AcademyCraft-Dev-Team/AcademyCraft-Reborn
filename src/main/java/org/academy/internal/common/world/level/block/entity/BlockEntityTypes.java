@@ -75,6 +75,9 @@ public final class BlockEntityTypes {
                             Blocks.SOLAR_GEN.get()
                     )
             );
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SolarGenBlockEntity>> GEOTHERMAL_GEN =
+            BLOCK_ENTITY_TYPES.register("geothermal_gen",
+                    () -> new BlockEntityType<>(SolarGenBlockEntity::new, Blocks.GEOTHERMAL_GEN.get()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<AerospaceSignalCabinBlockEntity>> AEROSPACE_SIGNAL_CABIN =
             BLOCK_ENTITY_TYPES.register(
                     "aerospace_signal_cabin",

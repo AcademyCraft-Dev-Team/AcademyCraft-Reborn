@@ -28,6 +28,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.wireless.WirelessNode;
 import org.academy.api.common.wireless.WirelessUser;
 import org.academy.api.server.wireless.WirelessManager;
+import org.academy.internal.common.util.EnergyChargeHelper;
 import org.academy.internal.server.misaka.MisakaNetworkCoverage;
 import org.academy.internal.server.world.level.storage.WirelessNetworkData;
 import org.jspecify.annotations.Nullable;
@@ -139,6 +140,9 @@ public final class WirelessNodeBlockEntity extends BlockEntity
         }
 
         WirelessManager.balanceEnergy(this, userMap);
+        for (int slot = 0; slot < getContainerSize(); slot++) {
+            EnergyChargeHelper.transferToItem(this, this, slot, 1_000);
+        }
         pushFeToNeighbors(serverLevel);
 
         if (networkInfoChanged) {
@@ -271,7 +275,7 @@ public final class WirelessNodeBlockEntity extends BlockEntity
 
     @Override
     public int extractEnergy(int maxExtract, boolean simulate) {
-        return 0;
+        return feOutput.extractForItem(maxExtract, simulate);
     }
 
     @Override

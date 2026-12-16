@@ -212,6 +212,7 @@ public final class ParticleWaveCannon extends Skill {
                 return;
             }
             ticks++;
+            if (!beaming) AbilityCastPresentation.showCharge(player, skill, ticks, CHARGE_TICKS);
             skill.reportActivity(player, false);
 
             if (!beaming && ticks >= CHARGE_TICKS) {

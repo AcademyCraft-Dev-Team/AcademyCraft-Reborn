@@ -38,6 +38,42 @@ class SolarGenScreen private constructor(
             matchParent()
         }
 
+        if (blockEntity.isGeothermal) {
+            invPage.addChild("geothermal_icon", ItemStackWidget(blockEntity.blockState.block.asItem().defaultInstance).apply {
+                layoutParams = FrameLayoutWidget.LayoutParams().apply {
+                    size(26f, 26f)
+                    gravity(Gravity.CENTER_TOP)
+                    marginTop = 25f
+                }
+            })
+            val output = invPage.text("${blockEntity.geothermalOutput()} E/t", "geothermal_output") {
+                lp {
+                    size(48f, 12f)
+                    gravity(Gravity.CENTER_TOP)
+                    marginTop = 52f
+                }
+                gravity = Gravity.CENTER
+                textSize = 8f
+            }
+            stateConsumer = { output.text = "${blockEntity.geothermalOutput()} E/t" }
+        } else {
+            addSolarEffect(invPage)
+        }
+
+        setupWirelessPage(pageButtons, invButton, content, invPage, mainPos, createButton(R.textures.gui.icon.icon_wireless))
+
+        pageButtons.startAnimation(
+            ObjectAnimator.ofFloat({ pageButtons.alpha = it }, 0f, 1f).setDuration(childDuration)
+        )
+        pageButtons.startAnimation(
+            ObjectAnimator.ofFloat
+                (
+                { pageButtons.translationY = it }, 20f, 0f
+            ).setDuration(duration).setInterpolator(EasingFunctions.EASE_OUT_CUBIC)
+        )
+    }
+
+    private fun addSolarEffect(invPage: FrameLayoutWidget) {
         val effect = invPage.spriteSheet(
             R.textures.gui.solar_gen.icon_solar_gen_sunny,
             Orientation.VERTICAL,
@@ -71,18 +107,6 @@ class SolarGenScreen private constructor(
                 }
             )
         }
-
-        setupWirelessPage(pageButtons, invButton, content, invPage, mainPos, createButton(R.textures.gui.icon.icon_wireless))
-
-        pageButtons.startAnimation(
-            ObjectAnimator.ofFloat({ pageButtons.alpha = it }, 0f, 1f).setDuration(childDuration)
-        )
-        pageButtons.startAnimation(
-            ObjectAnimator.ofFloat
-                (
-                { pageButtons.translationY = it }, 20f, 0f
-            ).setDuration(duration).setInterpolator(EasingFunctions.EASE_OUT_CUBIC)
-        )
     }
 
     override fun containerTick() {
