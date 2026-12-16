@@ -6,6 +6,7 @@ import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.ability.program.ProgramValue;
 import org.academy.api.common.ability.program.ProgramValueType;
 import org.academy.api.common.ability.program.ProgramValueTypes;
+import org.academy.api.common.ability.program.ProgramVector;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.server.world.level.storage.Player;
 
@@ -56,6 +57,45 @@ public final class ProgramSharedVariables {
 
     public static void validateValue(ProgramValue<?> value) {
         encode(value);
+    }
+
+    /**
+     * Strips invocation-local projection handles down to pure coordinates or entity UUIDs so shared
+     * variables can persist distant targets without retaining single-invocation authority tokens.
+     */
+    static ProgramValue<?> stripProjectionHandles(ProgramValue<?> value) {
+        if (value.value() instanceof ProgramFactor factor) {
+            var stripped = stripProjectionHandles(factor);
+            if (stripped != factor) return new ProgramValue<>(ProgramValueTypes.FACTOR, stripped);
+        }
+        return value;
+    }
+
+    static ProgramFactor stripProjectionHandles(ProgramFactor factor) {
+        return switch (factor) {
+            case ProgramFactor.Projection phase -> phase.entity().isPresent()
+                    ? new ProgramFactor.Entity(phase.entity().get())
+                    : new ProgramFactor.Vector(ProgramVector.addressed(phase.address()));
+            case ProgramFactor.Collection collection -> {
+                var members = collection.values();
+                java.util.ArrayList<ProgramFactor> rewritten = null;
+                for (var index = 0; index < members.size(); index++) {
+                    var member = members.get(index);
+                    var stripped = stripProjectionHandles(member);
+                    if (stripped != member) {
+                        if (rewritten == null) {
+                            rewritten = new java.util.ArrayList<>(members.size());
+                            for (var previous = 0; previous < index; previous++) rewritten.add(members.get(previous));
+                        }
+                        rewritten.add(stripped);
+                    } else if (rewritten != null) {
+                        rewritten.add(member);
+                    }
+                }
+                yield rewritten == null ? collection : new ProgramFactor.Collection(rewritten);
+            }
+            default -> factor;
+        };
     }
 
     public static void restore(ServerPlayer player, Identifier category, String name, SavedValue value) {

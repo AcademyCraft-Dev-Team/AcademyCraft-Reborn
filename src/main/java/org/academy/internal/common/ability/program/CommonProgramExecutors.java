@@ -1547,20 +1547,21 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
     static void changeSharedFactor(ProgramVmContext context, String name, @Nullable ProgramValue<?> value) {
         var player = serverPlayer(context);
         var category = ProgramSharedVariables.category(player);
-        if (value != null) ProgramSharedVariables.validateValue(value);
+        var stored = value == null ? null : ProgramSharedVariables.stripProjectionHandles(value);
+        if (stored != null) ProgramSharedVariables.validateValue(stored);
         var frame = context.attachment(ProgramExecutionFrame.class).orElseThrow();
         frame.stage(context, () -> {
             var before = ProgramSharedVariables.snapshot(player, category).get(name);
-            if (value == null) ProgramSharedVariables.remove(player, category, name);
-            else ProgramSharedVariables.write(player, category, name, value);
+            if (stored == null) ProgramSharedVariables.remove(player, category, name);
+            else ProgramSharedVariables.write(player, category, name, stored);
             return () -> {
                 if (before == null) ProgramSharedVariables.remove(player, category, name);
                 else ProgramSharedVariables.restore(player, category, name, before);
             };
         });
         var overlay = sharedOverlay(context, category);
-        if (value == null) overlay.remove(name);
-        else overlay.put(name, value);
+        if (stored == null) overlay.remove(name);
+        else overlay.put(name, stored);
     }
 
     private static int optionalInteger(ProgramInputView inputs, String port, int fallback) {

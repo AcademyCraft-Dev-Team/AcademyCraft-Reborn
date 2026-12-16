@@ -86,6 +86,42 @@ class ProgramSpacePolicyTest {
     }
 
     @Test
+    void sharedVariableStrippingDemotesProjectionsToPureCoordinatesAndEntityIds() {
+        var overworld = Identifier.parse("minecraft:overworld");
+        var nether = Identifier.parse("minecraft:the_nether");
+        var distantBlock = new ProgramWorldPosition(overworld, 128.5, 64.5, -32.5);
+        var blockHandle = new ProgramFactor.Projection(UUID.randomUUID(), distantBlock, Optional.empty());
+        var entityId = UUID.randomUUID();
+        var entityHandle = new ProgramFactor.Projection(UUID.randomUUID(),
+                new ProgramWorldPosition(nether, 12, 70, -8), Optional.of(entityId));
+
+        var strippedBlock = ProgramSharedVariables.stripProjectionHandles(new ProgramValue<>(ProgramValueTypes.FACTOR, blockHandle));
+        assertEquals(new ProgramFactor.Vector(ProgramVector.addressed(distantBlock)), strippedBlock.value());
+        assertEquals(strippedBlock, ProgramSharedVariables.decode(ProgramSharedVariables.encode(strippedBlock)));
+        assertEquals(overworld, ((ProgramFactor.Vector) strippedBlock.value()).value().dimension());
+
+        var strippedEntity = ProgramSharedVariables.stripProjectionHandles(new ProgramValue<>(ProgramValueTypes.FACTOR, entityHandle));
+        assertEquals(new ProgramFactor.Entity(entityId), strippedEntity.value());
+        assertEquals(strippedEntity, ProgramSharedVariables.decode(ProgramSharedVariables.encode(strippedEntity)));
+
+        var nested = new ProgramFactor.Collection(List.of(
+                blockHandle,
+                new ProgramFactor.Collection(List.of(entityHandle, new ProgramFactor.Text("keep")))
+        ));
+        var strippedNested = ProgramSharedVariables.stripProjectionHandles(new ProgramValue<>(ProgramValueTypes.FACTOR, nested));
+        var expectedNested = new ProgramFactor.Collection(List.of(
+                new ProgramFactor.Vector(ProgramVector.addressed(distantBlock)),
+                new ProgramFactor.Collection(List.of(new ProgramFactor.Entity(entityId), new ProgramFactor.Text("keep")))
+        ));
+        assertEquals(expectedNested, strippedNested.value());
+        assertEquals(strippedNested, ProgramSharedVariables.decode(ProgramSharedVariables.encode(strippedNested)));
+
+        // Direct encoding without explicit stripping still rejects invocation-local handles.
+        assertThrows(IllegalArgumentException.class, () -> ProgramSharedVariables.encode(
+                new ProgramValue<>(ProgramValueTypes.FACTOR, blockHandle)));
+    }
+
+    @Test
     void cursorIsBoundToItsQueryFrameAndConsumedOnlyOnce() {
         var frame = new ProgramProjectionIndex.Cursors();
         var filter = new ProgramProjectionIndex.Filter(Identifier.parse("minecraft:the_nether"), null);

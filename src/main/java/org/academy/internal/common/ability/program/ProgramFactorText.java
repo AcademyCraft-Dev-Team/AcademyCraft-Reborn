@@ -42,10 +42,17 @@ final class ProgramFactorText {
             case ProgramFactor.Logical logical -> append(result, Boolean.toString(logical.value()));
             case ProgramFactor.PackageReference reference -> append(result, reference.name());
             case ProgramFactor.Entity entity -> append(result, entity.id().toString());
-            case ProgramFactor.Projection phase -> append(result, phase.address().dimension().toString());
+            case ProgramFactor.Projection phase -> {
+                if (phase.entity().isPresent()) {
+                    append(result, phase.entity().get().toString());
+                } else {
+                    var address = phase.address();
+                    appendVector(result, address.x(), address.y(), address.z());
+                }
+            }
             case ProgramFactor.Vector vector -> {
                 var point = vector.value();
-                append(result, point.x() + " " + point.y() + " " + point.z());
+                appendVector(result, point.x(), point.y(), point.z());
             }
             case ProgramFactor.Structure structure -> {
                 // Match the five-part identity accepted by the text-to-target node.
@@ -67,6 +74,14 @@ final class ProgramFactorText {
             case ProgramFactor.Empty ignored -> {
             }
         }
+    }
+
+    private static void appendVector(StringBuilder result, double x, double y, double z) {
+        append(result, canonical(x) + " " + canonical(y) + " " + canonical(z));
+    }
+
+    private static double canonical(double value) {
+        return value == 0 ? 0 : value;
     }
 
     private static void append(StringBuilder result, String value) {

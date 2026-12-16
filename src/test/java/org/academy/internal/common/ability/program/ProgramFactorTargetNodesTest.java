@@ -10,6 +10,7 @@ import org.academy.api.common.ability.program.ProgramStructureReference;
 import org.academy.api.common.ability.program.ProgramTextOperations;
 import org.academy.api.common.ability.program.ProgramValue;
 import org.academy.api.common.ability.program.ProgramVector;
+import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
@@ -58,6 +59,12 @@ class ProgramFactorTargetNodesTest {
                 + "|minecraft:overworld|academy:native|1|" + activation + ", example, []]",
                 ProgramFactorText.format(factors));
         assertEquals("", ProgramFactorText.format(ProgramFactor.Empty.INSTANCE));
+        var blockProjection = new ProgramFactor.Projection(UUID.randomUUID(),
+                new ProgramWorldPosition(Identifier.parse("minecraft:overworld"), 128.5, 64.5, -0.0), Optional.empty());
+        assertEquals("128.5 64.5 0.0", ProgramFactorText.format(blockProjection));
+        var entityProjection = new ProgramFactor.Projection(UUID.randomUUID(),
+                new ProgramWorldPosition(Identifier.parse("minecraft:the_nether"), 10, 20, 30), Optional.of(id));
+        assertEquals(id.toString(), ProgramFactorText.format(entityProjection));
     }
 
     @Test
