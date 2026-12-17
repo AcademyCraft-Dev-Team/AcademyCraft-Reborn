@@ -25,6 +25,8 @@ import org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProv
 
 import java.nio.file.Files;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 /** Actual assembly, storage, unload and removal callbacks in an isolated four-mod world. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
@@ -75,6 +77,7 @@ public final class SableProvenanceLifecycleSmoke {
                 check(result.succeeded(), "marked capture failed"); root = result.structure().orElseThrow();
                 original = LiveStructureProvenance.metadata(server, root).orElseThrow();
                 var parent = (ServerSubLevel) grid.getSubLevel(root.id());
+                checkWorkerQuery(grid, parent);
                 deletedEvidence = transactions.restorationEvidence(root).orElseThrow();
                 var center = parent.getPlot().getCenterBlock();
                 var fragment = split(List.of(center.east(3), center.east(4)));
@@ -216,6 +219,20 @@ public final class SableProvenanceLifecycleSmoke {
         } catch (Throwable failure) {
             failed = true; AcademyCraft.LOGGER.error("Sable provenance smoke failed", failure); write(failure.toString());
         }
+    }
+
+    private static void checkWorkerQuery(SubLevelContainer grid, ServerSubLevel parent) throws Exception {
+        var level = player.level();
+        var bounds = player.getBoundingBox().inflate(16);
+        check(grid.getAllSubLevels().contains(parent), "fixture missing server-side structure");
+        // A worldgen heal listener performs this entity lookup before a joining player is placed.
+        CompletableFuture.runAsync(() -> {
+            check(!level.getServer().isSameThread(), "worker query ran on the server thread");
+            check(level.getEntitiesOfClass(ServerPlayer.class, bounds).contains(player), "host player disappeared");
+            check(grid.getAllSubLevels().isEmpty(), "worker obtained live server structures");
+        }).get(5, TimeUnit.SECONDS);
+        check(grid.getAllSubLevels().contains(parent), "worker query changed server-side visibility");
+        pass("worldgen_worker_query_preserves_host_and_server_visibility");
     }
 
     private static UUID capture(BlockPos origin, int count, boolean marked) {

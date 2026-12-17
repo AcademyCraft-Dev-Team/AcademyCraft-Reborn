@@ -31,8 +31,12 @@ public final class SableRestorationIsolation {
     }
 
     public static List<Object> visibleRaw(Level host, List<Object> sources) {
-        if (sources.isEmpty() || !(host instanceof ServerLevel level)) return sources;
-        if (ISOLATED.isEmpty() && !hasPending(level.getServer())) return sources;
+        if (!(host instanceof ServerLevel level)) return sources;
+        // Worldgen can query host entities from a worker. Neither the live Sable list nor
+        // the recovery journals are safe to read there, even when the list looks empty.
+        var server = level.getServer();
+        if (!server.isSameThread()) return List.of();
+        if (sources.isEmpty() || (ISOLATED.isEmpty() && !hasPending(server))) return sources;
         var visible = sources.stream().filter(source -> !hidden(
                 SableReflection.wrap(SubLevel.class, source))).toList();
         return visible.size() == sources.size() ? sources : visible;
@@ -60,7 +64,9 @@ public final class SableRestorationIsolation {
     public static List<SubLevel> visible(List<SubLevel> sources) {
         // The usual no-pending path reuses the backend's own list without allocating a copy.
         if (sources.isEmpty() || !(sources.getFirst() instanceof ServerSubLevel first)) return sources;
-        if (ISOLATED.isEmpty() && !hasPending(first.getLevel().getServer())) return sources;
+        var server = first.getLevel().getServer();
+        if (!server.isSameThread()) return List.of();
+        if (ISOLATED.isEmpty() && !hasPending(server)) return sources;
         if (sources.stream().noneMatch(SableRestorationIsolation::hidden)) return sources;
         return sources.stream().filter(source -> !hidden(source)).toList();
     }
