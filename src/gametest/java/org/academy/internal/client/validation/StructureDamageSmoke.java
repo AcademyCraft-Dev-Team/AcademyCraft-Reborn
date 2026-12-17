@@ -243,8 +243,7 @@ public final class StructureDamageSmoke {
             var runtime=org.academy.internal.common.sublevel.SubLevelServer.runtime(player.level()).orElseThrow();
             check(runtime.rotateTo(new org.academy.internal.common.sublevel.SubLevelId(reference.id()),new StructurePose(Vec3.ZERO,rotation)),"fixture rotation failed");
         } else {
-            var container=org.academy.internal.common.structure.sable.reflect.api.api.sublevel.SubLevelContainer.getContainer(player.level());
-            container.getSubLevel(reference.id()).logicalPose().orientation().set(rotation);
+            throw new UnsupportedOperationException("Sable fixture rotation lives in academy-sable-compat");
         }
     }
     @SubscribeEvent public static void breaking(BreakBlockEvent event) {

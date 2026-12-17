@@ -227,13 +227,8 @@ public final class StructurePathDamageSmoke {
                             +", support="+domain.storage().getBlockState(domain.position(BlockPos.ZERO))
                             +", plant="+domain.storage().getBlockState(domain.position(BlockPos.ZERO.above())));
                     verify();
-                    if(reference.backend().equals(org.academy.internal.common.structure.sable.SableStructureAccess.ID)) {
-                        check(domain.retiringEmptyCell(BlockPos.ZERO.above(),originalPose),"empty plot retirement proof missing");
-                        check(!domain.retiringEmptyCell(BlockPos.ZERO,new StructurePose(originalPose.worldOrigin().add(1,0,0),
-                                originalPose.rotationX(),originalPose.rotationY(),originalPose.rotationZ(),originalPose.rotationW())),"stale pose accepted");
-                        var container=org.academy.internal.common.structure.sable.reflect.api.api.sublevel.SubLevelContainer.getContainer(player.level());
-                        container.removeSubLevel(container.getSubLevel(reference.id()),org.academy.internal.common.structure.sable.reflect.api.sublevel.storage.SubLevelRemovalReason.REMOVED);
-                        check(!domain.retiringEmptyCell(BlockPos.ZERO,originalPose),"released plot address reused as clear evidence");
+                    if(reference.backend().equals(org.academy.internal.common.structure.StructureBackendRouter.SABLE_ID)) {
+                        throw new UnsupportedOperationException("Sable fixture removal lives in academy-sable-compat");
                     }
                     finish();return;
                 } else {
@@ -302,8 +297,7 @@ public final class StructurePathDamageSmoke {
             var runtime=org.academy.internal.common.sublevel.SubLevelServer.runtime(player.level()).orElseThrow();
             check(runtime.rotateTo(new org.academy.internal.common.sublevel.SubLevelId(reference.id()),new StructurePose(Vec3.ZERO,rotation)),"rotation failed");
         } else {
-            var container=org.academy.internal.common.structure.sable.reflect.api.api.sublevel.SubLevelContainer.getContainer(player.level());
-            container.getSubLevel(reference.id()).logicalPose().orientation().set(rotation);
+            throw new UnsupportedOperationException("Sable fixture rotation lives in academy-sable-compat");
         }
     }
     @SubscribeEvent public static void breaking(BreakBlockEvent event) {

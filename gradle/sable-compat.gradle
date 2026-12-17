@@ -1,86 +1,54 @@
-import groovy.json.JsonSlurper
 import java.util.zip.ZipEntry
-import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
-// The reflection bridge is always compiled and packaged, without optional mod dependencies.
-def lockFile = file('docs/sable_compat_artifacts.json')
-def lock = new JsonSlurper().parse(lockFile)
-if (lock.format != 'academy-sable-compat-v1') throw new GradleException('Unsupported Sable artifact manifest')
-def forkRoot = file(providers.gradleProperty('academySableFork').getOrElse('../create-fork'))
-def mavenRoot = file(providers.gradleProperty('academySableMaven').getOrElse(new File(forkRoot, '.porting/maven').path))
-def artifactFile = { String role ->
-    def override = providers.gradleProperty("academySable${role.capitalize()}Jar")
-    if (override.isPresent()) return file(override.get())
-    def artifact = lock.artifacts[role]
-    if (role == 'suite') return new File(forkRoot, artifact.forkPath)
-    def (group, name, version) = artifact.coordinate.split(':')
-    new File(mavenRoot, "${group.replace('.', '/')}/${name}/${version}/${name}-${version}.jar")
-}
-def verifyFile = { File jar ->
-    if (!jar.isFile()) {
-        throw new GradleException("Missing Sable compatibility input: ${jar.absolutePath}. " +
-                'Set academySableSableJar, academySableCreateJar or academySableSuiteJar to a maintained build.')
-    }
-    try {
-        new ZipFile(jar).withCloseable { zip ->
-            if (zip.size() == 0) throw new GradleException("Empty Sable compatibility archive: ${jar.absolutePath}")
-        }
-    } catch (IOException failure) {
-        throw new GradleException("Invalid Sable compatibility archive: ${jar.absolutePath}", failure)
-    }
-}
+// Sable compatibility (reflection bridge, mixins, commands) lives in the standalone
+// academy-sable-compat JAR project. Core AcademyCraft must not package any Sable
+// adapter classes, mixins, or external Sable dependencies.
+def forbiddenPrefixes = [
+        'org/academy/internal/common/structure/sable/',
+        'org/academy/mixin/common/compat/MixinSable',
+        'org/academy/internal/common/compat/Sable',
+        'org/academy/internal/common/compat/PhysicsStaff',
+        'org/academy/internal/server/commands/SableProvenanceCommands',
+        'dev/ryanhcode/sable/',
+        'dev/simulated_team/',
+        'foundry/veil/',
+        'foundry/imguimc/'
+]
 
-// Normal builds and tests have no Sable inputs. Local runs use explicitly provisioned
-// maintained builds; NeoForge resolves their declared and embedded dependencies.
-def sableCompatTest = tasks.register('sableCompatTest', Test) {
-    group = 'verification'
-    description = 'Runs dependency-free Sable adapter and control tests.'
-    dependsOn tasks.named('testClasses')
-    testClassesDirs = sourceSets.test.output.classesDirs
-    classpath = sourceSets.test.runtimeClasspath
-    include '**/sable/**'
-    useJUnitPlatform()
-}
-
-def bridgeEntries = ['org/academy/internal/common/structure/sable/SableStructureAccess.class',
-                     'org/academy/internal/common/structure/sable/SableStructureDirectControl.class',
-                     'org/academy/internal/common/structure/sable/SableStructureTraction.class',
-                     'org/academy/internal/common/structure/sable/SableStructureTransactions.class']
-def externalPrefixes = ['dev/ryanhcode/sable/', 'foundry/veil/', 'foundry/imguimc/']
 Closure inspectArchive
-inspectArchive = { byte[] bytes, String label, Set<String> rootEntries, int depth ->
+inspectArchive = { byte[] bytes, String label, int depth ->
     if (depth > 8) throw new GradleException("Excessively nested JAR: ${label}")
     new ZipInputStream(new ByteArrayInputStream(bytes)).withCloseable { zip ->
         ZipEntry entry
         while ((entry = zip.nextEntry) != null) {
-            if (depth == 0) rootEntries.add(entry.name)
-            if (externalPrefixes.any { entry.name.startsWith(it) }) {
-                throw new GradleException("External Sable dependency was packaged into Academy: ${label}!${entry.name}")
+            if (forbiddenPrefixes.any { entry.name.startsWith(it) }) {
+                throw new GradleException("Sable compatibility entry must not be packaged into core Academy: ${label}!${entry.name}")
             }
             if (!entry.directory && entry.name.endsWith('.jar')) {
-                inspectArchive(zip.readAllBytes(), "${label}!${entry.name}", rootEntries, depth + 1)
+                inspectArchive(zip.readAllBytes(), "${label}!${entry.name}", depth + 1)
             }
         }
     }
 }
-def verifyPackage = { File jar ->
-    def entries = new HashSet<String>()
-    inspectArchive(jar.bytes, jar.absolutePath, entries, 0)
-    bridgeEntries.each { if (!entries.contains(it)) throw new GradleException("Missing always-built Sable bridge: ${jar}!${it}") }
+
+def verifyCoreIsolation = { File jar ->
+    inspectArchive(jar.bytes, jar.absolutePath, 0)
 }
-def packaging = tasks.register('verifySableCompatPackaging') {
+
+def packaging = tasks.register('verifyNoSableCompatInCore') {
     group = 'verification'
-    description = 'Requires both compatibility bridge classes and rejects recursively bundled external Sable dependencies.'
+    description = 'Verifies core AcademyCraft JAR packages zero Sable reflection, mixin, or dependency classes.'
     dependsOn tasks.named('jar')
     inputs.file(tasks.named('jar', Jar).flatMap { it.archiveFile })
     notCompatibleWithConfigurationCache('Inspects the just-built mod and its nested JARs')
-    doLast { verifyPackage(tasks.named('jar', Jar).get().archiveFile.get().asFile) }
+    doLast { verifyCoreIsolation(tasks.named('jar', Jar).get().archiveFile.get().asFile) }
 }
-def buildChecks = tasks.register('testSableCompatBuildChecks') {
+
+def buildChecks = tasks.register('testSableCoreIsolationChecks') {
     group = 'verification'
-    description = 'Exercises missing/corrupt artifact and missing bridge/nested foreign class rejection with isolated ZIP fixtures.'
+    description = 'Exercises rejection of Sable bridge, mixin, and nested external dependency classes in core Academy.'
     notCompatibleWithConfigurationCache('Uses isolated temporary archive fixtures')
     doLast {
         def rejected = { String fragment, Closure action ->
@@ -97,129 +65,17 @@ def buildChecks = tasks.register('testSableCompatBuildChecks') {
             }
             output.toByteArray()
         }
-        def directory = temporaryDir
-        def missing = new File(directory, "missing-${UUID.randomUUID()}.jar")
-        rejected('Missing Sable', { verifyFile(missing) })
-        def fixture = new File(directory, 'fixture.jar')
-        def classes = bridgeEntries.collectEntries { [(it): new byte[]{1}] }
-        fixture.bytes = zipBytes(classes)
-        verifyPackage(fixture)
-        verifyFile(fixture)
-        fixture.setText('not a JAR', 'UTF-8')
-        rejected('Invalid Sable', { verifyFile(fixture) })
-        fixture.bytes = zipBytes([(bridgeEntries.first()): new byte[]{1}])
-        rejected('Missing always-built', { verifyPackage(fixture) })
-        classes['META-INF/jarjar/hidden.jar'] = zipBytes(['dev/ryanhcode/sable/companion/math/Pose3d.class': new byte[]{1}])
-        fixture.bytes = zipBytes(classes)
-        rejected('External Sable dependency', { verifyPackage(fixture) })
-        logger.lifecycle('Sable build checks passed: maintained archive, missing/corrupt input, missing bridge, nested dependency rejection.')
+        def fixture = new File(temporaryDir, 'fixture.jar')
+        fixture.bytes = zipBytes(['org/academy/AcademyCraft.class': new byte[]{1}])
+        verifyCoreIsolation(fixture)
+        fixture.bytes = zipBytes(['org/academy/internal/common/structure/sable/SableStructureBridge.class': new byte[]{1}])
+        rejected('Sable compatibility entry', { verifyCoreIsolation(fixture) })
+        fixture.bytes = zipBytes(['org/academy/mixin/common/compat/MixinSableJointTracking.class': new byte[]{1}])
+        rejected('Sable compatibility entry', { verifyCoreIsolation(fixture) })
+        fixture.bytes = zipBytes(['META-INF/jarjar/hidden.jar': zipBytes(['dev/ryanhcode/sable/companion/math/Pose3d.class': new byte[]{1}])])
+        rejected('Sable compatibility entry', { verifyCoreIsolation(fixture) })
+        logger.lifecycle('Sable core isolation checks passed.')
     }
 }
-tasks.named('check') { dependsOn packaging, buildChecks }
 
-def runtimeMode = providers.gradleProperty('academySableRuntime').getOrElse('none')
-def smokeEnabled = providers.gradleProperty('academySableSmoke').getOrElse('false') == 'true'
-def compoundSmoke = providers.gradleProperty('academySableCompound').getOrElse('false') == 'true'
-if (compoundSmoke && !smokeEnabled) throw new GradleException('academySableCompound requires academySableSmoke')
-def captureSmoke = providers.gradleProperty('academySableCapture').getOrElse('false') == 'true'
-if (captureSmoke && !smokeEnabled) throw new GradleException('academySableCapture requires academySableSmoke')
-def retentionEnabled = providers.gradleProperty('academySableRetention').getOrElse('false') == 'true'
-if (smokeEnabled && retentionEnabled) throw new GradleException('academySableSmoke and academySableRetention are mutually exclusive')
-if ((smokeEnabled || retentionEnabled) && runtimeMode == 'none') throw new GradleException('Sable validation requires an explicit academySableRuntime')
-if (!(runtimeMode in ['none', 'sable', 'suite'])) {
-    throw new GradleException('academySableRuntime must be sable or suite; omit it for normal standalone Academy runs')
-}
-if (runtimeMode != 'none') {
-    def roles = lock.runtimeGroups[runtimeMode]
-    def runtimeJars = roles.collect { artifactFile(it) }
-    runtimeJars.each { dependencies.add('runtimeOnly', files(it)) }
-    def runRoot = file('run/sable-compat').canonicalFile
-    def runBase = file(providers.gradleProperty('academySableRunDirectory').getOrElse("run/sable-compat/${runtimeMode}"))
-    if (!runBase.canonicalFile.toPath().startsWith(runRoot.toPath())
-            || runBase.absoluteFile.toPath().normalize() != runBase.canonicalFile.toPath()) {
-        throw new GradleException('academySableRunDirectory must be an isolated directory under run/sable-compat without links')
-    }
-    def verifyRuntime = tasks.register('verifySableCompatRuntime') {
-        group = 'verification'
-        description = 'Verifies the explicitly selected runtime closure before an isolated Sable launch.'
-        notCompatibleWithConfigurationCache('Rechecks runtime artifacts and isolated mod directories for every launch')
-        doLast {
-            runtimeJars.each { verifyFile(it) }
-            def permitted = runtimeJars.collect { it.canonicalFile }.toSet()
-            configurations.runtimeClasspath.files.findAll { it.isFile() && it.name.endsWith('.jar') }.each { jar ->
-                if (permitted.contains(jar.canonicalFile)) return
-                new ZipFile(jar).withCloseable { zip ->
-                    def duplicate = ['dev/ryanhcode/sable/Sable.class', 'dev/ryanhcode/sable/companion/math/Pose3d.class',
-                                     'dev/ryanhcode/sable/physics/impl/rapier/Rapier3D.class', 'foundry/veil/Veil.class',
-                                     'foundry/imguimc/ImGuiMC.class'].find { zip.getEntry(it) != null }
-                    def descriptor = zip.getEntry('META-INF/neoforge.mods.toml')
-                    def metadata = descriptor == null ? '' : zip.getInputStream(descriptor).withCloseable { it.getText('UTF-8') }
-                    if (duplicate || jar.name.toLowerCase(Locale.ROOT).contains('imguimc')
-                            || (metadata =~ /(?m)^\s*modId\s*=\s*["'](?:sable|sablecompanion|veil|imguimc|create|simulated|aeronautics|offroad)["']/)) {
-                        throw new GradleException("Unexpected duplicate/optional Sable runtime dependency: ${jar}")
-                    }
-                }
-            }
-            for (def side : ['client', 'server']) {
-                def game = new File(runBase, side)
-                if (!game.canonicalFile.toPath().startsWith(runRoot.toPath())
-                        || game.absoluteFile.toPath().normalize() != game.canonicalFile.toPath()) {
-                    throw new GradleException("Isolated Sable game directory resolves through a link: ${game}")
-                }
-                def mods = new File(game, 'mods')
-                if (mods.absoluteFile.toPath().normalize() != mods.canonicalFile.toPath()) {
-                    throw new GradleException("Isolated Sable mods directory resolves through a link: ${mods}")
-                }
-                if (mods.isDirectory() && mods.listFiles().any { it.name.endsWith('.jar') }) {
-                    throw new GradleException("Isolated Sable mods directory must be empty; the runtime closure is explicit: ${mods}")
-                }
-            }
-            logger.lifecycle("Verified Sable runtime group ${runtimeMode}: ${runtimeJars*.absolutePath}")
-        }
-    }
-    neoForge.runs {
-        clientSable {
-            client()
-            environment 'IS_DEV', 'true'
-            gameDirectory.set(new File(runBase, 'client'))
-            systemProperty 'academy.sableCompat.runtime', runtimeMode
-            if (providers.gradleProperty('academySableSmoke').getOrElse('false') == 'true') {
-                systemProperty 'academy.sable.smoke', 'true'
-                systemProperty 'academy.sable.smoke.side', 'client'
-                systemProperty 'academy.sable.smoke.compound', compoundSmoke.toString()
-                systemProperty 'academy.sable.smoke.capture', captureSmoke.toString()
-                systemProperty 'academy.sable.smoke.root', runRoot.absolutePath
-                systemProperty 'academy.sable.smoke.directory', new File(runBase, 'client').absolutePath
-                programArguments.addAll('--quickPlaySingleplayer', 'Academy Sable Smoke', '--width', '1280', '--height', '720')
-            }
-        }
-        serverSable {
-            server()
-            environment 'IS_DEV', 'true'
-            gameDirectory.set(new File(runBase, 'server'))
-            systemProperty 'academy.sableCompat.runtime', runtimeMode
-            if (retentionEnabled) {
-                systemProperty 'academy.sable.retention', 'true'
-                systemProperty 'academy.sable.smoke.side', 'server'
-                systemProperty 'academy.sable.smoke.root', runRoot.absolutePath
-                systemProperty 'academy.sable.smoke.directory', new File(runBase, 'server').absolutePath
-            }
-            if (providers.gradleProperty('academySableSmoke').getOrElse('false') == 'true') {
-                systemProperty 'academy.sable.smoke', 'true'
-                systemProperty 'academy.sable.smoke.side', 'server'
-                systemProperty 'academy.sable.smoke.compound', compoundSmoke.toString()
-                systemProperty 'academy.sable.smoke.capture', captureSmoke.toString()
-                systemProperty 'academy.sable.smoke.root', runRoot.absolutePath
-                systemProperty 'academy.sable.smoke.directory', new File(runBase, 'server').absolutePath
-            }
-            programArguments.add('--nogui')
-        }
-    }
-    tasks.matching { it.name in ['runClientSable', 'runServerSable'] }.configureEach {
-        dependsOn verifyRuntime
-        notCompatibleWithConfigurationCache('Revalidates external JARs and isolated runtime directory')
-    }
-    tasks.matching { it.name == 'runClientSable' }.configureEach {
-        doFirst { if (retentionEnabled) throw new GradleException('academySableRetention is a server-only fixture') }
-    }
-}
+tasks.named('check') { dependsOn packaging, buildChecks }

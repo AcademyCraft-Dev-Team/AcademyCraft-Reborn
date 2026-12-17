@@ -10,15 +10,31 @@ import net.minecraft.resources.ResourceKey;
 import org.academy.api.common.structure.StructurePhysics;
 import org.academy.internal.common.structure.NativeStructureRuntime;
 
+import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Supplier;
+
 /** Administrative inspection and safe cleanup of native structure projections. */
-final class StructureDebugCommands {
+public final class StructureDebugCommands {
+    private static final List<Supplier<LiteralArgumentBuilder<CommandSourceStack>>> EXTENSIONS =
+            new CopyOnWriteArrayList<>();
+
     private StructureDebugCommands() {}
 
+    public static void registerExtension(Supplier<LiteralArgumentBuilder<CommandSourceStack>> extension) {
+        Objects.requireNonNull(extension, "extension");
+        EXTENSIONS.add(extension);
+    }
+
     static LiteralArgumentBuilder<CommandSourceStack> register() {
-        return Commands.literal("structure")
-                .then(SableProvenanceCommands.register())
+        var builder = Commands.literal("structure")
                 .then(Commands.literal("status").executes(StructureDebugCommands::status))
                 .then(Commands.literal("cleanup").executes(StructureDebugCommands::cleanup));
+        for (var extension : EXTENSIONS) {
+            builder.then(extension.get());
+        }
+        return builder;
     }
 
     private static int status(CommandContext<CommandSourceStack> context) {

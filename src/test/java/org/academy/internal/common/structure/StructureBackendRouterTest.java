@@ -35,6 +35,16 @@ class StructureBackendRouterTest {
             assertFalse(pool.contains("getFilePath"));
             assertFalse(pool.contains("java/security/MessageDigest"));
             assertFalse(pool.contains("capture_and_materialization_unavailable"));
+            assertFalse(pool.contains("org/academy/internal/common/structure/sable/"));
+            assertFalse(pool.contains("dev/ryanhcode/sable/"));
+        }
+        try (var input = StructureBackendRouterTest.class.getClassLoader()
+                .getResourceAsStream("org/academy/mixin/plugin/MixinPlugin.class")) {
+            assertNotNull(input);
+            var pool = new String(input.readAllBytes(), StandardCharsets.ISO_8859_1);
+            assertFalse(pool.contains("MixinSable"));
+            assertFalse(pool.contains("SableContainerMixinGate"));
+            assertFalse(pool.contains("SableStaffMixinGate"));
         }
     }
 }

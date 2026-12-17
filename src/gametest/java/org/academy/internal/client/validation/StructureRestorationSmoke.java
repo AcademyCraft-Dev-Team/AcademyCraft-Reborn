@@ -71,7 +71,9 @@ public final class StructureRestorationSmoke {
             if (player == null) { prepare(event.getServer()); return; }
             player.setNoGravity(true); player.setDeltaMovement(Vec3.ZERO); player.resetFallDistance();
             stageTicks++;
-            if (MODE.equals("joint") && stage >= 4 && stage <= 6) StructureSableJointSmoke.assertCompanion(player);
+            if (MODE.equals("joint") && stage >= 4 && stage <= 6) {
+            throw new UnsupportedOperationException("Sable joint smoke lives in academy-sable-compat");
+        }
             if (stage == 0) { beginCapture(); return; }
             if (stage == 1) { awaitCapture(); return; }
             if (stage == 2) { awaitRest(); return; }
@@ -201,7 +203,7 @@ public final class StructureRestorationSmoke {
         clientSeen = null; clientRetired = null;
         clientProbe = new ClientProbe(reference, List.of());
         if (MODE.equals("prepare")) { saveRestart(); return; }
-        if (MODE.equals("joint")) StructureSableJointSmoke.beginCompanion(player, seed);
+        if (MODE.equals("joint")) throw new UnsupportedOperationException("Sable joint smoke lives in academy-sable-compat");
         nextStage(2);
     }
 
@@ -209,8 +211,8 @@ public final class StructureRestorationSmoke {
         check(StructureSpaces.resolve(player.level().getServer(), reference).isPresent(), "retained body disappeared: " + name());
         if (control != null) check(StructureDirectControl.validate(player.level(), reference, player, control)
                 == StructureDirectControl.Status.ACTIVE, "fixture lease expired");
-        if (MODE.equals("joint") && !StructureSableJointSmoke.companionReady(player)) {
-            check(stageTicks < 300, "unmarked companion did not finish capturing"); return;
+        if (MODE.equals("joint")) {
+            throw new UnsupportedOperationException("Sable joint smoke lives in academy-sable-compat");
         }
         if (stageTicks < RETAIN_TICKS) return;
         if (scenario == 0) {
@@ -242,9 +244,7 @@ public final class StructureRestorationSmoke {
         check(Math.abs(forward.x - Math.rint(forward.x)) < 1.0e-8
                 && Math.abs(forward.z - Math.rint(forward.z)) < 1.0e-8, "restoration yaw is not a grid quadrant");
         if (MODE.equals("joint")) {
-            StructureSableJointSmoke.attachToWorld(player, reference);
-            capturedSize = backendSize();
-            nextStage(9);
+            throw new UnsupportedOperationException("Sable joint smoke lives in academy-sable-compat");
         } else if (scenario == 2) {
             obstruction = placements.getFirst().targetPosition();
             place(obstruction, Blocks.LIGHT.defaultBlockState());
@@ -267,28 +267,7 @@ public final class StructureRestorationSmoke {
     }
 
     private static void awaitJoint() {
-        StructureSableJointSmoke.assertRetained(player, reference);
-        for (var placement : placements) check(player.level().getBlockState(placement.targetPosition()).isAir(),
-                "jointed source was written to the world");
-        var motion = StructureDynamics.motion(player.level(), reference).orElseThrow();
-        check(motion.linearVelocity().length() < .03 && motion.angularVelocity().length() < .03,
-                "joint fixture is moving, so retention cannot prove the joint gate: " + motion);
-        if (stageTicks < RETAIN_TICKS) return;
-        var refused = preview();
-        check(refused.status() != StructureOperation.Status.READY && refused.value().isEmpty(),
-                "real solver joint passed the restoration preview");
-        var schedulerDetail = org.academy.internal.common.structure.upgrade.lifecycle.SkillStructureRestoration
-                .detail(player.level().getServer(), reference);
-        if (!schedulerDetail.equals(refused.detail())) {
-            check(stageTicks < 600, "formal scheduler did not exercise the joint refusal: " + schedulerDetail);
-            return;
-        }
-        StructureSableJointSmoke.removeJoint(player);
-        var allowed = preview();
-        check(allowed.status() == StructureOperation.Status.READY && allowed.value().isPresent(),
-                "joint removal did not restore preview eligibility: " + allowed);
-        placements = allowed.value().orElseThrow().placements();
-        nextStage(4);
+        throw new UnsupportedOperationException("Sable joint smoke lives in academy-sable-compat");
     }
 
     private static StructureOperation.Result<StructureGridRestoration.Preview> preview() {
@@ -372,7 +351,7 @@ public final class StructureRestorationSmoke {
         details.put("settled_yaw_degrees", settledYaw); details.put("server_body_removed", true);
         details.put("client_body_and_collision_removed", true); details.put("host_blocks_synced", true);
         details.put("backend_capacity_released", true); details.put("retention_ticks", RETAIN_TICKS);
-        if (MODE.equals("joint")) details.putAll(StructureSableJointSmoke.result(player));
+        if (MODE.equals("joint")) throw new UnsupportedOperationException("Sable joint smoke lives in academy-sable-compat");
         if (scenario == 4) {
             check(offlineEvents > 0, "offline restoration did not publish the protection hook");
             details.put("offline_owner_uuid", attributedOwner.toString()); details.put("offline_owner_events", offlineEvents);
@@ -488,7 +467,7 @@ public final class StructureRestorationSmoke {
     private static void cleanup() {
         cancelRestoration = false;
         if (player == null || preservedForRestart) return;
-        if (MODE.equals("joint")) StructureSableJointSmoke.cleanup(player);
+        if (MODE.equals("joint")) throw new UnsupportedOperationException("Sable joint smoke lives in academy-sable-compat");
         if (reference != null && control != null) StructureDirectControl.release(reference, control);
         if (reference != null && StructureSpaces.resolve(player.level().getServer(), reference).isPresent()) {
             StructureTransactions.discard(player.level().getServer(), reference);
@@ -548,21 +527,16 @@ public final class StructureRestorationSmoke {
     private record ClientProbe(StructureRef reference, List<BlockPos> targets) {}
     private static void check(boolean condition, String message) { if (!condition) throw new IllegalStateException(message); }
 
-    /** Optional dependency is linked only in the Sable fixture run. */
+    /** Sable fixture helpers moved to academy-sable-compat. */
     private static final class SableFixture {
         static int size() {
-            return org.academy.internal.common.structure.sable.reflect.api.api.sublevel.SubLevelContainer.getContainer(player.level()).getAllSubLevels().size();
+            throw new UnsupportedOperationException("Sable fixture validation lives in academy-sable-compat");
         }
         static boolean clientPresent(StructureRef ref) {
-            var container = org.academy.internal.common.structure.sable.reflect.api.api.sublevel.SubLevelContainer.getContainer(Minecraft.getInstance().level);
-            return container != null && container.getSubLevel(ref.id()) != null;
+            throw new UnsupportedOperationException("Sable fixture validation lives in academy-sable-compat");
         }
         static void tilt(Quaterniond rotation) {
-            var container = org.academy.internal.common.structure.sable.reflect.api.api.sublevel.SubLevelContainer.getContainer(player.level());
-            var body = (org.academy.internal.common.structure.sable.reflect.api.sublevel.ServerSubLevel) container.getSubLevel(reference.id());
-            var physics = org.academy.internal.common.structure.sable.reflect.api.sublevel.system.SubLevelPhysicsSystem.get(player.level());
-            physics.getPipeline().teleport(body, new org.joml.Vector3d(body.logicalPose().position()).add(0, 2, 0), rotation);
-            physics.updatePose(body); body.updateLastPose();
+            throw new UnsupportedOperationException("Sable fixture validation lives in academy-sable-compat");
         }
     }
 }

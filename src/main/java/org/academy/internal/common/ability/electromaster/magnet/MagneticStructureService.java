@@ -38,7 +38,6 @@ import org.academy.api.server.ability.SkillTuning;
 import org.academy.api.server.ability.electromaster.MagneticImbuement;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.structure.StructureBackendRouter;
-import org.academy.internal.common.structure.sable.SableStructureTraction;
 import org.academy.internal.common.sublevel.SubLevelServer;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
@@ -1263,7 +1262,7 @@ public final class MagneticStructureService {
             var desired = MagneticMovement.calculatePullVelocity(
                     LegacyMotionUnits.velocityPerTick(motion.linearVelocity()),
                     center, destination, fallback, maxSpeedPerTick, stopDistance);
-            if (!SableStructureTraction.setLinearVelocity(level, reference,
+            if (!StructureBackendRouter.setLinearVelocity(level, reference,
                     LegacyMotionUnits.velocityPerSecond(desired))) {
                 return continueOrGiveUp();
             }

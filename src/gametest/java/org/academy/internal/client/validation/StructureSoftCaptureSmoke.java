@@ -165,8 +165,7 @@ public final class StructureSoftCaptureSmoke {
         started = false; staged = false;
         if (++scenario == CASES.size()) {
             if (Boolean.getBoolean("academy.sablePayloadCapabilityProbe")) {
-                RESULTS.add(org.academy.internal.common.structure.sable.validation.SablePayloadCapabilityProbe
-                        .run(player.level(), seed.offset(0, 0, 8)));
+                throw new UnsupportedOperationException("Sable payload probe lives in academy-sable-compat");
             }
             complete = true; write(true, "");
             AcademyCraft.LOGGER.info("STRUCTURE_SOFT_CAPTURE_PASSED backend={} cases={}", backend, RESULTS);

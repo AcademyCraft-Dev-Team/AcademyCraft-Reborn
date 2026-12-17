@@ -30,19 +30,42 @@ import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.jspecify.annotations.Nullable;
 
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.ServiceConfigurationError;
+import java.util.ServiceLoader;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiPredicate;
 
-/** Optional linkage is confined to a bridge constructed after its dependencies are present. */
+/** Optional linkage is confined to an external bridge registered by a standalone compatibility mod. */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class StructureBackendRouter {
     public static final Identifier SABLE_ID = AcademyCraft.academy("sable");
     private static final Map<MinecraftServer, Selection> SERVERS = new IdentityHashMap<>();
+    private static final List<BridgeProvider> PROVIDERS = new CopyOnWriteArrayList<>();
 
     private StructureBackendRouter() {}
+
+    /**
+     * External compatibility mods register a {@link BridgeProvider} (via {@link #registerBridgeProvider}
+     * or {@link ServiceLoader}) to supply an optional structure backend without bundling third-party
+     * reflection or mixins in core AcademyCraft.
+     */
+    public interface BridgeProvider {
+        /** Returns true when this provider should handle the current mod environment. */
+        boolean isApplicable();
+
+        /** Instantiates and validates the bridge for the given server. */
+        Bridge createBridge(MinecraftServer server);
+    }
+
+    public static void registerBridgeProvider(BridgeProvider provider) {
+        Objects.requireNonNull(provider, "provider");
+        if (!PROVIDERS.contains(provider)) PROVIDERS.add(provider);
+    }
 
     /** This neutral boundary contains no optional mod types, including in generic signatures. */
     public interface Bridge {
@@ -72,6 +95,11 @@ public final class StructureBackendRouter {
 
         /** One bounded launch impulse; unsupported backends keep the structure untouched. */
         default boolean launch(ServerLevel host, StructureRef reference, Vec3 direction, double speed) {
+            return false;
+        }
+
+        /** Direct linear velocity command (blocks/sec); unsupported backends keep the structure untouched. */
+        default boolean setLinearVelocity(ServerLevel host, StructureRef reference, Vec3 velocity) {
             return false;
         }
 
@@ -314,6 +342,19 @@ public final class StructureBackendRouter {
         return launched;
     }
 
+    /** Routes a direct linear velocity command (blocks/sec) to the selected external backend. */
+    public static boolean setLinearVelocity(ServerLevel host, StructureRef reference, Vec3 velocity) {
+        Objects.requireNonNull(host, "host");
+        Objects.requireNonNull(reference, "reference");
+        Objects.requireNonNull(velocity, "velocity");
+        requireThread(host.getServer());
+        if (host.getServer().getLevel(host.dimension()) != host
+                || !host.dimension().identifier().equals(reference.dimension())) return false;
+        var selected = selection(host.getServer());
+        return selected.bridge != null && SABLE_ID.equals(reference.backend())
+                && selected.bridge.setLinearVelocity(host, reference, velocity);
+    }
+
     /** Queues one bounded control command in the selected backend. */
     public static boolean submitDirectControl(ServerLevel host, StructureRef reference, Entity actor,
                                               UUID controlId, StructurePhysicsControl control) {
@@ -380,38 +421,61 @@ public final class StructureBackendRouter {
     }
 
     private static Selection create(MinecraftServer server) {
+        var provider = findApplicableProvider();
         var mods = ModList.get();
-        var file = mods == null ? null : mods.getModFileById("sable");
-        if (file == null) return new Selection(server,
-                new StructureBackendStatus(StructureBackendStatus.Mode.NATIVE, false, 0, "native"), null);
+        var sableLoaded = mods != null && mods.getModFileById("sable") != null;
+        if (provider == null && !sableLoaded) {
+            return new Selection(server,
+                    new StructureBackendStatus(StructureBackendStatus.Mode.NATIVE, false, 0, "native"), null);
+        }
         var preflight = NativeStructureManifest.inspect(server.getWorldPath(LevelResource.ROOT)
                 .resolve("data/academy/native_structures"));
+        if (provider == null) {
+            AcademyCraft.LOGGER.warn(
+                    "Sable is installed without the standalone academy_sable_compat mod; native structures remain inactive");
+            return new Selection(server, decide(false, preflight, "sable_compat_not_installed"), null);
+        }
         Bridge bridge = null;
         String reason;
         try {
-            requireDependency(mods, "sablecompanion");
-            requireDependency(mods, "veil");
-            bridge = (Bridge) Class.forName("org.academy.internal.common.structure.sable.SableStructureBridge")
-                    .getConstructor().newInstance();
+            bridge = Objects.requireNonNull(provider.createBridge(server), "bridge");
             reason = preflight.requiresMigration() ? "native_content_retained_migration_required"
                     : "sable_loaded";
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
+        } catch (RuntimeException | LinkageError unavailable) {
             reason = "sable_bridge_unavailable:" + unavailable.getClass().getSimpleName() + ":" + unavailable.getMessage();
-            AcademyCraft.LOGGER.warn("Sable bridge disabled; native structures remain inactive", unavailable);
+            AcademyCraft.LOGGER.warn("External structure bridge disabled; native structures remain inactive", unavailable);
         }
         return new Selection(server, decide(bridge != null, preflight, reason), bridge);
+    }
+
+    private static @Nullable BridgeProvider findApplicableProvider() {
+        for (var provider : PROVIDERS) {
+            try {
+                if (provider.isApplicable()) return provider;
+            } catch (RuntimeException | LinkageError failure) {
+                AcademyCraft.LOGGER.warn("External structure bridge provider check failed", failure);
+            }
+        }
+        try {
+            var iterator = ServiceLoader.load(BridgeProvider.class, StructureBackendRouter.class.getClassLoader()).iterator();
+            while (iterator.hasNext()) {
+                try {
+                    var provider = iterator.next();
+                    if (provider.isApplicable()) return provider;
+                } catch (RuntimeException | LinkageError | ServiceConfigurationError failure) {
+                    AcademyCraft.LOGGER.warn("External structure bridge SPI provider failed to load", failure);
+                }
+            }
+        } catch (RuntimeException | LinkageError | ServiceConfigurationError failure) {
+            AcademyCraft.LOGGER.warn("External structure bridge SPI lookup failed", failure);
+        }
+        return null;
     }
 
     static StructureBackendStatus decide(boolean compatible, NativeStructureManifest.Preflight preflight, String reason) {
         return new StructureBackendStatus(!compatible ? StructureBackendStatus.Mode.INCOMPATIBLE
                 : preflight.requiresMigration() ? StructureBackendStatus.Mode.MIGRATION_REQUIRED
                 : StructureBackendStatus.Mode.SABLE, compatible, preflight.structures(), reason);
-    }
-
-    private static void requireDependency(ModList mods, String id) {
-        if (mods.getModFileById(id) == null) {
-            throw new IllegalStateException("missing_sable_dependency:" + id);
-        }
     }
 
     private static void requireThread(MinecraftServer server) {

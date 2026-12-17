@@ -311,8 +311,7 @@ public final class StructureCutDamageSmoke {
         if (org.academy.internal.common.sublevel.SubLevelStructureRefs.isSubLevel(reference)) {
             check(org.academy.internal.common.sublevel.SubLevelServer.runtime(player.level()).orElseThrow()
                     .rotateTo(new org.academy.internal.common.sublevel.SubLevelId(reference.id()),new StructurePose(Vec3.ZERO,rotation)), "rotation failed");
-        } else org.academy.internal.common.structure.sable.reflect.api.api.sublevel.SubLevelContainer.getContainer(player.level())
-                .getSubLevel(reference.id()).logicalPose().orientation().set(rotation);
+        } else throw new UnsupportedOperationException("Sable fixture rotation lives in academy-sable-compat");
     }
     @SubscribeEvent public static void breaking(BreakBlockEvent event) {
         if (!ENABLED || phase != 2 || domain == null || StructureContexts.current().isEmpty()) return;

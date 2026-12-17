@@ -140,7 +140,6 @@ val generateModsToml = tasks.register("generateModsToml") {
         addDep("misaka_network", misakaVersion)
         addDep("curios", "[16.0.0,)", "optional")
         addDep("beyonddimensions", "*", "optional")
-        addDep("sable", "*", "optional")
 
         config.set<MutableList<Config>>(listOf("dependencies", modId), dependencies)
 
@@ -590,7 +589,7 @@ tasks.check {
 // Build and package the native physics library for the target platform.
 apply(from = "gradle/native-physics.gradle")
 
-// Verify the Sable reflection bridge and its compatibility requirements.
+// Verify core AcademyCraft stays free of Sable reflection, mixins, and external dependencies.
 apply(from = "gradle/sable-compat.gradle")
 
 // Check SubLevel implementation wiring and structure resource contracts.

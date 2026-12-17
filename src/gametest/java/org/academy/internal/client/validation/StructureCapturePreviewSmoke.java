@@ -460,96 +460,25 @@ public final class StructureCapturePreviewSmoke {
         if (!condition) throw new IllegalStateException(message);
     }
 
-    /** Sable's public Academy view is read-only; use its real plot update/event path in this fixture. */
+    /** Sable fixture helpers moved to the standalone academy-sable-compat project. */
     private static final class SableContent {
         private static void snapshotExisting() {
-            var container = org.academy.internal.common.structure.sable.reflect.api.api.sublevel.SubLevelContainer.getContainer(player.level());
-            check(container != null, "Sable fixture has no container");
-            for (var body : container.getAllSubLevels()) INITIAL_SABLE_IDS.add(body.getUniqueId());
-            sableTracking = true;
+            throw new UnsupportedOperationException("Sable fixture validation lives in academy-sable-compat");
         }
-
-        /** Only new bodies in the verified empty fixture arena, or proven children of owned roots. */
         private static void collectOwned() {
-            var container = org.academy.internal.common.structure.sable.reflect.api.api.sublevel.SubLevelContainer.getContainer(player.level());
-            check(container != null, "Sable fixture lost its container");
-            var arena = new AABB(Vec3.atLowerCornerOf(seed.offset(-6, -16, -6)),
-                    Vec3.atLowerCornerOf(seed.offset(14, 14, 9)));
-            for (var body : container.getAllSubLevels()) {
-                if (INITIAL_SABLE_IDS.contains(body.getUniqueId())) continue;
-                var box = body.boundingBox();
-                var worldBox = new AABB(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ());
-                var logical = body.logicalPose().position();
-                boolean descendant = OWNED_SABLE_IDS.contains(body.getSplitFromSubLevel());
-                boolean boundsInside = arena.contains(worldBox.getCenter()) && arena.minX <= worldBox.minX
-                        && arena.minY <= worldBox.minY && arena.minZ <= worldBox.minZ
-                        && arena.maxX >= worldBox.maxX && arena.maxY >= worldBox.maxY && arena.maxZ >= worldBox.maxZ;
-                // Sable assembly publishes the actual world COM before refreshing the child's
-                // bounding box. Its network tracker may already have cleared splitFrom by now.
-                boolean logicalInside = arena.contains(logical.x, logical.y, logical.z);
-                if (!body.isRemoved() && (descendant || boundsInside || logicalInside)) {
-                    OWNED_SABLE_IDS.add(body.getUniqueId());
-                }
-                if (DISCONNECTED && NEW_SABLE_OBSERVATIONS.size() < 256) {
-                    var observed = new LinkedHashMap<String, Object>();
-                    observed.put("age", age);
-                    observed.put("id", body.getUniqueId().toString());
-                    observed.put("split_from", String.valueOf(body.getSplitFromSubLevel()));
-                    observed.put("removed", body.isRemoved());
-                    observed.put("logical_position", List.of(logical.x, logical.y, logical.z));
-                    observed.put("bounds", List.of(Double.toString(box.minX()), Double.toString(box.minY()),
-                            Double.toString(box.minZ()), Double.toString(box.maxX()), Double.toString(box.maxY()),
-                            Double.toString(box.maxZ())));
-                    observed.put("bounds_inside_arena", boundsInside);
-                    observed.put("logical_inside_arena", logicalInside);
-                    observed.put("owned", OWNED_SABLE_IDS.contains(body.getUniqueId()));
-                    NEW_SABLE_OBSERVATIONS.add(observed);
-                    AcademyCraft.LOGGER.info("STRUCTURE_CAPTURE_PREVIEW_NEW_BODY {}", observed);
-                }
-            }
+            throw new UnsupportedOperationException("Sable fixture validation lives in academy-sable-compat");
         }
-
         private static boolean sourceChanged() {
-            var world = StructureSpaces.resolve(player.level().getServer(), reference).orElseThrow().world();
-            return captureRequest.positions().stream().anyMatch(position ->
-                    !world.read(position.subtract(seed)).state().is(Blocks.IRON_BLOCK));
+            throw new UnsupportedOperationException("Sable fixture validation lives in academy-sable-compat");
         }
-
         private static int liveOwnedCount() {
-            var container = org.academy.internal.common.structure.sable.reflect.api.api.sublevel.SubLevelContainer.getContainer(player.level());
-            check(container != null, "Sable fixture lost its container");
-            int count = 0;
-            for (var id : OWNED_SABLE_IDS) {
-                var body = container.getSubLevel(id);
-                if (body != null && !body.isRemoved()) count++;
-            }
-            return count;
+            throw new UnsupportedOperationException("Sable fixture validation lives in academy-sable-compat");
         }
-
         private static void cleanupOwned() {
-            collectOwned();
-            var container = org.academy.internal.common.structure.sable.reflect.api.api.sublevel.SubLevelContainer.getContainer(player.level());
-            check(container != null, "Sable cleanup has no container");
-            for (var id : List.copyOf(OWNED_SABLE_IDS)) {
-                check(!INITIAL_SABLE_IDS.contains(id), "Refusing to remove a pre-existing Sable body");
-                if (container.getSubLevel(id) != null) {
-                    var owned = new StructureRef(id, player.level().dimension().identifier(),
-                            org.academy.internal.common.structure.StructureBackendRouter.SABLE_ID, 0);
-                    check(StructureTransactions.discard(player.level().getServer(), owned),
-                            "fixture Sable body cleanup failed: " + id);
-                    removedSableBodies++;
-                }
-                OWNED_SABLE_IDS.remove(id);
-            }
+            throw new UnsupportedOperationException("Sable fixture validation lives in academy-sable-compat");
         }
-
         private static void change() {
-            var container = org.academy.internal.common.structure.sable.reflect.api.api.sublevel.SubLevelContainer.getContainer(player.level());
-            check(container != null, "Sable fixture has no container");
-            var body = container.getSubLevel(reference.id());
-            check(body != null, "Sable fixture has no body");
-            check(body.getPlot().getEmbeddedLevelAccessor().setBlock(BlockPos.ZERO,
-                    Blocks.GOLD_BLOCK.defaultBlockState(), 3), "Sable plot rejected fixture mutation");
+            throw new UnsupportedOperationException("Sable fixture validation lives in academy-sable-compat");
         }
     }
 }

@@ -10,12 +10,6 @@ import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.StructureSpaces;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeCatalog;
 import org.academy.internal.common.ability.program.registry.*;
-import org.academy.internal.common.structure.sable.SableStructureAccess;
-import org.academy.internal.common.structure.sable.reflect.api.api.SubLevelAssemblyHelper;
-import org.academy.internal.common.structure.sable.reflect.api.api.sublevel.SubLevelContainer;
-import org.academy.internal.common.structure.sable.reflect.api.companion.math.BoundingBox3i;
-import org.academy.internal.common.structure.sable.reflect.api.sublevel.ServerSubLevel;
-import org.academy.internal.common.structure.sable.reflect.api.sublevel.storage.SubLevelRemovalReason;
 
 import java.util.*;
 
@@ -42,33 +36,7 @@ public final class PrecisionIdentityPagesSmoke {
     }
 
     public static String structures(ServerPlayer player) {
-        var level = player.level();
-        var low = player.blockPosition().offset(-8, 5, -8);
-        var expected = new HashSet<ProgramFactor>();
-        var fixtures = new ArrayList<ServerSubLevel>();
-        var container = SubLevelContainer.getContainer(level);
-        try {
-            for (var pos : BlockPos.betweenClosed(low, low.offset(15, 7, 15))) {
-                var cell = pos.immutable();
-                var previous = level.getBlockState(cell);
-                try {
-                    level.setBlock(cell, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
-                    var body = SubLevelAssemblyHelper.assembleBlocks(level, cell, List.of(cell),
-                            BoundingBox3i.create(cell, cell).expand(1, 1, 1));
-                    if (body == null) throw new IllegalStateException("Structure fixture rejected at " + cell);
-                    fixtures.add(body);
-                    body.updateBoundingBox();
-                    var ref = new StructureRef(body.getUniqueId(), level.dimension().identifier(), SableStructureAccess.ID, 0);
-                    var handle = StructureSpaces.resolve(level.getServer(), ref).orElseThrow();
-                    expected.add(new ProgramFactor.Structure(new ProgramStructureReference(ref, handle.runtimeId())));
-                } finally {
-                    level.setBlock(cell, previous, Block.UPDATE_CLIENTS);
-                }
-            }
-            return verify(player, "structure", low, expected);
-        } finally {
-            for (var body : fixtures) container.removeSubLevel(body, SubLevelRemovalReason.REMOVED);
-        }
+        throw new UnsupportedOperationException("Sable structure identity pages fixture lives in academy-sable-compat");
     }
 
     @SuppressWarnings("unchecked")

@@ -312,9 +312,6 @@ public final class StructureGroupSmoke {
         for (var member : ServerStructureGroupControl.members(player)) {
             var state = motion(member.target()); var center = state.pose().localToWorldPoint(state.localCenterOfMass());
             Vec3 gravity = new Vec3(0, -9.81, 0);
-            if (!SubLevelStructureRefs.isSubLevel(member.target().reference())) {
-                var g = org.academy.internal.common.structure.sable.reflect.api.physics.config.dimension_physics.DimensionPhysicsData.getGravity(player.level()); gravity = new Vec3(g.x, g.y, g.z);
-            }
             var force = CENTERS.get(member.target().reference()).subtract(center).scale(16).subtract(state.linearVelocity().scale(8)).subtract(gravity).scale(state.mass());
             check(StructureDirectControl.submit(player.level(), member.target().reference(), player, member.controlId(), new StructurePhysicsControl.Force(state.localCenterOfMass(), force)), "group gravity support rejected");
         }
