@@ -40,6 +40,7 @@ internal data class ReflectionFilterLayout(
         val search: Rect,
         val effects: ListBounds,
         val addButtons: List<Rect>,
+        val fieldAddButtons: List<Rect>,
         val ruleTabs: List<Rect>,
         val rulePanes: List<RulePane>
     ) {
@@ -107,6 +108,7 @@ internal fun buildReflectionFilterLayout(width: Int, height: Int, guideWidth: In
             search = library.copy(y = library.y + 18, height = 16),
             effects = ListBounds(library.copy(y = listTop, height = listHeight)),
             addButtons = library.copy(y = actionsY, width = minOf(184, library.width), height = 16).columns(2, 4),
+            fieldAddButtons = library.copy(y = actionsY, width = minOf(240, library.width), height = 16).columns(3, 4),
             ruleTabs = if (narrow) headings.columns(2, 4) else emptyList(),
             rulePanes = panes.map { pane ->
                 val removeWidth = minOf(44, pane.width * 2 / 3)

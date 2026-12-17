@@ -50,6 +50,7 @@ import java.util.*;
 
 public final class ReflectionFilter extends Skill {
     static final int MAX_EFFECT_LIST_SIZE = 256;
+    static final int MAX_FIELD_ID_LENGTH = 256;
 
     public ReflectionFilter() {
         super(Builder
@@ -82,6 +83,12 @@ public final class ReflectionFilter extends Skill {
             case POSITIVE_FILTER -> category == MobEffectCategory.BENEFICIAL;
             case NEUTRAL_FILTER -> category != MobEffectCategory.HARMFUL;
         };
+    }
+
+    public static boolean isRestorableExternalField(@Nullable String raw) {
+        if (raw == null || raw.isBlank() || raw.length() > MAX_FIELD_ID_LENGTH) return false;
+        var id = Identifier.tryParse(raw.strip());
+        return id != null && ExternalAttachmentFields.isFieldId(id);
     }
 
     static boolean shouldAcceptUnknownField(Data data, String fieldId) {
@@ -333,6 +340,9 @@ public final class ReflectionFilter extends Skill {
     }
 
     public static final class Server {
+        private static final long RESTORE_COOLDOWN_TICKS = 4L;
+        private static final Map<ServerPlayer, Long> LAST_RESTORE_TICK = new WeakHashMap<>();
+
         private Server() {
         }
 
@@ -369,6 +379,24 @@ public final class ReflectionFilter extends Skill {
             if (!hasSameConfiguration(previous, data)) skill.reportTrigger(player);
         }
 
+        @SubscribePacket
+        public static void handleRestoreField(RestoreFieldPacket packet) {
+            var player = packet.getPacketListener().getPlayer();
+            var skill = Skills.REFLECTION_FILTER.get();
+            if (!skill.isEnabled(player)) return;
+            long now = player.level().getGameTime();
+            var last = LAST_RESTORE_TICK.get(player);
+            if (last != null && now - last >= 0L && now - last < RESTORE_COOLDOWN_TICKS) return;
+            var outcome = ExternalAttachmentFields.restoreField(player, packet.fieldId);
+            if (outcome == ExternalAttachmentFields.RestoreOutcome.UNAVAILABLE) return;
+            LAST_RESTORE_TICK.put(player, now);
+            var normalizedId = Identifier.parse(packet.fieldId.strip()).toString();
+            sync(player, getOrCreateData(player), normalizedId);
+            if (outcome == ExternalAttachmentFields.RestoreOutcome.RESTORED) {
+                skill.reportTrigger(player);
+            }
+        }
+
         public static Data getOrCreateData(ServerPlayer player) {
             var skill = Skills.REFLECTION_FILTER.get();
             var system = AbilitySystemServer.getSystem(player);
@@ -391,13 +419,18 @@ public final class ReflectionFilter extends Skill {
         }
 
         private static void sync(ServerPlayer player, Data data) {
+            sync(player, data, "");
+        }
+
+        private static void sync(ServerPlayer player, Data data, String restoredField) {
             var normalized = normalizeData(data).copy();
             MisakaNetworkServer.send(player, new SyncPacket(
                     normalized.mode,
                     normalized.whitelist,
                     normalized.blacklist,
                     normalized.forcedMovementProtection,
-                    ExternalAttachmentFields.catalog(player)
+                    ExternalAttachmentFields.catalog(player),
+                    restoredField
             ));
         }
     }
@@ -454,7 +487,7 @@ public final class ReflectionFilter extends Skill {
             externalFields = packet.externalFields;
             var screen = lastScreen;
             if (screen != null && Minecraft.getInstance().gui.screen() == screen) {
-                screen.setData(localData.copy(), externalFields);
+                screen.setData(localData.copy(), externalFields, packet.restoredField);
             }
         }
 
@@ -532,12 +565,36 @@ public final class ReflectionFilter extends Skill {
         }
     }
 
+    @PacketTarget(ThreadType.SERVER)
+    public static final class RestoreFieldPacket extends Packet<ServerGamePacketListenerImpl, RestoreFieldPacket> {
+        public static final StreamCodec<ByteBuf, RestoreFieldPacket> CODEC = StreamCodec.composite(
+                ByteBufCodecs.stringUtf8(MAX_FIELD_ID_LENGTH),
+                packet -> packet.fieldId,
+                RestoreFieldPacket::new
+        );
+        private final String fieldId;
+
+        public RestoreFieldPacket(String fieldId) {
+            this.fieldId = fieldId == null ? "" : fieldId;
+        }
+
+        public String fieldId() {
+            return fieldId;
+        }
+
+        @Override
+        public PacketType<ServerGamePacketListenerImpl, RestoreFieldPacket> getPacketType() {
+            return PacketTypes.REFLECTION_FILTER_RESTORE_FIELD.get();
+        }
+    }
+
     @PacketTarget(ThreadType.CLIENT)
     public static final class SyncPacket extends Packet<ClientPacketListener, SyncPacket> {
         public static final StreamCodec<ByteBuf, SyncPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     writeFilterPayload(buf, packet.mode, packet.whitelist, packet.blacklist, packet.forcedMovementProtection);
                     writeStringList(buf, packet.externalFields);
+                    ByteBufCodecs.stringUtf8(MAX_FIELD_ID_LENGTH).encode(buf, packet.restoredField);
                 },
                 buf -> {
                     var payload = readFilterPayload(buf);
@@ -546,7 +603,8 @@ public final class ReflectionFilter extends Skill {
                             payload.whitelist,
                             payload.blacklist,
                             payload.forcedMovementProtection,
-                            readStringList(buf)
+                            readStringList(buf),
+                            ByteBufCodecs.stringUtf8(MAX_FIELD_ID_LENGTH).decode(buf)
                     );
                 }
         );
@@ -555,6 +613,7 @@ public final class ReflectionFilter extends Skill {
         private final List<String> blacklist;
         private final boolean forcedMovementProtection;
         private final List<String> externalFields;
+        private final String restoredField;
 
         public SyncPacket(
                 String mode,
@@ -563,11 +622,23 @@ public final class ReflectionFilter extends Skill {
                 boolean forcedMovementProtection,
                 List<String> externalFields
         ) {
+            this(mode, whitelist, blacklist, forcedMovementProtection, externalFields, "");
+        }
+
+        public SyncPacket(
+                String mode,
+                List<String> whitelist,
+                List<String> blacklist,
+                boolean forcedMovementProtection,
+                List<String> externalFields,
+                String restoredField
+        ) {
             this.mode = mode;
             this.whitelist = List.copyOf(whitelist);
             this.blacklist = List.copyOf(blacklist);
             this.forcedMovementProtection = forcedMovementProtection;
             this.externalFields = List.copyOf(externalFields);
+            this.restoredField = restoredField == null ? "" : restoredField;
         }
 
         @Override

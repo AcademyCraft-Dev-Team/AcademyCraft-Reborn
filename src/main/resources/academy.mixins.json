@@ -80,6 +80,7 @@
     "common.MixinEnderDragon",
     "common.MixinEntity",
     "common.MixinExternalAttachmentHolder",
+    "common.AttachmentTypeAccessor",
     "common.MixinEntityTemporalOrientation",
     "common.MixinEntityGetter",
     "common.MixinCollisionGetter",

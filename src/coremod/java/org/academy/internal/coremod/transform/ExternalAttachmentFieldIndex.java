@@ -24,7 +24,7 @@ final class ExternalAttachmentFieldIndex {
     static final Set<String> NUMERIC = Set.of("B", "S", "I", "J", "F", "D");
 
     private final Set<String> storage = new HashSet<>();
-    private final Map<String, Set<VectorHealthFieldIndex.FieldKey>> writes = new HashMap<>();
+    private final Map<String, Set<VectorHealthFieldIndex.FieldKey>> accesses = new HashMap<>();
 
     static ExternalAttachmentFieldIndex load() {
         var index = new ExternalAttachmentFieldIndex();
@@ -64,8 +64,8 @@ final class ExternalAttachmentFieldIndex {
                 return new org.objectweb.asm.MethodVisitor(Opcodes.ASM9) {
                     @Override
                     public void visitFieldInsn(int opcode, String owner, String name, String descriptor) {
-                        if (opcode == Opcodes.PUTFIELD && NUMERIC.contains(descriptor)) {
-                            writes.computeIfAbsent(reader.getClassName(), ignored -> new HashSet<>())
+                        if ((opcode == Opcodes.PUTFIELD || opcode == Opcodes.GETFIELD) && NUMERIC.contains(descriptor)) {
+                            accesses.computeIfAbsent(reader.getClassName(), ignored -> new HashSet<>())
                                     .add(new VectorHealthFieldIndex.FieldKey(owner, name, descriptor));
                         }
                     }
@@ -76,8 +76,8 @@ final class ExternalAttachmentFieldIndex {
 
     Set<String> targets() {
         var result = new HashSet<>(storage);
-        writes.forEach((writer, fields) -> {
-            if (fields.stream().anyMatch(field -> storage.contains(field.owner()))) result.add(writer);
+        accesses.forEach((accessor, fields) -> {
+            if (fields.stream().anyMatch(field -> storage.contains(field.owner()))) result.add(accessor);
         });
         return Set.copyOf(result);
     }
@@ -90,6 +90,10 @@ final class ExternalAttachmentFieldIndex {
     }
 
     boolean writesStorage(FieldInsnNode field) {
+        return accessesStorage(field);
+    }
+
+    boolean accessesStorage(FieldInsnNode field) {
         return storage.contains(field.owner) && NUMERIC.contains(field.desc);
     }
 }

@@ -46,6 +46,8 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
     private lateinit var layout: ReflectionFilterLayout
     private lateinit var searchBox: EditBox
     private var searchValue = ""
+    private var lastRestoredField: String? = null
+    private var lastRestoredAtMs: Long = 0L
 
     private fun effectLibrary(externalFields: List<String>) =
         (registeredEffects + externalFields.map { EffectEntry(it, fieldDisplayName(it), null, Library.FIELD) })
@@ -123,7 +125,13 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
         }
 
         drawLabel(graphics, body.headerNote, label("header_note"), DIM, alignRight = true, centerY = false)
-        drawLabel(graphics, layout.footerNote, label("immediate"), DIM)
+        val restoredFeedback = lastRestoredField?.takeIf { System.currentTimeMillis() - lastRestoredAtMs < 3000L }
+        drawLabel(
+            graphics,
+            layout.footerNote,
+            if (restoredFeedback != null) label("restore_field.done", restoredFeedback) else label("immediate"),
+            if (restoredFeedback != null) RESTORE_TEXT else DIM
+        )
         renderDefaultRule(graphics, body, mouseX, mouseY)
         fill(graphics, body.bodyRule, RULE)
         fill(graphics, body.splitRule, RULE)
@@ -139,8 +147,9 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
         SkillChromeDraw.drawUnderlineInput(graphics, frame.x, frame.y, frame.width, frame.height, searchBox.isFocused)
         searchBox.extractRenderState(graphics, mouseX, mouseY, a)
         renderRows(graphics, body.effects, libraryState, filteredEffects, EffectEntry::id, mouseX, mouseY, "no_matches", null)
+        val actionButtons = if (shownLibrary == Library.FIELD) body.fieldAddButtons else body.addButtons
         for (list in RuleList.entries) {
-            val add = body.addButtons[list.ordinal]
+            val add = actionButtons[list.ordinal]
             val target = ids(list)
             val id = libraryState.selected
             val full = target.size >= ReflectionFilter.MAX_EFFECT_LIST_SIZE
@@ -165,6 +174,22 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
             drawLabel(graphics, pane.policy, label(list.policyKey), DIM)
             renderRows(graphics, pane.list, state, target, { it }, mouseX, mouseY, "empty", list)
             if (state.selected in target) drawButton(graphics, pane.remove, label("remove"), mouseX, mouseY)
+        }
+        if (shownLibrary == Library.FIELD) {
+            val restoreRect = body.fieldAddButtons[2]
+            val selectedId = libraryState.selected
+            val restoreEnabled = canRestoreField(selectedId)
+            val fullRestoreLabel = label("restore_field")
+            val restoreLabel = if (font.width(fullRestoreLabel) <= restoreRect.width - 6) fullRestoreLabel else label("restore_field_short")
+            drawButton(graphics, restoreRect, restoreLabel, mouseX, mouseY, enabled = restoreEnabled)
+            if (restoreRect.contains(mouseX.toDouble(), mouseY.toDouble())) {
+                val restoreTooltip = if (selectedId != null && !restoreEnabled) {
+                    label("restore_field.unavailable")
+                } else {
+                    label("restore_field.tooltip")
+                }
+                graphics.setTooltipForNextFrame(font, restoreTooltip, mouseX, mouseY)
+            }
         }
         guide.render(graphics, font, mouseX, mouseY, panel.right, layout.title.y, label("guide"))
     }
@@ -233,7 +258,10 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
             var rightEdge = row.right - 3
             var buttonHovered = false
             if (ruleList == null && (hover || selected)) {
-                val (acceptRect, blockRect) = inlineLibraryButtons(row, viewport)
+                val buttons = inlineLibraryButtons(row, viewport, shownLibrary == Library.FIELD && canRestoreField(id))
+                val blockRect = buttons.block
+                val acceptRect = buttons.accept
+                val restoreRect = buttons.restore
                 if (blockRect != null) {
                     val inBlock = id in data.mutableBlacklist()
                     val blockFull = data.mutableBlacklist().size >= ReflectionFilter.MAX_EFFECT_LIST_SIZE
@@ -281,7 +309,17 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
                             else -> label(RuleList.ACCEPT.addKey)
                         }
                     }
-                    rightEdge = acceptRect.x - 3
+                    rightEdge = acceptRect.x - 2
+                }
+                if (restoreRect != null) {
+                    val overRestore = inViewport && restoreRect.contains(mouseX.toDouble(), mouseY.toDouble())
+                    fill(graphics, restoreRect, if (overRestore) RESTORE_BG_HOVER else RESTORE_BG)
+                    drawLabel(graphics, restoreRect, Component.literal("↺"), RESTORE_TEXT, centered = true)
+                    if (overRestore) {
+                        buttonHovered = true
+                        tooltip = label("restore_field.tooltip")
+                    }
+                    rightEdge = restoreRect.x - 3
                 }
             } else if (ruleList != null && (hover || selected)) {
                 val removeRect = inlineRemoveButton(row, viewport)
@@ -348,6 +386,9 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
         id !in data.mutableBlacklist()
             && data.mutableBlacklist().size < ReflectionFilter.MAX_EFFECT_LIST_SIZE
 
+    private fun canRestoreField(id: String?): Boolean =
+        id != null && ReflectionFilter.isRestorableExternalField(id)
+
     private fun clipToViewport(rect: Rect, viewport: Rect): Rect? {
         val left = maxOf(rect.x, viewport.x)
         val top = maxOf(rect.y, viewport.y)
@@ -357,14 +398,19 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
         return Rect(left, top, right - left, bottom - top)
     }
 
-    private fun inlineLibraryButtons(row: Rect, viewport: Rect): Pair<Rect?, Rect?> {
-        if (row.width < 76 || row.height < 10) return null to null
+    private data class InlineLibraryButtons(val restore: Rect?, val accept: Rect?, val block: Rect?)
+
+    private fun inlineLibraryButtons(row: Rect, viewport: Rect, includeRestore: Boolean): InlineLibraryButtons {
+        if (row.width < 76 || row.height < 10) return InlineLibraryButtons(null, null, null)
         val btnW = 14
         val btnH = (row.height - 4).coerceIn(8, row.height - 2)
         val btnY = row.y + (row.height - btnH) / 2
         val block = clipToViewport(Rect(row.right - btnW - 2, btnY, btnW, btnH), viewport)
         val accept = clipToViewport(Rect(row.right - btnW * 2 - 4, btnY, btnW, btnH), viewport)
-        return accept to block
+        val restore = if (includeRestore && row.width >= 96) {
+            clipToViewport(Rect(row.right - btnW * 3 - 6, btnY, btnW, btnH), viewport)
+        } else null
+        return InlineLibraryButtons(restore, accept, block)
     }
 
     private fun inlineRemoveButton(row: Rect, viewport: Rect): Rect? {
@@ -416,12 +462,17 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
                     libraryState.selected = entry.id
                     val rowRect = body.effects.row(rowIndex)
                     if (rowRect != null) {
-                        val (acceptRect, blockRect) = inlineLibraryButtons(rowRect, body.effects.viewport)
-                        if (acceptRect != null && acceptRect.contains(x, y)) {
+                        val buttons = inlineLibraryButtons(rowRect, body.effects.viewport,
+                            shownLibrary == Library.FIELD && canRestoreField(entry.id))
+                        if (buttons.restore != null && buttons.restore.contains(x, y)) {
+                            restoreField(entry.id)
+                            return true
+                        }
+                        if (buttons.accept != null && buttons.accept.contains(x, y)) {
                             if (canAcceptEffect(entry.id)) assignSelectedEffect(body, RuleList.ACCEPT)
                             return true
                         }
-                        if (blockRect != null && blockRect.contains(x, y)) {
+                        if (buttons.block != null && buttons.block.contains(x, y)) {
                             if (canBlockEffect(entry.id)) assignSelectedEffect(body, RuleList.BLOCK)
                             return true
                         }
@@ -440,8 +491,13 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
                 return true
             }
         }
+        val actionButtons = if (shownLibrary == Library.FIELD) body.fieldAddButtons else body.addButtons
+        if (shownLibrary == Library.FIELD && body.fieldAddButtons[2].contains(x, y)) {
+            libraryState.selected?.let(::restoreField)
+            return true
+        }
         for (list in RuleList.entries) {
-            if (body.addButtons[list.ordinal].contains(x, y)) {
+            if (actionButtons[list.ordinal].contains(x, y)) {
                 assignSelectedEffect(body, list)
                 return true
             }
@@ -530,13 +586,23 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
         )
     }
 
-    fun setData(updated: ReflectionFilter.Data, externalFields: List<String>) {
+    private fun restoreField(id: String) {
+        if (!canRestoreField(id)) return
+        MisakaNetworkClient.send(ReflectionFilter.RestoreFieldPacket(id))
+    }
+
+    @JvmOverloads
+    fun setData(updated: ReflectionFilter.Data, externalFields: List<String>, restoredField: String = "") {
         data = ReflectionFilter.normalizeData(updated.copy())
         val updatedLibrary = effectLibrary(externalFields)
         if (allEffects != updatedLibrary) {
             allEffects = updatedLibrary
             effectsById = allEffects.associateBy(EffectEntry::id)
             updateSearch(searchValue)
+        }
+        if (restoredField.isNotEmpty()) {
+            lastRestoredField = effectsById[restoredField]?.name ?: restoredField
+            lastRestoredAtMs = System.currentTimeMillis()
         }
         reconcileRuleSelections()
     }
@@ -649,6 +715,9 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
         const val TEXT = SkillGuiTokens.TEXT_PRIMARY
         const val DIM = SkillGuiTokens.TEXT_SECONDARY
         const val DISABLED = SkillGuiTokens.TEXT_DISABLED
+        const val RESTORE_BG = 0x2665B7E8
+        const val RESTORE_BG_HOVER = 0x5565B7E8
+        const val RESTORE_TEXT = 0xFF7AD0FF.toInt()
 
         fun label(key: String, vararg args: Any): Component =
             Component.translatable("screen.academy.reflection_filter.$key", *args)

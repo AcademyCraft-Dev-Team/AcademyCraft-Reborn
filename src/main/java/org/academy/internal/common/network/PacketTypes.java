@@ -713,6 +713,10 @@ public final class PacketTypes {
             REFLECTION_FILTER_SYNC = PACKET_TYPES.register("reflection_filter_sync",
             () -> new PacketType<>(ReflectionFilter.SyncPacket.class, ReflectionFilter.SyncPacket.CODEC));
 
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, ReflectionFilter.RestoreFieldPacket>>
+            REFLECTION_FILTER_RESTORE_FIELD = PACKET_TYPES.register("reflection_filter_restore_field",
+            () -> new PacketType<>(ReflectionFilter.RestoreFieldPacket.class, ReflectionFilter.RestoreFieldPacket.CODEC));
+
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, BlackWing.TogglePacket>>
             BLACK_WING_TOGGLE = PACKET_TYPES.register("black_wing_toggle",
             () -> new PacketType<>(BlackWing.TogglePacket.class, BlackWing.TogglePacket.CODEC));

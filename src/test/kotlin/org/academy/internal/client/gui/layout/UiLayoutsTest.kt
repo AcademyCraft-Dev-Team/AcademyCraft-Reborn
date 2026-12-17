@@ -81,6 +81,11 @@ class UiLayoutsTest {
             assertEquals(null, body.effects.row(body.effects.visibleRows))
             assertTrue(body.effects.viewport.bottom < body.addButtons.first().y)
             assertTrue(body.addButtons.first().bottom < layout.footerRule.y)
+            assertEquals(3, body.fieldAddButtons.size)
+            assertTrue(body.effects.viewport.bottom < body.fieldAddButtons.first().y)
+            assertTrue(body.fieldAddButtons.all { it.bottom < layout.footerRule.y && it.width >= 36 })
+            assertTrue(body.fieldAddButtons.last().right < body.splitRule.x)
+            assertTrue(body.fieldAddButtons.zipWithNext().all { (a, b) -> a.right < b.x })
             for (pane in body.rulePanes) {
                 assertTrue(pane.heading.bottom <= pane.policy.y)
                 assertTrue(pane.policy.bottom <= pane.list.viewport.y)
