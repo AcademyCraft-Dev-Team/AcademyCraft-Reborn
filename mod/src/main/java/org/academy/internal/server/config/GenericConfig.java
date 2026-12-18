@@ -14,11 +14,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Server-wide general settings ({@code academy-server.json} 的 "generic" 段)。
- *
- * <p>每一段都对应一处真实生效的服务端行为；新增开关时必须同时接入实现，避免出现只写不进逻辑的死配置。</p>
- */
 public class GenericConfig {
     public static final String KEY = "generic";
 
@@ -31,58 +26,42 @@ public class GenericConfig {
     @SerializedName("friendlyFire")
     public final FriendlyFireSettings friendlyFire = new FriendlyFireSettings();
 
-    /**
-     * 全局玩法总开关。
-     */
+    @SerializedName("structureRestoration")
+    public final StructureRestorationSettings structureRestoration = new StructureRestorationSettings();
+
+    public static class StructureRestorationSettings {
+        public boolean enabled = true;
+        public boolean allowOfflineOwners = true;
+        public int restTicks = 100;
+        public int checkIntervalTicks = 20;
+        public int candidatesPerTick = 4;
+        public int retryTicks = 100;
+    }
+
     public static class GeneralSettings {
-        /**
-         * 服务端总开关：关闭后所有技能都无法破坏方块，客户端无法覆盖。
-         */
+
         @SerializedName("blockDestruction")
         public boolean blockDestruction = true;
 
-        /**
-         * 服务端总开关：关闭后玩家之间的一切技能交互都会被拒绝。
-         */
         @SerializedName("pvp")
         public boolean pvp = true;
 
-        /**
-         * 服务器启动时的开发者模式初值；可用命令临时切换。
-         */
         @SerializedName("devMode")
         public boolean devMode = false;
     }
 
-    /**
-     * 世界生成开关。
-     */
     public static class WorldgenSettings {
-        /**
-         * 是否生成想象相位湖（academy:lake_imag_phase）。
-         */
+
         @SerializedName("generateImagPhaseLakes")
         public boolean generateImagPhaseLakes = true;
     }
 
-    /**
-     * 友伤相关设置。
-     */
     public static class FriendlyFireSettings {
-        /**
-         * CTA 友伤保护名单：{@code tamed} 表示已驯服生物，{@code tag:<id>} 表示实体标签，
-         * 其余按实体 ID 匹配。
-         */
+
         @SerializedName("ctaWhitelist")
         public final List<String> ctaWhitelist = new ArrayList<>();
     }
 
-    /**
-     * Reads the pre-typed layout ({@code booleanMap}/{@code stringListMap}) so existing files keep
-     * their behavior: {@code destroyBlocks} maps to the global gate and
-     * {@code ctaFriendlyFireWhitelist} to the friendly-fire list. A typed key explicitly present in
-     * the file always wins; legacy values only fill keys the file does not define.
-     */
     void migrateLegacyKeys(JsonObject root) {
         var booleanMap = objectAt(root, "booleanMap");
         if (booleanMap != null) {
@@ -173,4 +152,44 @@ public class GenericConfig {
             return GenericConfig.class;
         }
     }
+
+    @SerializedName("misakaCpPerMsk")
+    public float misakaCpPerMsk = 2.0f;
+
+    @SerializedName("misakaRelayLaserDrainPerTick")
+    public int misakaRelayLaserDrainPerTick = 2000;
+
+    @SerializedName("misakaRelayHyperDrainMultiplier")
+    public int misakaRelayHyperDrainMultiplier = 2;
+
+    public int misakaRelayEnergyTransferPerTick = 4000;
+
+    public int misakaRelayEnergyHyperMultiplier = 4;
+
+    public int misakaEquipmentChargePerTick = 1000;
+
+    @SerializedName("misakaRelayCrashTicks")
+    public int misakaRelayCrashTicks = 6000;
+
+    @SerializedName("misakaRelayCrashExplosionPower")
+    public float misakaRelayCrashExplosionPower = 5.0f;
+
+    @SerializedName("misakaRelayOrbitHeight")
+    public int misakaRelayOrbitHeight = 1000;
+
+    @SerializedName("misakaRelayLaunchTicks")
+    public int misakaRelayLaunchTicks = 1200;
+
+    @SerializedName("misakaActiveNetworkCooldownTicks")
+    public int misakaActiveNetworkCooldownTicks = 0;
+
+    @SerializedName("misakaOrbitalStrikeMskCost")
+    public float misakaOrbitalStrikeMskCost = 200.0f;
+
+    @SerializedName("misakaOrbitalStrikeChargeRateMskPerSec")
+    public float misakaOrbitalStrikeChargeRateMskPerSec = 200.0f;
+
+    @SerializedName("misakaOrbitalStrikeChargeNeedMsk")
+    public float misakaOrbitalStrikeChargeNeedMsk = 1000.0f;
+
 }

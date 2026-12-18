@@ -9,7 +9,7 @@ import org.academy.internal.common.music.PlaybackTimeline;
 import org.academy.internal.common.music.QueueSnapshot;
 import org.academy.internal.common.music.SharedTrackEntry;
 import org.academy.internal.server.music.ServerJukeboxManager;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -19,9 +19,6 @@ import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.List;
 
-/**
- * 全服点播网络包：客户端点播/投票切歌/订阅操作与服务端点播状态同步喵。
- */
 public final class MusicJukeboxPackets {
     private static boolean initialized;
 
@@ -65,8 +62,7 @@ public final class MusicJukeboxPackets {
 
         private final JukeboxAction action;
         private final boolean flag;
-        @Nullable
-        private final SharedTrackEntry entry;
+        private final @Nullable SharedTrackEntry entry;
 
         public ActionPacket(JukeboxAction action, boolean flag, @Nullable SharedTrackEntry entry) {
             this.action = action;
@@ -98,8 +94,7 @@ public final class MusicJukeboxPackets {
             return flag;
         }
 
-        @Nullable
-        public SharedTrackEntry entry() {
+        public @Nullable SharedTrackEntry entry() {
             return entry;
         }
 
@@ -109,9 +104,6 @@ public final class MusicJukeboxPackets {
         }
     }
 
-    /**
-     * 0 = 空闲，1 = 点播中，2 = 预设歌单兜底播放中。
-     */
     public static final int MODE_IDLE = 0;
     public static final int MODE_JUKEBOX = 1;
     public static final int MODE_PRESET = 2;
@@ -148,8 +140,7 @@ public final class MusicJukeboxPackets {
 
         private final boolean enabled;
         private final int mode;
-        @Nullable
-        private final PlaybackTimeline timeline;
+        private final @Nullable PlaybackTimeline timeline;
         private final QueueSnapshot queue;
         private final boolean voteActive;
         private final int voteCount;
@@ -187,8 +178,7 @@ public final class MusicJukeboxPackets {
             return mode;
         }
 
-        @Nullable
-        public PlaybackTimeline timeline() {
+        public @Nullable PlaybackTimeline timeline() {
             return timeline;
         }
 

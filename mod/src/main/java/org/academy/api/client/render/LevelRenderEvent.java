@@ -12,10 +12,7 @@ import java.util.Objects;
 import java.util.function.BiConsumer;
 
 public class LevelRenderEvent extends Event {
-    /**
-     * Implementation-provided router for render types that must go through a dedicated
-     * pass instead of the shared submit node collector.
-     */
+
     public interface GeometryRouter {
         boolean accepts(RenderType renderType);
 
@@ -34,16 +31,10 @@ public class LevelRenderEvent extends Event {
 
     private static volatile @Nullable GeometryRouter geometryRouter;
 
-    /**
-     * Called once by the rendering implementation; the router owns pass selection.
-     */
     public static void registerGeometryRouter(GeometryRouter router) {
         geometryRouter = Objects.requireNonNull(router);
     }
 
-    /**
-     * 坐标系原点是相机位置, 而非世界原点
-     */
     private final MatrixStack matrixStack;
     private final float partialTick;
     private final PoseStack poseStack;
@@ -72,16 +63,10 @@ public class LevelRenderEvent extends Event {
         return partialTick;
     }
 
-    /**
-     * Exact world-space camera position captured for this render state.
-     */
     public Vec3 getCameraPosition() {
         return cameraPosition;
     }
 
-    /**
-     * The shared render-state pose stack, for routers that submit through a dedicated pass.
-     */
     public PoseStack poseStack() {
         return poseStack;
     }
@@ -101,6 +86,13 @@ public class LevelRenderEvent extends Event {
         );
     }
 
+    public void submitPoseGeometry(PoseStack pose, RenderType renderType,
+                                   SubmitNodeCollector.CustomGeometryRenderer renderer) {
+        var transform = new PoseStack();
+        transform.last().set(pose.last());
+        submitPoseGeometry(renderType, (ignored, buffer) -> renderer.render(transform.last(), buffer));
+    }
+
     public void submitPoseGeometry(RenderType renderType,
                                    SubmitNodeCollector.CustomGeometryRenderer renderer) {
         var router = geometryRouter;
@@ -109,5 +101,9 @@ public class LevelRenderEvent extends Event {
             return;
         }
         submitNodeCollector.submitCustomGeometry(poseStack, renderType, renderer);
+    }
+
+    public SubmitNodeCollector submitNodeCollector() {
+        return submitNodeCollector;
     }
 }

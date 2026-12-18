@@ -12,7 +12,7 @@ import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityCategory;
-import org.academy.internal.common.ability.development.AbilityDevelopmentProfiles;
+import org.academy.api.common.ability.development.AbilityDevelopmentProfiles;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.joml.Quaternionf;
 

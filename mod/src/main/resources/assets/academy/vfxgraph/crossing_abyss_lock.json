@@ -1,0 +1,185 @@
+{
+  "version": 1,
+  "kind": "vfx",
+  "id": "crossing_abyss_lock",
+  "parameters": [
+    {
+      "id": "lock_alpha",
+      "name": "Abyss Lock Alpha",
+      "type": "CURVE",
+      "default": {
+        "type": "CURVE",
+        "curve": [
+          {"t": 0, "v": 0.12, "it": 0, "ot": 0, "i": "SMOOTH"},
+          {"t": 0.25, "v": 0.88, "it": 0, "ot": 0, "i": "SMOOTH"},
+          {"t": 0.88, "v": 0.96, "it": 0, "ot": 0, "i": "SMOOTH"},
+          {"t": 1, "v": 0, "it": 0, "ot": 0, "i": "SMOOTH"}
+        ]
+      }
+    }
+  ],
+  "contexts": [
+    {
+      "id": "spawn",
+      "type": "SPAWN",
+      "name": "Abyssal Lock Rings",
+      "x": 0,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "dark_ring",
+          "type": "vfx.block.spawn_burst",
+          "properties": {
+            "count": "32",
+            "lifetime": "1.0",
+            "size": "0.18",
+            "color": "0.14,0.19,0.28,0.78",
+            "vx": "0",
+            "vy": "0.02",
+            "vz": "0",
+            "layer": "dark",
+            "shape": "torus",
+            "radius": "1.45",
+            "half_x": "0.05"
+          }
+        },
+        {
+          "id": "silver_ring",
+          "type": "vfx.block.spawn_burst",
+          "properties": {
+            "count": "24",
+            "lifetime": "1.0",
+            "size": "0.12",
+            "color": "0.82,0.93,1.0,0.88",
+            "vx": "0",
+            "vy": "0.04",
+            "vz": "0",
+            "layer": "silver",
+            "shape": "torus",
+            "radius": "1.25",
+            "half_x": "0.03"
+          }
+        }
+      ]
+    },
+    {
+      "id": "init",
+      "type": "INITIALIZE",
+      "name": "Tight Convergence",
+      "x": 320,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "rand",
+          "type": "vfx.block.init_randomize",
+          "properties": {
+            "pos": "0.04",
+            "vel": "0.08",
+            "size": "0.18",
+            "lifetime": "0.06"
+          }
+        }
+      ]
+    },
+    {
+      "id": "update",
+      "type": "UPDATE",
+      "name": "Inward Compression",
+      "x": 640,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "vortex_dark",
+          "type": "vfx.block.update_vortex",
+          "properties": {
+            "strength": "3.4",
+            "pull": "1.45",
+            "vertical_pull": "0.05",
+            "layer": "dark"
+          }
+        },
+        {
+          "id": "vortex_silver",
+          "type": "vfx.block.update_vortex",
+          "properties": {
+            "strength": "-4.2",
+            "pull": "1.25",
+            "vertical_pull": "0.08",
+            "layer": "silver"
+          }
+        },
+        {
+          "id": "drag",
+          "type": "vfx.block.update_drag",
+          "properties": {
+            "drag": "1.1"
+          }
+        },
+        {
+          "id": "vel",
+          "type": "vfx.block.update_velocity",
+          "properties": {}
+        },
+        {
+          "id": "age",
+          "type": "vfx.block.update_age",
+          "properties": {}
+        },
+        {
+          "id": "a1",
+          "type": "vfx.block.life_alpha",
+          "properties": {
+            "curve": "lock_alpha",
+            "layer": "dark"
+          }
+        },
+        {
+          "id": "a2",
+          "type": "vfx.block.life_alpha",
+          "properties": {
+            "curve": "lock_alpha",
+            "layer": "silver"
+          }
+        }
+      ]
+    },
+    {
+      "id": "output",
+      "type": "OUTPUT",
+      "name": "Abyss Lock Output",
+      "x": 960,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "out_dark",
+          "type": "vfx.block.output_quad",
+          "properties": {
+            "vertex": "academy:core/vfxgraph_particle",
+            "shader": "academy:core/vfxgraph_particle",
+            "blend": "translucent",
+            "layer": "dark"
+          }
+        },
+        {
+          "id": "out_silver",
+          "type": "vfx.block.output_quad",
+          "properties": {
+            "vertex": "academy:core/vfxgraph_particle",
+            "shader": "academy:core/vfxgraph_plasma_spark",
+            "blend": "glow",
+            "layer": "silver"
+          }
+        }
+      ]
+    }
+  ],
+  "operators": [],
+  "flow": [
+    {"from": "spawn", "to": "init"},
+    {"from": "init", "to": "update"},
+    {"from": "update", "to": "output"}
+  ],
+  "blockFlows": [],
+  "dataEdges": [],
+  "outputs": ["out_dark", "out_silver"]
+}

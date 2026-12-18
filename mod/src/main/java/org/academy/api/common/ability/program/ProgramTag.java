@@ -5,9 +5,6 @@ import net.minecraft.resources.Identifier;
 
 import java.util.Objects;
 
-/**
- * A resource tag identifier that retains its leading {@code #} text representation.
- */
 public record ProgramTag(Identifier id) {
     public static final Codec<ProgramTag> CODEC = Codec.STRING.xmap(
             value -> new ProgramTag(Identifier.parse(value.startsWith("#")

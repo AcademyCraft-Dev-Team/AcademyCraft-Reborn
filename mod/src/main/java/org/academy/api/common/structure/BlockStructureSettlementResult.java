@@ -1,9 +1,5 @@
 package org.academy.api.common.structure;
 
-/**
- * Terminal result of materializing a stopped structure. Blocks that cannot be
- * placed at the aligned pose are converted to dropped block items.
- */
 public record BlockStructureSettlementResult(
         Status status,
         int placedBlocks,
@@ -40,6 +36,8 @@ public record BlockStructureSettlementResult(
     public enum Status {
         SUCCESS,
         INVALID_STRUCTURE,
-        WRONG_LEVEL
+        WRONG_LEVEL,
+        RETAINED,
+        RECOVERY_REQUIRED
     }
 }

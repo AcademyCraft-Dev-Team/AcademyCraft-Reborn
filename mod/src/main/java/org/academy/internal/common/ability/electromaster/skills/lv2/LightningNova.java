@@ -17,8 +17,10 @@ import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.ServerContext;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -75,6 +77,7 @@ public class LightningNova extends Skill {
     @Override
     public void initServer(MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
+        org.academy.api.server.ability.program.ProgramSkillCasting.register(this, Server::tryActivate);
     }
 
     public static final class Client {
@@ -121,7 +124,10 @@ public class LightningNova extends Skill {
 
         public static boolean tryActivate(ServerPlayer player) {
             return Skills.LIGHTNING_NOVA.get().executeActive(player,
-                    (ctx, actualCost) -> AbilitySystemServer.registerContext(new Context(player, ctx.milestone())));
+                    (ctx, actualCost) -> {
+                        AbilitySystemServer.registerContext(new Context(player, ctx.milestone()));
+                        AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_NOVA_BURST, 11);
+                    });
         }
     }
 

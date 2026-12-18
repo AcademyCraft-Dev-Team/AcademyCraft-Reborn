@@ -1,0 +1,207 @@
+{
+  "version": 1,
+  "kind": "vfx",
+  "id": "crossing_abyss_sever",
+  "parameters": [
+    {
+      "id": "sever_alpha",
+      "name": "Sever Flash Fade",
+      "type": "CURVE",
+      "default": {
+        "type": "CURVE",
+        "curve": [
+          {"t": 0, "v": 1.0, "it": 0, "ot": 0, "i": "SMOOTH"},
+          {"t": 0.2, "v": 0.82, "it": 0, "ot": 0, "i": "SMOOTH"},
+          {"t": 1, "v": 0, "it": 0, "ot": 0, "i": "SMOOTH"}
+        ]
+      }
+    }
+  ],
+  "contexts": [
+    {
+      "id": "spawn",
+      "type": "SPAWN",
+      "name": "Soul Sever Flash",
+      "x": 0,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "sever_ring",
+          "type": "vfx.block.spawn_burst",
+          "properties": {
+            "count": "36",
+            "lifetime": "0.52",
+            "size": "0.24",
+            "color": "0.86,0.96,1.0,0.92",
+            "vx": "0",
+            "vy": "0",
+            "vz": "0",
+            "layer": "flash",
+            "shape": "torus",
+            "radius": "0.42",
+            "half_x": "0.04"
+          }
+        },
+        {
+          "id": "void_veil",
+          "type": "vfx.block.spawn_burst",
+          "properties": {
+            "count": "24",
+            "lifetime": "0.68",
+            "size": "0.34",
+            "color": "0.10,0.14,0.22,0.72",
+            "vx": "0",
+            "vy": "0.45",
+            "vz": "0",
+            "layer": "void",
+            "shape": "sphere",
+            "radius": "0.55"
+          }
+        },
+        {
+          "id": "soul_ascend",
+          "type": "vfx.block.spawn_burst",
+          "properties": {
+            "count": "16",
+            "lifetime": "0.82",
+            "size": "0.18",
+            "color": "0.95,0.97,1.0,0.88",
+            "vx": "0",
+            "vy": "2.2",
+            "vz": "0",
+            "layer": "soul",
+            "shape": "sphere",
+            "radius": "0.35"
+          }
+        }
+      ]
+    },
+    {
+      "id": "init",
+      "type": "INITIALIZE",
+      "name": "Sharp Rupture",
+      "x": 320,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "rand",
+          "type": "vfx.block.init_randomize",
+          "properties": {
+            "pos": "0.08",
+            "vel": "1.9",
+            "size": "0.35",
+            "lifetime": "0.2"
+          }
+        }
+      ]
+    },
+    {
+      "id": "update",
+      "type": "UPDATE",
+      "name": "Rupture Shock",
+      "x": 640,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "vortex",
+          "type": "vfx.block.update_vortex",
+          "properties": {
+            "strength": "2.6",
+            "pull": "-5.2",
+            "vertical_pull": "0.0",
+            "layer": "flash"
+          }
+        },
+        {
+          "id": "drag",
+          "type": "vfx.block.update_drag",
+          "properties": {
+            "drag": "2.8"
+          }
+        },
+        {
+          "id": "vel",
+          "type": "vfx.block.update_velocity",
+          "properties": {}
+        },
+        {
+          "id": "age",
+          "type": "vfx.block.update_age",
+          "properties": {}
+        },
+        {
+          "id": "a1",
+          "type": "vfx.block.life_alpha",
+          "properties": {
+            "curve": "sever_alpha",
+            "layer": "flash"
+          }
+        },
+        {
+          "id": "a2",
+          "type": "vfx.block.life_alpha",
+          "properties": {
+            "curve": "sever_alpha",
+            "layer": "void"
+          }
+        },
+        {
+          "id": "a3",
+          "type": "vfx.block.life_alpha",
+          "properties": {
+            "curve": "sever_alpha",
+            "layer": "soul"
+          }
+        }
+      ]
+    },
+    {
+      "id": "output",
+      "type": "OUTPUT",
+      "name": "Soul Sever Output",
+      "x": 960,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "out_flash",
+          "type": "vfx.block.output_quad",
+          "properties": {
+            "vertex": "academy:core/vfxgraph_particle",
+            "shader": "academy:core/vfxgraph_plasma_spark",
+            "blend": "glow",
+            "layer": "flash"
+          }
+        },
+        {
+          "id": "out_void",
+          "type": "vfx.block.output_quad",
+          "properties": {
+            "vertex": "academy:core/vfxgraph_particle",
+            "shader": "academy:core/vfxgraph_particle",
+            "blend": "translucent",
+            "layer": "void"
+          }
+        },
+        {
+          "id": "out_soul",
+          "type": "vfx.block.output_quad",
+          "properties": {
+            "vertex": "academy:core/vfxgraph_particle",
+            "shader": "academy:core/vfxgraph_plasma_spark",
+            "blend": "glow",
+            "layer": "soul"
+          }
+        }
+      ]
+    }
+  ],
+  "operators": [],
+  "flow": [
+    {"from": "spawn", "to": "init"},
+    {"from": "init", "to": "update"},
+    {"from": "update", "to": "output"}
+  ],
+  "blockFlows": [],
+  "dataEdges": [],
+  "outputs": ["out_flash", "out_void", "out_soul"]
+}

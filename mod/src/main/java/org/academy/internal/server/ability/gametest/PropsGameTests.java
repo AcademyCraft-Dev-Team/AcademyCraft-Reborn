@@ -49,7 +49,7 @@ import org.academy.api.common.attribute.PlayerAttributes;
 import org.academy.api.common.attribute.PropsMath;
 import org.academy.internal.common.attribute.BlockLootPlayerContext;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
-import org.academy.internal.common.gametest.GameTestData;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.level.block.MultiBlock;
 import org.academy.internal.common.world.level.block.entity.AbilityDeveloperBlockEntity;
@@ -347,7 +347,7 @@ public final class PropsGameTests {
         target.hurtServer(helper.getLevel(), player.damageSources().playerAttack(player), 18.0f);
         close(helper, data.total(), 3.6, "Damage above ten is not capped");
         var before = data.total();
-        target.setInvulnerableTime(0);
+        target.damageCooldownTime = 0;
         var source = new DamageSource(helper.getLevel().registryAccess()
                 .lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(DamageTypes.ELECTRO_DAMAGE), player);
         target.hurtServer(helper.getLevel(), source, 4.0f);

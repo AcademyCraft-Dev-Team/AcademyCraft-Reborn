@@ -1,13 +1,13 @@
 package org.academy.mixin.common;
 
+import org.academy.api.server.ability.ServerAddonHooks;
+import org.academy.internal.common.ability.AbilityCategories;
+
 import net.minecraft.network.protocol.game.*;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
 import org.academy.internal.common.ability.electromaster.skills.lv3.MagnetManipulation;
-import org.academy.internal.common.ability.mentalout.control.MentalControlRuntime;
-import org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.server.time.TemporalRuntime;
 import org.spongepowered.asm.mixin.Mixin;
@@ -49,10 +49,6 @@ public abstract class MixinServerGamePacketListenerImpl {
         if (AbilityCategories.ELECTROMASTER.get().electricalInterruptionTicks(player) > 0) {
             player.connection.teleport(player.getX(), player.getY(), player.getZ(),
                     packet.getYRot(player.getYRot()), packet.getXRot(player.getXRot()));
-            ci.cancel();
-            return;
-        }
-        if (PlayerControlSessionManager.validateMovePlayer(player, packet)) {
             ci.cancel();
             return;
         }
@@ -119,9 +115,8 @@ public abstract class MixinServerGamePacketListenerImpl {
         var temporallyPaused = context.hasAcademyCraftServer()
                 && !((TemporalRuntime) context.getAcademyCraftServer()
                 .getTemporalService()).isPlayerActionTick(player);
-        return PlayerControlSessionManager.blocksUntrustedWorldAction(player)
-                || MentalControlRuntime
-                .isFrozen(player)
+        return ServerAddonHooks.blocksPlayerWorldAction(player)
+                || AbilityCategories.ELECTROMASTER.get().electricalInterruptionTicks(player) > 0
                 || temporallyPaused
                 || AbilityCategories.ELECTROMASTER.get().isParalyzed(player);
     }

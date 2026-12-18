@@ -18,17 +18,21 @@ import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.electromaster.ElectromasterActions;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.damagesource.DamageRecursionGuard;
 import org.academy.internal.common.world.damagesource.DamageTypes;
+import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.team.TeamRelations;
@@ -109,7 +113,12 @@ public class ElectricalContact extends Skill {
         @SubscribePacket
         public static void handleToggle(TogglePacket packet) {
             var player = packet.getPacketListener().getPlayer();
-            Skills.ELECTRICAL_CONTACT.get().toggle(player);
+            var skill = Skills.ELECTRICAL_CONTACT.get();
+            var wasEnabled = skill.isEnabled(player);
+            skill.toggle(player);
+            if (!wasEnabled && skill.isEnabled(player)) {
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_ARC_SNAP, 8);
+            }
         }
     }
 
@@ -155,7 +164,9 @@ public class ElectricalContact extends Skill {
                     system.getPlayerDamageMultiplier(player.getUUID())
             );
             for (var target : targets) {
-                target.hurtServer(serverLevel, damageSource, damage);
+                ElectromasterActions.contactHit(
+                        player, target, skill, damage, candidate -> !TeamRelations.areAllied(player, candidate)
+                                && !FriendlyFireSetting.shouldPrevent(player, candidate), true);
             }
         }
 

@@ -14,6 +14,8 @@ import static org.academy.AcademyCraft.MOD_ID;
 
 public final class Blocks {
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MOD_ID);
+    public static final DeferredHolder<Block, HibernationPodBlock> HIBERNATION_POD =
+            BLOCKS.registerBlock("hibernation_pod", HibernationPodBlock::new, Blocks::machineProperties);
     public static final DeferredHolder<Block, WirelessNodeBlock> WIRELESS_NODE =
             BLOCKS.registerBlock("wireless_node", WirelessNodeBlock::new, Blocks::machineProperties);
     public static final DeferredHolder<Block, WindGenBaseBlock> WIND_GEN_BASE =
@@ -64,6 +66,12 @@ public final class Blocks {
                     LaboratoryMetalTrapdoorBlock::new,
                     Blocks::laboratoryTrapdoorProperties
             );
+    public static final DeferredHolder<Block, PhasedIronBlock> PHASED_IRON =
+            BLOCKS.registerBlock("phased_iron_block", PhasedIronBlock::new,
+                    () -> phaseProperties().strength(5.0F, 3_600_000.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
+    public static final DeferredHolder<Block, InertAimDiffusionFieldBlock> INERT_AIM_DIFFUSION_FIELD =
+            BLOCKS.registerBlock("inert_aim_diffusion_field", InertAimDiffusionFieldBlock::new,
+                    () -> phaseProperties().strength(-1.0F, 3_600_000.0F).sound(SoundType.EMPTY).noLootTable());
     public static final DeferredHolder<Block, ImagPhaseLiquidBlock> IMAG_PHASE =
             BLOCKS.registerBlock(
                     "imag_phase",
@@ -94,14 +102,6 @@ public final class Blocks {
             );
     public static final DeferredHolder<Block, ImagPhaseLichenBlock> IMAG_PHASE_LICHEN =
             BLOCKS.registerBlock("imag_phase_lichen", ImagPhaseLichenBlock::new);
-    public static final DeferredHolder<Block, DarkmatterConfigurableBlock> DARKMATTER_BLOCK =
-            BLOCKS.registerBlock(
-                    "darkmatter_block",
-                    DarkmatterConfigurableBlock::new,
-                    () -> BlockBehaviour.Properties.of()
-                            .strength(5.0f, 30.0f)
-                            .sound(SoundType.AMETHYST)
-            );
     public static final DeferredHolder<Block, CompressedAirPlatformBlock> COMPRESSED_AIR_PLATFORM =
             BLOCKS.registerBlock(
                     "compressed_air_platform",
@@ -116,9 +116,19 @@ public final class Blocks {
                             .isViewBlocking((state, level, pos, nearPlaneBox) -> false)
                             .isRedstoneConductor((state, level, pos) -> false)
             );
+    public static final DeferredHolder<Block, GeothermalGenBlock> GEOTHERMAL_GEN =
+            BLOCKS.registerBlock("geothermal_gen", GeothermalGenBlock::new, Blocks::machineProperties);
+    public static final DeferredHolder<Block, AerospaceSignalCabinBlock> AEROSPACE_SIGNAL_CABIN =
+            BLOCKS.registerBlock("aerospace_signal_cabin", AerospaceSignalCabinBlock::new, Blocks::machineProperties);
+    public static final DeferredHolder<Block, SatelliteLaunchPadBlock> SATELLITE_LAUNCH_PAD =
+            BLOCKS.registerBlock("satellite_launch_pad", SatelliteLaunchPadBlock::new, Blocks::machineProperties);
+    public static final DeferredHolder<Block, EnergyLaserTowerBlock> ENERGY_LASER_TOWER =
+            BLOCKS.registerBlock("energy_laser_tower", EnergyLaserTowerBlock::new, Blocks::machineProperties);
+    public static final DeferredHolder<Block, MisakaDiningTableBlock> MISAKA_DINING_TABLE =
+            BLOCKS.registerBlock("misaka_dining_table", MisakaDiningTableBlock::new,
+                    () -> laboratoryBlockProperties().noOcclusion().pushReaction(PushReaction.IMMOVEABLE));
 
     private static BlockBehaviour.Properties machineProperties() {
-        // Match the enchanting table's mining behavior without copying its light or map color.
         return BlockBehaviour.Properties.of()
                 .strength(5.0F, 1200.0F)
                 .requiresCorrectToolForDrops();
@@ -150,5 +160,13 @@ public final class Blocks {
     }
 
     private Blocks() {
+    }
+
+    private static BlockBehaviour.Properties phaseProperties() {
+        return BlockBehaviour.Properties.of().dynamicShape().noOcclusion()
+                .pushReaction(PushReaction.IMMOVEABLE)
+                .isSuffocating((state, level, pos) -> false)
+                .isViewBlocking((state, level, pos, bounds) -> false)
+                .isRedstoneConductor((state, level, pos) -> false);
     }
 }

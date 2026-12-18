@@ -1,10 +1,10 @@
 package org.academy.internal.common.world.damagesource;
 
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorRedirectKind;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.UUID;
@@ -12,13 +12,12 @@ import java.util.UUID;
 public final class VectorRedirectedDamageSource extends DamageSource
         implements VectorRedirectedDamageSourceInfo {
     private final int redirectDepth;
-    @Nullable
-    private final UUID originalAttackerId;
+    private final @Nullable UUID originalAttackerId;
     private final VectorRedirectKind redirectKind;
 
     private VectorRedirectedDamageSource(
             DamageSource original,
-            ServerPlayer redirector,
+            LivingEntity redirector,
             int redirectDepth,
             @Nullable UUID originalAttackerId,
             VectorRedirectKind redirectKind
@@ -31,7 +30,7 @@ public final class VectorRedirectedDamageSource extends DamageSource
 
     public static VectorRedirectedDamageSource from(
             DamageSource original,
-            ServerPlayer redirector,
+            LivingEntity redirector,
             @Nullable Entity originalAttacker,
             VectorRedirectKind redirectKind
     ) {
@@ -61,7 +60,7 @@ public final class VectorRedirectedDamageSource extends DamageSource
         return redirectKind;
     }
 
-    public ServerPlayer redirector() {
-        return (ServerPlayer) getEntity();
+    public LivingEntity redirector() {
+        return (LivingEntity) getEntity();
     }
 }

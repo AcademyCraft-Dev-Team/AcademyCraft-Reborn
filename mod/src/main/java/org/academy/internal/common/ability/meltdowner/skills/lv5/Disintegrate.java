@@ -23,14 +23,16 @@ import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.MaxHealthDamage;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.util.ViewTargetScanner;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.ability.meltdowner.beam.ContinuousBeam;
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
 import org.academy.internal.common.network.PacketTypes;
@@ -152,6 +154,7 @@ public class Disintegrate extends Skill {
                         spawnBeam(player, start, end, 0,
                                 DestroyBlocksSetting.canDestroyBlocks(player, Skills.DISINTEGRATE.get()),
                                 context.milestone());
+                        AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MELT_PALM_BEAM, 10);
                     }
             );
         }

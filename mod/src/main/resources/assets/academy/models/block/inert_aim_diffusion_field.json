@@ -1,0 +1,40 @@
+{
+  "elements": [
+    {
+      "from": [
+        5,
+        2,
+        5
+      ],
+      "to": [
+        11,
+        14,
+        11
+      ],
+      "faces": {
+        "west": {
+          "texture": "#all"
+        },
+        "east": {
+          "texture": "#all"
+        },
+        "up": {
+          "texture": "#all"
+        },
+        "down": {
+          "texture": "#all"
+        },
+        "south": {
+          "texture": "#all"
+        },
+        "north": {
+          "texture": "#all"
+        }
+      }
+    }
+  ],
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "minecraft:block/honey_block_side"
+  }
+}

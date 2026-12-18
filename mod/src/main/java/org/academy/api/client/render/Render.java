@@ -219,17 +219,11 @@ public final class Render {
         @Nullable
         private static Buffers instance;
 
-        /**
-         * -1~1
-         */
         private final GpuBuffer projectionUB;
         private final GpuBuffer fullScreenQuadVBNDC;
         private final GpuBuffer fullScreenQuadUvVBNDC;
         private final GpuBuffer fullScreenQuadUvColorVBNDC;
         private final GpuBuffer blurUniformsBuffer;
-        /**
-         * 0~scaled
-         */
         private GpuBuffer fullScreenQuadUvVBSDC;
         private GpuBuffer fullScreenQuadUvColorVBSDC;
         @Nullable
@@ -732,9 +726,6 @@ public final class Render {
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
                 .build();
 
-        /**
-         * Draws captured RGB frames without allowing their framebuffer alpha to reveal lower layers.
-         */
         public static final RenderPipeline IMAGE_OPAQUE = builder()
                 .withLocation(academy("pipeline/image_opaque"))
                 .withVertexShader(R.shaders.position_tex_color)
@@ -1004,16 +995,25 @@ public final class Render {
                 .withDepthStencilState(DepthStencilState.DEFAULT)
                 .build();
 
-        public static final RenderPipeline LEVEL_POS_COLOR_QUADS_NO_DEPTH_WRITE = builder(MATRICES_FOG_LIGHT_DIR_SNIPPET)
-                .withLocation(academy("pipeline/level_pos_color_quads_no_depth_write"))
-                .withVertexShader(R.shaders.position_color)
-                .withFragmentShader(R.shaders.position_color)
-                .withCull(false)
-                .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
-                .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
-                .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
-                .build();
+        public static final RenderPipeline LEVEL_POS_COLOR_QUADS_NO_DEPTH_WRITE =
+                selectionPipeline("level_pos_color_quads_no_depth_write", CompareOp.GREATER_THAN_OR_EQUAL);
+        public static final RenderPipeline TARGET_SELECTION =
+                selectionPipeline("target_selection", CompareOp.GREATER_THAN_OR_EQUAL);
+        public static final RenderPipeline TARGET_SELECTION_OCCLUDED =
+                selectionPipeline("target_selection_occluded", CompareOp.LESS_THAN);
+
+        private static RenderPipeline selectionPipeline(String name, CompareOp comparison) {
+            return builder(MATRICES_FOG_LIGHT_DIR_SNIPPET)
+                    .withLocation(academy("pipeline/" + name))
+                    .withVertexShader(R.shaders.position_color)
+                    .withFragmentShader(R.shaders.position_color)
+                    .withCull(false)
+                    .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+                    .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                    .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
+                    .withDepthStencilState(new DepthStencilState(comparison, false))
+                    .build();
+        }
 
         public static final RenderPipeline LEVEL_POS_COLOR_QUADS_ADDITIVE = builder(MATRICES_FOG_LIGHT_DIR_SNIPPET)
                 .withLocation(academy("pipeline/level_pos_color_quads_additive"))
@@ -1133,6 +1133,14 @@ public final class Render {
                         .createRenderSetup()
         );
 
+        public static final RenderType IRON_SAND_FIRST_PERSON = create(
+                "iron_sand_first_person",
+                RenderSetup.builder(Render.RenderPipelines.LEVEL_POS_TEX_COLOR_NO_DEPTH_WRITE)
+                        .withTexture("Sampler0", R.textures.iron_sand_arsenal_effect)
+                        .sortOnUpload()
+                        .createRenderSetup()
+        );
+
         public static final RenderType WHITE_WING_FIRST_PERSON = create(
                 "white_wing_first_person",
                 RenderSetup.builder(Render.RenderPipelines.LEVEL_POS_TEX_COLOR_NO_DEPTH_WRITE)
@@ -1196,6 +1204,23 @@ public final class Render {
                         .createRenderSetup()
         );
 
+        public static final RenderType TARGET_SELECTION = create(
+                "target_selection",
+                RenderSetup.builder(RenderPipelines.TARGET_SELECTION).sortOnUpload().createRenderSetup()
+        );
+
+        public static final RenderType TARGET_SELECTION_OCCLUDED = create(
+                "target_selection_occluded",
+                RenderSetup.builder(RenderPipelines.TARGET_SELECTION_OCCLUDED).sortOnUpload().createRenderSetup()
+        );
+
+        public static final RenderType POS_COLOR_QUADS = create(
+                "pos_color_quads",
+                RenderSetup.builder(RenderPipelines.LEVEL_POS_COLOR_QUADS)
+                        .sortOnUpload()
+                        .createRenderSetup()
+        );
+
         public static final RenderType POS_COLOR_QUADS_NO_DEPTH_WRITE = create(
                 "pos_color_quads_no_depth_write",
                 RenderSetup.builder(RenderPipelines.LEVEL_POS_COLOR_QUADS_NO_DEPTH_WRITE)
@@ -1221,18 +1246,12 @@ public final class Render {
                         .createRenderSetup()
         );
 
-        /**
-         * 同时输出到 Main 与 INPUT 喵
-         */
         public static final RenderType POS_COLOR_TRANGLES_GLOW = create(
                 "pos_color_trangles_glow",
                 RenderSetup.builder(RenderPipelines.LEVEL_POS_COLOR_TRANGLES)
                         .createRenderSetup()
         );
 
-        /**
-         * 只输出到 INPUT 喵
-         */
         public static final RenderType POS_COLOR_QUADS_GLOW_POST = create(
                 "pos_color_quads_glow_post",
                 RenderSetup.builder(RenderPipelines.LEVEL_POS_COLOR_QUADS)

@@ -28,7 +28,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.time.TemporalApi;
 import org.academy.api.server.time.TemporalChannel;
-import org.academy.internal.common.gametest.GameTestData;
+import org.academy.api.common.gametest.GameTestData;
 
 import java.util.ArrayList;
 import java.util.HashSet;

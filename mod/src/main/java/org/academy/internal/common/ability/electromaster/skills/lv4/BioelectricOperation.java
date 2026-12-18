@@ -37,15 +37,17 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.ability.SyncTypes;
 import org.academy.api.common.ability.data.SkillData;
 import org.academy.api.common.ability.data.SkillDataSerializer;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.skilldata.BioelectricSurgeData;
 import org.academy.internal.server.ability.AbilitySystemServer;
@@ -327,7 +329,13 @@ public final class BioelectricOperation extends Skill {
 
         @SubscribePacket
         public static void handle(TogglePacket packet) {
-            Skills.BIOELECTRIC_OPERATION.get().toggle(packet.getPacketListener().getPlayer());
+            var player = packet.getPacketListener().getPlayer();
+            var skill = Skills.BIOELECTRIC_OPERATION.get();
+            var wasEnabled = skill.isEnabled(player);
+            skill.toggle(player);
+            if (!wasEnabled && skill.isEnabled(player)) {
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_BIO_OVERDRIVE, 10);
+            }
         }
     }
 

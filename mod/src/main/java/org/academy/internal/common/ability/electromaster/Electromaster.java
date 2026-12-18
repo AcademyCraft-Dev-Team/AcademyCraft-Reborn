@@ -44,12 +44,12 @@ import org.academy.internal.client.render.camera.CameraShakeManager;
 import org.academy.internal.client.render.effect.FrameContext;
 import org.academy.internal.client.render.effect.TickingVfx;
 import org.academy.internal.client.render.effect.VfxContexts;
-import org.academy.internal.common.ability.development.AbilityDevelopmentProfiles;
+import org.academy.api.common.ability.development.AbilityDevelopmentProfiles;
 import org.academy.internal.common.ability.electromaster.skills.lv5.LightningStorm;
 import org.academy.internal.common.ability.electromaster.skills.lv5.Thunderclap;
 import org.academy.internal.common.ability.electromaster.skystrike.SkyStrikeProfile;
 import org.academy.internal.common.ability.electromaster.skystrike.SkyStrikeVisualPacket;
-import org.academy.internal.common.ability.mentalout.control.MentalControlMobAccess;
+import org.academy.api.common.entitycontrol.MobGoalAccess;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt;
 import org.academy.internal.common.world.damagesource.DamageTypes;
@@ -192,7 +192,7 @@ public final class Electromaster extends AbilityCategory {
         target.stopUsingItem();
         if (target instanceof ServerPlayer player) AbilitySystemServer.getSystem(player).interruptActiveSkills(player);
         if (target instanceof Mob mob) {
-            if (mob instanceof MentalControlMobAccess access) access.academy$stopAutonomousGoals();
+            if (mob instanceof MobGoalAccess access) access.academy$stopAutonomousGoals();
             ((Brain<LivingEntity>) mob.getBrain()).stopAll((ServerLevel) mob.level(), mob);
             mob.getNavigation().stop();
         }

@@ -22,8 +22,10 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.ServerContext;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -171,6 +173,7 @@ public final class JetStrike extends Skill {
                 player.resetFallDistance();
                 player.setDeltaMovement(velocity.x, velocity.y + 0.15, velocity.z);
                 player.connection.send(new ClientboundSetEntityMotionPacket(player));
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MELT_JET_DASH, 9);
             }
 
             var skill = Skills.JET_STRIKE.get();

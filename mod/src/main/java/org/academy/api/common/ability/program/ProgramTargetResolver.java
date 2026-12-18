@@ -6,10 +6,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
 
-/**
- * Read-only world queries used by common target-selection nodes.
- * Ability runtimes may expose a restricted implementation through their execution environment.
- */
 public interface ProgramTargetResolver {
     default Object caster() {
         throw new IllegalStateException("This target resolver does not expose a caster");
@@ -20,6 +16,31 @@ public interface ProgramTargetResolver {
     }
 
     default Optional<ProgramBlockPosition> lookBlockTarget() {
+        return Optional.empty();
+    }
+
+    default Optional<ProgramStructureReference> lookStructureTarget() {
+        return Optional.empty();
+    }
+
+    default List<ProgramStructureReference> structuresAround(ProgramWorldPosition center, double radius) {
+        return List.of();
+    }
+
+    default OptionalDouble structureDistanceTo(ProgramStructureReference reference, ProgramWorldPosition point) {
+        return OptionalDouble.empty();
+    }
+
+    default boolean isStructureValid(ProgramStructureReference reference) { return false; }
+
+    default Optional<org.academy.api.common.structure.StructureBlockSummary> structureContents(ProgramStructureReference reference) {
+        return Optional.empty();
+    }
+
+    default Optional<ProgramStructureSource> structureSource(ProgramStructureReference reference) { return Optional.empty(); }
+
+    default Optional<org.academy.api.common.structure.StructureDynamics.State> structureMotion(
+            ProgramStructureReference reference) {
         return Optional.empty();
     }
 

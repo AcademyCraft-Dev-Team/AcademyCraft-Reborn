@@ -95,7 +95,7 @@ class AbilityVfxUpdateTest {
         assertEquals(x * 2, buffer.positionX(100));
         assertEquals(y, buffer.positionY(100));
         assertEquals(size * 2, buffer.size(100));
-        // Simulate another block's swap-removal, then check that the cloud budget is restored.
+
         buffer.kill(100);
         at(sim, 0.18f);
         assertEquals(1025, buffer.count());
@@ -109,7 +109,7 @@ class AbilityVfxUpdateTest {
 
     @Test
     void matterSheetsStayBoundedFollowSurfacesAndNeverProduceArcs() throws Exception {
-        for (var name : new String[]{"darkmatter_interference", "darkmatter_light_contact", "darkmatter_repair", "darkmatter_disassemble"}) {
+        for (var name : new String[]{"surface_interference", "surface_contact", "surface_patches", "surface_dissolve"}) {
             var sim = load(name);
             sim.setLiveParam("progress", Value.of(0.4f));
             float[] offset = {2};
@@ -157,14 +157,14 @@ class AbilityVfxUpdateTest {
 
     @Test
     void featherDoesNotFadeMidFlightAndDissolveSmokeExpandsThenClears() throws Exception {
-        var feather = load("darkmatter_feather");
+        var feather = load("projectile_plume");
         for (var time : new float[]{0, 0.5f, 1.9f}) {
             at(feather, time);
             assertEquals(2, feather.buffer().count());
             assertEquals(0, feather.arcBuffer().count());
             assertTrue(feather.buffer().alpha(0) > 0.5f, "A live projectile must remain readable");
         }
-        var dissolve = load("darkmatter_disassemble");
+        var dissolve = load("surface_dissolve");
         dissolve.setLiveParam("progress", Value.of(0.2f));
         at(dissolve, 0.13f);
         var earlySmokeSize = size(dissolve, "cloud");

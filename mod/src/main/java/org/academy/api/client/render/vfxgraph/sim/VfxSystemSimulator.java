@@ -18,6 +18,7 @@ import org.academy.api.client.render.vfxgraph.operator.VfxOperator;
 import org.academy.api.client.render.vfxgraph.operator.VfxOperatorRegistry;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceProjector;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceSampler;
+import org.academy.api.client.render.vfxgraph.shape.SurfaceOcclusionSampler;
 import org.joml.Vector3f;
 
 import java.util.*;
@@ -44,6 +45,12 @@ public final class VfxSystemSimulator {
     private float time;
     private final Map<String, SurfaceProjector> surfaces = new HashMap<>();
     private final Map<String, EffectCurveSource> arcSources = new HashMap<>();
+
+    private final Map<String, SurfaceOcclusionSampler> occlusionSamplers = new HashMap<>();
+
+    public void setOcclusionSampler(String name, SurfaceOcclusionSampler sampler) {
+        occlusionSamplers.put(name, Objects.requireNonNull(sampler));
+    }
 
     private final Map<String, SurfaceSampler> samplers = new HashMap<>();
 
@@ -88,6 +95,8 @@ public final class VfxSystemSimulator {
     public void step(float dt) {
         var ctx = new SimContext(dt, time, random, curves, gradients, liveParams, overriddenParams, arcBuffer);
         ctx.setSurfaces(surfaces);
+        buffer.strips().clear();
+        ctx.setOcclusionSamplers(occlusionSamplers);
         ctx.setSamplers(samplers);
         ctx.setArcSources(arcSources);
 

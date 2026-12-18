@@ -4,10 +4,11 @@ import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.world.entity.Entity;
 import org.academy.api.client.render.graph.model.Graph;
 import org.academy.api.client.render.graph.type.Value;
+import org.academy.api.client.render.graph.type.ValueType;
 import org.academy.api.client.render.vfxgraph.GraphEffect;
-import org.academy.api.client.render.vfxgraph.curve.EffectCurveSource;
 import org.academy.api.client.render.vfxgraph.block.BlockGeometryFrame;
 import org.academy.api.client.render.vfxgraph.block.EffectBlockGeometrySource;
+import org.academy.api.client.render.vfxgraph.curve.EffectCurveSource;
 import org.academy.api.client.render.vfxgraph.instance.EffectInstanceGeometrySource;
 import org.academy.api.client.render.vfxgraph.model.VfxSystem;
 import org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistry;
@@ -19,6 +20,7 @@ import org.academy.api.client.render.vfxgraph.render.VfxGraphRenderer;
 import org.academy.api.client.render.vfxgraph.render.WorldTransform;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceProjector;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceSampler;
+import org.academy.api.client.render.vfxgraph.shape.SurfaceOcclusionSampler;
 import org.joml.Matrix4fc;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -37,6 +39,7 @@ public final class ActiveEffect {
     private final @Nullable VfxOperatorRegistry operatorRegistry;
     private final Vector3f position = new Vector3f();
     private final Quaternionf rotation = new Quaternionf();
+    private boolean ignoreSceneDepth;
     private final Map<String, Supplier<Value>> bindings = new LinkedHashMap<>();
     private final Map<String, SurfaceProjector> surfaces = new LinkedHashMap<>();
     private final Map<String, EffectCurveSource> arcSources = new LinkedHashMap<>();
@@ -60,6 +63,13 @@ public final class ActiveEffect {
 
     public @Nullable BlockGeometryFrame blockGeometryFrame() {
         return effect.blockGeometryFrame();
+    }
+
+    private final Map<String, SurfaceOcclusionSampler> occlusionSamplers = new LinkedHashMap<>();
+
+    public void bindOcclusionSampler(String name, SurfaceOcclusionSampler sampler) {
+        occlusionSamplers.put(name, Objects.requireNonNull(sampler));
+        effect.setOcclusionSampler(name, sampler);
     }
 
     private final Map<String, SurfaceSampler> samplers = new LinkedHashMap<>();
@@ -174,6 +184,15 @@ public final class ActiveEffect {
     }
 
     private @Nullable Entity followEntity;
+    private @Nullable Entity replaySubject;
+
+    public void bindReplaySubject(@Nullable Entity entity) {
+        replaySubject = entity;
+    }
+
+    public @Nullable Entity replaySubject() {
+        return replaySubject != null ? replaySubject : followEntity;
+    }
     private boolean stopped;
 
     ActiveEffect(String assetKey, Graph graph, VfxNodeRegistry registry, Vector3f position) {
@@ -319,6 +338,7 @@ public final class ActiveEffect {
         }
         surfaces.forEach(effect::setSurfaceProjector);
         samplers.forEach(effect::setSurfaceSampler);
+        occlusionSamplers.forEach(effect::setOcclusionSampler);
         arcSources.forEach(effect::setArcSource);
         if (instanceGeometrySource != null) {
             effect.setInstanceGeometrySource(instanceGeometrySource);
@@ -329,8 +349,41 @@ public final class ActiveEffect {
         return false;
     }
 
+    public void setIgnoreSceneDepth(boolean ignoreSceneDepth) {
+        this.ignoreSceneDepth = ignoreSceneDepth;
+    }
+
+    public boolean ignoreSceneDepth() {
+        return ignoreSceneDepth;
+    }
+
+    public RenderSpec.DistortionRing distortionRing(RenderSpec spec) {
+        var d = spec.distortionRing();
+        if (d == null) d = RenderSpec.DistortionRing.DEFAULT;
+        var bound = effect.liveParam("distortion_strength");
+        var strength = d.strength();
+        if (bound != null && bound.type() == ValueType.FLOAT) strength = Math.max(0f, bound.asFloat());
+        bound = effect.liveParam("distortion_ring_width");
+        var width = d.width();
+        if (bound != null && bound.type() == ValueType.FLOAT) width = Math.clamp(bound.asFloat(), 0.001f, 1f);
+        bound = effect.liveParam("distortion_edge_blur");
+        var blur = d.edgeBlur();
+        if (bound != null && bound.type() == ValueType.FLOAT) blur = Math.clamp(bound.asFloat(), 0f, 1f);
+        return new RenderSpec.DistortionRing(strength, width, blur);
+    }
+
+    public float flashCap() {
+        var bound = effect.liveParam("flash_cap");
+        if (bound != null && bound.type() == ValueType.FLOAT) return Math.max(0f, bound.asFloat());
+        return specs().stream()
+                .filter(s -> s.geometry() == RenderSpec.Geometry.SCREEN_FLASH)
+                .map(RenderSpec::flashCap)
+                .max(Float::compareTo)
+                .orElse(1f);
+    }
+
     public WorldTransform worldTransform() {
-        return new WorldTransform(position, rotation, scale);
+        return new WorldTransform(position, rotation, scale, ignoreSceneDepth);
     }
 
     public void render(GpuTextureView target, @Nullable GpuTextureView depth,
@@ -347,6 +400,7 @@ public final class ActiveEffect {
         effect = new GraphEffect(graph, registry);
         surfaces.forEach(effect::setSurfaceProjector);
         samplers.forEach(effect::setSurfaceSampler);
+        occlusionSamplers.forEach(effect::setOcclusionSampler);
         arcSources.forEach(effect::setArcSource);
         if (instanceGeometrySource != null) {
             effect.setInstanceGeometrySource(instanceGeometrySource);
@@ -364,6 +418,7 @@ public final class ActiveEffect {
                 Objects.requireNonNull(operatorRegistry), system.parameters());
         surfaces.forEach(effect::setSurfaceProjector);
         samplers.forEach(effect::setSurfaceSampler);
+        occlusionSamplers.forEach(effect::setOcclusionSampler);
         arcSources.forEach(effect::setArcSource);
         if (instanceGeometrySource != null) {
             effect.setInstanceGeometrySource(instanceGeometrySource);

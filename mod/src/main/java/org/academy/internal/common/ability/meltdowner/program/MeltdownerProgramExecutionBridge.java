@@ -4,18 +4,19 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.program.*;
-import org.academy.internal.common.ability.program.compile.CompiledProgram;
+import org.academy.api.common.ability.program.compile.CompiledProgram;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
-import org.jspecify.annotations.Nullable;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.function.LongSupplier;
 
-/**
- * Shared-VM execution gateway for Meltdowner programs.
- */
 public final class MeltdownerProgramExecutionBridge {
     private static final int MAX_FUEL = ProgramLimits.DEFAULT.maxNodes()
             * ProgramLimits.DEFAULT.maxNodes() + 1;
@@ -47,7 +48,7 @@ public final class MeltdownerProgramExecutionBridge {
             CompiledProgram program,
             ServerPlayer player,
             float costMultiplier,
-            @Nullable ProgramInvocationContext invocation
+            ProgramInvocationContext invocation
     ) {
         Objects.requireNonNull(player, "player");
         var transaction = ProgramActionTransaction.sequential();
@@ -85,8 +86,8 @@ public final class MeltdownerProgramExecutionBridge {
             long gameTime,
             MeltdownerProgramRuntime runtime,
             ProgramActionTransaction transaction,
-            @Nullable ProgramInvocationContext invocation,
-            @Nullable LongSupplier worldGameTime
+            ProgramInvocationContext invocation,
+            LongSupplier worldGameTime
     ) {
         Objects.requireNonNull(program, "program");
         Objects.requireNonNull(runtime, "runtime");
@@ -102,6 +103,9 @@ public final class MeltdownerProgramExecutionBridge {
 
     private static Map<Identifier, ProgramNodeExecutor<?>> createExecutors() {
         var result = new HashMap<Identifier, ProgramNodeExecutor<?>>();
+        put(result, MeltdownerProgramNodeIds.SPATIAL_ADDRESS,
+                (ProgramVmContext context, MeltdownerProgramNodeCatalog.AddressSource source, ProgramInputView inputs) ->
+                        readAddress(runtime(context), source, inputs));
         put(result, MeltdownerProgramNodeIds.CASTER, (context, _, _) -> data(
                 "entity", ProgramValueTypes.ENTITY_REFERENCE, runtime(context).caster()));
         put(result, MeltdownerProgramNodeIds.LOOK_TARGET, (context, _, _) ->
@@ -158,6 +162,12 @@ public final class MeltdownerProgramExecutionBridge {
                             configuration.power()));
                     return ProgramNodeStep.next("flow");
                 });
+        put(result, MeltdownerProgramNodeIds.DIMENSION_CUT, (ProgramVmContext context,
+                ProgramPowerScale.Configuration configuration, ProgramInputView inputs) -> {
+            stage(context, runtime(context).dimensionCut(direction(inputs, "direction"),
+                    optionalDirection(inputs, "plane_normal"), configuration.power()));
+            return ProgramNodeStep.next("flow");
+        });
         put(result, MeltdownerProgramNodeIds.ATOMIC_JET,
                 (ProgramVmContext context,
                  MeltdownerProgramNodeCatalog.AtomicJetConfiguration configuration,
@@ -169,6 +179,15 @@ public final class MeltdownerProgramExecutionBridge {
                             configuration.destroyBlocks()));
                     return ProgramNodeStep.next("flow");
                 });
+        for (var id : List.of(MeltdownerProgramNodeIds.ENTITY_TRANSFER, MeltdownerProgramNodeIds.BLOCK_TRANSFER)) {
+            put(result, id, (ProgramVmContext context, MeltdownerProgramNodeCatalog.TransferConfiguration configuration,
+                            ProgramInputView inputs) -> ProgramSpatialTransferExecutors.run(context, active ->
+                    runtime(context).prepareTransfer(id.equals(MeltdownerProgramNodeIds.BLOCK_TRANSFER),
+                            (ProgramWorldPosition) inputs.requireCompatible("source_position", ProgramValueTypes.WORLD_POSITION).value(),
+                            (ProgramWorldPosition) inputs.requireCompatible("target_position", ProgramValueTypes.WORLD_POSITION).value(),
+                            inputs.first("entity").map(ProgramValue::value).orElse(null),
+                            optionalWorldPosition(inputs, "second_corner"), configuration, active)));
+        }
         return Map.copyOf(result);
     }
 
@@ -177,6 +196,16 @@ public final class MeltdownerProgramExecutionBridge {
                 .flatMap(frame -> frame.environment(MeltdownerProgramRuntime.class))
                 .orElseThrow(() -> new IllegalStateException(
                         "Missing Meltdowner program runtime"));
+    }
+
+    static ProgramNodeStep readAddress(MeltdownerProgramRuntime runtime, MeltdownerProgramNodeCatalog.AddressSource source,
+                                       ProgramInputView inputs) {
+        int index = inputs.first("index").map(v -> (Integer) v.value()).orElse(1);
+        var position = runtime.spatialAddress(source, index);
+        var outputs = new HashMap<String, ProgramValue<?>>();
+        outputs.put("available", new ProgramValue<>(ProgramValueTypes.BOOLEAN, position.isPresent()));
+        position.ifPresent(p -> outputs.put("position", new ProgramValue<>(ProgramValueTypes.WORLD_POSITION, p)));
+        return ProgramNodeStep.data(outputs);
     }
 
     private static void stage(
@@ -193,13 +222,13 @@ public final class MeltdownerProgramExecutionBridge {
                 port, ProgramValueTypes.DIRECTION).value();
     }
 
-    private static @Nullable ProgramDirection optionalDirection(ProgramInputView inputs, String port) {
+    private static ProgramDirection optionalDirection(ProgramInputView inputs, String port) {
         return inputs.first(port)
                 .map(value -> (ProgramDirection) value.value())
                 .orElse(null);
     }
 
-    private static @Nullable ProgramWorldPosition optionalWorldPosition(
+    private static ProgramWorldPosition optionalWorldPosition(
             ProgramInputView inputs,
             String port
     ) {
@@ -208,7 +237,7 @@ public final class MeltdownerProgramExecutionBridge {
                 .orElse(null);
     }
 
-    private static @Nullable ProgramBlockPosition optionalBlockPosition(
+    private static ProgramBlockPosition optionalBlockPosition(
             ProgramInputView inputs,
             String port
     ) {

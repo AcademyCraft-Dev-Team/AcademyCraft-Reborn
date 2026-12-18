@@ -1,5 +1,13 @@
 package org.academy.internal.common.entitycontrol;
 
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
+import org.academy.internal.common.authority.CallerAuthority;
+import net.minecraft.world.entity.player.Player;
+
+import org.academy.api.server.ability.teleport.SpatialInterference;
+import java.util.ArrayDeque;
+import java.util.UUID;
+
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -59,7 +67,88 @@ public final class EntityMotionGuard {
         return shouldBlockMotion(entity);
     }
 
+    public static boolean externalReset(Entity entity) {
+        if (!protectReset(entity)) return false;
+        try {
+            return STACK_WALKER.walk(frames -> frames
+                    .dropWhile(frame -> frame.getDeclaringClass() == EntityMotionGuard.class
+                            || frame.getDeclaringClass() == Entity.class && (frame.getMethodName().contains("academy$guardVelocity")
+                            || frame.getMethodName().equals("setDeltaMovement"))
+                            || frame.getDeclaringClass() == LivingEntity.class && (frame.getMethodName().contains("academy$guardItemUse")
+                            || frame.getMethodName().equals("stopUsingItem")))
+                    .findFirst().map(frame -> !ControlSovereignty.trusted(CallerAuthority.sourceName(frame))).orElse(false));
+        } catch (RuntimeException | LinkageError failure) {
+            ControlSovereignty.warn("motion caller", failure);
+            return false;
+        }
+    }
+
+    public static boolean protectReset(Entity entity) {
+        try {
+            return entity instanceof Player player && ControlSovereignty.velocityGuard(player)
+                    && !isInternalCorrection(entity) && (!(entity instanceof ServerPlayer serverPlayer)
+                    || !VectorDefenseProtection.usesFilterBackedProtection(serverPlayer)
+                    || ReflectionFilter.isForcedMovementProtectionEnabled(serverPlayer));
+        } catch (RuntimeException | LinkageError failure) {
+            ControlSovereignty.warn("motion policy", failure);
+            return false;
+        }
+    }
+
+    public static void filterVelocity(Entity entity, Vec3 velocity) {
+        if (!Vec3.ZERO.equals(velocity) || !protectReset(entity)) entity.setDeltaMovement(velocity);
+    }
+
+    public static void filterVelocity(Entity entity, double x, double y, double z) {
+        if (x != 0 || y != 0 || z != 0 || !protectReset(entity)) entity.setDeltaMovement(x, y, z);
+    }
+
+    public static void filterStop(LivingEntity entity) {
+        if (!protectReset(entity)) entity.stopUsingItem();
+    }
+
+    public static int filterHurt(LivingEntity entity, int value) {
+        return value == 0 && protectReset(entity) ? entity.hurtTime : value;
+    }
+
+    private static final ThreadLocal<ArrayDeque<CooperativeMotion>> COOPERATIVE_MOTION = new ThreadLocal<>();
+
+    public interface MotionScope extends AutoCloseable { @Override void close(); }
+
+    public static MotionScope cooperativeMotion(Entity source, Entity target, boolean cooperative) {
+        if (!cooperative) return () -> {};
+        var motions = COOPERATIVE_MOTION.get();
+        if (motions == null) { motions = new ArrayDeque<>(); COOPERATIVE_MOTION.set(motions); }
+        var motion = new CooperativeMotion(source, target.getUUID());
+        motions.push(motion);
+        var stack = motions;
+        return () -> {
+            if (stack.peek() != motion) throw new IllegalStateException("Cooperative motion scopes must close in order");
+            stack.pop();
+            if (stack.isEmpty()) COOPERATIVE_MOTION.remove();
+        };
+    }
+
+    private static boolean isCooperativeMotion(Entity source, Entity target) {
+        var motions = COOPERATIVE_MOTION.get();
+        return motions != null && motions.stream().anyMatch(motion -> motion.source == source && motion.target.equals(target.getUUID()));
+    }
+
+    private record CooperativeMotion(Entity source, UUID target) {}
+
+    public static boolean wouldBlockTeleportFrom(Entity source, Entity target) {
+        if (target == null) return true;
+        if (target.level().isClientSide()) return false;
+        return SpatialInterference.blocksTeleport(target)
+                || target instanceof LivingEntity living && isImprisoned(living)
+                || source instanceof ServerPlayer player && target instanceof LivingEntity living
+                && !isCooperativeMotion(source, target)
+                && !isCooperativeMotion(player, living) && PvpSetting.shouldPrevent(player, living)
+                || source != target && hasForcedMovementProtection(target);
+    }
+
     public static boolean shouldBlockTeleport(Entity entity) {
+        if (!isInternalCorrection(entity) && SpatialInterference.blocksTeleport(entity)) return true;
         return shouldBlockMotion(entity);
     }
 
@@ -82,7 +171,7 @@ public final class EntityMotionGuard {
         if (target.level().isClientSide()) return true;
         if (source instanceof ServerPlayer player
                 && target instanceof LivingEntity living
-                && PvpSetting.shouldPrevent(player, living)) return false;
+                && !isCooperativeMotion(player, living) && PvpSetting.shouldPrevent(player, living)) return false;
         var imprisoned = target instanceof LivingEntity living && isImprisoned(living);
         if (imprisoned) return false;
         var protectedPlayer = hasForcedMovementProtection(target);
@@ -95,7 +184,7 @@ public final class EntityMotionGuard {
                 false
         );
         if (!shouldProtect) return true;
-        settleForcedMovementProtection((ServerPlayer) target);
+        settleForcedMovementProtection(target);
         return false;
     }
 
@@ -110,7 +199,7 @@ public final class EntityMotionGuard {
                 source == target
         );
         if (!shouldProtect) return true;
-        settleForcedMovementProtection((ServerPlayer) target);
+        settleForcedMovementProtection(target);
         return false;
     }
 
@@ -306,10 +395,10 @@ public final class EntityMotionGuard {
         var source = currentMotionSourceEntity();
         if (source instanceof ServerPlayer player
                 && entity instanceof LivingEntity living
-                && PvpSetting.shouldPrevent(player, living)) return true;
+                && !isCooperativeMotion(player, living) && PvpSetting.shouldPrevent(player, living)) return true;
         var protectedPlayer = hasForcedMovementProtection(entity);
         if (!protectedPlayer) return false;
-        var fallbackSelfSource = source == null && isPlayerSelfSourced((ServerPlayer) entity);
+        var fallbackSelfSource = source == null && isPlayerSelfSourced((LivingEntity) entity);
         var shouldProtect = EntityMotionPolicy.shouldBlock(
                 false,
                 false,
@@ -319,11 +408,12 @@ public final class EntityMotionGuard {
                 fallbackSelfSource
         );
         if (!shouldProtect) return false;
-        settleForcedMovementProtection((ServerPlayer) entity);
+        settleForcedMovementProtection(entity);
         return true;
     }
 
     private static boolean hasForcedMovementProtection(Entity entity) {
+        if (entity instanceof LivingEntity living && org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.active(living)) return true;
         return entity instanceof ServerPlayer player
                 && VectorDefenseProtection.usesFilterBackedProtection(player)
                 && ReflectionFilter.isForcedMovementProtectionEnabled(player);
@@ -339,10 +429,12 @@ public final class EntityMotionGuard {
         return false;
     }
 
-    private static void settleForcedMovementProtection(ServerPlayer player) {
-        // The external action was classified while protection was active, so this attempt must
-        // remain blocked even if its CP settlement is rejected. Disable failed protection to
-        // prevent later attempts from being stopped for free.
+    private static void settleForcedMovementProtection(Entity entity) {
+        if (!(entity instanceof ServerPlayer player)) {
+            if (entity instanceof LivingEntity living) org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.settleMovement(living);
+            return;
+        }
+
         if (tryProtectForcedMovement(player)) return;
         if (VectorReflection.Server.isActive(player)) {
             VectorReflection.Server.forceDeactivate(player);
@@ -353,6 +445,7 @@ public final class EntityMotionGuard {
     }
 
     private static boolean ignoresImprisonment(LivingEntity entity) {
+        if (org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.active(entity)) return true;
         return entity instanceof ServerPlayer player
                 && (VectorReflection.Server.isActive(player)
                 || VectorDeviation.Server.isActive(player));
@@ -363,7 +456,7 @@ public final class EntityMotionGuard {
         return sources == null ? null : sources.peek();
     }
 
-    private static boolean isPlayerSelfSourced(ServerPlayer player) {
+    private static boolean isPlayerSelfSourced(LivingEntity player) {
         return STACK_WALKER.walk(frames -> frames
                 .filter(frame -> !isGuardInfrastructure(frame))
                 .map(frame -> classifyPlayerFrame(player.getClass(), frame))
@@ -381,8 +474,7 @@ public final class EntityMotionGuard {
         if (owner == EntityMotionGuard.class) return true;
         var name = owner.getName();
         if (name.startsWith("org.academy.mixin.")) return true;
-        // Mixin copies injected handlers into the target class, so StackWalker reports
-        // Entity/ServerPlayer rather than the original org.academy.mixin owner.
+
         if (Entity.class.isAssignableFrom(owner) && method.startsWith("academy$guard")) return true;
         return owner == Entity.class && GUARDED_ENTRY_METHODS.contains(method);
     }

@@ -35,13 +35,12 @@ public class SkillDamageSource extends DamageSource {
         this.canMarkHostility = canMarkHostility;
     }
 
-    /**
-     * 创建一个玩家攻击的技能伤害源(默认)
-     *
-     * @param player 受影响的玩家
-     * @param skill  触发的技能
-     * @return 技能伤害源
-     */
+    public static SkillDamageSource of(LivingEntity actor, Skill skill) {
+        if (actor instanceof ServerPlayer player) return of(player, skill);
+        var type = SkillDamageTypeResolver.resolve(skill);
+        return type == null ? from(actor.damageSources().mobAttack(actor), skill) : of(actor, skill, type);
+    }
+
     public static SkillDamageSource of(ServerPlayer player, Skill skill) {
         var categoryType = SkillDamageTypeResolver.resolve(skill);
         if (categoryType != null) return of(player, skill, categoryType);
@@ -49,10 +48,6 @@ public class SkillDamageSource extends DamageSource {
         return new SkillDamageSource(original.typeHolder(), original.getDirectEntity(), original.getEntity(), skill);
     }
 
-    /**
-     * Creates skill damage attributed to the player while retaining the actual
-     * moving entity as the direct source. This lets defenses redirect that entity.
-     */
     public static SkillDamageSource ofDirect(
             ServerPlayer player,
             Skill skill,
@@ -71,14 +66,6 @@ public class SkillDamageSource extends DamageSource {
                 original.typeHolder(), directEntity, player, skill);
     }
 
-    /**
-     * 创建一个指定伤害类型的技能伤害源
-     *
-     * @param player  受影响的玩家
-     * @param skill   触发的技能
-     * @param typeKey 伤害类型的资源键
-     * @return 技能伤害源
-     */
     public static SkillDamageSource of(ServerPlayer player, Skill skill, ResourceKey<DamageType> typeKey) {
         var registry = player.level().registryAccess()
                 .lookupOrThrow(Registries.DAMAGE_TYPE);
@@ -86,22 +73,12 @@ public class SkillDamageSource extends DamageSource {
         return new SkillDamageSource(typeHolder, player, player, skill);
     }
 
-    /**
-     * Creates a skill source with non-player attribution.
-     */
     public static SkillDamageSource of(LivingEntity actor, Skill skill,
                                        ResourceKey<DamageType> typeKey) {
         var type = actor.level().registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(typeKey);
         return new SkillDamageSource(type, actor, actor, skill);
     }
 
-    /**
-     * 从原始伤害源创建技能伤害源
-     *
-     * @param original 原始伤害源
-     * @param skill    触发的技能
-     * @return 技能伤害源
-     */
     public static SkillDamageSource from(DamageSource original, Skill skill) {
         var categoryType = SkillDamageTypeResolver.resolve(skill);
         var copy = categoryType != null && original.getEntity() instanceof ServerPlayer player
@@ -111,17 +88,11 @@ public class SkillDamageSource extends DamageSource {
                 ? copy.withoutHostilityMark() : copy;
     }
 
-    /**
-     * Returns a copy with an explicit charge award for a primary, echo or secondary hit.
-     */
     public SkillDamageSource withElectricalChargePoints(int points) {
         if (points < 0) throw new IllegalArgumentException("Charge points must be non-negative");
         return new SkillDamageSource(typeHolder(), getDirectEntity(), getEntity(), skill, points, canMarkHostility());
     }
 
-    /**
-     * Returns a source for an automatic pulse or retaliation that must not refresh hostility.
-     */
     public SkillDamageSource withoutHostilityMark() {
         return new SkillDamageSource(typeHolder(), getDirectEntity(), getEntity(), skill, electricalChargePoints, false);
     }
@@ -130,9 +101,6 @@ public class SkillDamageSource extends DamageSource {
         return canMarkHostility;
     }
 
-    /**
-     * -1 selects the category's skill default.
-     */
     public int electricalChargePoints() {
         return electricalChargePoints;
     }

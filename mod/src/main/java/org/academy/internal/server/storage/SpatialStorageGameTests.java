@@ -27,13 +27,12 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
-import org.academy.internal.common.gametest.GameTestData;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.world.item.ItemDataComponents;
 import org.academy.internal.common.world.item.Items;
 import org.academy.internal.server.ability.AbilityBlockDrops;
@@ -151,10 +150,6 @@ public final class SpatialStorageGameTests {
                     });
                 } catch (IllegalStateException expected) {
                     helper.assertTrue(AbilityBlockDrops.currentBreaker() == null, "Capture leaked after exception");
-                }
-                if (ModList.get().isLoaded("curios")
-                        && ModList.get().isLoaded("beyonddimensions")) {
-                    SpatialStorageCompatGameTests.verify(helper, player, second, secondId);
                 }
                 helper.succeed();
             } finally {

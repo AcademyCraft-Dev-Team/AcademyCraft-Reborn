@@ -9,15 +9,15 @@ class DevConditionTest {
     @Test
     void dependencyConditionAcceptsALearnedDependency() {
         assertTrue(DevCondition.DependencyCondition.isSatisfied(
-                "academy:darkmatter_shaping",
-                "academy:darkmatter_shaping"::equals
+                "academy:test_construction_shaping",
+                "academy:test_construction_shaping"::equals
         ));
     }
 
     @Test
     void dependencyConditionRejectsAnUnlearnedDependency() {
         assertFalse(DevCondition.DependencyCondition.isSatisfied(
-                "academy:darkmatter_shaping",
+                "academy:test_construction_shaping",
                 _ -> false
         ));
     }

@@ -1,15 +1,15 @@
 package org.academy.internal.common.ability.program.registry;
 
+import org.academy.api.common.ability.program.ProgramCatalogs;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.ProgramNodeExtension;
 import org.academy.api.common.ability.program.ProgramNodeRole;
 import org.academy.api.common.registries.Registries;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramDefinition;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramDefinition;
-import org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramDefinition;
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramDefinition;
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramDefinition;
-import org.academy.internal.common.ability.mentalout.precision.MentaloutProgramDefinition;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramDefinition;
 import org.jspecify.annotations.Nullable;
@@ -18,25 +18,28 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
-/**
- * Built-in programmable ability-category definitions.
- */
 public final class AbilityProgramDefinitions {
     private static volatile Map<Identifier, AbilityProgramDefinition> DEFINITIONS = index(List.of(
             ElectromasterProgramDefinition.create(),
             TeleportProgramDefinition.create(),
             AcceleratorProgramDefinition.create(),
             MeltdownerProgramDefinition.create(),
-            AeromanipProgramDefinition.create(),
-            DarkmatterProgramDefinition.create(),
-            MentaloutProgramDefinition.create()
+            AeromanipProgramDefinition.create()
     ));
 
     private AbilityProgramDefinitions() {
     }
 
-    public static void includeRegisteredCategories() {
+    public static synchronized void registerDefinition(AbilityProgramDefinition definition) {
+        Objects.requireNonNull(definition, "definition");
+        var result = new LinkedHashMap<>(DEFINITIONS);
+        result.put(definition.category(), definition);
+        DEFINITIONS = Map.copyOf(result);
+    }
+
+    public static synchronized void includeRegisteredCategories() {
         var result = new LinkedHashMap<>(DEFINITIONS);
         for (var category : Registries.ABILITY_CATEGORIES) {
             var profile = category.getProgramProfile().orElse(null);
@@ -53,7 +56,7 @@ public final class AbilityProgramDefinitions {
             var metadata = extension.editorMetadata();
             var editor = ProgramEditorNodeCatalog.builder(category.getKey()).includeCommonNodes()
                     .add(profile.entryNode().identifier(), entry, metadata.defaultConfiguration(),
-                            ProgramEditorNodeCatalog.Group.FLOW, metadata.translationKey(),
+                            ProgramCatalogs.Group.FLOW, metadata.translationKey(),
                             metadata.portTranslationPrefix(), null).build();
             result.put(category.getKey(), new AbilityProgramDefinition(category.getKey(),
                     Map.of(profile.entryNode().identifier(), entry), _ -> null, editor,
@@ -74,8 +77,8 @@ public final class AbilityProgramDefinitions {
         return definition;
     }
 
-    public static AbilityProgramDefinition mentalout() {
-        return require(PrecisionProgramNodeCatalog.MENTALOUT);
+    public static AbilityProgramDefinition precision() {
+        return require(PrecisionProgramNodeCatalog.CONTROL);
     }
 
     public static Collection<AbilityProgramDefinition> all() {

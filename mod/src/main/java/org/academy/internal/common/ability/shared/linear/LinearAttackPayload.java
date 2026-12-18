@@ -3,16 +3,20 @@ package org.academy.internal.common.ability.shared.linear;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.common.ability.Skill;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.server.team.TeamRelations;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
+import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 
 public final class LinearAttackPayload {
-    private final ServerPlayer attacker;
+    private final BiPredicate<Entity, LinearSegment> segmentContact;
+    private final java.util.function.BiConsumer<LivingEntity, LinearSegment> segmentHitEffect;
+    private final LivingEntity attacker;
     private final Skill skill;
     private final DamageSource outgoingDamageSource;
     private final float radius;
@@ -34,10 +38,12 @@ public final class LinearAttackPayload {
         outboundTargetFilter = builder.outboundTargetFilter;
         returnTargetFilter = builder.returnTargetFilter;
         hitEffect = builder.hitEffect;
+        segmentContact = builder.segmentContact;
+        segmentHitEffect = builder.segmentHitEffect;
     }
 
     public static Builder builder(
-            ServerPlayer attacker,
+            LivingEntity attacker,
             Skill skill,
             DamageSource outgoingDamageSource,
             float radius
@@ -45,7 +51,7 @@ public final class LinearAttackPayload {
         return new Builder(attacker, skill, outgoingDamageSource, radius);
     }
 
-    public ServerPlayer attacker() {
+    public LivingEntity attacker() {
         return attacker;
     }
 
@@ -71,10 +77,10 @@ public final class LinearAttackPayload {
         return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
     }
 
-    boolean canTarget(Entity target, boolean reflected, @Nullable ServerPlayer reflector) {
+    boolean canTarget(Entity target, boolean reflected, @Nullable LivingEntity reflector) {
         if (target == null || !target.isAlive() || !targetFilter.test(target)) return false;
         var effectiveAttacker = reflected ? reflector : attacker;
-        if (PvpSetting.shouldPrevent(effectiveAttacker, target)) return false;
+        if (effectiveAttacker instanceof ServerPlayer player && PvpSetting.shouldPrevent(player, target)) return false;
         if (reflected) {
             return reflector != null
                     && target != reflector
@@ -84,7 +90,12 @@ public final class LinearAttackPayload {
         return target != attacker && outboundTargetFilter.test(target);
     }
 
-    void afterHit(Entity target, boolean reflected, boolean hurt) {
+    boolean contacts(Entity entity, LinearSegment segment) {
+        return segmentContact.test(entity, segment);
+    }
+
+    void afterHit(Entity target, boolean reflected, boolean hurt, LinearSegment segment) {
+        if (hurt && target instanceof LivingEntity living) segmentHitEffect.accept(living, segment);
         hitEffect.onHit(target, reflected, hurt);
     }
 
@@ -99,7 +110,7 @@ public final class LinearAttackPayload {
     }
 
     public static final class Builder {
-        private final ServerPlayer attacker;
+        private final LivingEntity attacker;
         private final Skill skill;
         private final DamageSource outgoingDamageSource;
         private final float radius;
@@ -112,7 +123,7 @@ public final class LinearAttackPayload {
         };
 
         private Builder(
-                ServerPlayer attacker,
+                LivingEntity attacker,
                 Skill skill,
                 DamageSource outgoingDamageSource,
                 float radius
@@ -148,6 +159,19 @@ public final class LinearAttackPayload {
 
         public Builder returnTargetFilter(Predicate<Entity> targetFilter) {
             returnTargetFilter = Objects.requireNonNull(targetFilter, "targetFilter");
+            return this;
+        }
+
+        private BiPredicate<Entity, LinearSegment> segmentContact = (target, segment) -> true;
+        private java.util.function.BiConsumer<LivingEntity, LinearSegment> segmentHitEffect = (target, segment) -> {};
+
+        public Builder segmentContact(BiPredicate<Entity, LinearSegment> contact) {
+            segmentContact = Objects.requireNonNull(contact);
+            return this;
+        }
+
+        public Builder onSegmentHurt(java.util.function.BiConsumer<LivingEntity, LinearSegment> effect) {
+            segmentHitEffect = Objects.requireNonNull(effect);
             return this;
         }
 

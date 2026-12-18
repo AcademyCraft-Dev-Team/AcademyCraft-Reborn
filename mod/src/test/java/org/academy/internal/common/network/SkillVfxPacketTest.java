@@ -26,6 +26,13 @@ class SkillVfxPacketTest {
     }
 
     @Test
+    void dimensionCutRetainsOriginAndBladeDirection() {
+        var cut = new SkillVfxState.DimensionCut(new Vec3(4, 2, 7), new Vec3(-5, 8, 3), new Vec3(0, 1, 0), 18);
+        assertTrue(cut.oneShot());
+        assertEquals(cut, roundTrip(cut));
+    }
+
+    @Test
     void oneShotEffectsCarryAppearanceInOneSmallPacket() {
         for (var state : new SkillVfxState[]{
                 new SkillVfxState.Smoke(new Vec3(2, 3, 4), .5f, .7f, 3, 80),

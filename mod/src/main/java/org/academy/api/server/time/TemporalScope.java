@@ -10,13 +10,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Immutable spatial boundary of a temporal field.
- *
- * <p>A save scope affects every loaded dimension. A dimension scope affects
- * one dimension. A sphere scope additionally requires a position inside its
- * radius.</p>
- */
 public sealed interface TemporalScope permits TemporalScope.Save,
         TemporalScope.Dimension, TemporalScope.Sphere, TemporalScope.Entities {
     static Save save() {
@@ -35,23 +28,12 @@ public sealed interface TemporalScope permits TemporalScope.Save,
         return new Sphere(dimension, center, radius);
     }
 
-    /**
-     * Selects specific entities by UUID, across dimension changes.
-     */
     static Entities entities(Collection<UUID> entityIds) {
         return new Entities(Set.copyOf(entityIds));
     }
 
-    /**
-     * Tests this scope against a dimension and optional position.
-     * Spatial scopes never match when {@code position} is {@code null}.
-     */
     boolean contains(ResourceKey<Level> dimension, @Nullable Vec3 position);
 
-    /**
-     * Tests this scope with an optional entity subject. Spatial and world
-     * scopes retain their ordinary behavior; entity scopes require a UUID.
-     */
     default boolean contains(
             ResourceKey<Level> dimension,
             @Nullable Vec3 position,
@@ -60,9 +42,6 @@ public sealed interface TemporalScope permits TemporalScope.Save,
         return contains(dimension, position);
     }
 
-    /**
-     * True when this scope requires a world position to match.
-     */
     boolean isSpatial();
 
     record Save() implements TemporalScope {
@@ -132,9 +111,6 @@ public sealed interface TemporalScope permits TemporalScope.Save,
         }
     }
 
-    /**
-     * A non-spatial scope that follows one or more entities by UUID.
-     */
     record Entities(Set<UUID> entityIds) implements TemporalScope {
         public Entities {
             Objects.requireNonNull(entityIds, "entityIds");

@@ -8,7 +8,7 @@ import net.minecraft.world.entity.LivingEntity;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
 import org.academy.internal.common.world.damagesource.VectorRedirectedDamageSources;
 import org.academy.internal.server.team.TeamRelations;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
 import java.util.HashMap;
@@ -26,7 +26,7 @@ public final class VectorReflectedDamageAccumulator {
     }
 
     public static boolean submit(
-            ServerPlayer redirector,
+            LivingEntity redirector,
             LivingEntity target,
             DamageSource originalSource,
             VectorRedirectKind kind,
@@ -37,7 +37,7 @@ public final class VectorReflectedDamageAccumulator {
     }
 
     public static boolean submit(
-            ServerPlayer redirector,
+            LivingEntity redirector,
             LivingEntity target,
             DamageSource originalSource,
             @Nullable Entity originalAttacker,
@@ -79,8 +79,6 @@ public final class VectorReflectedDamageAccumulator {
     }
 
     public static void tick() {
-        // Damage callbacks may synchronously submit more reflected damage. Iterate over a stable
-        // key snapshot so those deferred submissions cannot invalidate a live map iterator.
         for (var key : List.copyOf(PENDING.keySet())) {
             var pending = PENDING.get(key);
             if (pending == null) continue;
@@ -96,7 +94,7 @@ public final class VectorReflectedDamageAccumulator {
         }
     }
 
-    public static void clear(ServerPlayer player) {
+    public static void clear(LivingEntity player) {
         if (player == null) return;
         var uuid = player.getUUID();
         PENDING.keySet().removeIf(key -> key.redirectorId.equals(uuid) || key.targetId.equals(uuid));
@@ -113,7 +111,7 @@ public final class VectorReflectedDamageAccumulator {
 
     private static void defer(
             Key key,
-            ServerPlayer redirector,
+            LivingEntity redirector,
             LivingEntity target,
             DamageSource originalSource,
             @Nullable Entity originalAttacker,
@@ -155,7 +153,7 @@ public final class VectorReflectedDamageAccumulator {
     }
 
     private static boolean applyNow(
-            ServerPlayer redirector,
+            LivingEntity redirector,
             LivingEntity target,
             DamageSource originalSource,
             @Nullable Entity originalAttacker,
@@ -176,7 +174,7 @@ public final class VectorReflectedDamageAccumulator {
         );
     }
 
-    private static boolean canDamage(ServerPlayer redirector, LivingEntity target, float amount) {
+    private static boolean canDamage(LivingEntity redirector, LivingEntity target, float amount) {
         return redirector != null
                 && target != null
                 && target != redirector
@@ -185,24 +183,23 @@ public final class VectorReflectedDamageAccumulator {
                 && amount > 0.0f
                 && Float.isFinite(amount)
                 && !TeamRelations.areAllied(redirector, target)
-                && !CtaFriendlyFireWhitelist.shouldProtect(redirector, target);
+                && (!(redirector instanceof ServerPlayer player) || !CtaFriendlyFireWhitelist.shouldProtect(player, target));
     }
 
     private record Key(UUID redirectorId, UUID targetId, String damageTypeId, VectorRedirectKind kind) {
     }
 
     private static final class Pending {
-        private final WeakReference<ServerPlayer> redirector;
+        private final WeakReference<LivingEntity> redirector;
         private final WeakReference<LivingEntity> target;
         private final DamageSource originalSource;
-        @Nullable
-        private final Entity originalAttacker;
+        private final @Nullable Entity originalAttacker;
         private final VectorRedirectKind kind;
         private long flushAtTick;
         private float accumulated;
 
         private Pending(
-                ServerPlayer redirector,
+                LivingEntity redirector,
                 LivingEntity target,
                 DamageSource originalSource,
                 @Nullable Entity originalAttacker,

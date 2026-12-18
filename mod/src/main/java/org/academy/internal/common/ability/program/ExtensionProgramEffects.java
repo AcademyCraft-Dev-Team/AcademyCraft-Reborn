@@ -1,17 +1,19 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.api.common.ability.program.ProgramActionTransaction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.program.ProgramEffect;
 import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.program.PrecisionTarget;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -25,10 +27,10 @@ public final class ExtensionProgramEffects {
     }
 
     static ProgramActionTransaction.Undo track(ServerPlayer player, List<LivingEntity> targets, ProgramEffect effect,
-                                               ServerProgramScheduler.SessionKey key,
-                                               Identifier category, Skill skill) {
+                                                ServerProgramScheduler.SessionKey key,
+                                                Identifier category, Skill skill, List<PrecisionTarget> bindings) {
         var lease = new Lease(player, targets, effect, player.level().dimension().identifier(),
-                player.level().getGameTime() + effect.lifetimeTicks(), key, category, skill);
+                player.level().getGameTime() + effect.lifetimeTicks(), key, category, skill, bindings);
         if (effect.lifetimeTicks() > 0) ACTIVE.add(lease);
         return lease::close;
     }
@@ -55,8 +57,9 @@ public final class ExtensionProgramEffects {
                     || system.getPlayerLevel(lease.player.getUUID()) < 5 || !lease.skill.isEnabled(lease.player)
                     || !lease.player.level().dimension().identifier().equals(lease.dimension)
                     || lease.player.level().getGameTime() >= lease.until
+                    || lease.bindings.stream().anyMatch(binding -> !binding.valid())
                     || lease.targets.stream().anyMatch(target -> !target.isAlive() || target.isRemoved()
-                    || target.level() != lease.player.level())) lease.close();
+                    || target.level() != lease.player.level() && lease.bindings.stream().noneMatch(b -> b.entity() == target))) lease.close();
         }
     }
 
@@ -70,6 +73,7 @@ public final class ExtensionProgramEffects {
     private static final class Lease {
         private final ServerPlayer player;
         private final List<LivingEntity> targets;
+        private final List<PrecisionTarget> bindings;
         private final ProgramEffect effect;
         private final Identifier category;
         private final Skill skill;
@@ -80,7 +84,8 @@ public final class ExtensionProgramEffects {
 
         private Lease(ServerPlayer player, List<LivingEntity> targets, ProgramEffect effect,
                       Identifier dimension, long until, ServerProgramScheduler.SessionKey key,
-                      Identifier category, Skill skill) {
+                      Identifier category, Skill skill, List<PrecisionTarget> bindings) {
+            this.bindings = bindings;
             this.player = player;
             this.targets = targets;
             this.effect = effect;

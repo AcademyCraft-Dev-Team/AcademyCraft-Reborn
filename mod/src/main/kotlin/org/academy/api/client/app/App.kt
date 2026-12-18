@@ -9,4 +9,8 @@ interface App {
     fun name(): String
 
     fun icon(): Identifier
+
+    interface Targeted : App {
+        fun createContext(target: Identifier): WidgetContext
+    }
 }

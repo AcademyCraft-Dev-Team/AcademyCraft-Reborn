@@ -6,8 +6,8 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
-import org.academy.internal.common.ability.AbilityCategoryNames;
-import org.academy.internal.common.ability.program.registry.ProgramNodeLookup;
+import org.academy.api.common.ability.AbilityCategoryNames;
+import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 
 import java.util.HashMap;
 import java.util.List;
@@ -15,9 +15,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
-/**
- * Strongly typed Electromaster target and action schemas.
- */
 public final class ElectromasterProgramNodeCatalog implements ProgramNodeLookup {
     public static final Identifier ELECTROMASTER =
             AcademyCraft.academy(AbilityCategoryNames.ELECTROMASTER);
@@ -65,6 +62,47 @@ public final class ElectromasterProgramNodeCatalog implements ProgramNodeLookup 
                 configuration -> currentRechargeSchema(configuration.targetType()),
                 ProgramNodeRole.ACTION, ProgramNodePurity.ACTION,
                 capabilityScope(ElectromasterProgramCapabilities.CURRENT_RECHARGE)));
+        put(result, ElectromasterProgramNodeIds.STRUCTURE_EXTRACT, structureExtractType());
+        put(result, ElectromasterProgramNodeIds.STRUCTURE_CONTROL, unitType(
+                structureControlSchema(),
+                ProgramNodeRole.ACTION,
+                ProgramNodePurity.ACTION,
+                capabilityScope(ElectromasterProgramCapabilities.STRUCTURE)));
+        put(result, ElectromasterProgramNodeIds.STRUCTURE_MOVE, structureMoveType());
+        put(result, ElectromasterProgramNodeIds.STRUCTURE_MOVE_GROUP,
+                org.academy.internal.common.ability.program.ProgramStructureMovementNodes.type(capabilityScope(ElectromasterProgramCapabilities.STRUCTURE)));
+        put(result, ElectromasterProgramNodeIds.STRUCTURE_ROTATE_GROUP,
+                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.groupRotateType(
+                        capabilityScope(ElectromasterProgramCapabilities.STRUCTURE)));
+        put(result, ElectromasterProgramNodeIds.STRUCTURE_RESET_GROUP,
+                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.groupResetType(
+                        capabilityScope(ElectromasterProgramCapabilities.STRUCTURE)));
+        put(result, ElectromasterProgramNodeIds.STRUCTURE_SPIN_GROUP,
+                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.groupSpinType(
+                        capabilityScope(ElectromasterProgramCapabilities.STRUCTURE)));
+        put(result, ElectromasterProgramNodeIds.STRUCTURE_RESET_ORIENTATION,
+                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.resetType(
+                        capabilityScope(ElectromasterProgramCapabilities.STRUCTURE)));
+        put(result, ElectromasterProgramNodeIds.STRUCTURE_SPIN,
+                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.spinType(
+                        capabilityScope(ElectromasterProgramCapabilities.STRUCTURE)));
+        put(result, ElectromasterProgramNodeIds.STRUCTURE_ROTATE, unitType(
+                structureRotateSchema(),
+                ProgramNodeRole.ACTION,
+                ProgramNodePurity.ACTION,
+                capabilityScope(ElectromasterProgramCapabilities.STRUCTURE)));
+        put(result, ElectromasterProgramNodeIds.STRUCTURE_LAUNCH, powerType(
+                structureLaunchSchema(), ElectromasterProgramCapabilities.STRUCTURE));
+        put(result, ElectromasterProgramNodeIds.STRUCTURE_RELEASE, unitType(
+                structureReleaseSchema(),
+                ProgramNodeRole.ACTION,
+                ProgramNodePurity.ACTION,
+                capabilityScope(ElectromasterProgramCapabilities.STRUCTURE)));
+        put(result, ElectromasterProgramNodeIds.STRUCTURE_STATICIZE, unitType(
+                structureStaticizeSchema(),
+                ProgramNodeRole.ACTION,
+                ProgramNodePurity.ACTION,
+                capabilityScope(ElectromasterProgramCapabilities.STRUCTURE)));
         types = Map.copyOf(result);
     }
 
@@ -163,6 +201,14 @@ public final class ElectromasterProgramNodeCatalog implements ProgramNodeLookup 
     }
 
     private static ProgramNodeSchema magneticMoveSchema(MagneticConfiguration configuration) {
+        if (configuration.mode() == MagneticMode.TRANSFER) {
+            return new ProgramNodeSchema(List.of(
+                    ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
+                    ProgramPortDefinition.requiredInput("position", ProgramValueTypes.BLOCK_POSITION),
+                    ProgramPortDefinition.requiredInput("slot", ProgramValueTypes.INTEGER),
+                    ProgramPortDefinition.optionalInput("collect", ProgramValueTypes.BOOLEAN)),
+                    List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)));
+        }
         return new ProgramNodeSchema(
                 List.of(
                         ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
@@ -173,6 +219,147 @@ public final class ElectromasterProgramNodeCatalog implements ProgramNodeLookup 
                                 "destination", ProgramValueTypes.WORLD_POSITION)
                 ),
                 List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW))
+        );
+    }
+
+    private static ProgramNodeSchema structureExtractSchema() {
+        return new ProgramNodeSchema(
+                List.of(
+                        ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
+                        ProgramPortDefinition.requiredInput("host", ProgramValueTypes.BLOCK_POSITION)
+                ),
+                List.of(
+                        ProgramPortDefinition.output(
+                                "structure", ProgramValueTypes.STRUCTURE_REFERENCE),
+                        ProgramPortDefinition.output(
+                                "result", ProgramValueTypes.STRUCTURE_OPERATION_RESULT),
+                        ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)
+                )
+        );
+    }
+
+    private static ProgramNodeSchema structureControlSchema() {
+        return new ProgramNodeSchema(
+                List.of(
+                        ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
+                        ProgramPortDefinition.requiredInput(
+                                "structure", ProgramValueTypes.STRUCTURE_REFERENCE)
+                ),
+                List.of(
+                        ProgramPortDefinition.output(
+                                "control", ProgramValueTypes.STRUCTURE_CONTROL),
+                        ProgramPortDefinition.output(
+                                "result", ProgramValueTypes.STRUCTURE_OPERATION_RESULT),
+                        ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)
+                )
+        );
+    }
+
+    private static ProgramNodeSchema structureMoveSchema() {
+        return new ProgramNodeSchema(
+                List.of(
+                        ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
+                        ProgramPortDefinition.requiredInput(
+                                "control", ProgramValueTypes.STRUCTURE_CONTROL),
+                        ProgramPortDefinition.optionalInput(
+                                "target", ProgramValueTypes.WORLD_POSITION),
+                        ProgramPortDefinition.optionalInput(
+                                "anchor", ProgramValueTypes.STRUCTURE_ANCHOR),
+                        ProgramPortDefinition.optionalInput("seconds", ProgramValueTypes.FLOAT)
+                ),
+                List.of(
+                        ProgramPortDefinition.output("control", ProgramValueTypes.STRUCTURE_CONTROL),
+                        ProgramPortDefinition.output(
+                                "result", ProgramValueTypes.STRUCTURE_OPERATION_RESULT),
+                        ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)
+                )
+        );
+    }
+
+    private static ProgramNodeSchema structureRotateSchema() {
+        return new ProgramNodeSchema(
+                List.of(
+                        ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
+                        ProgramPortDefinition.requiredInput(
+                                "control", ProgramValueTypes.STRUCTURE_CONTROL),
+                        ProgramPortDefinition.optionalInput(
+                                "pose", ProgramValueTypes.STRUCTURE_POSE)
+                ),
+                List.of(
+                        ProgramPortDefinition.output("control", ProgramValueTypes.STRUCTURE_CONTROL),
+                        ProgramPortDefinition.output(
+                                "result", ProgramValueTypes.STRUCTURE_OPERATION_RESULT),
+                        ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)
+                )
+        );
+    }
+
+    private static ProgramNodeSchema structureLaunchSchema() {
+        return new ProgramNodeSchema(
+                List.of(
+                        ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
+                        ProgramPortDefinition.requiredInput(
+                                "control", ProgramValueTypes.STRUCTURE_CONTROL),
+                        ProgramPortDefinition.requiredInput(
+                                "direction", ProgramValueTypes.DIRECTION)
+                ),
+                List.of(
+                        ProgramPortDefinition.output(
+                                "result", ProgramValueTypes.STRUCTURE_OPERATION_RESULT),
+                        ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)
+                )
+        );
+    }
+
+    private static ProgramNodeSchema structureReleaseSchema() {
+        return new ProgramNodeSchema(
+                List.of(
+                        ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
+                        ProgramPortDefinition.requiredInput(
+                                "control", ProgramValueTypes.STRUCTURE_CONTROL)
+                ),
+                List.of(
+                        ProgramPortDefinition.output(
+                                "result", ProgramValueTypes.STRUCTURE_OPERATION_RESULT),
+                        ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)
+                )
+        );
+    }
+
+    private static ProgramNodeSchema structureStaticizeSchema() {
+        return new ProgramNodeSchema(
+                List.of(
+                        ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
+                        ProgramPortDefinition.requiredInput(
+                                "structure", ProgramValueTypes.STRUCTURE_REFERENCE),
+                        ProgramPortDefinition.optionalInput(
+                                "target", ProgramValueTypes.BLOCK_POSITION)
+                ),
+                List.of(
+                        ProgramPortDefinition.output(
+                                "result", ProgramValueTypes.STRUCTURE_OPERATION_RESULT),
+                        ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)
+                )
+        );
+    }
+
+    private static ProgramNodeType<ExtractStructureConfiguration> structureExtractType() {
+        return new FixedNodeType<>(
+                ExtractStructureConfiguration.CODEC,
+                structureExtractSchema(),
+                ProgramNodeRole.ACTION,
+                ProgramNodePurity.ACTION,
+                capabilityScope(ElectromasterProgramCapabilities.STRUCTURE)
+        );
+    }
+
+    private static ProgramNodeType<MoveStructureConfiguration> structureMoveType() {
+        return new FixedNodeType<>(
+                MoveStructureConfiguration.CODEC,
+                structureMoveSchema(),
+                ProgramNodeRole.ACTION,
+                ProgramNodePurity.ACTION,
+                capabilityScope(ElectromasterProgramCapabilities.STRUCTURE)
         );
     }
 
@@ -247,6 +434,25 @@ public final class ElectromasterProgramNodeCatalog implements ProgramNodeLookup 
                 .fieldOf("power")
                 .xmap(PowerConfiguration::new, PowerConfiguration::power)
                 .codec();
+    }
+
+    public record ExtractStructureConfiguration(int budget, boolean forceMagnetize) {
+        public static final Codec<ExtractStructureConfiguration> CODEC =
+                RecordCodecBuilder.create(instance -> instance.group(
+                        Codec.intRange(0, 256).optionalFieldOf("budget", 0)
+                                .forGetter(ExtractStructureConfiguration::budget),
+                        Codec.BOOL.optionalFieldOf("force_magnetize", false)
+                                .forGetter(ExtractStructureConfiguration::forceMagnetize)
+                ).apply(instance, ExtractStructureConfiguration::new));
+    }
+
+    public record MoveStructureConfiguration(float durationSeconds) {
+        public static final Codec<MoveStructureConfiguration> CODEC =
+                Codec.floatRange(0.1f, 10.0f)
+                        .optionalFieldOf("duration_seconds", 1.0f)
+                        .xmap(MoveStructureConfiguration::new,
+                                MoveStructureConfiguration::durationSeconds)
+                        .codec();
     }
 
     public record EnergyDetectionConfiguration(
@@ -377,7 +583,7 @@ public final class ElectromasterProgramNodeCatalog implements ProgramNodeLookup 
     }
 
     public enum MagneticMode {
-        PULL("pull"), LAUNCH("launch");
+        PULL("pull"), LAUNCH("launch"), TRANSFER("transfer");
         private static final Codec<MagneticMode> CODEC = Codec.STRING.xmap(
                 MagneticMode::byName, MagneticMode::wireName);
         private final String wireName;
@@ -433,6 +639,14 @@ public final class ElectromasterProgramNodeCatalog implements ProgramNodeLookup 
         @Override
         public ProgramNodeSchema schema(C configuration) {
             return schemaFactory.apply(configuration);
+        }
+
+        @Override
+        public List<org.academy.api.common.ability.program.ProgramConfigurationPort> configurationPorts(C configuration) {
+            if (configuration instanceof MagneticConfiguration magnetic && magnetic.mode() == MagneticMode.TRANSFER) {
+                return List.of();
+            }
+            return ProgramNodeType.super.configurationPorts(configuration);
         }
     }
 }

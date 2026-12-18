@@ -25,7 +25,7 @@ import org.academy.internal.common.world.level.block.entity.BlockEntityTypes;
 import org.academy.internal.common.world.level.block.entity.SolarGenBlockEntity;
 import org.jspecify.annotations.Nullable;
 
-public final class SolarGenBlock extends BaseEntityBlock {
+public class SolarGenBlock extends BaseEntityBlock {
     public static final String SOLAR_GEN_SCREEN = "solar_gen_screen";
 
     public SolarGenBlock(Properties properties) {
@@ -47,7 +47,6 @@ public final class SolarGenBlock extends BaseEntityBlock {
         }
         return InteractionResult.CONSUME;
     }
-
 
     @Override
     protected RenderShape getRenderShape(BlockState state) {

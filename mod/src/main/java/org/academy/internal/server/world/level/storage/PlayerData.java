@@ -1,5 +1,7 @@
 package org.academy.internal.server.world.level.storage;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonElement;
 import com.google.gson.annotations.SerializedName;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
@@ -10,14 +12,14 @@ import org.academy.api.common.ability.data.SkillData;
 import org.academy.api.common.ability.program.ProgramSharedVariables;
 import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.registries.Registries;
-import org.academy.internal.common.ability.darkmatter.DarkmatterStateData;
+import org.academy.api.server.ability.PlayerExtensionData;
 import org.jspecify.annotations.Nullable;
 
 import java.net.URL;
 import java.security.ProtectionDomain;
 import java.util.*;
 
-public final class PlayerData {
+public final class PlayerData implements org.academy.api.server.ability.AbilityPlayerData {
     private static final StackWalker STATE_STACK_WALKER = StackWalker.getInstance(
             StackWalker.Option.RETAIN_CLASS_REFERENCE
     );
@@ -46,14 +48,12 @@ public final class PlayerData {
             Map.entry("directed_shock", "kinetic_energy_applied"),
             Map.entry("bioelectric_surge", "bioelectric_operation"),
             Map.entry("electron_barrier", "light_shield"),
-            Map.entry("darkmatter_radiation", "darkmatter_interference"),
             Map.entry("air_cushion", "laminar_buffer"),
             Map.entry("breathing_film", "breathing_bubble"),
             Map.entry("pressure_lock", "turbulent_cavitation"),
             Map.entry("atmosphere_blast_gun", "rejecting_wind"),
             Map.entry("wind_corridor", "high_speed_jet"),
-            Map.entry("atmospheric_dominion", "adiabatic_compression"),
-            Map.entry("precision_operation", "wide_area_interference")
+            Map.entry("atmospheric_dominion", "adiabatic_compression")
     );
     private static final Set<String> RETIRED_SKILLS = Set.of(
             "academy:hell_flare",
@@ -79,13 +79,15 @@ public final class PlayerData {
     @SerializedName("propsData")
     private @Nullable PropsData propsData = new PropsData();
 
-    // CP
     @SerializedName("cpOccupations")
     private List<AbilityData.CpOccupationData> cpOccupations = new ArrayList<>();
     @SerializedName("cpData")
     private AbilityData cpData = new AbilityData();
-    @SerializedName("darkmatterState")
-    private @Nullable DarkmatterStateData darkmatterState = new DarkmatterStateData();
+    @SerializedName("legacyStates")
+    private @Nullable Map<String, JsonElement> legacyStates;
+    @SerializedName("addonStates")
+    private @Nullable Map<String, JsonElement> addonStates = new HashMap<>();
+    private transient @Nullable Map<Identifier, Object> runtimeExtensions;
     @SerializedName("electromasterMigrated")
     private boolean electromasterMigrated;
     @SerializedName("ironSandInitialized")
@@ -113,7 +115,7 @@ public final class PlayerData {
     private float appliedCommonSkillMaxCpBonus;
     @SerializedName("maxCpInitialized")
     private boolean maxCpInitialized;
-    // Independent of the mutable CP view exposed to category extensions.
+
     @SerializedName("academyMaxCp")
     private float academyMaxCp;
     @SerializedName("challengeCpBonus")
@@ -140,7 +142,7 @@ public final class PlayerData {
             if (!AcademyCraft.MOD_ID.equals(namespace)) return skillId;
         }
         var path = separator >= 0 ? skillId.substring(separator + 1) : skillId;
-        var targetPath = LEGACY_SKILL_ALIASES.getOrDefault(path, path);
+        var targetPath = LEGACY_SKILL_ALIASES.getOrDefault(path, PlayerExtensionData.resolveSkillPath(path));
         return AcademyCraft.MOD_ID + ":" + targetPath;
     }
 
@@ -219,9 +221,84 @@ public final class PlayerData {
         return dirty;
     }
 
-    public DarkmatterStateData getDarkmatterState() {
-        if (darkmatterState == null) darkmatterState = new DarkmatterStateData();
-        return darkmatterState;
+    void retainLegacyState(String name, JsonElement state) {
+        if (legacyStates == null) legacyStates = new HashMap<>();
+        legacyStates.putIfAbsent(name, state);
+    }
+
+    public @Nullable JsonElement getLegacyState(String name) {
+        return legacyStates == null ? null : legacyStates.get(name);
+    }
+
+    public void clearLegacyState(String name) {
+        if (legacyStates != null && legacyStates.remove(name) != null) {
+            if (legacyStates.isEmpty()) legacyStates = null;
+            markDirty();
+        }
+    }
+
+    public <T> void setExtension(PlayerExtensionData.Key<T> key, T value) {
+        Objects.requireNonNull(key, "key");
+        Objects.requireNonNull(value, "value");
+        runtimeExtensions().put(key.id(), value);
+        markDirty();
+    }
+
+    @SuppressWarnings("unchecked")
+    public <T> T getExtension(PlayerExtensionData.Key<T> key) {
+        Objects.requireNonNull(key, "key");
+        var cache = runtimeExtensions();
+        var existing = cache.get(key.id());
+        if (existing != null && key.type().isInstance(existing)) {
+            return (T) existing;
+        }
+        T loaded = null;
+        var raw = addonStatesMap().get(key.id().toString());
+        if (raw != null && !raw.isJsonNull()) {
+            try {
+                loaded = WorldData.createGson().fromJson(raw, key.type());
+            } catch (RuntimeException ignored) {
+                loaded = null;
+            }
+        }
+        if (loaded == null) loaded = key.defaultFactory().get();
+        cache.put(key.id(), loaded);
+        return loaded;
+    }
+
+    void prepareExtensionsForSave(Gson gson) {
+        if (runtimeExtensions == null || runtimeExtensions.isEmpty()) return;
+        var target = addonStatesMap();
+        for (var entry : runtimeExtensions.entrySet()) {
+            target.put(entry.getKey().toString(), gson.toJsonTree(entry.getValue()));
+        }
+    }
+
+    private Map<String, JsonElement> addonStatesMap() {
+        if (addonStates == null) addonStates = new HashMap<>();
+        return addonStates;
+    }
+
+    private Map<Identifier, Object> runtimeExtensions() {
+        if (runtimeExtensions == null) runtimeExtensions = new HashMap<>();
+        return runtimeExtensions;
+    }
+
+    private boolean repairExtensions() {
+        var changed = false;
+        for (var key : PlayerExtensionData.all()) {
+            changed |= repairExtension(key);
+        }
+        return changed;
+    }
+
+    private <T> boolean repairExtension(PlayerExtensionData.Key<T> key) {
+        if (!addonStatesMap().containsKey(key.id().toString())
+                && (runtimeExtensions == null || !runtimeExtensions.containsKey(key.id()))) {
+            return false;
+        }
+        var value = getExtension(key);
+        return key.repairer().test(value);
     }
 
     public boolean isSkillLearned(String skillId) {
@@ -426,8 +503,8 @@ public final class PlayerData {
         changed |= removeRetiredSkills();
         changed |= migrateOccupations();
         changed |= migrateLegacyAbilityData();
-        changed |= migrateDarkmatterResource();
-        changed |= getDarkmatterState().repair();
+        changed |= migrateInheritedProficiencies();
+        changed |= repairExtensions();
         changed |= getPropsData().repair();
         if (changed) markDirty();
         return changed;
@@ -568,18 +645,17 @@ public final class PlayerData {
         return true;
     }
 
-    private boolean migrateDarkmatterResource() {
+    private boolean migrateInheritedProficiencies() {
         var changed = false;
-        var shaping = skillDataMap.get("academy:darkmatter_shaping");
-        if (shaping != null && !skillDataMap.containsKey("academy:darkmatter_generation")) {
-            var generation = new CommonSkillData();
-            generation.setProficiency(shaping.getProficiency());
-            skillDataMap.put("academy:darkmatter_generation", generation);
-            changed = true;
+        for (var mapping : PlayerExtensionData.inheritedProficiencies().entrySet()) {
+            var source = skillDataMap.get(mapping.getKey());
+            if (source != null && !skillDataMap.containsKey(mapping.getValue())) {
+                var inherited = new CommonSkillData();
+                inherited.setProficiency(source.getProficiency());
+                skillDataMap.put(mapping.getValue(), inherited);
+                changed = true;
+            }
         }
-
-        // Preserve legacy MP until DarkmatterResourceManager can split it against the migrated
-        // permanent generation occupation. Dropping it here made debt-free legacy saves lose MP.
         return changed;
     }
 

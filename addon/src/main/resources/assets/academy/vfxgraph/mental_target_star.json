@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "kind": "vfx",
+  "id": "mental_target_star",
+  "parameters": [],
+  "contexts": [
+    {
+      "id": "render",
+      "type": "OUTPUT",
+      "name": "Roster stars",
+      "x": 0,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "base",
+          "type": "vfx.block.output_quad",
+          "properties": {
+            "vertex": "academy:core/vfxgraph_textured_star",
+            "shader": "academy:core/vfxgraph_textured_star",
+            "texture": "academy:textures/ability/mentalout/effect/mental_star_twin.png",
+            "blend": "translucent",
+            "layer": "twin_star",
+            "bounds_scale": "1.5"
+          }
+        },
+        {
+          "id": "glow",
+          "type": "vfx.block.output_quad",
+          "properties": {
+            "vertex": "academy:core/vfxgraph_textured_star",
+            "shader": "academy:core/vfxgraph_textured_star",
+            "texture": "academy:textures/ability/mentalout/effect/mental_star_twin.png",
+            "blend": "bloom",
+            "layer": "stars",
+            "bounds_scale": "1.5"
+          }
+        }
+      ]
+    }
+  ],
+  "operators": [],
+  "flow": [],
+  "blockFlows": [],
+  "dataEdges": [],
+  "outputs": ["base", "glow"]
+}

@@ -9,14 +9,12 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.neoforged.neoforge.common.NeoForge;
+import org.academy.api.client.ability.ClientAddonHooks;
 import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.client.render.MatrixStack;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.internal.client.ability.aeromanip.HighSpeedJetHighlightClient;
-import org.academy.internal.client.ability.mentalout.MentaloutRosterClientState;
-import org.academy.internal.client.ability.mentalout.WideAreaInterferenceClientState;
 import org.academy.internal.client.render.effect.VfxContexts;
-import org.academy.internal.common.ability.darkmatter.Darkmatter;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Mixin;
@@ -24,16 +22,15 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-
 @Mixin(LevelRenderer.class)
 public abstract class MixinLevelRenderer {
     @Inject(method = "render", at = @At("HEAD"))
     private void academy$beginDirectionalFields(CallbackInfo ci) {
-        Darkmatter.Client.InterferenceFieldClient.beginFrame();
+        ClientAddonHooks.runFrameStarts();
     }
 
     @Inject(
-            // 在 iris$endLevelRender 之后调用以兼容 Iris 喵
+
             order = Integer.MAX_VALUE,
             method = "render",
             at = @At(
@@ -51,7 +48,6 @@ public abstract class MixinLevelRenderer {
             boolean consistentDepthRequired,
             CallbackInfo ci
     ) {
-
     }
 
     @Inject(method = "submitEntities", at = @At("RETURN"))
@@ -61,14 +57,13 @@ public abstract class MixinLevelRenderer {
             SubmitNodeCollector output,
             CallbackInfo ci
     ) {
-        if (WideAreaInterferenceClientState.isRtsView()
-                || MentaloutRosterClientState.hasControlledTargets()
+        if (ClientAddonHooks.hasOutlinedTargets()
                 || HighSpeedJetHighlightClient.hasEntityHighlights()) {
             levelRenderState.shouldShowEntityOutlines = true;
         }
         VfxContexts.submit(
                 Minecraft.getInstance().getDeltaTracker(),
-                levelRenderState.cameraRenderState
+                levelRenderState.cameraRenderState, poseStack, output
         );
         VfxGraphManager.INSTANCE.submitWorldGeometry(
                 poseStack,

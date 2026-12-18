@@ -109,22 +109,9 @@ public final class MagneticMovement {
 
     public static Vec3 calculatePullVelocity(Vec3 currentVelocity, Vec3 origin, Vec3 target,
                                              Vec3 fallbackDirection, double maxSpeed, double stopDistance) {
-        if (!finite(currentVelocity) || !finite(origin) || !finite(target) || !finite(fallbackDirection)) {
-            return Vec3.ZERO;
-        }
-        var direction = target.subtract(origin);
-        var distance = direction.length();
-        if (!Double.isFinite(distance)) return Vec3.ZERO;
-        if (distance <= stopDistance) return currentVelocity.scale(0.25);
-        if (distance <= 1.0e-6) direction = fallbackDirection;
-        if (direction.lengthSqr() <= 1.0e-6) return Vec3.ZERO;
-        var speed = Math.clamp((distance - stopDistance) * 0.22, 0.12, maxSpeed);
-        var desired = direction.normalize().scale(speed);
-        var velocity = currentVelocity.scale(0.2).add(desired.scale(0.8));
-        var length = velocity.length();
-        return length > maxSpeed ? velocity.scale(maxSpeed / length) : velocity;
+        return org.academy.api.common.ability.electromaster.MagneticStructureControl.calculatePullVelocity(
+                currentVelocity, origin, target, fallbackDirection, maxSpeed, stopDistance);
     }
-
 
     private static boolean finite(Vec3 value) {
         return Double.isFinite(value.x)

@@ -8,11 +8,8 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.server.ability.AbilityResourceUsage;
 import org.academy.api.server.ability.ServerContext;
 import org.academy.internal.common.ability.aeromanip.Aeromanip;
+import org.academy.internal.common.ability.aeromanip.skills.lv3.LaminarCutter;
 
-/**
- * Server-authoritative base context for maintained charge gestures.
- * Clients only start and release the context; elapsed time is never accepted from a packet.
- */
 public abstract class AeromanipChargeContext extends ServerContext {
     private final Skill skill;
     private final ServerLevel initialLevel;
@@ -44,7 +41,7 @@ public abstract class AeromanipChargeContext extends ServerContext {
     }
 
     public final AeromanipChargeTier chargeTier() {
-        var current = AeromanipChargeTier.fromTicks(chargeTicks());
+        var current = AeromanipChargeTier.fromTicks(chargeTicks(), skill instanceof LaminarCutter);
         return current.ordinal() < lastTier.ordinal() ? lastTier : current;
     }
 
@@ -57,8 +54,9 @@ public abstract class AeromanipChargeContext extends ServerContext {
         ended = true;
         released = true;
         try {
-            AeromanipChargeSync.send(player, gesture, chargeTier(), true);
-            onReleased(chargeTier(), chargeTicks());
+            var tier = chargeTier();
+            if (releaseTierAcknowledgedAutomatically()) acknowledgeRelease(tier);
+            onReleased(tier, chargeTicks());
         } finally {
             unregister();
         }
@@ -83,6 +81,22 @@ public abstract class AeromanipChargeContext extends ServerContext {
             AeromanipChargeSync.send(player, gesture, tier, false);
             onTierReached(tier);
         }
+        onChargeUpdate(tier);
+    }
+
+    protected boolean releaseTierAcknowledgedAutomatically() {
+        return true;
+    }
+
+    protected final void acknowledgeRelease(AeromanipChargeTier tier) {
+        AeromanipChargeSync.send(player, gesture, tier, true);
+    }
+
+    protected final void sendQuote(AeromanipChargeTier tier, AeromanipChargeSync.Quote quote) {
+        AeromanipChargeSync.sendQuote(player, gesture, tier, quote);
+    }
+
+    protected void onChargeUpdate(AeromanipChargeTier tier) {
     }
 
     protected abstract void onReleased(AeromanipChargeTier tier, long chargeTicks);

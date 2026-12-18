@@ -4,6 +4,8 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.Camera;
@@ -12,15 +14,15 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.client.renderer.fog.FogRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.PlayerRenderState;
-import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.level.material.FogType;
+import net.minecraft.util.LightCoordsUtil;
 import net.neoforged.neoforge.common.NeoForge;
+import org.academy.api.client.ability.ClientAddonHooks;
 import org.academy.api.client.gui.animation.AnimationManager;
 import org.academy.api.client.gui.frame.UiFrame;
 import org.academy.api.client.render.Render;
@@ -35,11 +37,15 @@ import org.academy.api.client.render.vfxgraph.shape.HumanoidSurfacePose;
 import org.academy.api.client.render.vfxgraph.shape.ThirdPersonItemSurface;
 import org.academy.api.client.vanilla.RenderLoopEvent;
 import org.academy.api.client.vanilla.WorldCompositeEvent;
-import org.academy.internal.client.ability.mentalout.WideAreaInterferenceClientState;
 import org.academy.internal.client.hud.HudManager;
+import org.academy.internal.client.ability.teleport.ChunkLeapTransition;
+import org.academy.internal.client.ability.electromaster.mine.MineDetectClient;
+import org.academy.internal.client.render.vfx.ElectromasterWeaponFirstPersonBridge;
+import org.academy.internal.client.render.vfx.WingFirstPersonBridge;
+import org.academy.internal.client.renderer.effect.LightShieldEffectRenderer;
 import org.academy.internal.client.render.effect.FrameProjectionContext;
 import org.academy.internal.client.render.overlay.WorldLineOverlayPass;
-import org.academy.internal.common.ability.darkmatter.Darkmatter;
+import org.academy.internal.client.time.TemporalClientRuntime;
 import org.academy.internal.common.ability.electromaster.skills.lv4.BioelectricOperation;
 import org.academy.internal.common.ability.teleport.skills.lv5.SpacialExcision;
 import org.joml.Matrix4f;
@@ -52,9 +58,17 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.util.Optional;
+import java.util.OptionalDouble;
 
 @Mixin(GameRenderer.class)
 public abstract class MixinGameRenderer {
+    @WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;tick()V"))
+    private void academy$tickCamera(Camera camera, Operation<Void> original) {
+        var player = minecraft.player;
+        if (camera.entity() != player || !TemporalClientRuntime.usesLocalPlayerClock(player)) original.call(camera);
+    }
+
     @Shadow
     @Final
     private Minecraft minecraft;
@@ -98,20 +112,7 @@ public abstract class MixinGameRenderer {
             int renderDistanceInChunks, DeltaTracker deltaTracker, float darkenWorldAmount, ClientLevel level,
             Operation<FogData> original) {
         var fog = original.call(renderer, camera, renderDistanceInChunks, deltaTracker, darkenWorldAmount, level);
-        if (WideAreaInterferenceClientState.isRtsView()
-                && camera.getFluidInCamera() == FogType.ATMOSPHERIC
-                && !(camera.entity() instanceof LivingEntity living
-                && (living.hasEffect(MobEffects.BLINDNESS)
-                || living.hasEffect(MobEffects.DARKNESS)))) {
-            var distance = (float) camera.position().distanceTo(
-                    WideAreaInterferenceClientState.focusPosition());
-            fog.renderDistanceStart += distance;
-            fog.renderDistanceEnd += distance;
-            fog.environmentalStart += distance;
-            fog.environmentalEnd += distance;
-            fog.skyEnd += distance;
-            fog.cloudEnd += distance;
-        }
+        ClientAddonHooks.updateFog(camera, fog);
         return fog;
     }
 
@@ -144,6 +145,23 @@ public abstract class MixinGameRenderer {
     ) {
         var target = Minecraft.getInstance().gameRenderer.mainRenderTarget().getColorTextureView();
         if (target != null) {
+            var player = minecraft.player;
+            if (player != null && playerState.hasPlayer && !cameraState.isPanoramicMode
+                    && minecraft.options.getCameraType().isFirstPerson() && !player.isSpectator() && !player.isSleeping()) {
+                var output = new SubmitNodeStorage();
+                var poses = new PoseStack();
+                var partial = cameraState.cameraEntityPartialTicks;
+                var hidden = minecraft.gameRenderer.gameRenderState().guiRenderState.isHudHidden;
+                WingFirstPersonBridge.renderFirstPerson(poses, output, player, LightCoordsUtil.FULL_BRIGHT, partial, hidden);
+                ElectromasterWeaponFirstPersonBridge.renderFirstPerson(poses, output, player, LightCoordsUtil.FULL_BRIGHT, partial);
+                if (!hidden) LightShieldEffectRenderer.renderFirstPerson(poses, output, player, LightCoordsUtil.FULL_BRIGHT, partial);
+                try (var frame = featureRenderDispatcher.prepareFrame(output);
+                     var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
+                             () -> "Academy first person", target, Optional.empty(), depthTextureView, OptionalDouble.empty())) {
+                    RenderSystem.bindDefaultUniforms(pass);
+                    FeatureRenderDispatcher.renderAllFeatures(pass, frame);
+                }
+            }
             BioelectricOperation.Client.HandVisuals.render(target, depthTextureView, cameraState);
         }
         if (BioelectricOperation.Client.HandVisuals.hasGlow()) {
@@ -162,11 +180,7 @@ public abstract class MixinGameRenderer {
             )
     )
     private void renderLevelAfter(CallbackInfo ci, @Local(name = "cameraState") CameraRenderState cameraState) {
-        WideAreaInterferenceClientState.captureRenderCamera(
-                cameraState.pos,
-                cameraState.viewRotationMatrix,
-                cameraState.projectionMatrix
-        );
+        ClientAddonHooks.captureCamera(cameraState);
         var mainTarget = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         var target = mainTarget.getColorTextureView();
         if (target != null) {
@@ -185,13 +199,21 @@ public abstract class MixinGameRenderer {
         }
         SpacialExcision.Client.Vfx.renderPost();
         WorldSurfaceMasks.captureMasks();
+        var interferenceAreas = ClientAddonHooks.collectInterferenceAreas();
         DirectionalFieldRenderer.render(cameraState.pos,
                 cameraState.viewRotationMatrix, cameraState.projectionMatrix,
-                Darkmatter.Client.InterferenceFieldClient.areas());
+                interferenceAreas);
         GlowEffect.getInstance().captureDepth();
-        GlowEffect.getInstance().begin();
+        var modelView = RenderSystem.getModelViewStack();
+        modelView.pushMatrix().mul(cameraState.viewRotationMatrix);
+        try {
+            GlowEffect.getInstance().begin();
+        } finally {
+            modelView.popMatrix();
+        }
         GlowEffect.getInstance().finish();
         PostEffect.post();
+        MineDetectClient.render(cameraState.pos, cameraState.viewRotationMatrix, cameraState.projectionMatrix);
     }
 
     @Inject(
@@ -199,6 +221,7 @@ public abstract class MixinGameRenderer {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V")
     )
     private void endFrame(CallbackInfo ci) {
+        ChunkLeapTransition.render();
         if (minecraft.gameRenderer.gameRenderState().shouldRenderLevel) HudManager.INSTANCE.render();
         NeoForge.EVENT_BUS.post(new WorldCompositeEvent());
     }
@@ -210,6 +233,7 @@ public abstract class MixinGameRenderer {
 
     @Inject(method = "close", at = @At("HEAD"))
     private void onClose(CallbackInfo ci) {
+        ChunkLeapTransition.clear();
         Render.Buffers.getResourcePool().close();
     }
 }

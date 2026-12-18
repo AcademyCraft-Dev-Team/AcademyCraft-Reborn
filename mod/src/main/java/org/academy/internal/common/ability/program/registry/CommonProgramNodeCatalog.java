@@ -1,24 +1,40 @@
 package org.academy.internal.common.ability.program.registry;
 
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
-import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.ProgramNodePurity;
+import org.academy.api.common.ability.program.ProgramConfigurationPort;
+import org.academy.api.common.ability.program.ProgramInputView;
+import org.academy.api.common.ability.program.ProgramEntityPositionAnchor;
+import org.academy.api.common.ability.program.ProgramNodeRole;
+import org.academy.api.common.ability.program.ProgramNodeSchema;
+import org.academy.api.common.ability.program.ProgramNodeScope;
+import org.academy.api.common.ability.program.ProgramNodeType;
+import org.academy.api.common.ability.program.ProgramPortDefinition;
+import org.academy.api.common.ability.program.ProgramTag;
+import org.academy.api.common.ability.program.ProgramTextOperations;
+import org.academy.api.common.ability.program.ProgramValueType;
+import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.internal.common.ability.program.ProgramChatHistory;
+import org.academy.internal.common.ability.program.ProgramFactorNodes;
+import org.academy.internal.common.ability.program.ProgramPackageNodes;
+import org.academy.api.common.ability.program.ProgramSharedVariables;
+import org.academy.internal.common.ability.program.ProgramSamplingNodes;
 
 import java.math.BigInteger;
-import java.util.*;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.IntStream;
 
-/**
- * Strongly typed common algebra shared by every ability category.
- *
- * <p>Control-flow may cycle, while data edges stay acyclic. Session variables bridge successive
- * control steps, giving the graph a small imperative core without allowing accidental recursive
- * data evaluation.</p>
- */
 public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
     private static final Codec<Identifier> IDENTIFIER_CODEC = Codec.STRING.xmap(
             Identifier::parse,
@@ -42,6 +58,11 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
         for (var domain : CollectionDomain.values()) registerCollection(result, domain);
         registerRandomCollectionValues(result);
         registerAdvancedValues(result);
+        ProgramFactorNodes.registerTypes(result);
+        ProgramPackageNodes.registerTypes(result);
+        org.academy.internal.common.ability.program.ProgramFactorAbilityNodes.registerTypes(result);
+        org.academy.internal.common.ability.program.ProgramFactorSpatialNodes.registerTypes(result);
+        org.academy.internal.common.ability.program.ProgramFactorAlgebra.registerTypes(result);
         types = Map.copyOf(result);
     }
 
@@ -106,7 +127,7 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
     }
 
     private static void registerScalarLogic(Map<Identifier, ProgramNodeType<?>> result) {
-        put(result, CommonProgramNodeIds.NUMERIC_ARITHMETIC, type(
+        put(result, CommonProgramNodeIds.NUMERIC_ARITHMETIC, fixedConfigurationType(
                 NumericArithmeticConfiguration.CODEC,
                 configuration -> configuration.operator() == ArithmeticOperator.ABSOLUTE
                         ? unarySchema("value", configuration.kind().type(),
@@ -121,7 +142,7 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
                         "result", configuration.target().type()),
                 ProgramNodeRole.VALUE, ProgramNodePurity.PURE
         ));
-        put(result, CommonProgramNodeIds.NUMERIC_COMPARE, type(
+        put(result, CommonProgramNodeIds.NUMERIC_COMPARE, fixedConfigurationType(
                 NumericComparisonConfiguration.CODEC,
                 configuration -> binarySchema(
                         configuration.kind().type(),
@@ -245,6 +266,7 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
     }
 
     private static void registerControlAndState(Map<Identifier, ProgramNodeType<?>> result) {
+        put(result, CommonProgramNodeIds.SAMPLE_VALUE, ProgramSamplingNodes.type());
         put(result, CommonProgramNodeIds.TRIGGER_HURT, type(
                 unitCodec(),
                 _ -> entrySchema(),
@@ -260,6 +282,14 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
         put(result, CommonProgramNodeIds.TRIGGER_MELEE, type(
                 unitCodec(),
                 _ -> entrySchema(),
+                ProgramNodeRole.ENTRY,
+                ProgramNodePurity.PURE
+        ));
+        put(result, CommonProgramNodeIds.TRIGGER_OWNED_PROJECTILE, type(
+                unitCodec(),
+                _ -> new ProgramNodeSchema(List.of(), List.of(
+                        ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW),
+                        ProgramPortDefinition.output("projectile", ProgramValueTypes.FACTOR))),
                 ProgramNodeRole.ENTRY,
                 ProgramNodePurity.PURE
         ));
@@ -294,13 +324,12 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
         for (var id : List.of(
                 CommonProgramNodeIds.BREAK_LOOP,
                 CommonProgramNodeIds.CONTINUE_LOOP
-        ))
-            put(result, id, type(
-                    unitCodec(),
-                    _ -> new ProgramNodeSchema(List.of(flowInput()), List.of()),
-                    ProgramNodeRole.CONTROL,
-                    ProgramNodePurity.STATE
-            ));
+        )) put(result, id, type(
+                unitCodec(),
+                _ -> new ProgramNodeSchema(List.of(flowInput()), List.of()),
+                ProgramNodeRole.CONTROL,
+                ProgramNodePurity.STATE
+        ));
         put(result, CommonProgramNodeIds.STOP, type(
                 unitCodec(),
                 _ -> new ProgramNodeSchema(List.of(flowInput()), List.of()),
@@ -461,6 +490,18 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
                 ProgramValueTypes.WORLD_POSITION
         )));
 
+        put(result, CommonProgramNodeIds.STRUCTURE_POSE, unitType(new ProgramNodeSchema(
+                List.of(ProgramPortDefinition.requiredInput("axis", ProgramValueTypes.DIRECTION),
+                        ProgramPortDefinition.requiredInput("angle_radians", ProgramValueTypes.FLOAT)),
+                List.of(ProgramPortDefinition.output("pose", ProgramValueTypes.STRUCTURE_POSE))
+        )));
+        put(result, CommonProgramNodeIds.STRUCTURE_ANCHOR, unitType(new ProgramNodeSchema(
+                List.of(ProgramPortDefinition.requiredInput("structure", ProgramValueTypes.STRUCTURE_REFERENCE),
+                        ProgramPortDefinition.requiredInput("local_x", ProgramValueTypes.INTEGER),
+                        ProgramPortDefinition.requiredInput("local_y", ProgramValueTypes.INTEGER),
+                        ProgramPortDefinition.requiredInput("local_z", ProgramValueTypes.INTEGER)),
+                List.of(ProgramPortDefinition.output("anchor", ProgramValueTypes.STRUCTURE_ANCHOR))
+        )));
         put(result, CommonProgramNodeIds.DIRECTION_CONSTANT, type(
                 DirectionConfiguration.CODEC,
                 _ -> outputSchema("direction", ProgramValueTypes.DIRECTION),
@@ -492,10 +533,14 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
                 ProgramValueTypes.DIRECTION,
                 ProgramValueTypes.FLOAT
         )));
-        put(result, CommonProgramNodeIds.VECTOR_CONSTRUCT, unitType(constructSchema(
-                ProgramValueTypes.FLOAT,
-                ProgramValueTypes.VECTOR
-        )));
+        put(result, CommonProgramNodeIds.VECTOR_CONSTRUCT, type(
+                VectorConfiguration.CODEC,
+                _ -> new ProgramNodeSchema(
+                        List.of(ProgramPortDefinition.optionalInput("vector", ProgramValueTypes.VECTOR)),
+                        List.of(ProgramPortDefinition.output("vector", ProgramValueTypes.VECTOR))),
+                ProgramNodeRole.VALUE,
+                ProgramNodePurity.PURE
+        ));
         put(result, CommonProgramNodeIds.VECTOR_COMPONENTS, unitType(componentSchema(
                 ProgramValueTypes.VECTOR,
                 ProgramValueTypes.FLOAT
@@ -572,6 +617,44 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
                 ProgramValueTypes.ENTITY_REFERENCE,
                 "height",
                 ProgramValueTypes.FLOAT
+        )));
+        put(result, CommonProgramNodeIds.LOOK_STRUCTURE, queryType(outputSchema(
+                "structure", ProgramValueTypes.STRUCTURE_REFERENCE)));
+        put(result, CommonProgramNodeIds.STRUCTURE_VALID, queryType(unarySchema(
+                "structure", ProgramValueTypes.STRUCTURE_REFERENCE, "result", ProgramValueTypes.BOOLEAN)));
+        var structures = unarySchema("structures", ProgramValueTypes.STRUCTURE_SET, "structures", ProgramValueTypes.STRUCTURE_SET);
+        put(result, CommonProgramNodeIds.FILTER_STRUCTURE_VALID, queryType(structures));
+        put(result, CommonProgramNodeIds.FILTER_STRUCTURE_BLOCKS, type(
+                org.academy.api.common.ability.program.ProgramStructureFilters.Blocks.CODEC, _ -> structures,
+                ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY));
+        put(result, CommonProgramNodeIds.FILTER_STRUCTURE_SOURCE, type(
+                org.academy.api.common.ability.program.ProgramStructureFilters.Source.CODEC, _ -> structures,
+                ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY));
+        for (var id : List.of(CommonProgramNodeIds.STRUCTURES_AROUND, CommonProgramNodeIds.NEAREST_STRUCTURE)) {
+            put(result, id, queryType(new ProgramNodeSchema(
+                    List.of(ProgramPortDefinition.requiredInput("center", ProgramValueTypes.WORLD_POSITION),
+                            ProgramPortDefinition.requiredInput("radius", ProgramValueTypes.FLOAT)),
+                    List.of(id.equals(CommonProgramNodeIds.STRUCTURES_AROUND)
+                            ? ProgramPortDefinition.output("structures", ProgramValueTypes.STRUCTURE_SET)
+                            : ProgramPortDefinition.output("structure", ProgramValueTypes.STRUCTURE_REFERENCE)))));
+        }
+        put(result, CommonProgramNodeIds.NEAREST_STRUCTURE_TO_POSITION, queryType(new ProgramNodeSchema(
+                List.of(ProgramPortDefinition.requiredInput("position", ProgramValueTypes.WORLD_POSITION),
+                        ProgramPortDefinition.requiredInput("structures", ProgramValueTypes.STRUCTURE_SET)),
+                List.of(ProgramPortDefinition.output("structure", ProgramValueTypes.STRUCTURE_REFERENCE)))));
+        put(result, CommonProgramNodeIds.FILTER_STRUCTURE_DISTANCE, queryType(new ProgramNodeSchema(
+                List.of(ProgramPortDefinition.requiredInput("center", ProgramValueTypes.WORLD_POSITION),
+                        ProgramPortDefinition.requiredInput("radius", ProgramValueTypes.FLOAT),
+                        ProgramPortDefinition.requiredInput("structures", ProgramValueTypes.STRUCTURE_SET)),
+                List.of(ProgramPortDefinition.output("structures", ProgramValueTypes.STRUCTURE_SET)))));
+        put(result, CommonProgramNodeIds.STRUCTURE_MOTION, queryType(new ProgramNodeSchema(
+                List.of(ProgramPortDefinition.requiredInput("structure", ProgramValueTypes.STRUCTURE_REFERENCE)),
+                List.of(
+                        ProgramPortDefinition.output("position", ProgramValueTypes.WORLD_POSITION),
+                        ProgramPortDefinition.output("velocity", ProgramValueTypes.VECTOR),
+                        ProgramPortDefinition.output("angular_velocity", ProgramValueTypes.VECTOR),
+                        ProgramPortDefinition.output("mass", ProgramValueTypes.FLOAT)
+                )
         )));
         put(result, CommonProgramNodeIds.ENTITY_DATA, type(
                 EntityDataConfiguration.CODEC,
@@ -995,7 +1078,16 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
             ProgramNodeRole role,
             ProgramNodePurity purity
     ) {
-        return new FixedNodeType<>(codec, schema, role, purity);
+        return new FixedNodeType<>(codec, schema, role, purity, true);
+    }
+
+    private static <C> ProgramNodeType<C> fixedConfigurationType(
+            Codec<C> codec,
+            Function<C, ProgramNodeSchema> schema,
+            ProgramNodeRole role,
+            ProgramNodePurity purity
+    ) {
+        return new FixedNodeType<>(codec, schema, role, purity, false);
     }
 
     private static void put(
@@ -1025,6 +1117,10 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
                 ProgramValueTypes.BLOCK_POSITION,
                 ProgramValueTypes.ENTITY_REFERENCE,
                 ProgramValueTypes.LIVING_ENTITY_REFERENCE,
+                ProgramValueTypes.STRUCTURE_REFERENCE,
+                ProgramValueTypes.STRUCTURE_SET,
+                ProgramValueTypes.STRUCTURE_ANCHOR,
+                ProgramValueTypes.STRUCTURE_POSE,
                 ProgramValueTypes.DIRECTION_SET,
                 ProgramValueTypes.WORLD_POSITION_SET,
                 ProgramValueTypes.BLOCK_POSITION_SET,
@@ -1037,6 +1133,7 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
 
     public enum CollectionDomain {
         ENTITY("entity", ProgramValueTypes.ENTITY_REFERENCE, ProgramValueTypes.ENTITY_SET),
+        STRUCTURE("structure", ProgramValueTypes.STRUCTURE_REFERENCE, ProgramValueTypes.STRUCTURE_SET),
         WORLD_POSITION(
                 "world_position",
                 ProgramValueTypes.WORLD_POSITION,
@@ -1687,6 +1784,8 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
         WORLD_POSITION("world_position", ProgramValueTypes.WORLD_POSITION),
         BLOCK_POSITION("block_position", ProgramValueTypes.BLOCK_POSITION),
         ENTITY("entity", ProgramValueTypes.ENTITY_REFERENCE),
+        STRUCTURE("structure", ProgramValueTypes.STRUCTURE_REFERENCE),
+        STRUCTURE_LIST("structure_list", ProgramValueTypes.STRUCTURE_SET),
         DIRECTION_LIST("direction_list", ProgramValueTypes.DIRECTION_SET),
         WORLD_POSITION_LIST("world_position_list", ProgramValueTypes.WORLD_POSITION_SET),
         BLOCK_POSITION_LIST("block_position_list", ProgramValueTypes.BLOCK_POSITION_SET),
@@ -1879,6 +1978,17 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
                 .codec();
     }
 
+    public record VectorConfiguration(double x, double y, double z) {
+        private static final Codec<Double> COMPONENT = Codec.DOUBLE.validate(value -> Double.isFinite(value)
+                ? DataResult.success(value) : DataResult.error(() -> "Vector components must be finite"));
+        public static final Codec<VectorConfiguration> CODEC = RecordCodecBuilder.create(instance ->
+                instance.group(
+                        COMPONENT.optionalFieldOf("x", 0.0).forGetter(VectorConfiguration::x),
+                        COMPONENT.optionalFieldOf("y", 0.0).forGetter(VectorConfiguration::y),
+                        COMPONENT.optionalFieldOf("z", 0.0).forGetter(VectorConfiguration::z)
+                ).apply(instance, VectorConfiguration::new));
+    }
+
     public record DirectionConfiguration(double x, double y, double z) {
         public static final Codec<DirectionConfiguration> CODEC = RecordCodecBuilder.create(instance ->
                 instance.group(
@@ -1961,7 +2071,11 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
         }
     }
 
-    public record ChatReadConfiguration(int distance, int start, int length) {
+    public record ChatReadConfiguration(int distance, int start, int length, boolean coordinatesOnly) {
+        public ChatReadConfiguration(int distance, int start, int length) {
+            this(distance, start, length, false);
+        }
+
         public static final Codec<ChatReadConfiguration> CODEC = RecordCodecBuilder.create(instance ->
                 instance.group(
                         Codec.intRange(0, ProgramChatHistory.MAX_MESSAGES - 1)
@@ -1969,7 +2083,8 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
                         Codec.intRange(0, ProgramChatHistory.MAX_CODE_POINTS)
                                 .fieldOf("start").forGetter(ChatReadConfiguration::start),
                         Codec.intRange(1, ProgramChatHistory.MAX_CODE_POINTS)
-                                .fieldOf("length").forGetter(ChatReadConfiguration::length)
+                                .fieldOf("length").forGetter(ChatReadConfiguration::length),
+                        Codec.BOOL.optionalFieldOf("coordinates_only", false).forGetter(ChatReadConfiguration::coordinatesOnly)
                 ).apply(instance, ChatReadConfiguration::new));
     }
 
@@ -1997,7 +2112,7 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
         }
 
         public boolean matches(String message, boolean ownMessage) {
-            if ((sender.equals("self") && !ownMessage)
+            if (message == null || (sender.equals("self") && !ownMessage)
                     || (sender.equals("others") && ownMessage)) return false;
             if (mode.equals("any")) return true;
             if (keyword.isEmpty()) return false;
@@ -2091,7 +2206,7 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
         PROJECTILE("projectile"),
         ITEM("item");
 
-        private static final Codec<EntityKind> CODEC = Codec.STRING.xmap(
+        public static final Codec<EntityKind> CODEC = Codec.STRING.xmap(
                 EntityKind::byName,
                 EntityKind::wireName
         );
@@ -2105,7 +2220,8 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
             return wireName;
         }
 
-        private static EntityKind byName(String name) {
+        public static EntityKind byName(String name) {
+            if ("minecraft:player".equals(name)) return PLAYER;
             for (var type : values()) if (type.wireName.equals(name)) return type;
             throw new IllegalArgumentException("Unknown entity type " + name);
         }
@@ -2115,7 +2231,8 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
             Codec<C> configurationCodec,
             Function<C, ProgramNodeSchema> schemaFactory,
             ProgramNodeRole role,
-            ProgramNodePurity purity
+            ProgramNodePurity purity,
+            boolean inferConfigurationInputs
     ) implements ProgramNodeType<C> {
         @Override
         public int schemaVersion() {
@@ -2125,6 +2242,18 @@ public final class CommonProgramNodeCatalog implements ProgramNodeLookup {
         @Override
         public ProgramNodeSchema schema(C configuration) {
             return schemaFactory.apply(configuration);
+        }
+
+        @Override
+        public List<ProgramConfigurationPort> configurationPorts(C configuration) {
+            return inferConfigurationInputs ? ProgramNodeType.super.configurationPorts(configuration) : List.of();
+        }
+
+        @Override
+        public C resolveConfiguration(C configuration, ProgramInputView inputs) {
+
+            return inferConfigurationInputs ? ProgramNodeType.super.resolveConfiguration(configuration, inputs)
+                    : configuration;
         }
 
         @Override

@@ -25,7 +25,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
-import org.academy.internal.common.gametest.GameTestData;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.music.SharedTrackEntry;
 import org.academy.internal.server.config.MusicConfig;
 import org.academy.internal.server.music.MusicRoomManager;

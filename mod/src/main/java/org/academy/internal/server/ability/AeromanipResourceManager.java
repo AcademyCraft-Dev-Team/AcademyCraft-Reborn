@@ -1,5 +1,6 @@
 package org.academy.internal.server.ability;
 
+import org.academy.api.server.ability.AbilitySubsystem;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.Skill;
@@ -17,9 +18,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Owns the fixed-capacity compressed-air MP pool used by Aeromanipulation.
- */
 public final class AeromanipResourceManager implements AbilitySubsystem, AeromanipResourceService {
     private static final float EPSILON = 1.0e-4f;
     private static final int MAX_CONFIGURED_CAPACITY = 1_000_000;
@@ -60,7 +58,7 @@ public final class AeromanipResourceManager implements AbilitySubsystem, Aeroman
 
     @Override
     public void processSync(ServerPlayer player) {
-        // Compressed air is mirrored through SyncAbilityDataPacket/CP_DATA.
+
     }
 
     public boolean supportsCompressedAir(ServerPlayer player) {
@@ -84,12 +82,11 @@ public final class AeromanipResourceManager implements AbilitySubsystem, Aeroman
     }
 
     public float getCurrent(ServerPlayer player) {
-        var data = playerDataManager.getData(player.getUUID());
-        return data == null ? 0.0f : data.getCpData().getCurrMP();
+        return (float) playerCPManager.mpAccount(player).current();
     }
 
     public float getCapacity(ServerPlayer player) {
-        return configuredCapacity(player);
+        return (float) playerCPManager.mpAccount(player).capacity();
     }
 
     public boolean tryConsume(ServerPlayer player, float amount) {
@@ -97,16 +94,11 @@ public final class AeromanipResourceManager implements AbilitySubsystem, Aeroman
         reconcile(player, false);
         var data = playerDataManager.getData(player.getUUID());
         if (data == null) return false;
-        var cpData = data.getCpData();
-        if (cpData.getCurrMP() + EPSILON < amount) return false;
-        if (amount > 0.0f) cpData.setCurrMP(Math.max(0.0f, cpData.getCurrMP() - amount));
+        if (!playerCPManager.mpAccount(player).tryConsume(amount)) return false;
         commitUse(player, data);
         return true;
     }
 
-    /**
-     * Atomically pays a timed CP charge and compressed-air cost.
-     */
     public boolean tryCast(
             ServerPlayer player,
             Skill skill,

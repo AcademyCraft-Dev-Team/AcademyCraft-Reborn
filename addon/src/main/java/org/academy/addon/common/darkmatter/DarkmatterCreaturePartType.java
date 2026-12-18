@@ -1,0 +1,60 @@
+package org.academy.addon.common.darkmatter;
+
+import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
+
+import java.util.Objects;
+
+public record DarkmatterCreaturePartType(
+        Identifier id,
+        BodySlot slot,
+        int clientModelId,
+        @Nullable StatProcessor statProcessor
+) {
+    public DarkmatterCreaturePartType {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(slot, "slot");
+        statProcessor = statProcessor == null ? StatProcessor.NONE : statProcessor;
+        if (clientModelId < 0) throw new IllegalArgumentException("clientModelId must be non-negative");
+    }
+
+    public String translationKey() {
+        return "darkmatter_creature.part." + id.getNamespace() + "." + id.getPath();
+    }
+
+    public String descriptionTranslationKey() {
+        return translationKey() + ".desc";
+    }
+
+    public enum BodySlot {
+        HEAD,
+        TORSO,
+        LIMBS,
+        ADDITIONAL
+    }
+
+    @FunctionalInterface
+    public interface StatProcessor {
+        StatProcessor NONE = (_, _, _) -> {
+        };
+
+        void apply(MutableStats stats, float alphaPower, float betaPower);
+    }
+
+    public static final class MutableStats {
+        public double maxHealth;
+        public double attackDamage;
+        public double armor;
+        public double movementSpeed;
+        public double followRange;
+
+        public MutableStats(double maxHealth, double attackDamage, double armor,
+                            double movementSpeed, double followRange) {
+            this.maxHealth = maxHealth;
+            this.attackDamage = attackDamage;
+            this.armor = armor;
+            this.movementSpeed = movementSpeed;
+            this.followRange = followRange;
+        }
+    }
+}

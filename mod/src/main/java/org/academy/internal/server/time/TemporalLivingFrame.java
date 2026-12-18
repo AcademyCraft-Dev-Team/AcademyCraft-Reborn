@@ -1,0 +1,59 @@
+package org.academy.internal.server.time;
+
+import net.minecraft.network.protocol.game.ClientboundSetHealthPacket;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import org.academy.internal.common.entitycontrol.HealthOffsetAccess;
+import org.academy.internal.server.damage.HealthLossGuards;
+import org.jspecify.annotations.Nullable;
+
+record TemporalLivingFrame(float health, float absorption, int air, int fire, int frozen, int hurtTime,
+                           int hurtDuration, @Nullable TemporalStatusFrame effects,
+                           @Nullable TemporalEquipmentFrame equipment) {
+    static TemporalLivingFrame capture(LivingEntity entity, @Nullable TemporalLivingFrame previous) {
+        var effects = TemporalStatusFrame.capture(entity, previous == null ? null : previous.effects);
+        var equipment = TemporalEquipmentFrame.capture(entity, previous == null ? null : previous.equipment);
+        if (previous != null && previous.effects == effects && previous.equipment == equipment
+                && previous.health == entity.getHealth() && previous.absorption == entity.getAbsorptionAmount()
+                && previous.air == entity.getAirSupply() && previous.fire == entity.getRemainingFireTicks()
+                && previous.frozen == entity.getTicksFrozen() && previous.hurtTime == entity.hurtTime
+                && previous.hurtDuration == entity.hurtDuration) return previous;
+        return new TemporalLivingFrame(entity.getHealth(), entity.getAbsorptionAmount(), entity.getAirSupply(),
+                entity.getRemainingFireTicks(), entity.getTicksFrozen(), entity.hurtTime, entity.hurtDuration,
+                effects, equipment);
+    }
+
+    boolean restore(LivingEntity entity) {
+        if (!entity.isAlive() || org.academy.api.server.entity.EntityExecutionService.isTerminal(entity)
+                || org.academy.internal.server.entity.EntityDeathRuntime.isLethal(entity)
+                || org.academy.api.server.entity.EntityExecutionService.isDeathCommit(entity) || entity.isDeadOrDying() || entity.dead
+                || !Float.isFinite(health) || health <= 0) return false;
+        boolean restoredEffects = effects != null && effects.restore(entity);
+        boolean restoredEquipment = equipment != null && equipment.restore(entity);
+        entity.setAirSupply(air);
+        entity.setRemainingFireTicks(fire);
+        entity.setSharedFlagOnFire(fire > 0);
+        entity.setTicksFrozen(frozen);
+        entity.hurtTime = hurtTime;
+        entity.hurtDuration = hurtDuration;
+        if (Float.isFinite(absorption) && entity.getAbsorptionAmount() != absorption) {
+            entity.setAbsorptionAmount(absorption);
+        }
+        return restoreHealth(entity) && entity.getAbsorptionAmount() == absorption && restoredEffects && restoredEquipment;
+    }
+
+    private boolean restoreHealth(LivingEntity entity) {
+        float before = entity.getHealth();
+        if (before == health) return true;
+
+        if (((HealthOffsetAccess) entity).academy$getHealthOffset() != null || !(entity.getMaxHealth() > 0)
+                || health < before && HealthLossGuards.preview(entity, before, health) != health) return false;
+        entity.setHealth(health);
+        if (entity instanceof ServerPlayer player && player.getHealth() != before) {
+            var food = player.getFoodData();
+            player.connection.send(new ClientboundSetHealthPacket(player.getHealth(), food.getFoodLevel(),
+                    food.getSaturationLevel()));
+        }
+        return entity.getHealth() == health;
+    }
+}

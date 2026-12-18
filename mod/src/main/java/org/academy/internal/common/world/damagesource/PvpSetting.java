@@ -35,13 +35,6 @@ import org.misaka.api.common.network.packet.PacketType;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-/**
- * Player-owned admission policy for AcademyCraft player-to-player interactions.
- *
- * <p>The policy is bilateral: disabling PVP prevents the player from acting on other players and
- * prevents other players from acting on them. Non-player targets are deliberately outside this
- * policy so area skills can continue to affect the rest of their target set.</p>
- */
 public final class PvpSetting {
     public static final int SWITCH_COOLDOWN_TICKS = 20 * 60;
     private static final int FEEDBACK_COOLDOWN_TICKS = 20;
@@ -94,8 +87,8 @@ public final class PvpSetting {
                 player.getUUID(), SWITCH_COOLDOWN_TICKS);
     }
 
-    public static void recordSkillDamage(ServerPlayer attacker, LivingEntity target, float inflictedDamage) {
-        if (!shouldStartCooldown(
+    public static void recordSkillDamage(@Nullable ServerPlayer attacker, LivingEntity target, float inflictedDamage) {
+        if (attacker == null || !shouldStartCooldown(
                 target instanceof Player, target == attacker, inflictedDamage)) return;
         startSwitchCooldown(attacker);
     }
@@ -126,7 +119,8 @@ public final class PvpSetting {
         return remainingTicks > 0 ? ChangeResult.COOLDOWN : ChangeResult.APPLIED;
     }
 
-    public static ProtectionReason protectionReason(Player attacker, LivingEntity target) {
+    public static ProtectionReason protectionReason(@org.jspecify.annotations.Nullable Player attacker, LivingEntity target) {
+        if (attacker == null) return ProtectionReason.NONE;
         var playerTarget = target instanceof Player;
         var samePlayer = target == attacker;
         if (playerTarget && !samePlayer) {
@@ -143,9 +137,6 @@ public final class PvpSetting {
         );
     }
 
-    /**
-     * Server-wide master gate; when false no player-vs-player skill effect is admitted.
-     */
     public static boolean isServerPvpAllowed(Level level) {
         try {
             var server = level.getServer();
@@ -168,10 +159,6 @@ public final class PvpSetting {
         return ProtectionReason.NONE;
     }
 
-    /**
-     * Checks a player interaction and provides rate-limited action-bar feedback when it is
-     * rejected. Callers should skip only the protected target rather than aborting an area action.
-     */
     public static boolean shouldPrevent(Player attacker, LivingEntity target) {
         var reason = protectionReason(attacker, target);
         if (reason == ProtectionReason.NONE) return false;

@@ -14,7 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeapon;
-import org.academy.internal.common.world.entity.RenderOnlyEntity;
+import org.academy.api.common.world.entity.RenderOnlyEntity;
 import org.jspecify.annotations.Nullable;
 
 public final class MagneticWeaponBlade extends RenderOnlyEntity {

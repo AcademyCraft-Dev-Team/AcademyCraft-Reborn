@@ -25,11 +25,12 @@ import org.academy.api.common.util.ImprovedNoise;
 import org.academy.internal.client.animation.BoundedAnimationTimeline;
 import org.academy.internal.client.animation.SweepAnimationTimeline;
 import org.academy.internal.client.render.effect.FrameContext;
+import org.academy.internal.client.render.vfx.WhiteWingVfxClient;
 import org.academy.internal.client.render.effect.TickingVfx;
 import org.academy.internal.client.render.effect.VfxContexts;
 import org.academy.internal.client.render.vfxgraph.wind.VortexRenderBudget;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.VortexAttackPattern;
-import org.academy.internal.common.ability.development.AbilityDevelopmentProfiles;
+import org.academy.api.common.ability.development.AbilityDevelopmentProfiles;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.joml.FrustumIntersection;
 import org.joml.Matrix4f;
@@ -302,6 +303,7 @@ public final class Accelerator extends AbilityCategory {
                 }
                 BLACK_ATTACKS.remove(entityId);
                 BLACK_TO_WHITE_TRANSITIONS.put(entityId, minecraft.level.getGameTime());
+                WhiteWingVfxClient.transition(entityId);
             }
 
             public static void clientTick() {
@@ -324,8 +326,7 @@ public final class Accelerator extends AbilityCategory {
                         return playback.entitySeen || now - playback.receivedAt > 0.5;
                     playback.entitySeen = true;
                     if (!player.isAlive()) return true;
-                    // The ordered state packet owns cancellation. A delayed attachment must not
-                    // permanently tombstone an otherwise valid epoch; pending events expire independently.
+
                     return false;
                 });
                 var level = minecraft.level;
@@ -342,6 +343,7 @@ public final class Accelerator extends AbilityCategory {
             public static void clearSweeps() {
                 for (var timeline : SWEEP_ANIMATIONS.values()) timeline.clear();
                 BLACK_TO_WHITE_TRANSITIONS.clear();
+                WhiteWingVfxClient.clear();
                 BLACK_GRAPHS.values().forEach(ActiveEffect::stop);
                 BLACK_GRAPHS.clear();
                 BLACK_VISUALS.clear();
@@ -357,8 +359,9 @@ public final class Accelerator extends AbilityCategory {
             public void tick(FrameContext ctx) {
                 var level = Minecraft.getInstance().level;
                 if (level == null) return;
-                var roots = WingAvatarRegistry.entries();
+                var roots = WingAvatarRegistry.bodyEntries();
                 sampleBlackGraphs(ctx, roots);
+                WhiteWingVfxClient.sample(ctx, roots);
                 if (roots.isEmpty()) return;
                 WingTornadoGraphVfx.sync(ctx, roots);
             }
@@ -1051,6 +1054,18 @@ public final class Accelerator extends AbilityCategory {
             public static Map<Integer, Matrix4f> entries() {
                 return HumanoidSurfacePose.roots();
             }
+
+            public static Map<Integer, Matrix4f> bodyEntries() {
+                var roots = HumanoidSurfacePose.roots();
+                var result = new HashMap<Integer, Matrix4f>(roots.size());
+                roots.forEach((entityId, rendererRoot) -> {
+                    var body = HumanoidSurfacePose.get(entityId);
+                    var transform = new Matrix4f(rendererRoot);
+                    if (body != null) transform.mul(body[HumanoidSurfacePose.BODY]);
+                    result.put(entityId, transform);
+                });
+                return result;
+            }
         }
 
         public static final class WingTornadoGraphVfx {
@@ -1068,11 +1083,12 @@ public final class Accelerator extends AbilityCategory {
                 var cameraPos = ctx.cameraPos();
                 var currentTick = ctx.gameTime();
                 for (var kind : WingKind.values()) {
-                    if (kind == WingKind.BLACK) continue;
+                    if (kind == WingKind.BLACK || kind == WingKind.WHITE) continue;
                     var geometry = STABLE_GEOMETRY.computeIfAbsent(kind, k -> new TornadoGeometry(k, false));
                     var visible = false;
                     for (var root : roots.entrySet()) {
                         if (!(level.getEntity(root.getKey()) instanceof Player player)) continue;
+                        if (kind == WingKind.WHITE && WhiteWingVfxClient.hasState(player.getId())) continue;
                         var active = WingVfx.isActive(player, kind);
                         if (active || WingVfx.isTransitionWing(kind,
                                 WingVfx.transitionProjection(player.getId(), currentTick))) {
@@ -1146,7 +1162,7 @@ public final class Accelerator extends AbilityCategory {
                 public @Nullable InstanceGeometryFrame sample(float timeSeconds) {
                     var level = Minecraft.getInstance().level;
                     if (level == null) return null;
-                    var roots = WingAvatarRegistry.entries();
+                    var roots = WingAvatarRegistry.bodyEntries();
                     if (roots.isEmpty()) return null;
                     var partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
                     var currentTick = level.getGameTime() + partialTick;
@@ -1158,6 +1174,7 @@ public final class Accelerator extends AbilityCategory {
                             if (transition == null || !transition.ascension().visible()) continue;
                             required += 2 * WingVfx.RINGS_PER_TORNADO;
                         } else {
+                            if (kind == WingKind.WHITE && WhiteWingVfxClient.hasState(player.getId())) continue;
                             var active = WingVfx.isActive(player, kind);
                             if (!active && !WingVfx.isTransitionWing(kind, transition)) continue;
                             required += WingVfx.countInstances(kind, player.getId(), currentTick, active);
@@ -1181,6 +1198,7 @@ public final class Accelerator extends AbilityCategory {
                                     transition.ascension());
                             continue;
                         }
+                        if (kind == WingKind.WHITE && WhiteWingVfxClient.hasState(player.getId())) continue;
                         var active = WingVfx.isActive(player, kind);
                         var transition = WingVfx.transitionProjection(player.getId(), currentTick);
                         if (!active && !WingVfx.isTransitionWing(kind, transition)) continue;

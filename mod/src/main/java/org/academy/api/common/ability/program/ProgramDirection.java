@@ -1,8 +1,5 @@
 package org.academy.api.common.ability.program;
 
-/**
- * A normalized non-zero direction. Distance is always supplied separately.
- */
 public record ProgramDirection(double x, double y, double z) {
     private static final double MIN_LENGTH_SQUARED = 1.0E-12;
 
@@ -13,6 +10,13 @@ public record ProgramDirection(double x, double y, double z) {
         var lengthSquared = x * x + y * y + z * z;
         if (lengthSquared < MIN_LENGTH_SQUARED) {
             throw new IllegalArgumentException("Direction cannot be a zero vector");
+        }
+        if (!Double.isFinite(lengthSquared)) {
+            var maxComponent = Math.max(Math.abs(x), Math.max(Math.abs(y), Math.abs(z)));
+            x /= maxComponent;
+            y /= maxComponent;
+            z /= maxComponent;
+            lengthSquared = x * x + y * y + z * z;
         }
         var inverseLength = 1.0 / Math.sqrt(lengthSquared);
         x *= inverseLength;

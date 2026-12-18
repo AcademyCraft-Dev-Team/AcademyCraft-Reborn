@@ -12,7 +12,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-public class SyncManager {
+public class SyncManager implements org.academy.api.server.ability.AbilitySync {
     private final Map<UUID, Set<Identifier>> playerSyncQueueMap = new ConcurrentHashMap<>();
     private final List<Runnable> pendingTasks = new CopyOnWriteArrayList<>();
     private final MinecraftServerContext context;

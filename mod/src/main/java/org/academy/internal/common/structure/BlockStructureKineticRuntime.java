@@ -5,18 +5,21 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import org.academy.api.common.structure.*;
+import org.academy.api.common.structure.BlockStructure;
+import org.academy.api.common.structure.BlockStructureForceProvider;
+import org.academy.api.common.structure.BlockStructureImpact;
+import org.academy.api.common.structure.BlockStructureImpactHandler;
+import org.academy.api.common.structure.BlockStructureKineticHandle;
+import org.academy.api.common.structure.BlockStructureKineticOptions;
+import org.academy.api.common.structure.BlockStructureWorldImpact;
+import org.academy.api.common.structure.BlockStructureWorldImpactHandler;
 import org.academy.internal.common.world.entity.structure.BlockStructureEntity;
-import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-/**
- * Server-owned lifecycle for transient structure propulsion and impact callbacks.
- */
 @EventBusSubscriber
 public final class BlockStructureKineticRuntime {
     private static final Map<UUID, Session> ACTIVE = new HashMap<>();
@@ -83,6 +86,7 @@ public final class BlockStructureKineticRuntime {
         Objects.requireNonNull(options, "options");
         Objects.requireNonNull(impactHandler, "impactHandler");
         if (!(structure.asEntity() instanceof BlockStructureEntity entity)
+                || entity.isTransferPending()
                 || entity.level().isClientSide()
                 || entity.level() != controller.level()
                 || entity.isRemoved()
@@ -179,8 +183,7 @@ public final class BlockStructureKineticRuntime {
             try {
                 session.worldImpactHandler.onImpact(impact);
             } catch (RuntimeException ignored) {
-                // The propulsion session is already closed; a failed optional effect must not
-                // leave a launched structure permanently controlled.
+
             }
             return;
         }
@@ -192,7 +195,7 @@ public final class BlockStructureKineticRuntime {
         ACTIVE.clear();
     }
 
-    private static @Nullable Session session(BlockStructureEntity structure) {
+    private static Session session(BlockStructureEntity structure) {
         var session = ACTIVE.get(structure.getUUID());
         return session != null && session.structure == structure && session.active
                 ? session

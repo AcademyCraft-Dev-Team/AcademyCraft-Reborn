@@ -16,6 +16,18 @@ public final class AcademyCraftRecipeProvider extends RecipeProvider {
 
     @Override
     protected void buildRecipes() {
+        shaped(RecipeCategory.TOOLS, Items.COMPRESSED_AIR_CANISTER.get())
+                .define('P', Items.IMAG_PHASE_PLATE.get()).define('I', IRON_INGOT)
+                .define('L', LEVER).define('G', GLASS)
+                .pattern(" L ").pattern("PGP").pattern("PIP")
+                .unlockedBy("has_imag_phase_plate", has(Items.IMAG_PHASE_PLATE.get()))
+                .save(output);
+        shaped(RecipeCategory.TOOLS, Items.IRON_SAND_UNIT.get())
+                .define('P', Items.IMAG_PHASE_PLATE.get()).define('C', Items.IMAG_PHASE_CIRCUIT.get())
+                .define('I', IRON_INGOT).define('R', REDSTONE)
+                .pattern("PCP").pattern("IRI").pattern("PPP")
+                .unlockedBy("has_imag_phase_circuit", has(Items.IMAG_PHASE_CIRCUIT.get()))
+                .save(output);
         shaped(RecipeCategory.TOOLS, Items.SPATIAL_STORAGE_UNIT.get())
                 .define('P', Items.IMAG_PHASE_PLATE.get())
                 .define('E', ENDER_PEARL)
@@ -35,40 +47,6 @@ public final class AcademyCraftRecipeProvider extends RecipeProvider {
                 .pattern("APA")
                 .pattern(" R ")
                 .unlockedBy("has_amethyst_shard", has(AMETHYST_SHARD))
-                .save(output);
-
-        shaped(RecipeCategory.COMBAT, Items.DARK_MATTER_HELMET.get())
-                .define('D', Items.DARKMATTER.get())
-                .define('N', NETHERITE_HELMET)
-                .pattern("DDD")
-                .pattern("DND")
-                .unlockedBy("has_netherite_helmet", has(NETHERITE_HELMET))
-                .save(output);
-
-        shaped(RecipeCategory.COMBAT, Items.DARK_MATTER_CHESTPLATE.get())
-                .define('D', Items.DARKMATTER.get())
-                .define('N', NETHERITE_CHESTPLATE)
-                .pattern("DND")
-                .pattern("DDD")
-                .pattern("DDD")
-                .unlockedBy("has_netherite_chestplate", has(NETHERITE_CHESTPLATE))
-                .save(output);
-
-        shaped(RecipeCategory.COMBAT, Items.DARK_MATTER_LEGGINGS.get())
-                .define('D', Items.DARKMATTER.get())
-                .define('N', NETHERITE_LEGGINGS)
-                .pattern("DDD")
-                .pattern("DND")
-                .pattern("D D")
-                .unlockedBy("has_netherite_leggings", has(NETHERITE_LEGGINGS))
-                .save(output);
-
-        shaped(RecipeCategory.COMBAT, Items.DARK_MATTER_BOOTS.get())
-                .define('D', Items.DARKMATTER.get())
-                .define('N', NETHERITE_BOOTS)
-                .pattern("DND")
-                .pattern("D D")
-                .unlockedBy("has_netherite_boots", has(NETHERITE_BOOTS))
                 .save(output);
 
         shaped(RecipeCategory.MISC, Items.DATA_TERMINAL.get())

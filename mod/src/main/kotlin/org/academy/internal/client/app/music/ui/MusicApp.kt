@@ -884,59 +884,70 @@ object MusicApp : App {
                     }
 
                     OnlineMusicManager.searchResults.forEachIndexed { index, entry ->
-                        row("result_$index", spacing = 2f) {
+                        val description = (if (entry.vip) "[VIP] " else "") + entry.title + " - " + entry.artist
+                        column("result_$index", spacing = 1f) {
                             lp {
                                 widthMode(SizeMode.MATCH_PARENT)
-                                height(24f)
+                                height(28f)
                             }
 
-                            text(
-                                (if (entry.vip) "[VIP] " else "") + entry.title + " - " + entry.artist,
-                                "name"
-                            ) {
+                            text(description, "name") {
                                 lp {
-                                    height(0f)
+                                    widthMode(SizeMode.MATCH_PARENT)
+                                    height(11f)
                                     gravity(Gravity.CENTER_LEFT)
                                 }
 
-                                weight(1f)
+                                textSize = 6f
                                 ellipsize = Ellipsize.MARQUEE
                                 marqueeFadeSize = 6f
+                                tooltipText = description
                                 gravity = Gravity.CENTER_LEFT
                             }
 
-                            add(
-                                "add", createActionButton(
-                                    R.textures.gui.icon.add,
-                                    L10n["app.academy.music_player.action.add"]
-                                ) {
-                                    OnlineMusicManager.add(entry)
-                                })
+                            row("actions", spacing = 2f) {
+                                lp {
+                                    widthMode(SizeMode.MATCH_PARENT)
+                                    height(14f)
+                                }
 
-                            add(
-                                "play", createActionButton(
-                                    R.textures.gui.app.music.play,
-                                    L10n["app.academy.music_player.action.play"]
-                                ) {
-                                    OnlineMusicManager.add(entry, true)
-                                })
-
-                            add(
-                                "room", createActionButton(
-                                    R.textures.gui.icon.icon_connected,
-                                    L10n["app.academy.music_player.action.add_to_room"]
-                                ) {
-                                    sendToRoomOrOpenView(entry.toSharedTrackEntry())
-                                })
-
-                            if (JukeboxSessionController.state?.enabled == true) {
                                 add(
-                                    "request", createActionButton(
-                                        R.textures.gui.icon.arrow,
-                                        L10n["app.academy.music_player.jukebox.action.request"]
+                                    "add", createActionButton(
+                                        R.textures.gui.icon.add,
+                                        L10n["app.academy.music_player.action.add"],
+                                        size = 13f
                                     ) {
-                                        JukeboxSessionController.requestTrack(entry.toSharedTrackEntry())
+                                        OnlineMusicManager.add(entry)
                                     })
+
+                                add(
+                                    "play", createActionButton(
+                                        R.textures.gui.app.music.play,
+                                        L10n["app.academy.music_player.action.play"],
+                                        size = 13f
+                                    ) {
+                                        OnlineMusicManager.add(entry, true)
+                                    })
+
+                                add(
+                                    "room", createActionButton(
+                                        R.textures.gui.icon.icon_connected,
+                                        L10n["app.academy.music_player.action.add_to_room"],
+                                        size = 13f
+                                    ) {
+                                        sendToRoomOrOpenView(entry.toSharedTrackEntry())
+                                    })
+
+                                if (JukeboxSessionController.state?.enabled == true) {
+                                    add(
+                                        "request", createActionButton(
+                                            R.textures.gui.icon.arrow_foward,
+                                            L10n["app.academy.music_player.jukebox.action.request"],
+                                            size = 13f
+                                        ) {
+                                            JukeboxSessionController.requestTrack(entry.toSharedTrackEntry())
+                                        })
+                                }
                             }
                         }
                     }
@@ -2222,42 +2233,51 @@ object MusicApp : App {
                 clearChildren()
                 if (roomShowingSearch) {
                     OnlineMusicManager.searchResults.forEachIndexed { index, result ->
-                        row("result_$index", spacing = 2f) {
+                        val description = (if (result.vip) "[VIP] " else "") + result.title + " - " + result.artist
+                        column("result_$index", spacing = 1f) {
                             lp {
                                 widthMode(SizeMode.MATCH_PARENT)
-                                height(16f)
+                                height(28f)
                             }
 
-                            text(
-                                (if (result.vip) "[VIP] " else "") + result.title + " - " + result.artist,
-                                "name"
-                            ) {
+                            text(description, "name") {
                                 lp {
-                                    height(0f)
+                                    widthMode(SizeMode.MATCH_PARENT)
+                                    height(11f)
                                     gravity(Gravity.CENTER_LEFT)
                                 }
 
-                                weight(1f)
-                                scaleX = 0.6f
-                                scaleY = 0.6f
+                                textSize = 6f
+                                ellipsize = Ellipsize.MARQUEE
+                                marqueeFadeSize = 6f
+                                tooltipText = description
                                 gravity = Gravity.CENTER_LEFT
                             }
 
-                            add(
-                                "play", createActionButton(
-                                    R.textures.gui.app.music.play,
-                                    L10n["app.academy.music_player.action.play"]
-                                ) {
-                                    RoomSessionController.playTrack(result.toSharedTrackEntry())
-                                })
+                            row("actions", spacing = 2f) {
+                                lp {
+                                    widthMode(SizeMode.MATCH_PARENT)
+                                    height(14f)
+                                }
 
-                            add(
-                                "queue", createActionButton(
-                                    R.textures.gui.icon.add,
-                                    L10n["app.academy.music_player.room.action.queue_add"]
-                                ) {
-                                    RoomSessionController.queueAdd(result.toSharedTrackEntry())
-                                })
+                                add(
+                                    "play", createActionButton(
+                                        R.textures.gui.app.music.play,
+                                        L10n["app.academy.music_player.action.play"],
+                                        size = 13f
+                                    ) {
+                                        RoomSessionController.playTrack(result.toSharedTrackEntry())
+                                    })
+
+                                add(
+                                    "queue", createActionButton(
+                                        R.textures.gui.icon.add,
+                                        L10n["app.academy.music_player.room.action.queue_add"],
+                                        size = 13f
+                                    ) {
+                                        RoomSessionController.queueAdd(result.toSharedTrackEntry())
+                                    })
+                            }
                         }
                     }
                     return

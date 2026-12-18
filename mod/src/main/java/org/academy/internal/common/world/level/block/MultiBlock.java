@@ -48,7 +48,7 @@ public abstract class MultiBlock extends BaseEntityBlock {
         return subjectBlocks;
     }
 
-    public static void setSubBlocks(Level level, BlockPos pos, BlockState state, List<BlockPos> subBlocks) {
+    public static void setSubBlocks(net.minecraft.world.level.LevelAccessor level, BlockPos pos, BlockState state, List<BlockPos> subBlocks) {
         for (var subjectBlock : subBlocks) {
             level.setBlock(subjectBlock, state.setValue(TYPE, MultiBlockType.SUBJECT), UPDATE_CLIENTS);
             var blockEntity = level.getBlockEntity(subjectBlock);

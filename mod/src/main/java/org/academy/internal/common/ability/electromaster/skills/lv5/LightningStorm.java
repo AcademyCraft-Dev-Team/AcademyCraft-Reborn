@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.electromaster.skills.lv5;
 
+import net.minecraft.network.codec.ByteBufCodecs;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -23,8 +25,10 @@ import org.academy.api.client.config.SkillSettingsRegistry;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AreaEffectTargets;
 import org.academy.api.server.ability.ServerContext;
 import org.academy.api.server.vanilla.MinecraftServerContext;
@@ -100,6 +104,12 @@ public class LightningStorm extends Skill {
                             "sky_strike_feedback",
                             "app.academy.skill_settings.advanced.sky_strike_feedback",
                             List.of(
+                                    new SkillSettingsRegistry.Toggle("ignite",
+                                            "app.academy.skill_settings.advanced.sky_strike_ignite",
+                                            () -> CONFIG.ignite, enabled -> {
+                                                CONFIG.ignite = enabled;
+                                                persistVisualSettings();
+                                            }),
                                     new SkillSettingsRegistry.FloatRange(
                                             "flash_intensity",
                                             "app.academy.skill_settings.advanced.sky_strike_flash",
@@ -134,10 +144,11 @@ public class LightningStorm extends Skill {
             var mc = Minecraft.getInstance();
             if (mc.player == null || mc.gui.screen() != null
                     || !AbilitySystemClient.canUseSkill(Skills.LIGHTNING_STORM.get())) return;
-            MisakaNetworkClient.send(ActivatePacket.INSTANCE);
+            MisakaNetworkClient.send(new ActivatePacket(CONFIG.ignite));
         }
 
         public static class Config extends KeyBindingConfig {
+            private boolean ignite = true;
             private float flashIntensity = 1.0f;
             private float shakeIntensity = 1.0f;
 
@@ -194,7 +205,10 @@ public class LightningStorm extends Skill {
             var center = player.pick(milestone >= 2 ? 60.0 : 50.0, 1.0f, false).getLocation();
             if (!player.level().isLoaded(BlockPos.containing(center))) return;
             skill.executeActive(player,
-                    (context, _) -> AbilitySystemServer.registerContext(new Context(player, center, context.milestone())));
+                    (context, _) -> {
+                        AbilitySystemServer.registerContext(new Context(player, center, context.milestone(), packet.ignite));
+                        AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_SKY_CALL, 14);
+                    });
         }
     }
 
@@ -206,9 +220,12 @@ public class LightningStorm extends Skill {
         private int cooldown;
         private boolean ended;
 
-        private Context(ServerPlayer player, Vec3 center, int milestone) {
+        private final boolean ignite;
+
+        private Context(ServerPlayer player, Vec3 center, int milestone, boolean ignite) {
             super(player);
             this.center = center;
+            this.ignite = ignite;
             this.milestone = milestone;
         }
 
@@ -252,7 +269,7 @@ public class LightningStorm extends Skill {
                 var topPos = serverLevel.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, strikePos);
                 var impact = Vec3.atBottomCenterOf(topPos);
                 ElectromasterArcEffects.spawnSkyStrike(serverLevel, impact, SkyStrikeProfile.LIGHTNING_STORM);
-                VanillaLightningEffects.trigger(serverLevel, impact, player);
+                VanillaLightningEffects.trigger(serverLevel, impact, player, ignite);
 
                 var targets = AreaEffectTargets.inSphere(serverLevel, impact,
                         skill.scaledRange(player, SkyStrikeProfile.LIGHTNING_STORM.ringEndRadius()),
@@ -285,10 +302,12 @@ public class LightningStorm extends Skill {
 
     @PacketTarget(ThreadType.SERVER)
     public static final class ActivatePacket extends Packet<ServerGamePacketListenerImpl, ActivatePacket> {
-        public static final ActivatePacket INSTANCE = new ActivatePacket();
-        public static final StreamCodec<ByteBuf, ActivatePacket> CODEC = StreamCodec.unit(INSTANCE);
+        public static final ActivatePacket INSTANCE = new ActivatePacket(true);
+        public static final StreamCodec<ByteBuf, ActivatePacket> CODEC = ByteBufCodecs.BOOL.map(ActivatePacket::new, p -> p.ignite);
+        private final boolean ignite;
 
-        private ActivatePacket() {
+        private ActivatePacket(boolean ignite) {
+            this.ignite = ignite;
         }
 
         @Override

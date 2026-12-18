@@ -134,8 +134,6 @@ class WorldDataMigrationTest {
                 PlayerData.canonicalizeSkillId("academy:area_teleport_start"));
         assertEquals("academy:parallel_thought_computation",
                 PlayerData.canonicalizeSkillId("academy:level0_passive_lv3"));
-        assertEquals("academy:darkmatter_interference",
-                PlayerData.canonicalizeSkillId("academy:darkmatter_radiation"));
         assertEquals("academy:laminar_buffer",
                 PlayerData.canonicalizeSkillId("academy:air_cushion"));
         assertEquals("academy:breathing_bubble",
@@ -148,8 +146,6 @@ class WorldDataMigrationTest {
                 PlayerData.canonicalizeSkillId("academy:wind_corridor"));
         assertEquals("academy:adiabatic_compression",
                 PlayerData.canonicalizeSkillId("academy:atmospheric_dominion"));
-        assertEquals("academy:wide_area_interference",
-                PlayerData.canonicalizeSkillId("academy:precision_operation"));
     }
 
     @Test
@@ -283,39 +279,13 @@ class WorldDataMigrationTest {
     }
 
     @Test
-    void grantsGenerationToLegacyDarkmatterUsersAndPreservesMpForLedgerSplit() {
-        var json = """
-                {
-                  "players": {
-                    "d96a465b-b8ca-4f14-a047-65289d9ae91c": {
-                      "abilityCategory": "academy:darkmatter",
-                      "skillData": {
-                        "academy:darkmatter_shaping": {
-                          "proficiency": 1750.0,
-                          "enabled": true
-                        }
-                      },
-                      "cpData": {
-                        "maxCP": 500.0,
-                        "availableCP": 400.0,
-                        "currMP": 20.0,
-                        "maxMP": 100.0
-                      }
-                    }
-                  }
-                }
-                """;
-
-        var worldData = WorldData.createGson().fromJson(json, WorldData.class);
-        assertTrue(worldData.migrateLegacyData());
-
-        var player = worldData.getPlayers().get(PLAYER_ID);
-        var generation = player.getSkillDataMap().get("academy:darkmatter_generation");
-        assertNotNull(generation);
-        assertEquals(1750.0f, generation.getProficiency());
-        assertEquals(20.0f, player.getCpData().getCurrMP());
-        assertEquals(100.0f, player.getCpData().getMaxMP());
-        assertEquals(25, player.getDarkmatterState().getAlphaPoints(1));
+    void retainsUnknownLegacyStateWhenAnExtensionIsNotInstalled() {
+        var gson = WorldData.createGson();
+        var player = gson.fromJson("""
+                {"unregisteredState":{"amount":29}}
+                """, PlayerData.class);
+        var reloaded = gson.fromJson(gson.toJson(player), PlayerData.class);
+        assertEquals(29, reloaded.getLegacyState("unregisteredState").getAsJsonObject().get("amount").getAsInt());
     }
 
     @Test

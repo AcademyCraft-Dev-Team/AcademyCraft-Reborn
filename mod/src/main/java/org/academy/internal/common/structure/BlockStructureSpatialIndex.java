@@ -3,11 +3,15 @@ package org.academy.internal.common.structure;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.phys.AABB;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
-/**
- * Section-spanning broad-phase index for unusually large structure entities.
- */
 final class BlockStructureSpatialIndex<T> {
     private final Map<T, Entry> entries = new IdentityHashMap<>();
     private final Map<Long, Set<T>> sections = new HashMap<>();

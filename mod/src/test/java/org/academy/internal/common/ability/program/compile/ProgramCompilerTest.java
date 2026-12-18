@@ -1,12 +1,13 @@
 package org.academy.internal.common.ability.program.compile;
 
+import org.academy.api.common.ability.program.compile.CompiledProgram;
 import org.academy.api.common.ability.program.ProgramCompileContext;
 import org.academy.api.common.ability.program.ProgramDiagnosticCode;
 import org.academy.api.common.ability.program.ProgramGraph;
 import org.academy.api.common.ability.program.ProgramLimits;
-import org.academy.internal.common.ability.mentalout.precision.PrecisionGraph;
-import org.academy.internal.common.ability.program.editor.PrecisionProgramImporter;
-import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeCatalog;
+import org.academy.api.common.ability.program.precision.PrecisionGraph;
+import org.academy.api.common.ability.program.editor.PrecisionProgramImporter;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -30,7 +31,7 @@ class ProgramCompilerTest {
         var result = ProgramCompiler.compile(
                 imported.graph(),
                 new ProgramCompileContext(
-                        PrecisionProgramNodeCatalog.MENTALOUT,
+                        PrecisionProgramNodeCatalog.CONTROL,
                         Set.of(),
                         ProgramLimits.DEFAULT
                 ),
@@ -53,7 +54,7 @@ class ProgramCompilerTest {
         var result = ProgramCompiler.compile(
                 ProgramGraph.EMPTY,
                 new ProgramCompileContext(
-                        PrecisionProgramNodeCatalog.MENTALOUT,
+                        PrecisionProgramNodeCatalog.CONTROL,
                         Set.of(),
                         ProgramLimits.DEFAULT
                 ),

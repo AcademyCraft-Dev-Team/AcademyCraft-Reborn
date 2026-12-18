@@ -1,24 +1,21 @@
 package org.academy.internal.common.ability.accelerator.program;
 
+import org.academy.api.common.ability.accelerator.program.AcceleratorProgramNodeIds;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.program.*;
-import org.academy.internal.common.ability.Skills;
+import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.program.*;
-import org.academy.internal.common.ability.program.compile.CompiledProgram;
-import org.academy.internal.common.ability.program.compile.ProgramCompileResult;
+import org.academy.api.common.ability.program.compile.CompiledProgram;
+import org.academy.api.common.ability.program.compile.ProgramCompileResult;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
-import org.academy.internal.server.ability.AbilitySystemServer;
-import org.academy.internal.server.world.level.storage.PlayerData;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
+import java.util.function.LongSupplier;
 
-/**
- * Shared-VM execution gateway for vector-manipulation programs.
- */
 public final class AcceleratorProgramExecutionBridge {
     private static final int MAX_FUEL = ProgramLimits.DEFAULT.maxNodes()
             * ProgramLimits.DEFAULT.maxNodes() + 1;
@@ -31,25 +28,14 @@ public final class AcceleratorProgramExecutionBridge {
         return EXECUTORS::get;
     }
 
-    /**
-     * Compiles against the player's learned accelerator skills.
-     */
     public static ProgramCompileResult compileFor(ServerPlayer player, ProgramGraph graph) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(graph, "graph");
         var data = AbilitySystemServer.getSystem(player).getPlayerData(player.getUUID());
-        var capabilities = new HashSet<Identifier>();
-        addLearnedCapability(data, capabilities, Skills.VECTOR_ACCEL.get().getKeyString());
-        addLearnedCapability(data, capabilities,
-                Skills.KINETIC_ENERGY_APPLIED.get().getKeyString());
-        addLearnedCapability(data, capabilities, Skills.VECTOR_REFLECTION.get().getKeyString());
         return AbilityProgramDefinitions.require(AcceleratorProgramNodeCatalog.ACCELERATOR)
-                .compile(graph, Set.copyOf(capabilities));
+                .compile(graph, AbilityProgramManager.learnedCapabilities(data));
     }
 
-    /**
-     * Executes a compiled program and settles action nodes in flow order on the server.
-     */
     public static ServerExecutionResult executeServer(
             CompiledProgram program,
             ServerPlayer player
@@ -69,7 +55,7 @@ public final class AcceleratorProgramExecutionBridge {
             CompiledProgram program,
             ServerPlayer player,
             float costMultiplier,
-            @Nullable ProgramInvocationContext invocation
+            ProgramInvocationContext invocation
     ) {
         Objects.requireNonNull(player, "player");
         var transaction = ProgramActionTransaction.sequential();
@@ -93,15 +79,22 @@ public final class AcceleratorProgramExecutionBridge {
                 execution.vmResult(), execution.transactionResult());
     }
 
-    /**
-     * Executes and stages actions into {@code transaction}. The caller remains responsible for
-     * committing and releasing the transaction after a completed result.
-     */
     public static ProgramVmResult execute(
             CompiledProgram program,
             long gameTime,
             AcceleratorProgramRuntime runtime,
             ProgramActionTransaction transaction
+    ) {
+        return execute(program, gameTime, runtime, transaction, null, null);
+    }
+
+    private static ProgramVmResult execute(
+            CompiledProgram program,
+            long gameTime,
+            AcceleratorProgramRuntime runtime,
+            ProgramActionTransaction transaction,
+            ProgramInvocationContext invocation,
+            LongSupplier worldGameTime
     ) {
         Objects.requireNonNull(program, "program");
         Objects.requireNonNull(runtime, "runtime");
@@ -111,12 +104,44 @@ public final class AcceleratorProgramExecutionBridge {
                 MAX_FUEL,
                 AbilityProgramDefinitions.require(
                         AcceleratorProgramNodeCatalog.ACCELERATOR).executors(),
-                new ProgramExecutionFrame(transaction, runtime, null, null)
+                new ProgramExecutionFrame(transaction, runtime, invocation, worldGameTime)
         );
     }
 
     private static Map<Identifier, ProgramNodeExecutor<?>> createExecutors() {
         var result = new HashMap<Identifier, ProgramNodeExecutor<?>>();
+        put(result, AcceleratorProgramNodeIds.SEPARATE_ENTITY, (context, _, inputs) -> {
+            stage(context, runtime(context).separateEntity(entity(inputs, "entity")));
+            return ProgramNodeStep.next("flow");
+        });
+        put(result, AcceleratorProgramNodeIds.WING_SWEEP, (ProgramVmContext context,
+                ProgramPowerScale.Configuration configuration, ProgramInputView inputs) -> {
+            stage(context, runtime(context).wingSweep(configuration.power()));
+            return ProgramNodeStep.next("flow");
+        });
+        put(result, AcceleratorProgramNodeIds.WING_DASH, (ProgramVmContext context,
+                ProgramPowerScale.Configuration configuration, ProgramInputView inputs) -> {
+            stage(context, runtime(context).wingDash(configuration.power()));
+            return ProgramNodeStep.next("flow");
+        });
+        put(result, AcceleratorProgramNodeIds.GUARD_ENTITY, (context, _, inputs) -> {
+            var targets = (ProgramFactor.Collection) inputs.require("entities", ProgramValueTypes.FACTOR_COLLECTION).value();
+            var runtime = runtime(context);
+            if (runtime instanceof ServerAcceleratorProgramRuntime server) {
+                var player = (net.minecraft.server.level.ServerPlayer) server.caster();
+                var bindings = new java.util.IdentityHashMap<net.minecraft.world.entity.LivingEntity,
+                        org.academy.api.server.ability.program.PrecisionTarget>();
+                for (var factor : targets.values()) {
+                    if (!(factor instanceof ProgramFactor.Projection || factor instanceof ProgramFactor.Entity)) continue;
+                    var binding = org.academy.internal.common.ability.program.CheckedProgramTarget.resolve(context, player, factor, false);
+                    if (binding == null || !(binding.entity() instanceof net.minecraft.world.entity.LivingEntity living))
+                        throw org.academy.internal.common.ability.program.ProgramProjection.unavailable();
+                    bindings.put(living, binding);
+                }
+                stage(context, server.guardEntities(targets, bindings));
+            } else stage(context, runtime.guardEntities(targets));
+            return ProgramNodeStep.next("flow");
+        });
         put(result, AcceleratorProgramNodeIds.CASTER, (context, _, _) -> data(
                 "entity",
                 ProgramValueTypes.ENTITY_REFERENCE,
@@ -149,18 +174,6 @@ public final class AcceleratorProgramExecutionBridge {
                     2.0 * incident.dot(normalVector)));
             return data("reflected", ProgramValueTypes.VECTOR, reflected);
         });
-        put(result, AcceleratorProgramNodeIds.APPLY_VECTOR,
-                (ProgramVmContext context,
-                 AcceleratorProgramNodeCatalog.StrengthConfiguration configuration,
-                 ProgramInputView inputs) -> {
-                    var runtime = runtime(context);
-                    stage(context, runtime.applyVector(
-                            entity(inputs, "entity"),
-                            direction(inputs),
-                            configuration.tier()
-                    ));
-                    return ProgramNodeStep.next("flow");
-                });
         put(result, AcceleratorProgramNodeIds.REWRITE_MOTION,
                 (ProgramVmContext context,
                  AcceleratorProgramNodeCatalog.PowerConfiguration configuration,
@@ -172,24 +185,14 @@ public final class AcceleratorProgramExecutionBridge {
                     ));
                     return ProgramNodeStep.next("flow");
                 });
-        put(result, AcceleratorProgramNodeIds.KINETIC_IMPACT,
-                (ProgramVmContext context,
-                 AcceleratorProgramNodeCatalog.StrengthConfiguration configuration,
-                 ProgramInputView inputs) -> {
-                    var runtime = runtime(context);
-                    stage(context, runtime.kineticImpact(
-                            entity(inputs, "entity"),
-                            direction(inputs),
-                            configuration.tier()
-                    ));
-                    return ProgramNodeStep.next("flow");
-                });
         put(result, AcceleratorProgramNodeIds.KINETIC_SHOCKWAVE,
                 (ProgramVmContext context,
                  AcceleratorProgramNodeCatalog.ShockwaveConfiguration configuration,
                  ProgramInputView inputs) -> {
                     var runtime = runtime(context);
-                    stage(context, runtime.kineticShockwave(
+                    stage(context, configuration.directed() ? runtime.kineticImpact(
+                            entity(inputs, "entity"), direction(inputs), AcceleratorProgramStrength.STANDARD
+                    ) : runtime.kineticShockwave(
                             worldPosition(inputs, "position"),
                             direction(inputs),
                             configuration.power(),
@@ -207,31 +210,142 @@ public final class AcceleratorProgramExecutionBridge {
                     ));
                     return ProgramNodeStep.next("flow");
                 });
-        put(result, AcceleratorProgramNodeIds.DISPLACE_ENTITY,
+        put(result, AcceleratorProgramNodeIds.DISPLACE_TARGET,
                 (ProgramVmContext context,
-                 AcceleratorProgramNodeCatalog.StrengthConfiguration configuration,
+                 AcceleratorProgramNodeCatalog.DisplacementConfiguration configuration,
                  ProgramInputView inputs) -> {
+                    var vector = (ProgramVector) inputs.require("direction", ProgramValueTypes.VECTOR).value();
+                    if (vector.lengthSquared() < 1.0E-12) {
+                        throw new ProgramActionFailure(ProgramVmDiagnostic.DISPLACEMENT_DIRECTION_ZERO, "direction", null);
+                    }
+                    var target = (ProgramFactor) inputs.require("target", ProgramValueTypes.FACTOR).value();
                     var runtime = runtime(context);
-                    stage(context, runtime.displaceEntity(
-                            entity(inputs, "entity"),
-                            worldPosition(inputs, "destination"),
-                            configuration.tier()
-                    ));
+                    if (target instanceof ProgramFactor.Projection phase && runtime instanceof ServerAcceleratorProgramRuntime server) {
+                        var handle = ProgramProjection.resolve(context, phase);
+                        stage(context, phase.entity().isPresent()
+                                ? server.displaceEntity(handle, vector.direction(), configuration.tier())
+                                : server.displaceBlock(ProgramVector.addressed(phase.address()),
+                                vector.direction(), configuration.tier(), handle));
+                    } else {
+                        stage(context, runtime.displaceTarget(target, vector.direction(), configuration.tier()));
+                    }
                     return ProgramNodeStep.next("flow");
                 });
-        put(result, AcceleratorProgramNodeIds.DISPLACE_BLOCK,
+        put(result, AcceleratorProgramNodeIds.STRUCTURE_EXTRACT,
+                (ProgramVmContext context,
+                 AcceleratorProgramNodeCatalog.ExtractStructureConfiguration configuration,
+                 ProgramInputView inputs) -> structureResult(
+                        runtime(context).extractStructure(
+                                blockPosition(inputs, "host"),
+                                configuration.tier(),
+                                configuration.budget()),
+                        true,
+                        false));
+        put(result, AcceleratorProgramNodeIds.STRUCTURE_CONTROL,
+                (context, _, inputs) -> structureResult(
+                        runtime(context).controlStructure(
+                                structureReference(inputs, "structure")),
+                        false,
+                        true));
+        put(result, AcceleratorProgramNodeIds.STRUCTURE_MOVE,
+                (ProgramVmContext context,
+                 AcceleratorProgramNodeCatalog.MoveStructureConfiguration configuration,
+                 ProgramInputView inputs) -> ProgramStructureMovementExecutors.run(context, runtime(context),
+                        () -> new ProgramStructureMovementExecutors.Request(structureControl(inputs),
+                                optionalWorldPosition(inputs, "target"), optionalStructureAnchor(inputs, "anchor"),
+                                optionalFloat(inputs, "seconds", configuration.durationSeconds())),
+                        request -> runtime(context).moveStructure(request.control(), request.target(),
+                                request.anchor(), request.seconds()).result()));
+        put(result, AcceleratorProgramNodeIds.STRUCTURE_MOVE_GROUP,
+                org.academy.internal.common.ability.program.ProgramStructureGroupExecutors::move);
+        put(result, AcceleratorProgramNodeIds.STRUCTURE_ROTATE_GROUP,
+                org.academy.internal.common.ability.program.ProgramStructureGroupExecutors::rotate);
+        put(result, AcceleratorProgramNodeIds.STRUCTURE_RESET_GROUP,
+                org.academy.internal.common.ability.program.ProgramStructureGroupExecutors::reset);
+        put(result, AcceleratorProgramNodeIds.STRUCTURE_SPIN_GROUP,
+                org.academy.internal.common.ability.program.ProgramStructureGroupExecutors::spin);
+        put(result, AcceleratorProgramNodeIds.STRUCTURE_RESET_ORIENTATION,
+                org.academy.internal.common.ability.program.ProgramStructureOrientationExecutors::reset);
+        put(result, AcceleratorProgramNodeIds.STRUCTURE_SPIN,
+                org.academy.internal.common.ability.program.ProgramStructureOrientationExecutors::spin);
+        put(result, AcceleratorProgramNodeIds.STRUCTURE_ROTATE,
+                org.academy.internal.common.ability.program.ProgramStructureOrientationExecutors::rotate);
+        put(result, AcceleratorProgramNodeIds.STRUCTURE_LAUNCH,
                 (ProgramVmContext context,
                  AcceleratorProgramNodeCatalog.StrengthConfiguration configuration,
-                 ProgramInputView inputs) -> {
-                    var runtime = runtime(context);
-                    stage(context, runtime.displaceBlock(
-                            blockPosition(inputs, "block"),
-                            blockPosition(inputs, "destination"),
-                            configuration.tier()
-                    ));
-                    return ProgramNodeStep.next("flow");
-                });
+                 ProgramInputView inputs) -> structureResult(
+                        runtime(context).launchStructure(
+                                structureControl(inputs),
+                                direction(inputs),
+                                configuration.tier()),
+                        false,
+                        false));
+        put(result, AcceleratorProgramNodeIds.STRUCTURE_RELEASE,
+                (context, _, inputs) -> structureResult(
+                        runtime(context).releaseStructure(structureControl(inputs)),
+                        false,
+                        false));
+        put(result, AcceleratorProgramNodeIds.STRUCTURE_STATICIZE,
+                (context, _, inputs) -> structureResult(
+                        runtime(context).staticizeStructure(
+                                structureReference(inputs, "structure"),
+                                optionalBlockPosition(inputs, "target")),
+                        false,
+                        false));
         return Map.copyOf(result);
+    }
+
+    private static ProgramNodeStep structureResult(
+            AcceleratorProgramRuntime.StructureOperation operation,
+            boolean includeStructure,
+            boolean includeControl
+    ) {
+        var result = operation.result();
+        if (result.status() == ProgramStructureOperationResult.Status.PENDING) {
+            return ProgramNodeStep.retry(1);
+        }
+        if (result.status() != ProgramStructureOperationResult.Status.COMPLETED
+                && result.status() != ProgramStructureOperationResult.Status.PENDING) {
+            throw new ProgramActionFailure(
+                    ProgramVmDiagnostic.structureFailure(result),
+                    statusDetail(result));
+        }
+        if (result.status() == ProgramStructureOperationResult.Status.COMPLETED) {
+            if (includeStructure && operation.structure() == null) {
+                throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_REJECTED,
+                        statusDetail(result, "structure_missing"));
+            }
+            if (includeControl && operation.control() == null) {
+                throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_REJECTED,
+                        statusDetail(result, "control_missing"));
+            }
+        }
+        var outputs = new HashMap<String, ProgramValue<?>>();
+        outputs.put("result", new ProgramValue<>(
+                ProgramValueTypes.STRUCTURE_OPERATION_RESULT,
+                result
+        ));
+        if (includeStructure && operation.structure() != null) {
+            outputs.put("structure", new ProgramValue<>(
+                    ProgramValueTypes.STRUCTURE_REFERENCE,
+                    operation.structure()
+            ));
+        }
+        if (includeControl && operation.control() != null) {
+            outputs.put("control", new ProgramValue<>(
+                    ProgramValueTypes.STRUCTURE_CONTROL,
+                    operation.control()
+            ));
+        }
+        return ProgramNodeStep.next("flow", outputs);
+    }
+
+    private static String statusDetail(ProgramStructureOperationResult result) {
+        return statusDetail(result, result.detail());
+    }
+
+    private static String statusDetail(ProgramStructureOperationResult result, String detail) {
+        return result.status().name().toLowerCase(Locale.ROOT) + ":" + detail;
     }
 
     private static AcceleratorProgramRuntime runtime(ProgramVmContext context) {
@@ -278,6 +392,66 @@ public final class AcceleratorProgramExecutionBridge {
                 port, ProgramValueTypes.BLOCK_POSITION).value();
     }
 
+    private static ProgramStructureReference structureReference(ProgramInputView inputs, String port) {
+        return (ProgramStructureReference) inputs.requireCompatible(
+                port, ProgramValueTypes.STRUCTURE_REFERENCE).value();
+    }
+
+    private static ProgramStructureControl structureControl(ProgramInputView inputs) {
+        return (ProgramStructureControl) inputs.requireCompatible(
+                "control", ProgramValueTypes.STRUCTURE_CONTROL).value();
+    }
+
+    private static @Nullable ProgramWorldPosition optionalWorldPosition(
+            ProgramInputView inputs,
+            String port
+    ) {
+        return inputs.first(port)
+                .filter(value -> ProgramValueTypes.canConnect(
+                        value.type(), ProgramValueTypes.WORLD_POSITION))
+                .map(value -> (ProgramWorldPosition) value.value())
+                .orElse(null);
+    }
+
+    private static @Nullable ProgramBlockPosition optionalBlockPosition(
+            ProgramInputView inputs,
+            String port
+    ) {
+        return inputs.first(port)
+                .filter(value -> ProgramValueTypes.canConnect(
+                        value.type(), ProgramValueTypes.BLOCK_POSITION))
+                .map(value -> (ProgramBlockPosition) value.value())
+                .orElse(null);
+    }
+
+    private static @Nullable ProgramStructureAnchor optionalStructureAnchor(
+            ProgramInputView inputs,
+            String port
+    ) {
+        return inputs.first(port)
+                .filter(value -> value.type().equals(ProgramValueTypes.STRUCTURE_ANCHOR))
+                .map(value -> (ProgramStructureAnchor) value.value())
+                .orElse(null);
+    }
+
+    private static @Nullable ProgramStructurePose optionalStructurePose(
+            ProgramInputView inputs,
+            String port
+    ) {
+        return inputs.first(port)
+                .filter(value -> value.type().equals(ProgramValueTypes.STRUCTURE_POSE))
+                .map(value -> (ProgramStructurePose) value.value())
+                .orElse(null);
+    }
+
+    private static double optionalFloat(ProgramInputView inputs, String port, double fallback) {
+        return inputs.first(port)
+                .filter(value -> ProgramValueTypes.canConnect(
+                        value.type(), ProgramValueTypes.FLOAT))
+                .map(value -> ((Number) value.value()).doubleValue())
+                .orElse(fallback);
+    }
+
     private static <T> ProgramNodeStep data(
             String port,
             ProgramValueType type,
@@ -296,16 +470,6 @@ public final class AcceleratorProgramExecutionBridge {
     ) {
         if (result.putIfAbsent(id, executor) != null) {
             throw new IllegalStateException("Duplicate accelerator program executor " + id);
-        }
-    }
-
-    private static void addLearnedCapability(
-            PlayerData data,
-            Set<Identifier> capabilities,
-            String skillId
-    ) {
-        if (data.isSkillLearned(skillId)) {
-            capabilities.add(Identifier.parse(skillId));
         }
     }
 

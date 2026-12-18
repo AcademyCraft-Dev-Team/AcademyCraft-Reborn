@@ -15,9 +15,7 @@ public final class SkillNames {
     public static final String PRESSURE_LOCK = "pressure_lock";
     public static final String FLIGHT = "flight";
     public static final String VACUUM_DOMAIN = "vacuum_domain";
-    /**
-     * Compatibility source name; the registered replacement is adiabatic_compression.
-     */
+
     @Deprecated
     public static final String ATMOSPHERIC_DOMINION = "atmospheric_dominion";
     public static final String LAMINAR_BUFFER = "laminar_buffer";
@@ -62,20 +60,6 @@ public final class SkillNames {
     public static final String FLASHING = "flashing";
     public static final String DEFENSIVE_TELEPORT = "defensive_teleport";
     public static final String CHUNK_LEAP = "chunk_leap";
-    public static final String DARKMATTER_GENERATION = "darkmatter_generation";
-    public static final String DARKMATTER_SHAPING = "darkmatter_shaping";
-    public static final String DARKMATTER_PHASE_TUNING = "darkmatter_phase_tuning";
-    public static final String DARKMATTER_DISASSEMBLE = "darkmatter_disassemble";
-    public static final String DARKMATTER_CUT = "darkmatter_cut";
-    public static final String DARKMATTER_INTERFERENCE = "darkmatter_interference";
-    /**
-     * Java compatibility name; the registered skill ID is the canonical interference ID.
-     */
-    @Deprecated
-    public static final String DARKMATTER_RADIATION = DARKMATTER_INTERFERENCE;
-    public static final String DARKMATTER_REPAIR = "darkmatter_repair";
-    public static final String DARKMATTER_CREATION = "darkmatter_creation";
-    public static final String DARKMATTER_SIX_WINGS = "darkmatter_six_wings";
     public static final String ELECTRICAL_CONTACT = "electrical_contact";
     public static final String VECTOR_DEVIATION = "vector_deviation";
     public static final String SPATIAL_SYNERGY = "spatial_synergy";
@@ -96,21 +80,6 @@ public final class SkillNames {
     public static final String THUNDERCLAP = "thunderclap";
     public static final String DISINTEGRATE = "disintegrate";
     public static final String SPACIAL_EXCISION = "spacial_excision";
-    public static final String MENTAL_INTRUSION = "mental_intrusion";
-    public static final String PAIN_SUPPRESSION = "pain_suppression";
-    public static final String MENTAL_TAKEOVER = "mental_takeover";
-    public static final String MENTAL_INTERVENTION = "mental_intervention";
-    public static final String SENSORY_DISTORTION = "sensory_distortion";
-    public static final String TARGET_MISIDENTIFICATION = "target_misidentification";
-    public static final String IMPRESSION_MANIPULATION = "impression_manipulation";
-    public static final String MENTAL_STUPOR = "mental_stupor";
-    public static final String COMMAND_POSITIONING = "command_positioning";
-    public static final String WIDE_AREA_INTERFERENCE = "wide_area_interference";
-    /**
-     * Legacy program-data identifier; Precision Operation is now a category-level system.
-     */
-    public static final String PRECISION_OPERATION = "precision_operation";
-    public static final String MIND_DESTRUCTION = "mind_destruction";
     public static final String BRAIN_DOMAIN_DEVELOPMENT = "brain_domain_development";
     public static final String MULTIPLE_BRAIN_DOMAIN_SEGMENTATION = "multiple_brain_domain_segmentation";
     public static final String PARALLEL_THOUGHT_COMPUTATION = "parallel_thought_computation";
@@ -119,4 +88,6 @@ public final class SkillNames {
     public static final String ENDURANCE_TRAINING = "endurance_training";
     public static final String PHYSICAL_TRAINING = "physical_training";
     public static final String OUTPUT_CONTROL = "output_control";
+
+    public static final String ZERO_DIMENSION_POINT = "zero_dimension_point";
 }

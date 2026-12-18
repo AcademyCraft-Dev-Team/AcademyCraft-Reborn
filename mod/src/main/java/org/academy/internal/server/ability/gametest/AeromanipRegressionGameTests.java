@@ -33,7 +33,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.world.WaterSuppression;
 import org.academy.internal.common.ability.aeromanip.AirMobility;
-import org.academy.internal.common.gametest.GameTestData;
+import org.academy.api.common.gametest.GameTestData;
 
 import java.util.List;
 import java.util.UUID;

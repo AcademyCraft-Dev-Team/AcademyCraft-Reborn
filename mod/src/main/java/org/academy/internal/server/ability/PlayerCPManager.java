@@ -1,5 +1,11 @@
 package org.academy.internal.server.ability;
 
+import org.academy.api.server.ability.AbilitySubsystem;
+import net.minecraft.world.item.Item;
+import org.academy.api.common.ability.AbilityResourceItem;
+import org.academy.api.server.ability.PortableAbilityResources;
+import org.academy.internal.server.misaka.*;
+import org.academy.api.server.ability.AbilityResourceAccount;
 import net.minecraft.advancements.AdvancementType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
@@ -27,6 +33,10 @@ import org.academy.internal.server.world.level.storage.PlayerData;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
+import java.util.function.ToIntFunction;
+import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
@@ -34,7 +44,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
-public class PlayerCPManager implements AbilitySubsystem {
+public class PlayerCPManager implements AbilitySubsystem, org.academy.api.server.ability.AbilityCapacity {
     private static final StackWalker STATE_STACK_WALKER = StackWalker.getInstance(
             StackWalker.Option.RETAIN_CLASS_REFERENCE
     );
@@ -197,18 +207,30 @@ public class PlayerCPManager implements AbilitySubsystem {
         if (isAutomaticSkillDebugPlayer(player.getScoreboardName())) {
             skillDebugPlayers.add(player.getUUID());
         }
+        MisakaComputeIndex.get(player.level().getServer()).putPlayerName(player.getGameProfile().name(), player.getUUID());
         refreshCommonSkillBonuses(player.getUUID());
         syncManager.schedulePlayerSync(player.getUUID(), SyncTypes.CP_DATA);
+        ServerMisakaComputeAccess.INSTANCE.tickPlayer(player);
+        MisakaDeviceQuotaSync.sync(player);
     }
 
     @Override
     public void onPlayerLogout(ServerPlayer player) {
+        for (var source : List.copyOf(equipmentMaxCpBonuses.getOrDefault(player.getUUID(), Map.of()).keySet())) {
+            setEquipmentMaxCpBonus(player.getUUID(), source, 0);
+        }
+        MisakaComputeIndex.get(player.level().getServer()).removePlayerName(player.getGameProfile().name());
+        ServerMisakaComputeAccess.INSTANCE.clearPlayer(player.getUUID());
+        MisakaComputeUsageTracker.clearPlayer(player.getUUID());
+        org.academy.internal.server.misaka.MisakaOrbitalCharge.clear(player.getUUID());
+        org.academy.internal.server.misaka.MisakaEquipmentRuntime.clear(player.getUUID());
         skillDebugPlayers.remove(player.getUUID());
         cpIterationProgress.remove(player.getUUID());
     }
 
     @Override
     public void tick(ServerPlayer player) {
+        if (playerDataManager.hasMissingCategory(player.getUUID())) return;
         var playerData = playerDataManager.getData(player.getUUID());
         if (playerData == null) return;
 
@@ -219,12 +241,12 @@ public class PlayerCPManager implements AbilitySubsystem {
         var builtin = AbilityCategories.isBuiltin(category);
         var dirty = false;
         if (builtin) {
-            dirty |= restoreAcademyMaxCp(playerData, debugMaxCpOverrides.get(player.getUUID()));
+            dirty |= restoreAcademyMaxCp(playerData, debugMaxCpOverrides.get(player.getUUID()), equipmentMaxCpBonus(player.getUUID()));
             dirty |= releaseInvalidOccupations(cpData, occupations, skillId -> {
                 var id = Identifier.tryParse(skillId);
-                return id != null && Registries.SKILLS.get(id)
+                return id != null && (PortableAbilityResources.isItemOccupation(id) || Registries.SKILLS.get(id)
                         .map(reference -> LearningHelper.isSkillAvailableForCategory(category, reference.value()))
-                        .orElse(false);
+                        .orElse(false));
             }, getMaxCP(player.getUUID()));
         }
 
@@ -401,8 +423,6 @@ public class PlayerCPManager implements AbilitySubsystem {
         while (iterator.hasNext()) {
             var occupation = iterator.next();
             if (!occupation.isPermanent()) continue;
-            if ("academy:darkmatter_generation".equals(occupation.getSkillId())
-                    && cpData.getCurrMP() > CP_EPSILON) continue;
             var id = Identifier.tryParse(occupation.getSkillId());
             var enabled = id != null && Registries.SKILLS.get(id)
                     .map(reference -> reference.value().isEnabled(player))
@@ -458,8 +478,10 @@ public class PlayerCPManager implements AbilitySubsystem {
 
         if (cpData.getStatus() == AbilityData.Status.OVERLOAD) return false;
         if (enterOverloadIfDepleted(uuid, cpData)) return false;
+        var owner = syncManager.getOnlinePlayer(uuid);
+        var reservoirs = owner == null ? intrinsicMpAccount(uuid) : mpAccount(owner);
         if (!canAffordCombinedCost(
-                cpData.getAvailableCP(), cpData.getCurrMP(), cpAmount, mpAmount)) return false;
+                cpData.getAvailableCP(), (float) reservoirs.current(), cpAmount, mpAmount)) return false;
 
         var hasDedicatedStackGroup = stackGroup != null && !stackGroup.isBlank();
         var normalizedStackGroup = hasDedicatedStackGroup ? stackGroup : skill.getKeyString();
@@ -488,9 +510,7 @@ public class PlayerCPManager implements AbilitySubsystem {
             cpData.setAvailableCP(cpData.getAvailableCP() - cpAmount, getMaxCP(uuid));
             enterOverloadIfDepleted(uuid, cpData);
         }
-        if (mpAmount > 0.0f) {
-            cpData.setCurrMP(Math.max(0.0f, cpData.getCurrMP() - mpAmount));
-        }
+        if (mpAmount > 0.0f && !reservoirs.tryConsume(mpAmount)) return false;
         playerData.markDirty();
         return true;
     }
@@ -804,6 +824,92 @@ public class PlayerCPManager implements AbilitySubsystem {
         );
     }
 
+    public AbilityResourceAccount resourceAccount(ServerPlayer player, Skill skill, int iterationPoints) {
+        return resourceAccount(player, skill.getKeyString(), iterationPoints,
+                data -> getMaxStacks(player.getUUID(), skill, getSkillLevel(data, skill)));
+    }
+
+    public AbilityResourceAccount itemCpAccount(ServerPlayer player, Item item, int iterationPoints) {
+        if (!(item instanceof AbilityResourceItem)) throw new IllegalArgumentException("Item is not an MP reservoir");
+        return resourceAccount(player, PortableAbilityResources.occupationId(item), iterationPoints,
+                data -> Skill.NO_STACK_LIMIT);
+    }
+
+    private AbilityResourceAccount resourceAccount(ServerPlayer player, String sourceId, int iterationPoints,
+                                                   ToIntFunction<PlayerData> stackLimit) {
+        if (iterationPoints < 1) throw new IllegalArgumentException("Invalid iteration points");
+        var uuid = player.getUUID();
+        return new AbilityResourceAccount() {
+            @Override public double current() {
+                return player.isAlive() && !player.hasDisconnected() ? getAvailableCP(uuid) : 0;
+            }
+            @Override public double capacity() { return getMaxCP(uuid); }
+            @Override public boolean tryConsume(double amount) {
+                var payment = debit(amount);
+                if (payment == null) return false;
+                payment.commit();
+                return true;
+            }
+            @Override public Debit debit(double amount) {
+                if (!player.level().getServer().isSameThread()) throw new IllegalStateException("CP requires the server thread");
+                if (!Double.isFinite(amount) || amount < 0 || amount > current() || amount > Float.MAX_VALUE) return null;
+                var data = playerDataManager.getData(uuid);
+                if (data == null || data.getCpData().getStatus() == AbilityData.Status.OVERLOAD) return null;
+                var occupations = data.getMutableCpOccupations();
+                var limit = stackLimit.applyAsInt(data);
+                if (limit != Skill.NO_STACK_LIMIT && countTimedStacks(occupations, sourceId) >= limit) return null;
+                var cp = data.getCpData();
+                var occupation = new AbilityData.CpOccupationData((float) amount,
+                        iterationPoints, sourceId, false);
+                occupations.add(occupation);
+                cp.setAvailableCP(cp.getAvailableCP() - occupation.getAmount(), getMaxCP(uuid));
+                data.markDirty();
+                return new Debit() {
+                    private boolean completed;
+                    @Override public double amount() { return occupation.getAmount(); }
+                    @Override public void commit() {
+                        if (completed) return;
+                        completed = true;
+                        enterOverloadIfDepleted(uuid, cp);
+                        syncManager.schedulePlayerSync(uuid, SyncTypes.CP_DATA);
+                    }
+                    @Override public void rollback() {
+                        if (completed) return;
+                        completed = true;
+                        if (occupations.remove(occupation)) {
+                            cp.setAvailableCP(cp.getAvailableCP() + occupation.getAmount(), getMaxCP(uuid));
+                            data.markDirty();
+                            syncManager.schedulePlayerSync(uuid, SyncTypes.CP_DATA);
+                        }
+                    }
+                };
+            }
+            @Override public double recover(double amount) {
+                if (!Double.isFinite(amount) || amount <= 0) return 0;
+                var data = playerDataManager.getData(uuid);
+                if (data == null) return 0;
+                var occupations = data.getMutableCpOccupations();
+                double remaining = amount;
+                for (int index = occupations.size() - 1; index >= 0 && remaining > 0; index--) {
+                    var occupation = occupations.get(index);
+                    if (occupation.isPermanent() || !sourceId.equals(occupation.getSkillId())) continue;
+                    var released = Math.min(remaining, occupation.getAmount());
+                    remaining -= released;
+                    if (released >= occupation.getAmount()) occupations.remove(index);
+                    else occupation.setAmount((float) (occupation.getAmount() - released));
+                }
+                var recovered = amount - remaining;
+                if (recovered > 0) {
+                    var cp = data.getCpData();
+                    cp.setAvailableCP((float) (cp.getAvailableCP() + recovered), getMaxCP(uuid));
+                    data.markDirty();
+                    syncManager.schedulePlayerSync(uuid, SyncTypes.CP_DATA);
+                }
+                return recovered;
+            }
+        };
+    }
+
     public boolean tryOccupationIf(
             UUID uuid,
             float amount,
@@ -977,7 +1083,7 @@ public class PlayerCPManager implements AbilitySubsystem {
                     )
             );
         }
-        return resolveEffectiveMaxCP(naturalMaxCP, debugMaxCpOverrides.get(uuid));
+        return resolveEffectiveMaxCP(naturalMaxCP, debugMaxCpOverrides.get(uuid)) + equipmentMaxCpBonus(uuid);
     }
 
     public float getAvailableCP(UUID uuid) {
@@ -1097,11 +1203,12 @@ public class PlayerCPManager implements AbilitySubsystem {
     }
 
     public void refreshCommonSkillBonuses(UUID uuid) {
+        if (playerDataManager.hasMissingCategory(uuid)) return;
         var playerData = playerDataManager.getData(uuid);
         if (playerData == null) return;
 
         var changed = updateAcademyMaxCp(playerData, getDerivedMaxCpBonus(uuid));
-        changed |= restoreAcademyMaxCp(playerData, debugMaxCpOverrides.get(uuid));
+        changed |= restoreAcademyMaxCp(playerData, debugMaxCpOverrides.get(uuid), equipmentMaxCpBonus(uuid));
         if (changed) syncManager.schedulePlayerSync(uuid, SyncTypes.CP_DATA);
     }
 
@@ -1130,13 +1237,17 @@ public class PlayerCPManager implements AbilitySubsystem {
     }
 
     static boolean restoreAcademyMaxCp(PlayerData playerData, @Nullable Float debugOverride) {
+        return restoreAcademyMaxCp(playerData, debugOverride, 0);
+    }
+
+    private static boolean restoreAcademyMaxCp(PlayerData playerData, @Nullable Float debugOverride, float equipmentBonus) {
         var cpData = playerData.getCpData();
         var restored = academyMaxCp(playerData);
         var changed = Float.compare(playerData.getAcademyMaxCp(), restored) != 0;
         playerData.setAcademyMaxCp(restored);
         var oldMaximum = normalizeDebugMaxCP(cpData.getMaxCP());
         var available = normalizeDebugMaxCP(cpData.getAvailableCP());
-        var effectiveMax = resolveEffectiveMaxCP(restored, debugOverride);
+        var effectiveMax = resolveEffectiveMaxCP(restored, debugOverride) + equipmentBonus;
         var adjusted = Math.clamp(available + (restored - oldMaximum), 0.0f, effectiveMax);
         if (Float.compare(cpData.getMaxCP(), restored) != 0) {
             cpData.setMaxCP(restored);
@@ -1242,10 +1353,8 @@ public class PlayerCPManager implements AbilitySubsystem {
     }
 
     public boolean tryConsumeMP(UUID uuid, float amount) {
-        var currMP = getCurrMP(uuid);
-        if (currMP < amount) return false;
-        setCurrMP(uuid, currMP - amount);
-        return true;
+        var player = syncManager.getOnlinePlayer(uuid);
+        return (player == null ? intrinsicMpAccount(uuid) : mpAccount(player)).tryConsume(amount);
     }
 
     record CpRecoveryPlan(float recoveredCp, float remainderCp, int spCost) {
@@ -1274,5 +1383,76 @@ public class PlayerCPManager implements AbilitySubsystem {
             float availableAfterRelease,
             float totalRequired
     ) {
+    }
+
+    private final Map<UUID, Map<Identifier, Float>> equipmentMaxCpBonuses = new HashMap<>();
+    private float equipmentMaxCpBonus(UUID uuid) {
+        float total = 0;
+        for (float bonus : equipmentMaxCpBonuses.getOrDefault(uuid, Map.of()).values()) total += bonus;
+        return total;
+    }
+
+    public void setEquipmentMaxCpBonus(UUID uuid, Identifier source, float bonus) {
+        setEquipmentMaxCpBonuses(uuid, Map.of(source, bonus));
+    }
+
+    public void setEquipmentMaxCpBonuses(UUID uuid, Map<Identifier, Float> requested) {
+        if (playerDataManager.hasMissingCategory(uuid)) return;
+        var playerData = playerDataManager.getData(uuid);
+        if (playerData == null) return;
+        var previous = equipmentMaxCpBonuses.getOrDefault(uuid, Map.of());
+        var bonuses = new HashMap<>(previous);
+        for (var entry : requested.entrySet()) {
+            float safe = Float.isFinite(entry.getValue()) ? Math.clamp(entry.getValue(), 0, 100_000) : 0;
+            if (safe > 0) bonuses.put(entry.getKey(), safe);
+            else bonuses.remove(entry.getKey());
+        }
+        if (previous.equals(bonuses)) return;
+        float oldMaximum = getMaxCP(uuid);
+        if (bonuses.isEmpty()) equipmentMaxCpBonuses.remove(uuid);
+        else equipmentMaxCpBonuses.put(uuid, bonuses);
+        float maximum = getMaxCP(uuid);
+        double occupations = playerData.getMutableCpOccupations().stream()
+                .mapToDouble(AbilityData.CpOccupationData::getAmount).sum();
+        float available = Math.clamp(playerData.getCpData().getAvailableCP() + maximum - oldMaximum,
+                0f, (float) Math.max(0, maximum - occupations));
+        playerData.getCpData().setAvailableCP(available, maximum);
+        enterOverloadIfDepleted(uuid, playerData.getCpData());
+        playerData.markDirty();
+        syncManager.schedulePlayerSync(uuid, SyncTypes.CP_DATA);
+    }
+
+    public AbilityResourceAccount mpAccount(ServerPlayer player) {
+        var intrinsic = intrinsicMpAccount(player.getUUID());
+        var type = PortableAbilityResources.resourceType(playerDataManager.getPlayerAbilityCategory(player.getUUID()));
+        return type == null ? intrinsic : PortableAbilityResources.account(player, type, intrinsic,
+                () -> {
+                    player.getInventory().setChanged();
+                    syncManager.schedulePlayerSync(player.getUUID(), SyncTypes.CP_DATA);
+                });
+    }
+
+    private AbilityResourceAccount intrinsicMpAccount(UUID uuid) {
+        return new AbilityResourceAccount() {
+            @Override public double current() { return getCurrMP(uuid); }
+            @Override public double capacity() { return getMaxMP(uuid); }
+            @Override public boolean tryConsume(double amount) {
+                if (!Double.isFinite(amount) || amount < 0 || amount > current() + CP_EPSILON) return false;
+                if (amount > 0) {
+                    setCurrMP(uuid, (float) Math.max(0, current() - amount));
+                    syncManager.schedulePlayerSync(uuid, SyncTypes.CP_DATA);
+                }
+                return true;
+            }
+            @Override public double recover(double amount) {
+                if (!Double.isFinite(amount) || amount <= 0) return 0;
+                double received = Math.min(amount, Math.max(0, capacity() - current()));
+                if (received > 0) {
+                    setCurrMP(uuid, (float) (current() + received));
+                    syncManager.schedulePlayerSync(uuid, SyncTypes.CP_DATA);
+                }
+                return received;
+            }
+        };
     }
 }

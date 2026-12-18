@@ -1,12 +1,10 @@
 package org.academy.internal.common.ability.program.registry;
 
+import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.ProgramNodeType;
 import org.academy.api.common.registries.Registries;
 
-/**
- * Production lookup backed by the synchronized NeoForge program-node registry.
- */
 public final class RegistryProgramNodeLookup implements ProgramNodeLookup {
     public static final RegistryProgramNodeLookup INSTANCE = new RegistryProgramNodeLookup();
 

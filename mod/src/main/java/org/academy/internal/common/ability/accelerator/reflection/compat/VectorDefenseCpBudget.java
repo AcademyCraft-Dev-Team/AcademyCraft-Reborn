@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.reflection.compat;
 
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.internal.server.ability.AbilitySystemServer;
 
@@ -8,9 +9,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Shared rolling CP charge limits for vector-defense damage and projectile handling.
- */
 public final class VectorDefenseCpBudget {
     public static final double MAX_CP_PER_SECOND_RATIO = 0.40D;
     public static final long WINDOW_TICKS = 20L;
@@ -27,13 +25,19 @@ public final class VectorDefenseCpBudget {
         if (player == null || channel == null) return Float.NaN;
         var system = AbilitySystemServer.getSystem(player);
         var playerId = player.getUUID();
+        return limitBaseCost(player, channel, requestedBaseCost, system.getPlayerCalculationIntensity(playerId),
+                system.getPlayerMaxCP(playerId));
+    }
+
+    public static float limitBaseCost(LivingEntity player, Channel channel, float requestedBaseCost,
+                                      float intensity, float capacity) {
+        var playerId = player.getUUID();
         var gameTime = player.level().getGameTime();
         var window = WINDOWS.computeIfAbsent(new BudgetKey(playerId, channel), _ -> new Window());
         var spentActualCp = window.spentSince(gameTime, gameTime - WINDOW_TICKS + 1L);
         return limitBaseCost(
                 requestedBaseCost,
-                system.getPlayerCalculationIntensity(playerId),
-                system.getPlayerMaxCP(playerId),
+                intensity, capacity,
                 spentActualCp
         );
     }
@@ -58,14 +62,14 @@ public final class VectorDefenseCpBudget {
         return Float.isFinite(allowedBaseCost) ? allowedBaseCost : Float.NaN;
     }
 
-    public static void record(ServerPlayer player, Channel channel, float actualCpCost) {
+    public static void record(LivingEntity player, Channel channel, float actualCpCost) {
         if (player == null || channel == null
                 || !(actualCpCost > 0.0f) || !Float.isFinite(actualCpCost)) return;
         WINDOWS.computeIfAbsent(new BudgetKey(player.getUUID(), channel), _ -> new Window())
                 .record(player.level().getGameTime(), actualCpCost);
     }
 
-    public static void clear(ServerPlayer player) {
+    public static void clear(LivingEntity player) {
         if (player != null) {
             WINDOWS.keySet().removeIf(key -> key.playerId().equals(player.getUUID()));
         }

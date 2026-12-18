@@ -1,7 +1,7 @@
 {
   "version": 1,
   "kind": "vfx",
-  "id": "editor",
+  "id": "thunder_lance",
   "parameters": [
     {
       "id": "time",
@@ -9,7 +9,7 @@
       "type": "FLOAT",
       "default": {
         "type": "FLOAT",
-        "value": -1.0
+        "value": -1
       }
     },
     {
@@ -18,7 +18,7 @@
       "type": "FLOAT",
       "default": {
         "type": "FLOAT",
-        "value": 42.0
+        "value": 42
       }
     },
     {
@@ -27,7 +27,7 @@
       "type": "FLOAT",
       "default": {
         "type": "FLOAT",
-        "value": 1.0
+        "value": 1
       }
     },
     {
@@ -36,7 +36,16 @@
       "type": "FLOAT",
       "default": {
         "type": "FLOAT",
-        "value": 1.0
+        "value": 1
+      }
+    },
+    {
+      "id": "flicker_rate",
+      "name": "flicker rate",
+      "type": "FLOAT",
+      "default": {
+        "type": "FLOAT",
+        "value": 18
       }
     },
     {
@@ -45,7 +54,7 @@
       "type": "FLOAT",
       "default": {
         "type": "FLOAT",
-        "value": 32.0
+        "value": 32
       }
     },
     {
@@ -54,7 +63,7 @@
       "type": "FLOAT",
       "default": {
         "type": "FLOAT",
-        "value": 0.008
+        "value": 0.17
       }
     },
     {
@@ -63,7 +72,7 @@
       "type": "FLOAT",
       "default": {
         "type": "FLOAT",
-        "value": 1.1
+        "value": 0.85
       }
     },
     {
@@ -72,7 +81,16 @@
       "type": "FLOAT",
       "default": {
         "type": "FLOAT",
-        "value": 4.0
+        "value": 5
+      }
+    },
+    {
+      "id": "forks",
+      "name": "forks",
+      "type": "FLOAT",
+      "default": {
+        "type": "FLOAT",
+        "value": 3
       }
     },
     {
@@ -81,7 +99,7 @@
       "type": "FLOAT",
       "default": {
         "type": "FLOAT",
-        "value": 0.6
+        "value": 0.75
       }
     },
     {
@@ -99,22 +117,20 @@
       "id": "discharge",
       "type": "SPAWN",
       "name": "01 / 蓝色外晕 · 白色细芯 · 空间折返",
-      "x": 0.0,
-      "y": 0.0,
+      "x": 0,
+      "y": 0,
       "blocks": [
         {
           "id": "current",
-          "type": "vfx.block.electric_tree",
+          "type": "vfx.block.electric_bolt",
           "properties": {
-            "duration": "0.5",
-            "spread": "0.15",
-            "split": "2",
             "length": "32",
-            "growth_time": "0.15",
-            "density": "1.45",
-            "width": "0.008",
-            "strands": "4",
-            "depth": "3"
+            "width": "0.17",
+            "spread": "0.85",
+            "strands": "5",
+            "forks": "3",
+            "duration": "0.75",
+            "density": "1.45"
           }
         }
       ]
@@ -123,27 +139,27 @@
       "id": "render",
       "type": "OUTPUT",
       "name": "02 / 与超电磁炮共用电弧材质",
-      "x": 650.0,
-      "y": 0.0,
+      "x": 650,
+      "y": 0,
       "blocks": [
         {
           "id": "electric_out",
           "type": "vfx.block.output_arc",
           "properties": {
-            "layer": "electricity",
-            "branch_count": "0",
-            "branch_brightness_scale": "1",
-            "thickness": "1",
-            "sparks": "0",
-            "branch_depth": "0",
             "vertex": "academy:core/vfxgraph_arc",
+            "shader": "academy:core/vfxgraph_axial_burst",
             "blend": "glow",
-            "overall_scale": "1",
-            "emission": "6.0",
-            "shader": "academy:core/vfxgraph_arc",
+            "layer": "electricity",
+            "thickness": "1",
+            "emission": "1.15",
+            "sparks": "0",
             "segments": "12",
+            "overall_scale": "1",
+            "branch_depth": "0",
+            "branch_count": "0",
+            "noise_strength": "0",
             "drift_speed": "0",
-            "noise_strength": "0"
+            "branch_brightness_scale": "1"
           }
         }
       ]

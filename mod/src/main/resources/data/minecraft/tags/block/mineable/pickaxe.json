@@ -17,6 +17,12 @@
     "academy:wind_gen_base",
     "academy:wind_gen_pillar",
     "academy:wind_gen_top",
-    "academy:wireless_node"
+    "academy:wireless_node",
+    "academy:satellite_launch_pad",
+    "academy:geothermal_gen",
+    "academy:aerospace_signal_cabin",
+    "academy:energy_laser_tower",
+    "academy:misaka_dining_table",
+    "academy:hibernation_pod"
   ]
 }

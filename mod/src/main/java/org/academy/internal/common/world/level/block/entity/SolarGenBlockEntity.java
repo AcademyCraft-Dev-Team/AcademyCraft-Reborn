@@ -20,6 +20,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.wireless.WirelessUser;
 import org.academy.internal.common.util.EnergyChargeHelper;
+import org.academy.internal.common.world.level.block.GeothermalGenBlock;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
@@ -38,13 +39,31 @@ public final class SolarGenBlockEntity extends BlockEntity implements WirelessUs
     private State state = State.SUNNY;
 
     public SolarGenBlockEntity(BlockPos pos, BlockState blockState) {
-        super(BlockEntityTypes.SOLAR_GEN.get(), pos, blockState);
+        super(blockState.getBlock() instanceof GeothermalGenBlock
+                ? BlockEntityTypes.GEOTHERMAL_GEN.get() : BlockEntityTypes.SOLAR_GEN.get(), pos, blockState);
     }
 
     public static void tick(Level level, BlockPos pos, BlockState state, SolarGenBlockEntity blockEntity) {
         if (!level.isClientSide()) blockEntity.energyUpdates.flush(blockEntity, blockEntity.energyStored);
         blockEntity.ticks++;
 
+        var output = blockEntity.isGeothermal() ? blockEntity.geothermalOutput() : blockEntity.solarOutput(level, pos);
+        if (level.isClientSide()) return;
+        blockEntity.setEnergyStored(blockEntity.energyStored + output);
+        if (EnergyChargeHelper.transferToItem(blockEntity, blockEntity, 0, OUTPUT_TRANSFER_RATE) > 0) {
+            blockEntity.setChanged();
+        }
+    }
+
+    public boolean isGeothermal() {
+        return getBlockState().getBlock() instanceof GeothermalGenBlock;
+    }
+
+    public int geothermalOutput() {
+        return level == null ? 0 : GeneratorOutput.geothermal(level.getBlockState(worldPosition.below()));
+    }
+
+    private int solarOutput(Level level, BlockPos pos) {
         var target = level.getBrightness(LightLayer.SKY, pos) - level.getSkyDarken();
         var sunAngle = level.environmentAttributes().getValue(EnvironmentAttributes.SUN_ANGLE, pos) * (float) (Mth.PI / 180.0);
         if (target > 0) {
@@ -55,24 +74,19 @@ public final class SolarGenBlockEntity extends BlockEntity implements WirelessUs
 
         var brightness = Mth.clamp(target, 0, 15);
         var hasBrightness = brightness != 0;
-        blockEntity.foldingState.animateWhen(!hasBrightness, blockEntity.ticks);
-        blockEntity.unfoldingState.animateWhen(hasBrightness, blockEntity.ticks);
-        blockEntity.setEnergyStored(blockEntity.energyStored + GeneratorOutput.solar(brightness));
-        if (!level.isClientSide()
-                && EnergyChargeHelper.transferToItem(
-                blockEntity, blockEntity, 0, OUTPUT_TRANSFER_RATE) > 0) {
-            blockEntity.setChanged();
-        }
+        foldingState.animateWhen(!hasBrightness, ticks);
+        unfoldingState.animateWhen(hasBrightness, ticks);
 
         if (level.isRainingAt(pos) || level.isRainingAt(pos.above())) {
-            blockEntity.state = State.RAINY;
+            state = State.RAINY;
         } else {
             if (hasBrightness) {
-                blockEntity.state = State.SUNNY;
+                state = State.SUNNY;
             } else {
-                blockEntity.state = State.NIGHT;
+                state = State.NIGHT;
             }
         }
+        return GeneratorOutput.solar(brightness);
     }
 
     @Override

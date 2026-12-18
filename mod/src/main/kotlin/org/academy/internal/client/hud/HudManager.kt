@@ -11,6 +11,7 @@ import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.fml.common.EventBusSubscriber
 import org.academy.AcademyCraft
 import org.academy.AcademyCraftClient
+import org.academy.api.client.ability.ClientAddonHooks
 import org.academy.api.client.gui.imgui.ImGuiUIDebugger
 import org.academy.api.client.gui.imgui.ImGuiUtilApi
 import org.academy.api.client.gui.widget.WidgetContainer
@@ -22,16 +23,13 @@ import org.academy.api.client.thread.RenderThread
 import org.academy.api.client.vanilla.MainLoopEvent
 import org.academy.api.common.profiler.AcademyProfiler
 import org.academy.internal.client.hud.ability.AbilityInfoHud
-import org.academy.internal.client.hud.ability.ControlledTargetsHud
 import org.academy.internal.client.hud.ability.ToggleStatusHud
+import org.academy.internal.client.misaka.EquipmentLockHud
 import org.academy.internal.client.profiler.ProfilerClientHooks
 import org.joml.Vector4f
 import org.slf4j.Logger
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * 负责管理本模组内置的 UI 帧缓冲区与 HUD 喵
- */
 @EventBusSubscriber(Dist.CLIENT)
 object HudManager {
     val logger: Logger = AcademyCraft.getLogger()
@@ -39,24 +37,32 @@ object HudManager {
     fun initRender() {
     }
 
-    private fun inspectableRoots(): List<Pair<String, WidgetContainer>> = listOf(
-        "ability" to AbilityInfoHud.instance.root,
-        "toggle_status" to ToggleStatusHud.instance.root,
-        "mental_control" to ControlledTargetsHud.instance.root,
-        "terminal" to TerminalHud.INSTANCE.root,
-    )
+    private fun inspectableRoots(): List<Pair<String, WidgetContainer>> = buildList {
+        add("ability" to AbilityInfoHud.instance.root)
+        add("toggle_status" to ToggleStatusHud.instance.root)
+        add("equipment_lock" to EquipmentLockHud.root)
+        for (overlay in ClientAddonHooks.hudOverlays()) {
+            add(overlay.id() to overlay.root())
+        }
+        add("terminal" to TerminalHud.INSTANCE.root)
+    }
 
     fun initMain() {
         TerminalHud.initMain()
         AbilityInfoHud.initMain()
         ToggleStatusHud.initMain()
-        ControlledTargetsHud.initMain()
+        EquipmentLockHud.init()
+        for (overlay in ClientAddonHooks.hudOverlays()) {
+            overlay.initMain()
+        }
     }
 
     fun rebuildHudLayouts() {
         AbilityInfoHud.instance.rebuildLayout()
         ToggleStatusHud.instance.rebuildLayout()
-        ControlledTargetsHud.instance.rebuildLayout()
+        for (overlay in ClientAddonHooks.hudOverlays()) {
+            overlay.rebuildLayout()
+        }
     }
 
     @RenderThread
@@ -64,9 +70,6 @@ object HudManager {
         rebuildHudLayouts()
     }
 
-    /**
-     * 由 Main 线程调用喵, 生成 SubmittedCommand 列表喵
-     */
     @SubscribeEvent
     fun onMainLoop(event: MainLoopEvent?) {
         if (!AcademyCraftClient.isRenderInitialized()) return
@@ -80,7 +83,10 @@ object HudManager {
         TerminalHud.INSTANCE.perform(mouseX, mouseY, deltaPartialTick)
         AbilityInfoHud.instance.perform(mouseX, mouseY, deltaPartialTick)
         ToggleStatusHud.instance.perform(mouseX, mouseY, deltaPartialTick)
-        ControlledTargetsHud.instance.perform(mouseX, mouseY, deltaPartialTick)
+        EquipmentLockHud.perform(mouseX, mouseY, deltaPartialTick)
+        for (overlay in ClientAddonHooks.hudOverlays()) {
+            overlay.perform(mouseX, mouseY, deltaPartialTick)
+        }
     }
 
     fun render() {
@@ -124,7 +130,10 @@ object HudManager {
             AbilityInfoHud.instance.render(main)
             AcademyProfiler.popPush("academy.hud.toggle")
             ToggleStatusHud.instance.render(main)
-            ControlledTargetsHud.instance.render(main)
+            EquipmentLockHud.render(main)
+            for (overlay in ClientAddonHooks.hudOverlays()) {
+                overlay.render(main)
+            }
             TerminalHud.INSTANCE.render(width, height, uiColor, uiDepth, drewStencil)
             AcademyProfiler.pop()
 

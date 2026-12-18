@@ -1,23 +1,24 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
+
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.ServerChatEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.ServerChatEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
-import org.jspecify.annotations.Nullable;
+import org.academy.api.common.ability.event.SkillExecutionFinishEvent;
+import org.academy.api.server.ability.program.ProgramSkillCasting;
+import net.minecraft.resources.Identifier;
 
 import java.util.*;
 
-/**
- * Server-authoritative automatic entry dispatch for every programmable ability category.
- */
 @EventBusSubscriber
 public final class AbilityProgramTriggerRuntime {
     private static final Map<UUID, MovementState> MOVEMENT = new HashMap<>();
@@ -28,8 +29,45 @@ public final class AbilityProgramTriggerRuntime {
     private static final Map<UUID, Object> MELEE_TARGETS = new HashMap<>();
     private static final Map<UUID, String> CHAT_MESSAGES = new HashMap<>();
     private static final Map<UUID, UUID> CHAT_SENDERS = new HashMap<>();
+    private static final Map<UUID, Identifier> TRIGGER_SKILLS = new HashMap<>();
+    private static final ScopedValue<Launch> LAUNCH = ScopedValue.newInstance();
 
     private AbilityProgramTriggerRuntime() {
+    }
+
+    static boolean executing(ServerPlayer player) {
+        return EXECUTING.contains(player.getUUID());
+    }
+
+    static void launch(ServerPlayer player, Projectile shot) {
+        var launch = new Launch(player, shot.getUUID());
+        ScopedValue.where(LAUNCH, launch).run(() -> dispatch(player, ProgramTriggers.Type.OWNED_PROJECTILE, null));
+    }
+
+    static Optional<UUID> currentLaunch(Object caster) {
+        return LAUNCH.isBound() && LAUNCH.get().player() == caster
+                ? Optional.of(LAUNCH.get().projectile()) : Optional.empty();
+    }
+
+    private record Launch(ServerPlayer player, UUID projectile) {}
+
+    @SubscribeEvent
+    public static void onSkillFinished(SkillExecutionFinishEvent event) {
+        if (event.continuous() || !event.successful()) return;
+        var player = event.context().player();
+        var id = player.getUUID();
+        if (EXECUTING.contains(id) || ProgramSkillCasting.isProgramCast(player)) return;
+        var previous = TRIGGER_SKILLS.put(id, event.context().skill().getKey());
+        try {
+            dispatch(player, ProgramTriggers.Type.SKILL, null);
+        } finally {
+            if (previous == null) TRIGGER_SKILLS.remove(id);
+            else TRIGGER_SKILLS.put(id, previous);
+        }
+    }
+
+    static Identifier currentTriggerSkill(UUID player) {
+        return TRIGGER_SKILLS.get(player);
     }
 
     @SubscribeEvent
@@ -44,7 +82,14 @@ public final class AbilityProgramTriggerRuntime {
         var player = event.getPlayer();
         var message = ProgramChatHistory.slice(event.getRawText(), 0,
                 ProgramChatHistory.MAX_CODE_POINTS);
-        var recipients = List.copyOf(player.level().getServer().getPlayerList().getPlayers());
+        var privateMessage = ProgramChatActions.privateForSender(player.getUUID(), message);
+        var recipients = privateMessage ? List.of(player)
+                : List.copyOf(player.level().getServer().getPlayerList().getPlayers());
+        if (privateMessage) {
+            event.setCanceled(true);
+            player.sendSystemMessage(event.getMessage());
+        }
+        ProgramChatHistory.recordSentCoordinates(player.getUUID(), message);
         recipients.forEach(recipient -> ProgramChatHistory.record(recipient, message));
         for (var recipient : recipients) {
             var id = recipient.getUUID();
@@ -119,11 +164,11 @@ public final class AbilityProgramTriggerRuntime {
             UUID programId,
             int slot,
             ProgramTriggers.Type trigger,
-            CommonProgramNodeCatalog.@Nullable MovementCondition movement,
+            CommonProgramNodeCatalog.MovementCondition movement,
             long loopIndex
     ) {
         var id = player.getUUID();
-        return new ProgramInvocationContext(
+        var invocation = new ProgramInvocationContext(
                 programId,
                 slot,
                 trigger,
@@ -134,6 +179,10 @@ public final class AbilityProgramTriggerRuntime {
                 MELEE_TARGETS.get(id),
                 CHAT_MESSAGES.get(id)
         );
+        if (trigger == ProgramTriggers.Type.OWNED_PROJECTILE) {
+            currentLaunch(player).ifPresent(invocation::bindLaunch);
+        }
+        return invocation;
     }
 
     @SubscribeEvent
@@ -186,13 +235,14 @@ public final class AbilityProgramTriggerRuntime {
         CHAT_MESSAGES.remove(id);
         CHAT_SENDERS.remove(id);
         ProgramChatHistory.clear(id);
+        ProgramChatActions.clear(id);
         ProgramTriggers.clear(id);
     }
 
     private static void dispatch(
             ServerPlayer player,
             ProgramTriggers.Type type,
-            CommonProgramNodeCatalog.@Nullable MovementCondition movement
+            CommonProgramNodeCatalog.MovementCondition movement
     ) {
         var id = player.getUUID();
         if (!EXECUTING.add(id)) return;

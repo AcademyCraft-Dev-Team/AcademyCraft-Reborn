@@ -18,8 +18,10 @@ import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
@@ -189,6 +191,7 @@ public final class ThunderLance extends Skill {
 
             var result = LinearAttackExecutor.execute(level, resolved, payload);
             if (milestone >= 3) branchDoubleHit(player, level, result, source, damage);
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_SPEAR_THRUST, 10);
         }
 
         private static void branchDoubleHit(ServerPlayer player, ServerLevel level,

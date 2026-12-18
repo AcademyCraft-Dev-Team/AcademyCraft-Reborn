@@ -4,13 +4,6 @@ import java.util.EnumSet;
 import java.util.Objects;
 import java.util.Set;
 
-/**
- * One composable contribution to world simulation speed.
- *
- * <p>Applicable fields multiply. A scale of zero is a hard pause whose source
- * may be ignored by an immune entity. Positive scales remain effective even
- * for time-stop-immune entities.</p>
- */
 public record TemporalField(
         TemporalScope scope,
         Set<TemporalChannel> channels,
@@ -56,16 +49,10 @@ public record TemporalField(
         return new TemporalField(scope, channels, 0.0D, source);
     }
 
-    /**
-     * Creates a field over every world-simulation channel.
-     */
     public static TemporalField worldScale(TemporalScope scope, double scale) {
         return scale(scope, TemporalChannel.worldSimulation(), scale);
     }
 
-    /**
-     * Creates a hard pause over every world-simulation channel.
-     */
     public static TemporalField worldPause(
             TemporalScope scope,
             TemporalPauseSource source

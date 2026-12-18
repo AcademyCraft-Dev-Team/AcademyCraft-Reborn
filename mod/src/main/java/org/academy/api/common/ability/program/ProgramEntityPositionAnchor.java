@@ -1,8 +1,5 @@
 package org.academy.api.common.ability.program;
 
-/**
- * Vertical reference point used when converting an entity into a world position.
- */
 public enum ProgramEntityPositionAnchor {
     FEET("feet"),
     CENTER("center"),

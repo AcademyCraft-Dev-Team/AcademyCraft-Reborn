@@ -10,10 +10,6 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The view-distance bound is the load-safety contract for the map: it is what stops one player's map
- * page from pinning an arbitrary amount of terrain in memory.
- */
 class ChunkMapViewServiceBoundTest {
     private static final ResourceKey<Level> OVERWORLD =
             ResourceKey.create(Registries.DIMENSION, Identifier.parse("minecraft:overworld"));
@@ -29,11 +25,8 @@ class ChunkMapViewServiceBoundTest {
     void anOversizedRequestIsShrunkAroundItsCentre() {
         var requested = ChunkLeapRegion.ofChunks(OVERWORLD, 0, 0, 64, 64);
         var bounded = ChunkMapViewService.boundByViewDistance(10, requested);
-        // A view distance below the usable minimum is raised to it: a map of two chunks would be
-        // useless, and the minimum is still trivial to load.
         assertEquals(16, bounded.width());
         assertEquals(16, bounded.height());
-        // Centre preserved: (0 + 64/2) - 16/2 = 24.
         assertEquals(24, bounded.minChunkX());
         assertEquals(24, bounded.minChunkZ());
     }
@@ -46,7 +39,6 @@ class ChunkMapViewServiceBoundTest {
 
     @Test
     void aTinyViewDistanceStillGetsAUsableRegion() {
-        // A player with view distance 2 should still be able to read a small area rather than a sliver.
         var requested = ChunkLeapRegion.ofChunks(OVERWORLD, 0, 0, 64, 64);
         var bounded = ChunkMapViewService.boundByViewDistance(2, requested);
         assertTrue(bounded.width() >= 2, "should not collapse below a couple of chunks");

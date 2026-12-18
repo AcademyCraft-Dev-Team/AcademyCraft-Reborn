@@ -1,18 +1,11 @@
 package org.academy.api.server.time;
 
-/**
- * Shared scale composition rules for time domains.
- */
 public final class TemporalScale {
     public static final double DEFAULT_MAX_SCALE = 8.0D;
 
     private TemporalScale() {
     }
 
-    /**
-     * Multiplies all applicable scales. A zero scale is a hard pause unless
-     * the subject is immune to that pause source.
-     */
     public static double compose(
             Iterable<Double> scales,
             boolean pauseImmune,

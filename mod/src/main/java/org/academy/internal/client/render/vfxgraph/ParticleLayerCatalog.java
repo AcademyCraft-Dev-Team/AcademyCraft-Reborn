@@ -27,5 +27,19 @@ public final class ParticleLayerCatalog {
         layers.register("sky_cloud", (byte) 12);
         layers.register("sky_halo", (byte) 13);
         layers.register("iron_sand", (byte) 14);
+        layers.register("material_fan", (byte) 15);
+        layers.register("feather", (byte) 16);
+        layers.register("lamina", (byte) 17);
+        layers.register("stars", (byte) 18);
+        layers.register("twin_star", (byte) 19);
+        layers.register("motes", (byte) 20);
+        layers.register("ring", (byte) 21);
+        layers.register("shards", (byte) 22);
+        layers.register("shell", (byte) 23);
+        layers.register("sparks", (byte) 24);
+        layers.register("wave", (byte) 25);
+        layers.register("slash_inner", (byte) 26);
+        layers.register("slash_outer", (byte) 27);
+        layers.register("cloud", (byte) 28);
     }
 }

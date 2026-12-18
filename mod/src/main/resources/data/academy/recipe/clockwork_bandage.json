@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "C": "academy:imag_phase_circuit",
+    "L": "minecraft:leather",
+    "P": "academy:imag_phase_polymer",
+    "S": "minecraft:string"
+  },
+  "pattern": [
+    "SPS",
+    "LCL",
+    "SPS"
+  ],
+  "result": {
+    "id": "academy:clockwork_bandage"
+  }
+}

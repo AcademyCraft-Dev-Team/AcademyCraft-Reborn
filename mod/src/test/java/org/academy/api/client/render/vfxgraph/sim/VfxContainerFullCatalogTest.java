@@ -45,6 +45,7 @@ class VfxContainerFullCatalogTest {
     @Test
     void fullBlockCatalogRegistered() {
         String[] expected = {
+                "vfx.block.planar_sheet", "vfx.block.mul_alpha",
                 "vfx.block.spawn_rate", "vfx.block.spawn_burst", "vfx.block.spawn_periodic", "vfx.block.spawn_distance",
                 "vfx.block.init_position", "vfx.block.init_velocity", "vfx.block.init_color", "vfx.block.init_size",
                 "vfx.block.init_rotation", "vfx.block.init_lifetime", "vfx.block.init_mass", "vfx.block.init_randomize",
@@ -68,7 +69,9 @@ class VfxContainerFullCatalogTest {
                 "vfx.block.electric_ring", "vfx.block.ball_lightning",
                 "vfx.block.material_sheets", "vfx.block.iron_sand", "vfx.block.organic_strands", "vfx.block.cloud_vortex",
                 "vfx.block.output_distortion_ring", "vfx.block.output_screen_flash",
-                "vfx.block.output_instanced_tex", "vfx.block.output_block_geometry"
+                "vfx.block.output_instanced_tex", "vfx.block.output_block_geometry",
+                "vfx.block.bound_path_strip", "vfx.block.output_curve_strip", "vfx.block.material_fan",
+                "vfx.block.feather_array", "vfx.block.surface_laminae", "vfx.block.output_material_surface"
         };
         for (var id : expected) {
             assertNotNull(blocks.find(id), "block should be registered: " + id);

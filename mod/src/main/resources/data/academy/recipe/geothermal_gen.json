@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "I": "academy:imag_phase_ingot",
+    "M": "minecraft:magma_block",
+    "P": "academy:imag_phase_polymer",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "CRC",
+    "IMI",
+    "PCP"
+  ],
+  "result": {
+    "id": "academy:geothermal_gen"
+  }
+}

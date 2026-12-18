@@ -16,11 +16,12 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
 
-/**
- * Immutable, origin-relative block and block-entity data for a movable structure.
- */
 public final class BlockStructureSnapshot {
     public static final int MAX_BLOCKS = 4_096;
     public static final int MAX_COLLISION_BOXES_PER_BLOCK = 64;

@@ -26,9 +26,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.IntFunction;
 
-/**
- * Full authoritative temporal snapshot; session revisions discard stale delivery.
- */
 @PacketTarget(ThreadType.CLIENT)
 public final class TemporalImmunitySyncPacket
         extends Packet<ClientPacketListener, TemporalImmunitySyncPacket> {

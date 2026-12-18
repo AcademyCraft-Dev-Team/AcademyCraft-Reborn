@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProgramGraphValidatorTest {
-    private static final Identifier MENTALOUT = AcademyCraft.academy("mentalout");
+    private static final Identifier TEST_CATEGORY = AcademyCraft.academy("precision");
     private static final Identifier MELTDOWNER = AcademyCraft.academy("meltdowner");
     private static final Identifier CONTROL = AcademyCraft.academy("program_capability/mental_control");
     private static final Identifier ENTRY = AcademyCraft.academy("program_node/on_cast");
@@ -34,7 +34,7 @@ class ProgramGraphValidatorTest {
                 List.of(edge(1, "flow", 2, "flow"))
         );
 
-        var result = validate(graph, types, MENTALOUT, Set.of(CONTROL));
+        var result = validate(graph, types, TEST_CATEGORY, Set.of(CONTROL));
 
         assertTrue(result.valid());
     }
@@ -47,7 +47,7 @@ class ProgramGraphValidatorTest {
                 List.of()
         );
 
-        var result = validate(graph, types, MENTALOUT, Set.of(CONTROL));
+        var result = validate(graph, types, TEST_CATEGORY, Set.of(CONTROL));
 
         assertTrue(result.valid(), () -> result.diagnostics().toString());
     }
@@ -60,7 +60,7 @@ class ProgramGraphValidatorTest {
                 List.of()
         );
 
-        var result = validate(graph, types, MENTALOUT, Set.of(CONTROL));
+        var result = validate(graph, types, TEST_CATEGORY, Set.of(CONTROL));
 
         assertFalse(result.valid());
         assertHas(result.diagnostics(), ProgramDiagnosticCode.NO_ENTRY);
@@ -74,7 +74,7 @@ class ProgramGraphValidatorTest {
                 List.of()
         );
 
-        var result = validate(graph, types, MENTALOUT, Set.of(CONTROL));
+        var result = validate(graph, types, TEST_CATEGORY, Set.of(CONTROL));
 
         assertFalse(result.valid());
         assertHas(result.diagnostics(), ProgramDiagnosticCode.UNREACHABLE_FLOW_NODE);
@@ -91,7 +91,7 @@ class ProgramGraphValidatorTest {
         );
 
         var wrongCategory = validate(graph, types, MELTDOWNER, Set.of(CONTROL));
-        var missingCapability = validate(graph, types, MENTALOUT, Set.of());
+        var missingCapability = validate(graph, types, TEST_CATEGORY, Set.of());
 
         assertHas(wrongCategory.diagnostics(), ProgramDiagnosticCode.CATEGORY_MISMATCH);
         assertHas(missingCapability.diagnostics(), ProgramDiagnosticCode.CAPABILITY_MISSING);
@@ -116,8 +116,8 @@ class ProgramGraphValidatorTest {
                 )
         );
 
-        var flowResult = validate(flowLoop, types, MENTALOUT, Set.of(CONTROL));
-        var dataResult = validate(dataCycle, types, MENTALOUT, Set.of(CONTROL));
+        var flowResult = validate(flowLoop, types, TEST_CATEGORY, Set.of(CONTROL));
+        var dataResult = validate(dataCycle, types, TEST_CATEGORY, Set.of(CONTROL));
 
         assertTrue(flowResult.valid());
         assertHas(dataResult.diagnostics(), ProgramDiagnosticCode.DATA_CYCLE);
@@ -131,7 +131,7 @@ class ProgramGraphValidatorTest {
                 List.of(edge(2, "value", 3, "value"))
         );
 
-        var result = validate(graph, types, MENTALOUT, Set.of(CONTROL));
+        var result = validate(graph, types, TEST_CATEGORY, Set.of(CONTROL));
 
         assertFalse(result.valid());
         assertHas(result.diagnostics(), ProgramDiagnosticCode.TYPE_MISMATCH);
@@ -150,7 +150,7 @@ class ProgramGraphValidatorTest {
         ));
         types.put(ACTION, type(
                 ProgramNodeRole.ACTION,
-                new ProgramNodeScope(Set.of(MENTALOUT), Set.of(CONTROL)),
+                new ProgramNodeScope(Set.of(TEST_CATEGORY), Set.of(CONTROL)),
                 new ProgramNodeSchema(
                         List.of(ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW)),
                         List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW))

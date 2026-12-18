@@ -3,7 +3,7 @@ package org.academy.internal.common.util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.Container;
-import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -15,7 +15,6 @@ import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.academy.api.common.energy.AcademyEnergyItem;
 import org.academy.api.common.wireless.WirelessUser;
-import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -23,20 +22,17 @@ import java.util.IdentityHashMap;
 import java.util.OptionalDouble;
 
 public final class EnergyChargeHelper {
-    private static final EquipmentSlot[] ARMOR_SLOTS = {
-            EquipmentSlot.HEAD,
-            EquipmentSlot.CHEST,
-            EquipmentSlot.LEGS,
-            EquipmentSlot.FEET
-    };
-
     private EnergyChargeHelper() {
     }
 
-    public static int charge(@Nullable EnergyHandler handler) {
+    public static int charge(EnergyHandler handler) {
+        return charge(handler, Integer.MAX_VALUE);
+    }
+
+    private static int charge(EnergyHandler handler, int output) {
         if (handler == null) return 0;
         try (var transaction = Transaction.openRoot()) {
-            var inserted = handler.insert(Integer.MAX_VALUE, transaction);
+            var inserted = handler.insert(output, transaction);
             if (inserted > 0) transaction.commit();
             return inserted;
         }
@@ -51,9 +47,6 @@ public final class EnergyChargeHelper {
         return charge(access.getCapability(Capabilities.Energy.ITEM)) > 0;
     }
 
-    /**
-     * Transfers stored machine energy into an item capability in one server-side operation.
-     */
     public static int transferToItem(WirelessUser source, ItemStack stack, int maxTransfer) {
         if (source == null || stack.isEmpty() || maxTransfer <= 0) return 0;
         if (stack.getItem() instanceof AcademyEnergyItem energyItem) {
@@ -66,10 +59,6 @@ public final class EnergyChargeHelper {
         );
     }
 
-    /**
-     * Transfers into an actual container slot, preserving item replacements made by NeoForge
-     * energy handlers when their data components change.
-     */
     public static int transferToItem(
             WirelessUser source,
             Container container,
@@ -85,7 +74,7 @@ public final class EnergyChargeHelper {
             if (transferred > 0) container.setChanged();
             return transferred;
         }
-        var access = ItemAccess.forHandlerIndex(VanillaContainerWrapper.of(container), slot);
+        var access = ItemAccess.forHandlerIndexStrict(VanillaContainerWrapper.of(container), slot);
         return transferToEnergyHandler(
                 source,
                 access.getCapability(Capabilities.Energy.ITEM),
@@ -110,7 +99,7 @@ public final class EnergyChargeHelper {
 
     private static int transferToEnergyHandler(
             WirelessUser source,
-            @Nullable EnergyHandler handler,
+            EnergyHandler handler,
             int maxTransfer
     ) {
         if (handler == null) return 0;
@@ -136,18 +125,30 @@ public final class EnergyChargeHelper {
         if (stack.getItem() instanceof AcademyEnergyItem energyItem) {
             return energyItem.receiveEnergy(stack, 1, true) <= 0;
         }
-        var handler = ItemAccess.forStack(stack).getCapability(Capabilities.Energy.ITEM);
+
+        var container = new SimpleContainer(stack.copy());
+        var access = ItemAccess.forHandlerIndexStrict(VanillaContainerWrapper.of(container), 0);
+        var handler = access.getCapability(Capabilities.Energy.ITEM);
         if (handler == null) return true;
         try (var transaction = Transaction.openRoot()) {
-            return handler.insert(1, transaction) <= 0;
+            return handler.insert(stack.getCount(), transaction) <= 0;
         }
     }
 
     public static boolean chargeEquipment(LivingEntity entity) {
-        var charged = chargeItem(entity.getMainHandItem());
-        charged |= chargeItem(entity.getOffhandItem());
-        for (var slot : ARMOR_SLOTS) {
-            charged |= chargeItem(entity.getItemBySlot(slot));
+        var charged = false;
+        for (var slot : EquippedItemSlots.of(entity)) {
+            if (isEnergyItemFull(slot.get())) continue;
+            var container = slot.chargingContainer();
+            var stack = container.getItem(0);
+            var accepted = stack.getItem() instanceof AcademyEnergyItem item
+                    ? item.receiveEnergy(stack, Integer.MAX_VALUE, false)
+                    : charge(ItemAccess.forHandlerIndex(VanillaContainerWrapper.of(container), 0)
+                            .getCapability(Capabilities.Energy.ITEM));
+            if (accepted > 0) {
+                slot.set(container.getItem(0));
+                charged = true;
+            }
         }
         return charged;
     }
@@ -161,9 +162,7 @@ public final class EnergyChargeHelper {
     public static boolean hasFullyChargedEquipment(Player player, boolean includeHotbar) {
         var found = false;
         var stacks = new ArrayList<ItemStack>();
-        stacks.add(player.getMainHandItem());
-        stacks.add(player.getOffhandItem());
-        for (var slot : ARMOR_SLOTS) stacks.add(player.getItemBySlot(slot));
+        for (var slot : EquippedItemSlots.of(player)) stacks.add(slot.get());
         if (includeHotbar) {
             for (var slot = 0; slot < 9; slot++) stacks.add(player.getInventory().getItem(slot));
         }
@@ -175,12 +174,28 @@ public final class EnergyChargeHelper {
         return found;
     }
 
-    public static boolean chargeBlock(Level level, BlockPos pos, @Nullable Direction side) {
-        var charged = charge(level.getCapability(Capabilities.Energy.BLOCK, pos, side)) > 0;
-        if (charged) return true;
+    public static boolean chargeBlock(Level level, BlockPos pos, Direction side) {
+        return chargeBlock(level, pos, side, Integer.MAX_VALUE);
+    }
+
+    public static boolean chargeBlock(Level level, BlockPos pos, Direction side, int output) {
+        if (charge(level.getCapability(Capabilities.Energy.BLOCK, pos, side), output) > 0) return true;
+        if (side == null) {
+            for (var direction : Direction.values()) {
+                if (charge(level.getCapability(Capabilities.Energy.BLOCK, pos, direction), output) > 0) return true;
+            }
+        }
 
         if (level.getBlockEntity(pos) instanceof WirelessUser user) {
-            return user.receiveEnergy(Integer.MAX_VALUE, false) > 0;
+            return user.receiveEnergy(output, false) > 0;
+        }
+        return false;
+    }
+
+    public static boolean hasEntityEnergyStorage(LivingEntity entity) {
+        if (entity.getCapability(Capabilities.Energy.ENTITY, null) != null) return true;
+        for (var slot : EquippedItemSlots.of(entity)) {
+            if (hasEnergyStorage(slot.get())) return true;
         }
         return false;
     }
@@ -224,12 +239,8 @@ public final class EnergyChargeHelper {
         var handlers = new ArrayList<EnergyHandler>();
         var entityHandler = entity.getCapability(Capabilities.Energy.ENTITY, null);
         if (entityHandler != null) handlers.add(entityHandler);
-        var stacks = new ArrayList<ItemStack>();
-        stacks.add(entity.getMainHandItem());
-        stacks.add(entity.getOffhandItem());
-        for (var slot : ARMOR_SLOTS) stacks.add(entity.getItemBySlot(slot));
-        for (var stack : stacks) {
-            if (stack.isEmpty()) continue;
+        for (var slot : EquippedItemSlots.of(entity)) {
+            var stack = slot.get();
             if (stack.getItem() instanceof AcademyEnergyItem energyItem) {
                 stored += Math.max(0, energyItem.getEnergyStored(stack));
                 capacity += Math.max(0, energyItem.getMaxEnergyStored(stack));

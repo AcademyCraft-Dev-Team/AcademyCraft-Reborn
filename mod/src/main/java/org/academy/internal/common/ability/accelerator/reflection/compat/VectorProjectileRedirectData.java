@@ -1,6 +1,6 @@
 package org.academy.internal.common.ability.accelerator.reflection.compat;
 
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
 

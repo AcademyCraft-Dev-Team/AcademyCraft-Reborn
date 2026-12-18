@@ -1,9 +1,5 @@
 package org.academy.internal.common.ability.accelerator.program;
 
-/**
- * Player-selectable intent tier. The server runtime maps it to skill level, proficiency, CP cost,
- * velocity and damage bounds; it is never a raw gameplay multiplier.
- */
 public enum AcceleratorProgramStrength {
     CONTROLLED(0),
     STANDARD(1),

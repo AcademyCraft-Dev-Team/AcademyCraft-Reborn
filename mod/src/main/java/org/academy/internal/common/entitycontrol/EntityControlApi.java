@@ -3,9 +3,9 @@ package org.academy.internal.common.entitycontrol;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import org.academy.api.server.entity.EntityExecutionService;
+import org.academy.api.server.entity.VitalSuppressionService;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
-import org.academy.internal.server.damage.HealthLossGuards;
-import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -14,27 +14,22 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * High-version true-health bridge used by CTA and Platinum Wing.
- *
- * <p>Vanilla entities use their normal health attribute. Entities exposing a custom health pool
- * through conventional true/real/current-health methods or fields are resolved once per class and
- * accessed directly. The state layer supplies the locks and temporary caps used by the original
- * 1.21.1 implementation without tying the port to legacy synched-data internals.</p>
- */
 public final class EntityControlApi {
     private static final float EPSILON = 0.05f;
     private static final Map<UUID, State> STATES = new ConcurrentHashMap<>();
     private static final ThreadLocal<Boolean> BYPASS_GUARDS = ThreadLocal.withInitial(() -> false);
-    private static final ClassValue<NumericAccessor> HEALTH_ACCESSORS = new ClassValue<>() {
+    private record HealthReader(NumericAccessor numeric, HealthGetterStorage.Shape shape) {}
+
+    private static final ClassValue<HealthReader> HEALTH_ACCESSORS = new ClassValue<>() {
         @Override
-        protected NumericAccessor computeValue(Class<?> type) {
-            return NumericAccessor.resolve(
+        protected HealthReader computeValue(Class<?> type) {
+            var numeric = NumericAccessor.resolve(
                     type,
                     new String[]{"getTrueHealth", "getRealHealth", "getCurrentHealth", "getHealth"},
                     new String[]{"setTrueHealth", "setRealHealth", "setCurrentHealth", "setHealth"},
                     new String[]{"trueHealth", "realHealth", "currentHealth", "health", "currentHp", "hp"}
             );
+            return new HealthReader(numeric, HealthGetterStorage.resolve(type));
         }
     };
     private static final ClassValue<NumericAccessor> MAX_HEALTH_ACCESSORS = new ClassValue<>() {
@@ -58,28 +53,47 @@ public final class EntityControlApi {
 
     public static float getTrueHealth(LivingEntity entity) {
         if (entity == null) return 0.0f;
-        var value = getAuthoritativeHealth(entity);
-        return applyHealthReadGuards(entity, Math.max(0.0f, value));
+        if (!VitalSuppressionService.isRawRead(entity)) {
+            float protectedHealth = VitalSuppressionService.protectedHealth(entity);
+            if (!Float.isNaN(protectedHealth)) return protectedHealth;
+        }
+        var value = TrueHealthOffsetRuntime.overridesHealth(entity)
+                ? TrueHealthOffsetRuntime.effectiveHealth(entity) : getAuthoritativeHealth(entity);
+        value = applyHealthReadGuards(entity, Math.max(0.0f, value));
+        var projected = VitalSuppressionService.projectedHealth(entity, value);
+        return Float.isFinite(projected) ? projected : value;
     }
 
     public static float getAuthoritativeHealth(LivingEntity entity) {
         if (entity == null) return 0.0f;
-        var previous = BYPASS_GUARDS.get();
-        var rawPrevious = TrueHealthOffsetRuntime.RAW_READ.get();
-        BYPASS_GUARDS.set(true);
-        TrueHealthOffsetRuntime.RAW_READ.set(true);
-        try {
-            var value = HEALTH_ACCESSORS.get(entity.getClass()).read(entity, Float.NaN);
+        if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) {
+            return org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.health(entity, 1.0f);
+        }
+        return VitalSuppressionService.rawRead(entity, () -> {
+            var adapter = org.academy.api.server.entity.CombatHealthAdapters.resolve(entity);
+            if (adapter != null) {
+                float accepted = org.academy.api.server.entity.CombatHealthAdapters.current(adapter, entity);
+                if (Float.isFinite(accepted) && accepted >= 0) return accepted;
+            }
+            var reader = HEALTH_ACCESSORS.get(entity.getClass());
+            var value = reader.shape().slot() != null
+                    ? safeVisibleHealth(entity) : reader.numeric().read(entity, Float.NaN);
             if (!Float.isFinite(value)) value = safeVisibleHealth(entity);
             return value;
-        } finally {
-            BYPASS_GUARDS.set(previous);
-            TrueHealthOffsetRuntime.RAW_READ.set(rawPrevious);
-        }
+        });
     }
 
     public static String describeTrueHealthLocator(LivingEntity entity) {
-        return entity == null ? "none" : HEALTH_ACCESSORS.get(entity.getClass()).description;
+        var adapter = entity == null ? null : org.academy.api.server.entity.CombatHealthAdapters.resolve(entity);
+        if (adapter != null) return "adapter:" + adapter.id();
+        if (entity == null) return "none";
+        var reader = HEALTH_ACCESSORS.get(entity.getClass());
+        var slot = reader.shape().slot();
+        return slot != null ? slot.description() : reader.numeric().description;
+    }
+
+    public static boolean hasConstantHealthReader(LivingEntity entity) {
+        return HEALTH_ACCESSORS.get(entity.getClass()).shape().constant();
     }
 
     public static boolean setTrueHealth(LivingEntity entity, double value) {
@@ -92,33 +106,59 @@ public final class EntityControlApi {
 
     private static boolean writeTrueHealth(LivingEntity entity, double value, boolean force) {
         if (entity == null || !Double.isFinite(value)) return false;
-        var target = Math.max(0.0f, (float) value);
+        var target = VitalSuppressionService.clampHealthWrite(entity, Math.max(0.0f, (float) value));
         var previous = BYPASS_GUARDS.get();
         if (force) BYPASS_GUARDS.set(true);
         try {
-            if (entity instanceof ServerPlayer player) {
+            if (entity instanceof ServerPlayer player && !EntityExecutionService.isTerminal(entity)) {
                 target = VectorDeviation.Server.limitHealthWrite(
                         player, getAuthoritativeHealth(entity), target);
             }
-            return HealthLossGuards.commit(
-                    entity, getAuthoritativeHealth(entity), target, protectedHealth -> {
-                        var writeTarget = (float) protectedHealth;
-                        var accessor = HEALTH_ACCESSORS.get(entity.getClass());
-                        var wrote = VectorDeviation.Server.runWithHealthWriteLimitBypassed(
-                                () -> accessor.write(entity, writeTarget));
-                        if (!wrote || Math.abs(accessor.read(entity, Float.NaN) - writeTarget) > EPSILON) {
-                            try {
-                                VectorDeviation.Server.runWithHealthWriteLimitBypassed(() -> {
-                                    entity.setHealth(writeTarget);
-                                    return true;
-                                });
-                                wrote = true;
-                            } catch (Throwable ignored) {
-                            }
-                        }
-                        var observed = HEALTH_ACCESSORS.get(entity.getClass()).read(entity, safeVisibleHealth(entity));
-                        return wrote && Float.isFinite(observed) && Math.abs(observed - writeTarget) <= EPSILON;
+            return org.academy.internal.server.damage.HealthLossGuards.commit(
+                    entity, getAuthoritativeHealth(entity), target, protectedHealth ->
+                    VitalSuppressionService.commitHealthWrite(entity, (float) protectedHealth, boundedHealth -> {
+                var writeTarget = (float) boundedHealth;
+                var adapter = org.academy.api.server.entity.CombatHealthAdapters.resolve(entity);
+                if (adapter != null) {
+                    Boolean accepted = org.academy.api.server.entity.CombatHealthAdapters.write(adapter, entity, writeTarget);
+                    if (accepted != null) {
+                        float actual = org.academy.api.server.entity.CombatHealthAdapters.current(adapter, entity);
+                        return accepted && Float.isFinite(actual) && Math.abs(actual - writeTarget) <= EPSILON;
+                    }
+                }
+                var reader = HEALTH_ACCESSORS.get(entity.getClass());
+                var stringSlot = reader.shape().slot();
+                if (stringSlot != null) {
+                    return VitalSuppressionService.rawRead(entity, () -> {
+                        float stored = stringSlot.read(entity);
+                        if (!Float.isFinite(stored) || Float.compare(stored, safeVisibleHealth(entity)) != 0) return false;
+                        if (!stringSlot.write(entity, writeTarget)) return false;
+                        float accepted = safeVisibleHealth(entity);
+                        return Float.isFinite(accepted) && Math.abs(accepted - writeTarget) <= EPSILON;
                     });
+                }
+                var accessor = reader.numeric();
+                var wrote = VectorDeviation.Server.runWithHealthWriteLimitBypassed(
+                        () -> accessor.write(entity, writeTarget));
+                if (!wrote || Math.abs(getAuthoritativeHealth(entity) - writeTarget) > EPSILON) {
+                    try {
+                        VectorDeviation.Server.runWithHealthWriteLimitBypassed(() -> {
+                            entity.setHealth(writeTarget);
+                            return true;
+                        });
+                        wrote = true;
+                    } catch (Throwable ignored) {
+                    }
+                }
+                var observed = getAuthoritativeHealth(entity);
+                if (!wrote) return false;
+                if (Float.isFinite(observed) && Math.abs(observed - writeTarget) <= EPSILON) return true;
+                if (!accessor.description.equals("vanilla")) return false;
+
+                var stored = entity.getEntityData().get(
+                        net.minecraft.world.entity.LivingEntity.DATA_HEALTH_ID);
+                return Float.isFinite(stored) && Math.abs(stored - writeTarget) <= EPSILON;
+            }));
         } finally {
             if (force) BYPASS_GUARDS.set(previous);
         }
@@ -126,6 +166,9 @@ public final class EntityControlApi {
 
     public static float getTrueMaxHealth(LivingEntity entity) {
         if (entity == null) return 0.0f;
+        if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) {
+            return org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.maximum(entity, 20.0f);
+        }
         var value = MAX_HEALTH_ACCESSORS.get(entity.getClass()).read(entity, Float.NaN);
         if (!Float.isFinite(value) || value <= 0.0f) {
             try {
@@ -255,7 +298,9 @@ public final class EntityControlApi {
     }
 
     public static float clampHealthWrite(LivingEntity entity, float requested) {
-        if (entity == null || BYPASS_GUARDS.get()) return requested;
+        if (entity == null) return requested;
+        requested = VitalSuppressionService.clampHealthWrite(entity, requested);
+        if (BYPASS_GUARDS.get() || EntityExecutionService.isTerminal(entity)) return requested;
         var state = STATES.get(entity.getUUID());
         if (state == null) return requested;
         expire(state, gameTime(entity));
@@ -269,9 +314,9 @@ public final class EntityControlApi {
     }
 
     public static float applyHealthReadGuards(LivingEntity entity, float original) {
-        if (entity == null || BYPASS_GUARDS.get()) return original;
+        if (entity == null || STATES.isEmpty()) return original;
         var state = STATES.get(entity.getUUID());
-        if (state == null) return original;
+        if (state == null || BYPASS_GUARDS.get() || VitalSuppressionService.isRawRead(entity)) return original;
         expire(state, gameTime(entity));
         if (state.trueHealthLocked) return (float) state.trueHealthLock;
         return state.healthCapActive ? Math.min(original, (float) state.healthCap) : original;
@@ -282,10 +327,6 @@ public final class EntityControlApi {
         return state != null && state.trueMaxHealthLocked ? (float) state.trueMaxHealthLock : original;
     }
 
-    /**
-     * Releases the legacy CTA/DM temporary ceiling only by accepted recovery. Explicit health
-     * locks and healing bans remain authoritative; arbitrary setHealth calls never enter here.
-     */
     public static void runWithAcceptedRecovery(LivingEntity entity, float amount, Runnable recovery) {
         var state = STATES.get(entity.getUUID());
         if (state != null) expire(state, gameTime(entity));
@@ -342,7 +383,7 @@ public final class EntityControlApi {
         if (entity.isRemoved() || !hasGuards(state)) STATES.remove(entity.getUUID(), state);
     }
 
-    private static boolean matchesDimension(LivingEntity entity, @Nullable String dimensionId) {
+    private static boolean matchesDimension(LivingEntity entity, String dimensionId) {
         return dimensionId == null || dimensionId.equals(entity.level().dimension().identifier().toString());
     }
 
@@ -391,24 +432,25 @@ public final class EntityControlApi {
         private long healthCapUntil;
         private boolean protectedFromRemoval;
         private boolean locationLocked;
-        private @Nullable String dimensionId;
+        private String dimensionId;
         private double x;
         private double y;
         private double z;
     }
 
     static final class NumericAccessor {
-        private final @Nullable Method getter;
-        private final @Nullable Method setter;
-        private final @Nullable Field field;
+        private final Method getter;
+        private final Method setter;
+        private final Field field;
         private final String description;
+        private final boolean readsVisibleHealth;
 
-        private NumericAccessor(@Nullable Method getter, @Nullable Method setter,
-                                @Nullable Field field, String description) {
+        private NumericAccessor(Method getter, Method setter, Field field, String description) {
             this.getter = getter;
             this.setter = setter;
             this.field = field;
             this.description = description;
+            readsVisibleHealth = getter != null && description.equals("vanilla") && getter.getName().equals("getHealth");
         }
 
         static NumericAccessor resolve(Class<?> type, String[] getterNames,
@@ -427,7 +469,7 @@ public final class EntityControlApi {
                         if (setter != null) break;
                     }
                 }
-                @Nullable Field field = null;
+                Field field = null;
                 if (setter == null) {
                     field = findPreferredField(type, fieldNames, index);
                 }
@@ -456,7 +498,7 @@ public final class EntityControlApi {
             return new NumericAccessor(null, null, null, "vanilla");
         }
 
-        private static @Nullable Field findPreferredField(Class<?> type, String[] fieldNames, int preferredIndex) {
+        private static Field findPreferredField(Class<?> type, String[] fieldNames, int preferredIndex) {
             if (preferredIndex >= 0 && preferredIndex < fieldNames.length - 1) {
                 var preferred = findField(type, fieldNames[preferredIndex]);
                 if (preferred != null) return preferred;
@@ -468,7 +510,7 @@ public final class EntityControlApi {
             return null;
         }
 
-        private static @Nullable Method findGetter(Class<?> type, String name) {
+        private static Method findGetter(Class<?> type, String name) {
             for (var current = type; current != null; current = current.getSuperclass()) {
                 try {
                     var method = current.getDeclaredMethod(name);
@@ -480,7 +522,7 @@ public final class EntityControlApi {
             return null;
         }
 
-        private static @Nullable Method findSetter(Class<?> type, String name) {
+        private static Method findSetter(Class<?> type, String name) {
             for (var current = type; current != null; current = current.getSuperclass()) {
                 for (var method : current.getDeclaredMethods()) {
                     if (!method.getName().equals(name) || method.getParameterCount() != 1) continue;
@@ -491,7 +533,7 @@ public final class EntityControlApi {
             return null;
         }
 
-        private static @Nullable Field findField(Class<?> type, String name) {
+        private static Field findField(Class<?> type, String name) {
             var normalized = normalize(name);
             for (var current = type; current != null && current != LivingEntity.class;
                  current = current.getSuperclass()) {
@@ -524,6 +566,7 @@ public final class EntityControlApi {
         float read(Object instance, float fallback) {
             try {
                 Object value;
+                if (readsVisibleHealth && instance instanceof LivingEntity living) return living.getHealth();
                 if (getter != null) value = getter.invoke(instance);
                 else if (field != null) value = field.get(instance);
                 else return fallback;

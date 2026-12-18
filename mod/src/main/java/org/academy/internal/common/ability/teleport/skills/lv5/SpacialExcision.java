@@ -27,7 +27,6 @@ import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Continuation;
@@ -57,9 +56,11 @@ import org.academy.api.client.render.vfxgraph.render.VfxGlowHooks;
 import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.ability.event.SkillExecutionFinishEvent;
 import org.academy.api.common.ability.event.SkillExecutionStartEvent;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.ServerContext;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.render.effect.FrameContext;
@@ -94,7 +95,6 @@ import java.util.*;
 
 import static com.mojang.renderpearl.api.pipeline.RenderPipeline.builder;
 import static org.academy.AcademyCraft.academy;
-
 
 public final class SpacialExcision extends Skill {
     public static final int ACTIVATION_CP = 100;
@@ -2719,6 +2719,7 @@ public final class SpacialExcision extends Skill {
                         startTick + DURATION_TICKS);
                 ACTIVE.put(player, context);
                 AbilitySystemServer.registerContext(context);
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SPATIAL_SLICE, 10);
             });
         }
 
@@ -2840,6 +2841,9 @@ public final class SpacialExcision extends Skill {
                         return Continuation.CONTINUE;
                     });
             var age = now - segment.createdTick();
+            var basis = SpacialExcisionMath.planeBasis(segment.start(), segment.end(), segment.preTeleportYaw());
+            if (basis.isEmpty()) return;
+            var cutPlane = new org.academy.api.common.effect.CutPlane(segment.start(), basis.get().planeNormal());
             for (var target : queryCandidates) {
                 if (!isEligibleCombatTarget(target)) continue;
                 var bounds = target.getBoundingBox();
@@ -2851,14 +2855,14 @@ public final class SpacialExcision extends Skill {
                         bounds, segment.start(), segment.end());
                 if (actions.spawnStrike()
                         && segment.spawnStrikeClaims().add(target.getUUID())) {
-                    SkillDamageUtil.apply(
+                    org.academy.api.server.effect.EntityCutEffects.apply(target, cutPlane, () -> SkillDamageUtil.apply(
                             player, target, Skills.SPACIAL_EXCISION.get(), DamageTypes.SPACE_DAMAGE,
-                            (float) Field.SPAWN_STRIKE_DAMAGE);
+                            (float) Field.SPAWN_STRIKE_DAMAGE));
                 }
                 if (actions.persistentDamage() && target.isAlive() && !target.isRemoved()) {
-                    var damaged = SkillDamageUtil.apply(
+                    var damaged = org.academy.api.server.effect.EntityCutEffects.apply(target, cutPlane, () -> SkillDamageUtil.apply(
                             player, target, Skills.SPACIAL_EXCISION.get(), DamageTypes.SPACE_DAMAGE,
-                            (float) Field.PERSISTENT_DAMAGE);
+                            (float) Field.PERSISTENT_DAMAGE));
                     if (damaged) {
                         segment.persistentLastHitAges().put(target.getUUID(), age);
                     }

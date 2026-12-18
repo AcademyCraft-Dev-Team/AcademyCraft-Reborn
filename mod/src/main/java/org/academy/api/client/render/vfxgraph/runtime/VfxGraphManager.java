@@ -18,7 +18,6 @@ import org.academy.api.client.render.graph.assets.GraphAssets;
 import org.academy.api.client.render.graph.model.Graph;
 import org.academy.api.client.render.graph.registry.SimpleNodeRegistry;
 import org.academy.api.client.render.graph.serialize.JsonGraphCodec;
-import org.academy.api.client.render.graph.type.ValueType;
 import org.academy.api.client.render.vfxgraph.block.BlockGeometryFrame;
 import org.academy.api.client.render.vfxgraph.model.VfxSystem;
 import org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistry;
@@ -32,6 +31,7 @@ import org.academy.api.client.render.vfxgraph.render.RenderSpec;
 import org.academy.api.client.render.vfxgraph.render.VfxGraphRenderer;
 import org.academy.api.client.render.vfxgraph.serialize.JsonVfxGraphCodec;
 import org.academy.api.client.render.vfxgraph.serialize.VfxGraphSchemaVersion;
+import org.academy.AcademyVisualServices;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -93,6 +93,8 @@ public final class VfxGraphManager {
     public void close() {
         stopFileWatcher();
         effects.clear();
+        replayFrames.clear();
+        AcademyVisualServices.clearGraphs();
         for (var renderer : rendererPool.values()) {
             renderer.close();
         }
@@ -139,6 +141,7 @@ public final class VfxGraphManager {
 
     private FrameStatistics frameStatistics = new FrameStatistics(0, 0, 0, 0);
     private final Map<Float, GraphCamera> frameCameras = new HashMap<>();
+    private final List<TemporalGraphFrame> replayFrames = new java.util.ArrayList<>();
 
     public FrameStatistics frameStatistics() {
         return frameStatistics;
@@ -148,6 +151,8 @@ public final class VfxGraphManager {
         if (!initialized) return;
         lastCamera = camera;
         frameCameras.clear();
+        replayFrames.clear();
+        boolean temporal = AcademyVisualServices.beginGraphs();
         var paused = Minecraft.getInstance().isPaused();
         var now = System.nanoTime();
         var elapsed = paused ? 0f : lastRenderNanos <= 0 ? 1f / 60f
@@ -160,9 +165,16 @@ public final class VfxGraphManager {
         while (iterator.hasNext()) {
             var effect = iterator.next();
             effect.setRenderVisible(false);
-            if (effect.updateFrame(elapsed, camera, partialTick)) {
+            var track = temporal ? AcademyVisualServices.replay(effect) : null;
+            if (track != null && track.playing()) continue;
+            float rate = AcademyVisualServices.rate(effect);
+            if (effect.updateFrame(elapsed * rate, camera, partialTick)) {
                 iterator.remove();
                 continue;
+            }
+            if (temporal) {
+                track = AcademyVisualServices.replay(effect);
+                if (track != null && track.playing()) continue;
             }
             var effectCamera = frameCameras.computeIfAbsent(effect.minimumFarPlane(),
                     camera::withMinimumFarPlane);
@@ -173,13 +185,16 @@ public final class VfxGraphManager {
                     && budget.sphereInFrustum(effectCamera.projection(), effectCamera.viewRotation(),
                     effectCamera.position(), effect.cullingCenter(), radius)));
             effect.setRenderVisible(draw);
-            // Analytic callers using frameVisible manage their own presentation clock.
-            if (!paused && effect.frameVisible() && budget.canSpawnMore(effect.effect().buffer().count())) {
-                var step = effect.simulationStep(dt, draw);
+
+            if (!paused && rate > 0 && effect.frameVisible() && budget.canSpawnMore(effect.effect().buffer().count())) {
+                var step = effect.simulationStep(dt * rate, draw);
                 if (step > 0f) {
                     effect.simulate(step);
                     simulated++;
                 }
+            }
+            if (track != null && effect.frameVisible()) {
+                track.capture(effect, budget);
             }
             if (!draw) {
                 culled++;
@@ -188,6 +203,15 @@ public final class VfxGraphManager {
             visible++;
             var renderer = rendererPool.computeIfAbsent(effect.specs(), _ -> new VfxGraphRenderer());
             effect.render(target, depth, effectCamera, renderer, false, false);
+        }
+        if (temporal) {
+            AcademyVisualServices.replayGraphs(partialTick, frame -> {
+                var view = frameCameras.computeIfAbsent(frame.farPlane(), camera::withMinimumFarPlane);
+                if (!frame.visible(view, budget)) return;
+                var renderer = rendererPool.computeIfAbsent(frame.specs(), _ -> new VfxGraphRenderer());
+                frame.draw(target, depth, view, renderer, false);
+                replayFrames.add(frame);
+            });
         }
         frameStatistics = new FrameStatistics(effects.size(), visible, culled, simulated);
     }
@@ -200,6 +224,10 @@ public final class VfxGraphManager {
             if (camera == null) continue;
             var renderer = rendererPool.computeIfAbsent(effect.specs(), _ -> new VfxGraphRenderer());
             effect.render(color, depth, camera, renderer, false, true);
+        }
+        for (var frame : replayFrames) {
+            if (!frame.feedsBloom()) continue;
+            frame.draw(color, depth, frameCameras.get(frame.farPlane()), rendererPool.get(frame.specs()), true);
         }
     }
 
@@ -216,59 +244,41 @@ public final class VfxGraphManager {
             var transform = effect.worldTransform();
             for (var spec : specs) {
                 if (spec.geometry() == RenderSpec.Geometry.DISTORTION_RING) {
-                    renderer.renderDistortionRings(target, buffer, spec, effectDistortionRing(effect, spec), transform, camera);
+                    renderer.renderDistortionRings(target, buffer, spec, effect.distortionRing(spec), transform, camera);
                 }
+            }
+        }
+        for (var frame : replayFrames) {
+            for (var ring : frame.rings()) {
+                rendererPool.get(frame.specs()).renderDistortionRings(target, frame.particles(), ring.spec(),
+                        ring.settings(), frame.transform(), frameCameras.get(frame.farPlane()));
             }
         }
     }
 
-    private static RenderSpec.DistortionRing effectDistortionRing(ActiveEffect effect, RenderSpec spec) {
-        var d = spec.distortionRing();
-        if (d == null) d = RenderSpec.DistortionRing.DEFAULT;
-        var bound = effect.effect().liveParam("distortion_strength");
-        var strength = d.strength();
-        if (bound != null && bound.type() == ValueType.FLOAT) strength = Math.max(0f, bound.asFloat());
-        bound = effect.effect().liveParam("distortion_ring_width");
-        var width = d.width();
-        if (bound != null && bound.type() == ValueType.FLOAT) width = Math.clamp(bound.asFloat(), 0.001f, 1f);
-        bound = effect.effect().liveParam("distortion_edge_blur");
-        var blur = d.edgeBlur();
-        if (bound != null && bound.type() == ValueType.FLOAT) blur = Math.clamp(bound.asFloat(), 0f, 1f);
-        return new RenderSpec.DistortionRing(strength, width, blur);
-    }
-
-    /**
-     * 屏幕闪光帧（E1）：跨效果聚合所有 SCREEN_FLASH 输出的粒子 alpha，
-     * 求和截断后由共享渲染器画单个全屏 quad（等同旧 SCREEN_SPACE_POST 求和语义）。
-     */
     public void renderScreenFlashFrame(GpuTextureView target) {
         if (!initialized) return;
-        List<VfxGraphRenderer.ScreenFlashSource> sources = null;
+        var sources = new ArrayList<VfxGraphRenderer.ScreenFlashSource>();
         VfxGraphRenderer renderer = null;
         for (var effect : effects) {
             if (!effect.renderVisible() || effect.isExpired()) continue;
             var specs = effect.specs();
             if (specs.stream().noneMatch(s -> s.geometry() == RenderSpec.Geometry.SCREEN_FLASH)) continue;
-            if (sources == null) {
-                sources = new ArrayList<>();
+            if (renderer == null) {
                 renderer = rendererPool.computeIfAbsent(specs, _ -> new VfxGraphRenderer());
             }
             sources.add(new VfxGraphRenderer.ScreenFlashSource(
-                    effect.effect().buffer(), specs, effectFlashCap(effect, specs)));
+                    effect.effect().buffer(), specs, effect.flashCap()));
+        }
+        for (var frame : replayFrames) {
+            var flash = frame.flash();
+            if (flash == null) continue;
+            if (renderer == null) renderer = rendererPool.get(frame.specs());
+            sources.add(flash);
         }
         if (renderer != null) {
             renderer.renderScreenFlash(target, sources);
         }
-    }
-
-    private static float effectFlashCap(ActiveEffect effect, List<RenderSpec> specs) {
-        var bound = effect.effect().liveParam("flash_cap");
-        if (bound != null && bound.type() == ValueType.FLOAT) return Math.max(0f, bound.asFloat());
-        return specs.stream()
-                .filter(s -> s.geometry() == RenderSpec.Geometry.SCREEN_FLASH)
-                .map(RenderSpec::flashCap)
-                .max(Float::compareTo)
-                .orElse(1f);
     }
 
     private static boolean feedsBloom(ActiveEffect effect) {
@@ -277,6 +287,7 @@ public final class VfxGraphManager {
     }
 
     public boolean hasGlowData() {
+        for (var frame : replayFrames) if (frame.feedsBloom()) return true;
         if (!initialized) return false;
         for (var effect : effects) {
             if (effect.renderVisible() && !effect.isExpired() && feedsBloom(effect)) return true;
@@ -425,7 +436,7 @@ public final class VfxGraphManager {
                 }
             }
         } catch (Exception ignored) {
-            // 资源管理器路径失败则走 classpath 兜底
+
         }
         var classpathPath = "/assets/" + fullId.getNamespace() + "/" + fullId.getPath();
         try (var stream = VfxGraphManager.class.getResourceAsStream(classpathPath)) {
@@ -476,6 +487,8 @@ public final class VfxGraphManager {
 
     public void clearEffects() {
         effects.clear();
+        replayFrames.clear();
+        AcademyVisualServices.clearGraphs();
     }
 
     public int effectCount() {

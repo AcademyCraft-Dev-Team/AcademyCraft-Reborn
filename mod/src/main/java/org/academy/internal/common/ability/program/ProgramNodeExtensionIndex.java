@@ -1,5 +1,11 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
+import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
+import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
+
+import org.academy.internal.common.ability.program.ExtensionExecutionView;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -11,41 +17,38 @@ import org.academy.api.common.ability.program.ProgramNodeExtension;
 import org.academy.api.common.ability.program.ProgramNodeType;
 import org.academy.api.common.ability.program.ProgramPortDefinition;
 import org.academy.api.common.registries.Registries;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.jspecify.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
-/**
- * Validated, deterministic view of registry-backed program-node extensions.
- */
 public final class ProgramNodeExtensionIndex {
     private static volatile @Nullable Map<Identifier, Snapshot> frozenSnapshots;
 
     private ProgramNodeExtensionIndex() {
     }
 
-    /**
-     * Freezes the extension set after NeoForge has completed normal registry construction.
-     */
-    public static void freeze() {
+    public static synchronized void freeze() {
         if (frozenSnapshots != null) return;
         var candidates = registryCandidates();
         var declarationFailures = new ArrayList<String>();
         candidates.forEach((id, type) -> {
             if (!(type instanceof ProgramNodeExtension<?> extension)) return;
             for (var category : extension.scope().allowedCategories()) {
-                if (AbilityProgramDefinitions.find(category) == null)
-                    declarationFailures.add(id + " has no program category " + category);
+                if (AbilityProgramDefinitions.find(category) == null) declarationFailures.add(id + " has no program category " + category);
             }
             for (var skill : extension.scope().requiredCapabilities()) {
-                if (Registries.SKILLS.get(skill).isEmpty())
-                    declarationFailures.add(id + " requires missing skill " + skill);
+                if (Registries.SKILLS.get(skill).isEmpty()) declarationFailures.add(id + " requires missing skill " + skill);
             }
         });
         if (!declarationFailures.isEmpty()) throw new IllegalStateException(String.join("; ", declarationFailures));
@@ -74,7 +77,8 @@ public final class ProgramNodeExtensionIndex {
         Objects.requireNonNull(category, "category");
         var frozen = frozenSnapshots;
         if (frozen != null) {
-            return frozen.getOrDefault(category, Snapshot.empty(category));
+            var snapshot = frozen.get(category);
+            return snapshot != null ? snapshot : Snapshot.empty(category);
         }
         return build(category, registryCandidates());
     }
@@ -125,8 +129,7 @@ public final class ProgramNodeExtensionIndex {
         if (!extension.scope().allowsCategory(category)) {
             throw new IllegalArgumentException("Extension scope rejects category " + category);
         }
-        if (extension.schemaVersion() < 1)
-            throw new IllegalArgumentException("Extension schema version must be positive");
+        if (extension.schemaVersion() < 1) throw new IllegalArgumentException("Extension schema version must be positive");
         if (extension.compatibilityVersion() < 1) {
             throw new IllegalArgumentException("Extension compatibility version must be positive");
         }
@@ -170,6 +173,7 @@ public final class ProgramNodeExtensionIndex {
                 update(digest, extension.getClass().getName() + "\n");
                 update(digest, extension.schemaVersion() + ":"
                         + extension.compatibilityVersion() + "\n");
+                if (extension.requiresMigration()) update(digest, "migration-required\n");
                 update(digest, extension.role() + ":" + extension.purity() + "\n");
                 extension.scope().allowedCategories().stream()
                         .sorted(Comparator.comparing(Identifier::toString))
@@ -195,7 +199,7 @@ public final class ProgramNodeExtensionIndex {
     }
 
     private static <C> void updateSchema(MessageDigest digest, ProgramNodeExtension<C> extension,
-                                         ProgramNodeEditorMetadata metadata) {
+                                          ProgramNodeEditorMetadata metadata) {
         var configuration = extension.configurationCodec().parse(JsonOps.INSTANCE, metadata.defaultConfiguration()).getOrThrow();
         var schema = extension.resolvedSchema(configuration);
         updatePorts(digest, "input", schema.inputs());

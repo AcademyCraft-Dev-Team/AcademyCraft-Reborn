@@ -1,5 +1,6 @@
 package org.academy.internal.server.ability;
 
+import org.academy.api.common.ability.AbilityExtensions;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -24,9 +25,6 @@ import org.academy.internal.server.team.TeamRelations;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-/**
- * Session-only marks, timed in physical server ticks independently of entity time scaling.
- */
 @EventBusSubscriber
 public final class HostileTargetRuntime {
     private static final Map<LivingEntity, Map<LivingEntity, Long>> MARKS = new WeakHashMap<>();
@@ -78,7 +76,7 @@ public final class HostileTargetRuntime {
         var attacker = PvpSetting.resolveAttacker(event.getSource());
         if (attacker == null || MagneticWeaponAttackContext.shouldSuppressExhaustion(attacker)
                 || !isIntentional(event.getSource())) return;
-        // Pet and summoned-creature hits can resolve to an owner without being that owner's action.
+
         if (event.getSource().getDirectEntity() instanceof LivingEntity direct && direct != attacker) return;
         mark(attacker, event.getEntity());
     }
@@ -87,11 +85,11 @@ public final class HostileTargetRuntime {
         if (VectorRedirectedDamageSourceInfo.isRedirected(source)
                 || source.is(DamageTypes.THORNS)) return false;
         if (!(source instanceof SkillDamageSource skillSource)) return true;
-        if (!skillSource.canMarkHostility()) return false;
-        // These skills only deal automatic damage; mixed skills opt out at their passive hit sites.
+        if (!skillSource.canMarkHostility() || AbilityExtensions.automaticDamage(skillSource.getSkill().getKey())) return false;
+
         return switch (skillSource.getSkill().getKey().getPath()) {
             case "auto_cruise_beam_cannon", "magnetic_weapon", "electrical_contact",
-                 "light_shield", "darkmatter_creation", "vacuum_domain" -> false;
+                 "light_shield", "vacuum_domain" -> false;
             default -> true;
         };
     }

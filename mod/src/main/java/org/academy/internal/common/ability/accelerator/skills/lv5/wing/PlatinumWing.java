@@ -41,9 +41,11 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.ability.WingFlightClient;
 import org.academy.internal.client.config.WingFlightConfig;
@@ -79,7 +81,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-
 
 public final class PlatinumWing extends Skill {
     private static final Logger LOGGER = AcademyCraft.getLogger();
@@ -150,6 +151,11 @@ public final class PlatinumWing extends Skill {
             private static final RandomSource RANDOM = RandomSource.create();
 
             private PlatinumExecutionVfxClient() {
+            }
+
+            public static void stop(UUID executionId) {
+                var previous = ACTIVE.remove(executionId);
+                if (previous != null) VfxGraphManager.INSTANCE.stop(previous.effect);
             }
 
             public static void enqueue(UUID executionId, int entityId, double x, double y, double z,
@@ -327,12 +333,16 @@ public final class PlatinumWing extends Skill {
         public static void handleToggle(TogglePacket packet) {
             var player = packet.getPacketListener().getPlayer();
             var skill = Skills.PLATINUM_WING.get();
-            if (!skill.isEnabled(player)) {
+            var enabling = !skill.isEnabled(player);
+            if (enabling) {
                 StormWing.Server.forceDeactivate(player);
                 BlackWing.Server.forceDeactivate(player);
                 WhiteWing.Server.forceDeactivate(player);
             }
             skill.toggle(player);
+            if (enabling && skill.isEnabled(player)) {
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_WING_SURGE, 13);
+            }
             WingFlightSupport.sync(player, AttachmentTypes.ACTIVATED_PLATINUM_WING.get(),
                     skill.isEnabled(player));
         }
@@ -360,7 +370,10 @@ public final class PlatinumWing extends Skill {
             try {
                 WingFlightSupport.broadcastSweep(player, AdvancedWingSweepPacket.WingKind.PLATINUM);
                 if (player.isShiftKeyDown()) executeCrosshairTarget(player);
-                else WingFlightSupport.fanAttack(player, Skills.PLATINUM_WING.get());
+                else {
+                    WingFlightSupport.fanAttack(player, Skills.PLATINUM_WING.get());
+                    AbilityCastPresentation.triggerPose(player, SkillCastPoseId.SLASH_SWEEP, 8);
+                }
             } catch (Throwable throwable) {
                 LOGGER.error(
                         "[PlatinumWing] execution attack failed for {}",
@@ -389,52 +402,24 @@ public final class PlatinumWing extends Skill {
                         * AbilitySystemServer.getSystem(player)
                         .getPlayerDamageMultiplier(player.getUUID());
                 var bossSource = SkillDamageSource.of(player, skill, DamageTypes.VEC);
-                // Declare the max-health portion so the pipeline's plain damage multiplier skips it.
-                DamageComposition.withMaximumHealthPart(
+
+                var applied = DamageComposition.withMaximumHealthPart(
                         living, bossSource, damage,
                         () -> SkillDamageUtil.applyVerifiedTrueHealth(living, bossSource, damage));
                 level.playSound(null, target, SoundEvents.PLAYER_ATTACK_CRIT,
                         SoundSource.PLAYERS, 1.0f, 0.7f);
+                if (applied) AbilityCastPresentation.triggerPose(player, SkillCastPoseId.SLASH_SWEEP, 8);
                 return;
             }
-            var typeId = BuiltInRegistries.ENTITY_TYPE.getKey(target.getType());
-            var executionId = UUID.randomUUID();
-            var controllerBacked = PlatinumExecutionCleanup.register(
-                    executionId, target, level.getGameTime()
-            );
-            var tombstone = new ExecutionTombstone(
-                    target.getUUID(),
-                    typeId,
-                    level.dimension().identifier(),
-                    target.position(),
-                    level.getGameTime(),
-                    controllerBacked,
-                    target.getClass().getName(),
-                    target.getName().getString(),
-                    target.getBbWidth(),
-                    target.getBbHeight()
-            );
-            EXECUTIONS.put(target.getUUID(), tombstone);
-            currentServer = level.getServer();
-            var trueMaxHealth = EntityControlApi.getTrueMaxHealth(living);
-            if (!Float.isFinite(trueMaxHealth) || trueMaxHealth <= 0.0f) {
-                trueMaxHealth = living.getMaxHealth();
+            var execution = org.academy.api.server.entity.EntityExecutionService.authorize(player, living,
+                    SkillDamageSource.of(player, skill, DamageTypes.CTA), skill.getKey(), 20,
+                    () -> isActive(player) && player.distanceToSqr(living)
+                            <= Math.pow(skill.scaledRange(player, EXECUTION_REACH), 2));
+            if (execution != null) {
+                level.playSound(null, target, org.academy.internal.common.sounds.SoundEvents.WING_SLASH.get(),
+                        SoundSource.PLAYERS, 1.15f, 0.65f);
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.SLASH_SWEEP, 8);
             }
-            var damage = (trueMaxHealth * 2.0f + 1000.0f)
-                    * AbilitySystemServer.getSystem(player).getPlayerDamageMultiplier(player.getUUID());
-            var source = SkillDamageSource.of(
-                    player,
-                    Skills.PLATINUM_WING.get(),
-                    DamageTypes.CTA
-            );
-            // Only the true-max-health term must escape the pipeline's plain damage multiplier.
-            var maxHealthPart = trueMaxHealth * 2.0f
-                    * AbilitySystemServer.getSystem(player).getPlayerDamageMultiplier(player.getUUID());
-            DamageComposition.withMaximumHealthPart(
-                    living, source, maxHealthPart,
-                    () -> new CTAEntityActuallyHurt(living).actuallyHurt(source, damage, true));
-            level.playSound(null, target, SoundEvents.PLAYER_ATTACK_CRIT,
-                    SoundSource.PLAYERS, 1.0f, 0.7f);
         }
 
         private static void broadcastExecutionVisual(ServerPlayer player, UUID executionId, Entity target) {

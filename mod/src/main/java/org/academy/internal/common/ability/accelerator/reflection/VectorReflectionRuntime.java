@@ -1,51 +1,73 @@
 package org.academy.internal.common.ability.accelerator.reflection;
 
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
+import org.academy.internal.common.ability.Skills;
+
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
+import org.academy.internal.server.entity.SurvivalDefense;
 import org.academy.api.server.entity.SurvivalDefenseLease;
 import org.academy.api.server.entity.SurvivalDefenseProfile;
+import org.academy.api.server.entity.EntityExecutionService;
+import org.academy.internal.server.entity.EntityDeathRuntime;
 import org.academy.api.server.time.TemporalApi;
 import org.academy.api.server.time.TemporalImmunityLease;
+import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
-import org.academy.internal.server.entity.SurvivalDefense;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.lang.ref.WeakReference;
-import java.security.CodeSource;
+import org.academy.internal.common.authority.CallerAuthority;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Server-side health-state maintenance, removal recovery, and observer reconstruction.
- */
 public final class VectorReflectionRuntime {
     private static final Logger LOGGER = AcademyCraft.getLogger();
-    private static final StackWalker STATE_STACK_WALKER = StackWalker.getInstance(
-            StackWalker.Option.RETAIN_CLASS_REFERENCE
-    );
-    private static final Map<UUID, Anchor> ANCHORS = new ConcurrentHashMap<>();
     private static final long OBSERVER_REBUILD_COOLDOWN = 20L;
+    private final MinecraftServer server;
+    private final Map<UUID, Anchor> anchors = new ConcurrentHashMap<>();
+    private boolean stopping;
 
-    private VectorReflectionRuntime() {
+    public VectorReflectionRuntime(MinecraftServer server) {
+        this.server = Objects.requireNonNull(server);
+    }
+
+    public static boolean preventDeath(LivingEntity entity) {
+        if (!(entity instanceof ServerPlayer player) || EntityExecutionService.isTerminal(player)
+                || EntityExecutionService.isDeathCommit(player) || EntityDeathRuntime.isLethal(player)
+                || !VectorReflection.Server.usesFullInstanceProtection(player)) return false;
+        VectorReflection.Server.maintainProtection(player);
+        return true;
     }
 
     public static void maintain(ServerPlayer player) {
         if (player == null) return;
-        var anchor = ANCHORS.computeIfAbsent(player.getUUID(), ignored -> new Anchor(player));
+        var runtime = existing(player.level().getServer());
+        if (runtime != null) runtime.maintainPlayer(player);
+    }
+
+    private void maintainPlayer(ServerPlayer player) {
+        requireServerThread();
+        if (stopping) return;
+        ControlSovereignty.maintain(player, Skills.VECTOR_REFLECTION.get().getKey(), VectorReflection.Server.isActive(player));
+        var anchor = anchors.computeIfAbsent(player.getUUID(), ignored -> new Anchor(player));
         var previous = anchor.player.get();
         if (previous != null && previous != player) {
             closeSurvivalDefense(anchor);
+            closeTemporalImmunity(anchor);
             EntityControlApi.allowExternalRemoval(previous);
             VectorHealthLedger.disarm(previous);
         }
         VectorHealthLedger.arm(player);
-        player.getHealth();
         anchor.player = new WeakReference<>(player);
 
         EntityControlApi.protectFromExternalRemoval(player);
@@ -70,7 +92,11 @@ public final class VectorReflectionRuntime {
     }
 
     private static void restoreOriginalInstance(ServerPlayer player) {
-        var anchor = ANCHORS.remove(player.getUUID());
+        ControlSovereignty.maintain(player, Skills.VECTOR_REFLECTION.get().getKey(), false);
+        var runtime = existing(player.level().getServer());
+        if (runtime == null) return;
+        runtime.requireServerThread();
+        var anchor = runtime.anchors.remove(player.getUUID());
         closeSurvivalDefense(anchor);
         closeTemporalImmunity(anchor);
         var previous = anchor == null ? null : anchor.player.get();
@@ -82,12 +108,24 @@ public final class VectorReflectionRuntime {
         VectorHealthLedger.disarm(player);
     }
 
-    public static void onServerTick() {
-        for (var entry : ANCHORS.entrySet()) {
+    public static void onServerTick(MinecraftServer server) {
+        var runtime = existing(server);
+        if (runtime == null) return;
+        runtime.tick();
+    }
+
+    private void tick() {
+        requireServerThread();
+        if (stopping) return;
+        for (var entry : anchors.entrySet()) {
             var player = entry.getValue().player.get();
             if (player == null || player.connection == null || player.hasDisconnected()) {
                 if (player != null) deactivate(player);
-                else ANCHORS.remove(entry.getKey(), entry.getValue());
+                else {
+                    closeSurvivalDefense(entry.getValue());
+                    closeTemporalImmunity(entry.getValue());
+                    anchors.remove(entry.getKey(), entry.getValue());
+                }
                 continue;
             }
             if (!VectorReflection.Server.usesFullInstanceProtection(player)) {
@@ -98,18 +136,39 @@ public final class VectorReflectionRuntime {
         }
     }
 
-    public static void shutdown() {
+    public static void shutdown(MinecraftServer server) {
         if (!isAcademyStateCaller("shutdown")) return;
-        for (var anchor : ANCHORS.values()) {
+        var runtime = existing(server);
+        if (runtime != null) runtime.stop();
+    }
+
+    private void stop() {
+        requireServerThread();
+        if (stopping) return;
+
+        stopping = true;
+        for (var anchor : anchors.values()) {
             var player = anchor.player.get();
             closeSurvivalDefense(anchor);
             closeTemporalImmunity(anchor);
             if (player == null) continue;
+            ControlSovereignty.maintain(player, Skills.VECTOR_REFLECTION.get().getKey(), false);
             EntityControlApi.allowExternalRemoval(player);
             VectorHealthLedger.disarm(player);
         }
-        ANCHORS.clear();
-        VectorHealthLedger.disarmSide(false);
+        anchors.clear();
+    }
+
+    private static @Nullable VectorReflectionRuntime existing(MinecraftServer server) {
+        var context = (MinecraftServerContext) server;
+        return context.hasAcademyCraftServer()
+                ? context.getAcademyCraftServer().getVectorReflectionRuntime() : null;
+    }
+
+    private void requireServerThread() {
+        if (!server.isSameThread()) {
+            throw new IllegalStateException("Vector reflection state belongs to its owning server thread");
+        }
     }
 
     private static void maintainSurvivalDefense(ServerPlayer player, Anchor anchor) {
@@ -135,7 +194,7 @@ public final class VectorReflectionRuntime {
         }
         if (anchor.temporalImmunity != null && anchor.temporalImmunity.isActive()) return;
         anchor.temporalImmunity = TemporalApi.get(player)
-                .acquireTimeStopImmunity(player);
+                .acquireTimeControlImmunity(player);
     }
 
     private static void closeTemporalImmunity(Anchor anchor) {
@@ -199,8 +258,7 @@ public final class VectorReflectionRuntime {
         var chunkTracked = level.getChunkSource().hasEntityWithId(player.getId());
         if (!shouldRebuildObservers(
                 player.isRemoved(), registeredAsPlayer, conflictingRegistration, chunkTracked)) {
-            // A canceled kill/remove attempt must never churn an otherwise healthy tracker. This
-            // final guard also makes stale repair requests harmless.
+
             anchor.observerRebuildRequested = false;
             return;
         }
@@ -245,22 +303,10 @@ public final class VectorReflectionRuntime {
     }
 
     private static boolean isAcademyStateCaller(String entryMethod) {
-        var caller = STATE_STACK_WALKER.walk(frames -> frames
-                .dropWhile(frame -> frame.getDeclaringClass() != VectorReflectionRuntime.class
-                        || !frame.getMethodName().equals(entryMethod))
-                .skip(1)
-                .map(StackWalker.StackFrame::getDeclaringClass)
-                .findFirst()
-                .orElse(VectorReflectionRuntime.class));
-        if (caller == VectorReflectionRuntime.class) return true;
-        try {
-            var callerSource = caller.getProtectionDomain().getCodeSource();
-            var academySource = AcademyCraft.class.getProtectionDomain().getCodeSource();
-            return callerSource != null && academySource != null
-                    && Objects.equals(callerSource.getLocation(), academySource.getLocation());
-        } catch (SecurityException ignored) {
-            return false;
-        }
+        var caller = CallerAuthority.after(VectorReflectionRuntime.class, entryMethod);
+        if (caller.isAcademy()) return true;
+        CallerAuthority.rejected("vector reflection " + entryMethod, caller);
+        return false;
     }
 
     private static final class Anchor {

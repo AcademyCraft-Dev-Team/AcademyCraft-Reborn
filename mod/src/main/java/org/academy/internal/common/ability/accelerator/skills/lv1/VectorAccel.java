@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
@@ -26,6 +27,9 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.AcceleratorVisualEffects;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
@@ -37,24 +41,25 @@ import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.client.render.MatrixStack;
 import org.academy.api.client.resources.R;
 import org.academy.api.client.util.ClientUtil;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.server.team.TeamRelations;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
-import org.academy.internal.server.ability.AbilitySystemServer;
-import org.academy.internal.server.team.TeamRelations;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
@@ -166,8 +171,8 @@ public final class VectorAccel extends Skill {
 
             public Context(LocalPlayer player) {
                 this.player = player;
-                chargeStartTick = player.tickCount
-                        + Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+                chargeStartTick = TemporalEntityPresentation.sampleAge(player,
+                        Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false));
             }
 
             private static float modifiedFriction(float friction, float modifier) {
@@ -200,12 +205,11 @@ public final class VectorAccel extends Skill {
                 return Server.getSpeed(chargeRatio);
             }
 
-            private void simulatePath(float partialTick) {
+            private void simulatePath(Vec3 startPos) {
                 trajectoryPath.clear();
                 lastHitResult = null;
 
                 var level = player.level();
-                var startPos = player.getPosition(partialTick);
                 var currentPos = startPos;
                 var currentVel = calculateInitSpeed();
                 var startBox = player.getBoundingBox().move(startPos.subtract(player.position()));
@@ -393,15 +397,16 @@ public final class VectorAccel extends Skill {
                 }
 
                 var partialTick = event.getPartialTick();
-                chargeRatio = Server.getChargeRatio(chargeStartTick, player.tickCount + partialTick);
+                var phase = TemporalEntityPresentation.samplePhase(player, partialTick);
+                chargeRatio = Server.getChargeRatio(chargeStartTick, player.tickCount + phase);
 
-                lastCalculatedDirection = calculateDashDirection(partialTick);
-                simulatePath(partialTick);
+                lastCalculatedDirection = calculateDashDirection(phase);
+                simulatePath(TemporalEntityPresentation.samplePosition(player, partialTick, phase));
 
                 var matrixStack = event.getMatrixStack();
                 var camera = Minecraft.getInstance().gameRenderer.mainCamera();
                 var camPos = camera.position();
-                var renderOffset = calculateLeftHandOffset(partialTick);
+                var renderOffset = calculateLeftHandOffset(phase);
 
                 matrixStack.pushPose();
                 matrixStack.translate((float) -camPos.x, (float) -camPos.y, (float) -camPos.z);
@@ -422,7 +427,7 @@ public final class VectorAccel extends Skill {
 
     public static final class Server {
         public static final double MAX_VELOCITY_SCALAR = 7.0;
-        private static final Map<ServerPlayer, Long> CHARGE_START_TICKS = new WeakHashMap<>();
+        private static final Map<ServerPlayer, Charge> CHARGES = new WeakHashMap<>();
 
         public static float getChargeRatio(double startTick, double releaseTick) {
             return getChargeRatio(startTick, releaseTick, MAX_CHARGE_TICKS);
@@ -434,7 +439,8 @@ public final class VectorAccel extends Skill {
         }
 
         public static Vec3 normalizeDashDirection(Vec3 direction) {
-            if (!Double.isFinite(direction.x)
+            if (direction == null
+                    || !Double.isFinite(direction.x)
                     || !Double.isFinite(direction.y)
                     || !Double.isFinite(direction.z)
                     || direction.lengthSqr() < 1.0e-8) {
@@ -457,32 +463,90 @@ public final class VectorAccel extends Skill {
         public static void handleStart(StartPacket packet) {
             var player = packet.getPacketListener().getPlayer();
             if (!Skills.VECTOR_ACCEL.get().isEnabled(player)) return;
-            CHARGE_START_TICKS.put(player, player.level().getGameTime());
+            CHARGES.put(player, new Charge(player.level()));
+            AbilityCastPresentation.beginChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE, VectorAccel.class, 0.0f);
         }
 
         @SubscribePacket
         public static void handleDash(DashPacket packet) {
             var player = packet.getPacketListener().getPlayer();
-            var startTick = CHARGE_START_TICKS.remove(player);
-            if (startTick == null) return;
+            var charge = CHARGES.remove(player);
+            if (charge == null) return;
+            if (charge.level != player.level() || !player.isAlive() || player.hasDisconnected()) {
+                endChargePose(player);
+                return;
+            }
             var skill = Skills.VECTOR_ACCEL.get();
             var maxChargeTicks = skill.hasProficiencyMilestone(player, 2) ? 30L : MAX_CHARGE_TICKS;
-            var chargeRatio = getChargeRatio(startTick, player.level().getGameTime(), maxChargeTicks);
-            skill.executeActive(player, (_, _) -> {
-                var direction = normalizeDashDirection(player.getLookAngle());
-                EntityMotionGuard.runWithMotionSource(
-                        player,
-                        () -> player.setDeltaMovement(direction.scale(getSpeed(chargeRatio)))
-                );
-                player.resetFallDistance();
-                player.level().playSound(null, player.blockPosition(), SoundEvents.VECTOR_ACCEL.get(),
-                        SoundSource.PLAYERS, 1.0f, 1.0f);
-                player.connection.send(new ClientboundSetEntityMotionPacket(player));
-                if (skill.hasProficiencyMilestone(player, 3)) {
-                    TimedSkillEffectRuntime.put(player, player.getUUID(), skill,
-                            "dash_impact", 40, 6.0f);
-                }
-            });
+            var chargeRatio = getChargeRatio(0, charge.ticks, maxChargeTicks);
+            var launchPose = player.onGround()
+                    ? SkillCastPoseId.VECTOR_GROUND_STOMP : SkillCastPoseId.VECTOR_PALM_SNAP;
+            try {
+                skill.executeActive(player, (_, _) -> {
+                    var origin = player.position().add(0.0, player.getBbHeight() * 0.5, 0.0);
+                    var direction = normalizeDashDirection(player.getLookAngle());
+                    EntityMotionGuard.runWithMotionSource(
+                            player,
+                            () -> player.setDeltaMovement(direction.scale(getSpeed(chargeRatio)))
+                    );
+                    player.resetFallDistance();
+                    player.level().playSound(null, player.blockPosition(), SoundEvents.VECTOR_ACCEL.get(),
+                            SoundSource.PLAYERS, 1.0f, 1.0f);
+                    player.connection.send(new ClientboundSetEntityMotionPacket(player));
+                    AcceleratorVisualEffects.vectorAccelBurst(player, origin, direction);
+                    if (skill.hasProficiencyMilestone(player, 3)) {
+                        armDashImpact(player);
+                    }
+                    AbilityCastPresentation.releaseChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE,
+                            VectorAccel.class, launchPose, 11);
+                });
+            } finally {
+                endChargePose(player);
+            }
+        }
+
+        public static void armDashImpact(LivingEntity subject) {
+            TimedSkillEffectRuntime.put(subject, subject.getUUID(), Skills.VECTOR_ACCEL.get(), "dash_impact", 40, 6.0f);
+        }
+
+        private static void tickCharge(ServerPlayer player) {
+            var charge = CHARGES.get(player);
+            if (charge == null) return;
+            var skill = Skills.VECTOR_ACCEL.get();
+            if (charge.level != player.level() || !player.isAlive() || player.hasDisconnected()) {
+                clearCharge(player);
+                return;
+            }
+            charge.ticks++;
+            if (!skill.isEnabled(player)) {
+                charge.poseActive = false;
+                endChargePose(player);
+                return;
+            }
+            if (charge.poseActive) {
+                var maxTicks = skill.hasProficiencyMilestone(player, 2) ? 30L : MAX_CHARGE_TICKS;
+                AbilityCastPresentation.showCharge(player, skill, charge.ticks, maxTicks);
+                AbilityCastPresentation.updateChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE,
+                        VectorAccel.class, getChargeRatio(0, charge.ticks, maxTicks));
+            }
+        }
+
+        private static void clearCharge(ServerPlayer player) {
+            if (CHARGES.remove(player) != null) endChargePose(player);
+        }
+
+        private static void endChargePose(ServerPlayer player) {
+            AbilityCastPresentation.endChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE, VectorAccel.class);
+        }
+
+        private static final class Charge {
+            private final ServerLevel level;
+            private int ticks;
+            private boolean poseActive = true;
+
+            private Charge(ServerLevel level) {
+                this.level = level;
+            }
         }
     }
 
@@ -494,6 +558,7 @@ public final class VectorAccel extends Skill {
         @SubscribeEvent
         public static void onPlayerTick(PlayerTickEvent.Post event) {
             if (!(event.getEntity() instanceof ServerPlayer player)) return;
+            Server.tickCharge(player);
             var skill = Skills.VECTOR_ACCEL.get();
             var now = player.level().getGameTime();
             var impact = TimedSkillEffectRuntime.get(
@@ -523,6 +588,16 @@ public final class VectorAccel extends Skill {
             target.syncVelocity = true;
             player.setDeltaMovement(player.getDeltaMovement().scale(0.5));
             player.connection.send(new ClientboundSetEntityMotionPacket(player));
+        }
+
+        @SubscribeEvent
+        public static void onLogout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+            if (event.getEntity() instanceof ServerPlayer player) Server.clearCharge(player);
+        }
+
+        @SubscribeEvent
+        public static void onDimensionChange(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent event) {
+            if (event.getEntity() instanceof ServerPlayer player) Server.clearCharge(player);
         }
     }
 

@@ -61,13 +61,24 @@ class AbilityConfigTest {
     }
 
     @Test
-    void mentaloutPlayerControlDefaultsRemainBackwardCompatible() {
-        var settings = AbilityConfig.Action.INSTANCE.getDefault().mentalout;
-
-        assertTrue(settings.allowPlayerRoster);
-        assertTrue(settings.allowMentalTakeover);
-        assertEquals(100.0f, settings.mentalTakeoverOccupation);
-        assertEquals(3.0f, settings.playerControlCostMultiplier);
+    void miningLevelsRoundTripIndependentlyAndOldSkillsKeepDefaults() {
+        var adapter = AbilityConfig.Action.INSTANCE.getAdapter(new GsonBuilder().create());
+        var config = adapter.fromJsonTree(JsonParser.parseString("""
+                {"skills":{"aeromanip":{"laminar_cutter":{"advanced":{"blockDestruction":true}}}}}
+                """));
+        var cutter = config.skillSettings("laminar_cutter").advanced;
+        assertEquals(0, cutter.halfChargeMiningLevel);
+        assertEquals(3, cutter.miningLevel);
+        cutter.halfChargeMiningLevel = 1;
+        cutter.miningLevel = 2;
+        assertEquals(3, config.skillSettings("mining_beam").advanced.miningLevel);
+        config.skillSettings("mining_beam").advanced.miningLevel = 0;
+        config.skillSettings("single_high_speed_electron_beam").advanced.miningLevel = 1;
+        var restored = adapter.fromJsonTree(adapter.toJsonTree(config));
+        assertEquals(1, restored.skillSettings("laminar_cutter").advanced.halfChargeMiningLevel);
+        assertEquals(2, restored.skillSettings("laminar_cutter").advanced.miningLevel);
+        assertEquals(0, restored.skillSettings("mining_beam").advanced.miningLevel);
+        assertEquals(1, restored.skillSettings("single_high_speed_electron_beam").advanced.miningLevel);
     }
 
     @Test
@@ -86,7 +97,7 @@ class AbilityConfigTest {
 
         assertEquals(1.0f, config.damageMultiplier);
         assertTrue(SkillTuningCore.globalDamageMultiplier(config) == 1.0f);
-        // A skill with no entry must still resolve to neutral values.
+
         assertEquals(1.0f, SkillTuningCore.damageMultiplier(config, "vector_blast"));
         assertEquals(1.0f, SkillTuningCore.rangeMultiplier(config, "vector_blast"));
         assertEquals(1.0f, SkillTuningCore.costMultiplier(config, "vector_blast"));
@@ -100,7 +111,6 @@ class AbilityConfigTest {
     void defaultsGroupSkillsByAbilityCategory() {
         var config = AbilityConfig.Action.INSTANCE.getDefault();
 
-        // Pre-seeded skills land in the group named after their ability category.
         assertTrue(config.group("aeromanip").containsKey("flight"));
         assertTrue(config.group("teleport").containsKey("disarm"));
         assertTrue(config.group("meltdowner").containsKey("single_high_speed_electron_beam"));
@@ -127,7 +137,7 @@ class AbilityConfigTest {
         config.damageMultiplier = 1.5f;
 
         assertEquals(3.0f, SkillTuningCore.damageMultiplier(config, "railgun"));
-        // Global scalar still applies to skills without their own entry.
+
         assertEquals(1.5f, SkillTuningCore.damageMultiplier(config, "vector_blast"));
     }
 
@@ -140,7 +150,7 @@ class AbilityConfigTest {
 
         assertEquals(7, SkillTuningCore.iterationTicks(config, "railgun", 20));
         assertEquals(4, SkillTuningCore.maxStacks(config, "railgun", 20));
-        // Unset entries keep the skill's own value.
+
         assertEquals(20, SkillTuningCore.iterationTicks(config, "vector_blast", 20));
     }
 
@@ -165,7 +175,6 @@ class AbilityConfigTest {
     void disarmPlayersDefaultsOffAndCanBeEnabled() {
         var config = AbilityConfig.Action.INSTANCE.getDefault();
 
-        // Player disarm is server opt-in; the default must be off.
         assertFalse(SkillTuningCore.allowDisarmPlayers(config, "disarm"));
 
         config.seed("disarm").advanced.disarmPlayers = true;
@@ -180,9 +189,8 @@ class AbilityConfigTest {
         settings.maxHealthDamageMultiplier = 2.0f;
         config.damageMultiplier = 3.0f;
 
-        // Plain damage gets both the skill and global multiplier...
         assertEquals(12.0f, SkillTuningCore.damageMultiplier(config, "thunderclap"));
-        // ...but percentage max-health damage only gets its dedicated multiplier.
+
         assertEquals(2.0f, SkillTuningCore.maxHealthDamageMultiplier(config, "thunderclap"));
         assertEquals(20.0f, SkillTuningCore.scaleMaxHealthDamage(config, "thunderclap", 10.0f));
     }
@@ -206,7 +214,6 @@ class AbilityConfigTest {
         assertTrue(SkillTuningCore.allowsMaxHealthDamage(config, "thunderclap"));
         assertEquals(7.5f, SkillTuningCore.scaleMaxHealthDamage(config, "thunderclap", 7.5f));
 
-        // Skills with percentage damage are surfaced in the defaults for discoverability.
         for (var path : SkillTuning.maxHealthDamageSkillIds()) {
             assertNotNull(config.skillSettings(path), "Missing seeded max-health entry: " + path);
         }
@@ -225,7 +232,6 @@ class AbilityConfigTest {
         var adapter = AbilityConfig.Action.INSTANCE.getAdapter(new GsonBuilder().create());
         var config = adapter.fromJsonTree(JsonParser.parseString(json));
 
-        // Flat entries are regrouped by category and remain resolvable.
         assertNotNull(config.skillSettings("flight"));
         assertNotNull(config.skillSettings("railgun"));
         assertEquals(2.0f, config.skillSettings("flight")

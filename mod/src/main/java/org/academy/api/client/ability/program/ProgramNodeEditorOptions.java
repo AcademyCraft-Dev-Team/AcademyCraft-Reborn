@@ -11,14 +11,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Client-side, player-specific configuration choices for externally registered program nodes.
- *
- * <p>Static choices belong in the node's common editor metadata. This registry is intended for
- * choices that arrive from the current server, such as a bounded catalog learned by one player.
- * Values are still decoded and validated by the common node type when the graph is configured;
- * a provider only controls editor presentation and grants no execution authority.</p>
- */
 public final class ProgramNodeEditorOptions {
     private static final int MAX_OPTIONS = 512;
     private static final Map<Identifier, Provider> PROVIDERS = new ConcurrentHashMap<>();
@@ -26,11 +18,6 @@ public final class ProgramNodeEditorOptions {
     private ProgramNodeEditorOptions() {
     }
 
-    /**
-     * Registers the sole dynamic-option provider for {@code nodeType}.
-     *
-     * @return a handle that removes this exact registration when closed
-     */
     public static Registration register(Identifier nodeType, Provider provider) {
         Objects.requireNonNull(nodeType, "nodeType");
         Objects.requireNonNull(provider, "provider");
@@ -41,9 +28,6 @@ public final class ProgramNodeEditorOptions {
         return () -> PROVIDERS.remove(nodeType, provider);
     }
 
-    /**
-     * Returns a defensive, bounded snapshot supplied for the current client state.
-     */
     public static List<Option> options(
             Identifier nodeType,
             @Nullable String field,
@@ -79,9 +63,6 @@ public final class ProgramNodeEditorOptions {
         void close();
     }
 
-    /**
-     * One primitive configuration value and its already-localized or literal client label.
-     */
     public record Option(JsonPrimitive value, Component label) {
         public Option {
             Objects.requireNonNull(value, "value");

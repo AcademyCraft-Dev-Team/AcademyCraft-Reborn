@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -65,7 +68,6 @@ import org.misaka.api.common.network.packet.PacketType;
 import org.slf4j.Logger;
 
 import java.util.*;
-
 
 public class PlasmaGeneration extends Skill {
     public static final int TICKS_PER_STAGE = 40;
@@ -149,7 +151,6 @@ public class PlasmaGeneration extends Skill {
         }
 
         private static final Map<Long, PlasmaReplica> PLASMA_REPLICAS = new HashMap<>();
-        private static final Map<Long, Long> PLASMA_RECEIVED_AT = new HashMap<>();
 
         private static void registerPlasmaSession() {
             SkillVfxStates.registerSession(new SkillVfxStates.Session() {
@@ -159,7 +160,6 @@ public class PlasmaGeneration extends Skill {
                         acceptPlasma(id, plasma, tick);
                     } else if (state instanceof SkillVfxState.End end) {
                         var replica = PLASMA_REPLICAS.remove(id);
-                        PLASMA_RECEIVED_AT.remove(id);
                         if (replica != null) replica.release();
                     }
                 }
@@ -169,9 +169,8 @@ public class PlasmaGeneration extends Skill {
                     var iterator = PLASMA_REPLICAS.entrySet().iterator();
                     while (iterator.hasNext()) {
                         var entry = iterator.next();
-                        if (tick - PLASMA_RECEIVED_AT.getOrDefault(entry.getKey(), tick) > 100) {
+                        if (entry.getValue().snapshot.expired(tick)) {
                             entry.getValue().release();
-                            PLASMA_RECEIVED_AT.remove(entry.getKey());
                             iterator.remove();
                             continue;
                         }
@@ -183,7 +182,6 @@ public class PlasmaGeneration extends Skill {
                 public void reset() {
                     PLASMA_REPLICAS.values().forEach(PlasmaReplica::release);
                     PLASMA_REPLICAS.clear();
-                    PLASMA_RECEIVED_AT.clear();
                 }
             });
         }
@@ -196,29 +194,25 @@ public class PlasmaGeneration extends Skill {
                 var mirror = new Plasma(EntityTypes.PLASMA.get(), level);
                 var replica = new PlasmaReplica(mirror, state, tick);
                 PLASMA_REPLICAS.put(id, replica);
-                PLASMA_RECEIVED_AT.put(id, tick);
                 replica.apply(tick);
                 PlasmaVfxClient.spawnCharge(mirror);
                 return;
             }
-            existing.state = state;
-            PLASMA_RECEIVED_AT.put(id, tick);
+            existing.snapshot = existing.snapshot.update(state, tick);
             existing.apply(tick);
         }
 
         private static final class PlasmaReplica {
             final Plasma entity;
-            SkillVfxState.Plasma state;
-            final long receivedAt;
+            SkillVfxStates.Snapshot<SkillVfxState.Plasma> snapshot;
 
             PlasmaReplica(Plasma entity, SkillVfxState.Plasma state, long now) {
                 this.entity = entity;
-                this.state = state;
-                receivedAt = now;
+                snapshot = new SkillVfxStates.Snapshot<>(state, now);
             }
 
             void apply(long now) {
-                entity.applyVisualSnapshot(state, Math.min(25f, (float) (now - receivedAt)));
+                entity.applyVisualSnapshot(snapshot.state(), snapshot.elapsed(now));
             }
 
             void release() {
@@ -253,7 +247,6 @@ public class PlasmaGeneration extends Skill {
             }
 
             public static void register() {
-                // All plasma cannon visuals are graph-authored. The entity renderer remains empty.
             }
 
             @SubscribeEvent
@@ -303,8 +296,6 @@ public class PlasmaGeneration extends Skill {
 
             public static void spawnCharge(Plasma plasma) {
                 var manager = VfxGraphManager.INSTANCE;
-                // 实体重新加入客户端世界时可能再次触发 join；先停止同一实体的旧图实例，
-                // 避免两套 focus 电弧同时存活。
                 var previous = EFFECTS.remove(plasma);
                 if (previous != null) {
                     stop(manager, previous.gather);
@@ -449,9 +440,6 @@ public class PlasmaGeneration extends Skill {
                 return Mth.clamp(0.32f + eased * 0.68f, 0.0f, 1.0f);
             }
 
-            /**
-             * 第一蓄力层正好持续 40 tick（2 秒），风暴缩放在这一层内线性走完 0.5 → 3.0。
-             */
             private static float tornadoExpandRate(Plasma plasma) {
                 var firstStage = Mth.clamp(
                         plasma.getGatherProgress() * PlasmaGeneration.MAX_STAGE,
@@ -583,6 +571,8 @@ public class PlasmaGeneration extends Skill {
             CHARGE_STATES.put(player.getUUID(), new ChargeState(
                     level.dimension(), plasma.getId(), level.getGameTime()
             ));
+            AbilityCastPresentation.beginChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE,
+                    PlasmaGeneration.class, 0.0f);
             Skills.PLASMA_GENERATION.get().reportTrigger(player);
             player.level().playSound(null, player.blockPosition(), SoundEvents.PLASMA_GENERATION.get(),
                     SoundSource.PLAYERS, 1.0f, 1.0f);
@@ -592,23 +582,30 @@ public class PlasmaGeneration extends Skill {
         public static void handleRelease(ReleasePacket packet) {
             var player = packet.getPacketListener().getPlayer();
             var state = CHARGE_STATES.remove(player.getUUID());
-            if (state == null || !state.dimension().equals(player.level().dimension())) return;
-            if (!(player.level() instanceof ServerLevel level)
-                    || !(level.getEntity(state.plasmaEntityId()) instanceof Plasma plasma)) {
-                return;
+            if (state == null) return;
+            try {
+                if (!state.dimension().equals(player.level().dimension())) return;
+                if (!(player.level() instanceof ServerLevel level)
+                        || !(level.getEntity(state.plasmaEntityId()) instanceof Plasma plasma)) {
+                    return;
+                }
+                var chargeTicks = Math.max(0L, level.getGameTime() - state.startTick());
+                var skill = Skills.PLASMA_GENERATION.get();
+                var effectiveChargeTicks = skill.hasProficiencyMilestone(player, 2)
+                        ? Math.round(chargeTicks / 0.8)
+                        : chargeTicks;
+                var stage = calculateStage(effectiveChargeTicks);
+                if (stage == 0) {
+                    plasma.discard();
+                    return;
+                }
+                var progress = getChargeProgress(state.startTick(), level.getGameTime());
+                launch(player, plasma, stage, PlasmaChargeVisuals.formation(progress));
+                AbilityCastPresentation.releaseChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE,
+                        PlasmaGeneration.class, SkillCastPoseId.VECTOR_PALM_SNAP, 11);
+            } finally {
+                endChargePose(player);
             }
-            var chargeTicks = Math.max(0L, level.getGameTime() - state.startTick());
-            var skill = Skills.PLASMA_GENERATION.get();
-            var effectiveChargeTicks = skill.hasProficiencyMilestone(player, 2)
-                    ? Math.round(chargeTicks / 0.8)
-                    : chargeTicks;
-            var stage = calculateStage(effectiveChargeTicks);
-            if (stage == 0) {
-                plasma.discard();
-                return;
-            }
-            var progress = getChargeProgress(state.startTick(), level.getGameTime());
-            launch(player, plasma, stage, PlasmaChargeVisuals.formation(progress));
         }
 
         private static void launch(ServerPlayer player, Plasma plasma, int stage, float launchScale) {
@@ -667,11 +664,14 @@ public class PlasmaGeneration extends Skill {
             if (!(player.level() instanceof ServerLevel level)
                     || !(level.getEntity(state.plasmaEntityId()) instanceof Plasma plasma)) {
                 CHARGE_STATES.remove(player.getUUID());
+                endChargePose(player);
                 return;
             }
             var ticks = Math.max(0, player.level().getGameTime() - state.startTick());
             var skill = Skills.PLASMA_GENERATION.get();
             skill.reportActivity(player, true);
+            long fullTicks = skill.hasProficiencyMilestone(player, 2) ? Math.round(MAX_CHARGE_TICKS * .8) : MAX_CHARGE_TICKS;
+            AbilityCastPresentation.showCharge(player, skill, ticks, fullTicks, MAX_STAGE);
             var seconds = ticks / 20;
             if (seconds > 0 && seconds > state.lastConsumedSecond()) {
                 var paid = skill.executeContinuous(player, (_, _) -> {
@@ -682,12 +682,10 @@ public class PlasmaGeneration extends Skill {
                 }
                 state.lastConsumedSecond = seconds;
             }
-            plasma.setGatherProgress(Math.max(
-                    0.01f,
-                    getChargeProgress(state.startTick(), player.level().getGameTime())
-            ));
-            // The charge focus is captured once in handleStart. Keeping the entity at that
-            // position makes the whole charge composition independent from later player motion.
+            var progress = Math.min(1f, (float) ticks / fullTicks);
+            plasma.setGatherProgress(Math.max(0.01f, progress));
+            AbilityCastPresentation.updateChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE,
+                    PlasmaGeneration.class, progress);
             plasma.setDeltaMovement(Vec3.ZERO);
         }
 
@@ -709,11 +707,16 @@ public class PlasmaGeneration extends Skill {
 
         private static void clearCharge(ServerPlayer player) {
             var state = CHARGE_STATES.remove(player.getUUID());
+            endChargePose(player);
             if (state == null) return;
             var level = player.level().getServer().getLevel(state.dimension());
             if (level != null && level.getEntity(state.plasmaEntityId()) instanceof Plasma plasma) {
                 plasma.discard();
             }
+        }
+
+        private static void endChargePose(ServerPlayer player) {
+            AbilityCastPresentation.endChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE, PlasmaGeneration.class);
         }
 
         private static final class ChargeState {
@@ -745,7 +748,6 @@ public class PlasmaGeneration extends Skill {
                 return lastConsumedSecond;
             }
         }
-
     }
 
     @EventBusSubscriber

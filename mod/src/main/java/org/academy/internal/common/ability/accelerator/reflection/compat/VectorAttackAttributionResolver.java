@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.accelerator.reflection.compat;
 
+import net.minecraft.nbt.CompoundTag;
+
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -10,7 +12,7 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.entity.PartEntity;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -24,7 +26,7 @@ public final class VectorAttackAttributionResolver {
     private VectorAttackAttributionResolver() {
     }
 
-    public static ResolvedAttribution resolve(ServerPlayer defender, DamageSource source) {
+    public static ResolvedAttribution resolve(LivingEntity defender, DamageSource source) {
         if (defender == null || source == null) return ResolvedAttribution.EMPTY;
         var attacker = resolveImmediate(defender, source);
         var damageTypeId = VectorCompatProfile.damageTypeId(source);
@@ -37,7 +39,7 @@ public final class VectorAttackAttributionResolver {
         return new ResolvedAttribution(attacker, source.getDirectEntity(), direction);
     }
 
-    public static void rememberFromSource(ServerPlayer defender, DamageSource source) {
+    public static void rememberFromSource(LivingEntity defender, DamageSource source) {
         if (defender == null || source == null) return;
         var attacker = resolveImmediate(defender, source);
         if (attacker != null) remember(defender, attacker, VectorCompatProfile.damageTypeId(source));
@@ -57,18 +59,17 @@ public final class VectorAttackAttributionResolver {
             try {
                 return UUID.fromString(value);
             } catch (IllegalArgumentException ignored) {
-                // Fall back to the current owner when another mod wrote malformed data.
             }
         }
         var owner = projectile.getOwner();
         return owner == null ? null : owner.getUUID();
     }
 
-    public static void clear(ServerPlayer defender) {
+    public static void clear(LivingEntity defender) {
         if (defender != null) RECENT.remove(defender.getUUID());
     }
 
-    private static @Nullable LivingEntity resolveImmediate(ServerPlayer defender, DamageSource source) {
+    private static @Nullable LivingEntity resolveImmediate(LivingEntity defender, DamageSource source) {
         var causing = unwrapLiving(source.getEntity());
         if (validAttacker(defender, causing)) return causing;
 
@@ -93,7 +94,7 @@ public final class VectorAttackAttributionResolver {
         return null;
     }
 
-    private static boolean validAttacker(ServerPlayer defender, @Nullable LivingEntity attacker) {
+    private static boolean validAttacker(LivingEntity defender, @Nullable LivingEntity attacker) {
         return attacker != null
                 && attacker != defender
                 && attacker.isAlive()
@@ -101,7 +102,7 @@ public final class VectorAttackAttributionResolver {
                 && attacker.level() == defender.level();
     }
 
-    private static void remember(ServerPlayer defender, LivingEntity attacker, String damageTypeId) {
+    private static void remember(LivingEntity defender, LivingEntity attacker, String damageTypeId) {
         RECENT.put(defender.getUUID(), new RecentEvidence(
                 attacker.getUUID(),
                 defender.level().dimension(),
@@ -110,7 +111,7 @@ public final class VectorAttackAttributionResolver {
         ));
     }
 
-    private static @Nullable LivingEntity resolveRecent(ServerPlayer defender, String damageTypeId) {
+    private static @Nullable LivingEntity resolveRecent(LivingEntity defender, String damageTypeId) {
         var evidence = RECENT.get(defender.getUUID());
         if (evidence == null) return null;
         var now = defender.level().getGameTime();
@@ -141,7 +142,7 @@ public final class VectorAttackAttributionResolver {
     }
 
     private static Vec3 resolveEffectDirection(
-            ServerPlayer defender,
+            LivingEntity defender,
             DamageSource source,
             @Nullable LivingEntity attacker
     ) {
@@ -184,5 +185,9 @@ public final class VectorAttackAttributionResolver {
             String damageTypeId,
             long gameTime
     ) {
+    }
+
+    public static void clearPersistentDataForNewProjectile(CompoundTag data) {
+        data.remove(ORIGINAL_OWNER_TAG);
     }
 }

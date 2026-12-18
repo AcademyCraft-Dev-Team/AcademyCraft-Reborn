@@ -12,10 +12,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 
-/**
- * An axis-aligned rectangle of chunks in a single dimension, plus the codec used to move it
- * between the client map screen and the server.
- */
 public record ChunkLeapRegion(ResourceKey<Level> dimension, int minChunkX, int minChunkZ, int width, int height) {
     public static final int MAX_SIDE = 64;
     public static final int MAX_CHUNKS = MAX_SIDE * MAX_SIDE;
@@ -72,18 +68,12 @@ public record ChunkLeapRegion(ResourceKey<Level> dimension, int minChunkX, int m
         return other != null && width == other.width && height == other.height;
     }
 
-    /**
-     * True when both regions live in the same dimension and share at least one chunk.
-     */
     public boolean intersects(ChunkLeapRegion other) {
         if (other == null || !other.dimension().equals(dimension)) return false;
         return minChunkX <= other.maxChunkX() && maxChunkX() >= other.minChunkX()
                 && minChunkZ <= other.maxChunkZ() && maxChunkZ() >= other.minChunkZ();
     }
 
-    /**
-     * Offset that maps a chunk/block position from this region to the matching cell of {@code target}.
-     */
     public int offsetChunkX(ChunkLeapRegion target) {
         return target.minChunkX() - minChunkX;
     }
@@ -112,19 +102,10 @@ public record ChunkLeapRegion(ResourceKey<Level> dimension, int minChunkX, int m
         return pos.x() >= minChunkX && pos.x() <= maxChunkX() && pos.z() >= minChunkZ && pos.z() <= maxChunkZ();
     }
 
-    /**
-     * Shrinks this region, keeping {@code anchor} as a corner, until it holds at most {@code cap}
-     * chunks. Returns {@code this} when already within the cap.
-     *
-     * <p>Applied live while the player drags a selection so a runaway drag can never build a giant
-     * region: whatever happens with the input, the region the client renders, validates and requests is
-     * bounded, and {@code anchor} staying fixed keeps the clamp predictable under the cursor.
-     */
     public ChunkLeapRegion clampArea(ChunkPos anchor, long cap) {
         if (chunkCount() <= cap || cap <= 0) return this;
         var width = this.width;
         var height = this.height;
-        // Shrink the longer axis first, one chunk at a time, until the area fits.
         while ((long) width * height > cap) {
             if (width >= height && width > 1) {
                 width--;
@@ -134,7 +115,6 @@ public record ChunkLeapRegion(ResourceKey<Level> dimension, int minChunkX, int m
                 break;
             }
         }
-        // Keep the anchor on the same corner it already occupies.
         var keepRight = anchor.x() == maxChunkX() && width < this.width;
         var keepBottom = anchor.z() == maxChunkZ() && height < this.height;
         var newMinX = keepRight ? maxChunkX() - width + 1 : minChunkX;

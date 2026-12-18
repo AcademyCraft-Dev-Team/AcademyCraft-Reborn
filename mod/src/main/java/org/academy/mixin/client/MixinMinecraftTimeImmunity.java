@@ -19,8 +19,9 @@ public abstract class MixinMinecraftTimeImmunity {
         TemporalClientRuntime.afterVanillaTick((Minecraft) (Object) this);
     }
 
-    @Inject(method = "runTick", at = @At("TAIL"))
-    private void academy$afterTemporalFrame(CallbackInfo ci) {
-        TemporalClientRuntime.afterFrame((Minecraft) (Object) this);
+    @Inject(method = "runTick", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/MouseHandler;handleAccumulatedMovement()V"))
+    private void academy$beforeTemporalFrame(boolean advanceGameTime, CallbackInfo ci) {
+        if (advanceGameTime) TemporalClientRuntime.beforeFrame((Minecraft) (Object) this);
     }
 }

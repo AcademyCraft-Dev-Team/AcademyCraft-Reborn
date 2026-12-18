@@ -1,0 +1,302 @@
+package org.academy.internal.server.world.level.storage;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
+import org.academy.AcademyCraft;
+import org.jspecify.annotations.Nullable;
+
+import java.util.ArrayDeque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+
+public final class MisakaNetworkRegistry extends SavedData {
+    public static final int CURRENT_DATA_VERSION = 1;
+
+    public static final AtomicReference<@Nullable MisakaNetworkRegistry> TESTING_OVERRIDE = new AtomicReference<>();
+
+    public record NetworkMeta(UUID networkId, String name) {
+        public NetworkMeta(UUID networkId) {
+            this(networkId, "");
+        }
+
+        public NetworkMeta {
+            networkId = networkId == null ? new UUID(0L, 0L) : networkId;
+        }
+
+        public static final Codec<NetworkMeta> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                MisakaSavedDataCodecs.UUID_STRING_CODEC.fieldOf("network_id").forGetter(NetworkMeta::networkId),
+                Codec.STRING.optionalFieldOf("name", "").forGetter(NetworkMeta::name)
+        ).apply(instance, NetworkMeta::new));
+    }
+
+    public static final Codec<MisakaNetworkRegistry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.INT.optionalFieldOf("data_version", 0).forGetter(r -> r.dataVersion),
+            Codec.unboundedMap(MisakaSavedDataCodecs.UUID_STRING_CODEC, NetworkMeta.CODEC)
+                    .fieldOf("networks")
+                    .forGetter(r -> Map.copyOf(r.networks)),
+            Codec.unboundedMap(MisakaSavedDataCodecs.BLOCK_POS_STRING_CODEC, MisakaSavedDataCodecs.UUID_STRING_CODEC)
+                    .fieldOf("node_binding")
+                    .forGetter(r -> Map.copyOf(r.nodeBinding))
+    ).apply(instance, MisakaNetworkRegistry::fromCodec));
+
+    public static final SavedDataType<MisakaNetworkRegistry> SAVED_DATA_TYPE = new SavedDataType<>(
+            AcademyCraft.academy("misaka_network_registry"),
+            MisakaNetworkRegistry::new,
+            CODEC
+    );
+
+    private int dataVersion = CURRENT_DATA_VERSION;
+    private final Map<UUID, NetworkMeta> networks = new HashMap<>();
+    private final Map<BlockPos, UUID> nodeBinding = new HashMap<>();
+
+    public MisakaNetworkRegistry() {
+    }
+
+    private static MisakaNetworkRegistry fromCodec(
+            int dataVersion,
+            Map<UUID, NetworkMeta> networks,
+            Map<BlockPos, UUID> nodeBinding
+    ) {
+        var registry = new MisakaNetworkRegistry();
+        registry.dataVersion = Math.max(dataVersion, CURRENT_DATA_VERSION);
+        networks.forEach((id, meta) -> registry.networks.put(id, meta == null ? new NetworkMeta(id) : meta));
+        nodeBinding.forEach((pos, id) -> {
+            if (pos != null && id != null) {
+                registry.nodeBinding.put(pos.immutable(), id);
+                registry.networks.putIfAbsent(id, new NetworkMeta(id));
+            }
+        });
+        return registry;
+    }
+
+    public static void testingInstall(@Nullable MisakaNetworkRegistry registry) {
+        TESTING_OVERRIDE.set(registry);
+    }
+
+    public static MisakaNetworkRegistry get(MinecraftServer server) {
+        var override = TESTING_OVERRIDE.get();
+        if (override != null) {
+            return override;
+        }
+        return server.overworld().getDataStorage().computeIfAbsent(SAVED_DATA_TYPE);
+    }
+
+    public Optional<UUID> get(BlockPos node) {
+        if (node == null) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(nodeBinding.get(node.immutable()));
+    }
+
+    public Map<BlockPos, UUID> nodeBindingsView() {
+        return Map.copyOf(nodeBinding);
+    }
+
+    void replaceRelocatedBindings(Set<BlockPos> affected, Map<BlockPos, UUID> replacements) {
+        nodeBinding.keySet().removeAll(affected);
+        nodeBinding.putAll(replacements);
+        setDirty();
+    }
+
+    public Set<UUID> knownNetworkIds() {
+        return Set.copyOf(networks.keySet());
+    }
+
+    public String name(UUID id) {
+        var meta = networks.get(id);
+        return meta == null ? "" : meta.name();
+    }
+
+    public boolean rename(UUID id, String input) {
+        var meta = networks.get(id);
+        if (meta == null || input.codePointCount(0, input.length()) > 24 || input.codePoints().anyMatch(c ->
+                Character.isISOControl(c) || c == 0xA7 || Character.getType(c) == Character.FORMAT
+                        || Character.getType(c) == Character.SURROGATE || c == 0x2028 || c == 0x2029)) return false;
+        String name = input.strip();
+        if (!meta.name().equals(name)) {
+            networks.put(id, new NetworkMeta(id, name));
+            setDirty();
+        }
+        return true;
+    }
+
+    public UUID resolveOrCreate(ServerLevel level, BlockPos anyNodeInComponent) {
+        if (anyNodeInComponent == null) {
+            return new UUID(0L, 0L);
+        }
+        var component = collectComponent(level, anyNodeInComponent.immutable());
+        if (component.isEmpty()) {
+            component = Set.of(anyNodeInComponent.immutable());
+        }
+        return assignComponent(component);
+    }
+
+    public void reconcileTopology(ServerLevel level) {
+        if (level == null) {
+            return;
+        }
+        var data = WirelessNetworkData.get(level);
+        var remaining = new HashSet<>(data.getAllNodes().keySet());
+        var live = new HashSet<BlockPos>();
+        while (!remaining.isEmpty()) {
+            var start = remaining.iterator().next();
+            var component = collectNodeComponent(data, start);
+            if (component.isEmpty()) {
+                remaining.remove(start);
+                continue;
+            }
+            remaining.removeAll(component);
+            live.addAll(component);
+            assignComponent(component);
+        }
+        boolean removed = nodeBinding.keySet().removeIf(pos -> !live.contains(pos));
+        if (removed) {
+            setDirty();
+        }
+        dataVersion = CURRENT_DATA_VERSION;
+    }
+
+    public UUID assignComponent(Set<BlockPos> component) {
+        if (component == null || component.isEmpty()) {
+            return new UUID(0L, 0L);
+        }
+        var immutableComponent = new HashSet<BlockPos>();
+        for (var pos : component) {
+            if (pos != null) {
+                immutableComponent.add(pos.immutable());
+            }
+        }
+        if (immutableComponent.isEmpty()) {
+            return new UUID(0L, 0L);
+        }
+        var counts = new HashMap<UUID, Integer>();
+        for (var pos : immutableComponent) {
+            var existing = nodeBinding.get(pos);
+            if (existing != null) {
+                counts.merge(existing, 1, Integer::sum);
+            }
+        }
+        UUID chosen = null;
+        int best = -1;
+        for (var entry : counts.entrySet()) {
+            int count = entry.getValue();
+            var id = entry.getKey();
+            if (count > best || (count == best && chosen != null && id.compareTo(chosen) < 0)
+                    || (count == best && chosen == null)) {
+                best = count;
+                chosen = id;
+            }
+        }
+        if (chosen != null && !mayInheritSplitUuid(chosen, best, immutableComponent)) {
+            chosen = null;
+        }
+        if (chosen == null) {
+            chosen = UUID.randomUUID();
+        }
+        networks.putIfAbsent(chosen, new NetworkMeta(chosen));
+        boolean changed = false;
+        for (var pos : immutableComponent) {
+            var prev = nodeBinding.put(pos, chosen);
+            if (!chosen.equals(prev)) {
+                changed = true;
+            }
+        }
+        if (changed) {
+            setDirty();
+        }
+        return chosen;
+    }
+
+    private boolean mayInheritSplitUuid(UUID candidate, int insideCount, Set<BlockPos> component) {
+        int total = 0;
+        BlockPos globalMin = null;
+        for (var entry : nodeBinding.entrySet()) {
+            if (!candidate.equals(entry.getValue())) {
+                continue;
+            }
+            total++;
+            var pos = entry.getKey();
+            if (globalMin == null || compareBlockPos(pos, globalMin) < 0) {
+                globalMin = pos;
+            }
+        }
+        int outside = total - insideCount;
+        if (outside <= 0) {
+            return true;
+        }
+        if (insideCount > outside) {
+            return true;
+        }
+        if (insideCount < outside) {
+            return false;
+        }
+
+        return globalMin != null && component.contains(globalMin);
+    }
+
+    private static int compareBlockPos(BlockPos a, BlockPos b) {
+        int c = Integer.compare(a.getX(), b.getX());
+        if (c != 0) {
+            return c;
+        }
+        c = Integer.compare(a.getY(), b.getY());
+        if (c != 0) {
+            return c;
+        }
+        return Integer.compare(a.getZ(), b.getZ());
+    }
+
+    public static Set<BlockPos> collectComponent(ServerLevel level, BlockPos nodePos) {
+        if (level == null || nodePos == null) {
+            return new HashSet<>();
+        }
+        return collectNodeComponent(WirelessNetworkData.get(level), nodePos);
+    }
+
+    static Set<BlockPos> collectNodeComponent(WirelessNetworkData data, BlockPos nodePos) {
+        var result = new HashSet<BlockPos>();
+        var queue = new ArrayDeque<BlockPos>();
+        queue.add(nodePos.immutable());
+        while (!queue.isEmpty()) {
+            var current = queue.poll();
+            if (!result.add(current)) {
+                continue;
+            }
+            var config = data.getNodeConfig(current);
+            if (config == null) {
+                continue;
+            }
+            queue.addAll(data.upstreamNodes(current));
+            for (var userPos : config.connectedUsers.keySet()) {
+                if (data.getNodeConfig(userPos) != null) {
+                    queue.add(userPos.immutable());
+                }
+            }
+        }
+        return result;
+    }
+
+    public void testingBind(BlockPos node, UUID networkId) {
+        if (node == null || networkId == null) {
+            return;
+        }
+        nodeBinding.put(node.immutable(), networkId);
+        networks.putIfAbsent(networkId, new NetworkMeta(networkId));
+    }
+
+    public void testingClear() {
+        networks.clear();
+        nodeBinding.clear();
+        dataVersion = CURRENT_DATA_VERSION;
+    }
+}

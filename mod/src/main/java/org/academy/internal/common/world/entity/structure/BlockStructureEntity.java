@@ -17,15 +17,33 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import org.academy.api.common.structure.*;
+import org.academy.api.common.structure.BlockStructure;
+import org.academy.api.common.structure.BlockStructureCollision;
+import org.academy.api.common.structure.BlockStructureGridAlignment;
+import org.academy.api.common.structure.BlockStructureImpact;
+import org.academy.api.common.structure.BlockStructurePlacementPolicy;
+import org.academy.api.common.structure.BlockStructureRestoreResult;
+import org.academy.api.common.structure.BlockStructureSettlementResult;
+import org.academy.api.common.structure.BlockStructureSnapshot;
+import org.academy.api.common.structure.BlockStructureKinetics;
+import org.academy.internal.server.team.TeamRelations;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
-import org.academy.internal.common.structure.*;
+import org.academy.internal.common.structure.BlockStructureCollisionGeometry;
+import org.academy.internal.common.structure.BlockStructureCollisionRuntime;
+import org.academy.internal.common.structure.BlockStructureKineticRuntime;
+import org.academy.internal.common.structure.BlockStructureManager;
+import org.academy.internal.common.structure.BlockStructureSettlementMotion;
+import org.academy.internal.common.structure.BlockStructureTransferState;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.entity.EntityTypes;
-import org.academy.internal.server.team.TeamRelations;
-import org.jspecify.annotations.Nullable;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 public final class BlockStructureEntity extends Entity
@@ -40,6 +58,8 @@ public final class BlockStructureEntity extends Entity
                     BlockStructureEntity.class,
                     EntityDataSerializers.BOOLEAN
             );
+    private static final EntityDataAccessor<Boolean> TRANSFER_PENDING = SynchedEntityData.defineId(
+            BlockStructureEntity.class, EntityDataSerializers.BOOLEAN);
     private static final double LINEAR_DRAG = 0.98;
     private static final double MAX_SPEED = 16.0;
     private static final double REST_SPEED_SQUARED = 0.0004;
@@ -56,6 +76,8 @@ public final class BlockStructureEntity extends Entity
     private final Set<UUID> supportedEntityIds = new HashSet<>();
     private UUID motionControllerId;
     private long motionControllerExpiresAt;
+    private BlockStructureTransferState pendingTransfer;
+    private long nextSettlementAttempt;
 
     public BlockStructureEntity(EntityType<? extends BlockStructureEntity> type, Level level) {
         super(type, level);
@@ -87,6 +109,7 @@ public final class BlockStructureEntity extends Entity
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(STRUCTURE, BlockStructureSnapshot.EMPTY);
         builder.define(RESTORE_WHEN_SETTLED, false);
+        builder.define(TRANSFER_PENDING, false);
     }
 
     @Override
@@ -115,6 +138,10 @@ public final class BlockStructureEntity extends Entity
     public void tick() {
         super.tick();
         BlockStructureCollisionRuntime.update(this);
+        if (isTransferPending()) {
+            setDeltaMovement(Vec3.ZERO);
+            return;
+        }
         if (structure.isEmpty()) {
             if (!level().isClientSide()) discard();
             return;
@@ -195,7 +222,7 @@ public final class BlockStructureEntity extends Entity
             var propulsionFinished = BlockStructureKineticRuntime.controller(this) == null
                     && !externallyControlled;
             var settlementPrevented = BlockStructureKineticRuntime.preventsSettlement(this);
-            if (BlockStructureSettlementMotion.shouldBegin(
+            if (level().getGameTime() >= nextSettlementAttempt && BlockStructureSettlementMotion.shouldBegin(
                     settlementPrevented,
                     stopped,
                     fullyStopped,
@@ -292,7 +319,7 @@ public final class BlockStructureEntity extends Entity
         });
     }
 
-    private @Nullable Entity recentMotionController(ServerLevel level) {
+    private Entity recentMotionController(ServerLevel level) {
         if (motionControllerId == null
                 || level.getGameTime() > motionControllerExpiresAt) {
             motionControllerId = null;
@@ -404,7 +431,7 @@ public final class BlockStructureEntity extends Entity
 
     @Override
     public boolean isPickable() {
-        return true;
+        return !isTransferPending();
     }
 
     @Override
@@ -419,12 +446,12 @@ public final class BlockStructureEntity extends Entity
 
     @Override
     public boolean canBeCollidedWith(Entity other) {
-        return other != this && !isRemoved();
+        return other != this && !isRemoved() && !isTransferPending();
     }
 
     @Override
     public void collectCollisionShapes(AABB bounds, Consumer<VoxelShape> output) {
-        if (bounds == null || output == null || collisionGeometry.isEmpty()) return;
+        if (bounds == null || output == null || collisionGeometry.isEmpty() || isTransferPending()) return;
         collisionGeometry.collectCollisionShapes(
                 bounds,
                 position(),
@@ -436,7 +463,7 @@ public final class BlockStructureEntity extends Entity
 
     @Override
     public boolean supports(AABB entityBounds, double tolerance) {
-        return entityBounds != null && collisionGeometry.supports(
+        return !isTransferPending() && entityBounds != null && collisionGeometry.supports(
                 entityBounds,
                 tolerance,
                 position(),
@@ -452,7 +479,7 @@ public final class BlockStructureEntity extends Entity
 
     @Override
     public void setDeltaMovement(Vec3 velocity) {
-        super.setDeltaMovement(finiteVelocity(velocity));
+        super.setDeltaMovement(pendingTransfer == null ? finiteVelocity(velocity) : Vec3.ZERO);
         if (level().isClientSide()) return;
         var source = EntityMotionGuard.currentMotionSourceEntity();
         if (source == null || source == this || source.isRemoved()
@@ -478,6 +505,7 @@ public final class BlockStructureEntity extends Entity
 
     @Override
     public void setPosition(Vec3 position) {
+        if (pendingTransfer != null) return;
         if (position == null
                 || !Double.isFinite(position.x)
                 || !Double.isFinite(position.y)
@@ -503,6 +531,7 @@ public final class BlockStructureEntity extends Entity
 
     @Override
     public void setVelocity(Vec3 velocity) {
+        if (pendingTransfer != null) return;
         setDeltaMovement(finiteVelocity(velocity));
         syncVelocity = true;
     }
@@ -520,6 +549,7 @@ public final class BlockStructureEntity extends Entity
 
     @Override
     public void setYawDegrees(float yawDegrees) {
+        if (pendingTransfer != null) return;
         if (!Float.isFinite(yawDegrees)) return;
         setYRot(Mth.wrapDegrees(yawDegrees));
         refreshStructureBounds();
@@ -527,7 +557,7 @@ public final class BlockStructureEntity extends Entity
 
     @Override
     public void alignToGrid() {
-        if (structure.isEmpty()) return;
+        if (structure.isEmpty() || isTransferPending()) return;
         var alignment = BlockStructureGridAlignment.nearest(
                 structure, position(), getYRot());
         setYawDegrees(alignment.yawDegrees());
@@ -555,6 +585,42 @@ public final class BlockStructureEntity extends Entity
         return BlockStructureManager.settle(this, placementPolicy);
     }
 
+    public byte[] replayState() {
+        return new byte[]{(byte) (gravityEnabled() ? 1 : 0), (byte) (entityData.get(RESTORE_WHEN_SETTLED) ? 1 : 0)};
+    }
+
+    public boolean restoreReplayState(byte[] state) {
+        if (isRemoved() || isTransferPending() || state.length != 2
+                || (state[0] & ~1) != 0 || (state[1] & ~1) != 0) return false;
+        setGravityEnabled(state[0] == 1);
+        entityData.set(RESTORE_WHEN_SETTLED, state[1] == 1);
+        refreshStructureBounds();
+        BlockStructureCollisionRuntime.update(this);
+        return true;
+    }
+
+    public BlockStructureTransferState pendingTransfer() {
+        return pendingTransfer;
+    }
+
+    public void setPendingTransfer(BlockStructureTransferState transfer) {
+        pendingTransfer = transfer;
+        entityData.set(TRANSFER_PENDING, transfer != null);
+        if (transfer != null) {
+            BlockStructureKineticRuntime.stop(this);
+            setDeltaMovement(Vec3.ZERO);
+            syncVelocity = true;
+        }
+    }
+
+    public boolean isTransferPending() {
+        return entityData.get(TRANSFER_PENDING);
+    }
+
+    public void deferSettlement() {
+        nextSettlementAttempt = level().getGameTime() + 20;
+    }
+
     @Override
     protected void readAdditionalSaveData(ValueInput input) {
         structure = BlockStructureSnapshot.load(input.childOrEmpty("academy_structure"));
@@ -562,6 +628,9 @@ public final class BlockStructureEntity extends Entity
         entityData.set(STRUCTURE, structure);
         entityData.set(RESTORE_WHEN_SETTLED,
                 input.getBooleanOr("academy_restore_when_settled", false));
+        pendingTransfer = input.child("academy_pending_transfer")
+                .map(BlockStructureTransferState::load).orElse(null);
+        entityData.set(TRANSFER_PENDING, pendingTransfer != null);
         refreshStructureBounds();
     }
 
@@ -570,6 +639,7 @@ public final class BlockStructureEntity extends Entity
         structure.save(output.child("academy_structure"));
         output.putBoolean("academy_restore_when_settled",
                 entityData.get(RESTORE_WHEN_SETTLED));
+        if (pendingTransfer != null) pendingTransfer.save(output.child("academy_pending_transfer"));
     }
 
     private static Vec3 finiteVelocity(Vec3 velocity) {

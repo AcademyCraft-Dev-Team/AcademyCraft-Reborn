@@ -11,7 +11,6 @@ subprojects {
     repositories {
         maven {
             name = "AC Dev Team's maven"
-            //setUrl("/home/cane/Projects/maven-repo")
             setUrl("https://raw.githubusercontent.com/AcademyCraft-Dev-Team/maven-repo/master/")
             content {
                 includeGroup("org.academy")
@@ -118,6 +117,8 @@ val generateMissingPackageInfo = tasks.register("generateMissingPackageInfo") {
         layout.projectDirectory.dir("hack/src/main/java").asFile,
         layout.projectDirectory.dir("hack/src/test/java").asFile,
         layout.projectDirectory.dir("hack/src/coremod/java").asFile,
+        layout.projectDirectory.dir("addon/src/main/java").asFile,
+        layout.projectDirectory.dir("addon/src/test/java").asFile,
     ).filter { it.isDirectory }
 
     doLast {

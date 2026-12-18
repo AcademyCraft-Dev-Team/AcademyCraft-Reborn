@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "C": "academy:imag_phase_circuit",
+    "G": "minecraft:glass",
+    "P": "academy:imag_phase_plate",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "PCP",
+    "GRG",
+    "P P"
+  ],
+  "result": {
+    "id": "academy:electromagnetic_locking_goggles"
+  }
+}

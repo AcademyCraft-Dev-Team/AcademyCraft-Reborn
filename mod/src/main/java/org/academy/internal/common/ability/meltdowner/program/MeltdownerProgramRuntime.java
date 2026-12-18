@@ -4,18 +4,36 @@ import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramTargetResolver;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
-import org.academy.internal.common.ability.program.ProgramActionTransaction;
+import org.academy.api.common.ability.program.ProgramActionTransaction;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
 
-/**
- * Restricted server-owned environment exposed to Meltdowner programs.
- */
 public interface MeltdownerProgramRuntime extends ProgramTargetResolver {
+    default ProgramActionTransaction.ProgramAction destroyProjectile(Object projectile) {
+        throw new UnsupportedOperationException("Projectile destruction is unavailable");
+    }
+    default org.academy.api.server.ability.spatial.SpatialTransferOperations.Handle prepareTransfer(
+            boolean blocks, ProgramWorldPosition source, ProgramWorldPosition destination, @Nullable Object entity,
+            @Nullable ProgramWorldPosition secondCorner,
+            MeltdownerProgramNodeCatalog.TransferConfiguration configuration, java.util.function.BooleanSupplier active) {
+        throw new UnsupportedOperationException("Spatial transfer is unavailable in this runtime");
+    }
+
     Object caster();
 
     Optional<Object> lookTarget();
+
+    default Optional<ProgramWorldPosition> spatialAddress(MeltdownerProgramNodeCatalog.AddressSource source, int index) {
+        return Optional.empty();
+    }
+
+    ProgramActionTransaction.ProgramAction dimensionCut(ProgramDirection direction, @Nullable ProgramDirection planeNormal);
+
+    default ProgramActionTransaction.ProgramAction dimensionCut(ProgramDirection direction,
+            @Nullable ProgramDirection planeNormal, float power) {
+        return dimensionCut(direction, planeNormal);
+    }
 
     ProgramActionTransaction.ProgramAction fireElectronBeam(
             @Nullable ProgramWorldPosition origin,

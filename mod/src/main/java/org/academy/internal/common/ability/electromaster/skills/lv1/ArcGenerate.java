@@ -19,8 +19,10 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
@@ -75,9 +77,6 @@ public final class ArcGenerate extends Skill {
         return BASE_DAMAGE * Math.max(0, abilityPower) * Math.max(0, playerDamageMultiplier);
     }
 
-    /**
-     * Server-scaled base damage shared with bounded Electromaster program actions.
-     */
     public static float programDamage(float abilityPower, float playerDamageMultiplier) {
         return getDamage(abilityPower, playerDamageMultiplier);
     }
@@ -97,6 +96,7 @@ _ -> Client.handler());
     @Override
     public void initServer(MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
+        org.academy.api.server.ability.program.ProgramSkillCasting.register(this, Server::tryAutomatedAttack);
     }
 
     public static final class Client {
@@ -186,6 +186,7 @@ _ -> Client.handler());
                 if (context.milestone() >= 3) {
                     chainArc(player, level, result, src, damage);
                 }
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_ARC_SNAP, 8);
             });
         }
 

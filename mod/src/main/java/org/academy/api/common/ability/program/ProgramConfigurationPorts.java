@@ -6,26 +6,19 @@ import com.google.gson.JsonPrimitive;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.RecordComponent;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Shared discovery and resolution logic for optional node-configuration inputs.
- */
 public final class ProgramConfigurationPorts {
     private static final List<String> STRUCTURAL_FIELDS = List.of("inputs");
 
     private ProgramConfigurationPorts() {
     }
 
-    /**
-     * Discovers scalar record components that can be safely replaced without changing the node's
-     * configured port types or control-flow shape. Entry configuration is evaluated outside the
-     * VM and is therefore intentionally excluded.
-     */
     public static <C> List<ProgramConfigurationPort> infer(
             Codec<C> codec,
             C configuration,
@@ -39,8 +32,7 @@ public final class ProgramConfigurationPorts {
         for (var component : configuration.getClass().getRecordComponents()) {
             var field = snakeCase(component.getName());
             if (STRUCTURAL_FIELDS.contains(field)) continue;
-            // A component such as typeId commonly maps to a structural wire field named "type".
-            // Do not invent an unusable alias when its inferred wire name is absent.
+
             if (component.getName().endsWith("Id") && !object.has(field)) continue;
             var type = valueType(configuration, component);
             if (type != null) result.add(new ProgramConfigurationPort(field, type));
@@ -48,9 +40,6 @@ public final class ProgramConfigurationPorts {
         return List.copyOf(result);
     }
 
-    /**
-     * Appends every configuration port that is not already present in the base schema.
-     */
     public static ProgramNodeSchema attach(
             ProgramNodeSchema schema,
             List<ProgramConfigurationPort> ports
@@ -64,9 +53,6 @@ public final class ProgramConfigurationPorts {
         return new ProgramNodeSchema(inputs, schema.outputs());
     }
 
-    /**
-     * Resolves connected overrides through the node codec so all normal bounds checks remain.
-     */
     public static <C> C resolve(
             Codec<C> codec,
             C configuration,
@@ -77,6 +63,7 @@ public final class ProgramConfigurationPorts {
         var encoded = codec.encodeStart(JsonOps.INSTANCE, configuration).getOrThrow();
         if (!(encoded instanceof JsonObject object)) return configuration;
         JsonObject changed = null;
+        String changedField = null;
         for (var port : ports) {
             var supplied = inputs.first(port.field()).orElse(null);
             if (supplied == null) continue;
@@ -86,12 +73,31 @@ public final class ProgramConfigurationPorts {
             }
             var existing = object.get(port.field());
             if (existing != null && !existing.isJsonPrimitive()) continue;
-            if (changed == null) changed = object.deepCopy();
+            if (changed == null) {
+                changed = object.deepCopy();
+                changedField = port.field();
+            } else {
+                changedField = null;
+            }
             changed.add(port.field(), encodedValue(port.type(), supplied.value(), existing));
         }
-        return changed == null
-                ? configuration
-                : codec.parse(JsonOps.INSTANCE, changed).getOrThrow();
+        if (changed == null) return configuration;
+        var field = changedField;
+        return codec.parse(JsonOps.INSTANCE, changed)
+                .getOrThrow(message -> new InvalidOverrideException(field, message));
+    }
+
+    public static final class InvalidOverrideException extends IllegalArgumentException {
+        private final @Nullable String field;
+
+        private InvalidOverrideException(@Nullable String field, String message) {
+            super(message);
+            this.field = field;
+        }
+
+        public @Nullable String field() {
+            return field;
+        }
     }
 
     private static ProgramValueType valueType(Object configuration, RecordComponent component) {

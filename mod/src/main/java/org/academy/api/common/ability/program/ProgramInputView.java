@@ -5,9 +5,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-/**
- * Immutable values resolved for one program-node invocation.
- */
 public final class ProgramInputView {
     private final Map<String, List<ProgramValue<?>>> values;
 

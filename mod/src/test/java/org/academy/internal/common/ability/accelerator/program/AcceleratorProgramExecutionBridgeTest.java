@@ -1,15 +1,17 @@
 package org.academy.internal.common.ability.accelerator.program;
 
+import org.academy.api.common.ability.accelerator.program.AcceleratorProgramNodeIds;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.*;
-import org.academy.internal.common.ability.program.ProgramActionTransaction;
-import org.academy.internal.common.ability.program.ProgramVmResult;
+import org.academy.api.common.structure.StructureRef;
+import org.academy.internal.common.ability.program.*;
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
+import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;
@@ -17,6 +19,72 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AcceleratorProgramExecutionBridgeTest {
+    @Test
+    void factorStructureImpulseUsesTheActiveReferenceAndPreservesSignedSpeed() {
+        var category = AcceleratorProgramNodeCatalog.ACCELERATOR;
+        var definition = AbilityProgramDefinitions.require(category);
+        var runtime = new FakeRuntime(List.of());
+        var structure = new StructureRef(UUID.randomUUID(), Identifier.withDefaultNamespace("overworld"),
+                Identifier.parse("academy:native"), 1L);
+        runtime.activeStructure = new ProgramStructureReference(structure, UUID.randomUUID());
+        var text = new JsonObject();
+        text.addProperty("value", structure.id() + "|" + structure.dimension() + "|" + structure.backend()
+                + "|" + structure.generation() + "|" + runtime.activeStructure.runtimeId());
+        var kind = new JsonObject();
+        kind.addProperty("kind", "structure");
+        var direction = new JsonObject();
+        direction.addProperty("z", 2);
+        var graph = new ProgramGraph(List.of(
+                node(0, BaseAbilityProgramDefinition.entryId(category), new JsonObject()),
+                node(1, CommonProgramNodeIds.TEXT_CONSTANT, text),
+                node(2, Identifier.parse("academy:program/core/query/text_to_factor"), kind),
+                node(3, CommonProgramNodeIds.VECTOR_CONSTRUCT, direction),
+                floatNode(4, -7.5),
+                node(5, CommonProgramNodeIds.FACTOR_VECTOR_PUSH, kind)
+        ), List.of(edge(0, "flow", 5, "flow"), edge(1, "value", 2, "text"),
+                edge(2, "value", 5, "structure"), edge(3, "vector", 5, "direction"),
+                edge(4, "value", 5, "velocity")));
+        var compiled = definition.compile(graph, Set.of(Identifier.parse("academy:vector_accel")));
+        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var transaction = new ProgramActionTransaction();
+        var result = AcceleratorProgramExecutionBridge.execute(compiled.program(), 0, runtime, transaction);
+        assertEquals(ProgramVmResult.Status.COMPLETED, result.status(), result::toString);
+        assertTrue(transaction.commit().successful());
+        assertEquals(List.of("push_structure:-7.5:0.0,0.0,1.0"), runtime.applied);
+        assertTrue(transaction.rollback().successful());
+        assertTrue(runtime.applied.isEmpty());
+    }
+
+    @Test
+    void whiteWingActionsStageInFlowOrderAndRollbackTheirOwnEffects() {
+        var category = AcceleratorProgramNodeCatalog.ACCELERATOR;
+        var graph = new ProgramGraph(List.of(
+                node(0, BaseAbilityProgramDefinition.entryId(category), new JsonObject()),
+                node(1, AcceleratorProgramNodeIds.WING_SWEEP, new JsonObject()),
+                node(2, AcceleratorProgramNodeIds.WING_DASH, new JsonObject()),
+                node(3, AcceleratorProgramNodeIds.GUARD_ENTITY, new JsonObject()),
+                node(4, Identifier.parse("academy:program/core/collection/factor_empty"), new JsonObject())
+        ), List.of(
+                edge(0, "flow", 1, "flow"),
+                edge(1, "flow", 2, "flow"),
+                edge(2, "flow", 3, "flow"),
+                edge(4, "value", 3, "entities")
+        ));
+        var compiled = DeclaredProgramDefinitionFixture.require(category).compile(
+                graph, Set.of(AcceleratorProgramCapabilities.WHITE_WING));
+        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
+        var runtime = new FakeRuntime(List.of());
+        var transaction = new ProgramActionTransaction();
+        var result = DeclaredProgramDefinitionFixture.execute(AcceleratorProgramNodeCatalog.ACCELERATOR, compiled.program(), 100, runtime, transaction);
+        assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
+        assertEquals(3, transaction.size());
+        assertTrue(runtime.applied.isEmpty());
+        assertTrue(transaction.commit().successful());
+        assertEquals(List.of("wing_sweep", "wing_dash", "guard:[]"), runtime.applied);
+        assertTrue(transaction.rollback().successful());
+        assertTrue(runtime.applied.isEmpty());
+    }
+
     @Test
     void editorEnrichesLegacyShockwaveConfigurationWithNewControls() {
         var legacy = new JsonObject();
@@ -33,13 +101,13 @@ class AcceleratorProgramExecutionBridgeTest {
 
         var document = new ProgramEditorDocument(
                 program,
-                AbilityProgramDefinitions.require(AcceleratorProgramNodeCatalog.ACCELERATOR),
+                DeclaredProgramDefinitionFixture.require(AcceleratorProgramNodeCatalog.ACCELERATOR),
                 Set.of(AcceleratorProgramCapabilities.KINETIC_SHOCKWAVE)
         );
         var configuration = document.program().graph().nodes().getFirst()
                 .configuration().getAsJsonObject();
 
-        assertEquals(Set.of("power", "destroy_blocks", "radius"),
+        assertEquals(Set.of("power", "destroy_blocks", "radius", "directed"),
                 configuration.keySet());
         assertFalse(configuration.get("destroy_blocks").getAsBoolean());
         assertEquals(1.0f, configuration.get("power").getAsFloat());
@@ -48,7 +116,7 @@ class AcceleratorProgramExecutionBridgeTest {
 
     @Test
     void definitionExposesMarkedVectorNodesAndBoundedStrengthDefaults() {
-        var definition = AbilityProgramDefinitions.require(
+        var definition = DeclaredProgramDefinitionFixture.require(
                 AcceleratorProgramNodeCatalog.ACCELERATOR);
         var catalog = definition.editorCatalog();
 
@@ -65,12 +133,12 @@ class AcceleratorProgramExecutionBridgeTest {
         assertFalse(catalog.entry(CommonProgramNodeIds.ENTITY_LOOK_DIRECTION)
                 .categoryRestricted());
         assertEquals(AcceleratorProgramStrength.STANDARD,
-                ((AcceleratorProgramNodeCatalog.StrengthConfiguration)
+                ((AcceleratorProgramNodeCatalog.DisplacementConfiguration)
                         AcceleratorProgramNodeCatalog.INSTANCE
-                                .find(AcceleratorProgramNodeIds.APPLY_VECTOR)
+                                .find(AcceleratorProgramNodeIds.DISPLACE_TARGET)
                                 .configurationCodec()
                                 .parse(JsonOps.INSTANCE,
-                                        catalog.entry(AcceleratorProgramNodeIds.APPLY_VECTOR)
+                                        catalog.entry(AcceleratorProgramNodeIds.DISPLACE_TARGET)
                                                 .defaultConfiguration())
                                 .result()
                                 .orElseThrow()).tier());
@@ -89,7 +157,7 @@ class AcceleratorProgramExecutionBridgeTest {
 
         var invalid = new JsonObject();
         invalid.addProperty("strength", 3);
-        assertNull(catalog.schema(AcceleratorProgramNodeIds.APPLY_VECTOR, invalid));
+        assertNull(catalog.schema(AcceleratorProgramNodeIds.DISPLACE_TARGET, invalid));
         var invalidShockwave = catalog.entry(AcceleratorProgramNodeIds.KINETIC_SHOCKWAVE)
                 .defaultConfiguration().getAsJsonObject().deepCopy();
         invalidShockwave.addProperty("power", -0.01f);
@@ -99,14 +167,10 @@ class AcceleratorProgramExecutionBridgeTest {
         assertNotNull(catalog.schema(AcceleratorProgramNodeIds.KINETIC_SHOCKWAVE, invalidShockwave));
         invalidShockwave.addProperty("radius", -1);
         assertNull(catalog.schema(AcceleratorProgramNodeIds.KINETIC_SHOCKWAVE, invalidShockwave));
-        assertEquals(Set.of(AcceleratorProgramCapabilities.APPLY_VECTOR),
-                AcceleratorProgramNodeCatalog.INSTANCE
-                        .find(AcceleratorProgramNodeIds.APPLY_VECTOR)
-                        .scope().requiredCapabilities());
-        assertEquals(Set.of(AcceleratorProgramCapabilities.KINETIC_IMPACT),
-                AcceleratorProgramNodeCatalog.INSTANCE
-                        .find(AcceleratorProgramNodeIds.KINETIC_IMPACT)
-                        .scope().requiredCapabilities());
+        assertNull(catalog.entry(AcceleratorProgramNodeIds.APPLY_VECTOR));
+        assertNull(catalog.entry(AcceleratorProgramNodeIds.KINETIC_IMPACT));
+        assertNull(definition.nodeLookup().find(AcceleratorProgramNodeIds.APPLY_VECTOR));
+        assertNull(definition.nodeLookup().find(AcceleratorProgramNodeIds.KINETIC_IMPACT));
         assertEquals(Set.of(AcceleratorProgramCapabilities.KINETIC_SHOCKWAVE),
                 AcceleratorProgramNodeCatalog.INSTANCE
                         .find(AcceleratorProgramNodeIds.KINETIC_SHOCKWAVE)
@@ -115,63 +179,11 @@ class AcceleratorProgramExecutionBridgeTest {
                 AcceleratorProgramNodeCatalog.INSTANCE
                         .find(AcceleratorProgramNodeIds.REDIRECT_PROJECTILE)
                         .scope().requiredCapabilities());
-        assertEquals(Set.of(AcceleratorProgramCapabilities.DISPLACE_ENTITY),
-                AcceleratorProgramNodeCatalog.INSTANCE
-                        .find(AcceleratorProgramNodeIds.DISPLACE_ENTITY)
-                        .scope().requiredCapabilities());
-        assertEquals(Set.of(AcceleratorProgramCapabilities.DISPLACE_BLOCK),
-                AcceleratorProgramNodeCatalog.INSTANCE
-                        .find(AcceleratorProgramNodeIds.DISPLACE_BLOCK)
-                        .scope().requiredCapabilities());
-    }
-
-    @Test
-    void vectorAndImpactActionsStageThenCommitInFlowOrder() {
-        var graph = new ProgramGraph(
-                List.of(
-                        node(0, BaseAbilityProgramDefinition.entryId(
-                                AcceleratorProgramNodeCatalog.ACCELERATOR), new JsonObject()),
-                        node(1, AcceleratorProgramNodeIds.CASTER, new JsonObject()),
-                        directionNode(2, 1.0, 0.0, 0.0),
-                        strengthNode(3, AcceleratorProgramNodeIds.APPLY_VECTOR, 0),
-                        strengthNode(4, AcceleratorProgramNodeIds.KINETIC_IMPACT, 2)
-                ),
-                List.of(
-                        edge(0, "flow", 3, "flow"),
-                        edge(3, "flow", 4, "flow"),
-                        edge(1, "entity", 3, "entity"),
-                        edge(1, "entity", 4, "entity"),
-                        edge(2, "direction", 3, "direction"),
-                        edge(2, "direction", 4, "direction")
-                )
-        );
-        var definition = AbilityProgramDefinitions.require(
-                AcceleratorProgramNodeCatalog.ACCELERATOR);
-        var denied = definition.compile(graph, Set.of());
-        assertFalse(denied.valid());
-        assertTrue(denied.diagnostics().stream().allMatch(diagnostic ->
-                diagnostic.code() == ProgramDiagnosticCode.CAPABILITY_MISSING));
-        var compiled = definition.compile(graph, Set.of(
-                AcceleratorProgramCapabilities.APPLY_VECTOR,
-                AcceleratorProgramCapabilities.KINETIC_IMPACT
-        ));
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
-        var runtime = new FakeRuntime(List.of());
-        var transaction = new ProgramActionTransaction();
-
-        var result = AcceleratorProgramExecutionBridge.execute(
-                compiled.program(), 40L, runtime, transaction);
-
-        assertEquals(ProgramVmResult.Status.COMPLETED, result.status(),
-                () -> String.valueOf(result.diagnostic()));
-        assertEquals(2, transaction.size());
-        assertTrue(runtime.applied.isEmpty());
-        assertTrue(transaction.commit().successful());
-        assertEquals(List.of(
-                "vector:caster:CONTROLLED:1.0,0.0,0.0",
-                "impact:caster:MAXIMUM:1.0,0.0,0.0"
-        ), runtime.applied);
-        transaction.release();
+        var movement = catalog.entry(AcceleratorProgramNodeIds.DISPLACE_TARGET).defaultSchema();
+        assertEquals(ProgramValueTypes.FACTOR, movement.input("target").orElseThrow().type());
+        assertEquals(ProgramValueTypes.VECTOR, movement.input("direction").orElseThrow().type());
+        assertEquals(ProgramValueTypes.FLOAT, movement.input("strength").orElseThrow().type());
+        assertTrue(movement.input("destination").isEmpty());
     }
 
     @Test
@@ -212,7 +224,7 @@ class AcceleratorProgramExecutionBridgeTest {
                         edge(12, "reflected", 13, "motion")
                 )
         );
-        var definition = AbilityProgramDefinitions.require(
+        var definition = DeclaredProgramDefinitionFixture.require(
                 AcceleratorProgramNodeCatalog.ACCELERATOR);
         var compiled = definition.compile(
                 graph, Set.of(AcceleratorProgramCapabilities.REWRITE_MOTION));
@@ -220,7 +232,7 @@ class AcceleratorProgramExecutionBridgeTest {
         var runtime = new FakeRuntime(List.of());
         var transaction = new ProgramActionTransaction();
 
-        var result = AcceleratorProgramExecutionBridge.execute(
+        var result = DeclaredProgramDefinitionFixture.execute(AcceleratorProgramNodeCatalog.ACCELERATOR,
                 compiled.program(), 60L, runtime, transaction);
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status(),
@@ -252,7 +264,7 @@ class AcceleratorProgramExecutionBridgeTest {
                         edge(4, "flow", 3, "flow")
                 )
         );
-        var definition = AbilityProgramDefinitions.require(
+        var definition = DeclaredProgramDefinitionFixture.require(
                 AcceleratorProgramNodeCatalog.ACCELERATOR);
         var compiled = definition.compile(
                 graph,
@@ -262,7 +274,7 @@ class AcceleratorProgramExecutionBridgeTest {
         var runtime = new FakeRuntime(List.of("arrow", "fireball"));
         var transaction = new ProgramActionTransaction();
 
-        var result = AcceleratorProgramExecutionBridge.execute(
+        var result = DeclaredProgramDefinitionFixture.execute(AcceleratorProgramNodeCatalog.ACCELERATOR,
                 compiled.program(), 80L, runtime, transaction);
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
@@ -276,33 +288,32 @@ class AcceleratorProgramExecutionBridgeTest {
     }
 
     @Test
-    void shockwaveAndDisplacementNodesReceiveTypedSpatialTargets() {
+    void shockwaveAndTargetDisplacementReceiveTypedSpatialTargets() {
         var graph = new ProgramGraph(
                 List.of(
                         node(0, BaseAbilityProgramDefinition.entryId(
                                 AcceleratorProgramNodeCatalog.ACCELERATOR), new JsonObject()),
-                        node(1, AcceleratorProgramNodeIds.CASTER, new JsonObject()),
                         directionNode(2, 0.0, 1.0, 0.0),
                         worldPositionNode(3, 4.5, 65.0, -2.5),
-                        blockPositionNode(4, 1, 64, 1),
-                        blockPositionNode(5, 2, 64, 1),
+                        floatNode(4, 0),
+                        floatNode(5, 7),
                         shockwaveNode(6, 1.5f, true, 4),
-                        strengthNode(7, AcceleratorProgramNodeIds.DISPLACE_ENTITY, 1),
-                        strengthNode(8, AcceleratorProgramNodeIds.DISPLACE_BLOCK, 0)
+                        node(7, CommonProgramNodeIds.VECTOR_CONSTRUCT, new JsonObject()),
+                        strengthNode(8, AcceleratorProgramNodeIds.DISPLACE_TARGET, 0)
                 ),
                 List.of(
                         edge(0, "flow", 6, "flow"),
-                        edge(6, "flow", 7, "flow"),
-                        edge(7, "flow", 8, "flow"),
+                        edge(6, "flow", 8, "flow"),
                         edge(3, "position", 6, "position"),
                         edge(2, "direction", 6, "direction"),
-                        edge(1, "entity", 7, "entity"),
-                        edge(3, "position", 7, "destination"),
-                        edge(4, "position", 8, "block"),
-                        edge(5, "position", 8, "destination")
+                        edge(4, "value", 7, "x"),
+                        edge(5, "value", 7, "y"),
+                        edge(4, "value", 7, "z"),
+                        edge(7, "vector", 8, "target"),
+                        edge(7, "vector", 8, "direction")
                 )
         );
-        var definition = AbilityProgramDefinitions.require(
+        var definition = DeclaredProgramDefinitionFixture.require(
                 AcceleratorProgramNodeCatalog.ACCELERATOR);
         var compiled = definition.compile(graph, Set.of(
                 AcceleratorProgramCapabilities.APPLY_VECTOR,
@@ -312,16 +323,15 @@ class AcceleratorProgramExecutionBridgeTest {
         var runtime = new FakeRuntime(List.of());
         var transaction = new ProgramActionTransaction();
 
-        var result = AcceleratorProgramExecutionBridge.execute(
+        var result = DeclaredProgramDefinitionFixture.execute(AcceleratorProgramNodeCatalog.ACCELERATOR,
                 compiled.program(), 120L, runtime, transaction);
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
-        assertEquals(3, transaction.size());
+        assertEquals(2, transaction.size());
         assertTrue(transaction.commit().successful());
         assertEquals(List.of(
                 "shockwave:4.5,65.0,-2.5:1.5:true:4:0.0,1.0,0.0",
-                "displace_entity:caster:4.5,65.0,-2.5:STANDARD",
-                "displace_block:1,64,1:2,64,1:CONTROLLED"
+                "displace_target:Vector[value=ProgramVector[x=0.0, y=7.0, z=0.0]]:0.0,1.0,0.0:CONTROLLED"
         ), runtime.applied);
         transaction.release();
     }
@@ -343,7 +353,7 @@ class AcceleratorProgramExecutionBridgeTest {
                         edge(4, "direction", 5, "direction")
                 )
         );
-        var definition = AbilityProgramDefinitions.require(
+        var definition = DeclaredProgramDefinitionFixture.require(
                 AcceleratorProgramNodeCatalog.ACCELERATOR);
 
         var compiled = definition.compile(graph, Set.of(
@@ -353,37 +363,12 @@ class AcceleratorProgramExecutionBridgeTest {
         assertEquals(5, compiled.program().entryNodeId());
     }
 
-    @Test
-    void visualKineticImpactGraphAcceptsOpenActionFlowRoot() {
-        var graph = new ProgramGraph(
-                List.of(
-                        node(1, AcceleratorProgramNodeIds.LOOK_TARGET, new JsonObject()),
-                        node(2, AcceleratorProgramNodeIds.CASTER, new JsonObject()),
-                        node(3, CommonProgramNodeIds.ENTITY_LOOK_DIRECTION, new JsonObject()),
-                        strengthNode(4, AcceleratorProgramNodeIds.KINETIC_IMPACT, 1)
-                ),
-                List.of(
-                        edge(1, "entity", 4, "entity"),
-                        edge(2, "entity", 3, "entity"),
-                        edge(3, "direction", 4, "direction")
-                )
-        );
-        var definition = AbilityProgramDefinitions.require(
-                AcceleratorProgramNodeCatalog.ACCELERATOR);
-
-        var compiled = definition.compile(graph, Set.of(
-                AcceleratorProgramCapabilities.KINETIC_IMPACT));
-
-        assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
-        assertEquals(4, compiled.program().entryNodeId());
-    }
-
     private static ProgramGraph.Node node(
             int id,
             Identifier type,
             JsonObject configuration
     ) {
-        var nodeType = AbilityProgramDefinitions.require(
+        var nodeType = DeclaredProgramDefinitionFixture.require(
                 AcceleratorProgramNodeCatalog.ACCELERATOR).nodeLookup().find(type);
         assertNotNull(nodeType, type.toString());
         return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), configuration);
@@ -445,20 +430,6 @@ class AcceleratorProgramExecutionBridgeTest {
         return node(id, CommonProgramNodeIds.WORLD_POSITION_CONSTANT, configuration);
     }
 
-    private static ProgramGraph.Node blockPositionNode(
-            int id,
-            int x,
-            int y,
-            int z
-    ) {
-        var configuration = new JsonObject();
-        configuration.addProperty("dimension", "minecraft:overworld");
-        configuration.addProperty("x", x);
-        configuration.addProperty("y", y);
-        configuration.addProperty("z", z);
-        return node(id, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, configuration);
-    }
-
     private static ProgramGraph.Edge edge(
             int fromNode,
             String fromPort,
@@ -474,6 +445,7 @@ class AcceleratorProgramExecutionBridgeTest {
     private static final class FakeRuntime implements AcceleratorProgramRuntime {
         private final List<?> projectiles;
         private final List<String> applied = new ArrayList<>();
+        private ProgramStructureReference activeStructure;
 
         private FakeRuntime(List<?> projectiles) {
             this.projectiles = projectiles;
@@ -492,6 +464,33 @@ class AcceleratorProgramExecutionBridgeTest {
         @Override
         public List<?> incomingProjectiles() {
             return projectiles;
+        }
+
+        @Override
+        public boolean isStructureValid(ProgramStructureReference structure) {
+            return structure.equals(activeStructure);
+        }
+
+        @Override
+        public ProgramActionTransaction.ProgramAction pushStructure(
+                ProgramStructureReference structure, ProgramDirection direction, double speed) {
+            assertEquals(activeStructure, structure);
+            return action("push_structure:" + speed + ":" + directionKey(direction));
+        }
+
+        @Override
+        public ProgramActionTransaction.ProgramAction wingSweep() {
+            return action("wing_sweep");
+        }
+
+        @Override
+        public ProgramActionTransaction.ProgramAction wingDash() {
+            return action("wing_dash");
+        }
+
+        @Override
+        public ProgramActionTransaction.ProgramAction guardEntities(ProgramFactor.Collection targets) {
+            return action("guard:" + targets.values());
         }
 
         @Override
@@ -544,23 +543,62 @@ class AcceleratorProgramExecutionBridgeTest {
         }
 
         @Override
-        public ProgramActionTransaction.ProgramAction displaceEntity(
-                Object entity,
-                ProgramWorldPosition destination,
+        public ProgramActionTransaction.ProgramAction displaceTarget(
+                ProgramFactor target,
+                ProgramDirection direction,
                 AcceleratorProgramStrength strength
         ) {
-            return action("displace_entity:" + entity + ":" + positionKey(destination)
-                    + ":" + strength);
+            return action("displace_target:" + target + ":" + directionKey(direction) + ":" + strength);
         }
 
         @Override
-        public ProgramActionTransaction.ProgramAction displaceBlock(
-                ProgramBlockPosition block,
-                ProgramBlockPosition destination,
+        public StructureOperation extractStructure(ProgramBlockPosition host, int tier, int budget) {
+            return StructureOperation.unavailable("not_used_by_this_fixture");
+        }
+
+        @Override
+        public StructureOperation controlStructure(ProgramStructureReference structure) {
+            return StructureOperation.unavailable("not_used_by_this_fixture");
+        }
+
+        @Override
+        public StructureOperation moveStructure(
+                ProgramStructureControl control,
+                ProgramWorldPosition target,
+                ProgramStructureAnchor anchor,
+                double seconds
+        ) {
+            return StructureOperation.unavailable("not_used_by_this_fixture");
+        }
+
+        @Override
+        public StructureOperation rotateStructure(
+                ProgramStructureControl control,
+                ProgramStructurePose pose
+        ) {
+            return StructureOperation.unavailable("not_used_by_this_fixture");
+        }
+
+        @Override
+        public StructureOperation launchStructure(
+                ProgramStructureControl control,
+                ProgramDirection direction,
                 AcceleratorProgramStrength strength
         ) {
-            return action("displace_block:" + blockKey(block) + ":" + blockKey(destination)
-                    + ":" + strength);
+            return StructureOperation.unavailable("not_used_by_this_fixture");
+        }
+
+        @Override
+        public StructureOperation releaseStructure(ProgramStructureControl control) {
+            return StructureOperation.unavailable("not_used_by_this_fixture");
+        }
+
+        @Override
+        public StructureOperation staticizeStructure(
+                ProgramStructureReference structure,
+                ProgramBlockPosition target
+        ) {
+            return StructureOperation.unavailable("not_used_by_this_fixture");
         }
 
         @Override
@@ -602,8 +640,5 @@ class AcceleratorProgramExecutionBridgeTest {
             return position.x() + "," + position.y() + "," + position.z();
         }
 
-        private static String blockKey(ProgramBlockPosition position) {
-            return position.x() + "," + position.y() + "," + position.z();
-        }
     }
 }

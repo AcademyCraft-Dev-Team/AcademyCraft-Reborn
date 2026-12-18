@@ -6,8 +6,7 @@ import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
-import org.academy.internal.client.ability.mentalout.MentaloutRosterClientState;
-import org.academy.internal.client.ability.mentalout.WideAreaInterferenceClientState;
+import org.academy.api.client.ability.ClientAddonHooks;
 import org.academy.internal.client.renderer.entity.layers.quantum.QuantumInterferenceLayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -18,8 +17,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LivingEntityRenderer.class)
 public abstract class MixinLivingEntityRenderer<S extends LivingEntityRenderState> {
-    private static final int MENTALOUT_OUTLINE_COLOR = 0xFFFF7A18;
-
     @ModifyVariable(
             method = "getRenderType",
             at = @At("HEAD"),
@@ -40,16 +37,13 @@ public abstract class MixinLivingEntityRenderer<S extends LivingEntityRenderStat
     }
 
     @Inject(method = "extractRenderState", at = @At("RETURN"))
-    private void academy$highlightMentaloutTarget(
+    private void academy$highlightAddonTarget(
             LivingEntity entity,
             S state,
             float partialTick,
             CallbackInfo ci
     ) {
-        if (WideAreaInterferenceClientState.shouldOutline(entity)) {
-            state.outlineColor = WideAreaInterferenceClientState.outlineColor(entity);
-        } else if (MentaloutRosterClientState.isControlledTarget(entity.getUUID())) {
-            state.outlineColor = MENTALOUT_OUTLINE_COLOR;
-        }
+        var addonOutline = ClientAddonHooks.entityOutlineColor(entity);
+        if (addonOutline != null) state.outlineColor = addonOutline;
     }
 }

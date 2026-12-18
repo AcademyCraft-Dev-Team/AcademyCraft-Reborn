@@ -1,10 +1,26 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.api.common.ability.program.ProgramActionFailure;
+import org.academy.api.common.ability.program.ProgramVmDiagnostic;
+import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
+import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog.ArithmeticOperator;
+import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog.ComparisonOperator;
+import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog.NumericKind;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
+import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
+import org.academy.internal.common.ability.program.AbilityProgramTriggerRuntime;
+import org.academy.api.common.ability.program.ProgramActionTransaction;
+import org.academy.internal.common.ability.program.ProgramDebugFormatter;
+import org.academy.internal.common.ability.program.ProgramEntityDataQuery;
+import org.academy.internal.common.ability.program.ProgramExecutionFrame;
+import org.academy.internal.common.ability.program.ProgramInvocationContext;
+import org.academy.internal.common.ability.program.ProgramVmContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
@@ -15,26 +31,41 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
-import org.academy.api.common.ability.program.*;
-import org.academy.internal.common.ability.darkmatter.targeting.DarkmatterTargeting;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
-import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
-import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
+import org.academy.api.common.ability.program.ProgramBlockPosition;
+import org.academy.api.common.ability.program.ProgramDirection;
+import org.academy.api.common.ability.program.ProgramFactor;
+import org.academy.api.common.ability.program.ProgramStructureAnchor;
+import org.academy.api.common.ability.program.ProgramStructurePose;
+import org.academy.api.common.ability.program.ProgramStructureReference;
+import org.academy.api.common.ability.program.ProgramInputView;
+import org.academy.api.common.ability.program.ProgramNodeStep;
+import org.academy.api.common.ability.program.ProgramNumericMath;
+import org.academy.api.common.ability.program.ProgramTargetResolver;
+import org.academy.api.common.ability.program.ProgramTextOperations;
+import org.academy.api.common.ability.program.ProgramValue;
+import org.academy.api.common.ability.program.ProgramValueType;
+import org.academy.api.common.ability.program.ProgramValueTypes;
+import org.academy.api.common.ability.program.ProgramVector;
+import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.internal.server.ability.HostileTargets;
+import org.academy.api.common.ability.program.ProgramSharedVariables;
 import org.jspecify.annotations.Nullable;
 
 import java.math.BigInteger;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Comparator;
+import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.function.BiFunction;
-import java.util.function.DoubleBinaryOperator;
-import java.util.function.IntBinaryOperator;
 import java.util.function.Predicate;
 
-/**
- * Runtime implementations of the common node algebra.
- */
 public final class CommonProgramExecutors implements ProgramExecutorLookup {
     public static final CommonProgramExecutors INSTANCE = new CommonProgramExecutors();
 
@@ -56,6 +87,11 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         }
         registerRandomCollectionValues(result);
         registerAdvancedValues(result);
+        ProgramFactorNodes.registerExecutors(result);
+        ProgramPackageNodes.registerExecutors(result);
+        ProgramFactorAbilityNodes.registerExecutors(result);
+        ProgramFactorSpatialNodes.registerExecutors(result);
+        ProgramFactorAlgebra.registerExecutors(result);
         executors = Map.copyOf(result);
     }
 
@@ -117,8 +153,8 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
     }
 
     private static ProgramNodeStep textToVec3(ProgramVmContext context,
-                                              CommonProgramNodeCatalog.TextToVec3Configuration configuration,
-                                              ProgramInputView inputs) {
+                                             CommonProgramNodeCatalog.TextToVec3Configuration configuration,
+                                             ProgramInputView inputs) {
         var failed = data("success", ProgramValueTypes.BOOLEAN, false);
         var parsed = ProgramTextOperations.parseCoordinates((String) raw(inputs, "text", ProgramValueTypes.TEXT),
                 configuration.mode().equals("extract"), optionalInteger(inputs, "match_index", configuration.matchIndex()));
@@ -176,9 +212,8 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         put(result, CommonProgramNodeIds.NUMERIC_CONVERT,
                 (ProgramVmContext _, CommonProgramNodeCatalog.NumericConversionConfiguration configuration,
                  ProgramInputView inputs) -> data("result", configuration.target().type(),
-                        ProgramNumericMath.convert(
-                                (Number) inputs.requireCompatible("value", configuration.source().type()).value(),
-                                configuration.target().type())));
+                        convertNumeric((Number) inputs.requireCompatible("value", configuration.source().type()).value(),
+                                configuration.target())));
         put(result, CommonProgramNodeIds.NUMERIC_COMPARE,
                 (ProgramVmContext _,
                  CommonProgramNodeCatalog.NumericComparisonConfiguration configuration,
@@ -205,38 +240,43 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                     };
                     return data("result", ProgramValueTypes.BOOLEAN, matches);
                 });
-        integerBinary(result, CommonProgramNodeIds.INTEGER_ADD, Math::addExact);
-        integerBinary(result, CommonProgramNodeIds.INTEGER_SUBTRACT, Math::subtractExact);
-        integerBinary(result, CommonProgramNodeIds.INTEGER_MULTIPLY, Math::multiplyExact);
-        integerBinary(result, CommonProgramNodeIds.INTEGER_DIVIDE, (left, right) -> left / right);
-        integerBinary(result, CommonProgramNodeIds.INTEGER_MODULO, (left, right) -> left % right);
-        integerComparison(result, CommonProgramNodeIds.INTEGER_EQUAL, value -> value == 0);
-        integerComparison(result, CommonProgramNodeIds.INTEGER_LESS, value -> value < 0);
-        integerComparison(result, CommonProgramNodeIds.INTEGER_LESS_EQUAL, value -> value <= 0);
-        integerComparison(result, CommonProgramNodeIds.INTEGER_GREATER, value -> value > 0);
-        integerComparison(result, CommonProgramNodeIds.INTEGER_GREATER_EQUAL, value -> value >= 0);
+        legacyArithmetic(result, CommonProgramNodeIds.INTEGER_ADD, NumericKind.INTEGER, ArithmeticOperator.ADD);
+        legacyArithmetic(result, CommonProgramNodeIds.INTEGER_SUBTRACT, NumericKind.INTEGER, ArithmeticOperator.SUBTRACT);
+        legacyArithmetic(result, CommonProgramNodeIds.INTEGER_MULTIPLY, NumericKind.INTEGER, ArithmeticOperator.MULTIPLY);
 
-        bigIntegerBinary(result, CommonProgramNodeIds.BIG_INTEGER_ADD, BigInteger::add);
-        bigIntegerBinary(result, CommonProgramNodeIds.BIG_INTEGER_SUBTRACT, BigInteger::subtract);
-        bigIntegerBinary(result, CommonProgramNodeIds.BIG_INTEGER_MULTIPLY, BigInteger::multiply);
-        bigIntegerBinary(result, CommonProgramNodeIds.BIG_INTEGER_DIVIDE, BigInteger::divide);
-        bigIntegerBinary(result, CommonProgramNodeIds.BIG_INTEGER_MODULO, BigInteger::remainder);
-        bigIntegerComparison(result, CommonProgramNodeIds.BIG_INTEGER_EQUAL, value -> value == 0);
-        bigIntegerComparison(result, CommonProgramNodeIds.BIG_INTEGER_LESS, value -> value < 0);
-        bigIntegerComparison(result, CommonProgramNodeIds.BIG_INTEGER_LESS_EQUAL, value -> value <= 0);
-        bigIntegerComparison(result, CommonProgramNodeIds.BIG_INTEGER_GREATER, value -> value > 0);
-        bigIntegerComparison(result, CommonProgramNodeIds.BIG_INTEGER_GREATER_EQUAL, value -> value >= 0);
+        put(result, CommonProgramNodeIds.INTEGER_DIVIDE, (_, _, inputs) -> {
+            int right = integer(inputs, "right");
+            if (right == 0) throw new ProgramActionFailure(ProgramVmDiagnostic.DIVISION_BY_ZERO, "right", null);
+            return data("result", ProgramValueTypes.INTEGER, integer(inputs, "left") / right);
+        });
+        legacyArithmetic(result, CommonProgramNodeIds.INTEGER_MODULO, NumericKind.INTEGER, ArithmeticOperator.MODULO);
+        legacyComparison(result, CommonProgramNodeIds.INTEGER_EQUAL, NumericKind.INTEGER, ComparisonOperator.EQUAL);
+        legacyComparison(result, CommonProgramNodeIds.INTEGER_LESS, NumericKind.INTEGER, ComparisonOperator.LESS);
+        legacyComparison(result, CommonProgramNodeIds.INTEGER_LESS_EQUAL, NumericKind.INTEGER, ComparisonOperator.LESS_EQUAL);
+        legacyComparison(result, CommonProgramNodeIds.INTEGER_GREATER, NumericKind.INTEGER, ComparisonOperator.GREATER);
+        legacyComparison(result, CommonProgramNodeIds.INTEGER_GREATER_EQUAL, NumericKind.INTEGER, ComparisonOperator.GREATER_EQUAL);
 
-        floatBinary(result, CommonProgramNodeIds.FLOAT_ADD, (left, right) -> left + right);
-        floatBinary(result, CommonProgramNodeIds.FLOAT_SUBTRACT, (left, right) -> left - right);
-        floatBinary(result, CommonProgramNodeIds.FLOAT_MULTIPLY, (left, right) -> left * right);
-        floatBinary(result, CommonProgramNodeIds.FLOAT_DIVIDE, (left, right) -> left / right);
-        floatBinary(result, CommonProgramNodeIds.FLOAT_MODULO, (left, right) -> left % right);
-        floatComparison(result, CommonProgramNodeIds.FLOAT_EQUAL, value -> value == 0);
-        floatComparison(result, CommonProgramNodeIds.FLOAT_LESS, value -> value < 0);
-        floatComparison(result, CommonProgramNodeIds.FLOAT_LESS_EQUAL, value -> value <= 0);
-        floatComparison(result, CommonProgramNodeIds.FLOAT_GREATER, value -> value > 0);
-        floatComparison(result, CommonProgramNodeIds.FLOAT_GREATER_EQUAL, value -> value >= 0);
+        legacyArithmetic(result, CommonProgramNodeIds.BIG_INTEGER_ADD, NumericKind.BIG_INTEGER, ArithmeticOperator.ADD);
+        legacyArithmetic(result, CommonProgramNodeIds.BIG_INTEGER_SUBTRACT, NumericKind.BIG_INTEGER, ArithmeticOperator.SUBTRACT);
+        legacyArithmetic(result, CommonProgramNodeIds.BIG_INTEGER_MULTIPLY, NumericKind.BIG_INTEGER, ArithmeticOperator.MULTIPLY);
+        legacyArithmetic(result, CommonProgramNodeIds.BIG_INTEGER_DIVIDE, NumericKind.BIG_INTEGER, ArithmeticOperator.DIVIDE);
+        legacyArithmetic(result, CommonProgramNodeIds.BIG_INTEGER_MODULO, NumericKind.BIG_INTEGER, ArithmeticOperator.MODULO);
+        legacyComparison(result, CommonProgramNodeIds.BIG_INTEGER_EQUAL, NumericKind.BIG_INTEGER, ComparisonOperator.EQUAL);
+        legacyComparison(result, CommonProgramNodeIds.BIG_INTEGER_LESS, NumericKind.BIG_INTEGER, ComparisonOperator.LESS);
+        legacyComparison(result, CommonProgramNodeIds.BIG_INTEGER_LESS_EQUAL, NumericKind.BIG_INTEGER, ComparisonOperator.LESS_EQUAL);
+        legacyComparison(result, CommonProgramNodeIds.BIG_INTEGER_GREATER, NumericKind.BIG_INTEGER, ComparisonOperator.GREATER);
+        legacyComparison(result, CommonProgramNodeIds.BIG_INTEGER_GREATER_EQUAL, NumericKind.BIG_INTEGER, ComparisonOperator.GREATER_EQUAL);
+
+        legacyArithmetic(result, CommonProgramNodeIds.FLOAT_ADD, NumericKind.FLOAT, ArithmeticOperator.ADD);
+        legacyArithmetic(result, CommonProgramNodeIds.FLOAT_SUBTRACT, NumericKind.FLOAT, ArithmeticOperator.SUBTRACT);
+        legacyArithmetic(result, CommonProgramNodeIds.FLOAT_MULTIPLY, NumericKind.FLOAT, ArithmeticOperator.MULTIPLY);
+        legacyArithmetic(result, CommonProgramNodeIds.FLOAT_DIVIDE, NumericKind.FLOAT, ArithmeticOperator.DIVIDE);
+        legacyArithmetic(result, CommonProgramNodeIds.FLOAT_MODULO, NumericKind.FLOAT, ArithmeticOperator.MODULO);
+        legacyComparison(result, CommonProgramNodeIds.FLOAT_EQUAL, NumericKind.FLOAT, ComparisonOperator.EQUAL);
+        legacyComparison(result, CommonProgramNodeIds.FLOAT_LESS, NumericKind.FLOAT, ComparisonOperator.LESS);
+        legacyComparison(result, CommonProgramNodeIds.FLOAT_LESS_EQUAL, NumericKind.FLOAT, ComparisonOperator.LESS_EQUAL);
+        legacyComparison(result, CommonProgramNodeIds.FLOAT_GREATER, NumericKind.FLOAT, ComparisonOperator.GREATER);
+        legacyComparison(result, CommonProgramNodeIds.FLOAT_GREATER_EQUAL, NumericKind.FLOAT, ComparisonOperator.GREATER_EQUAL);
 
         put(result, CommonProgramNodeIds.BOOLEAN_NOT, (_, _, inputs) -> data(
                 "result",
@@ -265,6 +305,9 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
     private static void registerControlAndState(
             Map<Identifier, ProgramNodeExecutor<?>> result
     ) {
+        put(result, CommonProgramNodeIds.SAMPLE_VALUE,
+                (ProgramVmContext _, ProgramSamplingNodes.Configuration configuration, ProgramInputView inputs) ->
+                        ProgramSamplingNodes.sample(configuration, inputs));
         put(result, CommonProgramNodeIds.BRANCH, (_, _, inputs) -> ProgramNodeStep.next(
                 Boolean.toString(booleanValue(inputs, "condition"))
         ));
@@ -276,7 +319,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         put(result, CommonProgramNodeIds.WAIT, (_, _, inputs) -> {
             var ticks = integer(inputs, "ticks");
             if (ticks < 1 || ticks > 72_000) {
-                throw new IllegalArgumentException("Wait duration must be between 1 and 72000 ticks");
+                throw new ProgramActionFailure(ProgramVmDiagnostic.WAIT_DURATION_RANGE, "ticks", null);
             }
             return ProgramNodeStep.yield("flow", ticks);
         });
@@ -285,7 +328,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                  CommonProgramNodeCatalog.VariableConfiguration configuration,
                  ProgramInputView _) -> {
                     var value = context.variable(configuration.name()).orElseThrow(() ->
-                            new IllegalStateException("Program variable is not initialized"));
+                            new ProgramActionFailure(ProgramVmDiagnostic.VARIABLE_NOT_INITIALIZED, null));
                     return data("value", coerce(value, configuration.type()));
                 });
         put(result, CommonProgramNodeIds.VARIABLE_SET,
@@ -345,8 +388,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                         var before = ProgramSharedVariables.snapshot(player, category).get(configuration.name());
                         ProgramSharedVariables.remove(player, category, configuration.name());
                         return () -> {
-                            if (before != null)
-                                ProgramSharedVariables.restore(player, category, configuration.name(), before);
+                            if (before != null) ProgramSharedVariables.restore(player, category, configuration.name(), before);
                         };
                     });
                     sharedOverlay(context, category).remove(configuration.name());
@@ -374,12 +416,10 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                     var distance = optionalInteger(inputs, "distance", configuration.distance());
                     var start = optionalInteger(inputs, "start", configuration.start());
                     var length = optionalInteger(inputs, "length", configuration.length());
-                    if (distance < 0 || distance >= ProgramChatHistory.MAX_MESSAGES
-                            || start < 0 || start > ProgramChatHistory.MAX_CODE_POINTS
-                            || length < 1 || length > ProgramChatHistory.MAX_CODE_POINTS) {
-                        throw new IllegalArgumentException("Chat read position is out of range");
-                    }
-                    var message = ProgramChatHistory.read(player.getUUID(), distance);
+                    requireChatRange("distance", distance, 0, ProgramChatHistory.MAX_MESSAGES - 1);
+                    requireChatRange("start", start, 0, ProgramChatHistory.MAX_CODE_POINTS);
+                    requireChatRange("length", length, 1, ProgramChatHistory.MAX_CODE_POINTS);
+                    var message = ProgramChatHistory.read(player.getUUID(), distance, configuration.coordinatesOnly());
                     return chatData(message == null ? "" : ProgramChatHistory.slice(message, start, length),
                             message != null);
                 });
@@ -433,6 +473,12 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         )) {
             put(result, id, (_, _, _) -> ProgramNodeStep.next("flow"));
         }
+        put(result, CommonProgramNodeIds.TRIGGER_OWNED_PROJECTILE, (context, _, _) -> {
+            var shot = context.launchedProjectile().orElseThrow(() ->
+                    new ProgramActionFailure(ProgramVmDiagnostic.ACTION_UNAVAILABLE, "projectile_launch_missing"));
+            return ProgramNodeStep.next("flow", Map.of("projectile",
+                    new ProgramValue<>(ProgramValueTypes.FACTOR, new ProgramFactor.Entity(shot))));
+        });
     }
 
     private static void registerSpatial(Map<Identifier, ProgramNodeExecutor<?>> result) {
@@ -536,6 +582,16 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                 blockPosition(inputs, "block").center()
         ));
 
+        put(result, CommonProgramNodeIds.STRUCTURE_POSE, (_, _, inputs) -> data(
+                "pose", ProgramValueTypes.STRUCTURE_POSE,
+                new ProgramStructurePose(direction(inputs, "axis"), floatValue(inputs, "angle_radians"))
+        ));
+        put(result, CommonProgramNodeIds.STRUCTURE_ANCHOR, (_, _, inputs) -> data(
+                "anchor", ProgramValueTypes.STRUCTURE_ANCHOR,
+                new ProgramStructureAnchor((ProgramStructureReference) inputs.require("structure",
+                        ProgramValueTypes.STRUCTURE_REFERENCE).value(), new BlockPos(
+                        integer(inputs, "local_x"), integer(inputs, "local_y"), integer(inputs, "local_z")))
+        ));
         put(result, CommonProgramNodeIds.DIRECTION_CONSTANT,
                 (ProgramVmContext _,
                  CommonProgramNodeCatalog.DirectionConfiguration configuration,
@@ -579,15 +635,14 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                 ProgramValueTypes.FLOAT,
                 direction(inputs, "left").dot(direction(inputs, "right"))
         ));
-        put(result, CommonProgramNodeIds.VECTOR_CONSTRUCT, (_, _, inputs) -> data(
-                "vector",
-                ProgramValueTypes.VECTOR,
-                new ProgramVector(
-                        floatValue(inputs, "x"),
-                        floatValue(inputs, "y"),
-                        floatValue(inputs, "z")
-                )
-        ));
+        put(result, CommonProgramNodeIds.VECTOR_CONSTRUCT, (ProgramVmContext _,
+                CommonProgramNodeCatalog.VectorConfiguration config, ProgramInputView inputs) -> {
+            var components = new ProgramVector(config.x(), config.y(), config.z());
+            var resultVector = inputs.first("vector")
+                    .map(value -> ((ProgramVector) value.value()).add(components))
+                    .orElse(components);
+            return data("vector", ProgramValueTypes.VECTOR, resultVector);
+        });
         put(result, CommonProgramNodeIds.VECTOR_COMPONENTS, (_, _, inputs) -> {
             var vector = (ProgramVector) raw(inputs, "value", ProgramValueTypes.VECTOR);
             return ProgramNodeStep.data(Map.of(
@@ -658,14 +713,14 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                 (ProgramVmContext context,
                  CommonProgramNodeCatalog.EntityPositionConfiguration configuration,
                  ProgramInputView inputs) ->
-                        resolver(context).positionOf(
-                                        raw(inputs, "entity", ProgramValueTypes.ENTITY_REFERENCE),
-                                        configuration.anchor())
-                                .map(position -> data(
-                                        "position",
-                                        ProgramValueTypes.WORLD_POSITION,
-                                        position
-                                )).orElseGet(CommonProgramExecutors::emptyData));
+                resolver(context).positionOf(
+                                raw(inputs, "entity", ProgramValueTypes.ENTITY_REFERENCE),
+                                configuration.anchor())
+                        .map(position -> data(
+                                "position",
+                                ProgramValueTypes.WORLD_POSITION,
+                                position
+                        )).orElseGet(CommonProgramExecutors::emptyData));
         put(result, CommonProgramNodeIds.ENTITY_LOOK_DIRECTION, (context, _, inputs) ->
                 resolver(context).lookDirectionOf(raw(
                         inputs,
@@ -712,13 +767,75 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                     var entity = raw(inputs, "entity", ProgramValueTypes.ENTITY_REFERENCE);
                     if (resolver(context).positionOf(entity).isEmpty()) return emptyData();
                     return ProgramEntityDataQuery.query(
-                                    entity,
-                                    configuration.data())
-                            .stream()
-                            .mapToObj(value -> data("value", ProgramValueTypes.FLOAT, value))
-                            .findFirst()
-                            .orElseGet(CommonProgramExecutors::emptyData);
+                                entity,
+                                configuration.data())
+                        .stream()
+                        .mapToObj(value -> data("value", ProgramValueTypes.FLOAT, value))
+                        .findFirst()
+                        .orElseGet(CommonProgramExecutors::emptyData);
                 });
+        put(result, CommonProgramNodeIds.LOOK_STRUCTURE, (context, _, _) ->
+                resolver(context).lookStructureTarget()
+                        .map(target -> data("structure", ProgramValueTypes.STRUCTURE_REFERENCE, target))
+                        .orElseGet(CommonProgramExecutors::emptyData));
+        put(result, CommonProgramNodeIds.STRUCTURE_VALID, (context, _, inputs) -> data("result", ProgramValueTypes.BOOLEAN,
+                resolver(context).isStructureValid((ProgramStructureReference) raw(inputs, "structure", ProgramValueTypes.STRUCTURE_REFERENCE))));
+        put(result, CommonProgramNodeIds.FILTER_STRUCTURE_VALID, (context, _, inputs) ->
+                filterStructures(inputs, resolver(context)::isStructureValid));
+        put(result, CommonProgramNodeIds.FILTER_STRUCTURE_BLOCKS,
+                (ProgramVmContext context, org.academy.api.common.ability.program.ProgramStructureFilters.Blocks configuration, ProgramInputView inputs) ->
+                        filterStructures(inputs, reference -> resolver(context).structureContents(reference).filter(configuration::matches).isPresent()));
+        put(result, CommonProgramNodeIds.FILTER_STRUCTURE_SOURCE,
+                (ProgramVmContext context, org.academy.api.common.ability.program.ProgramStructureFilters.Source configuration, ProgramInputView inputs) ->
+                        filterStructures(inputs, reference -> resolver(context).structureSource(reference).filter(configuration::matches).isPresent()));
+        for (var id : List.of(CommonProgramNodeIds.STRUCTURES_AROUND, CommonProgramNodeIds.NEAREST_STRUCTURE)) {
+            put(result, id, (context, _, inputs) -> {
+                var radius = nonNegative(floatValue(inputs, "radius"), "radius");
+                var structures = resolver(context).structuresAround(worldPosition(inputs, "center"), radius);
+                if (id.equals(CommonProgramNodeIds.STRUCTURES_AROUND)) {
+                    return data("structures", ProgramValueTypes.STRUCTURE_SET, canonical(structures));
+                }
+                return structures.isEmpty() ? emptyData()
+                        : data("structure", ProgramValueTypes.STRUCTURE_REFERENCE, structures.getFirst());
+            });
+        }
+        put(result, CommonProgramNodeIds.NEAREST_STRUCTURE_TO_POSITION, (context, _, inputs) -> {
+            var point = worldPosition(inputs, "position");
+            ProgramStructureReference nearest = null;
+            double distance = Double.POSITIVE_INFINITY;
+            for (var raw : collection(inputs, "structures", CommonProgramNodeCatalog.CollectionDomain.STRUCTURE)) {
+                var target = (ProgramStructureReference) raw;
+                var observed = resolver(context).structureDistanceTo(target, point);
+                if (observed.isPresent() && observed.getAsDouble() < distance) {
+                    distance = observed.getAsDouble(); nearest = target;
+                }
+            }
+            return nearest == null ? emptyData() : data("structure", ProgramValueTypes.STRUCTURE_REFERENCE, nearest);
+        });
+        put(result, CommonProgramNodeIds.FILTER_STRUCTURE_DISTANCE, (context, _, inputs) -> {
+            var point = worldPosition(inputs, "center");
+            var radius = nonNegative(floatValue(inputs, "radius"), "radius");
+            var targets = collection(inputs, "structures", CommonProgramNodeCatalog.CollectionDomain.STRUCTURE).stream()
+                    .filter(raw -> {
+                        var distance = resolver(context).structureDistanceTo((ProgramStructureReference) raw, point);
+                        return distance.isPresent() && distance.getAsDouble() <= radius;
+                    }).toList();
+            return data("structures", ProgramValueTypes.STRUCTURE_SET, targets);
+        });
+        put(result, CommonProgramNodeIds.STRUCTURE_MOTION, (context, _, inputs) -> {
+            var target = (ProgramStructureReference) raw(inputs, "structure", ProgramValueTypes.STRUCTURE_REFERENCE);
+            return resolver(context).structureMotion(target).map(motion -> {
+                var point = motion.pose().localToWorldPoint(motion.localCenterOfMass());
+                var velocity = motion.linearVelocity();
+                var angular = motion.angularVelocity();
+                return ProgramNodeStep.data(Map.of(
+                        "position", value(ProgramValueTypes.WORLD_POSITION, new ProgramWorldPosition(
+                                target.reference().dimension(), point.x, point.y, point.z)),
+                        "velocity", value(ProgramValueTypes.VECTOR, new ProgramVector(velocity.x, velocity.y, velocity.z)),
+                        "angular_velocity", value(ProgramValueTypes.VECTOR, new ProgramVector(angular.x, angular.y, angular.z)),
+                        "mass", value(ProgramValueTypes.FLOAT, motion.mass())));
+            }).orElseGet(CommonProgramExecutors::emptyData);
+        });
         put(result, CommonProgramNodeIds.ENTITIES_AROUND, (context, _, inputs) -> {
             var radius = nonNegative(floatValue(inputs, "radius"), "radius");
             var entities = resolver(context).entitiesAround(worldPosition(inputs, "center"), radius);
@@ -750,15 +867,21 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                 (ProgramVmContext context,
                  CommonProgramNodeCatalog.BlockNormalConfiguration configuration,
                  ProgramInputView inputs) -> {
+                    var targets = resolver(context);
+                    var range = targets.caster() instanceof ServerPlayer player
+                            ? (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
+                                    ? ProjectedQuery.RAY_LIMIT
+                                    : ProgramReach.query(player).resolve().maximumRadius())
+                            : 32.0;
                     var normal = switch (configuration.mode()) {
-                        case VIEW -> resolver(context).blockNormalFromView(
+                        case VIEW -> targets.blockNormalFromView(
                                 raw(inputs, "entity", ProgramValueTypes.ENTITY_REFERENCE),
-                                32.0
+                                range
                         );
-                        case POSITION_DIRECTION -> resolver(context).raycastBlockNormal(
+                        case POSITION_DIRECTION -> targets.raycastBlockNormal(
                                 worldPosition(inputs, "origin"),
                                 direction(inputs, "direction"),
-                                32.0
+                                range
                         );
                     };
                     return normal.map(value -> data(
@@ -793,7 +916,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
             var reference = raw(inputs, "reference", ProgramValueTypes.ENTITY_REFERENCE);
             return filterEntities(inputs, entity -> entity instanceof Entity value
                     && reference instanceof Entity target
-                    && DarkmatterTargeting.areAllied(value, target));
+                    && org.academy.api.server.ability.ServerAddonHooks.areAllied(value, target));
         });
         put(result, CommonProgramNodeIds.FILTER_ENTITY_HOSTILE_TO, (context, _, inputs) -> {
             var reference = raw(inputs, "reference", ProgramValueTypes.ENTITY_REFERENCE);
@@ -821,8 +944,10 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                 ));
         put(result, CommonProgramNodeIds.FILTER_ENTITY_EXACT,
                 (ProgramVmContext _, CommonProgramNodeCatalog.ExactFilterConfiguration configuration,
-                 ProgramInputView inputs) -> filterEntities(
-                        inputs, entity -> matchesEntitySelector(entity, configuration.values())));
+                 ProgramInputView inputs) -> {
+                    var selectors = configuration.values();
+                    return filterEntities(inputs, entity -> matchesEntitySelector(entity, selectors));
+                });
         put(result, CommonProgramNodeIds.FILTER_ENTITY_HEALTH_AT_LEAST, (_, _, inputs) -> {
             var percent = healthPercentThreshold(inputs);
             return filterEntities(inputs, entity -> healthPercent(entity) >= percent);
@@ -872,19 +997,25 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         );
     }
 
+    private static ProgramNodeStep filterStructures(ProgramInputView inputs, Predicate<ProgramStructureReference> predicate) {
+        return data("structures", ProgramValueTypes.STRUCTURE_SET,
+                collection(inputs, "structures", CommonProgramNodeCatalog.CollectionDomain.STRUCTURE).stream()
+                        .map(ProgramStructureReference.class::cast).filter(predicate).toList());
+    }
+
     private static boolean isHostileTo(
             LivingEntity entity,
             LivingEntity target,
             Object damageAttacker
     ) {
         return entity != target
-                && !DarkmatterTargeting.areAllied(entity, target)
+                && !org.academy.api.server.ability.ServerAddonHooks.areAllied(entity, target)
                 && (HostileTargets.isMarked(target, entity) || entity == damageAttacker
                 || entity instanceof Mob mob && (mob.getTarget() == target || mob.canAttack(target))
                 || entity.getLastHurtByMob() == target);
     }
 
-    private static boolean matchesEntityKind(
+    static boolean matchesEntityKind(
             Object entity,
             CommonProgramNodeCatalog.EntityKind type
     ) {
@@ -966,12 +1097,15 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                         case WORLD_POSITION -> CommonProgramNodeCatalog.CollectionDomain.WORLD_POSITION;
                         case BLOCK_POSITION -> CommonProgramNodeCatalog.CollectionDomain.BLOCK_POSITION;
                     };
-                    var values = new ArrayList<>(collection(inputs, "values", domain));
-                    var comparator = Comparator.comparingDouble(
-                            value -> pointDistanceSquared(context, origin, value));
+                    record MeasuredPoint(Object value, double distance) {}
+                    var values = collection(inputs, "values", domain).stream()
+                            .map(value -> new MeasuredPoint(value, pointDistanceSquared(context, origin, value)))
+                            .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+                    var comparator = Comparator.comparingDouble(MeasuredPoint::distance);
                     if (configuration.order().reversed()) comparator = comparator.reversed();
                     values.sort(comparator);
-                    return data("values", configuration.kind().collectionType(), List.copyOf(values));
+                    return data("values", configuration.kind().collectionType(),
+                            values.stream().map(MeasuredPoint::value).toList());
                 });
     }
 
@@ -979,7 +1113,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         var first = blockPosition(inputs, "first");
         var second = blockPosition(inputs, "second");
         if (!first.dimension().equals(second.dimension())) {
-            throw new IllegalArgumentException("Block-volume corners are in different dimensions");
+            throw new ProgramActionFailure(ProgramVmDiagnostic.VOLUME_CROSS_DIMENSION, "second", null);
         }
         var minX = Math.min(first.x(), second.x());
         var minY = Math.min(first.y(), second.y());
@@ -992,7 +1126,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         var sizeZ = (long) maxZ - minZ + 1L;
         if (sizeX > 32_768L || sizeY > 32_768L || sizeZ > 32_768L
                 || sizeX * sizeY > 32_768L || sizeX * sizeY * sizeZ > 32_768L) {
-            throw new IllegalArgumentException("Block volume exceeds 32768 positions");
+            throw new ProgramActionFailure(ProgramVmDiagnostic.VOLUME_TOO_LARGE, null);
         }
         var blocks = new ArrayList<ProgramBlockPosition>((int) (sizeX * sizeY * sizeZ));
         for (long x = minX; x <= maxX; x++) {
@@ -1015,10 +1149,11 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         if (!(caster instanceof ServerPlayer player)) {
             throw new IllegalStateException("Exact block filtering requires a server player");
         }
+        var selectors = configuration.values();
         var blocks = collection(inputs, "blocks",
                 CommonProgramNodeCatalog.CollectionDomain.BLOCK_POSITION).stream()
                 .map(ProgramBlockPosition.class::cast)
-                .filter(position -> matchesBlockSelector(player, position, configuration.values()))
+                .filter(position -> matchesBlockSelector(player, position, selectors))
                 .toList();
         return data("blocks", ProgramValueTypes.BLOCK_POSITION_SET, blocks);
     }
@@ -1112,7 +1247,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
     private static Object nodeRandomNumber(
             ProgramVmContext context, CommonProgramNodeCatalog.RandomNumberConfiguration configuration
     ) {
-        // Fan-out reads reuse this node's draw for the invocation. Different node IDs never share it.
+
         var key = "random_number:" + context.nodeId();
         var cached = context.executorState(key).orElse(null);
         if (cached != null) return cached;
@@ -1163,10 +1298,10 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
             position = block.center();
         } else {
             position = resolver(context).positionOf(value).orElseThrow(() ->
-                    new IllegalArgumentException("Entity position is unavailable"));
+                    new ProgramActionFailure(ProgramVmDiagnostic.DISTANCE_SORT_TARGET_UNAVAILABLE, "values", null));
         }
         if (!origin.dimension().equals(position.dimension())) {
-            throw new IllegalArgumentException("Distance-sort point is in another dimension");
+            throw new ProgramActionFailure(ProgramVmDiagnostic.DISTANCE_SORT_CROSS_DIMENSION, "values", null);
         }
         return squaredDistance(origin, position);
     }
@@ -1194,10 +1329,17 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
             ProgramBlockPosition position,
             List<String> selectors
     ) {
-        if (!position.dimension().equals(player.level().dimension().identifier())) return false;
+        var level = player.level();
+        var center = position.center();
+        if (ProgramProjection.remote(player, center, ProgramReach.query(player).resolve())) {
+            var handle = ProgramProjection.at(player, center);
+            if (handle == null) return false;
+            level = handle.level();
+        }
         var blockPosition = new BlockPos(position.x(), position.y(), position.z());
-        if (!player.level().isLoaded(blockPosition)) return false;
-        var state = player.level().getBlockState(blockPosition);
+        var chunk = ProgramProjection.loaded(level, blockPosition);
+        if (chunk == null) return false;
+        var state = chunk.getBlockState(blockPosition);
         var blockId = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         for (var selector : selectors) {
             if (selector.startsWith("#")) {
@@ -1282,11 +1424,12 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         ));
         put(result, domain.id("get"), (_, _, inputs) -> {
             var values = collection(inputs, "values", domain);
-            var index = integer(inputs, "index") - 1;
-            if (index < 0 || index >= values.size()) {
-                throw new IllegalArgumentException("Collection position is out of bounds");
+            var index = integer(inputs, "index");
+            if (index < 1 || index > values.size()) {
+                throw new ProgramActionFailure(ProgramVmDiagnostic.COLLECTION_INDEX_RANGE, "index",
+                        index + ":1:" + values.size());
             }
-            return data("value", domain.elementType(), values.get(index));
+            return data("value", domain.elementType(), values.get(index - 1));
         });
         put(result, domain.id("foreach"), (context, _, inputs) -> {
             var key = ProgramVmContext.structuredLoopStateKey(context.nodeId());
@@ -1310,81 +1453,26 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         });
     }
 
-    private static void integerBinary(
+    private static void legacyArithmetic(
             Map<Identifier, ProgramNodeExecutor<?>> result,
             Identifier id,
-            IntBinaryOperator operation
+            NumericKind kind,
+            ArithmeticOperator operator
     ) {
-        put(result, id, (_, _, inputs) -> data(
-                "result",
-                ProgramValueTypes.INTEGER,
-                operation.applyAsInt(integer(inputs, "left"), integer(inputs, "right"))
-        ));
+        var configuration = new CommonProgramNodeCatalog.NumericArithmeticConfiguration(kind, operator);
+        put(result, id, (_, _, inputs) -> numericArithmetic(inputs, configuration));
     }
 
-    private static void integerComparison(
+    private static void legacyComparison(
             Map<Identifier, ProgramNodeExecutor<?>> result,
             Identifier id,
-            IntPredicate predicate
+            NumericKind kind,
+            ComparisonOperator operator
     ) {
         put(result, id, (_, _, inputs) -> data(
                 "result",
                 ProgramValueTypes.BOOLEAN,
-                predicate.test(Integer.compare(integer(inputs, "left"), integer(inputs, "right")))
-        ));
-    }
-
-    private static void bigIntegerBinary(
-            Map<Identifier, ProgramNodeExecutor<?>> result,
-            Identifier id,
-            BiFunction<BigInteger, BigInteger, BigInteger> operation
-    ) {
-        put(result, id, (_, _, inputs) -> data(
-                "result",
-                ProgramValueTypes.BIG_INTEGER,
-                operation.apply(bigInteger(inputs, "left"), bigInteger(inputs, "right"))
-        ));
-    }
-
-    private static void bigIntegerComparison(
-            Map<Identifier, ProgramNodeExecutor<?>> result,
-            Identifier id,
-            IntPredicate predicate
-    ) {
-        put(result, id, (_, _, inputs) -> data(
-                "result",
-                ProgramValueTypes.BOOLEAN,
-                predicate.test(bigInteger(inputs, "left").compareTo(bigInteger(inputs, "right")))
-        ));
-    }
-
-    private static void floatBinary(
-            Map<Identifier, ProgramNodeExecutor<?>> result,
-            Identifier id,
-            DoubleBinaryOperator operation
-    ) {
-        put(result, id, (_, _, inputs) -> data(
-                "result",
-                ProgramValueTypes.FLOAT,
-                finite(operation.applyAsDouble(
-                        floatValue(inputs, "left"),
-                        floatValue(inputs, "right")
-                ))
-        ));
-    }
-
-    private static void floatComparison(
-            Map<Identifier, ProgramNodeExecutor<?>> result,
-            Identifier id,
-            IntPredicate predicate
-    ) {
-        put(result, id, (_, _, inputs) -> data(
-                "result",
-                ProgramValueTypes.BOOLEAN,
-                predicate.test(Double.compare(
-                        floatValue(inputs, "left"),
-                        floatValue(inputs, "right")
-                ))
+                operator.test(compareNumeric(inputs, kind))
         ));
     }
 
@@ -1441,6 +1529,34 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         return overlay;
     }
 
+    static Optional<ProgramValue<?>> readSharedFactor(ProgramVmContext context, String name) {
+        var player = serverPlayer(context);
+        var category = ProgramSharedVariables.category(player);
+        var overlay = sharedOverlay(context, category);
+        return overlay.read(name).orElseGet(() -> overlay.hidden(name) ? Optional.empty()
+                : ProgramSharedVariables.read(player, category, name));
+    }
+
+    static void changeSharedFactor(ProgramVmContext context, String name, @Nullable ProgramValue<?> value) {
+        var player = serverPlayer(context);
+        var category = ProgramSharedVariables.category(player);
+        var stored = value == null ? null : ProgramSharedVariables.stripProjectionHandles(value);
+        if (stored != null) ProgramSharedVariables.validateValue(stored);
+        var frame = context.attachment(ProgramExecutionFrame.class).orElseThrow();
+        frame.stage(context, () -> {
+            var before = ProgramSharedVariables.snapshot(player, category).get(name);
+            if (stored == null) ProgramSharedVariables.remove(player, category, name);
+            else ProgramSharedVariables.write(player, category, name, stored);
+            return () -> {
+                if (before == null) ProgramSharedVariables.remove(player, category, name);
+                else ProgramSharedVariables.restore(player, category, name, before);
+            };
+        });
+        var overlay = sharedOverlay(context, category);
+        if (stored == null) overlay.remove(name);
+        else overlay.put(name, stored);
+    }
+
     private static int optionalInteger(ProgramInputView inputs, String port, int fallback) {
         var value = inputs.first(port).orElse(null);
         if (value == null) return fallback;
@@ -1448,6 +1564,12 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
             throw new IllegalArgumentException("Input " + port + " must be an integer");
         }
         return (Integer) value.value();
+    }
+
+    private static void requireChatRange(String port, int value, int min, int max) {
+        if (value < min || value > max) {
+            throw new ProgramActionFailure(ProgramVmDiagnostic.CHAT_HISTORY_RANGE, port, value + ":" + min + ":" + max);
+        }
     }
 
     private static ProgramNodeStep chatData(String message, boolean exists) {
@@ -1534,28 +1656,39 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
             ProgramInputView inputs,
             CommonProgramNodeCatalog.NumericArithmeticConfiguration configuration
     ) {
+        if (switch (configuration.operator()) { case DIVIDE, INTEGER_DIVIDE, MODULO -> true; default -> false; }) {
+            boolean zero = switch (configuration.kind()) {
+                case INTEGER -> integer(inputs, "right") == 0;
+                case BIG_INTEGER -> bigInteger(inputs, "right").signum() == 0;
+                case FLOAT -> floatValue(inputs, "right") == 0;
+            };
+            if (zero) throw new ProgramActionFailure(ProgramVmDiagnostic.DIVISION_BY_ZERO, "right", null);
+        }
         return switch (configuration.kind()) {
             case INTEGER -> data(
                     "result",
                     ProgramValueTypes.INTEGER,
                     switch (configuration.operator()) {
-                        case ADD -> Math.addExact(integer(inputs, "left"), integer(inputs, "right"));
-                        case SUBTRACT -> Math.subtractExact(
-                                integer(inputs, "left"), integer(inputs, "right"));
-                        case MULTIPLY -> Math.multiplyExact(
-                                integer(inputs, "left"), integer(inputs, "right"));
-                        case DIVIDE, INTEGER_DIVIDE -> ProgramNumericMath.integerDivide(
-                                integer(inputs, "left"), integer(inputs, "right"));
-                        case POWER -> ProgramNumericMath.power(
-                                BigInteger.valueOf(integer(inputs, "left")), BigInteger.valueOf(integer(inputs, "right"))).intValueExact();
-                        case MODULO -> integer(inputs, "left") % integer(inputs, "right");
-                        case ABSOLUTE -> {
-                            var value = integer(inputs, "value");
-                            if (value == Integer.MIN_VALUE) {
-                                throw new ArithmeticException("Integer absolute overflow");
+                        case ADD -> checkedInteger(() -> Math.addExact(integer(inputs, "left"), integer(inputs, "right")));
+                        case SUBTRACT -> checkedInteger(() -> Math.subtractExact(
+                                integer(inputs, "left"), integer(inputs, "right")));
+                        case MULTIPLY -> checkedInteger(() -> Math.multiplyExact(
+                                integer(inputs, "left"), integer(inputs, "right")));
+                        case DIVIDE, INTEGER_DIVIDE -> {
+                            int left = integer(inputs, "left");
+                            int right = integer(inputs, "right");
+                            if (left == Integer.MIN_VALUE && right == -1) {
+                                throw new ProgramActionFailure(ProgramVmDiagnostic.INTEGER_DIVISION_OVERFLOW, "result", null);
                             }
-                            yield Math.abs(value);
+                            yield ProgramNumericMath.integerDivide(left, right);
                         }
+                        case POWER -> {
+                            var power = checkedPower(BigInteger.valueOf(integer(inputs, "left")),
+                                    BigInteger.valueOf(integer(inputs, "right")));
+                            yield checkedInteger(power::intValueExact);
+                        }
+                        case MODULO -> integer(inputs, "left") % integer(inputs, "right");
+                        case ABSOLUTE -> checkedInteger(() -> Math.absExact(integer(inputs, "value")));
                     }
             );
             case BIG_INTEGER -> data(
@@ -1566,8 +1699,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                         case SUBTRACT -> bigInteger(inputs, "left").subtract(bigInteger(inputs, "right"));
                         case MULTIPLY -> bigInteger(inputs, "left").multiply(bigInteger(inputs, "right"));
                         case DIVIDE, INTEGER_DIVIDE -> bigInteger(inputs, "left").divide(bigInteger(inputs, "right"));
-                        case POWER -> ProgramNumericMath.power(
-                                bigInteger(inputs, "left"), bigInteger(inputs, "right"));
+                        case POWER -> checkedPower(bigInteger(inputs, "left"), bigInteger(inputs, "right"));
                         case MODULO -> bigInteger(inputs, "left").remainder(bigInteger(inputs, "right"));
                         case ABSOLUTE -> bigInteger(inputs, "value").abs();
                     }
@@ -1588,6 +1720,36 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                     })
             );
         };
+    }
+
+    private static int checkedInteger(java.util.function.IntSupplier operation) {
+        try {
+            return operation.getAsInt();
+        } catch (ArithmeticException overflow) {
+            throw new ProgramActionFailure(ProgramVmDiagnostic.INTEGER_RESULT_OVERFLOW, "result", null);
+        }
+    }
+
+    private static BigInteger checkedPower(BigInteger base, BigInteger exponent) {
+        if (exponent.signum() < 0) {
+            throw new ProgramActionFailure(ProgramVmDiagnostic.INTEGER_POWER_NEGATIVE_EXPONENT, "right", null);
+        }
+        try {
+            return ProgramNumericMath.power(base, exponent);
+        } catch (ArithmeticException limit) {
+
+            throw new ProgramActionFailure(ProgramVmDiagnostic.INTEGER_POWER_LIMIT, "result", null);
+        }
+    }
+
+    private static Object convertNumeric(Number value, NumericKind target) {
+        try {
+            return ProgramNumericMath.convert(value, target.type());
+        } catch (ArithmeticException overflow) {
+            throw new ProgramActionFailure(target == NumericKind.FLOAT
+                    ? ProgramVmDiagnostic.CONVERSION_FLOAT_OVERFLOW : ProgramVmDiagnostic.CONVERSION_INTEGER_OVERFLOW,
+                    "value", null);
+        }
     }
 
     private static int integer(ProgramInputView inputs, String port) {
@@ -1646,6 +1808,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
     ) {
         var valid = switch (domain) {
             case ENTITY -> true;
+            case STRUCTURE -> value instanceof ProgramStructureReference;
             case WORLD_POSITION -> value instanceof ProgramWorldPosition;
             case BLOCK_POSITION -> value instanceof ProgramBlockPosition;
             case DIRECTION -> value instanceof ProgramDirection;
@@ -1729,11 +1892,6 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         private IterationState {
             values = List.copyOf(values);
         }
-    }
-
-    @FunctionalInterface
-    private interface IntPredicate {
-        boolean test(int value);
     }
 
     @FunctionalInterface

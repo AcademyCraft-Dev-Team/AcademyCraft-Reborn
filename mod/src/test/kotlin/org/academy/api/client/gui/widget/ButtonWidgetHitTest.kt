@@ -1,5 +1,6 @@
 package org.academy.api.client.gui.widget
 
+import com.mojang.blaze3d.platform.InputConstants
 import org.academy.api.client.gui.event.MouseEvent
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
@@ -11,7 +12,7 @@ class ButtonWidgetHitTest {
         button.layout(10f, 10f, 26f, 26f)
         button.isHovered = true
 
-        val event = MouseEvent.createPressEvent(100.0, 100.0, 0)
+        val event = MouseEvent.createPressEvent(100.0, 100.0, InputConstants.MOUSE_BUTTON_LEFT)
         button.dispatchEvent(event)
 
         assertFalse(event.isConsumed)

@@ -1,6 +1,7 @@
 package org.academy.internal.common.world.level.block.entity;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
@@ -19,10 +20,16 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.academy.AcademyCraft;
 import org.academy.api.common.wireless.WirelessNode;
 import org.academy.api.common.wireless.WirelessUser;
 import org.academy.internal.server.wireless.WirelessManager;
+import org.academy.internal.common.util.EnergyChargeHelper;
+import org.academy.internal.server.misaka.MisakaNetworkCoverage;
 import org.academy.internal.server.world.level.storage.WirelessNetworkData;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -32,12 +39,14 @@ import java.util.*;
 import static net.minecraft.world.level.block.Block.UPDATE_CLIENTS;
 import static net.minecraft.world.level.block.Block.UPDATE_NEIGHBORS;
 
-public final class WirelessNodeBlockEntity extends BlockEntity implements WirelessNode, WirelessUser, Container {
+public final class WirelessNodeBlockEntity extends BlockEntity
+        implements WirelessNode, WirelessUser, Container, OwnedDevice {
     private final EnergyUpdateThrottle energyUpdates = new EnergyUpdateThrottle();
     private static final Logger LOGGER = AcademyCraft.getLogger();
 
     private static final int MAX_ENERGY = 2_400_000;
     private static final int TRANSFER_RATE = 20000;
+    private static final long MISSING_CONFIG_RETRY_INTERVAL = 600L;
     public final AnimationState coreState = new AnimationState();
     public WirelessNetworkData.@Nullable NodeConfig cachedConfig = null;
     public NonNullList<ItemStack> items = NonNullList.withSize(2, ItemStack.EMPTY);
@@ -46,12 +55,31 @@ public final class WirelessNodeBlockEntity extends BlockEntity implements Wirele
     public int radius;
     public int ticks;
     private int energyStored = 5000;
+    private final WirelessNodeFeOutput feOutput = new WirelessNodeFeOutput(this);
+    private @Nullable List<BlockCapabilityCache<EnergyHandler, @Nullable Direction>> feNeighbors;
+    private long nextMissingConfigRetryTick = Long.MIN_VALUE;
     @Nullable
     private BlockPos connectedNodePos = null;
+    @Nullable
+    private UUID ownerUuid;
 
     public WirelessNodeBlockEntity(BlockPos pos, BlockState blockState) {
         super(BlockEntityTypes.WIRELESS_NODE.get(), pos, blockState);
         coreState.start(ticks);
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        if (level instanceof ServerLevel serverLevel) {
+            WirelessNetworkData.get(serverLevel).unregisterNode(pos, serverLevel);
+        }
+    }
+
+    @Override
+    public void setRemoved() {
+        feNeighbors = null;
+        super.setRemoved();
     }
 
     public void serverTick(ServerLevel serverLevel, BlockPos pos) {
@@ -59,8 +87,17 @@ public final class WirelessNodeBlockEntity extends BlockEntity implements Wirele
         var networkData = WirelessNetworkData.get(serverLevel);
         if (cachedConfig == null) {
             cachedConfig = networkData.getNodeConfig(pos);
-            if (cachedConfig == null && level != null && level.getGameTime() > 1) {
-                LOGGER.warn("Wireless Node BE at {} ticking but not (yet?) registered in SavedData!", pos);
+            if (cachedConfig == null && serverLevel.getGameTime() >= nextMissingConfigRetryTick) {
+                nextMissingConfigRetryTick = serverLevel.getGameTime() + MISSING_CONFIG_RETRY_INTERVAL;
+                cachedConfig = networkData.ensureNodeRegistered(pos);
+                if (cachedConfig != null) {
+                    LOGGER.info("Wireless Node BE at {} was missing from SavedData and has been re-registered as '{}'.",
+                            pos, cachedConfig.name);
+                } else if (serverLevel.getGameTime() > 1) {
+                    LOGGER.warn("Wireless Node BE at {} ticking but not registered in SavedData; "
+                                    + "automatic registration failed, retrying in {} ticks.",
+                            pos, MISSING_CONFIG_RETRY_INTERVAL);
+                }
             }
             if (cachedConfig == null) return;
         }
@@ -91,18 +128,55 @@ public final class WirelessNodeBlockEntity extends BlockEntity implements Wirele
         }
 
         var newConnectedUsersCount = cachedConfig.connectedUsers.size();
+        var radiusChanged = radius != cachedConfig.radius;
         var networkInfoChanged = connectedUsersCount != newConnectedUsersCount
                 || maxConnectedUsers != cachedConfig.maxConnections
-                || radius != cachedConfig.radius;
+                || radiusChanged;
         connectedUsersCount = newConnectedUsersCount;
         maxConnectedUsers = cachedConfig.maxConnections;
         radius = cachedConfig.radius;
+        if (radiusChanged) {
+            MisakaNetworkCoverage.invalidate();
+        }
 
         WirelessManager.balanceEnergy(this, userMap);
+        for (int slot = 0; slot < getContainerSize(); slot++) {
+            EnergyChargeHelper.transferToItem(this, this, slot, 1_000);
+        }
+        pushFeToNeighbors(serverLevel);
 
         if (networkInfoChanged) {
             setChanged();
             serverLevel.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), Block.UPDATE_ALL);
+        }
+    }
+
+    public EnergyHandler feOutput() {
+        return feOutput;
+    }
+
+    private void pushFeToNeighbors(ServerLevel level) {
+        if (feOutput.available() == 0) return;
+        if (feNeighbors == null) {
+            feNeighbors = new ArrayList<>(Direction.values().length);
+            for (var side : Direction.values()) {
+                feNeighbors.add(BlockCapabilityCache.create(
+                        Capabilities.Energy.BLOCK, level, worldPosition.relative(side), side.getOpposite(),
+                        () -> !isRemoved(), () -> {}));
+            }
+        }
+        int start = Math.floorMod(level.getServer().getTickCount(), feNeighbors.size());
+        for (int index = 0; index < feNeighbors.size(); index++) {
+            int available = feOutput.available();
+            if (available <= 0) return;
+            var target = feNeighbors.get((start + index) % feNeighbors.size()).getCapability();
+            if (target == null || target instanceof WirelessNodeFeOutput) continue;
+            try (var transaction = Transaction.openRoot()) {
+                int inserted = target.insert(available, transaction);
+                if (inserted > 0 && feOutput.extract(inserted, transaction) == inserted) {
+                    transaction.commit();
+                }
+            }
         }
     }
 
@@ -138,10 +212,18 @@ public final class WirelessNodeBlockEntity extends BlockEntity implements Wirele
         var oldEnergy = energyStored;
         energyStored = Mth.clamp(energy, 0, getMaxEnergyStorage());
         if (oldEnergy != energyStored) {
-            setChanged();
-            if (level != null && !level.isClientSide()) {
-                energyUpdates.markChanged();
-            }
+            markEnergyChanged();
+        }
+    }
+
+    void setEnergyDuringTransaction(int energy) {
+        energyStored = energy;
+    }
+
+    void markEnergyChanged() {
+        setChanged();
+        if (level != null && !level.isClientSide()) {
+            energyUpdates.markChanged();
         }
     }
 
@@ -193,7 +275,7 @@ public final class WirelessNodeBlockEntity extends BlockEntity implements Wirele
 
     @Override
     public int extractEnergy(int maxExtract, boolean simulate) {
-        return 0;
+        return feOutput.extractForItem(maxExtract, simulate);
     }
 
     @Override
@@ -218,6 +300,7 @@ public final class WirelessNodeBlockEntity extends BlockEntity implements Wirele
         if (connectedNodePos != null) {
             output.putLong("connected_node_pos", connectedNodePos.asLong());
         }
+        saveOwner(output);
     }
 
     @Override
@@ -232,6 +315,18 @@ public final class WirelessNodeBlockEntity extends BlockEntity implements Wirele
         connectedNodePos = null;
         input.getLong("connected_node_pos").ifPresent(nodePos -> connectedNodePos = BlockPos.of(nodePos));
         cachedConfig = null;
+        loadOwner(input);
+    }
+
+    @Override
+    public @Nullable UUID getOwnerUuid() {
+        return ownerUuid;
+    }
+
+    @Override
+    public void setOwnerUuid(@Nullable UUID ownerUuid) {
+        this.ownerUuid = ownerUuid;
+        setChanged();
     }
 
     @Override

@@ -1,756 +1,780 @@
 package org.academy.internal.common.ability.accelerator.skills.lv4
 
 import com.mojang.blaze3d.platform.InputConstants
-import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.Font
+import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.core.registries.BuiltInRegistries
+import net.minecraft.locale.Language
 import net.minecraft.network.chat.Component
-import net.minecraft.util.Mth
+import net.minecraft.resources.Identifier
 import net.minecraft.world.effect.MobEffectCategory
-import org.academy.api.client.gui.command.FillRectDrawCommand
-import org.academy.api.client.gui.layout.SizeMode
-import org.academy.api.client.gui.render.Canvas
-import org.academy.api.client.gui.render.ScissorRect
+import org.academy.api.client.gui.imgui.ImGuiUtilApi
 import org.academy.api.client.gui.screen.UiScreen
-import org.academy.api.client.gui.text.model.TextShapingOptions
-import org.academy.api.client.gui.text.record.TextPainter
-import org.academy.api.client.gui.widget.*
+import org.academy.api.client.util.ClientUtil
+import org.academy.api.server.ability.accelerator.ExternalStatusFilter
+import org.academy.internal.client.gui.AcademyGuiFont
+import org.academy.internal.client.gui.OperationGuideOverlay
+import org.academy.api.client.gui.chrome.SkillChromeDraw
+import org.academy.api.client.gui.chrome.SkillGuiTokens
+import org.academy.api.client.gui.chrome.SkillTypography
 import org.academy.internal.client.gui.layout.ReflectionFilterLayout
+import org.academy.internal.client.gui.layout.ReflectionFilterLayout.Body
+import org.academy.internal.client.gui.layout.ReflectionFilterLayout.ListBounds
+import org.academy.internal.client.gui.layout.ReflectionFilterLayout.Rect
+import org.academy.internal.client.gui.layout.ReflectionFilterLayout.RulePane
 import org.academy.internal.client.gui.layout.buildReflectionFilterLayout
 import org.misaka.MisakaNetworkClient
-import java.util.*
-import kotlin.math.roundToInt
+import java.util.Locale
 
-class ReflectionFilterScreen(data: ReflectionFilter.Data) :
-    UiScreen(Component.translatable("screen.academy.reflection_filter.title")) {
-    private val data: ReflectionFilter.Data = ReflectionFilter.normalizeData(data)
-    private val allEffects = ArrayList<EffectEntry>()
-    private val filteredEffects = ArrayList<EffectEntry>()
+class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Data, externalFields: List<String> = emptyList()) :
+    UiScreen(label("title")) {
+    private val uiFont = AcademyGuiFont.get()
+    private var data = ReflectionFilter.normalizeData(data.copy())
+    private val registeredEffects = (BuiltInRegistries.MOB_EFFECT.mapNotNull { effect ->
+        val id = BuiltInRegistries.MOB_EFFECT.getKey(effect) ?: return@mapNotNull null
+        EffectEntry(id.toString(), Component.translatable(effect.descriptionId).string, effect.category, Library.POTION)
+    } + ExternalStatusFilter.statuses().filter { !BuiltInRegistries.MOB_EFFECT.keySet().contains(it.id()) }.map {
+        EffectEntry(it.id().toString(), Component.translatableWithFallback(it.translationKey(), it.id().toString()).string,
+            it.category(), Library.FIELD)
+    }).distinctBy { it.id }
+    private var allEffects = effectLibrary(externalFields)
+    private var effectsById = allEffects.associateBy(EffectEntry::id)
+    private var shownLibrary = Library.POTION
+    private var filteredEffects = allEffects.filter { it.library == shownLibrary }
+    private val libraryState = ListState()
+    private val ruleStates = RuleList.entries.associateWith { ListState() }
+    private var shownList = RuleList.ACCEPT
+    private val guide = OperationGuideOverlay()
     private lateinit var layout: ReflectionFilterLayout
-    private var searchBox: TextInputWidget? = null
-    private var panelX = 0
-    private var panelY = 0
-    private var panelW = 0
-    private var panelH = 0
-    private var leftX = 0
-    private var midX = 0
-    private var rightX = 0
-    private var listY = 0
-    private var listBottom = 0
-    private var leftW = 0
-    private var rightW = 0
-    private var whiteX = 0
-    private var blackX = 0
-    private var sideListY = 0
-    private var sideListBottom = 0
-    private var effectScroll = 0
-    private var whiteScroll = 0
-    private var blackScroll = 0
-    private var selectedEffect: String? = null
-    private var lastSearch = ""
+    private lateinit var searchBox: EditBox
+    private var searchValue = ""
+    private var lastRestoredField: String? = null
+    private var lastRestoredAtMs: Long = 0L
 
-    init {
-        rebuildAllEffects()
-    }
+    private fun effectLibrary(externalFields: List<String>) =
+        (registeredEffects + externalFields.map { EffectEntry(it, fieldDisplayName(it), null, Library.FIELD) })
+            .distinctBy { it.id }.sortedWith(compareBy({ it.name.lowercase(Locale.ROOT) }, { it.id }))
 
-    private fun modeDescription(mode: ReflectionFilter.Mode): Component = when (mode) {
-        ReflectionFilter.Mode.REFLECT_ALL -> Component.translatable("screen.academy.reflection_filter.mode.all.desc")
-        ReflectionFilter.Mode.POSITIVE_FILTER -> Component.translatable("screen.academy.reflection_filter.mode.positive.desc")
-        ReflectionFilter.Mode.NEUTRAL_FILTER -> Component.translatable("screen.academy.reflection_filter.mode.neutral.desc")
-    }
-
-    private fun categoryColor(category: MobEffectCategory): Int {
-        if (category == MobEffectCategory.BENEFICIAL) return GOOD
-        if (category == MobEffectCategory.HARMFUL) return BAD
-        return NEUTRAL
+    private fun fieldDisplayName(key: String): String {
+        val id = Identifier.parse(key)
+        val field = id.path.substringAfterLast('/')
+        val attachment = id.path.removePrefix("attachment/").substringBeforeLast('/').replace('/', '.')
+        val language = Language.getInstance()
+        val translation = listOf(
+            "field.${id.namespace}.$attachment.$field",
+            "effect.${id.namespace}.$field"
+        ).firstOrNull(language::has)
+        return translation?.let(language::getOrDefault) ?: key
     }
 
     override fun onInit() {
-        val compact = width < PREFERRED_W + 24 || height < PREFERRED_H + 24
-        val built = buildReflectionFilterLayout(compact)
-        layout = built
-        root.addChild("reflection_filter_layout", built.root)
-
-        val surface = Surface()
-        surface.layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
-        root.addChild("surface", surface)
-
-        val box = TextInputWidget(64)
-        box.hint = Component.translatable("screen.academy.reflection_filter.search").string
-        box.textColor = TEXT
-        box.background = null
-        box.layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.FIXED)
-        root.addChild("search", box)
-        searchBox = box
-
-        panelW = Mth.clamp(width - 24, MIN_W, PREFERRED_W)
-        panelW = minOf(panelW, width - 12)
-        panelH = Mth.clamp(height - 24, MIN_H, PREFERRED_H)
-        panelH = minOf(panelH, height - 12)
-        panelX = (width - panelW) / 2
-        panelY = (height - panelH) / 2
-
-        val columnsW = maxOf(1, panelW - INNER_PAD * 2 - MIDDLE_W - COLUMN_GAP * 2)
-        leftW = Mth.clamp((columnsW * 0.4f).toInt(), 140, 170)
-        if (columnsW - leftW < 196) leftW = maxOf(120, columnsW - 196)
-        rightW = maxOf(1, columnsW - leftW)
-        leftX = panelX + INNER_PAD
-        midX = leftX + leftW + COLUMN_GAP
-        rightX = midX + MIDDLE_W + COLUMN_GAP
-        listBottom = panelY + panelH - CONTENT_BOTTOM_PAD
-
-        syncSideListBounds()
-        rebuildFilteredEffects()
+        searchBox = addWidget(EditBox(uiFont, 0, 0, 1, 10, label("search")).apply {
+            setHint(label("search"))
+            setMaxLength(64)
+            isBordered = false
+            setTextColor(TEXT)
+            setTextShadow(false)
+            value = searchValue
+            setResponder(::updateSearch)
+        })
+        repositionElements()
     }
 
-    @Suppress("DuplicatedCode")
-    private fun syncLayout() {
-        if (!::layout.isInitialized || layout.panel.width <= 0.0f) return
-        val panel = rect(layout.panel)
-        val left = rect(layout.leftColumn)
-        val middle = rect(layout.middleColumn)
-        val right = rect(layout.rightColumn)
-        panelX = panel.x
-        panelY = panel.y
-        panelW = panel.width
-        panelH = panel.height
-        leftX = left.x
-        leftW = left.width
-        midX = middle.x
-        rightX = right.x
-        rightW = right.width
-        listBottom = panelY + panelH - CONTENT_BOTTOM_PAD
-        placeSearchBox()
-        syncSideListBounds()
-    }
-
-    private fun placeSearchBox() {
-        val box = searchBox ?: return
-        val targetWidth = maxOf(1, leftW - SEARCH_X_PAD * 2).toFloat()
-        if (box.width != targetWidth) box.width = targetWidth
-        if (box.height != SEARCH_H.toFloat()) box.height = SEARCH_H.toFloat()
-        box.translationX = (leftX + SEARCH_X_PAD).toFloat()
-        box.translationY = (panelY + SEARCH_Y).toFloat()
-    }
-
-    private fun syncSideListBounds() {
-        val sideListW = sideListWidth()
-        whiteX = rightX
-        blackX = rightX + sideListW + 8
-        listY = panelY + EFFECT_LIST_Y
-        sideListY = panelY + SIDE_LIST_Y
-        sideListBottom = panelY + panelH - CONTENT_BOTTOM_PAD
-    }
-
-    private fun rebuildAllEffects() {
-        allEffects.clear()
-        for (effect in BuiltInRegistries.MOB_EFFECT) {
-            val id = BuiltInRegistries.MOB_EFFECT.getKey(effect) ?: continue
-            allEffects.add(
-                EffectEntry(
-                    id.toString(),
-                    Component.translatable(effect.descriptionId).string,
-                    effect.category
-                )
-            )
+    override fun repositionElements() {
+        if (!::searchBox.isInitialized) return
+        val guideLabel = if (width < 350) Component.literal("?") else Component.translatable("screen.academy.operation_guide")
+        layout = buildReflectionFilterLayout(width, height, uiFont.width(guideLabel) + 20)
+        guide.reset()
+        val frame = layout.body?.search
+        searchBox.visible = frame != null
+        searchBox.active = searchBox.visible
+        if (frame != null) {
+            searchBox.x = frame.x + 5
+            searchBox.y = SkillTypography.centerY(frame.y, frame.height, uiFont)
+            searchBox.width = frame.width - 10
+        } else if (focused === searchBox) {
+            clearFocus()
         }
-        allEffects.sortWith(compareBy({ it.name.lowercase(Locale.ROOT) }, { it.id }))
+        clampScrolling()
     }
 
-    private fun rebuildFilteredEffects() {
-        filteredEffects.clear()
-        val query = searchBox?.text?.trim()?.lowercase(Locale.ROOT) ?: ""
-        lastSearch = query
-        for (entry in allEffects) {
-            if (query.isEmpty()
-                || entry.name.lowercase(Locale.ROOT).contains(query)
-                || entry.id.lowercase(Locale.ROOT).contains(query)
-            ) {
-                filteredEffects.add(entry)
+    private fun updateSearch(value: String) {
+        searchValue = value
+        val query = value.trim().lowercase(Locale.ROOT)
+        filteredEffects = allEffects.filter {
+            it.library == shownLibrary && (query.isEmpty() ||
+                it.name.lowercase(Locale.ROOT).contains(query) || it.id.lowercase(Locale.ROOT).contains(query))
+        }
+        libraryState.scroll = 0
+        if (filteredEffects.none { it.id == libraryState.selected }) libraryState.selected = null
+    }
+
+    override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) {
+        super.extractRenderState(graphics, mouseX, mouseY, a)
+        if (!::layout.isInitialized || layout.panel.height < 48 || layout.title.width <= 0) return
+        val panel = layout.panel
+        SkillChromeDraw.drawTerminalFrame(graphics, panel.x, panel.y, panel.width, panel.height)
+        SkillChromeDraw.drawTitleAccentTick(graphics, panel.x + 6, panel.y + 6, 10, ACCENT)
+        fill(graphics, layout.headerRule, HEADER_RULE)
+        fill(graphics, layout.footerRule, RULE)
+        val titleRect = layout.title.copy(x = layout.title.x + 5, width = (layout.title.width - 5).coerceAtLeast(0))
+        drawLabel(graphics, titleRect, title, TEXT, centerY = false)
+        drawButton(graphics, layout.done, Component.translatable("gui.done"), mouseX, mouseY, primary = true)
+        val body = layout.body
+        if (body == null) {
+            if (panel.height >= 76) drawLabel(graphics, layout.title.copy(y = layout.headerRule.bottom + 7), label("small_window"), DIM)
+            return
+        }
+
+        drawLabel(graphics, body.headerNote, label("header_note"), DIM, alignRight = true, centerY = false)
+        val restoredFeedback = lastRestoredField?.takeIf { System.currentTimeMillis() - lastRestoredAtMs < 3000L }
+        drawLabel(
+            graphics,
+            layout.footerNote,
+            if (restoredFeedback != null) label("restore_field.done", restoredFeedback) else label("immediate"),
+            if (restoredFeedback != null) RESTORE_TEXT else DIM
+        )
+        renderDefaultRule(graphics, body, mouseX, mouseY)
+        fill(graphics, body.bodyRule, RULE)
+        fill(graphics, body.splitRule, RULE)
+        for (category in Library.entries) {
+            val tab = body.libraryTabs[category.ordinal]
+            val name = label(category.key)
+            drawButton(graphics, tab, name, mouseX, mouseY, selected = shownLibrary == category, horizontalPadding = 2)
+            if (tab.contains(mouseX.toDouble(), mouseY.toDouble()) && uiFont.width(name) > tab.width - 4) {
+                graphics.setTooltipForNextFrame(uiFont, name, mouseX, mouseY)
             }
         }
-        effectScroll = Mth.clamp(effectScroll, 0, maxScroll(filteredEffects.size, effectVisibleRows()))
-    }
-
-    private inner class Surface : AbstractWidget() {
-        override fun renderInternal(context: Canvas) {
-            super.renderInternal(context)
-            syncLayout()
-            val minecraft = Minecraft.getInstance()
-            val window = minecraft.window
-            val mouseX = minecraft.mouseHandler.getScaledXPos(window).roundToInt()
-            val mouseY = minecraft.mouseHandler.getScaledYPos(window).roundToInt()
-            val graphics = CanvasText(context)
-            drawContent(graphics, mouseX, mouseY)
+        val frame = body.search
+        SkillChromeDraw.drawUnderlineInput(graphics, frame.x, frame.y, frame.width, frame.height, searchBox.isFocused)
+        searchBox.extractRenderState(graphics, mouseX, mouseY, a)
+        renderRows(graphics, body.effects, libraryState, filteredEffects, EffectEntry::id, mouseX, mouseY, "no_matches", null)
+        val actionButtons = if (shownLibrary == Library.FIELD) body.fieldAddButtons else body.addButtons
+        for (list in RuleList.entries) {
+            val add = actionButtons[list.ordinal]
+            val target = ids(list)
+            val id = libraryState.selected
+            val full = target.size >= ReflectionFilter.MAX_EFFECT_LIST_SIZE
+            val enabled = id != null && id !in target && !full
+                && (list != RuleList.ACCEPT || effectsById[id]?.category != null)
+            val fullLabel = label(list.addKey)
+            val addLabel = if (uiFont.width(fullLabel) <= add.width - 6) fullLabel else label(list.shortAddKey)
+            drawButton(graphics, add, addLabel, mouseX, mouseY, enabled = enabled, leftAligned = true)
+            if (add.contains(mouseX.toDouble(), mouseY.toDouble())) {
+                if (full) graphics.setTooltipForNextFrame(uiFont, label("list_full", label(list.headingKey)), mouseX, mouseY)
+                else if (addLabel != fullLabel) graphics.setTooltipForNextFrame(uiFont, fullLabel, mouseX, mouseY)
+            }
+            if (body.narrow) {
+                drawButton(
+                    graphics, body.ruleTabs[list.ordinal], label(list.headingKey), mouseX, mouseY,
+                    selected = list == shownList, horizontalPadding = 1
+                )
+            }
+            val pane = paneFor(body, list) ?: continue
+            val state = ruleStates.getValue(list)
+            if (!body.narrow) drawLabel(graphics, pane.heading, label(list.headingKey), TEXT)
+            drawLabel(graphics, pane.policy, label(list.policyKey), DIM)
+            renderRows(graphics, pane.list, state, target, { it }, mouseX, mouseY, "empty", list)
+            if (state.selected in target) drawButton(graphics, pane.remove, label("remove"), mouseX, mouseY)
         }
-    }
-
-    private fun drawContent(graphics: CanvasText, mouseX: Int, mouseY: Int) {
-        fillSection(graphics, leftX, panelY + SECTION_TOP, leftW, panelH - SECTION_TOP - SECTION_BOTTOM_PAD)
-        fillSection(graphics, rightX - 5, panelY + SECTION_TOP, rightW + 5, panelH - SECTION_TOP - SECTION_BOTTOM_PAD)
-        val searchFrame = searchFrame()
-        drawInput(
-            graphics,
-            searchFrame.x,
-            searchFrame.y,
-            searchFrame.width,
-            searchFrame.height,
-            searchBox?.isFocused == true
-        )
-        val query = searchBox?.text?.trim()?.lowercase(Locale.ROOT) ?: ""
-        if (query != lastSearch) rebuildFilteredEffects()
-        graphics.centeredText(font, title, panelX + panelW / 2, panelY + 8, TEXT)
-        graphics.text(
-            font, Component.translatable("screen.academy.reflection_filter.effects"),
-            leftX + SEARCH_X_PAD, panelY + EFFECTS_LABEL_Y, DIM, false
-        )
-        renderEffects(graphics, mouseX, mouseY)
-        renderMiddleButtons(graphics, mouseX, mouseY)
-        renderModes(graphics, mouseX, mouseY)
-        renderForcedMovementProtection(graphics, mouseX, mouseY)
-        renderSideLists(graphics, mouseX, mouseY)
-    }
-
-    private fun renderEffects(graphics: CanvasText, mouseX: Int, mouseY: Int) {
-        val visible = effectVisibleRows()
-        effectScroll = Mth.clamp(effectScroll, 0, maxScroll(filteredEffects.size, visible))
-        graphics.enableScissor(leftX + 4, listY, leftX + leftW - 4, listBottom)
-        var row = 0
-        while (row < visible && effectScroll + row < filteredEffects.size) {
-            val entry = filteredEffects[effectScroll + row]
-            val y = listY + row * (ROW_H + GAP)
-            val selected = entry.id == selectedEffect
-            val hover = inside(mouseX.toDouble(), mouseY.toDouble(), leftX + 5, y, leftW - 10, ROW_H)
-            graphics.fill(
-                leftX + 5, y, leftX + leftW - 5, y + ROW_H,
-                if (selected) ROW_SELECTED else if (hover) ROW_HOVER else ROW
-            )
-            if (selected) graphics.fill(leftX + 5, y + 2, leftX + 7, y + ROW_H - 2, ACTIVE)
-            val markerY = y + (ROW_H - 5) / 2
-            graphics.fill(leftX + 10, markerY, leftX + 15, markerY + 5, categoryColor(entry.category))
-            graphics.text(font, font.plainSubstrByWidth(entry.name, leftW - 36), leftX + 19, y + 2, TEXT, false)
-            graphics.text(font, font.plainSubstrByWidth(entry.id, leftW - 36), leftX + 19, y + 11, DIM, false)
-            row++
+        if (shownLibrary == Library.FIELD) {
+            val restoreRect = body.fieldAddButtons[2]
+            val selectedId = libraryState.selected
+            val restoreEnabled = canRestoreField(selectedId)
+            val fullRestoreLabel = label("restore_field")
+            val restoreLabel = if (uiFont.width(fullRestoreLabel) <= restoreRect.width - 6) fullRestoreLabel else label("restore_field_short")
+            drawButton(graphics, restoreRect, restoreLabel, mouseX, mouseY, enabled = restoreEnabled)
+            if (restoreRect.contains(mouseX.toDouble(), mouseY.toDouble())) {
+                val restoreTooltip = if (selectedId != null && !restoreEnabled) {
+                    label("restore_field.unavailable")
+                } else {
+                    label("restore_field.tooltip")
+                }
+                graphics.setTooltipForNextFrame(uiFont, restoreTooltip, mouseX, mouseY)
+            }
         }
-        graphics.disableScissor()
-        drawScrollBar(
+        guide.render(graphics, uiFont, mouseX, mouseY, panel.right, layout.title.y, label("guide"))
+    }
+
+    private fun renderDefaultRule(graphics: GuiGraphicsExtractor, body: Body, mouseX: Int, mouseY: Int) {
+        for (mode in ReflectionFilter.Mode.entries) {
+            drawButton(graphics, body.modes[mode.ordinal], label(mode.key()), mouseX, mouseY, selected = data.mode == mode)
+        }
+        val description = body.modeDescription
+        val policy = label("policy_description", label("${data.mode.key()}.desc"))
+        val lines = uiFont.split(policy, description.width)
+        for ((row, line) in lines.take(description.height / uiFont.lineHeight).withIndex()) {
+            graphics.text(uiFont, line, description.x, description.y + row * uiFont.lineHeight, DIM, false)
+        }
+        val fm = body.forcedMovement
+        val fmEnabled = data.forcedMovementProtectionValue()
+        val fmHover = fm.contains(mouseX.toDouble(), mouseY.toDouble())
+        if (fmHover) fill(graphics, fm, HOVER)
+        val toggleW = 18
+        val toggleH = 9
+        val toggleX = fm.x
+        val toggleY = fm.y + (fm.height - toggleH) / 2
+        SkillChromeDraw.drawToggleSwitch(graphics, toggleX, toggleY, toggleW, toggleH, fmEnabled, fmHover)
+        val protectionKey = if (fmEnabled) "forced_movement.on" else "forced_movement.off"
+        drawLabel(
             graphics,
-            leftX + leftW - 7,
-            listY,
-            listBottom - listY,
-            effectScroll,
-            maxScroll(filteredEffects.size, visible)
+            Rect(toggleX + toggleW + 5, fm.y, (fm.width - toggleW - 5).coerceAtLeast(0), fm.height),
+            label(protectionKey),
+            if (fmEnabled || fmHover) TEXT else DIM
         )
     }
 
-    private fun renderMiddleButtons(graphics: CanvasText, mouseX: Int, mouseY: Int) {
-        drawButton(
-            graphics, midX, panelY + MIDDLE_WHITE_Y, MIDDLE_W, MIDDLE_H,
-            Component.translatable("screen.academy.reflection_filter.add_white"),
-            mouseX, mouseY, selectedEffect != null, false
-        )
-        drawButton(
-            graphics, midX, panelY + MIDDLE_BLACK_Y, MIDDLE_W, MIDDLE_H,
-            Component.translatable("screen.academy.reflection_filter.add_black"),
-            mouseX, mouseY, selectedEffect != null, false
-        )
-    }
-
-    private fun renderModes(graphics: CanvasText, mouseX: Int, mouseY: Int) {
-        val contentW = rightContentWidth()
-        val buttonW = (contentW - 12) / 3
-        val mode = data.mode
-        drawButton(
-            graphics, rightX, panelY + MODE_BUTTON_Y, buttonW, MODE_BUTTON_H,
-            Component.translatable("screen.academy.reflection_filter.mode.all"),
-            mouseX, mouseY, true, mode == ReflectionFilter.Mode.REFLECT_ALL
-        )
-        drawButton(
-            graphics, rightX + buttonW + 6, panelY + MODE_BUTTON_Y, buttonW, MODE_BUTTON_H,
-            Component.translatable("screen.academy.reflection_filter.mode.positive"),
-            mouseX, mouseY, true, mode == ReflectionFilter.Mode.POSITIVE_FILTER
-        )
-        drawButton(
-            graphics, rightX + (buttonW + 6) * 2, panelY + MODE_BUTTON_Y,
-            contentW - (buttonW + 6) * 2, MODE_BUTTON_H,
-            Component.translatable("screen.academy.reflection_filter.mode.neutral"),
-            mouseX, mouseY, true, mode == ReflectionFilter.Mode.NEUTRAL_FILTER
-        )
-        graphics.text(
-            font, Component.translatable("screen.academy.reflection_filter.mode"),
-            rightX, panelY + MODE_LABEL_Y, DIM, false
-        )
-        graphics.text(
-            font,
-            font.plainSubstrByWidth(modeDescription(mode).string, contentW),
-            rightX,
-            panelY + MODE_DESCRIPTION_Y,
-            TEXT,
-            false
-        )
-    }
-
-    private fun renderForcedMovementProtection(graphics: CanvasText, mouseX: Int, mouseY: Int) {
-        val enabled = data.forcedMovementProtectionValue()
-        drawButton(
-            graphics,
-            rightX,
-            panelY + FORCED_MOVEMENT_Y,
-            rightContentWidth(),
-            FORCED_MOVEMENT_H,
-            Component.translatable(
-                if (enabled) "screen.academy.reflection_filter.forced_movement.on"
-                else "screen.academy.reflection_filter.forced_movement.off"
-            ),
-            mouseX,
-            mouseY,
-            true,
-            enabled
-        )
-    }
-
-    private fun renderSideLists(graphics: CanvasText, mouseX: Int, mouseY: Int) {
-        val listW = sideListWidth()
-        graphics.centeredText(
-            font, Component.translatable("screen.academy.reflection_filter.whitelist"),
-            whiteX + listW / 2, sideListY - 13, TEXT
-        )
-        graphics.centeredText(
-            font, Component.translatable("screen.academy.reflection_filter.blacklist"),
-            blackX + listW / 2, sideListY - 13, TEXT
-        )
-        renderIdList(graphics, mouseX, mouseY, data.mutableWhitelist(), whiteX, listW, true)
-        renderIdList(graphics, mouseX, mouseY, data.mutableBlacklist(), blackX, listW, false)
-    }
-
-    private fun renderIdList(
-        graphics: CanvasText,
+    private fun <T> renderRows(
+        graphics: GuiGraphicsExtractor,
+        bounds: ListBounds,
+        state: ListState,
+        items: List<T>,
+        idOf: (T) -> String,
         mouseX: Int,
         mouseY: Int,
-        ids: MutableList<String>,
-        x: Int,
-        width: Int,
-        white: Boolean
+        emptyKey: String,
+        ruleList: RuleList?
     ) {
-        val visible = sideVisibleRows()
-        val scroll = Mth.clamp(if (white) whiteScroll else blackScroll, 0, maxScroll(ids.size, visible))
-        if (white) whiteScroll = scroll else blackScroll = scroll
-        graphics.enableScissor(x, sideListY, x + width, sideListBottom)
-        var row = 0
-        while (row < visible && scroll + row < ids.size) {
-            val id = ids[scroll + row]
-            val y = sideListY + row * (ROW_H + GAP)
-            val hover = inside(mouseX.toDouble(), mouseY.toDouble(), x, y, width, ROW_H)
-            graphics.fill(x, y, x + width, y + ROW_H, if (hover) ROW_HOVER else ROW)
-            graphics.text(font, font.plainSubstrByWidth(effectDisplayName(id), width - 22), x + 5, y + 2, TEXT, false)
-            graphics.text(font, font.plainSubstrByWidth(id, width - 22), x + 5, y + 11, DIM, false)
-            graphics.text(font, "x", x + width - 12, y + (ROW_H - 8) / 2, if (hover) TEXT else BAD, false)
-            row++
+        val viewport = bounds.viewport
+        if (!viewport.hasArea) return
+        val inViewport = viewport.contains(mouseX.toDouble(), mouseY.toDouble())
+        var tooltip: Component? = null
+        graphics.enableScissor(viewport.x, viewport.y, viewport.right, viewport.bottom)
+        if (items.isEmpty()) {
+            drawLabel(graphics, viewport, label(emptyKey), DIM, centered = true, centerY = false)
+        }
+        for (index in state.scroll until items.size) {
+            val row = bounds.row(index - state.scroll) ?: break
+            val id = idOf(items[index])
+            val effect = effectsById[id]
+            val name = effect?.name ?: id
+            val selected = id == state.selected
+            val hover = inViewport && row.contains(mouseX.toDouble(), mouseY.toDouble())
+            fill(graphics, row, when {
+                selected -> SELECTED
+                hover -> HOVER
+                else -> ROW
+            })
+            if (selected) fill(graphics, row.copy(width = 2), ACCENT)
+
+            var rightEdge = row.right - 3
+            var buttonHovered = false
+            if (ruleList == null && (hover || selected)) {
+                val buttons = inlineLibraryButtons(row, viewport, shownLibrary == Library.FIELD && canRestoreField(id))
+                val blockRect = buttons.block
+                val acceptRect = buttons.accept
+                val restoreRect = buttons.restore
+                if (blockRect != null) {
+                    val inBlock = id in data.mutableBlacklist()
+                    val blockFull = data.mutableBlacklist().size >= ReflectionFilter.MAX_EFFECT_LIST_SIZE
+                    val canBlock = canBlockEffect(id)
+                    val overBlock = inViewport && blockRect.contains(mouseX.toDouble(), mouseY.toDouble())
+                    val bHover = canBlock && overBlock
+                    fill(graphics, blockRect, when {
+                        inBlock -> SkillGuiTokens.SEMANTIC_DANGER_BG
+                        bHover -> 0x55E16F68
+                        canBlock -> 0x26E16F68
+                        else -> SkillGuiTokens.CONTROL_DISABLED
+                    })
+                    drawLabel(graphics, blockRect, Component.literal(if (inBlock) "✓" else "−"),
+                        if (canBlock || inBlock) SkillGuiTokens.SEMANTIC_DANGER else DISABLED, centered = true)
+                    if (overBlock) {
+                        buttonHovered = true
+                        tooltip = when {
+                            inBlock -> label(RuleList.BLOCK.headingKey)
+                            blockFull -> label("list_full", label(RuleList.BLOCK.headingKey))
+                            else -> label(RuleList.BLOCK.addKey)
+                        }
+                    }
+                    rightEdge = blockRect.x - 2
+                }
+                if (acceptRect != null) {
+                    val inAccept = id in data.mutableWhitelist()
+                    val acceptFull = data.mutableWhitelist().size >= ReflectionFilter.MAX_EFFECT_LIST_SIZE
+                    val canAccept = canAcceptEffect(id)
+                    val overAccept = inViewport && acceptRect.contains(mouseX.toDouble(), mouseY.toDouble())
+                    val aHover = canAccept && overAccept
+                    fill(graphics, acceptRect, when {
+                        inAccept -> SkillGuiTokens.SEMANTIC_OK_BG
+                        aHover -> 0x5579C58D
+                        canAccept -> 0x2679C58D
+                        else -> SkillGuiTokens.CONTROL_DISABLED
+                    })
+                    drawLabel(graphics, acceptRect, Component.literal(if (inAccept) "✓" else "+"),
+                        if (canAccept || inAccept) SkillGuiTokens.SEMANTIC_OK else DISABLED, centered = true)
+                    if (overAccept) {
+                        buttonHovered = true
+                        tooltip = when {
+                            inAccept -> label(RuleList.ACCEPT.headingKey)
+                            acceptFull -> label("list_full", label(RuleList.ACCEPT.headingKey))
+                            effect?.category == null -> label("category.unknown")
+                            else -> label(RuleList.ACCEPT.addKey)
+                        }
+                    }
+                    rightEdge = acceptRect.x - 2
+                }
+                if (restoreRect != null) {
+                    val overRestore = inViewport && restoreRect.contains(mouseX.toDouble(), mouseY.toDouble())
+                    fill(graphics, restoreRect, if (overRestore) RESTORE_BG_HOVER else RESTORE_BG)
+                    drawLabel(graphics, restoreRect, Component.literal("↺"), RESTORE_TEXT, centered = true)
+                    if (overRestore) {
+                        buttonHovered = true
+                        tooltip = label("restore_field.tooltip")
+                    }
+                    rightEdge = restoreRect.x - 3
+                }
+            } else if (ruleList != null && (hover || selected)) {
+                val removeRect = inlineRemoveButton(row, viewport)
+                if (removeRect != null) {
+                    val rHover = inViewport && removeRect.contains(mouseX.toDouble(), mouseY.toDouble())
+                    fill(graphics, removeRect, if (rHover) SkillGuiTokens.SEMANTIC_DANGER_BG else SkillGuiTokens.CONTROL_REST)
+                    drawLabel(graphics, removeRect, Component.literal("×"),
+                        if (rHover) SkillGuiTokens.SEMANTIC_DANGER else TEXT, centered = true)
+                    if (rHover) {
+                        buttonHovered = true
+                        tooltip = label("remove")
+                    }
+                    rightEdge = removeRect.x - 2
+                }
+            }
+
+            val textX = row.x + 5
+            val textW = (rightEdge - textX).coerceAtLeast(0)
+            val category = effect?.takeIf { state === libraryState }
+                ?.let { label(it.category?.categoryKey() ?: "category.unknown") }
+            val suffix = category?.let { " · ${it.string}" }.orEmpty()
+            val y = SkillTypography.centerY(row.y, row.height, uiFont)
+            if (textW > 0) {
+                val fullNameW = uiFont.width(name)
+                val fullSuffixW = if (suffix.isEmpty()) 0 else uiFont.width(suffix)
+                if (suffix.isEmpty() || fullNameW + fullSuffixW <= textW) {
+                    val shownName = clipped(name, textW)
+                    graphics.text(uiFont, shownName, textX, y, TEXT, false)
+                    if (suffix.isNotEmpty() && fullNameW + fullSuffixW <= textW) {
+                        graphics.text(uiFont, suffix, textX + uiFont.width(shownName), y, DIM, false)
+                    }
+                } else {
+                    val minSuffixW = uiFont.width(" · ") + uiFont.width("…")
+                    val suffixCap = minOf(fullSuffixW, (textW * 38) / 100)
+                    val reserveSuffix = if (suffixCap >= minSuffixW && textW - suffixCap >= 20) suffixCap else 0
+                    val shownName = clipped(name, (textW - reserveSuffix).coerceAtLeast(0))
+                    val drawnNameW = uiFont.width(shownName)
+                    if (shownName.isNotEmpty()) {
+                        graphics.text(uiFont, shownName, textX, y, TEXT, false)
+                    }
+                    val remaining = (textW - drawnNameW).coerceAtLeast(0)
+                    if (reserveSuffix > 0 && remaining >= minSuffixW) {
+                        val shownSuffix = clipped(suffix, remaining)
+                        if (shownSuffix.isNotEmpty()) {
+                            graphics.text(uiFont, shownSuffix, textX + drawnNameW, y, DIM, false)
+                        }
+                    }
+                }
+            }
+            if (hover && !buttonHovered) tooltip = Component.literal("$name\n$id")
         }
         graphics.disableScissor()
-        if (ids.isEmpty()) {
-            graphics.centeredText(
-                font, Component.translatable("screen.academy.reflection_filter.empty"),
-                x + width / 2, sideListY + (ROW_H - 8) / 2, DIM
-            )
-        }
-        drawScrollBar(
-            graphics,
-            x + width - 3,
-            sideListY,
-            sideListBottom - sideListY,
-            scroll,
-            maxScroll(ids.size, visible)
-        )
+        tooltip?.let { graphics.setTooltipForNextFrame(uiFont, it, mouseX, mouseY) }
+        drawScrollBar(graphics, bounds.scrollbar, state.scroll, bounds.maxScroll(items.size),
+            bounds.visibleRows.toFloat() / items.size.coerceAtLeast(1))
+    }
+
+    private fun canAcceptEffect(id: String): Boolean =
+        id !in data.mutableWhitelist()
+            && effectsById[id]?.category != null
+            && data.mutableWhitelist().size < ReflectionFilter.MAX_EFFECT_LIST_SIZE
+
+    private fun canBlockEffect(id: String): Boolean =
+        id !in data.mutableBlacklist()
+            && data.mutableBlacklist().size < ReflectionFilter.MAX_EFFECT_LIST_SIZE
+
+    private fun canRestoreField(id: String?): Boolean =
+        id != null && ReflectionFilter.isRestorableExternalField(id)
+
+    private fun clipToViewport(rect: Rect, viewport: Rect): Rect? {
+        val left = maxOf(rect.x, viewport.x)
+        val top = maxOf(rect.y, viewport.y)
+        val right = minOf(rect.right, viewport.right)
+        val bottom = minOf(rect.bottom, viewport.bottom)
+        if (right - left < 8 || bottom - top < 8) return null
+        return Rect(left, top, right - left, bottom - top)
+    }
+
+    private data class InlineLibraryButtons(val restore: Rect?, val accept: Rect?, val block: Rect?)
+
+    private fun inlineLibraryButtons(row: Rect, viewport: Rect, includeRestore: Boolean): InlineLibraryButtons {
+        if (row.width < 76 || row.height < 10) return InlineLibraryButtons(null, null, null)
+        val btnW = 14
+        val btnH = (row.height - 4).coerceIn(8, row.height - 2)
+        val btnY = row.y + (row.height - btnH) / 2
+        val block = clipToViewport(Rect(row.right - btnW - 2, btnY, btnW, btnH), viewport)
+        val accept = clipToViewport(Rect(row.right - btnW * 2 - 4, btnY, btnW, btnH), viewport)
+        val restore = if (includeRestore && row.width >= 96) {
+            clipToViewport(Rect(row.right - btnW * 3 - 6, btnY, btnW, btnH), viewport)
+        } else null
+        return InlineLibraryButtons(restore, accept, block)
+    }
+
+    private fun inlineRemoveButton(row: Rect, viewport: Rect): Rect? {
+        if (row.width < 46 || row.height < 10) return null
+        val btnW = 13
+        val btnH = (row.height - 4).coerceIn(8, row.height - 2)
+        val btnY = row.y + (row.height - btnH) / 2
+        return clipToViewport(Rect(row.right - btnW - 2, btnY, btnW, btnH), viewport)
     }
 
     override fun mouseClicked(e: MouseButtonEvent, isDoubleClick: Boolean): Boolean {
-        if (super.mouseClicked(e, isDoubleClick)) return true
-        if (e.button() == InputConstants.MOUSE_BUTTON_LEFT) {
-            syncLayout()
-            val mouseX = e.x()
-            val mouseY = e.y()
-            if (handleEffectClick(mouseX, mouseY)
-                || handleMiddleButtons(mouseX, mouseY)
-                || handleModeButtons(mouseX, mouseY)
-                || handleForcedMovementProtection(mouseX, mouseY)
-                || handleSideListClick(mouseX, mouseY)
-            ) {
+        if (ImGuiUtilApi.wantCaptureMouse()) return true
+        if (e.button() != InputConstants.MOUSE_BUTTON_LEFT || !::layout.isInitialized) return super.mouseClicked(e, isDoubleClick)
+        val x = e.x()
+        val y = e.y()
+        if (layout.panel.height >= 48 && layout.done.contains(x, y)) {
+            ClientUtil.playDownSound()
+            onClose()
+            return true
+        }
+        val body = layout.body ?: return super.mouseClicked(e, isDoubleClick)
+        if (body.search.contains(x, y)) {
+            if (!super.mouseClicked(e, isDoubleClick)) focused = searchBox
+            return true
+        }
+        if (focused === searchBox) {
+            clearFocus()
+            setDragging(false)
+        }
+
+        for (mode in ReflectionFilter.Mode.entries) {
+            if (body.modes[mode.ordinal].contains(x, y)) {
+                ClientUtil.playDownSound()
+                if (mode != data.mode) {
+                    data.rawMode(mode.name)
+                    sendUpdate()
+                }
                 return true
             }
         }
-        return false
-    }
-
-    private fun handleEffectClick(mouseX: Double, mouseY: Double): Boolean {
-        if (!inside(mouseX, mouseY, leftX + 5, listY, leftW - 10, listBottom - listY)) return false
-        val offset = mouseY - listY
-        val row = (offset / (ROW_H + GAP)).toInt()
-        if (offset % (ROW_H + GAP) <= ROW_H) {
-            val index = effectScroll + row
-            if (index >= 0 && index < filteredEffects.size) selectedEffect = filteredEffects[index].id
-        }
-        return true
-    }
-
-    private fun handleMiddleButtons(mouseX: Double, mouseY: Double): Boolean {
-        val selected = selectedEffect ?: return false
-        if (inside(mouseX, mouseY, midX, panelY + MIDDLE_WHITE_Y, MIDDLE_W, MIDDLE_H)) {
-            addToList(data.mutableWhitelist(), data.mutableBlacklist(), selected)
+        if (body.forcedMovement.contains(x, y)) {
+            ClientUtil.playDownSound()
+            data.forcedMovementProtectionValue(!data.forcedMovementProtectionValue())
             sendUpdate()
             return true
         }
-        if (inside(mouseX, mouseY, midX, panelY + MIDDLE_BLACK_Y, MIDDLE_W, MIDDLE_H)) {
-            addToList(data.mutableBlacklist(), data.mutableWhitelist(), selected)
-            sendUpdate()
+        if (body.effects.viewport.contains(x, y)) {
+            val rowIndex = body.effects.rowAt(x, y)
+            if (rowIndex != null) {
+                val entry = filteredEffects.getOrNull(libraryState.scroll + rowIndex)
+                if (entry != null) {
+                    libraryState.selected = entry.id
+                    val rowRect = body.effects.row(rowIndex)
+                    if (rowRect != null) {
+                        val buttons = inlineLibraryButtons(rowRect, body.effects.viewport,
+                            shownLibrary == Library.FIELD && canRestoreField(entry.id))
+                        if (buttons.restore != null && buttons.restore.contains(x, y)) {
+                            ClientUtil.playDownSound()
+                            restoreField(entry.id)
+                            return true
+                        }
+                        if (buttons.accept != null && buttons.accept.contains(x, y)) {
+                            if (canAcceptEffect(entry.id)) {
+                                ClientUtil.playDownSound()
+                                assignSelectedEffect(body, RuleList.ACCEPT)
+                            }
+                            return true
+                        }
+                        if (buttons.block != null && buttons.block.contains(x, y)) {
+                            if (canBlockEffect(entry.id)) {
+                                ClientUtil.playDownSound()
+                                assignSelectedEffect(body, RuleList.BLOCK)
+                            }
+                            return true
+                        }
+                    }
+                    ClientUtil.playDownSound()
+                }
+            }
             return true
         }
-        return false
-    }
-
-    private fun handleModeButtons(mouseX: Double, mouseY: Double): Boolean {
-        val contentW = rightContentWidth()
-        val buttonW = (contentW - 12) / 3
-        if (inside(mouseX, mouseY, rightX, panelY + MODE_BUTTON_Y, buttonW, MODE_BUTTON_H)) {
-            data.rawMode(ReflectionFilter.Mode.REFLECT_ALL.name)
-        } else if (inside(mouseX, mouseY, rightX + buttonW + 6, panelY + MODE_BUTTON_Y, buttonW, MODE_BUTTON_H)) {
-            data.rawMode(ReflectionFilter.Mode.POSITIVE_FILTER.name)
-        } else if (inside(
-                mouseX,
-                mouseY,
-                rightX + (buttonW + 6) * 2,
-                panelY + MODE_BUTTON_Y,
-                contentW - (buttonW + 6) * 2,
-                MODE_BUTTON_H
-            )
-        ) {
-            data.rawMode(ReflectionFilter.Mode.NEUTRAL_FILTER.name)
-        } else {
-            return false
-        }
-        sendUpdate()
-        return true
-    }
-
-    private fun handleForcedMovementProtection(mouseX: Double, mouseY: Double): Boolean {
-        if (!inside(
-                mouseX,
-                mouseY,
-                rightX,
-                panelY + FORCED_MOVEMENT_Y,
-                rightContentWidth(),
-                FORCED_MOVEMENT_H
-            )
-        ) return false
-        data.forcedMovementProtectionValue(!data.forcedMovementProtectionValue())
-        sendUpdate()
-        return true
-    }
-
-    private fun handleSideListClick(mouseX: Double, mouseY: Double): Boolean {
-        val listW = sideListWidth()
-        return removeFromList(mouseX, mouseY, data.mutableWhitelist(), whiteX, listW, true)
-                || removeFromList(mouseX, mouseY, data.mutableBlacklist(), blackX, listW, false)
-    }
-
-    private fun removeFromList(
-        mouseX: Double,
-        mouseY: Double,
-        ids: MutableList<String>,
-        x: Int,
-        width: Int,
-        white: Boolean
-    ): Boolean {
-        if (!inside(mouseX, mouseY, x, sideListY, width, sideListBottom - sideListY)) return false
-        val offset = mouseY - sideListY
-        val row = (offset / (ROW_H + GAP)).toInt()
-        if (offset % (ROW_H + GAP) <= ROW_H) {
-            val index = (if (white) whiteScroll else blackScroll) + row
-            if (index >= 0 && index < ids.size) {
-                ids.removeAt(index)
-                sendUpdate()
+        for (category in Library.entries) {
+            if (body.libraryTabs[category.ordinal].contains(x, y)) {
+                ClientUtil.playDownSound()
+                if (shownLibrary != category) {
+                    shownLibrary = category
+                    libraryState.selected = null
+                    updateSearch(searchValue)
+                }
+                return true
             }
         }
-        return true
+        val actionButtons = if (shownLibrary == Library.FIELD) body.fieldAddButtons else body.addButtons
+        if (shownLibrary == Library.FIELD && body.fieldAddButtons[2].contains(x, y)) {
+            libraryState.selected?.takeIf(::canRestoreField)?.let {
+                ClientUtil.playDownSound()
+                restoreField(it)
+            }
+            return true
+        }
+        for (list in RuleList.entries) {
+            if (actionButtons[list.ordinal].contains(x, y)) {
+                val selected = libraryState.selected
+                val allowed = selected != null && if (list == RuleList.ACCEPT) canAcceptEffect(selected) else canBlockEffect(selected)
+                if (allowed) {
+                    ClientUtil.playDownSound()
+                    assignSelectedEffect(body, list)
+                }
+                return true
+            }
+            if (body.narrow && body.ruleTabs[list.ordinal].contains(x, y)) {
+                ClientUtil.playDownSound()
+                shownList = list
+                return true
+            }
+            val pane = paneFor(body, list) ?: continue
+            val ids = ids(list)
+            val state = ruleStates.getValue(list)
+            if (pane.remove.contains(x, y)) {
+                val id = state.selected
+                if (id != null && ids.remove(id)) {
+                    ClientUtil.playDownSound()
+                    state.selected = null
+                    sendUpdate()
+                }
+                return true
+            }
+            if (pane.list.viewport.contains(x, y)) {
+                val rowIndex = pane.list.rowAt(x, y)
+                if (rowIndex != null) {
+                    val itemId = ids.getOrNull(state.scroll + rowIndex)
+                    if (itemId != null) {
+                        val rowRect = pane.list.row(rowIndex)
+                        val removeRect = rowRect?.let { inlineRemoveButton(it, pane.list.viewport) }
+                        if (removeRect != null && removeRect.contains(x, y)) {
+                            if (ids.remove(itemId)) {
+                                ClientUtil.playDownSound()
+                                if (state.selected == itemId) state.selected = null
+                                sendUpdate()
+                            }
+                            return true
+                        }
+                        ClientUtil.playDownSound()
+                        state.selected = itemId
+                    }
+                }
+                return true
+            }
+        }
+        return super.mouseClicked(e, isDoubleClick)
     }
 
-    private fun addToList(target: MutableList<String>, other: MutableList<String>, id: String) {
-        other.remove(id)
-        if (!target.contains(id) && target.size < ReflectionFilter.MAX_EFFECT_LIST_SIZE) target.add(id)
+    private fun assignSelectedEffect(body: Body, list: RuleList) {
+        val id = libraryState.selected ?: return
+        if (list == RuleList.ACCEPT && effectsById[id]?.category == null) return
+        val target = ids(list)
+        if (!assignReflectionFilterEffect(target, ids(list.other()), id)) return
+        shownList = list
+        val state = ruleStates.getValue(list)
+        state.selected = id
+        paneFor(body, list)?.let { state.scroll = it.list.maxScroll(target.size) }
+        sendUpdate()
     }
 
     override fun mouseScrolled(mouseX: Double, mouseY: Double, scrollX: Double, scrollY: Double): Boolean {
-        syncLayout()
-        val step = Mth.sign(scrollY)
-        if (inside(mouseX, mouseY, leftX, listY, leftW, listBottom - listY)) {
-            effectScroll = Mth.clamp(effectScroll - step, 0, maxScroll(filteredEffects.size, effectVisibleRows()))
+        if (ImGuiUtilApi.wantCaptureMouse()) return true
+        val step = if (scrollY > 0.0) -1 else if (scrollY < 0.0) 1 else 0
+        val body = if (::layout.isInitialized) layout.body else null
+        if (step == 0 || body == null) return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY)
+        if (body.effects.viewport.contains(mouseX, mouseY)) {
+            libraryState.scroll = (libraryState.scroll + step).coerceIn(0, body.effects.maxScroll(filteredEffects.size))
             return true
         }
-        val listW = sideListWidth()
-        if (inside(mouseX, mouseY, whiteX, sideListY, listW, sideListBottom - sideListY)) {
-            whiteScroll = Mth.clamp(whiteScroll - step, 0, maxScroll(data.mutableWhitelist().size, sideVisibleRows()))
-            return true
-        }
-        if (inside(mouseX, mouseY, blackX, sideListY, listW, sideListBottom - sideListY)) {
-            blackScroll = Mth.clamp(blackScroll - step, 0, maxScroll(data.mutableBlacklist().size, sideVisibleRows()))
-            return true
+        for (list in RuleList.entries) {
+            val bounds = paneFor(body, list)?.list ?: continue
+            if (bounds.viewport.contains(mouseX, mouseY)) {
+                val state = ruleStates.getValue(list)
+                state.scroll = (state.scroll + step).coerceIn(0, bounds.maxScroll(ids(list).size))
+                return true
+            }
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY)
     }
 
-    override fun onClose() {
-        sendUpdate()
-        super.onClose()
+    override fun removed() {
+        guide.reset()
+        super.removed()
     }
 
     private fun sendUpdate() {
         ReflectionFilter.normalizeData(data)
+        reconcileRuleSelections()
         MisakaNetworkClient.send(
             ReflectionFilter.UpdatePacket(
-                data.rawMode(),
-                data.mutableWhitelist(),
-                data.mutableBlacklist(),
-                data.forcedMovementProtectionValue()
+                data.rawMode(), data.mutableWhitelist(), data.mutableBlacklist(), data.forcedMovementProtectionValue()
             )
         )
     }
 
-    fun setData(updated: ReflectionFilter.Data) {
-        data.rawMode(updated.rawMode())
-        data.mutableWhitelist().clear()
-        data.mutableWhitelist().addAll(updated.mutableWhitelist())
-        data.mutableBlacklist().clear()
-        data.mutableBlacklist().addAll(updated.mutableBlacklist())
-        data.forcedMovementProtectionValue(updated.forcedMovementProtectionValue())
-        ReflectionFilter.normalizeData(data)
+    private fun restoreField(id: String) {
+        if (!canRestoreField(id)) return
+        MisakaNetworkClient.send(ReflectionFilter.RestoreFieldPacket(id))
     }
 
-    private fun effectVisibleRows(): Int = maxOf(1, (listBottom - listY) / (ROW_H + GAP))
-
-    private fun sideVisibleRows(): Int = maxOf(1, (sideListBottom - sideListY) / (ROW_H + GAP))
-
-    private fun rightContentWidth(): Int = maxOf(1, rightW - RIGHT_CONTENT_INSET)
-
-    private fun sideListWidth(): Int = maxOf(1, (rightContentWidth() - 8) / 2)
-
-    private fun searchFrame(): Rect = Rect(
-        leftX + SEARCH_X_PAD - SEARCH_FRAME_PAD_X,
-        panelY + SEARCH_Y - SEARCH_FRAME_PAD_Y,
-        maxOf(1, leftW - SEARCH_X_PAD * 2) + SEARCH_FRAME_PAD_X * 2,
-        SEARCH_H + SEARCH_FRAME_PAD_Y * 2
-    )
-
-    private fun effectDisplayName(id: String): String {
-        for ((entryId, name) in allEffects) {
-            if (entryId == id) return name
+    @JvmOverloads
+    fun setData(updated: ReflectionFilter.Data, externalFields: List<String>, restoredField: String = "") {
+        data = ReflectionFilter.normalizeData(updated.copy())
+        val updatedLibrary = effectLibrary(externalFields)
+        if (allEffects != updatedLibrary) {
+            allEffects = updatedLibrary
+            effectsById = allEffects.associateBy(EffectEntry::id)
+            updateSearch(searchValue)
         }
-        return id
+        if (restoredField.isNotEmpty()) {
+            lastRestoredField = effectsById[restoredField]?.name ?: restoredField
+            lastRestoredAtMs = System.currentTimeMillis()
+        }
+        reconcileRuleSelections()
     }
 
-    private fun fillSection(graphics: CanvasText, x: Int, y: Int, width: Int, height: Int) {
-        graphics.fill(x, y, x + width, y + height, SECTION)
-        graphics.border(x, y, width, height, BORDER_DIM)
+    private fun reconcileRuleSelections() {
+        for (list in RuleList.entries) {
+            val state = ruleStates.getValue(list)
+            if (state.selected !in ids(list)) state.selected = null
+        }
+        if (::layout.isInitialized) clampScrolling()
     }
 
-    private fun drawInput(
-        graphics: CanvasText,
-        x: Int,
-        y: Int,
-        width: Int,
-        height: Int,
-        focused: Boolean
+    private fun clampScrolling() {
+        val body = layout.body ?: return
+        libraryState.scroll = libraryState.scroll.coerceIn(0, body.effects.maxScroll(filteredEffects.size))
+        for (list in RuleList.entries) {
+            val bounds = if (body.narrow) body.rulePanes.single() else body.rulePanes[list.ordinal]
+            val state = ruleStates.getValue(list)
+            state.scroll = state.scroll.coerceIn(0, bounds.list.maxScroll(ids(list).size))
+        }
+    }
+
+    private fun ids(list: RuleList): MutableList<String> = when (list) {
+        RuleList.ACCEPT -> data.mutableWhitelist()
+        RuleList.BLOCK -> data.mutableBlacklist()
+    }
+
+    private fun paneFor(body: Body, list: RuleList): RulePane? = when {
+        !body.narrow -> body.rulePanes[list.ordinal]
+        shownList == list -> body.rulePanes.single()
+        else -> null
+    }
+
+    private fun clipped(text: String, width: Int): String {
+        if (uiFont.width(text) <= width) return text
+        val available = width - uiFont.width("…")
+        return if (available < 0) "" else uiFont.plainSubstrByWidth(text, available) + "…"
+    }
+
+    private fun drawLabel(
+        graphics: GuiGraphicsExtractor,
+        rect: Rect,
+        value: Component,
+        color: Int,
+        centered: Boolean = false,
+        alignRight: Boolean = false,
+        centerY: Boolean = true
     ) {
-        graphics.fill(x, y, x + width, y + height, if (focused) INPUT_FOCUSED else INPUT)
-        graphics.border(x, y, width, height, if (focused) ACTIVE else BORDER_DIM)
-        if (focused) graphics.fill(x + 1, y + 2, x + 3, y + height - 2, ACTIVE)
+        if (rect.width <= 0 || rect.height < uiFont.lineHeight) return
+        val text = clipped(value.string, rect.width)
+        val x = when {
+            centered -> rect.x + (rect.width - uiFont.width(text)) / 2
+            alignRight -> rect.right - uiFont.width(text)
+            else -> rect.x
+        }
+        val y = if (centerY) SkillTypography.centerY(rect.y, rect.height, uiFont) else rect.y
+        graphics.text(uiFont, text, x, y, color, false)
     }
 
     private fun drawButton(
-        graphics: CanvasText,
-        x: Int,
-        y: Int,
-        width: Int,
-        height: Int,
-        label: Component,
+        graphics: GuiGraphicsExtractor,
+        rect: Rect,
+        value: Component,
         mouseX: Int,
         mouseY: Int,
-        enabled: Boolean,
-        selected: Boolean
+        enabled: Boolean = true,
+        selected: Boolean = false,
+        leftAligned: Boolean = false,
+        primary: Boolean = false,
+        horizontalPadding: Int = 3
     ) {
-        val hover = enabled && inside(mouseX.toDouble(), mouseY.toDouble(), x, y, width, height)
-        val background = if (!enabled) 0x18000000
-        else if (selected) ROW_SELECTED
-        else if (hover) ROW else CONTROL
-        graphics.fill(x, y, x + width, y + height, background)
-        graphics.border(x, y, width, height, if (selected) ACTIVE else if (hover) BORDER else BORDER_DIM)
-        if (selected) graphics.fill(x + 1, y + 2, x + 3, y + height - 2, ACTIVE)
-        val color = if (enabled) TEXT else DISABLED
-        graphics.centeredText(
-            font, font.plainSubstrByWidth(label.string, maxOf(1, width - 6)),
-            x + width / 2, y + (height - 8) / 2, color
+        if (!rect.hasArea) return
+        val hover = enabled && rect.contains(mouseX.toDouble(), mouseY.toDouble())
+        SkillChromeDraw.drawPlaneControl(
+            graphics, rect.x, rect.y, rect.width, rect.height,
+            enabled = enabled, selected = selected, hovered = hover, primary = primary, accentColor = ACCENT
         )
+        val content = rect.insetX(horizontalPadding)
+        drawLabel(graphics, content, value, when {
+            !enabled -> DISABLED
+            selected || hover || primary -> TEXT
+            else -> DIM
+        }, centered = !leftAligned)
+        if (hover && uiFont.width(value) > content.width) graphics.setTooltipForNextFrame(uiFont, value, mouseX, mouseY)
     }
 
-    private data class EffectEntry(val id: String, val name: String, val category: MobEffectCategory)
+    private class ListState(var scroll: Int = 0, var selected: String? = null)
 
-    private data class Rect(val x: Int, val y: Int, val width: Int, val height: Int)
+    private data class EffectEntry(val id: String, val name: String, val category: MobEffectCategory?, val library: Library)
 
-    private class CanvasText(private val context: Canvas) {
-        private val painter = TextPainter()
-
-        fun fill(left: Int, top: Int, right: Int, bottom: Int, color: Int) {
-            val width = right - left
-            val height = bottom - top
-            if (width <= 0 || height <= 0 || (color ushr 24) == 0) return
-            context.pose().pushPose()
-            context.pose().translate(left.toFloat(), top.toFloat())
-            context.submit(
-                FillRectDrawCommand(
-                    width.toFloat(), height.toFloat(),
-                    red(color), green(color), blue(color), alpha(color) * context.accumulatedAlpha
-                )
-            )
-            context.pose().popPose()
-        }
-
-        fun border(x: Int, y: Int, width: Int, height: Int, color: Int) {
-            fill(x + 1, y, x + width - 1, y + 1, color)
-            fill(x + 1, y + height - 1, x + width - 1, y + height, color)
-            fill(x, y + 1, x + 1, y + height - 1, color)
-            fill(x + width - 1, y + 1, x + width, y + height - 1, color)
-        }
-
-        fun text(font: Font, text: String, x: Int, y: Int, color: Int, shadow: Boolean) {
-            drawText(text, x, y, color)
-        }
-
-        fun text(font: Font, text: Component, x: Int, y: Int, color: Int, shadow: Boolean) {
-            drawText(text.string, x, y, color)
-        }
-
-        fun centeredText(font: Font, text: String, centerX: Int, y: Int, color: Int) {
-            val width = TextWidget.getTextWidth(text, FONT_SIZE)
-            drawText(text, (centerX - width / 2f).roundToInt(), y, color)
-        }
-
-        fun centeredText(font: Font, text: Component, centerX: Int, y: Int, color: Int) {
-            centeredText(font, text.string, centerX, y, color)
-        }
-
-        private fun drawText(value: String, x: Int, y: Int, color: Int) {
-            if (value.isEmpty()) return
-            context.pose().pushPose()
-            context.pose().translate(x.toFloat(), y.toFloat())
-            painter.draw(
-                context, value, FONT_SIZE,
-                red(color), green(color), blue(color), TextShapingOptions.DEFAULT,
-                0f, 0f, 1f, alpha(color)
-            )
-            context.pose().popPose()
-        }
-
-        fun enableScissor(left: Int, top: Int, right: Int, bottom: Int) {
-            context.enableScissor(
-                ScissorRect(
-                    left.toFloat(), top.toFloat(),
-                    maxOf(0, right - left).toFloat(), maxOf(0, bottom - top).toFloat()
-                )
-            )
-        }
-
-        fun disableScissor() {
-            context.disableScissor()
-        }
-
-        private fun alpha(color: Int): Float = (color ushr 24 and 0xFF) / 255f
-
-        private fun red(color: Int): Float = (color ushr 16 and 0xFF) / 255f
-
-        private fun green(color: Int): Float = (color ushr 8 and 0xFF) / 255f
-
-        private fun blue(color: Int): Float = (color and 0xFF) / 255f
+    private enum class Library(val key: String) {
+        POTION("library.potion"),
+        FIELD("library.field")
     }
 
-    companion object {
-        private const val ACTIVE = 0xFFFFFFFF.toInt()
-        private const val SECTION = 0x40000000
-        private const val CONTROL = 0x28000000
-        private const val INPUT = 0x5F1F1F1F
-        private const val INPUT_FOCUSED = 0x5F5A5A5A
-        private const val ROW = 0x3DFFFFFF
-        private const val ROW_HOVER = 0x55FFFFFF
-        private const val ROW_SELECTED = 0x55FFFFFF
-        private const val BORDER = 0x99FFFFFF.toInt()
-        private const val BORDER_DIM = 0x60FFFFFF
-        private const val TEXT = 0xFFFFFFFF.toInt()
-        private const val DIM = 0xBFFFFFFF.toInt()
-        private const val DISABLED = 0x33FFFFFF
-        private const val GOOD = 0xFF25C4FF.toInt()
-        private const val BAD = 0xFFFF6C00.toInt()
-        private const val NEUTRAL = 0xFF7680DE.toInt()
-        private const val FONT_SIZE = 8f
-        private const val ROW_H = 20
-        private const val GAP = 3
-        private const val MIN_W = 460
-        private const val PREFERRED_W = 520
-        private const val MIN_H = 238
-        private const val PREFERRED_H = 260
-        private const val INNER_PAD = 12
-        private const val COLUMN_GAP = 10
-        private const val MIDDLE_W = 74
-        private const val MIDDLE_H = 24
-        private const val SECTION_TOP = 30
-        private const val SECTION_BOTTOM_PAD = 14
-        private const val CONTENT_BOTTOM_PAD = 19
-        private const val SEARCH_X_PAD = 5
-        private const val SEARCH_Y = 35
-        private const val SEARCH_H = 16
-        private const val SEARCH_FRAME_PAD_X = 3
-        private const val SEARCH_FRAME_PAD_Y = 2
-        private const val EFFECTS_LABEL_Y = 56
-        private const val EFFECT_LIST_Y = 68
-        private const val MODE_BUTTON_Y = 34
-        private const val MODE_BUTTON_H = 22
-        private const val MODE_LABEL_Y = 62
-        private const val MODE_DESCRIPTION_Y = 74
-        private const val FORCED_MOVEMENT_Y = 88
-        private const val FORCED_MOVEMENT_H = 18
-        private const val SIDE_LIST_Y = 126
-        private const val RIGHT_CONTENT_INSET = 6
-        private const val MIDDLE_WHITE_Y = 102
-        private const val MIDDLE_BLACK_Y = 138
-        private const val SCROLLBAR_W = 3
+    private enum class RuleList(val headingKey: String, val policyKey: String, val addKey: String, val shortAddKey: String) {
+        ACCEPT("whitelist", "allow_policy", "add_white", "add_accept"),
+        BLOCK("blacklist", "block_policy", "add_black", "add_block");
 
-        private fun drawScrollBar(
-            graphics: CanvasText,
-            x: Int,
-            y: Int,
-            height: Int,
-            scroll: Int,
-            maxScroll: Int
-        ) {
-            graphics.fill(x, y, x + SCROLLBAR_W, y + height, CONTROL)
-            if (maxScroll <= 0) {
-                graphics.fill(x, y, x + SCROLLBAR_W, y + height, DISABLED)
-                return
-            }
-            val thumbHeight = maxOf(10, height / 4)
-            val thumbY = y + ((height - thumbHeight) * (scroll / maxScroll.toFloat())).toInt()
-            graphics.fill(x, thumbY, x + SCROLLBAR_W, thumbY + thumbHeight, DIM)
-        }
-
-        private fun maxScroll(size: Int, visible: Int): Int = maxOf(0, size - visible)
-
-        private fun inside(mouseX: Double, mouseY: Double, x: Int, y: Int, width: Int, height: Int): Boolean {
-            return mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + height
-        }
-
-        private fun rect(widget: Widget): Rect = Rect(
-            widget.getAbsoluteX().roundToInt(),
-            widget.getAbsoluteY().roundToInt(),
-            widget.width.roundToInt(),
-            widget.height.roundToInt()
-        )
+        fun other(): RuleList = if (this == ACCEPT) BLOCK else ACCEPT
     }
+
+    private companion object {
+        const val ROW = SkillGuiTokens.SURFACE_ROW
+        const val HOVER = SkillGuiTokens.CONTROL_HOVER
+        const val SELECTED = SkillGuiTokens.CONTROL_SELECTED
+        const val HEADER_RULE = SkillGuiTokens.DIVIDER_STRONG
+        const val RULE = SkillGuiTokens.DIVIDER_INNER
+        const val ACCENT = SkillGuiTokens.ACCENT_ACCELERATOR
+        const val TEXT = SkillGuiTokens.TEXT_PRIMARY
+        const val DIM = SkillGuiTokens.TEXT_SECONDARY
+        const val DISABLED = SkillGuiTokens.TEXT_DISABLED
+        const val RESTORE_BG = 0x2665B7E8
+        const val RESTORE_BG_HOVER = 0x5565B7E8
+        const val RESTORE_TEXT = 0xFF7AD0FF.toInt()
+
+        fun label(key: String, vararg args: Any): Component =
+            Component.translatable("screen.academy.reflection_filter.$key", *args)
+
+        fun ReflectionFilter.Mode.key(): String = when (this) {
+            ReflectionFilter.Mode.REFLECT_ALL -> "mode.all"
+            ReflectionFilter.Mode.POSITIVE_FILTER -> "mode.positive"
+            ReflectionFilter.Mode.NEUTRAL_FILTER -> "mode.neutral"
+        }
+
+        fun MobEffectCategory.categoryKey(): String = when (this) {
+            MobEffectCategory.BENEFICIAL -> "category.beneficial"
+            MobEffectCategory.HARMFUL -> "category.harmful"
+            MobEffectCategory.NEUTRAL -> "category.neutral"
+        }
+
+        fun fill(graphics: GuiGraphicsExtractor, rect: Rect, color: Int) {
+            if (rect.hasArea) graphics.fill(rect.x, rect.y, rect.right, rect.bottom, color)
+        }
+
+        fun drawScrollBar(graphics: GuiGraphicsExtractor, rect: Rect, scroll: Int, maxScroll: Int, fraction: Float) {
+            if (!rect.hasArea || maxScroll <= 0) return
+            SkillChromeDraw.drawScrollBar(graphics, rect.x, rect.y, rect.width, rect.height, scroll, maxScroll, fraction)
+        }
+    }
+}
+
+internal fun assignReflectionFilterEffect(target: MutableList<String>, other: MutableList<String>, id: String): Boolean {
+    if (target.size >= ReflectionFilter.MAX_EFFECT_LIST_SIZE || id in target) return false
+    target.add(id)
+    other.remove(id)
+    return true
 }

@@ -5,18 +5,13 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.LivingEntity;
 import org.jspecify.annotations.Nullable;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Public entry point for reusable, adapter-backed group orders.
- */
 public final class GroupControlApi {
-    /**
-     * Implementation-provided backend; registered once during common setup.
-     */
     public interface Backend {
         void registerAdapter(Identifier id, int priority, GroupControlAdapter adapter);
 
@@ -43,30 +38,32 @@ public final class GroupControlApi {
     }
 
     public static void registerAdapter(Identifier id, int priority, GroupControlAdapter adapter) {
-        requireBackend().registerAdapter(id, priority, adapter);
+        var current = backend;
+        if (current != null) current.registerAdapter(id, priority, adapter);
     }
 
     public static GroupControlResult dispatch(GroupControlRequest request) {
-        return requireBackend().dispatch(request);
+        var current = backend;
+        return current == null ? new GroupControlResult(0, 0, 0, List.of()) : current.dispatch(request);
     }
 
-    public static void pauseWork(MinecraftServer server, UUID controller,
+    public static void pauseWork(@Nullable MinecraftServer server, UUID controller,
                                  Set<UUID> subjects, boolean paused) {
-        requireBackend().setWorkPaused(server, controller, subjects, paused);
+        var current = backend;
+        if (current != null && server != null) current.setWorkPaused(server, controller, subjects, paused);
     }
 
-    public static void cancelWork(MinecraftServer server, UUID controller,
+    public static void cancelWork(@Nullable MinecraftServer server, UUID controller,
                                   Set<UUID> subjects) {
-        requireBackend().cancelWork(server, controller, subjects);
+        var current = backend;
+        if (current != null && server != null) current.cancelWork(server, controller, subjects);
     }
 
     public static Optional<GroupControlInspection> inspect(LivingEntity subject) {
-        return requireBackend().inspect(subject);
+        var current = backend;
+        return current == null ? Optional.empty() : current.inspect(subject);
     }
 
-    /**
-     * @deprecated Use {@link MentalControlApi#hasAiTakeover(LivingEntity)}.
-     */
     @Deprecated(forRemoval = true)
     public static boolean hasExclusiveWorkOrder(LivingEntity subject) {
         return MentalControlApi.hasAiTakeover(subject);
@@ -76,7 +73,8 @@ public final class GroupControlApi {
             UUID controllerId,
             Identifier source
     ) {
-        requireBackend().cancelByControllerAndSource(controllerId, source);
+        var current = backend;
+        if (current != null) current.cancelByControllerAndSource(controllerId, source);
     }
 
     public static void cancelSubjects(
@@ -84,12 +82,7 @@ public final class GroupControlApi {
             Identifier source,
             Set<UUID> subjectIds
     ) {
-        requireBackend().cancelSubjects(controllerId, source, subjectIds);
-    }
-
-    private static Backend requireBackend() {
         var current = backend;
-        if (current == null) throw new IllegalStateException("Group control backend is not registered");
-        return current;
+        if (current != null) current.cancelSubjects(controllerId, source, subjectIds);
     }
 }

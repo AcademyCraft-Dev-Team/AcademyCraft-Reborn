@@ -37,6 +37,19 @@ class UiContextSplitTest {
     }
 
     @Test
+    fun `skipped item draws do not move the overlay behind the blur`() {
+        val commands = listOf(command(0), command(3), command(4))
+        val regions = listOf(BlurRegion(0f, 0f, 50f, 50f, 8f, commandIndex = 3))
+
+        val segments = UiContext.splitCommandsForBlurByIndex(commands, regions)
+
+        assertEquals(3, segments.size)
+        assertEquals(listOf(0), segments[0].first.map { it.commandIndex })
+        assertEquals(regions, segments[1].second)
+        assertEquals(listOf(3, 4), segments[2].first.map { it.commandIndex })
+    }
+
+    @Test
     fun `blur at the very beginning leaves no commands before it`() {
         val commands = listOf(command(0), command(1), command(2))
         val regions = listOf(BlurRegion(0f, 0f, 50f, 50f, 8f, commandIndex = 0))

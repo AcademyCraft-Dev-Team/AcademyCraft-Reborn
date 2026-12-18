@@ -1,5 +1,7 @@
 package org.academy.internal.server.ability;
 
+import org.academy.api.server.ability.AbilitySubsystem;
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -24,9 +26,6 @@ import org.academy.internal.server.damage.HealthLossGuards;
 
 import java.util.*;
 
-/**
- * Iron sand shares the active category's persisted MP pool without CP debt or recovery suppression.
- */
 public final class IronSandResourceManager implements AbilitySubsystem, IronSandResourceService {
     public static final Identifier DEFENSE_SOURCE = AcademyCraft.academy("iron_sand_defense");
     public static final TagKey<Biome> RICH_BIOMES = TagKey.create(Registries.BIOME, AcademyCraft.academy("iron_sand_rich"));
@@ -91,6 +90,7 @@ public final class IronSandResourceManager implements AbilitySubsystem, IronSand
         if (isDefenseActive(player)) {
             if (!maintainDefense(player)) setDefense(player, false);
             else {
+                ControlSovereignty.maintain(player, Skills.IRON_SAND_ARSENAL.get().getKey(), true);
                 HealthLossGuards.set(player, DEFENSE_SOURCE, account(player),
                         IronSandTuning.massCostMultiplier(Skills.IRON_SAND_ARSENAL.get().getEffectiveProficiencyMilestone(player)), true,
                         resolution -> onAbsorbed(player, resolution));
@@ -126,41 +126,14 @@ public final class IronSandResourceManager implements AbilitySubsystem, IronSand
 
     @Override
     public AbilityResourceAccount account(ServerPlayer player) {
-        var uuid = player.getUUID();
+        if (dataManager.getPlayerAbilityCategory(player.getUUID()) == AbilityCategories.ELECTROMASTER.get()) {
+            return cpManager.mpAccount(player);
+        }
         return new AbilityResourceAccount() {
-            @Override
-            public double current() {
-                return dataManager.getPlayerAbilityCategory(uuid) == AbilityCategories.ELECTROMASTER.get()
-                        ? cpManager.getCurrMP(uuid) : 0;
-            }
-
-            @Override
-            public double capacity() {
-                return dataManager.getPlayerAbilityCategory(uuid) == AbilityCategories.ELECTROMASTER.get()
-                        ? cpManager.getMaxMP(uuid) : 0;
-            }
-
-            @Override
-            public boolean tryConsume(double amount) {
-                if (!Double.isFinite(amount) || amount < 0 || amount > current() + 1.0e-6) return false;
-                if (amount > 0) {
-                    cpManager.setCurrMP(uuid, (float) Math.max(0, current() - amount));
-                    changed(uuid);
-                }
-                return true;
-            }
-
-            @Override
-            public double recover(double amount) {
-                if (!Double.isFinite(amount) || amount <= 0) return 0;
-                var before = current();
-                var after = Math.min(capacity(), before + amount);
-                if (after > before) {
-                    cpManager.setCurrMP(uuid, (float) after);
-                    changed(uuid);
-                }
-                return Math.max(0, after - before);
-            }
+            @Override public double current() { return 0; }
+            @Override public double capacity() { return 0; }
+            @Override public boolean tryConsume(double amount) { return Double.isFinite(amount) && amount == 0; }
+            @Override public double recover(double amount) { return 0; }
         };
     }
 
@@ -203,6 +176,7 @@ public final class IronSandResourceManager implements AbilitySubsystem, IronSand
             defending.remove(player.getUUID());
             cpManager.releaseMaintenanceOccupation(player.getUUID(), ElectromasterSkillMigration.IRON_SAND);
         }
+        ControlSovereignty.maintain(player, Skills.IRON_SAND_ARSENAL.get().getKey(), enabled);
         HealthLossGuards.set(player, DEFENSE_SOURCE, account(player), IronSandTuning.massCostMultiplier(
                         Skills.IRON_SAND_ARSENAL.get().getEffectiveProficiencyMilestone(player)), enabled,
                 resolution -> onAbsorbed(player, resolution));

@@ -38,7 +38,9 @@ import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.ServerContext;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.hud.ability.ToggleStatusHud;
@@ -691,6 +693,7 @@ public class MagneticWeapon extends Skill {
             var context = new Context(player, weaponSlot);
             CONTEXT_MAP.put(player, context);
             AbilitySystemServer.registerContext(context);
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_MAGNET_CHANNEL, 10);
         }
 
         private static int findFirstHotbarWeaponSlot(ServerPlayer player) {

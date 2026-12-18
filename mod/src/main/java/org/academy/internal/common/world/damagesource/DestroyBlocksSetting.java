@@ -1,5 +1,6 @@
 package org.academy.internal.common.world.damagesource;
 
+import org.academy.api.common.ability.AbilityExtensions;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -31,7 +32,6 @@ public final class DestroyBlocksSetting {
     private static final Set<String> BLOCK_DESTRUCTIVE_SKILLS = Set.of(
             "academy:kinetic_energy_applied",
             "academy:plasma_generation",
-            "academy:darkmatter_disassemble",
             "academy:mining_beam",
             "academy:scatter_bomb",
             "academy:particle_wave_cannon",
@@ -45,11 +45,10 @@ public final class DestroyBlocksSetting {
     );
     private static boolean serverInitialized;
 
-    /**
-     * Skill ids that carry a per-skill block-destruction advanced setting.
-     */
     public static Set<String> destructiveSkillIds() {
-        return BLOCK_DESTRUCTIVE_SKILLS;
+        var ids = new java.util.HashSet<>(BLOCK_DESTRUCTIVE_SKILLS);
+        ids.addAll(AbilityExtensions.destructiveSkills());
+        return Set.copyOf(ids);
     }
 
     private DestroyBlocksSetting() {
@@ -66,9 +65,6 @@ public final class DestroyBlocksSetting {
         return isServerBlockDestructionAllowed(player.level());
     }
 
-    /**
-     * Server-wide master gate; the client may never enable destruction past it.
-     */
     public static boolean isServerBlockDestructionAllowed(Level level) {
         try {
             var server = level.getServer();
@@ -85,7 +81,7 @@ public final class DestroyBlocksSetting {
     }
 
     public static boolean supportsSkillBlockDestruction(Skill skill) {
-        return BLOCK_DESTRUCTIVE_SKILLS.contains(skill.getKeyString());
+        return destructiveSkillIds().contains(skill.getKeyString());
     }
 
     public static boolean canDestroyBlocks(ServerPlayer player, Skill skill) {
@@ -96,19 +92,12 @@ public final class DestroyBlocksSetting {
         return usesIndependentBlockDestructionSetting(skill) || canDestroyBlocks(player);
     }
 
-    /**
-     * Checks only the per-skill switch shown in the skill settings advanced section.
-     */
     public static boolean canDestroyBlocksBySkillSetting(Player player, Skill skill) {
         return supportsSkillBlockDestruction(skill)
                 && isSkillBlockDestructionAvailable(player, skill)
                 && isSkillDestroyBlocksEnabled(player, skill);
     }
 
-    /**
-     * Server-owned availability for a skill's block destruction. Disabled here, the client can never
-     * enable it; enabled here, the client may still turn its own switch off.
-     */
     public static boolean isSkillBlockDestructionAvailable(Player player, Skill skill) {
         if (!supportsSkillBlockDestruction(skill)) return false;
         if (player.level().isClientSide()) {
@@ -141,7 +130,7 @@ public final class DestroyBlocksSetting {
 
     public static void setSkillDestroyBlocksEnabled(Player player, Skill skill, boolean enabled) {
         if (!supportsSkillBlockDestruction(skill)) return;
-        // The server gate wins: a client may turn its own switch off, never on past the gate.
+
         if (enabled && !isSkillBlockDestructionAvailable(player, skill)) return;
         var settings = new HashMap<>(player.getData(AttachmentTypes.SKILL_DESTROY_BLOCKS_ENABLED.get()));
         if (enabled) settings.remove(skill.getKeyString());

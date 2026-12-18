@@ -6,21 +6,13 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityReference;
 import net.minecraft.world.entity.projectile.Projectile;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
-import org.jspecify.annotations.Nullable;
+import org.academy.internal.common.ability.accelerator.vector.VectorOperationRuntime;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.*;
 
-/**
- * Generic target reset for redirected homing projectiles, including third-party subclasses.
- *
- * <p>Known target setters and fields are resolved once per projectile class.  A redirected
- * projectile is pinned to its original owner when that entity still exists; otherwise its target
- * is cleared.  The collision guard is independent of target-field discovery, so an unfamiliar
- * guidance implementation still cannot hit the redirector or another active vector defender.</p>
- */
 public final class VectorProjectileTargeting {
     private static final Set<String> TARGET_NAMES = Set.of(
             "target",
@@ -45,7 +37,7 @@ public final class VectorProjectileTargeting {
     private VectorProjectileTargeting() {
     }
 
-    public static void retargetAfterRedirect(Projectile projectile, @Nullable Entity previousOwner) {
+    public static void retargetAfterRedirect(Projectile projectile, Entity previousOwner) {
         if (projectile == null) return;
         var replacement = validReplacement(projectile, previousOwner);
         assignAll(projectile, replacement);
@@ -53,7 +45,8 @@ public final class VectorProjectileTargeting {
 
     public static void maintainRedirectTarget(Projectile projectile) {
         if (projectile == null || projectile.level().isClientSide()
-                || !VectorProjectileRedirects.isRedirected(projectile)) return;
+                || !VectorProjectileRedirects.isRedirected(projectile)
+                || VectorOperationRuntime.isProviderControlled(projectile)) return;
         var data = VectorProjectileRedirects.get(projectile);
         Entity replacement = null;
         if (data.originalOwnerId() != null && projectile.level() instanceof ServerLevel level) {
@@ -64,6 +57,7 @@ public final class VectorProjectileTargeting {
 
     public static boolean blocksVectorDefenderHit(Projectile projectile, Entity candidate) {
         if (projectile == null || candidate == null) return false;
+        if (VectorOperationRuntime.blocksHit(projectile, candidate)) return true;
         if (candidate instanceof ServerPlayer player
                 && VectorReflection.Server.isVectorDefenseActive(player)
                 && ownedBy(projectile, player)) {
@@ -83,7 +77,7 @@ public final class VectorProjectileTargeting {
         return owner == candidate || owner != null && owner.getUUID().equals(candidate.getUUID());
     }
 
-    private static @Nullable Entity validReplacement(Projectile projectile, @Nullable Entity candidate) {
+    private static Entity validReplacement(Projectile projectile, Entity candidate) {
         return candidate != null && candidate.isAlive() && candidate != projectile.getOwner()
                 ? candidate : null;
     }

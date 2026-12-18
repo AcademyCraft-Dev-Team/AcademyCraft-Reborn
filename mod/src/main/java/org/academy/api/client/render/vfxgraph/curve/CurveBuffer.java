@@ -15,6 +15,28 @@ public final class CurveBuffer {
         }
     }
 
+    public CurveBuffer renderSnapshot() {
+        var copy = new CurveBuffer();
+        for (int i = 0; i < count; i++) {
+            var source = arcs[i];
+            var target = copy.add();
+            target.setLayer(source.layer());
+            target.setEndCap(source.endCap());
+            target.setMaxTubeSegments(source.maxTubeSegments());
+            target.setColor(source.r(), source.g(), source.b(), source.a());
+            target.setAge(source.age());
+            target.setLifetime(source.lifetime());
+            target.setSeed(source.seed());
+            for (int j = 0; j < source.size(); j++) {
+                target.addPoint(source.baseX(j), source.baseY(j), source.baseZ(j),
+                        source.width(j), source.generation(j), source.segment(j));
+                target.setPoint(j, source.x(j), source.y(j), source.z(j));
+                target.setPa(j, source.pa(j));
+            }
+        }
+        return copy;
+    }
+
     public int count() {
         return count;
     }

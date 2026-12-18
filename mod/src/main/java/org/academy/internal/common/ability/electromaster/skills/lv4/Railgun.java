@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.electromaster.skills.lv4;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -96,7 +99,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.misaka.MisakaNetworkClient.send;
-
 
 public final class Railgun extends Skill {
     public static final int CHARGE_TIME = 30;
@@ -276,9 +278,6 @@ public final class Railgun extends Skill {
             }
         }
 
-        /**
-         * Charge and coin-return hand attachments. All geometry and materials are authored in VFXGraph.
-         */
         @EventBusSubscriber(Dist.CLIENT)
         public static final class RailgunChargeVfxClient {
             private static final Map<Player, Hands> ACTIVE = new IdentityHashMap<>();
@@ -390,9 +389,6 @@ public final class Railgun extends Skill {
             }
         }
 
-        /**
-         * Maps the server's resolved beam segments to editor-authored visuals on one game clock.
-         */
         static final class RailgunShotVfx implements TickingVfx {
             private static final Identifier ASSET = Identifier.fromNamespaceAndPath("academy", "vfxgraph/railgun_shot");
             private final RailgunRay ray;
@@ -452,7 +448,7 @@ public final class Railgun extends Skill {
                 effect.effect().setLiveParam("length", Value.of(valid ? length : 0));
                 var proximity = Math.clamp((3f - camera.distance(start.toVector3f())) / 1.5f, 0, 1);
                 effect.effect().setLiveParam("view_near_origin", Value.of(proximity));
-                // Include the entire segment, so a distant muzzle cannot cull a beam crossing the camera.
+
                 var center = start.toVector3f().fma(valid ? length * 0.5f : 0, unit);
                 effect.setCullingSphere(center, length * 0.5f + 14 * Math.max(1, ray.getBeamWidthMultiplier()));
                 effect.setMinimumFarPlane(Math.max(384, length + 256));
@@ -566,6 +562,7 @@ public final class Railgun extends Skill {
             var context = new Context(player, renderHand);
             CONTEXT_MAP.put(player, context);
             AbilitySystemServer.registerContext(context);
+            AbilityCastPresentation.beginChargePose(player, SkillCastPoseId.ELECTRO_COIN_CHARGE, Railgun.class, 0f);
         }
 
         @SubscribePacket
@@ -626,6 +623,7 @@ public final class Railgun extends Skill {
             private int coinReturnHintTicks;
             @Nullable
             private AmmoKind readyHintAmmo;
+            private boolean chargePoseSaturated;
             private boolean ended;
 
             public Context(ServerPlayer player, InteractionHand hand) {
@@ -660,6 +658,7 @@ public final class Railgun extends Skill {
             protected void onUnregistered() {
                 ended = true;
                 CONTEXT_MAP.remove(player, this);
+                AbilityCastPresentation.endChargePose(player, SkillCastPoseId.ELECTRO_COIN_CHARGE, Railgun.class);
                 player.removeData(AttachmentTypes.RAILGUN_DATA);
                 if (chargingSyncManager != null) {
                     chargingSyncManager.set(player.getUUID(), false);
@@ -692,7 +691,15 @@ public final class Railgun extends Skill {
             private void updateChargeReadyHint() {
                 var hand = findHeldAmmoHand(player, false);
                 var kind = hand == null ? null : ammoKind(player.getItemInHand(hand));
-                if (kind == null || kind == AmmoKind.COIN || ticks < minimumChargeTicks(kind)) {
+                var requiredTicks = kind == null ? 0 : minimumChargeTicks(kind);
+                if (requiredTicks > 0) AbilityCastPresentation.showCharge(player, Skills.RAILGUN.get(), ticks, requiredTicks);
+                float ratio = Math.min(1f, ticks / (float) (requiredTicks > 0 ? requiredTicks : CHARGE_TIME));
+                if (!chargePoseSaturated || ratio < 1.0f) {
+                    AbilityCastPresentation.updateChargePose(player, SkillCastPoseId.ELECTRO_COIN_CHARGE,
+                            Railgun.class, ratio);
+                    chargePoseSaturated = ratio >= 1.0f;
+                }
+                if (kind == null || kind == AmmoKind.COIN || ticks < requiredTicks) {
                     readyHintAmmo = null;
                     return;
                 }
@@ -716,8 +723,11 @@ public final class Railgun extends Skill {
                 var fired = new boolean[1];
                 var skill = Skills.RAILGUN.get();
                 skill.executeActive(player, (_, _) -> {
+                    boolean mirrorHand = ammo.renderHand() == InteractionHand.OFF_HAND;
                     ammo.consume(player);
                     fire(skill, ammo);
+                    AbilityCastPresentation.releaseChargePose(player, SkillCastPoseId.ELECTRO_COIN_CHARGE,
+                            Railgun.class, SkillCastPoseId.ELECTRO_RAILGUN_FIRE, 12, 0.0f, mirrorHand);
                     fired[0] = true;
                 });
                 end();
@@ -800,7 +810,7 @@ public final class Railgun extends Skill {
                     resolved.returnSegment().ifPresent(returnSegment -> resolved.reflectionCandidate()
                             .ifPresent(candidate -> destroyBlocksAlongSegment(
                                     returnSegment,
-                                    candidate.reflector(),
+                                    candidate.terrainActor(player),
                                     destructionRadius
                             )));
                 }
@@ -834,7 +844,8 @@ public final class Railgun extends Skill {
                 for (var target : owner.level().getEntities(owner, new AABB(center, center).inflate(4.0),
                         entity -> entity.isAlive() && entity != primary && !TeamRelations.areAllied(owner, entity)
                                 && !PvpSetting.shouldPrevent(owner, entity))) {
-                    target.hurtServer(owner.level(), source, damage);
+                    org.academy.api.server.entity.ShieldSuppressionService.observeDamage(target, source,
+                            () -> target.hurtServer(owner.level(), source, damage));
                     var away = target.position().subtract(center);
                     if (away.lengthSqr() > 1.0e-8) {
                         target.setDeltaMovement(target.getDeltaMovement()
@@ -850,7 +861,6 @@ public final class Railgun extends Skill {
                 ended = true;
                 unregister();
             }
-
         }
 
         private static final class ReleaseVisualContext extends ServerContext {

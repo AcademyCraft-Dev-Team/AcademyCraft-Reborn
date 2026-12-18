@@ -1,10 +1,18 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
+
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
-import org.academy.api.common.ability.program.*;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
+import org.academy.api.common.ability.program.ProgramConfigurationPorts;
+import org.academy.api.common.ability.program.ProgramInputView;
+import org.academy.api.common.ability.program.ProgramNodeRole;
+import org.academy.api.common.ability.program.ProgramNodeSchema;
+import org.academy.api.common.ability.program.ProgramTag;
+import org.academy.api.common.ability.program.ProgramValue;
+import org.academy.api.common.ability.program.ProgramValueTypes;
+import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeCatalog;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -45,6 +53,18 @@ class ProgramConfigurationPortsTest {
                 TestConfiguration.CODEC, configuration, ports, inputs);
 
         assertEquals(new TestConfiguration("#minecraft:mineable/pickaxe", 7, 3.0), resolved);
+    }
+
+    @Test
+    void rejectedStrengthOverrideIdentifiesTheConnectedField() {
+        var configuration = new AcceleratorProgramNodeCatalog.StrengthConfiguration(0);
+        var codec = AcceleratorProgramNodeCatalog.StrengthConfiguration.CODEC;
+        var ports = ProgramConfigurationPorts.infer(codec, configuration, ProgramNodeRole.ACTION);
+        var inputs = new ProgramInputView(Map.of("strength", List.of(new ProgramValue<>(ProgramValueTypes.INTEGER, 10))));
+        var failure = assertThrows(ProgramConfigurationPorts.InvalidOverrideException.class,
+                () -> ProgramConfigurationPorts.resolve(codec, configuration, ports, inputs));
+        assertEquals("strength", failure.field());
+        assertEquals("Value 10 outside of range [0:2]", failure.getMessage());
     }
 
     @Test

@@ -1,5 +1,9 @@
 package org.academy.internal.common.ability.electromaster.skills.lv4;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.internal.client.render.vfx.ElectromasterWeaponVfx;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -90,6 +94,7 @@ public class IronSandArsenal extends Skill {
                 (_, _) -> {
                     IronSandActions.whip(Server.actor(player), scaledRange(player,
                             IronSandTuning.whipRange(getEffectiveProficiencyMilestone(player))));
+                    AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_ARC_SNAP, 9);
                     Server.SWING_UNTIL.put(player, player.level().getServer().getTickCount() + 10L);
                     Server.COOLDOWN_UNTIL.put(player, (long) player.level().getServer().getTickCount() + IronSandTuning.HIT_INTERVAL_TICKS);
                     Server.syncData(player);
@@ -103,7 +108,11 @@ public class IronSandArsenal extends Skill {
     private boolean cloudTick(ServerPlayer player, Context context) {
         return executeContinuousWithResource(player, _ -> 0,
                 ctx -> (float) IronSandTuning.massCost(0.5, ctx.milestone()), (_, _) -> {
-                    if (++context.paidTicks == 1) reportTrigger(player);
+                    if (++context.paidTicks == 1) {
+                        reportTrigger(player);
+                        AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.ELECTRO_MAGNET_CHANNEL,
+                                IronSandArsenal.class, true);
+                    }
                     if (context.paidTicks % IronSandTuning.HIT_INTERVAL_TICKS == 0) {
                         var hits = IronSandActions.cloudPulse(Server.actor(player), scaledRange(player,
                                 IronSandTuning.cloudRadius(getEffectiveProficiencyMilestone(player))));
@@ -277,6 +286,7 @@ public class IronSandArsenal extends Skill {
                 if (registered) return;
                 registered = true;
                 IronSandArsenal.Client.IronSandVfxClient.clear();
+                ElectromasterWeaponVfx.clearSweeps();
             }
         }
 
@@ -294,7 +304,7 @@ public class IronSandArsenal extends Skill {
             NeoForge.EVENT_BUS.register(Client.class);
             AcademyCraftConfig.registerTypeHandler(skill.getKey(), Config.Action.INSTANCE);
             CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(skill.getKey());
-            // Keep custom shield bindings when iron sand itself was left at its old default.
+
             AcademyCraftConfig.registerTypeHandler(Skills.ELECTROMAGNETIC_SHIELD.get().getKey(), ElectromagneticShield.Client.Config.Action.INSTANCE);
             ElectromagneticShield.Client.Config legacy = AcademyCraftClient.Config.INSTANCE.getConfig(Skills.ELECTROMAGNETIC_SHIELD.get().getKey());
             var oldShield = legacy.getKeyBinding(ElectromagneticShield.Client.KEY_NAME_TOGGLE);
@@ -319,8 +329,6 @@ public class IronSandArsenal extends Skill {
                         activeSequence = ++sequence;
                         MisakaNetworkClient.send(new ActionPacket(activeSequence, 0));
                     }, _ -> stop(false), _ -> {
-                        // The maintained-binding heartbeat fires every 20 client ticks; the server
-                        // drops the context after 40 silent ticks, so every callback must refresh it.
                         if (activeSequence != 0) MisakaNetworkClient.send(new ActionPacket(activeSequence, 3));
                     }, () -> Minecraft.getInstance().player != null && Minecraft.getInstance().player.isAlive()
                             && Minecraft.getInstance().gui.screen() == null && AbilitySystemClient.canUseSkill(skill));
@@ -342,6 +350,7 @@ public class IronSandArsenal extends Skill {
         @SubscribePacket
         public static void handleSweepVisual(SweepVisualPacket packet) {
             IronSandArsenal.Client.IronSandVfxClient.whip(packet.entityId());
+            ElectromasterWeaponVfx.enqueueIronSandSweep(packet.entityId());
         }
 
         @SubscribePacket
@@ -352,6 +361,7 @@ public class IronSandArsenal extends Skill {
         @SubscribeEvent
         public static void onClientTick(ClientTickEvent.Post event) {
             IronSandArsenal.Client.IronSandVfxClient.tick();
+            ElectromasterWeaponVfx.clientTick();
             if (activeSequence != 0 && (Minecraft.getInstance().player == null || Minecraft.getInstance().gui.screen() != null))
                 stop(true);
         }
@@ -361,6 +371,7 @@ public class IronSandArsenal extends Skill {
             activeSequence = 0;
             sequence = 0;
             IronSandArsenal.Client.IronSandVfxClient.clear();
+            ElectromasterWeaponVfx.clearSweeps();
         }
 
         public static class Config extends KeyBindingConfig {
@@ -400,9 +411,6 @@ public class IronSandArsenal extends Skill {
             Electromaster.resourceService().setDefense(player, false);
         }
 
-        /**
-         * Old swing packets must no longer trigger a second attack.
-         */
         @Deprecated
         public static void onLeftClickSwing(ServerPlayer player) {
         }
@@ -473,7 +481,6 @@ public class IronSandArsenal extends Skill {
         }
 
         public static void absorbed(ServerPlayer player, @Nullable DamageSource source) {
-            // Read this health-write transaction, not the previous hurt animation's source.
             var origin = source == null ? null : source.getDirectEntity() != null
                     ? source.getDirectEntity().getBoundingBox().getCenter() : source.getSourcePosition();
             if (origin == null && source != null && source.getEntity() != null)
@@ -534,6 +541,8 @@ public class IronSandArsenal extends Skill {
         protected void onUnregistered() {
             ended = true;
             Server.CONTEXTS.remove(player, this);
+            AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.ELECTRO_MAGNET_CHANNEL,
+                    IronSandArsenal.class, false);
             Server.syncData(player);
         }
     }

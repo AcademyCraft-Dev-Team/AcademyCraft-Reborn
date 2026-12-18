@@ -4,9 +4,6 @@ import net.minecraft.resources.Identifier;
 
 import java.util.Set;
 
-/**
- * Ability-category and entitlement restrictions attached to a registered node type.
- */
 public record ProgramNodeScope(
         Set<Identifier> allowedCategories,
         Set<Identifier> requiredCapabilities

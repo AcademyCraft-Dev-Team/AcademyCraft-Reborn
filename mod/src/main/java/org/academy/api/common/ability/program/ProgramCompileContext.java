@@ -5,9 +5,6 @@ import net.minecraft.resources.Identifier;
 import java.util.Objects;
 import java.util.Set;
 
-/**
- * Server-authoritative category and entitlement snapshot used during compilation.
- */
 public record ProgramCompileContext(
         Identifier category,
         Set<Identifier> capabilities,

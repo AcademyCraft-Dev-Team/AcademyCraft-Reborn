@@ -1,0 +1,24 @@
+package org.academy.api.server.entity;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.LivingEntity;
+
+public final class EntityDeathService {
+    private EntityDeathService() {}
+
+    public static boolean completeLethalDamage(ServerLevel level, LivingEntity target, DamageSource source) {
+        return provider.completeLethalDamage(level, target, source);
+    }
+
+    public interface Provider {
+        boolean completeLethalDamage(ServerLevel level, LivingEntity target, DamageSource source);
+    }
+
+    private static volatile Provider provider;
+
+    public static synchronized void install(Provider implementation) {
+        if (provider != null) throw new IllegalStateException("EntityDeathService already initialized");
+        provider = java.util.Objects.requireNonNull(implementation);
+    }
+}

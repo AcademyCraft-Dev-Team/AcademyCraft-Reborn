@@ -11,6 +11,12 @@ import static org.academy.AcademyCraft.MOD_ID;
 public class SoundEvents {
     public static final DeferredRegister<SoundEvent> SOUND_EVENTS = DeferredRegister.create(BuiltInRegistries.SOUND_EVENT, MOD_ID);
 
+    public static final DeferredHolder<SoundEvent, SoundEvent> VECTOR_BLAST = SOUND_EVENTS.register("vector_blast",
+            () -> SoundEvent.createVariableRangeEvent(AcademyCraft.academy("vector_blast")));
+    public static final DeferredHolder<SoundEvent, SoundEvent> WING_SLASH = SOUND_EVENTS.register("wing_slash",
+            () -> SoundEvent.createVariableRangeEvent(AcademyCraft.academy("wing_slash")));
+    public static final DeferredHolder<SoundEvent, SoundEvent> CROSSING_THE_ABYSS = SOUND_EVENTS.register("crossing_the_abyss",
+            () -> SoundEvent.createVariableRangeEvent(AcademyCraft.academy("crossing_the_abyss")));
     public static final DeferredHolder<SoundEvent, SoundEvent> COIN = SOUND_EVENTS.register("coin",
             () -> SoundEvent.createVariableRangeEvent(AcademyCraft.academy("coin")));
     public static final DeferredHolder<SoundEvent, SoundEvent> RAILGUN = SOUND_EVENTS.register("railgun",
@@ -61,12 +67,6 @@ public class SoundEvents {
             () -> SoundEvent.createVariableRangeEvent(AcademyCraft.academy("airflow_impact")));
     public static final DeferredHolder<SoundEvent, SoundEvent> AIRFLOW_DOMAIN = SOUND_EVENTS.register("airflow_domain",
             () -> SoundEvent.createVariableRangeEvent(AcademyCraft.academy("airflow_domain")));
-    public static final DeferredHolder<SoundEvent, SoundEvent> MENTAL_INTRUSION = SOUND_EVENTS.register("mental_intrusion",
-            () -> SoundEvent.createVariableRangeEvent(AcademyCraft.academy("mental_intrusion")));
-    public static final DeferredHolder<SoundEvent, SoundEvent> SENSORY_DISTORTION = SOUND_EVENTS.register("sensory_distortion",
-            () -> SoundEvent.createVariableRangeEvent(AcademyCraft.academy("sensory_distortion")));
-    public static final DeferredHolder<SoundEvent, SoundEvent> PRECISION_OPERATION = SOUND_EVENTS.register("precision_operation",
-            () -> SoundEvent.createVariableRangeEvent(AcademyCraft.academy("precision_operation")));
 
     private SoundEvents() {
     }

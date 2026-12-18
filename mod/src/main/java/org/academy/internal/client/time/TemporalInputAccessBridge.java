@@ -4,10 +4,8 @@ import org.academy.api.client.input.TemporalInputAccess;
 import org.academy.internal.server.time.TemporalControlProvenance;
 
 import java.util.Map;
+import java.util.function.Predicate;
 
-/**
- * Binds the public {@link TemporalInputAccess} facade to the internal temporal input state.
- */
 public final class TemporalInputAccessBridge implements TemporalInputAccess.Bridge {
     private final TemporalBindingRestrictions restrictions = new TemporalBindingRestrictions();
 
@@ -27,6 +25,11 @@ public final class TemporalInputAccessBridge implements TemporalInputAccess.Brid
     }
 
     @Override
+    public void ownedWrite(String keyName, boolean enabled) {
+        restrictions.ownedWrite(keyName, enabled);
+    }
+
+    @Override
     public boolean externalWrite(String keyName, boolean enabled, boolean current, boolean immune) {
         return restrictions.externalWrite(keyName, enabled, current, immune);
     }
@@ -34,6 +37,11 @@ public final class TemporalInputAccessBridge implements TemporalInputAccess.Brid
     @Override
     public Map<String, Boolean> effectiveStates(boolean immune) {
         return restrictions.effectiveStates(immune);
+    }
+
+    @Override
+    public Map<String, Boolean> effectiveStates(boolean immune, Predicate<String> independent) {
+        return restrictions.effectiveStates(immune, independent);
     }
 
     @Override

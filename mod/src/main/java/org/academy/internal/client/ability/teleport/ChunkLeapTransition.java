@@ -1,96 +1,98 @@
 package org.academy.internal.client.ability.teleport;
 
-import net.minecraft.client.gui.screens.LevelLoadingScreen;
-import net.minecraft.client.multiplayer.LevelLoadTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Util;
 import net.minecraft.world.level.Level;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RegisterDimensionTransitionScreenEvent;
 import org.academy.internal.client.gui.screen.ChunkLeapLoadingScreen;
+import org.academy.internal.common.ability.teleport.chunk.ChunkLeapPackets;
+import org.jspecify.annotations.Nullable;
 
-/**
- * Replaces the terrain-loading screen with a lightweight one during 区块跃迁 cross-dimension jumps.
- *
- * <p>A dimension transition always runs through {@code LevelLoadTracker}, and cancelling that machinery
- * would leave the server waiting for a load notification that never comes. So instead of suppressing the
- * transition, the factory below swaps the visible screen only while a chunk leap is in flight, and
- * leaves every other transition (portals, commands, respawns) on the vanilla screen.
- */
-@EventBusSubscriber(Dist.CLIENT)
 public final class ChunkLeapTransition {
-    /**
-     * How long after a swap request a transition is still attributed to chunk leap.
-     *
-     * <p>The swap only starts once both regions finish preloading, so the window has to cover that
-     * wait plus the transition itself. Kept short so an unrelated portal trip a moment later is not
-     * mistaken for ours.
-     */
-    private static final long ATTRIBUTION_WINDOW_MS = 15_000L;
+    private static final long ENTER_MS = 95;
+    private static final long EXIT_MS = 155;
+    private static final long MAX_HOLD_MS = 3500;
+    private static @Nullable Identifier destination;
+    private static boolean awaitingRespawn;
+    private static boolean awaitingTerrain;
+    private static long startedAt;
+    private static long revealAt;
 
-    private static volatile long leapRequestedAt = Long.MIN_VALUE;
+    private ChunkLeapTransition() {}
 
-    private ChunkLeapTransition() {
-    }
-
-    /**
-     * Called when a map request is sent that may move the player across dimensions.
-     */
-    public static void markPossibleTransition() {
-        leapRequestedAt = Util.getMillis();
-    }
-
-    /**
-     * Clears attribution, e.g. when the operation finishes without changing dimension.
-     */
-    public static void clearPossibleTransition() {
-        leapRequestedAt = Long.MIN_VALUE;
-    }
-
-    /**
-     * True while a chunk leap transition is plausibly responsible for a dimension change.
-     */
-    static boolean isLeapTransition() {
-        var requestedAt = leapRequestedAt;
-        if (!withinWindow(requestedAt, Util.getMillis(), ATTRIBUTION_WINDOW_MS)) {
-            // Expired (or never armed): stop attributing later transitions to us.
-            leapRequestedAt = Long.MIN_VALUE;
-            return false;
+    public static void travel(ChunkLeapPackets.TravelPacket packet) {
+        if (packet.phase() == ChunkLeapPackets.TravelPacket.Phase.TERRAIN_SENT) {
+            if (packet.destination().equals(destination)) awaitingTerrain = false;
+            return;
         }
-        return true;
+        if (packet.phase() == ChunkLeapPackets.TravelPacket.Phase.CANCEL) {
+            if (packet.destination().equals(destination)) clear();
+            return;
+        }
+        var client = Minecraft.getInstance();
+        clear();
+        if (client.level == null || client.player == null) return;
+        boolean crossing = !client.level.dimension().identifier().equals(packet.destination());
+        if (crossing && !ChunkLeapClientConfig.seamlessTransition()) return;
+        if (!ChunkLeapBlur.capture()) return;
+        destination = packet.destination();
+        awaitingRespawn = crossing;
+        awaitingTerrain = packet.phase() == ChunkLeapPackets.TravelPacket.Phase.BEGIN_SWAP;
+        startedAt = Util.getMillis();
+        revealAt = Long.MIN_VALUE;
     }
 
-    /**
-     * Pure window test. Extracted so the expiry rule can be unit-tested without a real clock.
-     *
-     * @param requestedAt  timestamp the window started, or {@link Long#MIN_VALUE} when never armed
-     * @param now          current time
-     * @param windowMillis how long the window stays open
-     */
+    public static boolean consume(@Nullable ResourceKey<Level> to, @Nullable ResourceKey<Level> from) {
+        if (!awaitingRespawn) return false;
+        awaitingRespawn = false;
+        if (to != null && from != null && !to.equals(from) && to.identifier().equals(destination)
+                && withinWindow(startedAt, Util.getMillis(), MAX_HOLD_MS)) return true;
+        clear();
+        return false;
+    }
+
+    public static boolean active() {
+        return destination != null;
+    }
+
+    public static void render() {
+        if (!active()) return;
+        var client = Minecraft.getInstance();
+        var now = Util.getMillis();
+        if (client.level == null || client.player == null || !withinWindow(startedAt, now, MAX_HOLD_MS + EXIT_MS)) {
+            clear();
+            return;
+        }
+        boolean ready = !awaitingRespawn && !awaitingTerrain && destination.equals(client.level.dimension().identifier())
+                && !(client.gui.screen() instanceof ChunkLeapLoadingScreen)
+                && client.level.hasChunkAt(client.player.blockPosition());
+        if (revealAt == Long.MIN_VALUE && (ready || now - startedAt >= MAX_HOLD_MS)) {
+            revealAt = Math.max(now, startedAt + ENTER_MS);
+        }
+        var frame = frame(now - startedAt, revealAt == Long.MIN_VALUE ? -1 : now - revealAt);
+        if (frame.reveal >= 1 && frame.strength <= 0) clear();
+        else ChunkLeapBlur.draw(frame.strength, frame.reveal, (now - startedAt) * 0.001f);
+    }
+
+    static Frame frame(long elapsed, long revealing) {
+        float rise = Math.clamp(elapsed / (float) ENTER_MS, 0, 1);
+        float fade = Math.clamp(revealing / (float) EXIT_MS, 0, 1);
+        float reveal = Math.min(1, fade * 2);
+        return new Frame(rise * (1 - fade * fade), reveal * reveal * (3 - 2 * reveal));
+    }
+
+    record Frame(float strength, float reveal) {}
+
+    public static void clear() {
+        if (destination != null) ChunkLeapBlur.release();
+        destination = null;
+        awaitingRespawn = false;
+        awaitingTerrain = false;
+    }
+
     static boolean withinWindow(long requestedAt, long now, long windowMillis) {
         if (requestedAt == Long.MIN_VALUE) return false;
-        if (now < requestedAt) return true;
-        return now - requestedAt <= windowMillis;
-    }
-
-    @SubscribeEvent
-    public static void onRegisterTransitionScreens(RegisterDimensionTransitionScreenEvent event) {
-        // Registered for every dimension; the factory decides per transition whether to intercept.
-        for (var dimension : new ResourceKey[]{Level.OVERWORLD, Level.NETHER, Level.END}) {
-            @SuppressWarnings("unchecked")
-            var key = (ResourceKey<Level>) dimension;
-            event.registerIncomingEffect(key, ChunkLeapTransition::createScreen);
-        }
-    }
-
-    private static LevelLoadingScreen createScreen(LevelLoadTracker tracker, LevelLoadingScreen.Reason reason) {
-        if (ChunkLeapClientConfig.seamlessTransition() && isLeapTransition()) {
-            // Consume the attribution: one leap should not mask a later unrelated transition.
-            clearPossibleTransition();
-            return new ChunkLeapLoadingScreen(tracker, reason);
-        }
-        return new LevelLoadingScreen(tracker, reason);
+        return now < requestedAt || now - requestedAt <= windowMillis;
     }
 }

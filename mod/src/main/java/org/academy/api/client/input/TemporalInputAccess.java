@@ -4,15 +4,9 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Predicate;
 
-/**
- * Public access to server-owned temporal input restrictions. The implementation registers the
- * bridge once; until then, no restrictions are applied.
- */
 public final class TemporalInputAccess {
-    /**
-     * Implementation-provided bridge to the temporal input runtime.
-     */
     public interface Bridge {
         boolean isLocalExternallyImmune();
 
@@ -20,9 +14,17 @@ public final class TemporalInputAccess {
 
         void ownedWrite(String keyName);
 
+        default void ownedWrite(String keyName, boolean enabled) {
+            ownedWrite(keyName);
+        }
+
         boolean externalWrite(String keyName, boolean enabled, boolean current, boolean immune);
 
         Map<String, Boolean> effectiveStates(boolean immune);
+
+        default Map<String, Boolean> effectiveStates(boolean immune, Predicate<String> independent) {
+            return effectiveStates(immune);
+        }
 
         Map<String, Boolean> clear();
     }
@@ -51,6 +53,11 @@ public final class TemporalInputAccess {
         if (current != null) current.ownedWrite(keyName);
     }
 
+    public static void ownedWrite(String keyName, boolean enabled) {
+        var current = bridge;
+        if (current != null) current.ownedWrite(keyName, enabled);
+    }
+
     public static boolean externalWrite(String keyName, boolean enabled, boolean current, boolean immune) {
         var active = bridge;
         return active != null && active.externalWrite(keyName, enabled, current, immune);
@@ -59,6 +66,11 @@ public final class TemporalInputAccess {
     public static Map<String, Boolean> effectiveStates(boolean immune) {
         var current = bridge;
         return current == null ? Map.of() : current.effectiveStates(immune);
+    }
+
+    public static Map<String, Boolean> effectiveStates(boolean immune, Predicate<String> independent) {
+        var current = bridge;
+        return current == null ? Map.of() : current.effectiveStates(immune, independent);
     }
 
     public static Map<String, Boolean> clear() {

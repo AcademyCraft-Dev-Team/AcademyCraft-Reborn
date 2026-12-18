@@ -1,19 +1,17 @@
 package org.academy.internal.common.ability.program.compile;
 
+import org.academy.api.common.ability.program.compile.ProgramCompileResult;
+import org.academy.api.common.ability.program.editor.PrecisionProgramImporter;
+import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramDiagnostic;
 import org.academy.api.common.ability.program.ProgramDiagnosticCode;
 import org.academy.api.common.ability.program.ProgramGraph;
-import org.academy.internal.common.ability.mentalout.precision.PrecisionGraph;
-import org.academy.internal.common.ability.program.editor.PrecisionProgramImporter;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
+import org.academy.api.common.ability.program.precision.PrecisionGraph;
 
 import java.util.List;
 import java.util.Set;
 
-/**
- * Shared compiler entry point for mixed common and Mentalout-category program graphs.
- */
 public final class PrecisionProgramCompilation {
     private PrecisionProgramCompilation() {
     }
@@ -32,10 +30,10 @@ public final class PrecisionProgramCompilation {
     }
 
     public static ProgramCompileResult compile(ProgramGraph graph) {
-        return AbilityProgramDefinitions.mentalout().compile(graph, Set.of());
+        return AbilityProgramDefinitions.precision().compile(graph, Set.of());
     }
 
     public static ProgramCompileResult compile(AbilityProgram program) {
-        return AbilityProgramDefinitions.mentalout().compile(program, Set.of());
+        return AbilityProgramDefinitions.precision().compile(program, Set.of());
     }
 }

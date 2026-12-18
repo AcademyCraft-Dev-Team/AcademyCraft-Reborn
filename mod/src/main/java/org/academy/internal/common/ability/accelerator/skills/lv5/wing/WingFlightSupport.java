@@ -1,8 +1,10 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5.wing;
 
+import org.academy.api.common.ability.WingPose;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import org.academy.api.server.ability.AbilitySoundFeedback;
+import org.academy.internal.common.sounds.SoundEvents;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -13,20 +15,28 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.util.ViewTargetScanner;
+import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
-import org.academy.internal.common.ability.accelerator.flight.WingFlightRuntime;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileRedirects;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileStateAdapter;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorRedirectKind;
-import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
+import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
+import org.academy.internal.common.ability.accelerator.flight.WingFlightRuntime;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
-import org.academy.internal.common.world.damagesource.*;
-import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.internal.common.world.damagesource.CTADamageUtil;
+import org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt;
+import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
+import org.academy.internal.common.world.damagesource.DamageTypes;
+import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.misaka.MisakaNetworkServer;
 
-final class WingFlightSupport {
+public final class WingFlightSupport {
+    static void playDeploySound(LivingEntity actor) {
+        AbilitySoundFeedback.play(actor, SoundEvents.WING_SLASH.get(), SoundSource.PLAYERS, 0.85f, 0.85f);
+    }
+
     static final double ATTACK_RANGE = 32.0;
     static final double FAN_COS_THRESHOLD = 0.35;
     static final float MAX_HEALTH_DAMAGE_RATIO = 0.01f;
@@ -38,6 +48,11 @@ final class WingFlightSupport {
     }
 
     static boolean tick(ServerPlayer player, Skill skill, AttachmentType<Boolean> attachment) {
+        if (player.hasDisconnected()) {
+            WingFlightRuntime.clear(player, skill);
+            sync(player, attachment, false);
+            return false;
+        }
         var active = skill.isEnabled(player) && player.isAlive() && !player.hasDisconnected();
         if (active) {
             var system = AbilitySystemServer.getSystem(player);
@@ -78,13 +93,12 @@ final class WingFlightSupport {
             player.syncData(attachment);
         }
         if (!active) {
-            // All wing skills call this every player tick. Shared pose cleanup must remain
-            // transition-only so an inactive sibling wing cannot clear the active wing's pose.
+
             var skill = attachment == AttachmentTypes.ACTIVATED_BLACK_WING.get() ? Skills.BLACK_WING.get()
                     : attachment == AttachmentTypes.ACTIVATED_WHITE_WING.get() ? Skills.WHITE_WING.get()
                     : Skills.PLATINUM_WING.get();
             WingFlightRuntime.clear(player, skill);
-            if (wasActive) WingFlightPose.sync(player, WingFlightPose.Pose.IDLE);
+            if (wasActive) WingFlightPose.sync(player, WingPose.IDLE);
         }
     }
 
@@ -102,12 +116,19 @@ final class WingFlightSupport {
     }
 
     static int fanAttack(ServerPlayer player, Skill skill) {
-        var level = player.level();
+        var multiplier = AbilitySystemServer.getSystem(player).getPlayerDamageMultiplier(player.getUUID());
+        return fanAttack(player, skill, skill.getEffectiveProficiencyMilestone(player), multiplier, skill.scaledRange(player, 1),
+                e -> !CtaFriendlyFireWhitelist.shouldProtect(player, e));
+    }
+
+    public static int fanAttack(LivingEntity player, Skill skill, int milestone, float multiplier, double rangeScale,
+                                java.util.function.Predicate<LivingEntity> permitted) {
+        var level = (net.minecraft.server.level.ServerLevel) player.level();
         var origin = player.getEyePosition();
         var forward = player.getLookAngle().normalize();
         var advancedBlackSweep = skill == Skills.BLACK_WING.get()
-                && skill.hasProficiencyMilestone(player, 2);
-        var range = skill.scaledRange(player, advancedBlackSweep
+                && milestone >= 2;
+        var range = rangeScale * (advancedBlackSweep
                 ? 36.0
                 : ATTACK_RANGE);
         var cosThreshold = advancedBlackSweep
@@ -118,7 +139,6 @@ final class WingFlightSupport {
         var attackDamage = blackWing
                 ? (float) player.getAttributeValue(Attributes.ATTACK_DAMAGE)
                 : (float) player.getAttributeBaseValue(Attributes.ATTACK_DAMAGE);
-        var multiplier = AbilitySystemServer.getSystem(player).getPlayerDamageMultiplier(player.getUUID());
         var source = SkillDamageSource.of(
                 player,
                 skill,
@@ -126,7 +146,7 @@ final class WingFlightSupport {
         );
         var hitCount = new int[1];
 
-        level.playSound(null, player, SoundEvents.PLAYER_ATTACK_NODAMAGE,
+        level.playSound(null, player, SoundEvents.WING_SLASH.get(),
                 SoundSource.PLAYERS, 0.85f, 0.9f + player.getRandom().nextFloat() * 0.15f);
         CTADamageUtil.runGuarded(player, () -> {
             for (var target : ViewTargetScanner.scan(
@@ -138,7 +158,7 @@ final class WingFlightSupport {
                     attackShape,
                     entity -> entity != player
                             && entity.isAlive()
-                            && !CtaFriendlyFireWhitelist.shouldProtect(player, entity)
+                            && permitted.test(entity)
                             && entity.getBoundingBox().getCenter().distanceToSqr(origin) > 1.0E-6
             )) {
                 var targetCenter = target.position().add(0, target.getBbHeight() * 0.5, 0);
@@ -151,21 +171,20 @@ final class WingFlightSupport {
                         ? calculateBlackSweepDamage(attackDamage, trueMaxHealth, multiplier)
                         : calculateFanDamage(attackDamage, trueMaxHealth, multiplier, platinumWing);
                 if (!Float.isFinite(damage) || damage <= 0) continue;
-                // Percentage max-health damage must not be scaled by the ordinary damage multiplier,
-                // so tell the damage pipeline how much of this hit came from true max health.
+
                 var maxHealthPart = trueMaxHealth
                         * (blackWing ? BLACK_SWEEP_MAX_HEALTH_DAMAGE_RATIO : MAX_HEALTH_DAMAGE_RATIO)
                         * (platinumWing ? multiplier : 1.0f);
                 DamageComposition.withMaximumHealthPart(
                         target, source, maxHealthPart,
                         () -> new CTAEntityActuallyHurt(target).actuallyHurt(source, damage, true));
-                if (skill == Skills.BLACK_WING.get() && skill.hasProficiencyMilestone(player, 3)) {
+                if (skill == Skills.BLACK_WING.get() && milestone >= 3) {
                     var now = level.getGameTime();
                     var marked = TimedSkillEffectRuntime.consume(
                             player.getUUID(), target.getUUID(), skill, "vector_mark", now);
                     if (marked.isPresent()) {
                         var secondarySource = SkillDamageSource.of(player, skill, DamageTypes.VEC);
-                        // Carry over the same percentage portion into the follow-up hit.
+
                         DamageComposition.withMaximumHealthPart(
                                 target, secondarySource, maxHealthPart * 0.3f,
                                 () -> SkillDamageUtil.applyVerifiedTrueHealth(
@@ -173,7 +192,7 @@ final class WingFlightSupport {
                         var pull = origin.subtract(targetCenter);
                         if (pull.lengthSqr() > 1.0E-6) {
                             target.setDeltaMovement(target.getDeltaMovement().add(pull.normalize().scale(0.75)));
-                            target.syncVelocity = true;
+                            target.needsSync = true;
                         }
                     } else {
                         TimedSkillEffectRuntime.put(
@@ -183,9 +202,9 @@ final class WingFlightSupport {
                 hitCount[0]++;
             }
         });
-        if (skill == Skills.WHITE_WING.get() && skill.hasProficiencyMilestone(player, 3)
+        if (player instanceof ServerPlayer owner && skill == Skills.WHITE_WING.get() && milestone >= 3
                 && hitCount[0] > 0) {
-            var system = AbilitySystemServer.getSystem(player);
+            var system = AbilitySystemServer.getSystem(owner);
             var uuid = player.getUUID();
             var refund = Math.min(15.0f, hitCount[0] * 3.0f);
             system.setPlayerAvailableCP(

@@ -12,35 +12,35 @@
         "curve": [
           {
             "t": 0,
-            "v": 0.08,
+            "v": 0.0288,
             "it": 0,
             "ot": 0,
             "i": "SMOOTH"
           },
           {
             "t": 0.055,
-            "v": 0.82,
+            "v": 0.2952,
             "it": 0,
             "ot": 0,
             "i": "SMOOTH"
           },
           {
             "t": 0.18,
-            "v": 1,
+            "v": 0.36,
             "it": 0,
             "ot": 0,
             "i": "SMOOTH"
           },
           {
             "t": 0.56,
-            "v": 0.62,
+            "v": 0.2232,
             "it": 0,
             "ot": 0,
             "i": "SMOOTH"
           },
           {
             "t": 0.82,
-            "v": 0.22,
+            "v": 0.0792,
             "it": 0,
             "ot": 0,
             "i": "SMOOTH"
@@ -92,6 +92,15 @@
           }
         ]
       }
+    },
+    {
+      "id": "intensity",
+      "name": "Intensity",
+      "type": "FLOAT",
+      "default": {
+        "type": "FLOAT",
+        "value": 1
+      }
     }
   ],
   "contexts": [
@@ -106,7 +115,7 @@
           "id": "pressure_ring",
           "type": "vfx.block.spawn_burst",
           "properties": {
-            "count": "32",
+            "count": "14",
             "lifetime": "0.66",
             "size": "0.18",
             "color": "1,1,1,0.28",
@@ -123,7 +132,7 @@
           "id": "expanding_shell",
           "type": "vfx.block.spawn_burst",
           "properties": {
-            "count": "30",
+            "count": "12",
             "lifetime": "0.98",
             "size": "0.36",
             "color": "0.97,1,1,0.12",
@@ -139,7 +148,7 @@
           "id": "wake_wisps",
           "type": "vfx.block.spawn_burst",
           "properties": {
-            "count": "22",
+            "count": "9",
             "lifetime": "1.18",
             "size": "0.52",
             "color": "0.9,0.96,1,0.065",
@@ -155,7 +164,7 @@
           "id": "condensation_core",
           "type": "vfx.block.spawn_burst",
           "properties": {
-            "count": "18",
+            "count": "7",
             "lifetime": "0.54",
             "size": "0.12",
             "color": "1,1,1,0.34",
@@ -184,6 +193,14 @@
             "vel": "0.28",
             "size": "0.44",
             "lifetime": "0.24"
+          }
+        },
+        {
+          "id": "intensity_alpha",
+          "type": "vfx.block.mul_alpha",
+          "properties": {
+            "mul": "1",
+            "param": "intensity"
           }
         }
       ]

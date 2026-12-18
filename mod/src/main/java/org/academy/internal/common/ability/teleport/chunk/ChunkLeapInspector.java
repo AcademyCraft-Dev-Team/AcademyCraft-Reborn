@@ -13,37 +13,14 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 
-/**
- * Reads a short, human-readable summary of one chunk: what its surface is, where it is, and roughly
- * what it is made of.
- *
- * <p>The map raster carries colours only, which is enough to navigate but not enough to judge whether a
- * swap is a good idea. This reads the real blocks server-side — in any dimension, including ones the
- * client has no {@code ClientLevel} for — so the player can inspect a target before committing to it.
- *
- * <p>Deliberately cheap: a fixed 4×4 grid of columns, each scanned a few blocks down. A whole-chunk scan
- * would be 65536 block reads per request, which is neither necessary nor safe to do on demand.
- */
 public final class ChunkLeapInspector {
-    /**
-     * Columns sampled per chunk, per axis.
-     */
     private static final int SAMPLES_PER_AXIS = 4;
-    /**
-     * Non-air blocks recorded per sampled column, from the surface down.
-     */
     private static final int BLOCKS_PER_COLUMN = 6;
-    /**
-     * Surface palette entries reported.
-     */
     private static final int TOP_BLOCK_KINDS = 5;
 
     private ChunkLeapInspector() {
     }
 
-    /**
-     * What one chunk looks like, as sent to the client.
-     */
     public record Report(String dimensionId, int chunkX, int chunkZ,
                          String surfaceBlock, int surfaceY, String biome,
                          int entityCount, List<BlockTally> palette, boolean loaded) {
@@ -52,9 +29,6 @@ public final class ChunkLeapInspector {
         }
     }
 
-    /**
-     * One entry of the surface palette.
-     */
     public record BlockTally(String blockId, int count) {
     }
 
@@ -112,9 +86,6 @@ public final class ChunkLeapInspector {
         return BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
     }
 
-    /**
-     * Chunk coordinates a block position falls in.
-     */
     public static ChunkPos chunkOf(int blockX, int blockZ) {
         return new ChunkPos(blockX >> 4, blockZ >> 4);
     }

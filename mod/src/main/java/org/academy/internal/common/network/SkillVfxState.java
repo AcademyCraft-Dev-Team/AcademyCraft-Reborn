@@ -3,15 +3,15 @@ package org.academy.internal.common.network;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.ability.accelerator.PlasmaChargeVisuals;
 
-/**
- * Complete visual descriptions independent of damage, CP and client entity tracking.
- */
 public sealed interface SkillVfxState {
     Vec3 position();
 
     default boolean oneShot() {
         return this instanceof Burst || this instanceof Smoke || this instanceof Slash
-                || this instanceof DistortionRing;
+                || this instanceof DistortionRing || this instanceof DimensionCut;
+    }
+
+    record DimensionCut(Vec3 position, Vec3 origin, Vec3 across, int lifetimeTicks) implements SkillVfxState {
     }
 
     record Smoke(Vec3 position, float size, float lifeModifier, int frame, int lifetimeTicks) implements SkillVfxState {
@@ -71,9 +71,6 @@ public sealed interface SkillVfxState {
                     chargeRate, PlasmaChargeVisuals.formation(progress));
         }
 
-        /**
-         * Samples from the authoritative snapshot, including before launch and during its delay.
-         */
         public Vec3 positionAt(float elapsedTicks) {
             if (!launched) return position;
             var delta = target.subtract(position);
@@ -88,9 +85,6 @@ public sealed interface SkillVfxState {
                  int lifetimeTicks, boolean plasmaImpact) implements SkillVfxState {
     }
 
-    /**
-     * Hiding a subscription allows subsequent snapshots; termination does not.
-     */
     record End(Vec3 position, boolean hidden) implements SkillVfxState {
     }
 }

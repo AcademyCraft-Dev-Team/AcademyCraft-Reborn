@@ -18,6 +18,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import org.academy.AcademyCraft;
 import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.data.*;
+import org.academy.api.common.ability.event.SkillAccessEvent;
 import org.academy.api.common.ability.event.SkillExecutionCostEvent;
 import org.academy.api.common.ability.event.SkillExecutionFinishEvent;
 import org.academy.api.common.ability.event.SkillExecutionPreEvent;
@@ -381,6 +382,7 @@ public abstract class Skill {
 
     public final void toggle(ServerPlayer player) {
         if (!isStateMutationCallerAllowed("toggle", getClass())) return;
+        if (!isAccessible(player)) return;
         var uuid = player.getUUID();
         var system = SkillSystems.of(player);
         var runtimeData = getRuntimeData(player);
@@ -419,9 +421,13 @@ public abstract class Skill {
         }
     }
 
+    public boolean isAccessible(ServerPlayer player) {
+        return !NeoForge.EVENT_BUS.post(new SkillAccessEvent(this, player)).isCanceled();
+    }
+
     public final boolean isEnabled(ServerPlayer player) {
         var system = SkillSystems.of(player);
-        return SkillTuning.isSkillEnabled(player, this)
+        return isAccessible(player) && SkillTuning.isSkillEnabled(player, this)
                 && LearningHelper.isSkillAvailableForCategory(
                 system.getPlayerAbilityCategory(player.getUUID()), this
         ) && getRuntimeData(player).map(SkillData::isEnabled).orElse(false);

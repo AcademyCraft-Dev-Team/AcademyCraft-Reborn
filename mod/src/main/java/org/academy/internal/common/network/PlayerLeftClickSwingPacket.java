@@ -1,13 +1,14 @@
 package org.academy.internal.common.network;
 
+import org.academy.api.server.ability.ServerAddonHooks;
+import org.academy.internal.common.ability.AbilityCategories;
+
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.BlackWing;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.PlatinumWing;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWing;
-import org.academy.internal.common.ability.mentalout.control.MentalControlRuntime;
-import org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -15,9 +16,6 @@ import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
-/**
- * Main-hand swing originating from left click, including a swing that hits nothing.
- */
 @PacketTarget(ThreadType.SERVER)
 public final class PlayerLeftClickSwingPacket
         extends Packet<ServerGamePacketListenerImpl, PlayerLeftClickSwingPacket> {
@@ -49,8 +47,8 @@ public final class PlayerLeftClickSwingPacket
             var player = packet.getPacketListener().getPlayer();
             if (!player.isAlive()
                     || player.isSpectator()
-                    || PlayerControlSessionManager.blocksUntrustedWorldAction(player)
-                    || MentalControlRuntime.isFrozen(player)) {
+                    || ServerAddonHooks.blocksPlayerWorldAction(player)
+                || AbilityCategories.ELECTROMASTER.get().electricalInterruptionTicks(player) > 0) {
                 return;
             }
             BlackWing.Server.onLeftClickSwing(player);

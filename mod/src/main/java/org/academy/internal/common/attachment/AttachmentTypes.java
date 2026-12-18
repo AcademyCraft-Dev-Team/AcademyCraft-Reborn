@@ -1,5 +1,10 @@
 package org.academy.internal.common.attachment;
 
+import org.academy.api.common.ability.WingPose;
+import net.minecraft.core.BlockPos;
+import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
+import org.academy.internal.common.world.level.levelgen.structure.ImaginaryDistrictFragmentChunk;
+import org.academy.internal.common.ability.teleport.effect.TeleportedItems;
 import com.mojang.serialization.Codec;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.neoforged.neoforge.attachment.AttachmentType;
@@ -7,12 +12,14 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.academy.internal.client.renderer.entity.layers.quantum.QuantumData;
-import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileRedirectData;
 import org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeapon;
 import org.academy.internal.common.ability.electromaster.skills.lv4.IronSandArsenal;
 import org.academy.internal.common.ability.electromaster.skills.lv4.Railgun;
 
+import java.util.Optional;
+import java.util.Set;
+import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -21,13 +28,45 @@ import static org.academy.AcademyCraft.MOD_ID;
 
 public final class AttachmentTypes {
     public static final DeferredRegister<AttachmentType<?>> REGISTER = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, MOD_ID);
-    /**
-     * Display-only projection, synchronized to tracking clients and never copied on death.
-     */
+
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Float>> VECTOR_PROTECTED_HEALTH = REGISTER.register(
+            "vector_protected_health", () -> AttachmentType.builder(() -> -1.0f)
+                    .sync((holder, observer) -> holder != observer, ByteBufCodecs.FLOAT).build());
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<List<TeleportedItems.Deposit>>> TELEPORTED_ITEMS =
+            REGISTER.register("teleported_items", () -> AttachmentType.<List<TeleportedItems.Deposit>>builder(() -> List.of())
+                    .serialize(TeleportedItems.Deposit.CODEC.listOf(0, TeleportedItems.MAX_STACKS).fieldOf("items")).build());
+
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<org.academy.api.common.geometry.MaterialGrid>> LIVING_EROSION =
+            REGISTER.register("living_erosion", () -> AttachmentType.builder(() -> org.academy.api.common.geometry.MaterialGrid.FULL)
+                    .serialize(org.academy.api.common.geometry.MaterialGrid.CODEC.fieldOf("solid"))
+                    .sync(ByteBufCodecs.fromCodec(org.academy.api.common.geometry.MaterialGrid.CODEC)).build());
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Map<org.academy.internal.common.erosion.ZombieErosion.Part, org.academy.api.common.geometry.MaterialGrid>>> ZOMBIE_EROSION =
+            REGISTER.register("zombie_erosion", () -> AttachmentType.<Map<org.academy.internal.common.erosion.ZombieErosion.Part, org.academy.api.common.geometry.MaterialGrid>>builder(Map::of)
+                    .serialize(org.academy.internal.common.erosion.ZombieErosion.CODEC.fieldOf("parts"))
+                    .sync(ByteBufCodecs.fromCodec(org.academy.internal.common.erosion.ZombieErosion.CODEC)).build());
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<java.util.List<org.academy.internal.common.erosion.ErosionFragment.Piece>>> FRAGMENT_PIECES =
+            REGISTER.register("erosion_fragment_pieces", () -> AttachmentType.<java.util.List<org.academy.internal.common.erosion.ErosionFragment.Piece>>builder(() -> java.util.List.of())
+                    .serialize(org.academy.internal.common.erosion.ErosionFragment.Piece.CODEC.listOf(0, 64).fieldOf("pieces"))
+                    .sync(ByteBufCodecs.fromCodecWithRegistries(org.academy.internal.common.erosion.ErosionFragment.Piece.CODEC.listOf(0, 64))).build());
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<org.academy.internal.common.erosion.ErodedBlocks.ChunkData>> ERODED_CELLS =
+            REGISTER.register("eroded_cells", () -> AttachmentType.builder(() -> org.academy.internal.common.erosion.ErodedBlocks.ChunkData.EMPTY)
+                    .serialize(org.academy.internal.common.erosion.ErodedBlocks.ChunkData.CODEC.fieldOf("cells"))
+                    .sync(org.academy.internal.common.erosion.ErodedBlocks.SYNC).build());
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Float>> TRUE_HEALTH_CEILING = REGISTER.register(
             "true_health_ceiling", () -> AttachmentType.builder(() -> -1.0f).sync(ByteBufCodecs.FLOAT).build());
     public static final Supplier<Boolean> DEFAULT_FALSE = () -> false;
     public static final Supplier<Boolean> DEFAULT_TRUE = () -> true;
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Optional<ImaginaryDistrictFragmentChunk>>> IMAGINARY_DISTRICT_FRAGMENT =
+            REGISTER.register("imaginary_district_fragment", () -> AttachmentType.<Optional<ImaginaryDistrictFragmentChunk>>builder(Optional::empty)
+                    .serialize(ImaginaryDistrictFragmentChunk.CODEC.optionalFieldOf("fragment")).build());
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Set<BlockPos>>> IMAGINARY_DISTRICT_TEMPLATE_BLOCKS =
+            REGISTER.register("imaginary_district_template_blocks", () -> AttachmentType.<Set<BlockPos>>builder(() -> Set.of())
+                    .serialize(BlockPos.CODEC.listOf().xmap(Set::copyOf,
+                            blocks -> blocks.stream().sorted().toList()).fieldOf("blocks")).build());
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Boolean>> IMAGINARY_DISTRICT_PERCEPTION =
+            REGISTER.register("imaginary_district_perception", () -> AttachmentType.builder(DEFAULT_FALSE)
+                    .serialize(Codec.BOOL.fieldOf("perception")).copyOnDeath()
+                    .sync((holder, player) -> holder == player || holder instanceof MisakaSisterEntity, ByteBufCodecs.BOOL).build());
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Boolean>> FRIENDLY_FIRE_ENABLED = REGISTER.register(
             "friendly_fire_enabled",
             () -> AttachmentType
@@ -97,9 +136,9 @@ public final class AttachmentTypes {
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Boolean>> ACTIVATED_PLATINUM_WING = REGISTER.register("activated_platinum_wing",
             () -> AttachmentType.builder(DEFAULT_FALSE).sync(ByteBufCodecs.BOOL).build()
     );
-    public static final DeferredHolder<AttachmentType<?>, AttachmentType<WingFlightPose.Pose>> WING_FLIGHT_POSE = REGISTER.register("wing_flight_pose",
-            () -> AttachmentType.builder(() -> WingFlightPose.Pose.IDLE)
-                    .sync(WingFlightPose.Pose.STREAM_CODEC)
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<WingPose>> WING_FLIGHT_POSE = REGISTER.register("wing_flight_pose",
+            () -> AttachmentType.builder(() -> WingPose.IDLE)
+                    .sync(WingPose.STREAM_CODEC)
                     .build()
     );
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Boolean>> CROSSING_THE_ABYSS_ACTIVE = REGISTER.register("crossing_the_abyss_active",
@@ -109,9 +148,7 @@ public final class AttachmentTypes {
             "magnetic_levitation_requested", () -> AttachmentType.builder(DEFAULT_FALSE).sync(ByteBufCodecs.BOOL).build());
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Boolean>> MAGNETIC_LEVITATION_ACTIVE = REGISTER.register(
             "magnetic_levitation_active", () -> AttachmentType.builder(DEFAULT_FALSE).sync(ByteBufCodecs.BOOL).build());
-    /**
-     * Requested but currently without a field: still steerable and sinking, not yet released.
-     */
+
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Boolean>> MAGNETIC_LEVITATION_DEGRADED = REGISTER.register(
             "magnetic_levitation_degraded", () -> AttachmentType.builder(DEFAULT_FALSE).sync(ByteBufCodecs.BOOL).build());
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Boolean>> MAGNET_MANIPULATION_ACTIVE = REGISTER.register(
@@ -145,12 +182,6 @@ public final class AttachmentTypes {
     );
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Boolean>> LIGHT_SHIELD_ACTIVE = REGISTER.register(
             "light_shield_active",
-            () -> AttachmentType
-                    .builder(DEFAULT_FALSE)
-                    .sync(ByteBufCodecs.BOOL)
-                    .build()
-    );
-    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Boolean>> DARKMATTER_SIX_WINGS = REGISTER.register("darkmatter_six_wings",
             () -> AttachmentType
                     .builder(DEFAULT_FALSE)
                     .sync(ByteBufCodecs.BOOL)
@@ -201,4 +232,12 @@ public final class AttachmentTypes {
                     .builder(VectorProjectileRedirectData::none)
                     .build()
     );
+
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<org.academy.internal.common.ability.teleport.effect.NeedleDamage.Progress>> NEEDLE_PROGRESS =
+            REGISTER.register("needle_progress", () -> AttachmentType.builder(() -> org.academy.internal.common.ability.teleport.effect.NeedleDamage.Progress.EMPTY)
+                    .serialize(org.academy.internal.common.ability.teleport.effect.NeedleDamage.Progress.CODEC).build());
+
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<java.util.Optional<org.academy.api.common.ability.AbilityActorState>>> ABILITY_ACTOR = REGISTER.register(
+            "ability_actor", () -> AttachmentType.<java.util.Optional<org.academy.api.common.ability.AbilityActorState>>builder(java.util.Optional::empty)
+                    .serialize(org.academy.api.common.ability.AbilityActorState.CODEC.optionalFieldOf("state")).build());
 }

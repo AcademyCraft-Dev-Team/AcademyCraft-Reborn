@@ -22,6 +22,7 @@ import org.academy.api.client.render.vfxgraph.render.VfxGraphRenderer;
 import org.academy.api.client.render.vfxgraph.render.WorldTransform;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceProjector;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceSampler;
+import org.academy.api.client.render.vfxgraph.shape.SurfaceOcclusionSampler;
 import org.academy.api.client.render.vfxgraph.sim.ParticleBuffer;
 import org.academy.api.client.render.vfxgraph.sim.VfxSimulator;
 import org.academy.api.client.render.vfxgraph.sim.VfxSystemSimulator;
@@ -58,9 +59,6 @@ public final class GraphEffect {
         this.simulator = new VfxSimulator(sourceNodes, registry, 0L, parameters);
     }
 
-    /**
-     * 容器模型构造（M27）：VfxSystem → VfxSystemSimulator（批次 flow + 数据流算子）。
-     */
     public static GraphEffect container(VfxSystem system, VfxBlockRegistry blockRegistry,
                                         VfxOperatorRegistry operatorRegistry, List<GraphParameter> parameters) {
         var effect = new GraphEffect(system, blockRegistry, operatorRegistry, parameters);
@@ -76,9 +74,6 @@ public final class GraphEffect {
         this.systemSimulator = new VfxSystemSimulator(system, blockRegistry, operatorRegistry, 0L, parameters);
     }
 
-    /**
-     * 容器系统全部输出块 → RenderSpec 列表（几何由 output 块类型派生，着色器/混合/层由图数据；M21n 多输出）。
-     */
     private static List<RenderSpec> systemSpecs(VfxSystem system) {
         var out = new ArrayList<RenderSpec>();
         for (var context : system.contexts()) {
@@ -92,32 +87,19 @@ public final class GraphEffect {
         return out.isEmpty() ? List.of(RenderSpec.DEFAULT) : List.copyOf(out);
     }
 
-    /**
-     * 全部输出规格（M21n 多输出：分层外观由各 spec 的 layer 过滤表达）。
-     */
     public List<RenderSpec> specs() {
         return specs;
     }
 
-    /**
-     * 主输出规格（首个，兼容单输出调用方）。
-     */
     public RenderSpec spec() {
         return specs.getFirst();
     }
 
-    /**
-     * 覆盖某节点的某属性值（下次 tick 生效，重建模拟器）。
-     */
     public void setParameter(String nodeId, String propertyId, String value) {
         overrides.put(nodeId + ':' + propertyId, value);
         dirty = true;
     }
 
-    /**
-     * 设置存活参数（不重建模拟器，M15-04）：游戏值经此绑定到图参数，
-     * 驱动节点经 {@code param} 属性按参数 id 每帧读取。
-     */
     public void setLiveParam(String parameterId, Value value) {
         liveParams.put(parameterId, value);
         if (systemSimulator != null) {
@@ -127,18 +109,16 @@ public final class GraphEffect {
         }
     }
 
-    /**
-     * 当前存活参数值（渲染期读取，如 {@code flash_cap}）；未绑定返回 null。
-     */
     public @Nullable Value liveParam(String parameterId) {
         return liveParams.get(parameterId);
     }
 
-    /**
-     * Supplies an emitter-local projection surface to container simulation blocks.
-     */
     public void setSurfaceProjector(String name, SurfaceProjector surface) {
         if (systemSimulator != null) systemSimulator.setSurfaceProjector(name, surface);
+    }
+
+    public void setOcclusionSampler(String name, SurfaceOcclusionSampler sampler) {
+        if (systemSimulator != null) systemSimulator.setOcclusionSampler(name, sampler);
     }
 
     public void setSurfaceSampler(String name, SurfaceSampler sampler) {
@@ -197,35 +177,19 @@ public final class GraphEffect {
         return systemSimulator != null ? systemSimulator.buffer() : Objects.requireNonNull(simulator).buffer();
     }
 
-    /**
-     * 本帧活电弧缓冲（M22，ADR-026：路径驱动 spine，Tube 渲染）；扁平模型无电弧返回 null。
-     */
     public @Nullable CurveBuffer arcBuffer() {
         return systemSimulator != null ? systemSimulator.arcBuffer() : null;
     }
 
-    /**
-     * 自持渲染（编辑器路径：私有渲染器 + 恒等变换 + 清屏）。
-     */
     public void render(GpuTextureView target, @Nullable GpuTextureView depth, GraphCamera camera) {
         render(target, depth, camera, null, true, WorldTransform.identity(), false);
     }
 
-    /**
-     * 运行时渲染（M15-01/03）：复用共享渲染器、叠加世界变换、不清屏。
-     *
-     * @param sharedRenderer 由管理器按拓扑共享的渲染器；null 则用实例私有渲染器
-     */
     public void render(GpuTextureView target, @Nullable GpuTextureView depth, GraphCamera camera,
                        @Nullable VfxGraphRenderer sharedRenderer, boolean clear, WorldTransform transform) {
         render(target, depth, camera, sharedRenderer, clear, transform, false);
     }
 
-    /**
-     * 运行时渲染，可选择仅输出 glow/bloom 输入。
-     *
-     * @param bloomPass glow/bloom 输入（renderGlowFrame）：只画 GLOW 输出规格，translucent 层不参与 bloom
-     */
     public void render(GpuTextureView target, @Nullable GpuTextureView depth, GraphCamera camera,
                        @Nullable VfxGraphRenderer sharedRenderer, boolean clear, WorldTransform transform, boolean bloomPass) {
         if (dirty) {

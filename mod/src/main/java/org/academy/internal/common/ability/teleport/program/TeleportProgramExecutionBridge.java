@@ -2,13 +2,14 @@ package org.academy.internal.common.ability.teleport.program;
 
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import org.academy.api.server.ability.spatial.SpatialTransferProtection;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.program.*;
-import org.academy.internal.common.ability.program.compile.CompiledProgram;
+import org.academy.api.common.ability.program.compile.CompiledProgram;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
-import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -16,9 +17,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.LongSupplier;
 
-/**
- * Shared-VM execution gateway for Teleport programs.
- */
 public final class TeleportProgramExecutionBridge {
     private static final int MAX_FUEL = ProgramLimits.DEFAULT.maxNodes()
             * ProgramLimits.DEFAULT.maxNodes() + 1;
@@ -50,7 +48,7 @@ public final class TeleportProgramExecutionBridge {
             CompiledProgram program,
             ServerPlayer player,
             float costMultiplier,
-            @Nullable ProgramInvocationContext invocation
+            ProgramInvocationContext invocation
     ) {
         Objects.requireNonNull(player, "player");
         var transaction = ProgramActionTransaction.sequential();
@@ -88,8 +86,8 @@ public final class TeleportProgramExecutionBridge {
             long gameTime,
             TeleportProgramRuntime runtime,
             ProgramActionTransaction transaction,
-            @Nullable ProgramInvocationContext invocation,
-            @Nullable LongSupplier worldGameTime
+            ProgramInvocationContext invocation,
+            LongSupplier worldGameTime
     ) {
         Objects.requireNonNull(program, "program");
         Objects.requireNonNull(runtime, "runtime");
@@ -105,6 +103,11 @@ public final class TeleportProgramExecutionBridge {
 
     private static Map<Identifier, ProgramNodeExecutor<?>> createExecutors() {
         var result = new HashMap<Identifier, ProgramNodeExecutor<?>>();
+        put(result, TeleportProgramNodeIds.FILTER_SPATIAL_IMMUNITY, (context, _, inputs) -> {
+            var caster = (Entity) runtime(context).caster();
+            return ProgramImmunityFilter.execute(inputs, target -> target instanceof Entity entity
+                    && SpatialTransferProtection.isTeleportBlocked(caster, entity));
+        });
         put(result, TeleportProgramNodeIds.CASTER, (context, _, _) -> data(
                 "entity", ProgramValueTypes.ENTITY_REFERENCE, runtime(context).caster()));
         put(result, TeleportProgramNodeIds.LOOK_TARGET, (context, _, _) ->
@@ -125,9 +128,8 @@ public final class TeleportProgramExecutionBridge {
                  TeleportProgramNodeCatalog.TargetTeleportConfiguration configuration,
                  ProgramInputView inputs) -> {
                     stage(context, runtime(context).teleportEntity(
-                            configuration.targetType() == TeleportProgramNodeCatalog.TargetType.ENTITY
-                                    ? entity(inputs, "entity")
-                                    : blockPosition(inputs, "block"),
+                            inputs.requireCompatible(configuration.targetType().port(),
+                                    configuration.targetType().valueType()).value(),
                             inputs.requireCompatible(
                                     "destination", ProgramValueTypes.CONTROL_DESTINATION).value(),
                             optionalDirection(inputs, "direction"),
@@ -143,7 +145,8 @@ public final class TeleportProgramExecutionBridge {
                             .map(value -> (Integer) value.value())
                             .orElse(0);
                     stage(context, runtime(context).teleportBlockOrItem(
-                            blockPosition(inputs, "position"), slot, configuration.mode()));
+                            blockPosition(inputs, "position"), slot, configuration.mode(), configuration.damage(),
+                            configuration.power(), optionalDirection(inputs, "direction")));
                     return ProgramNodeStep.next("flow");
                 });
         put(result, TeleportProgramNodeIds.SPACE_SAFETY, (context, _, inputs) -> data(
@@ -187,7 +190,7 @@ public final class TeleportProgramExecutionBridge {
                 inputs.requireCompatible(port, ProgramValueTypes.BLOCK_POSITION).value();
     }
 
-    private static @Nullable ProgramDirection optionalDirection(ProgramInputView inputs, String port) {
+    private static ProgramDirection optionalDirection(ProgramInputView inputs, String port) {
         return inputs.first(port).map(value -> (ProgramDirection) value.value()).orElse(null);
     }
 

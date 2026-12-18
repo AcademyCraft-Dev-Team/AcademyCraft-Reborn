@@ -1,0 +1,21 @@
+package org.academy.addon;
+
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+
+import static org.academy.AcademyServices.ABILITIES;
+
+@Mod(AcademyAddon.MOD_ID)
+public final class AcademyAddon {
+    public static final String MOD_ID = "academy_addon";
+
+    public AcademyAddon(IEventBus modEventBus) {
+        ABILITIES.registerExtension("mentalout");
+        org.academy.api.server.ability.program.ProgramBlockProperties.registerExplosionResistance((level, pos, state) ->
+                state.getBlock() instanceof org.academy.addon.common.world.level.block.DarkmatterConfigurableBlock
+                        ? org.academy.addon.common.world.level.block.DarkmatterConfigurableBlock.profile(level, pos)
+                                .explosionResistance()
+                        : null);
+        AcademyAddonRegister.register(modEventBus);
+    }
+}

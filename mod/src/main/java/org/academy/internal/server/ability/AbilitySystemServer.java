@@ -1,5 +1,7 @@
 package org.academy.internal.server.ability;
 
+import org.academy.api.server.ability.AbilitySubsystem;
+import org.academy.api.server.ability.AbilityResourceAccount;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -49,7 +51,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
-public final class AbilitySystemServer implements SkillSystem {
+public final class AbilitySystemServer implements SkillSystem, org.academy.api.server.ability.ServerAbilities {
     private static final Logger LOGGER = AcademyCraft.getLogger();
     private static final StackWalker STATE_STACK_WALKER = StackWalker.getInstance(
             StackWalker.Option.RETAIN_CLASS_REFERENCE
@@ -159,7 +161,7 @@ public final class AbilitySystemServer implements SkillSystem {
             return new StartSkillDevPacket.Response(false, "Unknown skill");
         }
         var skill = skillRef.get().value();
-        if (skill.isHidden()) {
+        if (skill.isHidden() || !skill.isAccessible(player)) {
             return new StartSkillDevPacket.Response(false, "Skill is not available yet");
         }
         var recommendedLevel = skill.getRecommendedLevel().getLevelCode();
@@ -171,6 +173,9 @@ public final class AbilitySystemServer implements SkillSystem {
         }
         var server = level.getServer();
         var instance = server.getAcademyCraftServer().getAbilitySystemServer();
+        if (instance.playerDataManager.hasMissingCategory(player.getUUID())) {
+            return new StartSkillDevPacket.Response(false, "Ability category unavailable");
+        }
         var playerData = instance.getPlayerData(player.getUUID());
         var developData = getDevelopData(player.getUUID());
         if (developData.isDeveloping()) {
@@ -254,6 +259,9 @@ public final class AbilitySystemServer implements SkillSystem {
         var server = level.getServer();
         var instance = server.getAcademyCraftServer().getAbilitySystemServer();
         var currentCategory = instance.getPlayerAbilityCategory(player.getUUID());
+        if (instance.playerDataManager.hasMissingCategory(player.getUUID())) {
+            return new StartLevelDevPacket.Response(false, "Ability category unavailable");
+        }
         var initialDevelopment = currentCategory == Registries.ABILITY_CATEGORIES.get(AcademyKeys.LEVEL0).orElseThrow().value();
         var mode = payload.getMode();
         if (!initialDevelopment && mode != StartLevelDevPacket.Mode.DIRECT) {
@@ -351,7 +359,7 @@ public final class AbilitySystemServer implements SkillSystem {
         var started = developData.start(new DevelopAction() {
             @Override
             public int getTotalTicks() {
-                return 400; // 20 seconds
+                return 400;
             }
 
             @Override
@@ -402,7 +410,7 @@ public final class AbilitySystemServer implements SkillSystem {
             DevelopmentSource source
     ) {
         if (!isPlayerReadyForDevelopment(player)) return false;
-        if (skill.isHidden()) return false;
+        if (skill.isHidden() || !skill.isAccessible(player)) return false;
         if (!AbilityDevelopmentAccess.canLearnSkill(
                 source, skill.getRecommendedLevel().getLevelCode())) return false;
         var instance = getSystem(player);
@@ -546,6 +554,7 @@ public final class AbilitySystemServer implements SkillSystem {
         for (var sub : SubsystemRegistry.getSubsystems()) {
             sub.onPlayerLogin(player);
         }
+        if (playerDataManager.hasMissingCategory(player.getUUID())) return;
         normalizePlayerLevelForCategory(
                 player.getUUID(),
                 playerDataManager.getPlayerAbilityCategory(player.getUUID())
@@ -714,6 +723,7 @@ public final class AbilitySystemServer implements SkillSystem {
             boolean clearCategorySkills
     ) {
         if (!isStateMutationCallerAllowed("changePlayerAbilityCategory", AcademyCraft.class)) return;
+        if (playerDataManager.hasMissingCategory(uuid)) return;
         initialAbilityRecommendations.clear(uuid);
         var previousCategory = playerDataManager.getPlayerAbilityCategory(uuid);
         var categoryChanged = previousCategory != abilityCategory;
@@ -1078,10 +1088,25 @@ public final class AbilitySystemServer implements SkillSystem {
         return tryTimedOccupation(uuid, amount, skill, iterationTicks);
     }
 
+    public static AbilityResourceAccount resourceAccount(ServerPlayer player, Skill skill, int iterationPoints) {
+        return getSystem(player).playerCPManager.resourceAccount(player, skill, iterationPoints);
+    }
+
     public float quoteTimedOccupation(ServerPlayer player, float amount, Skill skill) {
         if (!Float.isFinite(amount) || amount < 0) throw new IllegalArgumentException("Invalid occupation cost");
         var adjusted = skill.adjustProficiencyCost(player, SkillProficiencyProfile.CostKind.DYNAMIC, amount);
         return Math.max(0, adjusted * playerCPManager.getCalculationIntensity(player.getUUID()));
+    }
+
+    public boolean tryTimedOccupationIf(ServerPlayer player, float amount, Skill skill, BooleanSupplier action) {
+        if (!Float.isFinite(amount) || amount < 0) return false;
+        var adjusted = skill.adjustProficiencyCost(player, SkillProficiencyProfile.CostKind.DYNAMIC, amount);
+        var scaled = adjusted * SkillTuning.costMultiplier(minecraftServer, skill);
+        if (!Float.isFinite(scaled) || scaled < 0) return false;
+        var actual = Math.max(0, scaled * playerCPManager.getCalculationIntensity(player.getUUID()));
+        return playerCPManager.tryOccupationIf(player.getUUID(), actual, skill,
+                resolveIterationPoints(skill.getIterationTicks(player), scaled),
+                () -> EntityMotionGuard.callWithMotionSource(player, action::getAsBoolean));
     }
 
     public boolean tryTimedOccupation(ServerPlayer player, float amount, Skill skill) {
@@ -1216,9 +1241,6 @@ public final class AbilitySystemServer implements SkillSystem {
         }
         return new MixedOccupationCharges(
                 Math.max(0.0f, permanentAmount * intensity), List.copyOf(actualTimed));
-    }
-
-    public record TimedOccupationCharge(float amount, int iterationPoints) {
     }
 
     private record MixedOccupationCharges(
@@ -1433,6 +1455,7 @@ public final class AbilitySystemServer implements SkillSystem {
     }
 
     private boolean allowCurrentCategoryMutation(UUID uuid, String entryMethod) {
+        if (playerDataManager.hasMissingCategory(uuid)) return false;
         var category = playerDataManager.getPlayerAbilityCategory(uuid);
         return isStateMutationCallerAllowed(entryMethod, category.getClass());
     }
@@ -1531,5 +1554,21 @@ public final class AbilitySystemServer implements SkillSystem {
                 });
             });
         }
+    }
+
+    public void setPlayerEquipmentMaxCpBonus(UUID uuid, Identifier source, float bonus) {
+        playerCPManager.setEquipmentMaxCpBonus(uuid, source, bonus);
+    }
+
+    public void setPlayerEquipmentMaxCpBonuses(UUID uuid, Map<Identifier, Float> bonuses) {
+        playerCPManager.setEquipmentMaxCpBonuses(uuid, bonuses);
+    }
+
+    public void refreshPlayerCommonSkillBonuses(UUID uuid) {
+        playerCPManager.refreshCommonSkillBonuses(uuid);
+    }
+
+    public AbilityResourceAccount itemCpAccount(ServerPlayer player, net.minecraft.world.item.Item item, int iterationPoints) {
+        return playerCPManager.itemCpAccount(player, item, iterationPoints);
     }
 }

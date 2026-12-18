@@ -171,35 +171,36 @@ class ElectricArcVfxTest {
     }
 
     @Test
-    void electricTreesGrowForwardDeltasFromASingleRoot() throws Exception {
-        for (var asset : new String[]{"arc_generate", "thunder_lance"}) {
-            var sim = simulator(asset);
-            for (var length : new float[]{16, 20, 48}) {
-                sim.setLiveParam("length", Value.of(length));
-                at(sim, 0.25f);
-                assertTrue(sim.arcBuffer().count() > 0);
-                assertTrue(sim.arcBuffer().count() <= 128, "the delta must stay bounded");
-                float minY = Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
-                var maxGeneration = 0;
-                for (var i = 0; i < sim.arcBuffer().count(); i++) {
-                    var arc = sim.arcBuffer().arc(i);
-                    assertTrue(arc.size() <= 32);
-                    for (var p = 0; p < arc.size(); p++) {
-                        var y = arc.y(p);
-                        assertTrue(y >= -0.001f && y <= length + 0.05f, "tree must advance forward from the root");
-                        minY = Math.min(minY, y);
-                        maxY = Math.max(maxY, y);
-                        maxGeneration = Math.max(maxGeneration, (int) arc.generation(p));
-                    }
-                }
-                assertTrue(minY <= 0.05f, "branches must share the single root point");
-                assertTrue(maxY >= length * 0.6f, "the fan must reach well forward");
-                assertTrue(maxGeneration >= 1, "the delta must fork as it advances");
-            }
-            sim.setLiveParam("length", Value.of(16f));
-            at(sim, 1.25f);
-            assertEquals(0, sim.arcBuffer().count());
+    void arcGenerateAndThunderLanceUseElectricBoltDischarge() throws Exception {
+        var sim = simulator("thunder_lance");
+        at(sim, 0.12f);
+        int count = sim.arcBuffer().count();
+        assertTrue(count >= 2);
+        var outer = sim.arcBuffer().arc(0);
+        var core = sim.arcBuffer().arc(1);
+        assertEquals(0.12f, outer.r());
+        assertEquals(0.78f, core.r());
+        for (int p = 0; p < outer.size(); p++) {
+            assertEquals(outer.x(p), core.x(p));
+            assertEquals(outer.y(p), core.y(p));
+            assertEquals(outer.width(p) * 0.7f / 2.5f, core.width(p), 0.00001f);
         }
+        for (int frame = 0; frame < 200; frame++) {
+            sim.step(frame % 2 == 0 ? 1f / 30 : 1f / 144);
+            assertEquals(count, sim.arcBuffer().count());
+        }
+        at(sim, 0.6f);
+        assertEquals(count, sim.arcBuffer().count());
+        at(sim, 0.75f);
+        assertEquals(0, sim.arcBuffer().count());
+        at(sim, 0.12f);
+        assertEquals(count, sim.arcBuffer().count());
+
+        var arc = simulator("arc_generate");
+        at(arc, 0.12f);
+        assertTrue(arc.arcBuffer().count() >= 2);
+        at(arc, 1.25f);
+        assertEquals(0, arc.arcBuffer().count());
     }
 
     @Test

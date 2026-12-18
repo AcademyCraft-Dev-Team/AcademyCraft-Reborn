@@ -1,6 +1,7 @@
 package org.academy.internal.common.ability.program;
 
 import net.minecraft.server.level.ServerPlayer;
+import org.academy.api.common.ability.program.ProgramTextOperations;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
@@ -8,13 +9,11 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Bounded server-observed chat history for program queries.
- */
 public final class ProgramChatHistory {
     public static final int MAX_MESSAGES = 32;
     public static final int MAX_CODE_POINTS = 256;
     private static final Map<UUID, ArrayDeque<String>> HISTORY = new HashMap<>();
+    private static final Map<UUID, ArrayDeque<String>> SENT_COORDINATES = new HashMap<>();
 
     private ProgramChatHistory() {
     }
@@ -24,15 +23,29 @@ public final class ProgramChatHistory {
     }
 
     static void record(UUID playerId, String message) {
-        var text = slice(message, 0, MAX_CODE_POINTS);
-        var history = HISTORY.computeIfAbsent(playerId, _ -> new ArrayDeque<>());
+        append(HISTORY, playerId, slice(message, 0, MAX_CODE_POINTS));
+    }
+
+    static void recordSentCoordinates(UUID sender, String message) {
+        if (ProgramTextOperations.parseCoordinates(message, false, 0)
+                .filter(ProgramTextOperations.Coordinates::absolute).isPresent()) {
+            append(SENT_COORDINATES, sender, message);
+        }
+    }
+
+    private static void append(Map<UUID, ArrayDeque<String>> entries, UUID player, String text) {
+        var history = entries.computeIfAbsent(player, _ -> new ArrayDeque<>());
         history.addFirst(text);
         while (history.size() > MAX_MESSAGES) history.removeLast();
     }
 
     public static @Nullable String read(UUID playerId, int distance) {
+        return read(playerId, distance, false);
+    }
+
+    public static @Nullable String read(UUID playerId, int distance, boolean coordinatesOnly) {
         if (distance < 0 || distance >= MAX_MESSAGES) return null;
-        var history = HISTORY.get(playerId);
+        var history = (coordinatesOnly ? SENT_COORDINATES : HISTORY).get(playerId);
         if (history == null) return null;
         var index = 0;
         for (var message : history) {
@@ -52,9 +65,11 @@ public final class ProgramChatHistory {
 
     public static void clear(UUID playerId) {
         HISTORY.remove(playerId);
+        SENT_COORDINATES.remove(playerId);
     }
 
     public static void clear() {
         HISTORY.clear();
+        SENT_COORDINATES.clear();
     }
 }

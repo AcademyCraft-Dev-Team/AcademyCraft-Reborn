@@ -1,16 +1,20 @@
 package org.academy.api.common.ability.program;
 
+import org.academy.AcademyServices;
+
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import org.academy.api.common.ability.SkillSystems;
+import org.academy.api.common.ability.program.ProgramFactor;
+import org.academy.api.common.ability.program.ProgramValue;
+import org.academy.api.common.ability.program.ProgramValueType;
+import org.academy.api.common.ability.program.ProgramValueTypes;
+import org.academy.api.common.ability.program.ProgramVector;
+import org.academy.api.server.ability.AbilityPlayerData;
 
 import java.math.BigInteger;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * Persistent, category-scoped values shared by a player's program slots.
- */
 public final class ProgramSharedVariables {
     public static final int MAX_VARIABLES = 64;
     public static final int MAX_VALUE_LENGTH = 256;
@@ -19,7 +23,7 @@ public final class ProgramSharedVariables {
     }
 
     public static Identifier category(ServerPlayer player) {
-        var category = SkillSystems.of(player)
+        var category = AcademyServices.ABILITIES.system(player)
                 .getPlayerAbilityCategory(player.getUUID());
         if (category == null) throw new IllegalStateException("Program owner has no ability category");
         return category.getKey();
@@ -27,8 +31,7 @@ public final class ProgramSharedVariables {
 
     public static Optional<ProgramValue<?>> read(ServerPlayer player, Identifier category, String name) {
         validateName(name);
-        var saved = SkillSystems.of(player)
-                .getProgramSharedVariables(player.getUUID(), category.toString()).get(name);
+        var saved = data(player).getProgramSharedVariables(category.toString()).get(name);
         if (saved == null) return Optional.empty();
         try {
             return Optional.of(decode(saved));
@@ -38,35 +41,70 @@ public final class ProgramSharedVariables {
     }
 
     public static Map<String, SavedValue> snapshot(ServerPlayer player, Identifier category) {
-        return SkillSystems.of(player).getProgramSharedVariables(player.getUUID(), category.toString());
+        return data(player).getProgramSharedVariables(category.toString());
     }
 
     public static void write(ServerPlayer player, Identifier category, String name, ProgramValue<?> value) {
         validateName(name);
         var saved = encode(value);
-        var system = SkillSystems.of(player);
-        var existing = system.getProgramSharedVariables(player.getUUID(), category.toString());
+        var data = data(player);
+        var existing = data.getProgramSharedVariables(category.toString());
         if (!existing.containsKey(name) && existing.size() >= MAX_VARIABLES) {
             throw new IllegalStateException("Program shared variable limit exceeded");
         }
-        system.setProgramSharedVariable(player.getUUID(), category.toString(), name, saved);
+        data.setProgramSharedVariable(category.toString(), name, saved);
     }
 
     public static void validateValue(ProgramValue<?> value) {
         encode(value);
     }
 
+    public static ProgramValue<?> stripProjectionHandles(ProgramValue<?> value) {
+        if (value.value() instanceof ProgramFactor factor) {
+            var stripped = stripProjectionHandles(factor);
+            if (stripped != factor) return new ProgramValue<>(ProgramValueTypes.FACTOR, stripped);
+        }
+        return value;
+    }
+
+    public static ProgramFactor stripProjectionHandles(ProgramFactor factor) {
+        return switch (factor) {
+            case ProgramFactor.Projection phase -> phase.entity().isPresent()
+                    ? new ProgramFactor.Entity(phase.entity().get())
+                    : new ProgramFactor.Vector(ProgramVector.addressed(phase.address()));
+            case ProgramFactor.Collection collection -> {
+                var members = collection.values();
+                java.util.ArrayList<ProgramFactor> rewritten = null;
+                for (var index = 0; index < members.size(); index++) {
+                    var member = members.get(index);
+                    var stripped = stripProjectionHandles(member);
+                    if (stripped != member) {
+                        if (rewritten == null) {
+                            rewritten = new java.util.ArrayList<>(members.size());
+                            for (var previous = 0; previous < index; previous++) rewritten.add(members.get(previous));
+                        }
+                        rewritten.add(stripped);
+                    } else if (rewritten != null) {
+                        rewritten.add(member);
+                    }
+                }
+                yield rewritten == null ? collection : new ProgramFactor.Collection(rewritten);
+            }
+            default -> factor;
+        };
+    }
+
     public static void restore(ServerPlayer player, Identifier category, String name, SavedValue value) {
-        SkillSystems.of(player).setProgramSharedVariable(player.getUUID(), category.toString(), name, value);
+        data(player).setProgramSharedVariable(category.toString(), name, value);
     }
 
     public static void remove(ServerPlayer player, Identifier category, String name) {
         validateName(name);
-        SkillSystems.of(player).removeProgramSharedVariable(player.getUUID(), category.toString(), name);
+        data(player).removeProgramSharedVariable(category.toString(), name);
     }
 
     public static void clear(ServerPlayer player, Identifier category) {
-        SkillSystems.of(player).clearProgramSharedVariables(player.getUUID(), category.toString());
+        data(player).clearProgramSharedVariables(category.toString());
     }
 
     public static ProgramValue<?> defaultValue(ProgramValueType type) {
@@ -94,7 +132,17 @@ public final class ProgramSharedVariables {
         }
     }
 
-    static SavedValue encode(ProgramValue<?> value) {
+    private static AbilityPlayerData data(ServerPlayer player) {
+        var data = AcademyServices.ABILITIES.system(player).getPlayerData(player.getUUID());
+        if (data == null) throw new IllegalStateException("Program owner data is unavailable");
+        return data;
+    }
+
+    public static SavedValue encode(ProgramValue<?> value) {
+        if (value != null && ProgramValueTypes.canConnect(value.type(), ProgramValueTypes.FACTOR)
+                && value.value() instanceof ProgramFactor factor) {
+            return new SavedValue(ProgramValueTypes.FACTOR.id().toString(), ProgramFactorStorage.encode(factor));
+        }
         if (value == null || !supported(value.type())) {
             throw new IllegalArgumentException("Unsupported shared variable type");
         }
@@ -114,13 +162,18 @@ public final class ProgramSharedVariables {
         return new SavedValue(value.type().id().toString(), encoded);
     }
 
-    static ProgramValue<?> decode(SavedValue saved) {
-        if (saved == null || saved.type() == null || saved.value() == null
-                || saved.value().codePointCount(0, saved.value().length()) > MAX_VALUE_LENGTH) {
+    public static ProgramValue<?> decode(SavedValue saved) {
+        if (saved == null || saved.type() == null || saved.value() == null) {
             throw new IllegalArgumentException("Invalid saved shared variable");
         }
         var id = Identifier.parse(saved.type());
         var value = saved.value();
+        if (id.equals(ProgramValueTypes.FACTOR.id())) {
+            return new ProgramValue<>(ProgramValueTypes.FACTOR, ProgramFactorStorage.decode(value));
+        }
+        if (value.codePointCount(0, value.length()) > MAX_VALUE_LENGTH) {
+            throw new IllegalArgumentException("Invalid saved shared variable");
+        }
         if (id.equals(ProgramValueTypes.BOOLEAN.id())) {
             if (!value.equals("true") && !value.equals("false")) throw new IllegalArgumentException();
             return new ProgramValue<>(ProgramValueTypes.BOOLEAN, Boolean.parseBoolean(value));

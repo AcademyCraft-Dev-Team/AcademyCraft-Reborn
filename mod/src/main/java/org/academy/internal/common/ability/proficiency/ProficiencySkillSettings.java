@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.proficiency;
 
+import org.academy.api.common.ability.AbilityExtensions;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -21,11 +22,9 @@ import java.util.Map;
 import java.util.Set;
 
 public final class ProficiencySkillSettings {
-    public static final String DARKMATTER_SHAPING_AUTO_REPAIR = "darkmatter_shaping.auto_repair";
     public static final String FLASHING_AUTO_ESCAPE = "flashing.auto_escape";
     public static final String MINING_BEAM_HARVEST_MODE = "mining_beam.harvest_mode";
     private static final Set<String> ALLOWED_OPTIONS = Set.of(
-            DARKMATTER_SHAPING_AUTO_REPAIR,
             FLASHING_AUTO_ESCAPE
     );
     private static final Map<String, Integer> MAX_MODE_VALUES = Map.of(
@@ -37,13 +36,13 @@ public final class ProficiencySkillSettings {
     }
 
     public static boolean isEnabled(Player player, String option) {
-        if (player == null || !ALLOWED_OPTIONS.contains(option)) return false;
+        if (player == null || !(ALLOWED_OPTIONS.contains(option) || AbilityExtensions.hasOption(option))) return false;
         return player.getData(AttachmentTypes.SKILL_PROFICIENCY_OPTIONS.get())
                 .getOrDefault(option, true);
     }
 
     public static void setEnabled(Player player, String option, boolean enabled) {
-        if (player == null || !ALLOWED_OPTIONS.contains(option)) return;
+        if (player == null || !(ALLOWED_OPTIONS.contains(option) || AbilityExtensions.hasOption(option))) return;
         var values = new HashMap<>(player.getData(AttachmentTypes.SKILL_PROFICIENCY_OPTIONS.get()));
         if (enabled) values.remove(option);
         else values.put(option, false);

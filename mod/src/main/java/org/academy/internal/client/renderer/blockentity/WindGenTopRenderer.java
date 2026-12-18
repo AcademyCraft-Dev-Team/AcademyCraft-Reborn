@@ -61,7 +61,7 @@ public final class WindGenTopRenderer implements BlockEntityRenderer<WindGenTopB
         poseStack.scale(1, 1f / 16f, 1);
         poseStack.rotate(Axis.XP.rotationDegrees(180));
 
-        WindGenPillarRenderer.renderPillar(poseStack, nodeCollector, packedLight);
+        WindGenPillarRenderer.renderPillar(poseStack, nodeCollector, packedLight, packedLight);
         poseStack.popPose();
 
         if (renderState.hasFan) {

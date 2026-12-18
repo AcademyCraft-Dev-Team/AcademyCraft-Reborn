@@ -1,8 +1,9 @@
 package org.academy.internal.common.ability.program.registry;
 
+import org.academy.api.common.ability.program.registry.AbilityProgramSpatialRanges;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
-import org.academy.internal.common.ability.AbilityCategoryNames;
+import org.academy.api.common.ability.AbilityCategoryNames;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -14,8 +15,6 @@ class AbilityProgramSpatialRangesTest {
     void builtInCategoriesUseOneDifferentialForQueriesAndActions() {
         var expected = Map.of(
                 AbilityCategoryNames.TELEPORT, 64.0,
-                AbilityCategoryNames.MENTALOUT, 64.0,
-                AbilityCategoryNames.DARKMATTER, 48.0,
                 AbilityCategoryNames.ELECTROMASTER, 48.0,
                 AbilityCategoryNames.MELTDOWNER, 32.0,
                 AbilityCategoryNames.AEROMANIP, 32.0,

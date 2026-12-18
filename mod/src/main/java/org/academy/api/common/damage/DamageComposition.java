@@ -7,9 +7,6 @@ import net.minecraft.world.entity.Entity;
 import java.util.ArrayDeque;
 import java.util.function.BooleanSupplier;
 
-/**
- * Per-hit composition, also usable by non-player attacks and precision programs.
- */
 public final class DamageComposition {
     private static final ThreadLocal<ArrayDeque<Hit>> HITS = ThreadLocal.withInitial(ArrayDeque::new);
 
@@ -19,7 +16,11 @@ public final class DamageComposition {
     public static boolean hurt(Entity target, ServerLevel level, DamageSource source,
                                float total, float maximumHealthPart) {
         return withMaximumHealthPart(target, source, maximumHealthPart,
-                () -> target.hurtServer(level, source, total));
+                    () -> target instanceof net.minecraft.world.entity.LivingEntity living
+                        ? org.academy.api.server.damage.HealthDamageObservations.dispatch(living, source, total,
+                                () -> target.hurtServer(level, source, total))
+                        : org.academy.api.server.entity.ShieldSuppressionService.observeDamage(target, source,
+                                () -> target.hurtServer(level, source, total)));
     }
 
     public static boolean withMaximumHealthPart(Entity target, DamageSource source,

@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.meltdowner.skills.lv2;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -15,6 +18,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
@@ -204,6 +208,7 @@ public final class ScatterBomb extends Skill {
 
     public static final class Server {
         private static final int SPAWN_INTERVAL_TICKS = 3;
+        private static final int FULL_CHARGE_POSE_HOLD_TICKS = 20;
         private static final Map<UUID, ChargeState> CHARGING = new ConcurrentHashMap<>();
 
         private Server() {
@@ -222,21 +227,37 @@ public final class ScatterBomb extends Skill {
         private static void start(ServerPlayer player) {
             if (!Skills.SCATTER_BOMB.get().isEnabled(player) || CHARGING.containsKey(player.getUUID())) return;
             var milestone = Skills.SCATTER_BOMB.get().getEffectiveProficiencyMilestone(player);
-            CHARGING.put(player.getUUID(), new ChargeState(player.level(), player.level().getGameTime(), milestone));
+            CHARGING.put(player.getUUID(), new ChargeState(player.level(), milestone));
+            AbilityCastPresentation.beginChargePose(player, SkillCastPoseId.MELT_CANNON_CHARGE,
+                    ScatterBomb.class, 0f);
+        }
+
+        private static void cancel(ServerPlayer player) {
+            var state = CHARGING.remove(player.getUUID());
+            if (state == null) return;
+            AbilityCastPresentation.endChargePose(player, SkillCastPoseId.MELT_CANNON_CHARGE, ScatterBomb.class);
+            state.cleanup();
         }
 
         private static void release(ServerPlayer player) {
-            var state = CHARGING.remove(player.getUUID());
+            var state = CHARGING.get(player.getUUID());
             if (state == null) return;
-            var chargeTicks = Math.clamp(
-                    (int) (player.level().getGameTime() - state.startTick), 0, MAX_CHARGE_TICKS);
-            var minimumCharge = state.milestone >= 2 ? Math.round(MIN_CHARGE_TICKS * 0.8f) : MIN_CHARGE_TICKS;
-            if (chargeTicks < minimumCharge || state.level != player.level()) {
-                state.cleanup();
+            if (state.ticks < state.minimumChargeTicks() || state.level != player.level()) {
+                cancel(player);
                 return;
             }
 
+            CHARGING.remove(player.getUUID(), state);
             var skill = Skills.SCATTER_BOMB.get();
+            try {
+                fire(player, state, skill);
+            } finally {
+                AbilityCastPresentation.endChargePose(player, SkillCastPoseId.MELT_CANNON_CHARGE, ScatterBomb.class);
+                if (state.beams.stream().allMatch(HighSpeedElectronBeam::isHeldCharge)) state.cleanup();
+            }
+        }
+
+        private static void fire(ServerPlayer player, ChargeState state, ScatterBomb skill) {
             skill.executeActive(player, (ctx, _) -> {
                 var level = player.level();
                 level.playSound(null, player, SoundEvents.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get(),
@@ -261,8 +282,9 @@ public final class ScatterBomb extends Skill {
                     beam.currentChargerTicks = beam.getAttackDelayTicks();
                     beam.setHeldCharge(false);
                 }
+                AbilityCastPresentation.releaseChargePose(player, SkillCastPoseId.MELT_CANNON_CHARGE,
+                        ScatterBomb.class, SkillCastPoseId.MELT_PALM_BEAM, 11);
             });
-            if (state.beams.stream().allMatch(HighSpeedElectronBeam::isHeldCharge)) state.cleanup();
         }
 
         private static void tick(ServerPlayer player) {
@@ -271,30 +293,45 @@ public final class ScatterBomb extends Skill {
             if (!player.isAlive() || player.hasDisconnected()
                     || !Skills.SCATTER_BOMB.get().isEnabled(player)
                     || state.level != player.level()) {
-                CHARGING.remove(player.getUUID(), state);
-                state.cleanup();
+                cancel(player);
                 return;
             }
-            var elapsed = Math.clamp(
-                    (int) (player.level().getGameTime() - state.startTick), 0, MAX_CHARGE_TICKS);
+            state.ticks = Math.min(state.ticks + 1, MAX_CHARGE_TICKS);
+            if (state.poseActive) {
+                if (state.level.getGameTime() >= state.poseExpiresAt) {
+                    state.poseActive = false;
+                    AbilityCastPresentation.endChargePose(player, SkillCastPoseId.MELT_CANNON_CHARGE, ScatterBomb.class);
+                } else {
+                    AbilityCastPresentation.showCharge(player, Skills.SCATTER_BOMB.get(), state.ticks,
+                            state.minimumChargeTicks());
+                    AbilityCastPresentation.updateChargePose(player, SkillCastPoseId.MELT_CANNON_CHARGE,
+                            ScatterBomb.class, state.ticks / (float) MAX_CHARGE_TICKS);
+                }
+            }
             Skills.SCATTER_BOMB.get().reportActivity(player, false);
             var maximum = state.milestone >= 2 ? 8 : BEAM_COUNT;
             var interval = state.milestone >= 2 ? SPAWN_INTERVAL_TICKS * 0.8 : SPAWN_INTERVAL_TICKS;
-            var desired = Math.min(maximum, 1 + (int) Math.floor(elapsed / interval));
+            var desired = Math.min(maximum, 1 + (int) Math.floor(state.ticks / interval));
             state.ensureBeamCount(player, desired);
             state.follow(player);
         }
 
         private static final class ChargeState {
             private final ServerLevel level;
-            private final long startTick;
             private final int milestone;
+            private final long poseExpiresAt;
             private final List<HighSpeedElectronBeam> beams = new ArrayList<>();
+            private int ticks;
+            private boolean poseActive = true;
 
-            private ChargeState(ServerLevel level, long startTick, int milestone) {
+            private ChargeState(ServerLevel level, int milestone) {
                 this.level = level;
-                this.startTick = startTick;
                 this.milestone = milestone;
+                poseExpiresAt = level.getGameTime() + MAX_CHARGE_TICKS + FULL_CHARGE_POSE_HOLD_TICKS;
+            }
+
+            private int minimumChargeTicks() {
+                return milestone >= 2 ? Math.round(MIN_CHARGE_TICKS * 0.8f) : MIN_CHARGE_TICKS;
             }
 
             private void ensureAllBeams(ServerPlayer player) {
@@ -365,6 +402,11 @@ public final class ScatterBomb extends Skill {
         @SubscribeEvent
         public static void onPlayerTick(PlayerTickEvent.Post event) {
             if (event.getEntity() instanceof ServerPlayer player) Server.tick(player);
+        }
+
+        @SubscribeEvent
+        public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+            if (event.getEntity() instanceof ServerPlayer player) Server.cancel(player);
         }
     }
 

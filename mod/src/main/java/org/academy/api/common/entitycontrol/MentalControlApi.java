@@ -7,14 +7,12 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
 public final class MentalControlApi {
-    /**
-     * Implementation-provided backend; registered once during common setup.
-     */
     public interface Backend {
         ControlHandle apply(ControlRequest request);
 
@@ -71,34 +69,52 @@ public final class MentalControlApi {
         MentalControlApi.backend = Objects.requireNonNull(backend);
     }
 
+    public static boolean isBackendRegistered() {
+        return backend != null;
+    }
+
     public static ControlHandle apply(ControlRequest request) {
         return requireBackend().apply(request);
     }
 
     public static void registerAdapter(Identifier id, int priority, MentalControlAdapter adapter) {
-        requireBackend().registerAdapter(id, priority, adapter);
+        var current = backend;
+        if (current != null) current.registerAdapter(id, priority, adapter);
     }
 
     public static Optional<MentalControlAdapter> findAdapter(LivingEntity subject) {
-        return requireBackend().findAdapter(subject);
+        var current = backend;
+        return current == null ? Optional.empty() : current.findAdapter(subject);
     }
 
     public static Optional<MentalControlAdapter> findAdapter(
             LivingEntity subject,
             ControlCapability capability
     ) {
-        return requireBackend().findAdapter(subject, capability);
+        var current = backend;
+        return current == null ? Optional.empty() : current.findAdapter(subject, capability);
     }
 
     public static ControlEvaluation evaluate(LivingEntity subject, ControlCapability capability) {
-        return requireBackend().evaluate(subject, capability);
+        var current = backend;
+        if (current == null) {
+            return new ControlEvaluation(
+                    capability,
+                    ControlSupport.UNSUPPORTED,
+                    ControlRejectionReason.NO_ADAPTER,
+                    Optional.empty(),
+                    0
+            );
+        }
+        return current.evaluate(subject, capability);
     }
 
     public static Optional<ControlInspection> inspect(
             LivingEntity subject,
             ControlCapability capability
     ) {
-        return requireBackend().inspect(subject, capability);
+        var current = backend;
+        return current == null ? Optional.empty() : current.inspect(subject, capability);
     }
 
     public static boolean supports(LivingEntity subject, ControlCapability capability) {
@@ -109,48 +125,47 @@ public final class MentalControlApi {
             LivingEntity subject,
             ControlCapability capability
     ) {
-        return requireBackend().effectiveDirective(subject, capability);
+        var current = backend;
+        return current == null ? Optional.empty() : current.effectiveDirective(subject, capability);
     }
 
     public static AttackDecision attackDecision(LivingEntity subject, LivingEntity target) {
-        return requireBackend().attackDecision(subject, target);
+        var current = backend;
+        return current == null ? AttackDecision.PASS : current.attackDecision(subject, target);
     }
 
     public static AttackDecision allianceDecision(LivingEntity subject, LivingEntity target) {
-        return requireBackend().allianceDecision(subject, target);
+        var current = backend;
+        return current == null ? AttackDecision.PASS : current.allianceDecision(subject, target);
     }
 
     public static boolean isHostilityAllowed(LivingEntity subject, Entity target) {
-        return requireBackend().isHostilityAllowed(subject, target);
+        var current = backend;
+        return current == null || current.isHostilityAllowed(subject, target);
     }
 
     public static void enforceTargetWhitelist(Mob subject) {
-        requireBackend().enforceTargetWhitelist(subject);
+        var current = backend;
+        if (current != null) current.enforceTargetWhitelist(subject);
     }
 
     public static boolean isBossCost(LivingEntity subject) {
-        return requireBackend().isBossCost(subject);
+        var current = backend;
+        return current != null && current.isBossCost(subject);
     }
 
-    /**
-     * Remaining server game ticks of mental resistance, including manual player break-free.
-     */
     public static long resistanceRemainingTicks(LivingEntity subject) {
-        return requireBackend().resistanceRemainingTicks(subject);
+        var current = backend;
+        return current == null ? 0L : current.resistanceRemainingTicks(subject);
     }
 
-    /**
-     * Includes tagged resistance before its automatic break-free timer has elapsed.
-     */
     public static boolean hasMentalProtection(LivingEntity subject) {
+        var current = backend;
         return subject != null && !MentalImmunity.isSuppressed(subject)
-                && (requireBackend().isProtectedTarget(subject)
+                && ((current != null && current.isProtectedTarget(subject))
                 || subject.getType().builtInRegistryHolder().is(MentalControlTags.RESISTANCE));
     }
 
-    /**
-     * Clears all mental defenses and blocks their registration for this entity's current lifecycle.
-     */
     public static void suppressMentalProtection(LivingEntity subject) {
         MentalImmunity.suppress(subject);
     }
@@ -159,40 +174,48 @@ public final class MentalControlApi {
         return MentalImmunity.isSuppressed(subject);
     }
 
-    /**
-     * Allows sources to register again; removed instance sources and old resistance do not return.
-     */
     public static void restoreMentalProtection(LivingEntity subject) {
         MentalImmunity.restore(subject);
     }
 
     public static boolean hasActiveControl(LivingEntity subject) {
-        return requireBackend().hasActiveControl(subject);
+        var current = backend;
+        return current != null && current.hasActiveControl(subject);
     }
 
     public static ControlSnapshot snapshot(LivingEntity subject) {
-        return requireBackend().snapshot(subject);
+        var current = backend;
+        if (current == null) {
+            return new ControlSnapshot(subject.getUUID(), subject.level().getGameTime(), Map.of());
+        }
+        return current.snapshot(subject);
     }
 
     public static boolean hasAiTakeover(LivingEntity subject) {
-        return requireBackend().hasAiTakeover(subject);
+        var current = backend;
+        return current != null && current.hasAiTakeover(subject);
     }
 
-    public static void releaseBySubject(MinecraftServer server, UUID subjectId) {
-        requireBackend().releaseBySubject(server, subjectId);
+    public static void releaseBySubject(@Nullable MinecraftServer server, UUID subjectId) {
+        var current = backend;
+        if (current != null && server != null) current.releaseBySubject(server, subjectId);
     }
 
     public static void clearResistance(LivingEntity subject) {
-        requireBackend().clearResistance(subject);
+        var current = backend;
+        if (current != null) current.clearResistance(subject);
     }
 
     public static void releaseByControllerSourceAndSubject(
-            MinecraftServer server,
+            @Nullable MinecraftServer server,
             UUID controllerId,
             Identifier source,
             UUID subjectId
     ) {
-        requireBackend().releaseByControllerSourceAndSubject(server, controllerId, source, subjectId);
+        var current = backend;
+        if (current != null && server != null) {
+            current.releaseByControllerSourceAndSubject(server, controllerId, source, subjectId);
+        }
     }
 
     private static Backend requireBackend() {

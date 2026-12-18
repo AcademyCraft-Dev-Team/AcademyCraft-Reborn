@@ -39,6 +39,10 @@ public final class ImagPhaseDowsingRodItem extends Item {
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         var stack = player.getItemInHand(hand);
         if (level instanceof ServerLevel serverLevel && player instanceof ServerPlayer serverPlayer) {
+            if (player.isShiftKeyDown()) {
+                org.academy.internal.server.world.imaginarydistrict.ImaginaryDistrict.scan(serverPlayer);
+                return InteractionResult.SUCCESS;
+            }
             if (player.getCooldowns().isOnCooldown(stack)) return InteractionResult.SUCCESS;
             var scan = scanImagPhase(serverLevel, serverPlayer);
             MisakaNetworkServer.send(serverPlayer, new SyncPacket(scan.sections()));

@@ -3,9 +3,6 @@ package org.academy.internal.server.time;
 import java.util.Objects;
 import java.util.function.DoubleSupplier;
 
-/**
- * Statistical scaling rules for one stochastic simulation callback.
- */
 final class TemporalStochasticTickMath {
     private static final double INTEGER_EPSILON = 1.0E-12D;
 
@@ -33,9 +30,10 @@ final class TemporalStochasticTickMath {
 
         Objects.requireNonNull(fractionalSample, "fractionalSample");
         var sample = fractionalSample.getAsDouble();
-        if (!Double.isFinite(sample) || sample < 0.0D || sample >= 1.0D) {
+
+        if (!Double.isFinite(sample) || sample < 0.0D || sample > 1.0D) {
             throw new IllegalArgumentException(
-                    "Stochastic fractional sample must be in [0, 1)."
+                    "Stochastic fractional sample must be in [0, 1]."
             );
         }
         return wholeInvocations + (sample < fraction ? 1 : 0);

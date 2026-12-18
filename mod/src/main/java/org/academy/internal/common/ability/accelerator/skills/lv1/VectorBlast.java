@@ -10,13 +10,12 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
@@ -31,19 +30,17 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.util.ViewTargetScanner;
+import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.internal.server.ability.HostileTargets;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.network.SpawnVfxGraphPacket;
-import org.academy.internal.common.world.damagesource.CTADamageUtil;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
-import org.academy.internal.server.ability.AbilitySystemServer;
-import org.academy.internal.server.ability.HostileTargets;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -60,8 +57,6 @@ public final class VectorBlast extends Skill {
     private static final int BLAST_STACK_LIMIT = 10;
     static final double RANGE = 64.0;
     static final double BEAM_RADIUS = 1.0;
-    static final double ABYSS_TARGET_RANGE = 32.0;
-    static final double ABYSS_RADIUS = 8.0;
     static final float BASE_DAMAGE = 10.0f;
 
     public VectorBlast() {
@@ -118,7 +113,7 @@ public final class VectorBlast extends Skill {
 
     static Vec3 blastImpulse(Vec3 direction, double distance, double range) {
         if (direction.lengthSqr() < 1.0e-8 || range <= 0) return Vec3.ZERO;
-        var strength = 3.2 * (1.0 - 0.55 * Math.clamp(distance / range, 0.0, 1.0));
+        double strength = 3.2 * (1.0 - 0.55 * Math.clamp(distance / range, 0.0, 1.0));
         return direction.normalize().scale(strength).add(0, 0.35, 0);
     }
 
@@ -184,27 +179,35 @@ public final class VectorBlast extends Skill {
 
         private static void fire(ServerPlayer player, ServerLevel level) {
             var skill = Skills.VECTOR_BLAST.get();
+            var system = AbilitySystemServer.getSystem(player);
+            fire(player, level, skill.getEffectiveProficiencyMilestone(player),
+                    skill.scaledRange(player, 1), system.getPlayerAbilityPowerMultiplier(player.getUUID())
+                            * system.getPlayerDamageMultiplier(player.getUUID()),
+                    e -> HostileTargets.isDetectable(player, e), e -> true);
+        }
+
+        public static void fire(LivingEntity player, ServerLevel level, int milestone, double rangeScale,
+                                float power, java.util.function.Predicate<LivingEntity> hostile,
+                                java.util.function.Predicate<LivingEntity> movable) {
+            var skill = Skills.VECTOR_BLAST.get();
             var origin = player.getEyePosition();
             var direction = player.getLookAngle();
             if (direction.lengthSqr() <= 1.0e-6) return;
             direction = direction.normalize();
-            var range = skill.scaledRange(player,
-                    skill.hasProficiencyMilestone(player, 2) ? 72.0 : RANGE);
-            var beamRadius = skill.hasProficiencyMilestone(player, 2) ? BEAM_RADIUS * 1.2 : BEAM_RADIUS;
+            var range = rangeScale * (milestone >= 2 ? 72.0 : RANGE);
+            var beamRadius = milestone >= 2 ? BEAM_RADIUS * 1.2 : BEAM_RADIUS;
             var end = origin.add(direction.scale(range));
 
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.0f, 1.0f);
+                    SoundEvents.VECTOR_BLAST.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_PALM_SNAP, 9);
             SpawnVfxGraphPacket.broadcast(level,
                     Identifier.fromNamespaceAndPath("academy", "vfxgraph/vector_blast"),
                     origin, direction, -1, 1f, 0.65f,
                     Map.of("length", (float) range, "width", (float) beamRadius,
                             "seed", (float) player.getRandom().nextInt(65536)));
 
-            var system = AbilitySystemServer.getSystem(player);
-            var damage = BASE_DAMAGE
-                    * system.getPlayerAbilityPowerMultiplier(player.getUUID())
-                    * system.getPlayerDamageMultiplier(player.getUUID());
+            var damage = BASE_DAMAGE * power;
             var source = SkillDamageSource.of(
                     player,
                     skill,
@@ -219,70 +222,29 @@ public final class VectorBlast extends Skill {
                     ViewTargetScanner.openCenteredCylinder(beamRadius),
                     entity -> entity != player && entity.isAlive()
             )) {
-                if (HostileTargets.isDetectable(player, target)) {
+                if (hostile.test(target)) {
                     SkillDamageUtil.applyVerifiedTrueHealth(target, source, damage);
                 }
+                if (!movable.test(target)) continue;
                 var impulse = blastImpulse(direction, target.getBoundingBox().getCenter().distanceTo(origin), range);
                 EntityMotionGuard.runWithMotionSource(player, () -> target.setDeltaMovement(
                         target.getDeltaMovement().scale(0.25).add(impulse)));
+                target.needsSync = true;
                 if (target instanceof ServerPlayer victim) {
                     victim.connection.send(new ClientboundSetEntityMotionPacket(victim));
                 }
             }
 
-            if (skill.hasProficiencyMilestone(player, 3)) {
-                var blastArea = new AABB(end, end).inflate(skill.scaledRange(player, 3.0));
+            if (milestone >= 3) {
+                var blastArea = new AABB(end, end).inflate(rangeScale * 3.0);
                 for (var target : level.getEntitiesOfClass(
                         LivingEntity.class,
                         blastArea,
-                        entity -> HostileTargets.isDetectable(player, entity))) {
+                        hostile)) {
                     SkillDamageUtil.applyVerifiedTrueHealth(target, source, damage * 0.4f);
                 }
             }
 
-            if (player.getData(AttachmentTypes.CROSSING_THE_ABYSS_ACTIVE.get())) {
-                fireAbyssBlast(player, level, origin, direction, damage, source);
-            }
-        }
-
-        private static void fireAbyssBlast(ServerPlayer player, ServerLevel level, Vec3 origin,
-                                           Vec3 direction, float damage, SkillDamageSource source) {
-            var skill = Skills.VECTOR_BLAST.get();
-            var abyssTargetRange = skill.scaledRange(player, ABYSS_TARGET_RANGE);
-            var abyssRadius = skill.scaledRange(player, ABYSS_RADIUS);
-            var end = origin.add(direction.scale(abyssTargetRange));
-            var entityHit = ProjectileUtil.getEntityHitResult(
-                    level, player, origin, end,
-                    player.getBoundingBox().expandTowards(direction.scale(abyssTargetRange)).inflate(1.0),
-                    entity -> entity instanceof LivingEntity living
-                            && living != player
-                            && living.isAlive(),
-                    0.3f
-            );
-
-            Vec3 center;
-            if (entityHit != null && entityHit.getType() != HitResult.Type.MISS) {
-                center = entityHit.getLocation();
-            } else {
-                var blockHit = level.clip(new ClipContext(
-                        origin, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-                center = blockHit.getType() == HitResult.Type.MISS ? end : blockHit.getLocation();
-            }
-
-            var area = new AABB(center, center).inflate(abyssRadius);
-            for (var target : level.getEntitiesOfClass(
-                    LivingEntity.class, area, entity -> HostileTargets.isDetectable(player, entity))) {
-                CTADamageUtil.applyCompositeDamage(
-                        target,
-                        player,
-                        SkillDamageSource.of(
-                                player,
-                                Skills.VECTOR_BLAST.get(),
-                                DamageTypes.CTA
-                        ),
-                        damage
-                );
-            }
         }
     }
 

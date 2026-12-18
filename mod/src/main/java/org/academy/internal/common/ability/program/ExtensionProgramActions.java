@@ -3,43 +3,36 @@ package org.academy.internal.common.ability.program;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.LearningHelper;
-import org.academy.api.common.ability.program.ProgramAction;
-import org.academy.api.common.ability.program.ProgramNodeScope;
-import org.academy.api.common.ability.program.ProgramTargetResolver;
+import org.academy.api.common.ability.program.*;
 import org.academy.api.common.registries.Registries;
-import org.academy.api.server.ability.program.ProgramActionContext;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
-import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.server.ability.AbilitySystemServer;
-
+import org.academy.api.server.ability.program.ProgramActionContext;
+import org.academy.api.server.ability.program.PrecisionTarget;
+import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.DoubleSupplier;
 
-/**
- * Bound to one invocation. Every addon action checks the combined outstanding addon CP budget.
- */
 final class ExtensionProgramActions {
     private final ProgramExecutionFrame frame;
     private final ServerPlayer player;
     private final Identifier category;
-    private final double range;
+    private final ProgramReach actionReach;
     private final List<PendingCost> costs = new ArrayList<>();
 
     ExtensionProgramActions(ProgramExecutionFrame frame) {
         this.frame = frame;
         var resolver = frame.environment(ProgramTargetResolver.class)
                 .orElseThrow(() -> new IllegalStateException("Missing target resolver"));
-        if (!(resolver.caster() instanceof ServerPlayer caster))
-            throw new IllegalStateException("A server player is required");
+        if (!(resolver.caster() instanceof ServerPlayer caster)) throw new IllegalStateException("A server player is required");
         player = caster;
         category = AbilitySystemServer.getSystem(player).getPlayerAbilityCategory(player.getUUID()).getKey();
-        range = AbilityProgramDefinitions.require(category).spatialLimits().actionRange();
+        actionReach = ProgramReach.action(player, category);
     }
 
-    void stage(int nodeId, ProgramNodeScope scope, ProgramAction action) {
+    void stage(int nodeId, ProgramNodeScope scope, ProgramAction action, List<PrecisionTarget> bindings) {
         Objects.requireNonNull(action);
         var key = Objects.requireNonNull(action.requiredSkill());
         if (!scope.allowsCategory(category) || !scope.requiredCapabilities().contains(key.identifier())) {
@@ -48,7 +41,7 @@ final class ExtensionProgramActions {
         var skill = Registries.SKILLS.get(key)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown action skill " + key.identifier())).value();
         var targets = List.copyOf(action.targets());
-        if (targets.size() > 256) throw new IllegalArgumentException("Too many action targets");
+        if (targets.size() > ProgramFactor.Collection.MAX_MEMBERS) throw new IllegalArgumentException("Too many action targets");
         var rawCost = action.cpCost();
         if (!Float.isFinite(rawCost) || rawCost < 0) throw new IllegalArgumentException("Invalid action CP cost");
         var system = AbilitySystemServer.getSystem(player);
@@ -63,9 +56,13 @@ final class ExtensionProgramActions {
                         || !skill.isEnabled(player)) {
                     throw new IllegalStateException("Action skill is unavailable: " + key.identifier());
                 }
+                for (var binding : bindings) if (!binding.valid()) throw ProgramProjection.unavailable();
                 for (var target : targets) {
-                    if (!target.isAlive() || target.isRemoved() || target.level() != player.level()
-                            || target.distanceToSqr(player) > range * range
+                    boolean bound = bindings.stream().anyMatch(binding -> binding.entity() == target);
+                    boolean outsideLocal = target.level() != player.level() || !actionReach.contains(target.position());
+                    if (!target.isAlive() || target.isRemoved()
+                            || !bound && outsideLocal && (!(target.level() instanceof net.minecraft.server.level.ServerLevel targetLevel)
+                                    || ProgramProjection.targetAny(player, targetLevel, target.position(), target) == null)
                             || target != player && (PvpSetting.shouldPrevent(player, target)
                             || FriendlyFireSetting.shouldPrevent(player, target))) {
                         throw new IllegalArgumentException("Action target is unavailable or outside category bounds");
@@ -81,13 +78,12 @@ final class ExtensionProgramActions {
             @Override
             public ProgramActionTransaction.Undo apply() throws Exception {
                 validate();
-                if (!system.tryTimedOccupation(player, rawCost, skill))
-                    throw new IllegalStateException("Insufficient CP");
+                if (!system.tryTimedOccupation(player, rawCost, skill)) throw new IllegalStateException("Insufficient CP");
                 pending.paid = true;
                 var effect = Objects.requireNonNull(action.apply(context), "Action effect");
                 var key = frame.invocation().map(invocation -> new ServerProgramScheduler.SessionKey(
                         player.getUUID(), category, invocation.programId(), invocation.slot())).orElse(null);
-                return ExtensionProgramEffects.track(player, targets, effect, key, category, skill);
+                return ExtensionProgramEffects.track(player, targets, effect, key, category, skill, bindings);
             }
         });
         costs.add(pending);
@@ -96,9 +92,6 @@ final class ExtensionProgramActions {
     private static final class PendingCost {
         private final DoubleSupplier quote;
         private boolean paid;
-
-        private PendingCost(DoubleSupplier quote) {
-            this.quote = quote;
-        }
+        private PendingCost(DoubleSupplier quote) { this.quote = quote; }
     }
 }

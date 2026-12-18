@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "A": "minecraft:amethyst_shard",
+    "C": "academy:imag_phase_circuit",
+    "G": "minecraft:glass",
+    "I": "academy:imag_phase_ingot",
+    "N": "academy:wireless_node"
+  },
+  "pattern": [
+    "GAG",
+    "ICI",
+    "INI"
+  ],
+  "result": {
+    "id": "academy:energy_laser_tower"
+  }
+}

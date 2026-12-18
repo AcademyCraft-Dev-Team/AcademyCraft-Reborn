@@ -1,4 +1,7 @@
 package org.academy.internal.server.ability;
+
+import java.util.Set;
+import java.util.HashSet;
 import org.academy.internal.common.util.EffectVisibility;
 import org.academy.internal.common.network.EffectUpdateQueue;
 
@@ -60,12 +63,69 @@ public final class SkillVfxRuntime {
         }
     }
 
+    public static final class BeamPresentation {
+        private final ServerLevel level;
+        private final long id = ++nextId;
+        private final Set<ServerPlayer> observers = new HashSet<>();
+        private long revision;
+
+        public BeamPresentation(ServerLevel level) {
+            this.level = level;
+        }
+
+        public void update(SkillVfxState.Beam beam) {
+            var dimension = level.dimension().identifier();
+            var snapshot = new SkillVfxPacket(dimension, id, ++revision, beam);
+            var hidden = new SkillVfxPacket(dimension, id, revision, new SkillVfxState.End(beam.position(), true));
+            observers.removeIf(observer -> {
+                if (observer.hasDisconnected() || observer.level() != level) return true;
+                if (distanceSquared(beam, observer.position()) <= 96 * 96) return false;
+                send(observer, hidden);
+                return true;
+            });
+            for (var observer : level.players()) {
+                if (distanceSquared(beam, observer.position()) <= 96 * 96) {
+                    observers.add(observer);
+                    send(observer, snapshot);
+                }
+            }
+        }
+
+        public void finish(Vec3 position) {
+            var end = new SkillVfxPacket(level.dimension().identifier(), id, ++revision,
+                    new SkillVfxState.End(position, false));
+            for (var observer : observers) {
+                if (!observer.hasDisconnected() && observer.level() == level) send(observer, end);
+            }
+            observers.clear();
+        }
+    }
+
+    public static void emitBeamFlash(ServerLevel level, Vec3 origin, Vec3 target) {
+        var beam = beamFlash(origin, target);
+        if (beam == null) return;
+        var visual = new BeamPresentation(level);
+        visual.update(beam);
+        visual.finish(target);
+    }
+
+    static SkillVfxState.@org.jspecify.annotations.Nullable Beam beamFlash(Vec3 origin, Vec3 target) {
+        var delta = target.subtract(origin);
+        double length = delta.length();
+        if (!Double.isFinite(length) || length < 1.0e-6) return null;
+        var pitch = (float) Math.toDegrees(-Math.atan2(delta.y, delta.horizontalDistance()));
+        var yaw = (float) Math.toDegrees(Math.atan2(-delta.x, delta.z));
+        return new SkillVfxState.Beam(origin, pitch, yaw, (float) length, 1, 0, 0, 0,
+                HighSpeedElectronBeam.MAX_RAY_LIFE_TICKS, 1, 0, 0, Vec3.ZERO, 1, 0, 0, 0);
+    }
+
     public static void emit(ServerLevel level, SkillVfxState state) {
         double radius = switch (state) {
             case SkillVfxState.Burst b -> b.plasmaImpact() ? Math.max(96, b.radius()) : b.radius();
             case SkillVfxState.Smoke s -> s.size() * 2;
             case SkillVfxState.Slash s -> s.scale() * 4;
             case SkillVfxState.DistortionRing ignored -> 4;
+            case SkillVfxState.DimensionCut cut -> cut.origin().distanceTo(cut.position()) + 3;
             default -> throw new IllegalArgumentException("Only one-shot VFX may be emitted");
         };
         var packet = new SkillVfxPacket(level.dimension().identifier(), ++nextId, 1, state);
@@ -96,7 +156,7 @@ public final class SkillVfxRuntime {
                 var changed = entry.last == null || transition || meaningfulChange(entry.last, state);
                 var heartbeat = physicalTick - entry.sentAt >= 20;
                 var packet = new SkillVfxPacket(level.dimension().identifier(), entry.id, ++entry.revision, state);
-                // A short-lived beam may fire and disappear between ordinary samples.
+
                 for (var observer : level.players()) {
                     var wasWatching = entry.observers.containsKey(observer.getUUID());
                     double range = wasWatching ? 112 : 96;
@@ -191,9 +251,6 @@ public final class SkillVfxRuntime {
         return true;
     }
 
-    /**
-     * Tests the entire beam, including reflected return, rather than just the shooter.
-     */
     public static double distanceSquared(SkillVfxState state, Vec3 observer) {
         if (state instanceof SkillVfxState.Beam beam) {
             var end = beam.position().add(Vec3.directionFromRotation(beam.xRot(), beam.yRot())
@@ -226,7 +283,7 @@ public final class SkillVfxRuntime {
     public static void clear(ServerStoppedEvent event) {
         ACTIVE.clear();
         UPDATES.clear();
-        // IDs never repeat during this JVM session, including integrated-server restarts.
+
         physicalTick = 0;
         snapshots = 0;
         sentPackets = 0;

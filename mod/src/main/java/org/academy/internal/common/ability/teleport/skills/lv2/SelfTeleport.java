@@ -25,7 +25,9 @@ import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.ability.teleport.TeleportDistanceConfig;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -126,7 +128,9 @@ public final class SelfTeleport extends Skill {
 
             skill.executeActive(serverPlayer, ctx -> returning ? 5.0f : 10.0f, (ctx, actualCost) -> {
                 SpatialSynergy.Server.teleportNearbyTeam(serverPlayer, serverPlayer.level(), destination);
-                TeleportSync.teleportInstantly(serverPlayer, destination);
+                if (TeleportSync.teleportInstantly(serverPlayer, destination)) {
+                    AbilityCastPresentation.triggerPose(serverPlayer, SkillCastPoseId.TELEPORT_SNAP_BLINK, 8);
+                }
                 serverPlayer.resetFallDistance();
                 serverPlayer.setDeltaMovement(0, 0.25, 0);
                 serverPlayer.connection.send(new ClientboundSetEntityMotionPacket(serverPlayer));

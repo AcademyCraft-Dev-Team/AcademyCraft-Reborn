@@ -1,42 +1,150 @@
 package org.academy.internal.client.gui.layout
 
+import org.academy.api.client.gui.layout.ProgramEditorVariant
+import org.academy.api.client.gui.layout.buildProgramEditorLayout
 import org.academy.api.client.gui.layout.MeasureSpec
-import org.academy.api.client.gui.widget.BlendQuadWidget
 import org.academy.api.client.gui.widget.FillWidget
 import org.academy.api.client.gui.widget.Widget
 import org.academy.api.client.gui.widget.WidgetContainer
+import org.academy.internal.client.gui.screen.LocationTeleportBook
+import org.academy.internal.client.gui.screen.parseLocationTeleportCoordinates
+import org.academy.internal.common.skilldata.LocationTeleportData.Mark
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class UiLayoutsTest {
 
     @Test
-    fun `reflection filter variants keep interaction columns`() {
-        val compact = buildReflectionFilterLayout(true)
-        place(compact.root, 854f, 480f)
-        assertEquals(460f, compact.panel.width)
-        assertEquals(238f, compact.panel.height)
-        assertEquals(140f, compact.leftColumn.width)
-        assertEquals(74f, compact.middleColumn.width)
-        assertEquals(202f, compact.rightColumn.width)
+    fun `location mark book keeps details and actions within the panel`() {
+        val header = LocationTeleportHeaderWidths(refresh = 78, close = 34, guide = 104)
+        val wide = buildLocationTeleportLayout(427, 240, LocationTeleportPage.LIST, header)
+        val listPane = wide.marks!!
+        val detailPane = wide.detail!!
+        assertTrue(listPane.panel.width > detailPane.panel.width * 2)
+        assertEquals(listPane.panel.right, wide.splitRule!!.x)
+        assertEquals(wide.splitRule.right, detailPane.panel.x)
+        assertTrue(wide.title.right < wide.refresh!!.x && wide.refresh.right < wide.close!!.x)
+        assertEquals(wide.panel.right - header.guide, wide.close!!.right)
+        assertTrue(detailPane.dimension.bottom < detailPane.coordinates.y)
+        assertTrue(detailPane.coordinates.bottom < detailPane.quick.y)
+        assertTrue(detailPane.quick.bottom < detailPane.defensive.y)
+        assertTrue(detailPane.defensive.bottom < detailPane.remove.y)
+        assertTrue(detailPane.remove.bottom <= wide.footerRule.y)
+        assertTrue(wide.footerSecondary!!.right < wide.footerPrimary.x)
+        assertEquals(0, requireNotNull(listPane.rowAt(listPane.row(0).x.toDouble(), listPane.row(0).y.toDouble())))
+        assertNull(listPane.rowAt(listPane.row(0).x.toDouble(), listPane.row(0).bottom.toDouble()))
+        assertTrue(listPane.hint(listPane.visibleRows).bottom <= wide.footerRule.y)
 
-        val wide = buildReflectionFilterLayout(false)
-        place(wide.root, 1280f, 720f)
-        assertEquals(520f, wide.panel.width)
-        assertEquals(260f, wide.panel.height)
-        assertEquals(160f, wide.leftColumn.width)
-        assertEquals(74f, wide.middleColumn.width)
-        assertEquals(242f, wide.rightColumn.width)
+        val compactHeader = header.copy(guide = 24)
+        val list = buildLocationTeleportLayout(328, 196, LocationTeleportPage.LIST, compactHeader)
+        val detail = buildLocationTeleportLayout(328, 196, LocationTeleportPage.DETAIL, compactHeader)
+        val add = buildLocationTeleportLayout(328, 196, LocationTeleportPage.ADD, compactHeader)
+        assertEquals(2, list.tabs.size)
+        assertTrue(list.marks != null && list.detail == null)
+        assertTrue(detail.marks == null && detail.detail != null)
+        assertTrue(detail.detail!!.remove.bottom <= detail.footerRule.y)
+        assertEquals(detail.detail.remove.x, detail.detail.removalActions.first().x)
+        assertEquals(detail.detail.remove.right, detail.detail.removalActions.last().right)
+        assertEquals(3, add.form!!.coordinates.size)
+        assertTrue(add.form.error.bottom < add.footerRule.y)
+        assertNull(add.refresh)
+        assertTrue(buildLocationTeleportLayout(210, 146, LocationTeleportPage.LIST, compactHeader).restricted)
+    }
 
-        val background = find(compact.root, "panel_background")
-        assertTrue(background is BlendQuadWidget)
-        background as BlendQuadWidget
-        assertEquals(0.5f, background.alpha)
-        assertTrue(background.drawLine)
-        assertEquals(0x60FFFFFF, fill(compact.root, "border_left").color)
-        assertEquals(0x60FFFFFF, fill(compact.root, "border_right").color)
-        assertEquals(0x60FFFFFF, fill(compact.root, "title_divider").color)
+    @Test
+    fun `reflection filter keeps the library wide and switches lists when they do not fit`() {
+        for ((width, height) in listOf(328 to 196, 366 to 218, 427 to 240, 854 to 480)) {
+            val guideWidth = if (width < 350) 26 else 104
+            val layout = buildReflectionFilterLayout(width, height, guideWidth)
+            val body = layout.body!!
+            val narrow = width < 390
+            assertEquals(narrow, body.narrow)
+            assertEquals(if (narrow) 1 else 2, body.rulePanes.size)
+            assertEquals(if (narrow) 2 else 0, body.ruleTabs.size)
+            assertEquals(layout.panel.right - guideWidth, body.headerNote.right)
+            assertTrue(layout.title.right < body.headerNote.x)
+            assertTrue(body.modes.last().bottom <= body.modeDescription.y)
+            assertTrue(body.modeDescription.bottom <= body.forcedMovement.y)
+            assertTrue(body.forcedMovement.bottom < body.bodyRule.y)
+            assertTrue(body.search.bottom <= body.effects.viewport.y)
+            assertTrue(body.effects.viewport.right < body.splitRule.x)
+            assertTrue(body.effects.viewport.width > body.rulePanes.sumOf { it.list.viewport.width })
+            val first = body.effects.row(0)!!
+            assertEquals(0, requireNotNull(body.effects.rowAt(first.x.toDouble(), first.y.toDouble())))
+            assertNull(body.effects.rowAt(first.x.toDouble(), first.bottom.toDouble()))
+            assertEquals(24 - body.effects.visibleRows, body.effects.maxScroll(24))
+            assertNull(body.effects.row(body.effects.visibleRows))
+            assertTrue(body.effects.viewport.bottom < body.addButtons.first().y)
+            assertTrue(body.addButtons.first().bottom < layout.footerRule.y)
+            assertEquals(3, body.fieldAddButtons.size)
+            assertTrue(body.effects.viewport.bottom < body.fieldAddButtons.first().y)
+            assertTrue(body.fieldAddButtons.all { it.bottom < layout.footerRule.y && it.width >= 36 })
+            assertTrue(body.fieldAddButtons.last().right < body.splitRule.x)
+            assertTrue(body.fieldAddButtons.zipWithNext().all { (a, b) -> a.right < b.x })
+            for (pane in body.rulePanes) {
+                assertTrue(pane.heading.bottom <= pane.policy.y)
+                assertTrue(pane.policy.bottom <= pane.list.viewport.y)
+                assertTrue(pane.list.viewport.bottom < pane.remove.y)
+                assertTrue(pane.remove.bottom < layout.footerRule.y)
+                assertTrue(pane.remove.right < layout.panel.right)
+            }
+            assertTrue(layout.footerNote.right < layout.done.x)
+            assertTrue(layout.done.bottom < layout.panel.bottom)
+        }
+        val restricted = buildReflectionFilterLayout(210, 146, 26)
+        assertNull(restricted.body)
+        assertTrue(restricted.done.bottom < restricted.panel.bottom)
+    }
+
+    @Test
+    fun `mark deletion is bound to a snapshot and coordinates reject invalid integers`() {
+        val first = Mark("First", "minecraft:overworld", 1, 2, 3)
+        val second = Mark("Second", "minecraft:the_nether", 4, 5, 6)
+        val book = LocationTeleportBook()
+        book.setMarks(listOf(first, second), -1, -1)
+        book.select(1)
+        book.beginRemoval(1)
+        book.setMarks(listOf(second, first), -1, -1)
+        assertNull(book.confirmRemoval())
+        book.beginRemoval(0)
+        assertEquals(0, requireNotNull(book.confirmRemoval()))
+        book.setMarks(listOf(second, first), -1, -1)
+        assertFalse(book.canUseIndices)
+        book.setMarks(listOf(first), -1, -1)
+        assertTrue(book.canUseIndices)
+        assertEquals(listOf(-27, null, null), parseLocationTeleportCoordinates(listOf(" -27 ", "", "2147483648")))
+    }
+
+    @Test
+    fun `holding the pointer through scrolling selects and shrinks a range of duplicate marks`() {
+        val marks = List(15) { Mark("death", "minecraft:overworld", 1, 2, 3) }
+        val book = LocationTeleportBook()
+        book.setMarks(marks, 1, 4, 20)
+        book.select(3)
+        assertTrue(book.extendDrag(12))
+        assertEquals(3..12, book.selectedRange)
+        assertNull(book.flagTarget(false))
+        assertTrue(book.extendDrag(1))
+        assertEquals(1..3, book.selectedRange)
+        book.endDrag()
+        assertFalse(book.extendDrag(8))
+        book.beginRemoval(1)
+        assertEquals(1, requireNotNull(book.confirmRemoval()))
+        assertFalse(book.canUseIndices)
+        book.setMarks(marks, 1, 4, 20)
+        assertFalse(book.canUseIndices)
+        book.setMarks(marks.drop(3), -1, 1, 21)
+        assertTrue(book.canUseIndices)
+        assertTrue(book.selectedRange.isEmpty())
+        book.select(1)
+        book.extendDrag(5)
+        book.beginRemoval(1)
+        book.setMarks(marks.drop(3), -1, 1, 22)
+        assertNull(book.confirmRemoval())
+        assertTrue(book.selectedRange.isEmpty())
     }
 
     @Test

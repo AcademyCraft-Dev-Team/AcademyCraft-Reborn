@@ -21,17 +21,13 @@ import java.util.OptionalDouble;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
 
-/**
- * Renders selected world-space overlays after the shader-managed world pass.
- * Keeping these overlays in their own pass prevents shader packs from dropping
- * custom render types while preserving the same path without shaders.
- */
 public final class WorldLineOverlayPass {
     private static final Logger LOGGER = AcademyCraft.getLogger();
     private static final PerFrameRenderQueue<OverlayInstance> WORLD_QUEUE = new PerFrameRenderQueue<>();
     private static final SubmitNodeStorage WORLD_STORAGE = new SubmitNodeStorage();
     private static final AtomicBoolean FAILURE_LOGGED = new AtomicBoolean();
     private static boolean worldPassAvailable = true;
+    private static boolean hasBlockEffects;
 
     private WorldLineOverlayPass() {
     }
@@ -59,7 +55,16 @@ public final class WorldLineOverlayPass {
     }
 
     public static void beginFrame(ClientLevel level) {
+        if (hasBlockEffects) drain();
         WORLD_QUEUE.beginFrame(level);
+    }
+
+    public static SubmitNodeCollector blockEffects(SubmitNodeCollector collector) {
+        if (!worldPassAvailable || !org.academy.api.client.compatibility.IrisIntegration.isShaderPackInUse()) {
+            return collector;
+        }
+        hasBlockEffects = true;
+        return WORLD_STORAGE;
     }
 
     public static boolean accepts(RenderType renderType) {
@@ -89,7 +94,7 @@ public final class WorldLineOverlayPass {
     public static void renderWorld(FeatureRenderDispatcher dispatcher, Matrix4fc modelViewMatrix) {
         var minecraft = Minecraft.getInstance();
         var overlays = WORLD_QUEUE.consume(minecraft.level);
-        if (overlays.isEmpty() || !worldPassAvailable) return;
+        if (!worldPassAvailable || overlays.isEmpty() && !hasBlockEffects) return;
 
         try {
             for (var overlay : overlays) {
@@ -132,6 +137,7 @@ public final class WorldLineOverlayPass {
     }
 
     private static void drain() {
+        hasBlockEffects = false;
         WORLD_STORAGE.drainPhases(ignored -> {
         });
     }

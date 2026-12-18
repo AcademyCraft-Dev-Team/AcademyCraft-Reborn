@@ -9,7 +9,7 @@ import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import org.academy.internal.common.compatibility.BeyondDimensionsSpatialCompat;
+import org.academy.api.server.ability.ServerAddonHooks;
 import org.academy.internal.common.compatibility.SpatialStorageCuriosCompat;
 import org.academy.internal.common.world.item.ItemDataComponents;
 import org.academy.internal.common.world.item.SpatialStorageUnitItem;
@@ -75,13 +75,14 @@ public final class SpatialStorageService {
 
     @SubscribeEvent
     static void tick(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % 20 != 0
-                || !ModList.get().isLoaded("beyonddimensions")) return;
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % 20 != 0) return;
+        var destination = ServerAddonHooks.spatialDestination(player);
+        if (destination == null) return;
         var visited = new HashSet<UUID>();
         var data = SpatialStorageSavedData.get(player.level().getServer());
         for (var unit : carriedUnits(player)) {
             var id = unit.get(ItemDataComponents.SPATIAL_STORAGE_ID.get());
-            if (id != null && visited.add(id)) BeyondDimensionsSpatialCompat.transfer(player, data, id);
+            if (id != null && visited.add(id)) data.transfer(id, 128, destination);
         }
     }
 }

@@ -9,9 +9,6 @@ import org.slf4j.Logger;
 import java.util.*;
 import java.util.function.Function;
 
-/**
- * Verifies the ability registry after deferred skill dependencies have been resolved.
- */
 public final class AbilityRegistrationValidator {
     private static final Logger LOGGER = AcademyCraft.getLogger();
 
@@ -101,9 +98,13 @@ public final class AbilityRegistrationValidator {
                     return key != null && AcademyCraft.MOD_ID.equals(key.getNamespace());
                 })
                 .count();
-        if (coreCategorySkillCount != SkillProficiencyProfiles.declaredSkillPaths().size()) {
+        var installedDeclarations = SkillProficiencyProfiles.declaredSkillPaths().stream()
+                .map(AcademyCraft::academy)
+                .filter(Registries.SKILLS::containsKey)
+                .count();
+        if (coreCategorySkillCount != installedDeclarations) {
             throw new IllegalStateException("Proficiency declaration count "
-                    + SkillProficiencyProfiles.declaredSkillPaths().size()
+                    + installedDeclarations
                     + " does not match registered core category skill count " + coreCategorySkillCount);
         }
 
@@ -117,11 +118,6 @@ public final class AbilityRegistrationValidator {
                 registeredCategories.size(), registeredSkills.size());
     }
 
-    /**
-     * Category skills may only depend on skills their own category can learn. Unfinished (hidden)
-     * skills sit outside the learning path, so they may reference one another freely. A visible
-     * skill must never depend on a hidden one, or it would become an unlearnable dead end.
-     */
     static boolean acceptsCategoryDependency(Skill skill, Skill dependency) {
         if (skill.getScope() != SkillScope.CATEGORY) return true;
         if (skill.isHidden()) return true;

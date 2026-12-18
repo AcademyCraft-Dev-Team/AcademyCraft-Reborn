@@ -11,13 +11,12 @@ import org.academy.api.client.gui.dsl.*
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.screen.ContainerUiScreen
+import org.academy.api.client.gui.text.model.TextShapingOptions
 import org.academy.api.client.gui.util.attributeRow
 import org.academy.api.client.gui.util.infoArea
 import org.academy.api.client.gui.util.infoRow
 import org.academy.api.client.gui.util.inputRow
-import org.academy.api.client.gui.widget.FrameLayoutWidget
-import org.academy.api.client.gui.widget.RadioButtonWidget
-import org.academy.api.client.gui.widget.RadioGroupWidget
+import org.academy.api.client.gui.widget.*
 import org.academy.api.client.resources.R
 import org.academy.api.common.wireless.SetNodeNamePacket
 import org.academy.api.common.wireless.SetNodePassPacket
@@ -38,19 +37,19 @@ class WirelessNodeScreen(
     private var rangeValueSetter = { _: String -> }
 
     override fun onInit(
-        buttonGroupPage: RadioGroupWidget,
-        buttonInv: RadioButtonWidget,
+        pageButtons: RadioGroupWidget,
+        invButton: RadioButtonWidget,
         content: FrameLayoutWidget,
-        pageInv: FrameLayoutWidget
+        invPage: FrameLayoutWidget
     ) {
         val duration = 600L
         val childDuration = duration - 100
 
-        pageInv.image(R.textures.gui.node.ui_node, "ui") {
+        invPage.image(R.textures.gui.node.ui_node, "ui") {
             matchParent()
         }
 
-        pageInv.spriteSheet(
+        invPage.spriteSheet(
             R.textures.gui.node.state_node,
             Orientation.VERTICAL,
             186, 750,
@@ -79,14 +78,7 @@ class WirelessNodeScreen(
             }
         }
 
-        setupWirelessPage(
-            buttonGroupPage,
-            buttonInv,
-            content,
-            pageInv,
-            mainPos,
-            createButtonPage(R.textures.gui.icon.icon_wireless)
-        )
+        setupWirelessPage(pageButtons, invButton, content, invPage, mainPos, createButtonPage(R.textures.gui.icon.icon_wireless))
 
         root.infoArea((leftPos + imageWidth).toFloat(), (topPos - 22).toFloat()) {
             val energyValueLabel = infoRow("ENERGY", "icon_energy", -0xda3b01, "0 AF")
@@ -128,14 +120,14 @@ class WirelessNodeScreen(
             }
         }
 
-        buttonGroupPage.startAnimation(
+        pageButtons.startAnimation(
             ObjectAnimator.ofFloat(
-                { buttonGroupPage.alpha = it }, 0f, 1f
+                { pageButtons.alpha = it }, 0f, 1f
             ).setDuration(childDuration)
         )
-        buttonGroupPage.startAnimation(
+        pageButtons.startAnimation(
             ObjectAnimator.ofFloat(
-                { buttonGroupPage.translationY = it }, 20f, 0f
+                { pageButtons.translationY = it }, 20f, 0f
             ).setDuration(duration).setInterpolator(EasingFunctions.EASE_OUT_CUBIC)
         )
 
@@ -162,13 +154,18 @@ class WirelessNodeScreen(
             title: Component,
             mainPos: BlockPos
         ): WirelessNodeScreen? {
-            val level = Minecraft.getInstance().level
-            val entity = level?.getBlockEntity(mainPos)
-            return if (entity is WirelessNodeBlockEntity) {
-                WirelessNodeScreen(menu, playerInventory, title, entity)
-            } else {
-                null
+            val level = Minecraft.getInstance().level ?: return null
+            val entity = level.getBlockEntity(mainPos)
+            if (entity !is WirelessNodeBlockEntity) {
+                return null
             }
+            val boundMenu = WirelessNodeMenu(
+                menu.containerId,
+                playerInventory,
+                net.minecraft.world.inventory.ContainerLevelAccess.create(level, mainPos),
+                entity
+            )
+            return WirelessNodeScreen(boundMenu, playerInventory, title, entity)
         }
     }
 }

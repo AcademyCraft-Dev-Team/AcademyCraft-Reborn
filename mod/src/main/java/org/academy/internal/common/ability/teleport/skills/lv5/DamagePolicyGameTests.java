@@ -4,7 +4,6 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.MapCodec;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.Holder;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInstance;
@@ -17,7 +16,6 @@ import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
-import net.minecraft.world.Container;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -25,14 +23,12 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Rotation;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
@@ -46,7 +42,7 @@ import org.academy.api.common.damage.LawDetonationDamageSource;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.gametest.GameTestData;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
@@ -54,11 +50,7 @@ import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.Supplier;
 
-/**
- * Runs with the live NeoForge event bus and applied damage mixins.
- */
 @EventBusSubscriber
 public final class DamagePolicyGameTests {
     private static final Identifier TYPE = AcademyCraft.academy("damage_policy_function");
@@ -106,6 +98,9 @@ public final class DamagePolicyGameTests {
         player.connection.markClientLoaded();
         player.setGameMode(GameType.SURVIVAL);
         try {
+            PvpSetting.recordSkillDamage(null, player, 1.0f);
+            helper.assertTrue(PvpSetting.remainingSwitchCooldownTicks(player) == 0,
+                    "Damage without a player attacker must not start a PvP cooldown");
             for (var type : List.of(DamageTypes.DM_DAMAGE, DamageTypes.AERO_DAMAGE, DamageTypes.ELECTRO_DAMAGE, DamageTypes.MELT_DAMAGE,
                     DamageTypes.SPACE_DAMAGE, DamageTypes.MENTAL_DAMAGE, DamageTypes.VEC, DamageTypes.CTA)) {
                 for (var purePercentage : List.of(false, true)) {
@@ -132,7 +127,6 @@ public final class DamagePolicyGameTests {
             }
 
             targetId = null;
-            verifyChestItem(helper, player);
             verifyCategoryEffects(helper, player);
             var resistance = player.getAttribute(PlayerAttributes.TRUE_RESISTANCE);
             resistance.setBaseValue(1.0);
@@ -154,46 +148,6 @@ public final class DamagePolicyGameTests {
         helper.succeed();
     }
 
-    private static void verifyChestItem(GameTestHelper helper, ServerPlayer player) {
-        if (!ModList.get().isLoaded("chest_item")) return;
-        try {
-            var handler = Class.forName("com.ytgld.chest_item.Handler");
-            var inventory = (Container) handler
-                    .getMethod("getItem", Player.class).invoke(null, player);
-            helper.assertTrue(inventory != null, "Chest Item must attach its actual player inventory");
-            inventory.setItem(0, BuiltInRegistries.ITEM
-                    .getValue(Identifier.parse("chest_item:stronger_stone")).getDefaultInstance());
-            inventory.setItem(1, BuiltInRegistries.ITEM
-                    .getValue(Identifier.parse("chest_item:fission_emblem")).getDefaultInstance());
-            var config = (Supplier<?>) Class
-                    .forName("com.ytgld.chest_item.items.gold.StrongerStone$ConfigItem")
-                    .getField("intValue").get(null);
-            var multiplier = ((Number) config.get()).floatValue() * 1.1f;
-            for (var type : List.of(DamageTypes.DM_DAMAGE, DamageTypes.AERO_DAMAGE, DamageTypes.ELECTRO_DAMAGE, DamageTypes.MELT_DAMAGE,
-                    DamageTypes.SPACE_DAMAGE, DamageTypes.MENTAL_DAMAGE, DamageTypes.VEC, DamageTypes.CTA)) {
-                var target = helper.spawn(EntityTypes.COW, 3, 2, 5);
-                target.setNoAi(true);
-                target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000.0);
-                target.setHealth(1000.0f);
-                player.snapTo(target.getX() - 2, target.getY(), target.getZ(), 0, 0);
-                var source = SkillDamageSource.of(player, Skills.ELECTRICAL_CONTACT.get(), type);
-                DamageComposition.withMaximumHealthPart(target, source, 50.0f,
-                        () -> DamageTypes.usesVerifiedTrueHealth(type)
-                                ? SkillDamageUtil.applyVerifiedTrueHealth(target, source, 60.0f)
-                                : target.hurtServer(helper.getLevel(), source, 60.0f));
-                var expected = 940.0f;
-                helper.assertTrue(Math.abs(target.getHealth() - expected) < 0.01f,
-                        "Chest Item event modifiers must not change Academy damage: " + type
-                                + " expected " + expected + " got " + target.getHealth());
-                target.discard();
-            }
-            inventory.clearContent();
-        } catch (ReflectiveOperationException error) {
-            throw new IllegalStateException("Chest Item compatibility fixture failed", error);
-        }
-    }
-
-
     private static void verifyCategoryEffects(GameTestHelper helper, ServerPlayer player) {
         var level = helper.getLevel();
         var electric = helper.spawn(EntityTypes.COW, 3, 2, 5);
@@ -202,13 +156,13 @@ public final class DamagePolicyGameTests {
         electric.setHealth(1000);
         var arc = SkillDamageSource.of(player, Skills.ARC_GENERATE.get());
         for (var hit = 0; hit < 4; hit++) {
-            electric.setInvulnerableTime(0);
+            electric.damageCooldownTime = 0;
             electric.hurtServer(level, arc, 1);
         }
         helper.assertTrue(AbilityCategories.ELECTROMASTER.get().electricalCharge(electric) == 4,
                 "Four ordinary arc hits must accumulate four points");
         var originalSpeed = electric.getAttributeValue(Attributes.MOVEMENT_SPEED);
-        electric.setInvulnerableTime(0);
+        electric.damageCooldownTime = 0;
         electric.hurtServer(level, arc, 1);
         helper.assertTrue(AbilityCategories.ELECTROMASTER.get().isParalyzed(electric),
                 "Fifth charge point must trigger paralysis");
@@ -232,7 +186,7 @@ public final class DamagePolicyGameTests {
                 .lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(DamageTypes.CTA), electric);
         helper.assertTrue(!SkillDamageUtil.applyVerifiedTrueHealth(receiver, cta, 10),
                 "Direct true health damage from an interrupted mob must be canceled");
-        electric.setInvulnerableTime(0);
+        electric.damageCooldownTime = 0;
         var electricHealthBefore = electric.getHealth();
         helper.assertTrue(electric.hurtServer(level, player.damageSources().playerAttack(player), 1)
                         && electric.getHealth() < electricHealthBefore,
@@ -278,13 +232,13 @@ public final class DamagePolicyGameTests {
         lawTarget.setAbsorptionAmount(1000);
         lawTarget.addEffect(new MobEffectInstance(
                 MobEffects.RESISTANCE, 400, 4));
-        var law = new LawDetonationDamageSource(
-                SkillDamageSource.of(player, Skills.DARKMATTER_CUT.get()));
-        SkillDamageUtil.applyDirect(level, lawTarget, law, 10);
+        var law = new LawDetonationDamageSource(SkillDamageSource.of(player, Skills.ARC_GENERATE.get(), DamageTypes.DM_DAMAGE));
+        helper.assertTrue(SkillDamageUtil.applyDirect(level, lawTarget, law, 10),
+                "Law detonation must accept an attributed skill hit");
         helper.assertTrue(Math.abs(lawTarget.getHealth() - 990) < 0.01,
                 "Law detonation must subtract health through armor, resistance and absorption");
         helper.assertTrue(lawTarget.getLastDamageSource().is(DamageTypes.DM_DAMAGE),
-                "Law detonation must retain darkmatter category identity");
+                "Law detonation must retain the original category identity");
         lawTarget.discard();
 
         var armored = helper.spawn(EntityTypes.COW, 3, 2, 5);

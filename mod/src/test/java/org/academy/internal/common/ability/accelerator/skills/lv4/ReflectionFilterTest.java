@@ -2,9 +2,12 @@ package org.academy.internal.common.ability.accelerator.skills.lv4;
 
 import com.google.gson.Gson;
 import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffectCategory;
+import org.academy.api.server.ability.accelerator.ExternalStatusFilter;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -63,6 +66,46 @@ class ReflectionFilterTest {
     }
 
     @Test
+    void unclassifiedFieldsPassEveryModeUntilExplicitlyBlacklisted() {
+        var field = "fixture:attachment/exposure/dose";
+        for (var mode : ReflectionFilter.Mode.values()) {
+            assertTrue(ReflectionFilter.shouldAcceptUnknownField(data(mode.name(), "[]", "[]"), field));
+            assertFalse(ReflectionFilter.shouldAcceptUnknownField(
+                    data(mode.name(), "[]", "[\"" + field + "\"]"), field));
+        }
+    }
+
+    @Test
+    void registeredStatusesUseTheSameRulesAsEffects() {
+        var status = new ExternalStatusFilter.Status(Identifier.parse("fixture:exposure"),
+                MobEffectCategory.HARMFUL, "fixture.exposure");
+        assertSame(status, ExternalStatusFilter.register(status));
+        assertTrue(ReflectionFilter.shouldBlockExternalStatus(data("NEUTRAL_FILTER", "[]", "[]"), status));
+        assertFalse(ReflectionFilter.shouldBlockExternalStatus(data("REFLECT_ALL", "[\"fixture:exposure\"]", "[]"), status));
+        assertTrue(ReflectionFilter.shouldBlockExternalStatus(data("REFLECT_ALL", "[\"fixture:exposure\"]",
+                "[\"fixture:exposure\"]"), status));
+    }
+
+    @Test
+    void restoreCooldownAndServerConfirmation() {
+        assertTrue(ReflectionFilter.Server.canRestore(0L, null));
+        assertFalse(ReflectionFilter.Server.canRestore(3L, 0L));
+        assertTrue(ReflectionFilter.Server.canRestore(4L, 0L));
+        var key = "fixture:attachment/exposure/dose";
+        var buf = io.netty.buffer.Unpooled.buffer();
+        try {
+            var packet = new ReflectionFilter.SyncPacket("REFLECT_ALL", List.of(), List.of(key), false, List.of(key), key);
+            ReflectionFilter.SyncPacket.CODEC.encode(buf, packet);
+            var decoded = ReflectionFilter.SyncPacket.CODEC.decode(buf);
+            assertEquals(List.of(key), decoded.externalFields());
+            assertEquals(key, decoded.restoredField());
+            assertFalse(buf.isReadable());
+        } finally {
+            buf.release();
+        }
+    }
+
+    @Test
     void preservesForcedMovementProtectionInCopies() {
         var data = GSON.fromJson("{\"forcedMovementProtection\":true}",
                 ReflectionFilter.Data.class);
@@ -80,5 +123,24 @@ class ReflectionFilterTest {
         assertTrue(ReflectionFilter.hasSameConfiguration(original, same));
         assertFalse(ReflectionFilter.hasSameConfiguration(original, changedList));
         assertFalse(ReflectionFilter.hasSameConfiguration(original, changedMode));
+    }
+
+    @Test
+    void validatesRestorableExternalFieldsAndPacketRoundTrip() {
+        assertTrue(ReflectionFilter.isRestorableExternalField("fixture:attachment/living_props/radiation"));
+        assertFalse(ReflectionFilter.isRestorableExternalField("minecraft:poison"));
+        assertFalse(ReflectionFilter.isRestorableExternalField("academy:attachment/internal/value"));
+        assertFalse(ReflectionFilter.isRestorableExternalField(""));
+        assertFalse(ReflectionFilter.isRestorableExternalField(null));
+
+        var buf = io.netty.buffer.Unpooled.buffer();
+        try {
+            var packet = new ReflectionFilter.RestoreFieldPacket("fixture:attachment/living_props/radiation");
+            ReflectionFilter.RestoreFieldPacket.CODEC.encode(buf, packet);
+            var decoded = ReflectionFilter.RestoreFieldPacket.CODEC.decode(buf);
+            assertEquals("fixture:attachment/living_props/radiation", decoded.fieldId());
+        } finally {
+            buf.release();
+        }
     }
 }

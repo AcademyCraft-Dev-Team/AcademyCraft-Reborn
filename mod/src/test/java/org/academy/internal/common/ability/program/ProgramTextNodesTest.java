@@ -4,7 +4,7 @@ import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.junit.jupiter.api.Test;
 
@@ -18,7 +18,7 @@ class ProgramTextNodesTest {
 
     @Test
     void chatSplitParseAndBranchExecuteTogetherAndInvalidInputDoesNotAct() {
-        var definition = AbilityProgramDefinitions.mentalout();
+        var definition = AbilityProgramDefinitions.require(org.academy.AcademyCraft.academy("accelerator"));
         var ids = List.of(CommonProgramNodeIds.TRIGGER_CHAT, CommonProgramNodeIds.CHAT_TRIGGER_MESSAGE,
                 CommonProgramNodeIds.TEXT_SPLIT, CommonProgramNodeIds.TEXT_TO_VEC3,
                 CommonProgramNodeIds.BRANCH, CommonProgramNodeIds.VARIABLE_SET);
@@ -100,27 +100,17 @@ class ProgramTextNodesTest {
 
     private static ProgramTargetResolver resolver() {
         return new ProgramTargetResolver() {
-            public Object caster() {
-                return "caster";
-            }
-
+            public Object caster() { return "caster"; }
             public Optional<ProgramWorldPosition> positionOf(Object reference) {
                 return Optional.of(reference.equals("other")
                         ? new ProgramWorldPosition(ORIGIN.dimension(), 100, 70, 200) : ORIGIN);
             }
-
             public Optional<ProgramDirection> lookDirectionOf(Object reference) {
                 return Optional.of(new ProgramDirection(0, 0, 1));
             }
-
-            public List<?> entitiesAround(ProgramWorldPosition center, double radius) {
-                return List.of();
-            }
-
+            public List<?> entitiesAround(ProgramWorldPosition center, double radius) { return List.of(); }
             public Optional<ProgramBlockPosition> raycastBlock(ProgramWorldPosition origin,
-                                                               ProgramDirection direction, double distance) {
-                return Optional.empty();
-            }
+                    ProgramDirection direction, double distance) { return Optional.empty(); }
         };
     }
 
@@ -133,14 +123,8 @@ class ProgramTextNodesTest {
                 .execute(context, configuration, new ProgramInputView(inputs));
     }
 
-    private static ProgramValue<?> text(String value) {
-        return new ProgramValue<>(ProgramValueTypes.TEXT, value);
-    }
-
-    private static ProgramValue<?> integer(int value) {
-        return new ProgramValue<>(ProgramValueTypes.INTEGER, value);
-    }
-
+    private static ProgramValue<?> text(String value) { return new ProgramValue<>(ProgramValueTypes.TEXT, value); }
+    private static ProgramValue<?> integer(int value) { return new ProgramValue<>(ProgramValueTypes.INTEGER, value); }
     private static ProgramGraph.Edge edge(int from, String output, int to, String input) {
         return new ProgramGraph.Edge(new ProgramGraph.Endpoint(from, output), new ProgramGraph.Endpoint(to, input));
     }

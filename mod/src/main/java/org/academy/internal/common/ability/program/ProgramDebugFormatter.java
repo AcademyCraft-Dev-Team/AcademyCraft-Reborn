@@ -12,9 +12,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Locale;
 
-/**
- * Deterministic, bounded chat formatting for precision-operation diagnostics.
- */
 public final class ProgramDebugFormatter {
     public static final int MAX_LIST_ITEMS = 32;
     public static final int MAX_OUTPUT_LENGTH = 1024;
@@ -34,6 +31,10 @@ public final class ProgramDebugFormatter {
     }
 
     public static String formatValue(Object value) {
+        if (value instanceof org.academy.api.common.ability.program.ProgramStructureReference structure) {
+            return structure.reference().backend() + " [" + structure.reference().id()
+                    + ", " + structure.reference().dimension() + ", runtime=" + structure.runtimeId() + "]";
+        }
         if (value instanceof Entity entity) {
             return entity.getDisplayName().getString()
                     + " [" + BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType())

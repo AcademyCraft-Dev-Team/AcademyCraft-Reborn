@@ -6,39 +6,18 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashSet;
 import java.util.List;
 
-/**
- * An arbitrary set of chunks, stored as offsets from the set's own top-left corner.
- *
- * <p>Chunk selection is not always a rectangle: the player may ctrl-click isolated chunks, and the
- * target is derived from the source's shape rather than selected independently. Storing offsets makes
- * both cases natural — the same offset list applied to a different origin <em>is</em> the derived target
- * — and it makes the two sides of a swap equal in count and identical in shape by construction, so those
- * can no longer be invalid states.
- *
- * <p>Pairing is by offset index, which is why the order is preserved and transmitted rather than
- * recomputed: the client and server must agree on which chunk maps to which.
- */
 public record ChunkLeapSelection(ResourceKey<Level> dimension, int originChunkX, int originChunkZ,
                                  List<Offset> offsets) {
-    /**
-     * Largest selection, guarding both the wire and the amount of work a swap can represent.
-     */
+
     public static final int MAX_CHUNKS = 1024;
-    /**
-     * How far an offset may reach from the origin corner; bounds the transmitted values.
-     */
+
     public static final int MAX_OFFSET = 63;
 
-    /**
-     * One chunk's position relative to the selection origin.
-     */
     public record Offset(int dx, int dz) {
         public boolean inBounds() {
             return dx >= 0 && dz >= 0 && dx <= MAX_OFFSET && dz <= MAX_OFFSET;
@@ -46,7 +25,7 @@ public record ChunkLeapSelection(ResourceKey<Level> dimension, int originChunkX,
     }
 
     public ChunkLeapSelection {
-        // Normalise: offsets are never negative, or the origin would not be the top-left corner.
+
         offsets = List.copyOf(offsets.size() > MAX_CHUNKS ? offsets.subList(0, MAX_CHUNKS) : offsets);
     }
 
@@ -77,9 +56,6 @@ public record ChunkLeapSelection(ResourceKey<Level> dimension, int originChunkX,
         return offsets.isEmpty();
     }
 
-    /**
-     * Absolute chunk position of the offset at {@code index}.
-     */
     public ChunkPos chunkAt(int index) {
         var offset = offsets.get(index);
         return new ChunkPos(originChunkX + offset.dx(), originChunkZ + offset.dz());
@@ -93,19 +69,10 @@ public record ChunkLeapSelection(ResourceKey<Level> dimension, int originChunkX,
         return result;
     }
 
-    /**
-     * The same shape re-anchored at {@code target}: the auto-derived target selection.
-     *
-     * <p>Because the offsets are unchanged, the target has exactly the source's size and layout; only its
-     * position differs. This is what lets the player place a target with a single click.
-     */
     public ChunkLeapSelection anchoredAt(ResourceKey<Level> targetDimension, ChunkPos targetOrigin) {
         return new ChunkLeapSelection(targetDimension, targetOrigin.x(), targetOrigin.z(), offsets);
     }
 
-    /**
-     * True when this selection's chunks fall inside {@code region}; used to size the view lease.
-     */
     public ChunkLeapRegion bounds() {
         if (offsets.isEmpty()) return ChunkLeapRegion.ofChunks(dimension, originChunkX, originChunkZ, 1, 1);
         var maxDx = 0;
@@ -117,21 +84,12 @@ public record ChunkLeapSelection(ResourceKey<Level> dimension, int originChunkX,
         return ChunkLeapRegion.ofChunks(dimension, originChunkX, originChunkZ, maxDx + 1, maxDz + 1);
     }
 
-    /**
-     * Block position of a chunk's centre at the given surface height.
-     */
     public static BlockPos centreBlock(ChunkPos chunk, int y) {
         return new BlockPos(chunk.getMinBlockX() + 8, y, chunk.getMinBlockZ() + 8);
     }
 
-    /**
-     * Rebuilds a selection from a sequence of chunk positions, normalising to a top-left origin.
-     *
-     * <p>Used by the client when the player edits the selection by hand; the result is what gets
-     * transmitted, so both sides iterate the same offsets in the same order.
-     */
-    public static @Nullable ChunkLeapSelection of(ResourceKey<Level> dimension, Iterable<ChunkPos> chunks) {
-        var unique = new LinkedHashSet<ChunkPos>();
+    public static ChunkLeapSelection of(ResourceKey<Level> dimension, Iterable<ChunkPos> chunks) {
+        var unique = new java.util.LinkedHashSet<ChunkPos>();
         var minX = Integer.MAX_VALUE;
         var minZ = Integer.MAX_VALUE;
         for (var chunk : chunks) {
@@ -145,11 +103,11 @@ public record ChunkLeapSelection(ResourceKey<Level> dimension, int originChunkX,
         for (var chunk : unique) {
             var dx = chunk.x() - minX;
             var dz = chunk.z() - minZ;
-            // A selection spanning more than MAX_OFFSET cannot be expressed; drop the far chunks.
+
             if (dx > MAX_OFFSET || dz > MAX_OFFSET) continue;
             offsets.add(new Offset(dx, dz));
         }
-        // Sort for a deterministic wire order that both sides agree on.
+
         offsets.sort(Comparator.comparingInt(Offset::dz).thenComparingInt(Offset::dx));
         return new ChunkLeapSelection(dimension, minX, minZ, offsets);
     }

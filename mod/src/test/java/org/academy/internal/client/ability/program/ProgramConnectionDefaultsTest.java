@@ -3,7 +3,7 @@ package org.academy.internal.client.ability.program;
 import org.academy.api.common.ability.program.ProgramValueType;
 import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProgramConnectionDefaultsTest {
     @Test
     void scalarConstantsMatchDraggedInputsWithoutChangingPaletteDefaults() {
-        var catalog = AbilityProgramDefinitions.mentalout().editorCatalog();
+        var catalog = AbilityProgramDefinitions.require(org.academy.AcademyCraft.academy("accelerator")).editorCatalog();
         var entry = catalog.entry(CommonProgramNodeIds.SCALAR_CONSTANT);
         for (var type : new ProgramValueType[]{
                 ProgramValueTypes.FLOAT, ProgramValueTypes.INTEGER,
@@ -27,7 +27,7 @@ class ProgramConnectionDefaultsTest {
 
     @Test
     void downstreamComparisonMatchesFloatingPointOutput() {
-        var catalog = AbilityProgramDefinitions.mentalout().editorCatalog();
+        var catalog = AbilityProgramDefinitions.require(org.academy.AcademyCraft.academy("accelerator")).editorCatalog();
         var entry = catalog.entry(CommonProgramNodeIds.NUMERIC_COMPARE);
         var configuration = ProgramConfigurationOptions.defaultsForConnection(
                 catalog, entry, ProgramValueTypes.FLOAT, false);

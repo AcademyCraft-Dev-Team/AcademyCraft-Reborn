@@ -1,0 +1,14 @@
+package org.academy.api.common.structure;
+
+import net.minecraft.world.phys.AABB;
+
+import java.util.Objects;
+import java.util.UUID;
+
+public record StructurePhysicsRegionInfo(UUID id, AABB bounds, int structures, boolean resumeAllowed) {
+    public StructurePhysicsRegionInfo {
+        Objects.requireNonNull(id, "id");
+        StructurePhysics.requireBounds(bounds);
+        if (structures < 1) throw new IllegalArgumentException("A saved region must have a structure association");
+    }
+}

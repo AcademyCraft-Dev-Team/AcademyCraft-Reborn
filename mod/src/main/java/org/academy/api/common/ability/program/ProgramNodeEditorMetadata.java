@@ -4,15 +4,13 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
 import org.jspecify.annotations.Nullable;
 
-import java.util.*;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
-/**
- * Immutable editor presentation supplied by a registered program-node extension.
- *
- * <p>Configuration options are optional. Fields without options continue to use the editor's
- * validated text input, which is suitable for stable identifiers and bounded numeric values.</p>
- */
 public record ProgramNodeEditorMetadata(
         JsonElement defaultConfiguration,
         Group group,

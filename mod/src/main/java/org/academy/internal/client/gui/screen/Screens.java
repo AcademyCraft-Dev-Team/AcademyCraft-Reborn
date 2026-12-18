@@ -1,5 +1,8 @@
 package org.academy.internal.client.gui.screen;
 
+import org.academy.internal.common.world.level.block.EnergyLaserTowerBlock;
+import org.academy.internal.common.world.level.block.SatelliteLaunchPadBlock;
+import org.academy.internal.common.world.level.block.AerospaceSignalCabinBlock;
 import io.netty.buffer.Unpooled;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -67,6 +70,55 @@ public final class Screens {
                         var menu = MenuTypes.OMNI_CRAFTING_TABLE.get().create(containerId, inventory);
                         Minecraft.getInstance().player.containerMenu = menu;
                         Minecraft.getInstance().gui.setScreen(new OmniCraftingTableScreen(menu, inventory, Component.literal(title), pos));
+                    }
+                });
+        SCREEN_HANDLERS.put(AerospaceSignalCabinBlock.SCREEN,
+                (_, buf) -> {
+                    var containerId = buf.readVarInt();
+                    var title = buf.readUtf();
+                    var pos = buf.readBlockPos();
+                    if (Minecraft.getInstance().player != null) {
+                        var inventory = Minecraft.getInstance().player.getInventory();
+                        var menu = MenuTypes.AEROSPACE_SIGNAL_CABIN.get().create(containerId, inventory);
+                        var screen = AerospaceSignalCabinScreen.Companion.create(
+                                menu, inventory, Component.literal(title), pos
+                        );
+                        if (screen != null) {
+                            Minecraft.getInstance().player.containerMenu = screen.getMenu();
+                        }
+                        Minecraft.getInstance().gui.setScreen(screen);
+                    }
+                });
+        SCREEN_HANDLERS.put(SatelliteLaunchPadBlock.SCREEN,
+                (_, buf) -> {
+                    var containerId = buf.readVarInt();
+                    var title = buf.readUtf();
+                    var pos = buf.readBlockPos();
+                    if (Minecraft.getInstance().player != null) {
+                        var inventory = Minecraft.getInstance().player.getInventory();
+                        var menu = MenuTypes.SATELLITE_LAUNCH_PAD.get().create(containerId, inventory);
+                        var screen = SatelliteLaunchPadScreen.Companion.create(
+                                menu, inventory, Component.literal(title), pos
+                        );
+                        if (screen != null) {
+                            Minecraft.getInstance().player.containerMenu = screen.getMenu();
+                        }
+                        Minecraft.getInstance().gui.setScreen(screen);
+                    }
+                });
+        SCREEN_HANDLERS.put(EnergyLaserTowerBlock.SCREEN,
+                (_, buf) -> {
+                    var containerId = buf.readVarInt();
+                    var title = buf.readUtf();
+                    var pos = buf.readBlockPos();
+                    if (Minecraft.getInstance().player != null) {
+                        var inventory = Minecraft.getInstance().player.getInventory();
+                        var menu = MenuTypes.ENERGY_LASER_TOWER.get().create(containerId, inventory);
+                        var screen = EnergyLaserTowerScreen.Companion.create(menu, inventory, Component.literal(title), pos);
+                        if (screen != null) {
+                            Minecraft.getInstance().player.containerMenu = screen.getMenu();
+                        }
+                        Minecraft.getInstance().gui.setScreen(screen);
                     }
                 });
         SCREEN_HANDLERS.put(SolarGenBlock.SOLAR_GEN_SCREEN,

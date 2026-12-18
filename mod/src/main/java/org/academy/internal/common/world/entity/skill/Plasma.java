@@ -1,5 +1,6 @@
 package org.academy.internal.common.world.entity.skill;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -10,23 +11,29 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.damage.SkillDamageSource;
-import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.accelerator.PlasmaChargeVisuals;
-import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
+import org.academy.api.common.structure.upgrade.StructureDamage;
+import org.academy.api.common.structure.upgrade.StructureDamages;
+import org.academy.api.common.structure.upgrade.StructureOperation;
+import org.academy.api.common.structure.upgrade.StructurePathDamage;
 import org.academy.internal.common.network.SkillVfxState;
+import org.academy.internal.server.ability.SkillVfxService;
+import org.academy.internal.common.ability.Skills;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.sounds.SoundEvents;
-import org.academy.internal.common.util.LevelUtil;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
-import org.academy.internal.common.world.entity.RenderOnlyEntity;
-import org.academy.internal.server.ability.SkillVfxService;
+import org.academy.api.common.world.entity.RenderOnlyEntity;
+import org.academy.internal.server.time.TemporalEntityTracking;
 import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
+import java.util.function.Predicate;
 
 public class Plasma extends RenderOnlyEntity {
     private static final EntityDataAccessor<Float> GATHER_PROGRESS = SynchedEntityData.defineId(
@@ -38,10 +45,11 @@ public class Plasma extends RenderOnlyEntity {
     private static final EntityDataAccessor<Integer> OWNER_ENTITY_ID = SynchedEntityData.defineId(
             Plasma.class, EntityDataSerializers.INT
     );
-    private static final int MAX_LIFETIME = 20 * 30;
+    private static final int MAX_FLIGHT_TICKS = 20 * 30;
     private static final int LAUNCH_DELAY_TICKS = 4;
 
     private @Nullable UUID ownerUUID;
+    private @Nullable Predicate<LivingEntity> actorTargets;
     private @Nullable Vec3 targetPosition;
     private double travelSpeed;
     private float damage;
@@ -51,8 +59,9 @@ public class Plasma extends RenderOnlyEntity {
     private boolean destroyBlocks;
     private int proficiencyMilestone;
     private int launchDelayTicks;
-    private @Nullable Vec3 visualChargeOrigin;
-    private SkillVfxState.@Nullable Plasma visualSnapshot;
+    private int flightTicks;
+    private Vec3 visualChargeOrigin;
+    private SkillVfxState.Plasma visualSnapshot;
     private long visualReceivedAt;
 
     public Plasma(EntityType<?> entityType, Level level) {
@@ -69,6 +78,7 @@ public class Plasma extends RenderOnlyEntity {
     ) {
         final var rayCount = 24;
         final var goldenAngle = Mth.PI * (3.0 - Mth.sqrt((float) (5.0)));
+        var authority = new StructureDamage.ActiveActor(new StructureOperation.ActorContext(level, owner));
         for (var index = 0; index < rayCount; index++) {
             var y = 1.0 - 2.0 * (index + 0.5) / rayCount;
             var horizontal = Mth.sqrt((float) (Math.max(0.0, 1.0 - y * y)));
@@ -78,16 +88,30 @@ public class Plasma extends RenderOnlyEntity {
                     y,
                     Mth.sin(angle) * horizontal
             );
-            LevelUtil.destroyBlocksAlongPathSilently(
-                    level,
-                    center,
-                    center.add(direction.scale(radius)),
-                    0.7f,
-                    3,
-                    true,
-                    false,
-                    owner
-            );
+            StructurePathDamage.Request ray;
+            try {
+                ray = new StructurePathDamage.Request(center, center.add(direction.scale(radius)), 0.7f,
+                        3, StructureDamage.DropPolicy.NO_DROPS, false, true, false, true, true, null);
+            } catch (IllegalArgumentException invalidPath) {
+                continue;
+            }
+            StructureDamages.service().path(authority, ray, new PlasmaTransmission(radius));
+        }
+    }
+
+    private static final class PlasmaTransmission implements StructurePathDamage.Transmission {
+        private double power;
+
+        private PlasmaTransmission(float power) {
+            this.power = power;
+        }
+
+        @Override
+        public boolean passes(BlockState state, BlockGetter view, BlockPos position, double traveled) {
+            if (!state.is(net.minecraft.tags.BlockTags.DRAGON_IMMUNE)) return true;
+
+            power -= (state.getExplosionResistance(view, position, null) + .3) * .3;
+            return power > traveled * .75;
         }
     }
 
@@ -101,13 +125,9 @@ public class Plasma extends RenderOnlyEntity {
     @Override
     public void tick() {
         super.tick();
-        if (level().isClientSide()) return;
-        if (tickCount > MAX_LIFETIME) {
-            discard();
-            return;
-        }
-        if (!isLaunched()) return;
-        if (targetPosition == null) {
+        if (level().isClientSide() || !isLaunched()) return;
+        var target = targetPosition;
+        if (++flightTicks > MAX_FLIGHT_TICKS || target == null) {
             discard();
             return;
         }
@@ -117,18 +137,16 @@ public class Plasma extends RenderOnlyEntity {
             return;
         }
 
-        var delta = targetPosition.subtract(position());
+        var delta = target.subtract(position());
         var distance = delta.length();
-        if (distance <= Math.max(0.05, travelSpeed)) {
-            setPos(targetPosition);
-            impact();
-            discard();
-            return;
-        }
-
-        var movement = delta.scale(travelSpeed / distance);
+        var finalStep = distance <= travelSpeed;
+        var movement = finalStep ? delta : delta.scale(travelSpeed / distance);
         setDeltaMovement(movement);
         move(MoverType.SELF, movement);
+        if (finalStep && position().distanceToSqr(target) <= 1.0E-12 && !TemporalEntityTracking.blockMotion(this)) {
+            impact();
+            discard();
+        }
     }
 
     public void launch(UUID ownerUUID, Vec3 targetPosition, double travelSpeed,
@@ -136,7 +154,7 @@ public class Plasma extends RenderOnlyEntity {
                        boolean destroyBlocks, int proficiencyMilestone) {
         launch(ownerUUID, targetPosition, travelSpeed, damage, damageRadius, explosionPower,
                 destroyBlocks, proficiencyMilestone,
-                PlasmaChargeVisuals.formation(getGatherProgress()));
+                org.academy.internal.common.ability.accelerator.PlasmaChargeVisuals.formation(getGatherProgress()));
     }
 
     public void launch(UUID ownerUUID, Vec3 targetPosition, double travelSpeed,
@@ -151,20 +169,30 @@ public class Plasma extends RenderOnlyEntity {
         this.destroyBlocks = destroyBlocks;
         this.proficiencyMilestone = Math.clamp(proficiencyMilestone, 0, 3);
         this.launchDelayTicks = LAUNCH_DELAY_TICKS;
+        this.flightTicks = 0;
         this.launchScale = Float.isFinite(launchScale) ? Math.clamp(launchScale, 0f, 1f) : 0f;
         entityData.set(LAUNCHED, true);
+    }
+
+    private float impactVolume = 1f;
+
+    public void launchForActor(LivingEntity owner, Vec3 target, double speed, float damage,
+                               float radius, int milestone, Predicate<LivingEntity> permitted, float volume) {
+        actorTargets = java.util.Objects.requireNonNull(permitted);
+        impactVolume = Math.clamp(volume, 0f, 1f);
+        launch(owner.getUUID(), target, speed, damage, radius, 0, false, milestone);
     }
 
     private void impact() {
         if (!(level() instanceof ServerLevel level)) return;
         var impact = position();
         SkillVfxService.plasmaImpact(level, impact, damageRadius);
-        var owner = ownerUUID == null
-                ? null
-                : level.getServer().getPlayerList().getPlayer(ownerUUID);
+        var sourceEntity = ownerUUID == null ? null : actorTargets == null
+                ? level.getServer().getPlayerList().getPlayer(ownerUUID) : level.getEntity(ownerUUID);
+        LivingEntity owner = sourceEntity instanceof LivingEntity living ? living : null;
 
         level.playSound(null, impact.x, impact.y, impact.z,
-                SoundEvents.PLASMA_GENERATION_BOOM.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
+                SoundEvents.PLASMA_GENERATION_BOOM.get(), SoundSource.PLAYERS, impactVolume, 1.0f);
 
         if (owner != null && damage > 0.0f && damageRadius > 0.0f) {
             var source = SkillDamageSource.of(
@@ -178,7 +206,7 @@ public class Plasma extends RenderOnlyEntity {
                     LivingEntity.class,
                     area,
                     target -> target != owner
-                            && target.isAlive()
+                            && target.isAlive() && (actorTargets == null || actorTargets.test(target))
                             && target.distanceToSqr(impact) <= radiusSquared
             )) {
                 SkillDamageUtil.applyVerifiedTrueHealth(target, source, damage);
@@ -190,7 +218,7 @@ public class Plasma extends RenderOnlyEntity {
                         for (var target : level.getEntitiesOfClass(
                                 LivingEntity.class,
                                 area,
-                                entity -> entity != owner && entity.isAlive()
+                                entity -> entity != owner && entity.isAlive() && (actorTargets == null || actorTargets.test(entity))
                                         && entity.distanceToSqr(impact) <= radiusSquared)) {
                             SkillDamageUtil.applyVerifiedTrueHealth(
                                     target, source, damage * 0.08f);
@@ -200,35 +228,19 @@ public class Plasma extends RenderOnlyEntity {
             }
         }
 
-        if (destroyBlocks && owner != null && explosionPower > 0.0f) {
-            destroyExplosionBlocks(level, owner, impact, explosionPower);
+        if (destroyBlocks && owner instanceof ServerPlayer player && explosionPower > 0.0f) {
+            destroyExplosionBlocks(level, player, impact, explosionPower);
         }
     }
 
     @Override
-    public boolean broadcastToPlayer(ServerPlayer player) {
-        return false;
-    }
+    public boolean broadcastToPlayer(ServerPlayer player) { return false; }
 
-    public Vec3 visualTarget() {
-        return targetPosition == null ? position() : targetPosition;
-    }
-
-    public float visualSpeed() {
-        return (float) travelSpeed;
-    }
-
-    public int visualLaunchDelay() {
-        return launchDelayTicks;
-    }
-
-    public float getLaunchScale() {
-        return launchScale;
-    }
-
-    public @Nullable Vec3 visualChargeOrigin() {
-        return visualChargeOrigin;
-    }
+    public Vec3 visualTarget() { return targetPosition == null ? position() : targetPosition; }
+    public float visualSpeed() { return (float) travelSpeed; }
+    public int visualLaunchDelay() { return launchDelayTicks; }
+    public float getLaunchScale() { return launchScale; }
+    public Vec3 visualChargeOrigin() { return visualChargeOrigin; }
 
     public void applyVisualSnapshot(SkillVfxState.Plasma state, float elapsed) {
         if (!level().isClientSide()) throw new IllegalStateException("Visual snapshot on server");
@@ -244,8 +256,8 @@ public class Plasma extends RenderOnlyEntity {
     public Vec3 visualPosition() {
         var state = visualSnapshot;
         if (state == null) return position();
-        var elapsed = Math.min(25f, (System.nanoTime() - visualReceivedAt) / 50_000_000f);
-        // Charge/focus capture this position once, before the mirror has ever ticked.
+        float elapsed = Math.min(25f, (System.nanoTime() - visualReceivedAt) / 50_000_000f);
+
         return state.positionAt(elapsed);
     }
 

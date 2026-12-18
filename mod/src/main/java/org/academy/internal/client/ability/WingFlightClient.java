@@ -1,5 +1,6 @@
 package org.academy.internal.client.ability;
 
+import org.academy.api.common.ability.WingPose;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -47,7 +48,7 @@ public final class WingFlightClient {
     }
 
     private static boolean down(int key) {
-        return InputSystem.isDown(InputSystem.InputType.KEYBOARD, key);
+        return InputSystem.rawDown(InputSystem.InputType.KEYBOARD, key);
     }
 
     public static boolean travel(LocalPlayer player) {
@@ -73,7 +74,7 @@ public final class WingFlightClient {
         // Retain the original air drag, with no gravity during hover. No server velocity echo is needed.
         player.setDeltaMovement(WingFlightMotion.afterMove(player.getDeltaMovement(), input.buttons()));
         player.setData(AttachmentTypes.WING_FLIGHT_POSE.get(), input.has(WingControlIntent.BOOST)
-                ? WingFlightPose.Pose.FAST : input.buttons() != 0 ? WingFlightPose.Pose.SLOW
+                ? WingPose.FAST : input.buttons() != 0 ? WingPose.SLOW
                 : WingFlightPose.coastingPose(player));
         return true;
     }

@@ -1,6 +1,7 @@
 # User-specific stuff
 .idea/*
 !.idea/icon.svg
+!.idea/misc.xml
 !.idea/dictionaries
 !.idea/inspectionProfiles
 
@@ -60,6 +61,7 @@ hs_err_pid*
 
 # Icon must end with two \r
 Icon
+!/mod/src/main/resources/assets/academy/textures/gui/icon/
 
 # Thumbnails
 ._*
@@ -130,6 +132,7 @@ runs/
 *.py
 *.txt
 !mod/src/main/resources/assets/academy/gui/ability_developer_gui_layout.txt
+!addon/src/main/resources/assets/academy/gui/ability_developer_extension.txt
 *.exe
 
 .vscode

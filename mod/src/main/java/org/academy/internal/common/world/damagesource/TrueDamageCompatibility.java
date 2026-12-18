@@ -10,7 +10,6 @@ import org.academy.AcademyCraft;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
 import org.academy.internal.server.damage.HealthLossGuards;
-import org.academy.mixin.common.LivingEntityDamageInvoker;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -18,14 +17,6 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 
-/**
- * Compatibility bridge for verified true damage.
- *
- * <p>CTA and VEC keep their full authoritative-health subtraction, but custom entity overrides
- * still receive a non-mutating notification pass. Lethal damage first offers the override its
- * normal death callback, then enters the vanilla death implementation directly if the override
- * short-circuits it. This avoids javaagents and raw memory access.</p>
- */
 public final class TrueDamageCompatibility {
     private static final Logger LOGGER = AcademyCraft.getLogger();
     private static final ThreadLocal<HurtProbe> HURT_PROBE = new ThreadLocal<>();
@@ -50,10 +41,6 @@ public final class TrueDamageCompatibility {
     private TrueDamageCompatibility() {
     }
 
-    /**
-     * Runs a custom hurt override without allowing its ordinary health path to replace or cap the
-     * authoritative CTA/VEC subtraction that follows.
-     */
     public static void notifyCustomHurt(
             LivingEntity target,
             ServerLevel level,
@@ -92,11 +79,6 @@ public final class TrueDamageCompatibility {
         }
     }
 
-    /**
-     * Called at the head of LivingEntity.hurtServer. Returning true suppresses only the base
-     * health mutation reached from a custom notification pass; the custom override itself has
-     * already run.
-     */
     public static boolean isHurtNotification(LivingEntity target) {
         var probe = HURT_PROBE.get();
         return probe != null && probe.target == target;
@@ -107,10 +89,6 @@ public final class TrueDamageCompatibility {
         return probe != null && probe.target == target && probe.source == source;
     }
 
-    /**
-     * Called by the LivingEntity.die mixin so the dispatcher can distinguish a custom override
-     * that deliberately stopped before vanilla death from a normal cancellable death event.
-     */
     public static void onVanillaDieEntered(LivingEntity target, DamageSource source) {
         var attempt = DEATH_ATTEMPT.get();
         if (attempt != null && attempt.target == target && attempt.source == source) {
@@ -118,62 +96,8 @@ public final class TrueDamageCompatibility {
         }
     }
 
-    /**
-     * Completes lethal true damage without allowing a custom die override to restore the health
-     * that CTA/VEC already depleted. A normal death-event cancellation remains authoritative.
-     */
-    public static boolean completeLethalDamage(
-            ServerLevel level,
-            LivingEntity target,
-            DamageSource source
-    ) {
-        if (level == null || target == null || source == null) return false;
-        if (isDeathCommitted(target)) {
-            enforceDepletedHealth(target);
-            return true;
-        }
-
-        var previous = DEATH_ATTEMPT.get();
-        var attempt = new DeathAttempt(target, source);
-        DEATH_ATTEMPT.set(attempt);
-        try {
-            try {
-                target.die(source);
-            } catch (Throwable error) {
-                LOGGER.warn(
-                        "Custom true-damage death callback failed for {}",
-                        target.getStringUUID(),
-                        error
-                );
-            }
-            if (isDeathCommitted(target)) {
-                enforceDepletedHealth(target);
-                return true;
-            }
-
-            // If LivingEntity.die was entered, a normal death hook canceled the sequence. Respect
-            // that cancellation instead of posting the event a second time.
-            if (!needsVanillaDeathFallback(isDeathCommitted(target), attempt.vanillaEntered)) {
-                restoreCanceledDeathHealth(target);
-                return false;
-            }
-
-            if (invokeVanillaDie(target, source) && isDeathCommitted(target)) {
-                enforceDepletedHealth(target);
-                return true;
-            }
-
-            if (!attempt.vanillaEntered && forceVanillaDeath(level, target, source)) {
-                enforceDepletedHealth(target);
-                return true;
-            }
-
-            restoreCanceledDeathHealth(target);
-            return false;
-        } finally {
-            if (previous == null) DEATH_ATTEMPT.remove();
-            else DEATH_ATTEMPT.set(previous);
-        }
+    public static boolean completeLethalDamage(ServerLevel level, LivingEntity target, DamageSource source) {
+        return org.academy.api.server.entity.EntityDeathService.completeLethalDamage(level, target, source);
     }
 
     static boolean needsVanillaDeathFallback(boolean deathCommitted, boolean vanillaEntered) {
@@ -207,13 +131,13 @@ public final class TrueDamageCompatibility {
             if (target.isSleeping()) target.stopSleeping();
             target.stopUsingItem();
 
-            ((LivingEntityDamageInvoker) target).academy$handleKillingBlow();
+            target.handleKillingBlow();
             target.getCombatTracker().recheckStatus();
 
             var killer = source.getEntity();
             if (killer == null || !killer.killedEntity(level, target, source)) {
                 target.gameEvent(GameEvent.ENTITY_DIE);
-                ((LivingEntityDamageInvoker) target).academy$dropAllDeathLoot(level, source);
+                target.dropAllDeathLoot(level, source);
             }
             level.broadcastEntityEvent(target, (byte) 3);
             target.setPose(Pose.DYING);

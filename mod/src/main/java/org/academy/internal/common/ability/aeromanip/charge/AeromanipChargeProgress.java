@@ -1,8 +1,5 @@
 package org.academy.internal.common.ability.aeromanip.charge;
 
-/**
- * Client presentation state; predicted progress never grants a release tier.
- */
 public final class AeromanipChargeProgress {
     private long gesture;
     private int confirmedTier = -1;
@@ -27,6 +24,10 @@ public final class AeromanipChargeProgress {
     }
 
     public boolean awaitingConfirmation(long predictedTicks) {
-        return confirmedTier < AeromanipChargeTier.fromTicks(predictedTicks).ordinal();
+        return awaitingConfirmation(predictedTicks, false);
+    }
+
+    public boolean awaitingConfirmation(long predictedTicks, boolean laminarCut) {
+        return confirmedTier < AeromanipChargeTier.fromTicks(predictedTicks, laminarCut).ordinal();
     }
 }

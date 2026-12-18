@@ -115,7 +115,6 @@ public final class R {
 
     public static final class textures {
         public static final Identifier ICON_AEROMANIP = academy("textures/ability/aeromanip/icon.png");
-        public static final Identifier ICON_DARKMATTER = academy("textures/ability/darkmatter/icon.png");
         public static final Identifier SP_BAR_VALUE = academy("textures/hud/sp_bar_value.png");
         public static final Identifier arc = academy("textures/ability/electromaster/skill/arc_generate/effect/line_segment.png");
         public static final Identifier magnet_manipulation_icon = academy("textures/ability/electromaster/skill/magnet_manipulation/icon.png");
@@ -136,6 +135,7 @@ public final class R {
         public static final Identifier particle_wave_cannon_icon = academy("textures/ability/meltdowner/skill/particle_wave_cannon/icon.png");
         public static final Identifier jet_strike_icon = academy("textures/ability/meltdowner/skill/jet_strike/icon.png");
         public static final Identifier auto_cruise_beam_cannon_icon = academy("textures/ability/meltdowner/skill/auto_cruise_beam_cannon/icon.png");
+        public static final Identifier zero_dimension_point_icon = academy("textures/ability/meltdowner/skill/zero_dimension_point/icon.png");
         public static final Identifier threatening_teleport_icon = academy("textures/ability/teleport/skill/threatening_teleport/icon.png");
         public static final Identifier space_folding_theorem_icon = academy("textures/ability/teleport/skill/space_folding_theorem/icon.png");
         public static final Identifier self_teleport_icon = academy("textures/ability/teleport/skill/self_teleport/icon.png");
@@ -148,20 +148,6 @@ public final class R {
         public static final Identifier defensive_teleport_icon = academy("textures/ability/teleport/skill/defensive_teleport/icon.png");
         public static final Identifier chunk_leap_icon = academy("textures/ability/teleport/skill/chunk_leap/icon.png");
         public static final Identifier teleport_cursor = academy("textures/ability/teleport/effect/teleport_cursor.png");
-        public static final Identifier darkmatter_shaping_icon = academy("textures/ability/darkmatter/skill/darkmatter_shaping/icon.png");
-        public static final Identifier darkmatter_disassemble_icon = academy("textures/ability/darkmatter/skill/darkmatter_disassemble/icon.png");
-        public static final Identifier darkmatter_phase_tuning_icon = academy("textures/ability/darkmatter/skill/darkmatter_phase_tuning/icon.png");
-        public static final Identifier darkmatter_cut_icon = academy("textures/ability/darkmatter/skill/darkmatter_cut/icon.png");
-        public static final Identifier darkmatter_cut_slash_effect_1 = academy("textures/ability/darkmatter/skill/darkmatter_cut/effect/darkmatter_cut_slash_1.png");
-        public static final Identifier darkmatter_cut_slash_effect_2 = academy("textures/ability/darkmatter/skill/darkmatter_cut/effect/darkmatter_cut_slash_2.png");
-        public static final Identifier darkmatter_cut_slash_effect_3 = academy("textures/ability/darkmatter/skill/darkmatter_cut/effect/darkmatter_cut_slash_3.png");
-        public static final Identifier darkmatter_cut_slash_effect_4 = academy("textures/ability/darkmatter/skill/darkmatter_cut/effect/darkmatter_cut_slash_4.png");
-        public static final Identifier darkmatter_radiation_icon = academy("textures/ability/darkmatter/skill/darkmatter_radiation/icon.png");
-        public static final Identifier darkmatter_repair_icon = academy("textures/ability/darkmatter/skill/darkmatter_repair/icon.png");
-        public static final Identifier darkmatter_creation_icon = academy("textures/ability/darkmatter/skill/darkmatter_creation/icon.png");
-        public static final Identifier darkmatter_beetle = academy("textures/entity/darkmatter_beetle.png");
-        public static final Identifier darkmatter_six_wings_icon = academy("textures/ability/darkmatter/skill/darkmatter_six_wings/icon.png");
-        public static final Identifier darkmatter_six_wings_effect = academy("textures/ability/darkmatter/skill/darkmatter_six_wings/effect/darkmatter_six_wings.png");
         public static final Identifier reflection_filter_icon = academy("textures/ability/accelerator/skill/reflection_filter/icon.png");
         public static final Identifier vector_blast_icon = academy("textures/ability/accelerator/skill/vector_blast/icon.png");
         public static final Identifier kinetic_energy_applied_icon = academy("textures/ability/accelerator/skill/kinetic_energy_applied/icon.png");
@@ -238,6 +224,7 @@ public final class R {
             public static final class accelerator {
                 public static final Identifier icon = academy("textures/ability/accelerator/icon.png");
                 public static final Identifier icon_glow = academy("textures/ability/accelerator/icon_glow.png");
+                public static final Identifier icon_overlay = academy("textures/ability/accelerator/icon_overlay.png");
 
                 private accelerator() {
                 }
@@ -325,6 +312,7 @@ public final class R {
             public static final class electromaster {
                 public static final Identifier icon = academy("textures/ability/electromaster/icon.png");
                 public static final Identifier icon_glow = academy("textures/ability/electromaster/icon_glow.png");
+                public static final Identifier icon_overlay = academy("textures/ability/electromaster/icon_overlay.png");
 
                 private electromaster() {
                 }
@@ -403,6 +391,7 @@ public final class R {
             public static final class level0 {
                 public static final Identifier icon = academy("textures/ability/level0/icon.png");
                 public static final Identifier icon_glow = academy("textures/ability/level0/icon_glow.png");
+                public static final Identifier icon_overlay = academy("textures/ability/level0/icon_overlay.png");
 
                 private level0() {
                 }
@@ -472,6 +461,7 @@ public final class R {
             public static final class meltdowner {
                 public static final Identifier icon = academy("textures/ability/meltdowner/icon.png");
                 public static final Identifier icon_glow = academy("textures/ability/meltdowner/icon_glow.png");
+                public static final Identifier icon_overlay = academy("textures/ability/meltdowner/icon_overlay.png");
 
                 private meltdowner() {
                 }
@@ -487,84 +477,10 @@ public final class R {
                 }
             }
 
-            public static final class mentalout {
-                public static final Identifier icon = academy("textures/ability/mentalout/icon.png");
-
-                private mentalout() {
-                }
-
-                public static final class skill {
-                    private skill() {
-                    }
-
-                    public static final class impression_manipulation {
-                        public static final Identifier icon = academy("textures/ability/mentalout/skill/impression_manipulation/icon.png");
-
-                        private impression_manipulation() {
-                        }
-                    }
-
-                    public static final class mental_intervention {
-                        public static final Identifier icon = academy("textures/ability/mentalout/skill/mental_intervention/icon.png");
-
-                        private mental_intervention() {
-                        }
-                    }
-
-                    public static final class mental_intrusion {
-                        public static final Identifier icon = academy("textures/ability/mentalout/skill/mental_intrusion/icon.png");
-
-                        private mental_intrusion() {
-                        }
-                    }
-
-                    public static final class mental_takeover {
-                        public static final Identifier icon = academy("textures/ability/mentalout/skill/mental_takeover/icon.png");
-
-                        private mental_takeover() {
-                        }
-                    }
-
-                    public static final class mental_stupor {
-                        public static final Identifier icon = academy("textures/ability/mentalout/skill/mental_stupor/icon.png");
-
-                        private mental_stupor() {
-                        }
-                    }
-
-                    public static final class target_misidentification {
-                        public static final Identifier icon = academy("textures/ability/mentalout/skill/target_misidentification/icon.png");
-
-                        private target_misidentification() {
-                        }
-                    }
-
-                    public static final class sensory_distortion {
-                        public static final Identifier icon = academy("textures/ability/mentalout/skill/sensory_distortion/icon.png");
-
-                        private sensory_distortion() {
-                        }
-                    }
-
-                    public static final class precision_operation {
-                        public static final Identifier icon = academy("textures/ability/mentalout/skill/precision_operation/icon.png");
-
-                        private precision_operation() {
-                        }
-                    }
-
-                    public static final class wide_area_interference {
-                        public static final Identifier icon = precision_operation.icon;
-
-                        private wide_area_interference() {
-                        }
-                    }
-                }
-            }
-
             public static final class teleport {
                 public static final Identifier icon = academy("textures/ability/teleport/icon.png");
                 public static final Identifier icon_glow = academy("textures/ability/teleport/icon_glow.png");
+                public static final Identifier icon_overlay = academy("textures/ability/teleport/icon_overlay.png");
 
                 private teleport() {
                 }
@@ -646,6 +562,9 @@ public final class R {
             public static final class icon {
                 public static final Identifier add = academy("textures/gui/icon/add.png");
                 public static final Identifier arrow = academy("textures/gui/icon/arrow.png");
+                public static final Identifier arrow_foward = academy("textures/gui/icon/arrow_foward.png");
+                public static final Identifier arrow_back = academy("textures/gui/icon/arrow_back.png");
+                public static final Identifier icon_nocategory = academy("textures/gui/icon/icon_nocategory.png");
                 public static final Identifier close = academy("textures/gui/icon/close.png");
                 public static final Identifier icon_accelerator = academy("textures/gui/icon/icon_accelerator.png");
                 public static final Identifier icon_connected = academy("textures/gui/icon/icon_connected.png");
@@ -864,41 +783,6 @@ public final class R {
             public static final float row_height = 14f;
 
             private music_player() {
-            }
-        }
-
-        public static final class darkmatter_creation {
-            public static final float panel_width = 540f;
-            public static final float panel_height = 320f;
-            public static final float panel_min_width = 300f;
-            public static final float panel_min_height = 220f;
-            public static final float panel_margin = 12f;
-            public static final float panel_alpha = 0.43f;
-            public static final float title_height = 18f;
-            public static final float tab_height = 19f;
-            public static final float tab_gap = 3f;
-            public static final float slot_button_width = 34f;
-            public static final float slot_button_height = 18f;
-            public static final float action_button_height = 20f;
-            public static final float save_button_width = 92f;
-            public static final float summon_button_width = 100f;
-            public static final float preview_width = 166f;
-            public static final int accent = 0xFF55C8E8;
-            public static final int control = 0x45101820;
-            public static final int control_hover = 0x70465A64;
-            public static final int control_active = 0x9855C8E8;
-            public static final int rail_idle = 0x55FFFFFF;
-            public static final int danger = 0xA0502028;
-            public static final int danger_base = 0x60402028;
-            public static final int danger_pressed = 0xD0783038;
-            public static final int rule_soft = 0x60FFFFFF;
-            public static final int divider = 0x28FFFFFF;
-            public static final int seek_track = 0x50101820;
-            public static final int tooltip_bg = 0xD9101010;
-            public static final int tooltip_text = 0xFFFFFFFF;
-            public static final int tooltip_description = 0xFF9AA4AA;
-
-            private darkmatter_creation() {
             }
         }
 

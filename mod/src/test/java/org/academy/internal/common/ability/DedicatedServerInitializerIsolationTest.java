@@ -1,7 +1,6 @@
 package org.academy.internal.common.ability;
 
 import org.academy.AcademyCraftServer;
-import org.academy.internal.common.ability.mentalout.precision.PrecisionOperationManager;
 import org.academy.internal.common.ability.proficiency.ProficiencySkillSettings;
 import org.academy.internal.common.ability.program.AbilityProgramManager;
 import org.academy.internal.common.network.MusicSyncPackets;
@@ -25,8 +24,7 @@ class DedicatedServerInitializerIsolationTest {
             DestroyBlocksSetting.class,
             ProficiencySkillSettings.class,
             MusicSyncPackets.class,
-            AbilityProgramManager.class,
-            PrecisionOperationManager.class
+            AbilityProgramManager.class
     );
     private static final List<String> CLIENT_CLASS_PREFIXES = List.of(
             "net/minecraft/client/",
