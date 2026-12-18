@@ -10,6 +10,7 @@ object HudLayout {
     enum class Anchor {
         TOP_LEFT,
         TOP_RIGHT,
+        CENTER,
         CENTER_LEFT,
         CENTER_RIGHT
     }
@@ -23,6 +24,24 @@ object HudLayout {
         private val defaultOffsetX: Float,
         private val defaultOffsetY: Float
     ) {
+        AEROMANIP_CHARGE(
+            "aeromanip_charge",
+            "hud.academy.layout.region.aeromanip_charge",
+            168f,
+            29f,
+            Anchor.CENTER,
+            0f,
+            53f
+        ),
+        DARKMATTER_COMBAT(
+            "darkmatter_combat",
+            "hud.academy.layout.region.darkmatter_combat",
+            144f,
+            29f,
+            Anchor.CENTER,
+            0f,
+            20f
+        ),
         TOGGLE_STATUS(
             "toggle_status",
             "hud.academy.layout.region.ability_status",
@@ -130,13 +149,14 @@ object HudLayout {
         }
 
         private fun anchorX(screenWidth: Float, width: Float): Float = when (anchor) {
+            Anchor.CENTER -> (screenWidth - width) / 2f + defaultOffsetX
             Anchor.TOP_LEFT, Anchor.CENTER_LEFT -> defaultOffsetX
             Anchor.TOP_RIGHT, Anchor.CENTER_RIGHT -> screenWidth - width + defaultOffsetX
         }
 
         private fun anchorY(screenHeight: Float, height: Float): Float = when (anchor) {
             Anchor.TOP_LEFT, Anchor.TOP_RIGHT -> defaultOffsetY
-            Anchor.CENTER_LEFT, Anchor.CENTER_RIGHT -> (screenHeight - height) / 2f + defaultOffsetY
+            Anchor.CENTER, Anchor.CENTER_LEFT, Anchor.CENTER_RIGHT -> (screenHeight - height) / 2f + defaultOffsetY
         }
     }
 

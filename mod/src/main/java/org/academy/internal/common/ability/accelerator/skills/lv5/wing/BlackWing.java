@@ -28,7 +28,9 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.ability.WingFlightClient;
 import org.academy.internal.client.config.WingFlightConfig;
@@ -245,12 +247,16 @@ public final class BlackWing extends Skill {
         public static void handleToggle(TogglePacket packet) {
             var player = packet.getPacketListener().getPlayer();
             var skill = Skills.BLACK_WING.get();
-            if (!skill.isEnabled(player)) {
+            var enabling = !skill.isEnabled(player);
+            if (enabling) {
                 StormWing.Server.forceDeactivate(player);
                 WhiteWing.Server.forceDeactivate(player);
                 PlatinumWing.Server.forceDeactivate(player);
             }
             skill.toggle(player);
+            if (enabling && skill.isEnabled(player)) {
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_WING_SURGE, 13);
+            }
             WingFlightSupport.sync(player, AttachmentTypes.ACTIVATED_BLACK_WING.get(),
                     skill.isEnabled(player));
             refreshSession(player);
@@ -291,6 +297,7 @@ public final class BlackWing extends Skill {
             session.lastAttack = packet;
             sendObservers(player, observer -> MisakaNetworkServer.send(observer, packet));
             WingFlightSupport.fanAttack(player, Skills.BLACK_WING.get());
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.SLASH_SWEEP, 8);
         }
 
         private static List<Vec3> attackTargets(ServerPlayer player, VortexAttackPattern pattern) {

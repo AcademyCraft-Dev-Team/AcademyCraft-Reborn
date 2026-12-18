@@ -1,6 +1,7 @@
 package org.academy.internal.client.app.tutorial
 
 import com.mojang.renderpearl.api.textures.FilterMode
+import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.ItemLike
 import org.academy.api.client.gui.drawable.ColorDrawable
 import org.academy.api.client.gui.drawable.StateListDrawable
@@ -12,169 +13,40 @@ import org.academy.api.client.gui.widget.*
 import org.academy.api.client.resources.R
 import org.academy.api.common.util.L10n
 import java.util.function.Consumer
-import net.minecraft.world.item.Items as VanillaItems
-import org.academy.internal.common.world.item.Items as AcademyItems
 
 object TutorialUi {
-    private data class Recipe(
-        val rows: List<List<ItemLike?>>,
-        val result: ItemLike
-    )
-
-    private data class Page(
-        val id: String,
-        val keyNav: String,
-        val keyEyebrow: String,
-        val keyTitle: String,
-        val keyBrief: String,
-        val keysBody: List<String>,
-        val stage: Int? = null,
-        val recipe: Recipe? = null,
-        val keyPreview: String? = null
-    )
-
-    private val pages = listOf(
-        Page(
-            "project", "app.academy.tutorial.nav.project", "app.academy.tutorial.eyebrow.project",
-            "app.academy.tutorial.page.project.title", "app.academy.tutorial.page.project.brief",
-            listOf("app.academy.tutorial.page.project.body.1", "app.academy.tutorial.page.project.body.2"),
-            keyPreview = "app.academy.tutorial.page.project.preview"
-        ),
-        Page(
-            "route", "app.academy.tutorial.nav.route", "app.academy.tutorial.eyebrow.route",
-            "app.academy.tutorial.page.route.title", "app.academy.tutorial.page.route.brief",
-            listOf("app.academy.tutorial.page.route.body.1", "app.academy.tutorial.page.route.body.2"),
-            stage = 0, keyPreview = "app.academy.tutorial.page.route.preview"
-        ),
-        Page(
-            "step_1", "app.academy.tutorial.nav.step.1", "app.academy.tutorial.eyebrow.tutorial",
-            "app.academy.tutorial.page.step.1.title", "app.academy.tutorial.page.step.1.brief",
-            listOf("app.academy.tutorial.page.step.1.body.1", "app.academy.tutorial.page.step.1.body.2"),
-            stage = 1, keyPreview = "app.academy.tutorial.page.step.1.preview"
-        ),
-        Page(
-            "step_2", "app.academy.tutorial.nav.step.2", "app.academy.tutorial.eyebrow.tutorial",
-            "app.academy.tutorial.page.step.2.title", "app.academy.tutorial.page.step.2.brief",
-            listOf("app.academy.tutorial.page.step.2.body.1", "app.academy.tutorial.page.step.2.body.2"),
-            stage = 2, keyPreview = "app.academy.tutorial.page.step.2.preview"
-        ),
-        Page(
-            "step_3", "app.academy.tutorial.nav.step.3", "app.academy.tutorial.eyebrow.tutorial",
-            "app.academy.tutorial.page.step.3.title", "app.academy.tutorial.page.step.3.brief",
-            listOf("app.academy.tutorial.page.step.3.body.1", "app.academy.tutorial.page.step.3.body.2"),
-            stage = 3, keyPreview = "app.academy.tutorial.page.step.3.preview"
-        ),
-        Page(
-            "step_4", "app.academy.tutorial.nav.step.4", "app.academy.tutorial.eyebrow.tutorial",
-            "app.academy.tutorial.page.step.4.title", "app.academy.tutorial.page.step.4.brief",
-            listOf("app.academy.tutorial.page.step.4.body.1", "app.academy.tutorial.page.step.4.body.2"),
-            stage = 4, keyPreview = "app.academy.tutorial.page.step.4.preview"
-        ),
-        Page(
-            "step_5", "app.academy.tutorial.nav.step.5", "app.academy.tutorial.eyebrow.tutorial",
-            "app.academy.tutorial.page.step.5.title", "app.academy.tutorial.page.step.5.brief",
-            listOf("app.academy.tutorial.page.step.5.body.1", "app.academy.tutorial.page.step.5.body.2"),
-            stage = 5, keyPreview = "app.academy.tutorial.page.step.5.preview"
-        ),
-        pageRecipe(
-            "probe", AcademyItems.IMAG_PHASE_DOWSING_ROD.get(),
-            listOf(
-                rowRecipe(null, VanillaItems.COMPARATOR, null),
-                rowRecipe(
-                    VanillaItems.LIGHTNING_ROD.weathering().unaffected(),
-                    VanillaItems.COMPASS,
-                    VanillaItems.IRON_INGOT
-                ),
-                rowRecipe(null, null, VanillaItems.IRON_INGOT)
-            )
-        ),
-        pageRecipe(
-            "solar", AcademyItems.SOLAR_GEN.get(),
-            listOf(
-                rowRecipe(
-                    VanillaItems.STAINED_GLASS_PANE.gray(),
-                    VanillaItems.STAINED_GLASS_PANE.gray(),
-                    VanillaItems.STAINED_GLASS_PANE.gray()
-                ),
-                rowRecipe(
-                    AcademyItems.IMAG_PHASE_INGOT.get(),
-                    VanillaItems.DAYLIGHT_DETECTOR,
-                    AcademyItems.IMAG_PHASE_INGOT.get()
-                ),
-                rowRecipe(
-                    AcademyItems.IMAG_PHASE_POLYMER.get(),
-                    VanillaItems.REDSTONE,
-                    AcademyItems.IMAG_PHASE_POLYMER.get()
-                )
-            )
-        ),
-        pageRecipe(
-            "tablet", AcademyItems.ABILITY_CONTROL_TABLET.get(),
-            listOf(
-                rowRecipe(
-                    AcademyItems.IMAG_PHASE_PLATE.get(),
-                    VanillaItems.COMPARATOR,
-                    AcademyItems.WIND_GEN_BASE_SCREEN.get()
-                ),
-                rowRecipe(
-                    AcademyItems.IMAG_PHASE_PLATE.get(),
-                    AcademyItems.IMAG_PHASE_CIRCUIT.get(),
-                    VanillaItems.COMPARATOR
-                ),
-                rowRecipe(
-                    AcademyItems.IMAG_PHASE_INGOT.get(),
-                    AcademyItems.IMAG_PHASE_PLATE.get(),
-                    AcademyItems.IMAG_PHASE_PLATE.get()
-                )
-            )
-        ),
-        pageRecipe(
-            "terminal", AcademyItems.DATA_TERMINAL.get(),
-            listOf(
-                rowRecipe(VanillaItems.IRON_INGOT, VanillaItems.REDSTONE, VanillaItems.IRON_INGOT),
-                rowRecipe(VanillaItems.REDSTONE, VanillaItems.GLASS_PANE, VanillaItems.REDSTONE),
-                rowRecipe(VanillaItems.IRON_INGOT, VanillaItems.IRON_INGOT, VanillaItems.IRON_INGOT)
-            )
-        ),
-        pageRecipe(
-            "cloud", AcademyItems.TUTORIAL.get(),
-            listOf(
-                rowRecipe(null, VanillaItems.AMETHYST_SHARD, null),
-                rowRecipe(VanillaItems.REDSTONE, VanillaItems.BOOK, VanillaItems.REDSTONE),
-                rowRecipe(null, VanillaItems.IRON_INGOT, null)
-            )
-        ),
-        Page(
-            "fusion", "app.academy.tutorial.nav.fusion", "app.academy.tutorial.eyebrow.recipe",
-            "app.academy.tutorial.page.fusion.title", "app.academy.tutorial.page.fusion.brief",
-            listOf("app.academy.tutorial.page.fusion.body.1", "app.academy.tutorial.page.fusion.body.2"),
-            keyPreview = "app.academy.tutorial.page.fusion.preview"
-        )
-    )
-
-    private fun pageRecipe(id: String, result: ItemLike, rows: List<List<ItemLike?>>) = Page(
-        "recipe_$id",
-        "app.academy.tutorial.nav.recipe.$id",
-        "app.academy.tutorial.eyebrow.recipe",
-        result.asItem().descriptionId,
-        "app.academy.tutorial.page.recipe.$id.brief",
-        listOf("app.academy.tutorial.page.recipe.$id.body"),
-        recipe = Recipe(rows, result)
-    )
-
-    private fun rowRecipe(vararg items: ItemLike?): List<ItemLike?> = items.toList()
+    private const val ACCENT_SOFT = 0x421177D6
+    private const val CHIP_HOVER = 0x551177D6
+    private const val CHIP_PRESSED = 0x7A1177D6
+    private const val CLICKABLE_SLOT_FILL = 0x331177D6
+    private const val CLICKABLE_SLOT_HOVER = 0x5A1177D6
+    private const val CLICKABLE_SLOT_PRESSED = 0x801177D6.toInt()
 
     fun create(onBack: () -> Unit): Widget = standaloneColumn(spacing = 1f) {
         lp {
             matchParent()
         }
 
+        val ingredientLinks by lazy { TutorialCatalog.ingredientPageMap() }
+        val history = ArrayDeque<String>()
+        var currentSection = TutorialCatalog.Section.PROGRESSION
+        var currentPage = TutorialCatalog.pages.first()
+        var activeVariantIndex = 0
+        var suppressNavCallback = false
+
         lateinit var containerArticle: FrameLayoutWidget
         lateinit var containerPreview: FrameLayoutWidget
-        lateinit var groupNav: RadioGroupWidget
+        lateinit var containerNavList: FrameLayoutWidget
+        lateinit var buttonHistoryBack: ButtonWidget
+        lateinit var labelPositionHeader: TextWidget
+        val sectionButtons = LinkedHashMap<TutorialCatalog.Section, ButtonWidget>()
+        val sectionBars = LinkedHashMap<TutorialCatalog.Section, FillWidget>()
+        var currentNavButtons = listOf<RadioButtonWidget>()
+        var currentNavPages = listOf<TutorialCatalog.Page>()
+        var currentNavGroup: RadioGroupWidget? = null
 
-        val buttonsNav = mutableListOf<RadioButtonWidget>()
-        var pageSelected = 0
+        lateinit var openPage: (String, Boolean) -> Unit
+        lateinit var refreshPreview: () -> Unit
 
         fun WidgetContainer.labelArticle(
             value: String,
@@ -204,20 +76,105 @@ object TutorialUi {
 
                 textSize = R.ui.tutorial.font_body
                 singleLine = false
-                alpha = 0.78f
+                alpha = 0.80f
             }
 
-        fun LinearLayoutWidget.addPreviewProject(page: Page) {
+        fun chipDrawable(): StateListDrawable = StateListDrawable().apply {
+            addState(Widget.PRESSED, ColorDrawable(CHIP_PRESSED))
+            addState(Widget.HOVERED, ColorDrawable(CHIP_HOVER))
+            addState(Widget.FOCUSED, ColorDrawable(CHIP_HOVER))
+            setDefault(ColorDrawable(ACCENT_SOFT))
+        }
+
+        fun clickableSlotDrawable(): StateListDrawable = StateListDrawable().apply {
+            addState(Widget.PRESSED, ColorDrawable(CLICKABLE_SLOT_PRESSED))
+            addState(Widget.HOVERED, ColorDrawable(CLICKABLE_SLOT_HOVER))
+            addState(Widget.FOCUSED, ColorDrawable(CLICKABLE_SLOT_HOVER))
+            setDefault(ColorDrawable(CLICKABLE_SLOT_FILL))
+        }
+
+        fun WidgetContainer.addItemCell(
+            name: String,
+            item: ItemLike?,
+            slotSize: Float,
+            count: Int = 1,
+            allowJump: Boolean = true
+        ) {
+            val targetPageId = if (allowJump && item != null) ingredientLinks[item] else null
+            val canJump = targetPageId != null && targetPageId != currentPage.id
+            val baseName = item?.let { L10n[it.asItem().descriptionId] } ?: ""
+            val tooltip = when {
+                item == null -> null
+                canJump -> "$baseName\n${L10n["app.academy.tutorial.click_recipe"]}"
+                else -> baseName
+            }
+
+            fun WidgetContainer.addIconAndCount(stackItem: ItemLike) {
+                val iconSize = (slotSize - 2f).coerceAtMost(ItemStackWidget.ITEM_SIZE)
+                add("item", ItemStackWidget(ItemStack(stackItem, count))) {
+                    lp {
+                        size(iconSize, iconSize)
+                        gravity(Gravity.CENTER)
+                    }
+                    tooltipText = tooltip
+                }
+                if (count > 1) {
+                    text(count.toString(), "count") {
+                        lp {
+                            widthMode(SizeMode.WRAP_CONTENT)
+                            height(7f)
+                            gravity(Gravity.BOTTOM_RIGHT)
+                            margin(0f, 0f, 1f, 0f)
+                        }
+                        textSize = 5.5f
+                        gravity = Gravity.BOTTOM_RIGHT
+                    }
+                }
+            }
+
+            if (canJump && item != null) {
+                button(name) {
+                    lp {
+                        size(slotSize, slotSize)
+                    }
+                    background = clickableSlotDrawable()
+                    tooltipText = tooltip
+                    addIconAndCount(item)
+                    fill(R.ui.tutorial.progression_blue, "link_bar") {
+                        lp {
+                            widthMode(SizeMode.MATCH_PARENT)
+                            height(1f)
+                            gravity(Gravity.BOTTOM)
+                        }
+                    }
+                    onClick {
+                        openPage(targetPageId, true)
+                    }
+                }
+            } else {
+                frame(name) {
+                    lp {
+                        size(slotSize, slotSize)
+                    }
+                    background = ColorDrawable(if (item == null) 0x10000000 else R.ui.tutorial.row_fill)
+                    if (item != null) {
+                        addIconAndCount(item)
+                    }
+                }
+            }
+        }
+
+        fun LinearLayoutWidget.addPreviewProject(page: TutorialCatalog.Page) {
             image(R.textures.gui.app.tutorial.icon, "icon") {
                 lp {
-                    size(32f, 32f)
+                    size(28f, 28f)
                     gravity(Gravity.CENTER)
                 }
 
                 sampler(FilterMode.NEAREST, false)
             }
 
-            labelArticle("MISAKA CLOUD", "text_brand", 8f, 0.95f, 12f, Gravity.CENTER)
+            labelArticle("MISAKA CLOUD", "text_brand", 7.5f, 0.95f, 11f, Gravity.CENTER)
 
             fill(R.ui.tutorial.progression_blue, "rule") {
                 lp {
@@ -230,22 +187,28 @@ object TutorialUi {
             textPreview(page.keyPreview, "text_description")
         }
 
-        fun LinearLayoutWidget.addPreviewStage(page: Page) {
+        fun LinearLayoutWidget.addPreviewStage(page: TutorialCatalog.Page) {
             val stage = page.stage ?: 0
+            val stageText = if (stage == 0) {
+                L10n["app.academy.tutorial.stage.overview"]
+            } else {
+                "${stage.toString().padStart(2, '0')} / ${TutorialCatalog.TOTAL_STAGES.toString().padStart(2, '0')}"
+            }
 
-            labelArticle("${stage.toString().padStart(2, '0')} / 05", "text_stage", 13f, 1f, 20f, Gravity.CENTER)
+            labelArticle(stageText, "text_stage", 11f, 1f, 16f, Gravity.CENTER)
 
             frame("progress") {
                 lp {
                     widthMode(SizeMode.MATCH_PARENT)
-                    height(2f)
+                    height(2.5f)
                 }
 
                 background = ColorDrawable(0x30000000)
 
+                val fillRatio = if (stage == 0) 1f else stage.toFloat() / TutorialCatalog.TOTAL_STAGES.toFloat()
                 fill(R.ui.tutorial.progression_blue, "value") {
                     lp {
-                        width((((R.ui.tutorial.preview_width - 16f) * stage) / 5f).coerceAtLeast(2f))
+                        width(((R.ui.tutorial.preview_width - 14f) * fillRatio).coerceAtLeast(3f))
                         heightMode(SizeMode.MATCH_PARENT)
                     }
                 }
@@ -254,8 +217,9 @@ object TutorialUi {
             textPreview(page.keyPreview, "text_description")
         }
 
-        fun LinearLayoutWidget.addPreviewText(page: Page) {
-            labelArticle("DATA / NOTE", "text_mark", 10f, 0.95f, 16f, Gravity.CENTER)
+        fun LinearLayoutWidget.addPreviewText(page: TutorialCatalog.Page) {
+            val badge = if (page.section == TutorialCatalog.Section.MISAKA) "MISAKA NET" else "DATA / NOTE"
+            labelArticle(badge, "text_mark", 9f, 0.95f, 14f, Gravity.CENTER)
 
             fill(R.ui.tutorial.progression_blue, "rule") {
                 lp {
@@ -268,11 +232,105 @@ object TutorialUi {
             textPreview(page.keyPreview, "text_description")
         }
 
-        fun LinearLayoutWidget.addPreviewRecipe(recipe: Recipe) {
+        fun LinearLayoutWidget.addPreviewFusion() {
+            column("fusion_list", spacing = 2f) {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    heightMode(SizeMode.WRAP_CONTENT)
+                }
+
+                TutorialCatalog.fusionEntries.forEachIndexed { idx, entry ->
+                    row("fusion_$idx", spacing = 3f) {
+                        lp {
+                            widthMode(SizeMode.MATCH_PARENT)
+                            height(17f)
+                            padding(3f, 0.5f)
+                        }
+
+                        background = ColorDrawable(R.ui.tutorial.row_fill)
+
+                        addItemCell("in", entry.input(), 16f, entry.inputCount, allowJump = false)
+
+                        text("→", "arrow") {
+                            lp {
+                                size(10f, 16f)
+                                gravity(Gravity.CENTER)
+                            }
+                            textSize = 6f
+                            alpha = 0.78f
+                            gravity = Gravity.CENTER
+                        }
+
+                        addItemCell("out", entry.output(), 16f, 1, allowJump = false)
+
+                        text("${entry.ticks}t", "ticks") {
+                            lp {
+                                height(16f)
+                                gravity(Gravity.CENTER_RIGHT)
+                            }
+                            weight(1f)
+                            textSize = 5.5f
+                            alpha = 0.72f
+                            gravity = Gravity.CENTER_RIGHT
+                        }
+                    }
+                }
+            }
+        }
+
+        fun LinearLayoutWidget.addPreviewRecipes(page: TutorialCatalog.Page) {
+            val variants = page.recipes
+            val safeIndex = activeVariantIndex.coerceIn(0, variants.lastIndex)
+            val variant = variants[safeIndex]
+
+            if (variants.size > 1) {
+                row("variant_tabs", spacing = 2f) {
+                    lp {
+                        widthMode(SizeMode.MATCH_PARENT)
+                        height(12f)
+                    }
+
+                    variants.forEachIndexed { index, option ->
+                        val selected = index == safeIndex
+                        button("variant_$index") {
+                            lp {
+                                heightMode(SizeMode.MATCH_PARENT)
+                            }
+                            weight(1f)
+                            background = StateListDrawable().apply {
+                                if (selected) {
+                                    setDefault(ColorDrawable(0x661177D6))
+                                } else {
+                                    addState(Widget.PRESSED, ColorDrawable(CHIP_PRESSED))
+                                    addState(Widget.HOVERED, ColorDrawable(CHIP_HOVER))
+                                    setDefault(ColorDrawable(0x22000000))
+                                }
+                            }
+                            text(option.keyLabel?.let(L10n::get) ?: "${index + 1}", "label") {
+                                lp {
+                                    matchParent()
+                                    gravity(Gravity.CENTER)
+                                }
+                                textSize = 5.5f
+                                gravity = Gravity.CENTER
+                            }
+                            onClick {
+                                if (activeVariantIndex != index) {
+                                    activeVariantIndex = index
+                                    refreshPreview()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             val slotSize = R.ui.tutorial.recipe_slot_size
             val slotGap = R.ui.tutorial.recipe_slot_gap
+            val rows = variant.rows()
+            val resultItem = variant.result()
 
-            row("row_recipe", spacing = 4f) {
+            row("row_recipe", spacing = 3f) {
                 lp {
                     widthMode(SizeMode.WRAP_CONTENT)
                     heightMode(SizeMode.WRAP_CONTENT)
@@ -285,7 +343,7 @@ object TutorialUi {
                         gravity(Gravity.CENTER)
                     }
 
-                    recipe.rows.forEachIndexed { rowIndex, rowValue ->
+                    rows.forEachIndexed { rowIndex, rowValue ->
                         row("row_$rowIndex", spacing = slotGap) {
                             lp {
                                 widthMode(SizeMode.MATCH_PARENT)
@@ -293,25 +351,7 @@ object TutorialUi {
                             }
 
                             rowValue.forEachIndexed { columnIndex, item ->
-                                frame("cell_$columnIndex") {
-                                    lp {
-                                        size(slotSize, slotSize)
-                                    }
-
-                                    background =
-                                        ColorDrawable(if (item == null) 0x10000000 else R.ui.tutorial.row_fill)
-
-                                    if (item != null) {
-                                        add("item", ItemStackWidget(item.asItem().defaultInstance)) {
-                                            lp {
-                                                size(ItemStackWidget.ITEM_SIZE, ItemStackWidget.ITEM_SIZE)
-                                                gravity(Gravity.CENTER)
-                                            }
-
-                                            tooltipText = L10n[item.asItem().descriptionId]
-                                        }
-                                    }
-                                }
+                                addItemCell("cell_$columnIndex", item, slotSize, 1, allowJump = true)
                             }
                         }
                     }
@@ -319,32 +359,16 @@ object TutorialUi {
 
                 text("→", "text_arrow") {
                     lp {
-                        size(slotSize, slotSize)
+                        size(12f, slotSize)
                         gravity(Gravity.CENTER)
                     }
 
                     textSize = R.ui.tutorial.font_body
-                    alpha = 0.78f
+                    alpha = 0.8f
                     gravity = Gravity.CENTER
                 }
 
-                frame("cell_result") {
-                    lp {
-                        size(slotSize, slotSize)
-                        gravity(Gravity.CENTER)
-                    }
-
-                    background = ColorDrawable(R.ui.tutorial.row_fill)
-
-                    add("item", ItemStackWidget(recipe.result.asItem().defaultInstance)) {
-                        lp {
-                            size(ItemStackWidget.ITEM_SIZE, ItemStackWidget.ITEM_SIZE)
-                            gravity(Gravity.CENTER)
-                        }
-
-                        tooltipText = L10n[recipe.result.asItem().descriptionId]
-                    }
-                }
+                addItemCell("cell_result", resultItem, slotSize, variant.resultCount, allowJump = false)
             }
 
             fill(R.ui.tutorial.rule_soft, "rule_recipe") {
@@ -353,61 +377,103 @@ object TutorialUi {
                     height(1f)
                 }
             }
+
+            if (variant.isOmniCrafting) {
+                column("omni_req", spacing = 2f) {
+                    lp {
+                        widthMode(SizeMode.MATCH_PARENT)
+                        heightMode(SizeMode.WRAP_CONTENT)
+                        padding(4f, 3f)
+                    }
+                    background = ColorDrawable(R.ui.tutorial.row_fill)
+
+                    text(L10n["app.academy.tutorial.omni.energy"].format(variant.energyCost), "req_energy") {
+                        lp {
+                            widthMode(SizeMode.MATCH_PARENT)
+                            heightMode(SizeMode.WRAP_CONTENT)
+                        }
+                        textSize = 5.8f
+                        alpha = 0.92f
+                    }
+
+                    text(
+                        L10n["app.academy.tutorial.omni.fluid"].format(variant.fluidCostMb, variant.fluidCostMb / 1000),
+                        "req_fluid"
+                    ) {
+                        lp {
+                            widthMode(SizeMode.MATCH_PARENT)
+                            heightMode(SizeMode.WRAP_CONTENT)
+                        }
+                        textSize = 5.8f
+                        alpha = 0.92f
+                    }
+                }
+            }
+
+            text(L10n["app.academy.tutorial.recipe.hint"], "recipe_hint") {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    heightMode(SizeMode.WRAP_CONTENT)
+                }
+                textSize = 5.5f
+                singleLine = false
+                alpha = 0.68f
+            }
         }
 
         fun createNavigationPreview(): LinearLayoutWidget = standaloneRow(spacing = 4f) {
             lp {
                 widthMode(SizeMode.MATCH_PARENT)
-                height(16f)
+                height(15f)
             }
+
+            val indexInSection = currentNavPages.indexOfFirst { it.id == currentPage.id }.coerceAtLeast(0)
+            val totalInSection = currentNavPages.size.coerceAtLeast(1)
 
             button("button_previous") {
                 lp {
-                    size(16f, 16f)
+                    size(15f, 15f)
                 }
 
                 tooltipText = L10n["app.academy.tutorial.previous"]
 
-                image(R.textures.gui.icon.arrow, "icon")
+                image(R.textures.gui.icon.arrow_back, "icon")
 
                 onClick {
-                    val indexNext = if (pageSelected == 0) pages.lastIndex else pageSelected - 1
-                    groupNav.selectButton(buttonsNav[indexNext])
+                    val prevIndex = if (indexInSection == 0) currentNavPages.lastIndex else indexInSection - 1
+                    openPage(currentNavPages[prevIndex].id, false)
                 }
             }
 
-            text("${pageSelected + 1} / ${pages.size}", "text_position") {
+            text("${indexInSection + 1} / $totalInSection", "text_position") {
                 lp {
                     heightMode(SizeMode.MATCH_PARENT)
                     gravity(Gravity.CENTER)
                 }
 
                 weight(1f)
-
-                textSize = 7f
-                alpha = 0.6f
+                textSize = 6.5f
+                alpha = 0.7f
                 gravity = Gravity.CENTER
             }
 
             button("button_next") {
                 lp {
-                    size(16f, 16f)
+                    size(15f, 15f)
                 }
 
                 tooltipText = L10n["app.academy.tutorial.next"]
 
-                image(R.textures.gui.icon.arrow, "icon") {
-                    flipUvU()
-                }
+                image(R.textures.gui.icon.arrow_foward, "icon")
 
                 onClick {
-                    val indexNext = if (pageSelected == pages.lastIndex) 0 else pageSelected + 1
-                    groupNav.selectButton(buttonsNav[indexNext])
+                    val nextIndex = if (indexInSection >= currentNavPages.lastIndex) 0 else indexInSection + 1
+                    openPage(currentNavPages[nextIndex].id, false)
                 }
             }
         }
 
-        fun createArticle(page: Page): FrameLayoutWidget = standaloneFrame {
+        fun createArticle(page: TutorialCatalog.Page): FrameLayoutWidget = standaloneFrame {
             lp {
                 sizeMode(SizeMode.MATCH_PARENT)
             }
@@ -415,7 +481,7 @@ object TutorialUi {
             val panel = scrollPanel(name = "scroll") {
                 lp {
                     matchParent()
-                    padding(7f, 6f, 10f, 6f)
+                    padding(6f, 5f, 9f, 5f)
                 }
 
                 scrollSpeed(18f)
@@ -426,15 +492,15 @@ object TutorialUi {
                         heightMode(SizeMode.WRAP_CONTENT)
                     }
 
-                    labelArticle(
-                        L10n[page.keyEyebrow], "label_eyebrow",
-                        R.ui.tutorial.font_body, 0.68f, 10f
-                    )
+                    val eyebrow = if (page.stage != null && page.stage > 0) {
+                        "${L10n[page.keyEyebrow]} · ${page.stage.toString().padStart(2, '0')}/${TutorialCatalog.TOTAL_STAGES.toString().padStart(2, '0')}"
+                    } else {
+                        L10n[page.keyEyebrow]
+                    }
 
-                    labelArticle(
-                        L10n[page.keyTitle], "text_title",
-                        R.ui.tutorial.font_subtitle, 1f, 14f
-                    )
+                    labelArticle(eyebrow, "label_eyebrow", R.ui.tutorial.font_body, 0.70f, 9f)
+
+                    labelArticle(L10n[page.keyTitle], "text_title", R.ui.tutorial.font_subtitle, 1f, 13f)
 
                     fill(R.ui.tutorial.rule_medium, "rule") {
                         lp {
@@ -443,17 +509,31 @@ object TutorialUi {
                         }
                     }
 
-                    text(L10n[page.keyBrief], "text_brief") {
+                    row("brief_box", spacing = 4f) {
                         lp {
                             widthMode(SizeMode.MATCH_PARENT)
                             heightMode(SizeMode.WRAP_CONTENT)
-                            padding(4f, 3f)
                         }
 
-                        textSize = R.ui.tutorial.font_body
-                        singleLine = false
-                        alpha = 0.88f
                         background = ColorDrawable(R.ui.tutorial.row_fill)
+
+                        fill(R.ui.tutorial.progression_blue, "accent") {
+                            lp {
+                                width(2f)
+                                heightMode(SizeMode.MATCH_PARENT)
+                            }
+                        }
+
+                        text(L10n[page.keyBrief], "text_brief") {
+                            lp {
+                                heightMode(SizeMode.WRAP_CONTENT)
+                                padding(2f, 3f, 4f, 3f)
+                            }
+                            weight(1f)
+                            textSize = R.ui.tutorial.font_body
+                            singleLine = false
+                            alpha = 0.92f
+                        }
                     }
 
                     page.keysBody.forEachIndexed { bodyIndex, key ->
@@ -465,7 +545,67 @@ object TutorialUi {
 
                             textSize = R.ui.tutorial.font_body
                             singleLine = false
-                            alpha = 0.82f
+                            alpha = 0.85f
+                        }
+                    }
+
+                    val related = page.relatedPageIds.mapNotNull(TutorialCatalog::pageById)
+                    if (related.isNotEmpty()) {
+                        fill(R.ui.tutorial.rule_soft, "rule_related") {
+                            lp {
+                                widthMode(SizeMode.MATCH_PARENT)
+                                height(1f)
+                                margin(0f, 2f, 0f, 0f)
+                            }
+                        }
+
+                        labelArticle(L10n["app.academy.tutorial.related"], "label_related", 5.8f, 0.68f, 9f)
+
+                        column("related_rows", spacing = 2f) {
+                            lp {
+                                widthMode(SizeMode.MATCH_PARENT)
+                                heightMode(SizeMode.WRAP_CONTENT)
+                            }
+
+                            related.chunked(2).forEachIndexed { rowIdx, pair ->
+                                row("related_row_$rowIdx", spacing = 3f) {
+                                    lp {
+                                        widthMode(SizeMode.MATCH_PARENT)
+                                        height(13f)
+                                    }
+
+                                    pair.forEach { target ->
+                                        button("jump_${target.id}") {
+                                            lp {
+                                                heightMode(SizeMode.MATCH_PARENT)
+                                            }
+                                            weight(1f)
+                                            background = chipDrawable()
+                                            text("→ ${L10n[target.keyNav]}", "label") {
+                                                lp {
+                                                    matchParent()
+                                                    padding(3f, 0f)
+                                                    gravity(Gravity.CENTER_LEFT)
+                                                }
+                                                textSize = 5.8f
+                                                gravity = Gravity.CENTER_LEFT
+                                            }
+                                            onClick {
+                                                openPage(target.id, true)
+                                            }
+                                        }
+                                    }
+
+                                    if (pair.size == 1) {
+                                        empty("pad") {
+                                            lp {
+                                                heightMode(SizeMode.MATCH_PARENT)
+                                            }
+                                            weight(1f)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -476,7 +616,7 @@ object TutorialUi {
                     width(3f)
                     heightMode(SizeMode.MATCH_PARENT)
                     gravity(Gravity.RIGHT)
-                    margin(0f, 6f, 3f, 6f)
+                    margin(0f, 5f, 2f, 5f)
                 }
 
                 trackColor(0x20000000)
@@ -484,19 +624,25 @@ object TutorialUi {
             }
         }
 
-        fun createPreview(page: Page): LinearLayoutWidget = standaloneColumn(spacing = 3f) {
+        fun createPreview(page: TutorialCatalog.Page): LinearLayoutWidget = standaloneColumn(spacing = 3f) {
             lp {
                 sizeMode(SizeMode.MATCH_PARENT)
-                padding(8f, 6f)
+                padding(6f, 5f)
             }
 
-            labelArticle(
-                L10n[if (page.recipe == null) "app.academy.tutorial.preview" else "app.academy.tutorial.recipe"],
-                "label_preview", R.ui.tutorial.font_body, 0.68f, 10f
-            )
+            val previewHeaderKey = when {
+                page.isFusion -> "app.academy.tutorial.fusion_label"
+                page.recipes.isNotEmpty() && page.recipes.first().isOmniCrafting -> "app.academy.tutorial.omni_recipe"
+                page.recipes.size > 1 -> "app.academy.tutorial.multiblock_recipe"
+                page.recipes.isNotEmpty() -> "app.academy.tutorial.recipe"
+                else -> "app.academy.tutorial.preview"
+            }
+
+            labelArticle(L10n[previewHeaderKey], "label_preview", R.ui.tutorial.font_body, 0.70f, 9f)
 
             when {
-                page.recipe != null -> addPreviewRecipe(page.recipe)
+                page.isFusion -> addPreviewFusion()
+                page.recipes.isNotEmpty() -> addPreviewRecipes(page)
                 page.stage != null -> addPreviewStage(page)
                 page.id == "project" -> addPreviewProject(page)
                 else -> addPreviewText(page)
@@ -506,47 +652,246 @@ object TutorialUi {
                 lp {
                     widthMode(SizeMode.MATCH_PARENT)
                 }
-
                 weight(1f)
             }
 
             add("navigation", createNavigationPreview())
         }
 
-        fun showPage(index: Int) {
-            if (index !in pages.indices) return
-            pageSelected = index
-            containerArticle.clearChildren()
-            containerPreview.clearChildren()
-            containerArticle.addChild("page", createArticle(pages[index]))
-            containerPreview.addChild("page", createPreview(pages[index]))
+        fun updateSectionTabVisuals() {
+            TutorialCatalog.Section.entries.forEach { section ->
+                val active = section == currentSection
+                sectionButtons[section]?.isSelected = active
+                sectionBars[section]?.visibility = if (active) Widget.Visibility.VISIBLE else Widget.Visibility.GONE
+            }
         }
 
-        row("header") {
+        fun rebuildNavList(section: TutorialCatalog.Section, selectedId: String) {
+            currentSection = section
+            currentNavPages = TutorialCatalog.pagesIn(section)
+            val navButtons = mutableListOf<RadioButtonWidget>()
+            containerNavList.clearChildren()
+
+            lateinit var group: RadioGroupWidget
+            containerNavList.apply {
+                val panel = scrollPanel(name = "scroll") {
+                    lp {
+                        matchParent()
+                        paddingRight(5f)
+                    }
+                    scrollSpeed(15f)
+
+                    group = radioGroup("group_nav") {
+                        lp {
+                            widthMode(SizeMode.MATCH_PARENT)
+                            heightMode(SizeMode.WRAP_CONTENT)
+                        }
+                        orientation = Orientation.VERTICAL
+                        spacing = 2f
+
+                        currentNavPages.forEach { page ->
+                            navButtons.add(radio(page.id) {
+                                lp {
+                                    widthMode(SizeMode.MATCH_PARENT)
+                                    height(13f)
+                                }
+                                background = StateListDrawable().apply {
+                                    addState(Widget.SELECTED, ColorDrawable(0x661177D6))
+                                    addState(Widget.PRESSED, ColorDrawable(0x4FFFFFFF))
+                                    addState(Widget.FOCUSED, ColorDrawable(0x38FFFFFF))
+                                    addState(Widget.HOVERED, ColorDrawable(0x28FFFFFF))
+                                    setDefault(ColorDrawable(0x10000000))
+                                }
+                                text(L10n[page.keyNav], "text") {
+                                    lp {
+                                        sizeMode(SizeMode.MATCH_PARENT)
+                                        padding(4f, 1f, 3f, 1f)
+                                        gravity(Gravity.CENTER_LEFT)
+                                    }
+                                    textSize = 6.5f
+                                    alpha = 0.88f
+                                    gravity = Gravity.CENTER_LEFT
+                                }
+                            })
+                        }
+                    }
+                }
+
+                scrollBar(panel, Orientation.VERTICAL, "scroll_bar") {
+                    lp {
+                        width(3f)
+                        heightMode(SizeMode.MATCH_PARENT)
+                        gravity(Gravity.RIGHT)
+                    }
+                    trackColor(0x20000000)
+                    thumbColor(0x90FFFFFF.toInt())
+                }
+            }
+
+            currentNavButtons = navButtons
+            currentNavGroup = group
+
+            group.onSelectionChanged = Consumer { button ->
+                if (!suppressNavCallback && button.id in currentNavPages.indices) {
+                    openPage(currentNavPages[button.id].id, false)
+                }
+            }
+
+            val targetIdx = currentNavPages.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
+            suppressNavCallback = true
+            if (targetIdx in navButtons.indices) {
+                group.selectButton(navButtons[targetIdx])
+            }
+            suppressNavCallback = false
+            updateSectionTabVisuals()
+        }
+
+        refreshPreview = {
+            containerPreview.clearChildren()
+            containerPreview.addChild("page", createPreview(currentPage))
+        }
+
+        openPage = { pageId, recordHistory ->
+            val target = TutorialCatalog.pageById(pageId)
+            if (target != null) {
+                if (recordHistory && target.id != currentPage.id) {
+                    history.addLast(currentPage.id)
+                    while (history.size > 24) history.removeFirst()
+                }
+                if (target.id != currentPage.id) {
+                    activeVariantIndex = 0
+                }
+                val sectionChanged = target.section != currentSection || currentNavPages.isEmpty()
+                currentPage = target
+                if (sectionChanged) {
+                    rebuildNavList(target.section, target.id)
+                } else {
+                    val idx = currentNavPages.indexOfFirst { it.id == target.id }
+                    if (idx in currentNavButtons.indices) {
+                        suppressNavCallback = true
+                        currentNavGroup?.selectButton(currentNavButtons[idx])
+                        suppressNavCallback = false
+                    }
+                    updateSectionTabVisuals()
+                }
+
+                buttonHistoryBack.visibility = if (history.isEmpty()) Widget.Visibility.GONE else Widget.Visibility.VISIBLE
+                val globalIndex = TutorialCatalog.pages.indexOfFirst { it.id == target.id } + 1
+                labelPositionHeader.text = "$globalIndex/${TutorialCatalog.pages.size}"
+
+                containerArticle.clearChildren()
+                containerPreview.clearChildren()
+                containerArticle.addChild("page", createArticle(target))
+                containerPreview.addChild("page", createPreview(target))
+            }
+        }
+
+        row("header", spacing = 3f) {
             lp {
-                sizeMode(SizeMode.MATCH_PARENT, SizeMode.WRAP_CONTENT)
+                widthMode(SizeMode.MATCH_PARENT)
+                height(17f)
+                padding(2f, 1f, 4f, 0f)
             }
 
             button("button_back") {
                 lp {
-                    margin(2f, 2f, 2f, 0f)
-                    size(16f, 16f)
+                    size(15f, 15f)
+                    gravity(Gravity.CENTER_VERTICAL)
                 }
-
+                tooltipText = L10n["app.academy.tutorial.close"]
                 onClick { onBack() }
+                image(R.textures.gui.icon.arrow_back, "icon")
+            }
 
-                image(R.textures.gui.icon.arrow, "icon")
+            buttonHistoryBack = button("button_history_back") {
+                lp {
+                    size(34f, 13f)
+                    gravity(Gravity.CENTER_VERTICAL)
+                }
+                visibility = Widget.Visibility.GONE
+                background = chipDrawable()
+                text(L10n["app.academy.tutorial.back_history"], "label") {
+                    lp {
+                        matchParent()
+                        gravity(Gravity.CENTER)
+                    }
+                    textSize = 5.8f
+                    gravity = Gravity.CENTER
+                }
+                onClick {
+                    if (history.isNotEmpty()) {
+                        val previousId = history.removeLast()
+                        openPage(previousId, false)
+                    }
+                }
             }
 
             text(L10n["app.academy.tutorial.title"], "text_title") {
                 lp {
-                    height(0f)
+                    height(15f)
                     gravity(Gravity.CENTER)
                 }
-
                 weight(1f)
-
+                textSize = 7.5f
                 gravity = Gravity.CENTER
+            }
+
+            labelPositionHeader = text("1/${TutorialCatalog.pages.size}", "text_total") {
+                lp {
+                    width(24f)
+                    height(15f)
+                    gravity(Gravity.CENTER_RIGHT)
+                }
+                textSize = 6f
+                alpha = 0.62f
+                gravity = Gravity.CENTER_RIGHT
+            }
+        }
+
+        row("section_tabs", spacing = 2f) {
+            lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                height(14f)
+                padding(4f, 0f)
+            }
+
+            TutorialCatalog.Section.entries.forEach { section ->
+                val tab = button("tab_${section.id}") {
+                    lp {
+                        heightMode(SizeMode.MATCH_PARENT)
+                    }
+                    weight(1f)
+                    background = StateListDrawable().apply {
+                        addState(Widget.SELECTED, ColorDrawable(0x401177D6))
+                        addState(Widget.PRESSED, ColorDrawable(0x50FFFFFF))
+                        addState(Widget.HOVERED, ColorDrawable(0x28FFFFFF))
+                        setDefault(ColorDrawable(0x18000000))
+                    }
+                    text(L10n[section.keyLabel], "label") {
+                        lp {
+                            matchParent()
+                            gravity(Gravity.CENTER)
+                        }
+                        textSize = 6.2f
+                        gravity = Gravity.CENTER
+                    }
+                    val bar = fill(R.ui.tutorial.progression_blue, "active_bar") {
+                        lp {
+                            widthMode(SizeMode.MATCH_PARENT)
+                            height(1.5f)
+                            gravity(Gravity.BOTTOM)
+                        }
+                        visibility = Widget.Visibility.GONE
+                    }
+                    sectionBars[section] = bar
+                    onClick {
+                        val firstInSection = TutorialCatalog.pagesIn(section).firstOrNull()
+                        if (firstInSection != null && currentSection != section) {
+                            openPage(firstInSection.id, true)
+                        }
+                    }
+                }
+                sectionButtons[section] = tab
             }
         }
 
@@ -577,11 +922,11 @@ object TutorialUi {
                 text(L10n["app.academy.tutorial.index"], "label_index") {
                     lp {
                         widthMode(SizeMode.MATCH_PARENT)
-                        height(10f)
+                        height(9f)
                         gravity(Gravity.CENTER_LEFT)
                     }
 
-                    textSize = 7.5f
+                    textSize = 6.5f
                     alpha = 0.65f
                     gravity = Gravity.CENTER_LEFT
                 }
@@ -593,71 +938,11 @@ object TutorialUi {
                     }
                 }
 
-                frame("area_entries") {
+                containerNavList = frame("area_entries") {
                     lp {
                         widthMode(SizeMode.MATCH_PARENT)
                     }
-
                     weight(1f)
-
-                    val panel = scrollPanel(name = "scroll") {
-                        lp {
-                            matchParent()
-                            paddingRight(5f)
-                        }
-
-                        scrollSpeed(15f)
-
-                        groupNav = radioGroup("group_nav") {
-                            lp {
-                                widthMode(SizeMode.MATCH_PARENT)
-                                heightMode(SizeMode.WRAP_CONTENT)
-                            }
-
-                            orientation = Orientation.VERTICAL
-                            spacing = 2f
-
-                            pages.forEach { page ->
-                                buttonsNav.add(radio(page.id) {
-                                    lp {
-                                        widthMode(SizeMode.MATCH_PARENT)
-                                        height(13f)
-                                    }
-
-                                    background = StateListDrawable().apply {
-                                        addState(Widget.SELECTED, ColorDrawable(0x68FFFFFF))
-                                        addState(Widget.PRESSED, ColorDrawable(0x4FFFFFFF))
-                                        addState(Widget.FOCUSED, ColorDrawable(0x38FFFFFF))
-                                        addState(Widget.HOVERED, ColorDrawable(0x28FFFFFF))
-                                        setDefault(ColorDrawable(0x08000000))
-                                    }
-
-                                    text(L10n[page.keyNav], "text") {
-                                        lp {
-                                            sizeMode(SizeMode.MATCH_PARENT)
-                                            padding(3f, 1f)
-                                            gravity(Gravity.CENTER_LEFT)
-                                        }
-
-                                        textSize = 7.5f
-                                        alpha = 0.82f
-                                        gravity = Gravity.CENTER_LEFT
-                                    }
-                                })
-                            }
-                        }
-                    }
-
-                    scrollBar(panel, Orientation.VERTICAL, "scroll_bar") {
-                        lp {
-                            width(3f)
-                            heightMode(SizeMode.MATCH_PARENT)
-                            gravity(Gravity.RIGHT)
-                        }
-
-                        trackColor(0x20000000)
-                        thumbColor(0x90FFFFFF.toInt())
-                    }
                 }
             }
 
@@ -673,7 +958,6 @@ object TutorialUi {
                 lp {
                     heightMode(SizeMode.MATCH_PARENT)
                 }
-
                 weight(1f)
             }
 
@@ -695,8 +979,6 @@ object TutorialUi {
             }
         }
 
-        groupNav.onSelectionChanged = Consumer { button -> showPage(button.id) }
-
-        groupNav.selectButton(buttonsNav.first())
+        openPage(TutorialCatalog.pages.first().id, false)
     }
 }

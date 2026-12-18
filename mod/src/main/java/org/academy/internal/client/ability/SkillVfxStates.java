@@ -9,11 +9,15 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import org.academy.internal.client.renderer.entity.SmokeVolumes;
+import org.academy.internal.common.ability.accelerator.skills.lv2.KineticEnergyApplied;
+import org.academy.internal.common.ability.accelerator.skills.lv5.PlasmaGeneration;
 import org.academy.internal.common.network.SkillVfxState;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class SkillVfxStates {
@@ -33,6 +37,11 @@ public final class SkillVfxStates {
 
     private static final EffectSequence SEQUENCE = new EffectSequence(16384);
     private static final List<OneShot> ONE_SHOTS = new ArrayList<>();
+    private static final List<Consumer<SkillVfxState.Slash>> SLASH_LISTENERS = new ArrayList<>();
+    private static final Playback PLAYBACK = new Playback(
+            burst -> PlasmaGeneration.Client.PlasmaVfxClient.spawnImpact(burst.position().toVector3f()),
+            KineticEnergyApplied.Client.Shockwaves::spawn, SmokeVolumes::spawn,
+            slash -> SLASH_LISTENERS.forEach(listener -> listener.accept(slash)));
     private static final List<Session> SESSIONS = new ArrayList<>();
     private static @Nullable ClientLevel world;
     private static long received;
@@ -43,6 +52,45 @@ public final class SkillVfxStates {
 
     public static void registerOneShot(OneShot sink) {
         ONE_SHOTS.add(sink);
+    }
+
+    public static void registerSlash(Consumer<SkillVfxState.Slash> listener) {
+        SLASH_LISTENERS.add(listener);
+    }
+
+    record Playback(Consumer<SkillVfxState.Burst> plasma, Consumer<SkillVfxState.Burst> kinetic,
+                    Consumer<SkillVfxState.Smoke> smoke, Consumer<SkillVfxState.Slash> slash) {
+        void dispatch(SkillVfxState state) {
+            switch (state) {
+                case SkillVfxState.Burst burst -> (burst.plasmaImpact() ? plasma : kinetic).accept(burst);
+                case SkillVfxState.Smoke volume -> smoke.accept(volume);
+                case SkillVfxState.Slash cut -> slash.accept(cut);
+                default -> {
+                }
+            }
+        }
+    }
+
+    public record Snapshot<T extends SkillVfxState>(T state, long receivedAt, long fireVisibleUntil) {
+        public Snapshot(T state, long now) {
+            this(state, now, state instanceof SkillVfxState.Beam beam && beam.fired() ? now + 3 : 0);
+        }
+
+        public Snapshot<T> update(T next, long now) {
+            if (state instanceof SkillVfxState.Beam previous && previous.fired()
+                    && next instanceof SkillVfxState.Beam beam && beam.fired()) {
+                return new Snapshot<>(next, now, fireVisibleUntil);
+            }
+            return new Snapshot<>(next, now);
+        }
+
+        public float elapsed(long now) {
+            return Math.clamp(now - receivedAt, 0, 25);
+        }
+
+        public boolean expired(long now) {
+            return now - receivedAt > 100;
+        }
     }
 
     public static void registerSession(Session sink) {
@@ -66,6 +114,7 @@ public final class SkillVfxStates {
             return;
         }
         if (state.oneShot()) {
+            PLAYBACK.dispatch(state);
             for (var sink : ONE_SHOTS) sink.accept(state, clientTick);
             return;
         }
@@ -78,6 +127,7 @@ public final class SkillVfxStates {
         if (level != world) reset(level);
         if (level == null || Minecraft.getInstance().isPaused()) return;
         clientTick++;
+        KineticEnergyApplied.Client.Shockwaves.tick(clientTick);
         for (var sink : SESSIONS) sink.tick(clientTick);
     }
 
@@ -88,6 +138,9 @@ public final class SkillVfxStates {
 
     private static void reset(@Nullable ClientLevel level) {
         SEQUENCE.clear();
+        SmokeVolumes.clear();
+        KineticEnergyApplied.Client.Shockwaves.clear();
+        PlasmaGeneration.Client.PlasmaVfxClient.clear();
         for (var sink : ONE_SHOTS) sink.reset();
         for (var sink : SESSIONS) sink.reset();
         clientTick = 0;

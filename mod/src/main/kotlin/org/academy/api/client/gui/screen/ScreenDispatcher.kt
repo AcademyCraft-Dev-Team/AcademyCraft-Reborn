@@ -10,12 +10,9 @@ import net.neoforged.neoforge.client.event.ScreenEvent
 import net.neoforged.neoforge.client.event.lifecycle.ClientStoppedEvent
 import net.neoforged.neoforge.common.NeoForge
 import org.academy.AcademyCraft
-import org.academy.api.client.gui.command.SubmittedCommand
 import org.academy.api.client.gui.environment.UiEnvironment
 import org.academy.api.client.gui.imgui.ImGuiUIDebugger
 import org.academy.api.client.gui.imgui.ImGuiUtilApi
-import org.academy.api.client.gui.render.BlurRegion
-import org.academy.api.client.gui.render.UiCompositor
 import org.academy.api.client.gui.render.UiContext
 import org.academy.api.client.render.post.BackdropBlurEngine
 import org.academy.api.client.thread.RenderThread
@@ -28,9 +25,6 @@ class ScreenDispatcher private constructor() {
     private val aboveTarget: RenderTarget
     private val backdropBlur = BackdropBlurEngine()
     private val uiContext: UiContext
-
-    @Volatile
-    private var pendingLayers: List<Pair<List<SubmittedCommand>, List<BlurRegion>>> = emptyList()
 
     init {
         val window = Minecraft.getInstance().window
@@ -65,33 +59,11 @@ class ScreenDispatcher private constructor() {
         val screen = mc.gui.screen()
         if (screen is RenderRoot) {
             val env = UiEnvironment.get()
-            val regions = uiContext.blurRegions()
-            if (regions.isEmpty()) {
-                pendingLayers = emptyList()
-                uiContext.upload(renderTarget, true)
-            } else {
-                val result = uiContext.splitSegments(regions)
-                if (result != null) {
-                    val (allCommands, segments) = result
-                    if (segments.size >= 2) {
-                        val (firstCommands, _) = segments[0]
-                        val guiW = env.physicalWidth / env.guiScale
-                        val guiH = env.physicalHeight / env.guiScale
-                        uiContext.drawCommands(renderTarget, firstCommands, true, guiW, guiH)
-                        pendingLayers = segments.drop(1)
-                    } else {
-                        pendingLayers = emptyList()
-                        uiContext.drawCommands(
-                            renderTarget, allCommands, true,
-                            env.physicalWidth / env.guiScale,
-                            env.physicalHeight / env.guiScale
-                        )
-                    }
-                } else {
-                    pendingLayers = emptyList()
-                    uiContext.upload(renderTarget, true)
-                }
-            }
+            uiContext.uploadSplit(
+                renderTarget, true,
+                env.physicalWidth / env.guiScale, env.physicalHeight / env.guiScale,
+                aboveTarget, uiContext.blurRegions(), backdropBlur
+            )
         }
     }
 
@@ -100,35 +72,7 @@ class ScreenDispatcher private constructor() {
         val mc = Minecraft.getInstance()
         val mainTarget = mc.gameRenderer.mainRenderTarget()
         val screen = mc.gui.screen() as? RenderRoot
-        if (screen != null) {
-            val layers = pendingLayers
-            if (layers.isNotEmpty()) {
-                val guiW = UiEnvironment.get().physicalWidth / UiEnvironment.get().guiScale
-                val guiH = UiEnvironment.get().physicalHeight / UiEnvironment.get().guiScale
-                for ((commands, regions) in layers) {
-                    if (regions.isNotEmpty()) {
-                        val mainView = mainTarget.getColorTextureView() ?: continue
-                        backdropBlur.capture(mainView, regions.maxOf { it.radius })
-                        for ((x, y, width, height, radius) in regions) {
-                            backdropBlur.fillRegion(
-                                mainView,
-                                x, y, width, height,
-                                radius,
-                                UiCompositor.NEUTRAL_TINT
-                            )
-                        }
-                    }
-                    if (commands.isNotEmpty()) {
-                        uiContext.drawCommands(aboveTarget, commands, true, guiW, guiH)
-                        val mainView = mainTarget.getColorTextureView() ?: continue
-                        val aboveView = aboveTarget.getColorTextureView() ?: continue
-                        UiCompositor.blitSource(mainView, aboveView)
-                    }
-                }
-                pendingLayers = emptyList()
-            }
-            renderImGuiInspector(screen)
-        }
+        if (screen != null) renderImGuiInspector(screen)
         ImGuiUtilApi.endFrame(mainTarget)
     }
 

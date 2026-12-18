@@ -10,9 +10,9 @@ import java.util.Map;
 
 public final class ElectromasterGraphEffects {
     public enum BoltStyle {
-        ARC("arc_generate", 0.6f, 0.008f, 4, 1.10f),
-        LANCE("thunder_lance", 0.5f, 0.008f, 4, 0.15f),
-        CHAIN("arc_generate", 0.4f, 0.006f, 2, 0.40f);
+        ARC("arc_generate", 1.25f, 0.065f, 4, 1.10f),
+        LANCE("thunder_lance", 0.75f, 0.17f, 5, 0.85f),
+        CHAIN("arc_generate", 0.65f, 0.055f, 2, 0.40f);
 
         final String asset;
         final float duration, width, strands, spread;
@@ -77,6 +77,21 @@ public final class ElectromasterGraphEffects {
 
     public static void spawnChainArc(ServerLevel level, Vec3 start, Vec3 end) {
         spawnBolt(level, start, end, BoltStyle.CHAIN);
+    }
+
+    public static void spawnContactShock(ServerLevel level, Vec3 start, Vec3 end, float strength) {
+        var direction = end.subtract(start);
+        double length = direction.length();
+        if (!Double.isFinite(length) || length < 0.05) return;
+        float resolved = Float.isFinite(strength) ? Math.clamp(strength, 0.25f, 1f) : 1f;
+        SpawnVfxGraphPacket.broadcast(level, AcademyCraft.academy("vfxgraph/contact_shock"),
+                start, direction, -1, 1, 0.22f,
+                Map.of("length", (float) length,
+                        "duration", 0.16f + 0.04f * resolved,
+                        "opacity", resolved,
+                        "density", 1.05f + 0.35f * resolved,
+                        "spread", (float) Math.clamp(length * 0.12, 0.15, 0.5),
+                        "seed", (float) level.getRandom().nextInt(0x1000000)));
     }
 
     public static void spawnShieldInterceptRing(ServerLevel level, Vec3 center, Vec3 direction) {

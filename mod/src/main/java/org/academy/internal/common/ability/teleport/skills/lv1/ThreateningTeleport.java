@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.teleport.skills.lv1;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -7,21 +10,17 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Prediction;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.AABB;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
@@ -29,8 +28,8 @@ import org.academy.api.client.ability.ClientContext;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.render.LevelRenderEvent;
-import org.academy.api.client.render.Render;
-import org.academy.api.client.renderer.LineBoxRenderer;
+import org.academy.internal.client.render.vfx.TargetSelectionRenderer;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.api.client.resources.R;
 import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
@@ -38,17 +37,17 @@ import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
+import org.academy.internal.common.ability.teleport.effect.NeedleDamage;
 import org.academy.internal.common.ability.teleport.effect.TeleportDamage;
+import org.academy.internal.common.ability.teleport.effect.TeleportedItems;
 import org.academy.internal.common.ability.teleport.targeting.TeleportTargeting;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SoundEvents;
-import org.academy.internal.server.ability.AbilitySystemServer;
-import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -56,11 +55,9 @@ import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 public final class ThreateningTeleport extends Skill {
     static final double MAX_RANGE = 64.0;
@@ -80,14 +77,24 @@ public final class ThreateningTeleport extends Skill {
         );
     }
 
-    static Vec3 untargetedDestination(Vec3 eyePosition, Vec3 viewDirection) {
+    static @Nullable Vec3 untargetedDestination(LivingEntity source, Vec3 eyePosition, Vec3 viewDirection) {
+        var level = source.level();
+        var end = untargetedDestination(eyePosition, viewDirection);
+        var hit = level.clip(new ClipContext(eyePosition, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, source));
         var direction = viewDirection.normalize();
-        if (direction.lengthSqr() < 1.0e-6) return eyePosition;
-        return eyePosition.add(direction.scale(UNTARGETED_RANGE));
+        var distance = hit.getType() == HitResult.Type.MISS ? UNTARGETED_RANGE : hit.getLocation().distanceTo(eyePosition);
+        var dimensions = EntityTypes.ITEM.getDimensions();
+        for (; distance > 0; distance -= dimensions.width()) {
+            var point = eyePosition.add(direction.scale(distance));
+            var block = BlockPos.containing(point);
+            if (level.isInWorldBounds(block) && level.getWorldBorder().isWithinBounds(block)
+                    && level.noCollision(dimensions.makeBoundingBox(point))) return point;
+        }
+        return null;
     }
 
-    static boolean shouldDropTeleportedItem(boolean hasTarget, boolean targetKilled) {
-        return !hasTarget || targetKilled;
+    static boolean shouldDropTeleportedItem(boolean hitApplied, boolean targetKilled) {
+        return !hitApplied || targetKilled;
     }
 
     @Override
@@ -99,12 +106,12 @@ public final class ThreateningTeleport extends Skill {
                 Client.KEY_NAME_START,
                 InputSystem.combo(InputSystem.InputType.MOUSE, InputConstants.MOUSE_BUTTON_LEFT,
                         InputConstants.PRESS, InputConstants.MOD_ALT)
-        ), _ -> Client.start());
+        ), ctx -> Client.start());
         InputSystem.addKeyBinding(Client.KEY_NAME_END, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_END,
                 InputSystem.combo(InputSystem.InputType.MOUSE, InputConstants.MOUSE_BUTTON_LEFT,
                         InputConstants.RELEASE, InputConstants.MOD_ALT)
-        ), _ -> Client.end());
+        ), ctx -> Client.end());
     }
 
     @Override
@@ -126,7 +133,7 @@ public final class ThreateningTeleport extends Skill {
         public static final String KEY_NAME_START = SkillNames.THREATENING_TELEPORT + "_start";
         public static final String KEY_NAME_END = SkillNames.THREATENING_TELEPORT + "_end";
         public static Config CONFIG = new Config();
-        private static @Nullable TargetContext currentContext;
+        private static TargetContext currentContext;
 
         private static void start() {
             if (ClientUtil.hasScreen() || !AbilitySystemClient.canUseSkill(Skills.THREATENING_TELEPORT.get())) {
@@ -167,37 +174,23 @@ public final class ThreateningTeleport extends Skill {
                     return;
                 }
                 var target = updateTarget();
-                AABB preview;
                 if (target != null) {
-                    preview = target.getBoundingBox().inflate(0.2);
+                    TargetSelectionRenderer.renderEntity(event, this, target,
+                            TargetSelectionRenderer.Palette.TELEPORT, TargetSelectionRenderer.State.LOCKED);
                 } else {
+                    var frame = event.getPartialTick();
+                    var phase = TemporalEntityPresentation.samplePhase(player, frame);
                     var point = ThreateningTeleport.untargetedDestination(
-                            player.getEyePosition(event.getPartialTick()),
-                            player.getViewVector(event.getPartialTick())
+                            player,
+                            TemporalEntityPresentation.sampleEyePosition(player, frame, phase),
+                            player.getViewVector(phase)
                     );
-                    preview = new AABB(
-                            point.x - 0.5, point.y - 0.5, point.z - 0.5,
-                            point.x + 0.5, point.y + 0.5, point.z + 0.5
-                    );
+                    if (point == null) return;
+                    TargetSelectionRenderer.renderDestination(event, this, point, TargetSelectionRenderer.Palette.TELEPORT);
                 }
-
-                var minecraft = Minecraft.getInstance();
-                var camera = minecraft.gameRenderer.mainCamera().position();
-                var matrices = event.getMatrixStack();
-                matrices.pushPose();
-                matrices.translate((float) -camera.x, (float) -camera.y, (float) -camera.z);
-                event.submitCustomGeometry(Render.RenderTypes.MINE_DETECT_LINES, (snapshot, consumer) ->
-                        LineBoxRenderer.renderWireframeBox(
-                                snapshot, consumer, preview,
-                                target != null ? 0.6f : 1.0f,
-                                target != null ? 0.2f : 0.1f,
-                                target != null ? 1.0f : 0.1f,
-                                1.0f
-                        ));
-                matrices.popPose();
             }
 
-            private @Nullable LivingEntity updateTarget() {
+            private LivingEntity updateTarget() {
                 var target = TeleportTargeting.findFirstLivingEntity(player, MAX_RANGE);
                 targetEntityId = target == null ? -1 : target.getId();
                 return target;
@@ -230,8 +223,6 @@ public final class ThreateningTeleport extends Skill {
     }
 
     public static final class Server {
-        private static final Map<UUID, PendingKillDrop> PENDING_KILL_DROPS = new ConcurrentHashMap<>();
-
         @SubscribePacket
         public static void handle(CastPacket packet) {
             var player = packet.getPacketListener().getPlayer();
@@ -239,6 +230,10 @@ public final class ThreateningTeleport extends Skill {
             if (player.getMainHandItem().isEmpty()) return;
             var targetRange = skill.scaledRange(player, MAX_RANGE);
             var lockedTarget = TeleportTargeting.findFirstLivingEntity(player, targetRange);
+            var untargetedDestination = lockedTarget == null
+                    ? ThreateningTeleport.untargetedDestination(player, player.getEyePosition(), player.getLookAngle())
+                    : null;
+            if (lockedTarget == null && untargetedDestination == null) return;
 
             skill.executeActive(player, (ctx, actualCost) -> {
                 if (lockedTarget != null && (!lockedTarget.isAlive()
@@ -251,21 +246,15 @@ public final class ThreateningTeleport extends Skill {
                     return;
                 }
 
-                var teleported = mainHand.copyWithCount(1);
-                var destination = lockedTarget == null
-                        ? ThreateningTeleport.untargetedDestination(
-                        player.getEyePosition(), player.getLookAngle())
-                        : new Vec3(lockedTarget.getX(),
-                        lockedTarget.getY() + lockedTarget.getBbHeight() * 0.5, lockedTarget.getZ());
-                if (!player.isCreative()) mainHand.shrink(1);
+                var teleported = mainHand.split(1);
+                var recall = ctx.milestone() >= 3;
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_DART_FLICK, 9);
 
                 if (lockedTarget == null) {
-                    dropTeleportedItem(
-                            player, destination, teleported,
-                            !player.isCreative() && ctx.milestone() >= 3);
+                    TeleportedItems.drop(player.level(), player, untargetedDestination, teleported, recall);
                     player.level().playSound(
                             null,
-                            BlockPos.containing(destination),
+                            BlockPos.containing(untargetedDestination),
                             SoundEvents.THREATENING_TELEPORT.get(),
                             SoundSource.PLAYERS,
                             1.0f,
@@ -278,6 +267,8 @@ public final class ThreateningTeleport extends Skill {
                 var weaponBonus = attackDamage == null
                         ? 0.0f
                         : (float) Math.max(0.0, attackDamage.getValue() - attackDamage.getBaseValue());
+                var needle = NeedleDamage.isNeedle(teleported);
+                if (needle) weaponBonus += NeedleDamage.ironSwordBonus();
                 var system = AbilitySystemServer.getSystem(player);
                 var damage = TeleportDamage.threatening(
                         BASE_DAMAGE,
@@ -289,118 +280,28 @@ public final class ThreateningTeleport extends Skill {
 
                 player.level().playSound(null, lockedTarget.blockPosition(), SoundEvents.THREATENING_TELEPORT.get(),
                         SoundSource.PLAYERS, 1.0f, 1.0f);
-                var wasAlive = lockedTarget.isAlive();
-                PendingKillDrop pendingDrop = null;
-                if (!player.isCreative()) {
-                    pendingDrop = new PendingKillDrop(
-                            player, teleported.copy(), ctx.milestone() >= 3);
-                    PENDING_KILL_DROPS.put(lockedTarget.getUUID(), pendingDrop);
-                }
-                try {
-                    lockedTarget.hurtServer(player.level(), SkillDamageSource.of(player, skill), damage);
-                } finally {
-                    if (pendingDrop != null
-                            && PENDING_KILL_DROPS.remove(lockedTarget.getUUID(), pendingDrop)
-                            && !lockedTarget.isAlive()) {
-                        dropTeleportedItem(
-                                player, lockedTarget.position(), pendingDrop.stack(),
-                                pendingDrop.returnToCaster());
-                    }
-                }
-                var targetKilled = wasAlive && !lockedTarget.isAlive();
-                if (targetKilled) {
+                var source = SkillDamageSource.of(player, skill);
+                hit(player, lockedTarget, teleported, recall,
+                        needle ? new NeedleDamage(source) : source, damage);
+                if (!lockedTarget.isAlive()) {
                     SpaceFoldingTheorem.refundKillCost(player, actualCost);
                 }
             });
         }
 
-        private static void dropTeleportedItem(
-                ServerPlayer player,
-                Vec3 destination,
-                ItemStack teleported,
-                boolean returnToCaster
-        ) {
-            var dropped = spawnDroppedItem(player, destination, teleported);
-            if (dropped == null) {
-                returnToCaster(player, teleported.copy());
-                return;
-            }
-            if (!returnToCaster) return;
-
-            TimedSkillEffectRuntime.schedule(player, 60, () -> {
-                if (!dropped.isAlive() || dropped.isRemoved()
-                        || dropped.getItem().isEmpty()) {
-                    return;
+        static void hit(ServerPlayer player, LivingEntity target, ItemStack paid, boolean recall,
+                        SkillDamageSource source, float damage) {
+            var reject = TeleportedItems.embed(target, player, paid, recall);
+            var applied = false;
+            try {
+                applied = target.hurtServer(player.level(), source, damage);
+            } finally {
+                var killed = !target.isAlive();
+                if (shouldDropTeleportedItem(applied, killed)) {
+                    if (killed) TeleportedItems.release(target);
+                    else reject.run();
                 }
-                var returning = dropped.getItem().copy();
-                dropped.discard();
-                returnToCaster(player, returning);
-            });
-        }
-
-        private static @Nullable ItemEntity spawnDroppedItem(
-                ServerPlayer player,
-                Vec3 destination,
-                ItemStack stack
-        ) {
-            if (stack.isEmpty()) return null;
-            var level = player.level();
-            var spawnPosition = validDropPosition(level, destination)
-                    ? destination
-                    : player.position().add(0.0, 0.5, 0.0);
-            var block = BlockPos.containing(spawnPosition);
-            level.getChunk(block.getX() >> 4, block.getZ() >> 4);
-
-            var item = new ItemEntity(
-                    level, spawnPosition.x, spawnPosition.y, spawnPosition.z, stack.copy());
-            item.setDeltaMovement(0.0, 0.0, 0.0);
-            item.setDefaultPickUpDelay();
-            item.setThrower(player);
-            return level.addFreshEntity(item) ? item : null;
-        }
-
-        private static boolean validDropPosition(ServerLevel level, Vec3 position) {
-            if (!Double.isFinite(position.x) || !Double.isFinite(position.y) || !Double.isFinite(position.z)) {
-                return false;
             }
-            var block = BlockPos.containing(position);
-            return block.getY() >= level.getMinY()
-                    && block.getY() < level.getMaxY()
-                    && level.getWorldBorder().isWithinBounds(block);
-        }
-
-        private static void returnToCaster(ServerPlayer player, ItemStack stack) {
-            if (stack.isEmpty()) return;
-            if (player.isAlive() && !player.hasDisconnected()
-                    && player.getInventory().add(stack)) {
-                return;
-            }
-            var fallback = player.drop(stack, false, Prediction.SERVER_ONLY);
-            if (fallback == null && !stack.isEmpty()) {
-                player.getInventory().placeItemBackInInventory(stack, Prediction.SERVER_ONLY);
-            }
-        }
-
-        private record PendingKillDrop(
-                ServerPlayer player,
-                ItemStack stack,
-                boolean returnToCaster
-        ) {
-        }
-    }
-
-    @EventBusSubscriber
-    public static final class Events {
-        private Events() {
-        }
-
-        @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
-        public static void onLivingDrops(LivingDropsEvent event) {
-            var pending = Server.PENDING_KILL_DROPS.remove(event.getEntity().getUUID());
-            if (pending == null) return;
-            Server.dropTeleportedItem(
-                    pending.player(), event.getEntity().position(), pending.stack(),
-                    pending.returnToCaster());
         }
     }
 
@@ -422,5 +323,11 @@ public final class ThreateningTeleport extends Skill {
         public PacketType<ServerGamePacketListenerImpl, CastPacket> getPacketType() {
             return PacketTypes.THREATENING_TELEPORT_CAST.get();
         }
+    }
+
+    static Vec3 untargetedDestination(Vec3 eyePosition, Vec3 viewDirection) {
+        var direction = viewDirection.normalize();
+        if (direction.lengthSqr() < 1.0e-6) return eyePosition;
+        return eyePosition.add(direction.scale(UNTARGETED_RANGE));
     }
 }

@@ -1,16 +1,14 @@
 package org.academy.internal.common.ability.program.compile;
 
+import org.academy.internal.common.ability.program.ProgramPackageNodes;
+import org.academy.internal.common.ability.program.registry.ProgramNodeLookup;
+
 import com.mojang.serialization.JsonOps;
 import org.academy.api.common.ability.program.*;
-import org.academy.internal.common.ability.program.registry.ProgramNodeLookup;
-import org.jspecify.annotations.Nullable;
+import org.academy.api.common.profiler.AcademyProfiler;
 
 import java.util.*;
 
-/**
- * Structural, type and entitlement validation shared by the editor and server compiler.
- * Data dependencies remain acyclic while control-flow edges are intentionally allowed to loop.
- */
 public final class ProgramGraphValidator {
     private static final int MAX_NODE_ID = 1_000_000;
 
@@ -84,6 +82,10 @@ public final class ProgramGraphValidator {
                 ));
                 continue;
             }
+
+            if (type instanceof ProgramNodeExtension<?> extension && extension.requiresMigration()) {
+                diagnostics.add(ProgramDiagnostic.node(ProgramDiagnosticCode.MIGRATION_REQUIRED, node.id()));
+            }
             var scope = type.scope();
             if (!scope.allowsCategory(context.category())) {
                 diagnostics.add(ProgramDiagnostic.node(ProgramDiagnosticCode.CATEGORY_MISMATCH, node.id()));
@@ -96,10 +98,11 @@ public final class ProgramGraphValidator {
         return resolved;
     }
 
-    private static <C> @Nullable ProgramNodeSchema decodeSchema(
+    private static <C> ProgramNodeSchema decodeSchema(
             ProgramNodeType<C> type,
             ProgramGraph.Node node
     ) {
+        AcademyProfiler.incrementCounter("program.validation.node_decode_attempts");
         try {
             var configuration = type.configurationCodec()
                     .parse(JsonOps.INSTANCE, node.configuration())
@@ -270,8 +273,10 @@ public final class ProgramGraphValidator {
             if (!reachable.add(current)) continue;
             outgoing.getOrDefault(current, List.of()).stream().sorted().forEach(pending::addLast);
         }
+
         nodes.values().stream()
-                .filter(node -> node.role.requiresFlow() && !reachable.contains(node.node.id()))
+                .filter(node -> node.role.requiresFlow() && !reachable.contains(node.node.id())
+                        && !node.node.type().equals(ProgramPackageNodes.RETURN))
                 .sorted(Comparator.comparingInt(node -> node.node.id()))
                 .forEach(node -> diagnostics.add(ProgramDiagnostic.node(
                         ProgramDiagnosticCode.UNREACHABLE_FLOW_NODE,

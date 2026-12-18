@@ -22,7 +22,6 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.function.BooleanSupplier
 import java.util.function.Supplier
 
-/** Always-on top-left status list for enabled toggle skills. */
 class ToggleStatusHud private constructor() {
     private val context = Context()
     private val uiContext = UiContext()
@@ -74,25 +73,23 @@ class ToggleStatusHud private constructor() {
         private fun build() {
             cachedSignature = null
             val region = HudLayout.Region.TOGGLE_STATUS
-            val base = region.baseRect()
             val layout = FrameLayoutWidget()
             layout.layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
             val mount = LinearLayoutWidget()
-            mount.orientation = Orientation.VERTICAL
-            mount.spacing = 2f
+            mount.orientation = Orientation.HORIZONTAL
+            mount.spacing = 4f
             mount.layoutParams = FrameLayoutWidget.LayoutParams().apply {
-                size(region.nominalWidth, region.nominalHeight)
+                sizeMode(SizeMode.WRAP_CONTENT)
                 gravity(Gravity.TOP_LEFT)
-                marginLeft = base.x
-                marginTop = base.y
             }
             mount.origin = 0f
-            mount.translationX = region.translateX
-            mount.translationY = region.translateY
             mount.scaleX = region.scaleXY
             mount.scaleY = region.scaleXY
             mount.visibility = Widget.Visibility.GONE
             statuses = mount
+            HudLayout.registerLiveSize(region.configKey) {
+                HudLayout.Rect(0f, 0f, mount.measuredWidth, mount.measuredHeight)
+            }
             layout.addChild("toggle_statuses", mount)
             root.addChild("layout", layout)
         }
@@ -113,7 +110,12 @@ class ToggleStatusHud private constructor() {
 
         private fun refresh() {
             val active = activeSkills()
-            val hidden = HudLayout.Region.TOGGLE_STATUS.hidden
+            val region = HudLayout.Region.TOGGLE_STATUS
+            val minecraft = Minecraft.getInstance()
+            val hidden = region.hidden
+            val rect = region.rect()
+            statuses.translationX = rect.x
+            statuses.translationY = rect.y
             val signature = (if (hidden) "1" else "0") + "|" +
                     active.joinToString("|") { "${it.keyString}=${statusText(it)}" }
             if (signature == cachedSignature) return
@@ -124,9 +126,19 @@ class ToggleStatusHud private constructor() {
             } else {
                 Widget.Visibility.VISIBLE
             }
-            active.forEachIndexed { index, skill ->
-                statuses.addChild("toggle_$index", createStatusRow(skill))
+            val rows = rowsPerColumn(minecraft.window.guiScaledHeight, region.scaleXY)
+            active.chunked(rows).forEachIndexed { index, skills ->
+                val column = LinearLayoutWidget().apply {
+                    orientation = Orientation.VERTICAL
+                    spacing = 2f
+                    layoutParams = LinearLayoutWidget.LayoutParams().sizeMode(SizeMode.WRAP_CONTENT)
+                }
+                skills.forEachIndexed { row, skill ->
+                    column.addChild("toggle_$row", createStatusRow(skill))
+                }
+                statuses.addChild("column_$index", column)
             }
+            statuses.requestLayout()
         }
 
         private fun createStatusRow(skill: Skill): Widget {
@@ -173,6 +185,10 @@ class ToggleStatusHud private constructor() {
     }
 
     companion object {
+        @JvmStatic
+        fun rowsPerColumn(height: Int, scale: Float): Int =
+            (((height - 16f) / scale + 2f) / 17f).toInt().coerceAtLeast(1)
+
         private val stateProviders = ConcurrentHashMap<Skill, BooleanSupplier>()
         private val detailProviders = ConcurrentHashMap<Skill, Supplier<String>>()
         private lateinit var INSTANCE: ToggleStatusHud

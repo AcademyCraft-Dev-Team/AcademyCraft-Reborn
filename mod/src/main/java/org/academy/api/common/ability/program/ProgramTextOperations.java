@@ -7,9 +7,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
-/**
- * Bounded, world-independent text operations shared by ability programs and extensions.
- */
 public final class ProgramTextOperations {
     public static final int MAX_TEXT_LENGTH = 4096;
     public static final int MAX_DELIMITER_LENGTH = 64;
@@ -22,8 +19,7 @@ public final class ProgramTextOperations {
     private static final Pattern TRIPLE = Pattern.compile("(" + AXIS + ")" + SEPARATOR
             + "(" + AXIS + ")" + SEPARATOR + "(" + AXIS + ")");
     private static final Pattern LABELLED_TRIPLE = Pattern.compile(LABELLED);
-    // Consume an entire numeric run or bracketed expression before validating it. This avoids
-    // silently turning four components or an invalid bracketed value into a different triplet.
+
     private static final Pattern CANDIDATE = Pattern.compile(
             "\\([^()\\r\\n]*\\)|\\[[^\\[\\]\\r\\n]*\\]|（[^（）\\r\\n]*）|"
                     + LABELLED + "|" + AXIS + "(?:" + SEPARATOR + AXIS + "){2,}+");
@@ -34,9 +30,6 @@ public final class ProgramTextOperations {
     private ProgramTextOperations() {
     }
 
-    /**
-     * Parses the whole text or selects a zero-based, valid coordinate expression within it.
-     */
     public static Optional<Coordinates> parseCoordinates(String text, boolean extract, int index) {
         if (text == null || text.length() > MAX_TEXT_LENGTH || index < 0) return Optional.empty();
         if (!extract) return index == 0 ? parseTriple(text.strip()) : Optional.empty();
@@ -53,7 +46,7 @@ public final class ProgramTextOperations {
     private static boolean boundary(String text, int offset) {
         if (offset < 0 || offset >= text.length()) return true;
         var c = text.charAt(offset);
-        // CJK prose may touch a coordinate; Latin identifiers and partial numbers may not.
+
         return !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || Character.isDigit(c)
                 || "_~^.+-=()[]（）".indexOf(c) >= 0);
     }
@@ -93,9 +86,6 @@ public final class ProgramTextOperations {
         return new Axis(kind, number.isEmpty() ? 0 : Double.parseDouble(number));
     }
 
-    /**
-     * Splits on literal delimiters or bounded built-in rules; custom text is never a regex.
-     */
     public static List<String> split(String text, SplitMode mode, String delimiter, boolean trim, boolean skipEmpty) {
         if (text == null || text.length() > MAX_TEXT_LENGTH) {
             throw new IllegalArgumentException("Text exceeds the split limit");
@@ -119,9 +109,9 @@ public final class ProgramTextOperations {
         return List.copyOf(parts);
     }
 
-    public enum SplitMode {WHITESPACE, LINE, SENTENCE, DELIMITER}
+    public enum SplitMode { WHITESPACE, LINE, SENTENCE, DELIMITER }
 
-    public enum AxisKind {ABSOLUTE, RELATIVE, LOCAL}
+    public enum AxisKind { ABSOLUTE, RELATIVE, LOCAL }
 
     public record Axis(AxisKind kind, double value) {
         public Axis {
@@ -129,9 +119,6 @@ public final class ProgramTextOperations {
         }
     }
 
-    /**
-     * Feet position and Minecraft yaw/pitch in degrees. Local axes are left, up, forward.
-     */
     public record Reference(ProgramWorldPosition origin, double yaw, double pitch) {
         public Reference {
             if (origin == null || !Double.isFinite(yaw) || !Double.isFinite(pitch)) {
@@ -145,9 +132,6 @@ public final class ProgramTextOperations {
             return x.kind == AxisKind.ABSOLUTE && y.kind == AxisKind.ABSOLUTE && z.kind == AxisKind.ABSOLUTE;
         }
 
-        /**
-         * Relative (~) axes require a position result. Local (^) vectors rotate without translation.
-         */
         public Optional<ProgramVector> resolve(@Nullable Reference reference, boolean position) {
             try {
                 if (absolute()) return Optional.of(new ProgramVector(x.value, y.value, z.value));

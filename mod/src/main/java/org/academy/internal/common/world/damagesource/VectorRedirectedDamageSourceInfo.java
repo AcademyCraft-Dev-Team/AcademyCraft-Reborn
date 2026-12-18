@@ -2,7 +2,7 @@ package org.academy.internal.common.world.damagesource;
 
 import net.minecraft.world.damagesource.DamageSource;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorRedirectKind;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
 

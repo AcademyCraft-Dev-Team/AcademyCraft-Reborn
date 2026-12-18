@@ -1,0 +1,217 @@
+{
+  "version": 1,
+  "kind": "vfx",
+  "id": "mental_mind_destruction",
+  "parameters": [
+    {
+      "id": "shatter_alpha",
+      "name": "Shatter Fade",
+      "type": "CURVE",
+      "default": {
+        "type": "CURVE",
+        "curve": [
+          {"t": 0, "v": 0.25, "it": 0, "ot": 0, "i": "SMOOTH"},
+          {"t": 0.1, "v": 1.0, "it": 0, "ot": 0, "i": "SMOOTH"},
+          {"t": 0.65, "v": 0.55, "it": 0, "ot": 0, "i": "SMOOTH"},
+          {"t": 1, "v": 0, "it": 0, "ot": 0, "i": "SMOOTH"}
+        ]
+      }
+    }
+  ],
+  "contexts": [
+    {
+      "id": "spawn",
+      "type": "SPAWN",
+      "name": "Mind Shatter Burst",
+      "x": 0,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "star_shards",
+          "type": "vfx.block.spawn_burst",
+          "properties": {
+            "count": "18",
+            "lifetime": "0.68",
+            "size": "0.22",
+            "color": "1.0,0.84,0.36,0.96",
+            "vx": "0",
+            "vy": "0.35",
+            "vz": "0",
+            "layer": "shards",
+            "shape": "sphere",
+            "radius": "0.42"
+          }
+        },
+        {
+          "id": "shock_ring",
+          "type": "vfx.block.spawn_burst",
+          "properties": {
+            "count": "26",
+            "lifetime": "0.52",
+            "size": "0.14",
+            "color": "1.0,0.55,0.10,0.88",
+            "vx": "0",
+            "vy": "0.0",
+            "vz": "0",
+            "layer": "ring",
+            "shape": "torus",
+            "radius": "0.45",
+            "half_x": "0.04"
+          }
+        },
+        {
+          "id": "synapse_sparks",
+          "type": "vfx.block.spawn_burst",
+          "properties": {
+            "count": "16",
+            "lifetime": "0.42",
+            "size": "0.18",
+            "color": "1.0,0.94,0.62,0.95",
+            "vx": "0",
+            "vy": "0.2",
+            "vz": "0",
+            "layer": "sparks",
+            "shape": "sphere",
+            "radius": "0.25"
+          }
+        }
+      ]
+    },
+    {
+      "id": "init",
+      "type": "INITIALIZE",
+      "name": "Explosive Fracture",
+      "x": 320,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "rand",
+          "type": "vfx.block.init_randomize",
+          "properties": {
+            "pos": "0.12",
+            "vel": "1.85",
+            "size": "0.45",
+            "lifetime": "0.25"
+          }
+        }
+      ]
+    },
+    {
+      "id": "update",
+      "type": "UPDATE",
+      "name": "Shatter Motion",
+      "x": 640,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "vortex",
+          "type": "vfx.block.update_vortex",
+          "properties": {
+            "strength": "2.4",
+            "pull": "-2.6",
+            "vertical_pull": "0.1",
+            "layer": "ring"
+          }
+        },
+        {
+          "id": "turb",
+          "type": "vfx.block.update_turbulence",
+          "properties": {
+            "amplitude": "0.65",
+            "frequency": "4.2"
+          }
+        },
+        {
+          "id": "drag",
+          "type": "vfx.block.update_drag",
+          "properties": {
+            "drag": "2.2"
+          }
+        },
+        {
+          "id": "vel",
+          "type": "vfx.block.update_velocity",
+          "properties": {}
+        },
+        {
+          "id": "age",
+          "type": "vfx.block.update_age",
+          "properties": {}
+        },
+        {
+          "id": "a1",
+          "type": "vfx.block.life_alpha",
+          "properties": {
+            "curve": "shatter_alpha",
+            "layer": "shards"
+          }
+        },
+        {
+          "id": "a2",
+          "type": "vfx.block.life_alpha",
+          "properties": {
+            "curve": "shatter_alpha",
+            "layer": "ring"
+          }
+        },
+        {
+          "id": "a3",
+          "type": "vfx.block.life_alpha",
+          "properties": {
+            "curve": "shatter_alpha",
+            "layer": "sparks"
+          }
+        }
+      ]
+    },
+    {
+      "id": "output",
+      "type": "OUTPUT",
+      "name": "Orange-Gold Mind Shatter",
+      "x": 960,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "out_shards",
+          "type": "vfx.block.output_quad",
+          "properties": {
+            "vertex": "academy:core/vfxgraph_textured_star",
+            "shader": "academy:core/vfxgraph_textured_star",
+            "texture": "academy:textures/ability/mentalout/effect/mental_star_single.png",
+            "blend": "translucent",
+            "layer": "shards"
+          }
+        },
+        {
+          "id": "out_ring",
+          "type": "vfx.block.output_quad",
+          "properties": {
+            "vertex": "academy:core/vfxgraph_particle",
+            "shader": "academy:core/vfxgraph_particle",
+            "blend": "translucent",
+            "layer": "ring"
+          }
+        },
+        {
+          "id": "out_sparks",
+          "type": "vfx.block.output_quad",
+          "properties": {
+            "vertex": "academy:core/vfxgraph_particle",
+            "shader": "academy:core/vfxgraph_plasma_spark",
+            "blend": "glow",
+            "layer": "sparks"
+          }
+        }
+      ]
+    }
+  ],
+  "operators": [],
+  "flow": [
+    {"from": "spawn", "to": "init"},
+    {"from": "init", "to": "update"},
+    {"from": "update", "to": "output"}
+  ],
+  "blockFlows": [],
+  "dataEdges": [],
+  "outputs": ["out_shards", "out_ring", "out_sparks"]
+}

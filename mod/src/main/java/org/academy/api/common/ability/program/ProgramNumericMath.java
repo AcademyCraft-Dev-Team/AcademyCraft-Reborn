@@ -3,9 +3,6 @@ package org.academy.api.common.ability.program;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 
-/**
- * Checked numeric operations shared by all ability-program runtimes.
- */
 public final class ProgramNumericMath {
     private static final int MAX_POWER_BITS = 16_384;
 
@@ -39,16 +36,13 @@ public final class ProgramNumericMath {
         return base.pow(exponent.intValueExact());
     }
 
-    /**
-     * Float to integer conversion truncates toward zero; narrowing overflow is rejected.
-     */
     public static Object convert(Number value, ProgramValueType destination) {
         if (destination.equals(ProgramValueTypes.FLOAT)) {
-            var result = value.doubleValue();
+            double result = value.doubleValue();
             if (!Double.isFinite(result)) throw new ArithmeticException("Float conversion overflow");
             return result;
         }
-        var integer = value instanceof BigInteger big ? big
+        BigInteger integer = value instanceof BigInteger big ? big
                 : value instanceof Integer ? BigInteger.valueOf(value.longValue())
                 : BigDecimal.valueOf(truncate(value.doubleValue())).toBigInteger();
         if (destination.equals(ProgramValueTypes.INTEGER)) return integer.intValueExact();

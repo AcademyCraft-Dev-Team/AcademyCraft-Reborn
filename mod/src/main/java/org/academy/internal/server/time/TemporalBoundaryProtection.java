@@ -5,11 +5,19 @@ import org.academy.api.server.time.TemporalPauseSource;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * Protects the vanilla simulation boundary, including cancellations inside a fallback tick.
- */
+import java.util.function.BooleanSupplier;
+
 public final class TemporalBoundaryProtection {
-    private TemporalBoundaryProtection() {
+    private static volatile boolean boundaryHookActive;
+
+    private TemporalBoundaryProtection() {}
+
+    public static void markBoundaryHookActive() {
+        boundaryHookActive = true;
+    }
+
+    public static boolean useMixinBoundary() {
+        return !boundaryHookActive;
     }
 
     public static boolean isProtected(Entity entity) {
@@ -25,16 +33,31 @@ public final class TemporalBoundaryProtection {
     }
 
     public static CallbackInfo protectCallback(CallbackInfo callback, boolean protectedBoundary) {
-        return protectedBoundary ? new UncancelableCallback(callback) : callback;
+        return protectCallback(callback, protectedBoundary, () -> false);
+    }
+
+    public static CallbackInfo protectCallback(CallbackInfo callback, boolean protectedBoundary,
+                                               BooleanSupplier ownedControl) {
+
+        return protectedBoundary && callback != null && !(callback instanceof UncancelableCallback)
+                ? new UncancelableCallback(callback, ownedControl) : callback;
     }
 
     private static final class UncancelableCallback extends CallbackInfo {
-        private UncancelableCallback(CallbackInfo original) {
+        private final CallbackInfo original;
+        private final BooleanSupplier ownedControl;
+
+        private UncancelableCallback(CallbackInfo original, BooleanSupplier ownedControl) {
             super(original.getId(), true);
+            this.original = original;
+            this.ownedControl = ownedControl;
         }
 
-        @Override
-        public void cancel() {
+        @Override public void cancel() {
+            if (ownedControl.getAsBoolean()) {
+                original.cancel();
+                super.cancel();
+            }
         }
     }
 }

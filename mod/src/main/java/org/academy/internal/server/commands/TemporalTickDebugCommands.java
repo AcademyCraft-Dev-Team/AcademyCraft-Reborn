@@ -24,18 +24,23 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
-import org.academy.api.server.time.*;
+import org.academy.api.server.time.TemporalApi;
+import org.academy.api.server.time.TemporalChannel;
+import org.academy.api.server.time.TemporalField;
+import org.academy.api.server.time.TemporalPauseSource;
+import org.academy.api.server.time.TemporalScale;
+import org.academy.api.server.time.TemporalScope;
 import org.academy.internal.server.time.TemporalRuntime;
 import org.academy.internal.server.time.TemporalTickDiagnostics;
-import org.jspecify.annotations.Nullable;
 
-import java.util.*;
+import java.util.EnumSet;
+import java.util.LinkedHashSet;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
-/**
- * Operator-only control and diagnostics for temporal tick channels.
- */
 final class TemporalTickDebugCommands {
     private static final DynamicCommandExceptionType UNKNOWN_DIMENSION =
             new DynamicCommandExceptionType(value -> Component.literal(
@@ -92,6 +97,7 @@ final class TemporalTickDebugCommands {
 
         root.then(fieldCommands());
         root.then(immunityCommands());
+        root.then(TemporalTimelineCommands.register());
         root.then(LiteralArgumentBuilder.<CommandSourceStack>literal("list")
                 .executes(TemporalTickDebugCommands::listControls));
         root.then(LiteralArgumentBuilder.<CommandSourceStack>literal("clear")
@@ -138,7 +144,7 @@ final class TemporalTickDebugCommands {
                                                 "sources",
                                                 StringArgumentType.word()
                                         )
-                                        .suggests(TemporalTickDebugCommands::suggestSources)
+                                        .suggests((context, builder) -> suggestSources(builder, true))
                                         .executes(context -> addImmunity(
                                                 context,
                                                 parseSources(StringArgumentType.getString(
@@ -237,7 +243,7 @@ final class TemporalTickDebugCommands {
                         "pause_source",
                         StringArgumentType.word()
                 )
-                .suggests(TemporalTickDebugCommands::suggestSources)
+                .suggests((context, builder) -> suggestSources(builder, false))
                 .executes(context -> addEntityField(
                         context,
                         entityChannels(),
@@ -267,7 +273,7 @@ final class TemporalTickDebugCommands {
                                         "pause_source",
                                         StringArgumentType.word()
                                 )
-                                .suggests(TemporalTickDebugCommands::suggestSources)
+                                .suggests((context, builder) -> suggestSources(builder, false))
                                 .executes(context -> addEntityField(
                                         context,
                                         parseChannels(StringArgumentType.getString(
@@ -308,7 +314,7 @@ final class TemporalTickDebugCommands {
                                         "pause_source",
                                         StringArgumentType.word()
                                 )
-                                .suggests(TemporalTickDebugCommands::suggestSources)
+                                .suggests((context, builder) -> suggestSources(builder, false))
                                 .executes(context -> addField(
                                         context,
                                         scopeResolver.resolve(context),
@@ -321,7 +327,7 @@ final class TemporalTickDebugCommands {
 
     private static int inspectSource(
             CommandContext<CommandSourceStack> context,
-            @Nullable Entity target
+            Entity target
     ) {
         var source = context.getSource();
         var level = target != null && target.level() instanceof ServerLevel targetLevel
@@ -505,6 +511,9 @@ final class TemporalTickDebugCommands {
                 field add save <scale> <channels> [pause_source]
                 field list | field remove <uuid> | field clear
                 immunity add <selector> [sources] | immunity list | immunity remove <uuid> | immunity clear
+                timeline record entity <target> [world] | timeline record sphere <x y z> <radius> [world]
+                timeline record dimension [world] | timeline list
+                timeline [id <uuid>] rewind <ticks> [speed] | timeline [id <uuid>] pause|resume|status|close
                 list | clear
                 channels: integrated, spatial, world, all, or comma-separated channel names
                 scale: 0=pause, 0..1=slow, 1=normal, 1..8=accelerate
@@ -806,11 +815,11 @@ final class TemporalTickDebugCommands {
     }
 
     private static CompletableFuture<Suggestions> suggestSources(
-            CommandContext<CommandSourceStack> context,
-            SuggestionsBuilder builder
+            SuggestionsBuilder builder,
+            boolean includeAll
     ) {
         var values = new LinkedHashSet<String>();
-        values.add("all");
+        if (includeAll) values.add("all");
         for (var source : TemporalPauseSource.values()) {
             values.add(source.name().toLowerCase(Locale.ROOT));
         }

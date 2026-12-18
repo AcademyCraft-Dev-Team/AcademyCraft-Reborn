@@ -1,8 +1,13 @@
 package org.academy;
 
+import org.academy.internal.common.structure.space.NativeStructureTickets;
+import org.academy.internal.common.sublevel.SubLevelEnhancementBootstrap;
+import org.academy.internal.common.world.item.MisakaEquipmentItem;
+import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
+import net.neoforged.neoforge.transfer.item.VanillaContainerWrapper;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
@@ -11,7 +16,6 @@ import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -20,22 +24,19 @@ import net.neoforged.neoforge.transfer.energy.ItemAccessEnergyHandler;
 import org.academy.api.common.ability.AbilityCategory;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.attribute.PlayerAttributes;
-import org.academy.api.common.entitycontrol.*;
 import org.academy.api.common.registries.AcademyRegistrationsReadyEvent;
 import org.academy.api.server.ability.SkillTuning;
 import org.academy.api.server.ability.program.AbilityProgramService;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.darkmatter.skills.lv5.DarkmatterSixWings;
 import org.academy.internal.common.ability.development.AbilityRegistrationFinalizer;
 import org.academy.internal.common.ability.development.AbilityRegistrationValidator;
 import org.academy.internal.common.ability.electromaster.skills.lv3.CurrentSymbiosis;
-import org.academy.internal.common.ability.mentalout.MentaloutControlRosterBackend;
-import org.academy.internal.common.ability.mentalout.control.*;
 import org.academy.internal.common.ability.program.AbilityProgramServiceBackend;
 import org.academy.internal.common.ability.program.registry.AbilityProgramNodeTypes;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapTickets;
 import org.academy.internal.common.attachment.AttachmentTypes;
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.academy.internal.common.compatibility.MagneticHookCuriosCompat;
 import org.academy.internal.common.compatibility.SpatialStorageCuriosCompat;
 import org.academy.internal.common.core.particles.ParticleTypes;
@@ -45,7 +46,6 @@ import org.academy.internal.common.sync.DataTypes;
 import org.academy.internal.common.sync.SyncKeys;
 import org.academy.internal.common.world.effect.StatusEffects;
 import org.academy.internal.common.world.entity.EntityTypes;
-import org.academy.internal.common.world.entity.ability.DarkmatterBeetle;
 import org.academy.internal.common.world.inventory.MenuTypes;
 import org.academy.internal.common.world.item.AbilityControlTabletItem;
 import org.academy.internal.common.world.item.ItemDataComponents;
@@ -81,6 +81,11 @@ public final class AcademyCraftRegister {
     }
 
     public static void register(IEventBus modEventBus) {
+        org.academy.internal.common.world.level.levelgen.structure.ImaginaryDistrictStructures.register(modEventBus);
+        NativeStructureTickets.TICKET_TYPES.register(modEventBus);
+        SubLevelEnhancementBootstrap.register(modEventBus);
+        org.academy.internal.common.sublevel.pipeline.SubLevelPipelineBootstrap.register(modEventBus);
+        org.academy.internal.common.structure.upgrade.StructureUpgradeBootstrap.register(modEventBus);
         Fluids.FLUID_TYPES.register(modEventBus);
         Fluids.FLUIDS.register(modEventBus);
         Blocks.BLOCKS.register(modEventBus);
@@ -100,6 +105,7 @@ public final class AcademyCraftRegister {
         CREATIVE_MODE_TABS.register(modEventBus);
 
         AttachmentTypes.REGISTER.register(modEventBus);
+        ControlSovereignty.Attachments.REGISTER.register(modEventBus);
 
         AbilityCategories.ABILITY_CATEGORIES.register(modEventBus);
         org.academy.api.common.network.PacketTypes.PACKET_TYPES.register(modEventBus);
@@ -112,8 +118,9 @@ public final class AcademyCraftRegister {
         SyncKeys.SYNC_KEYS.register(modEventBus);
 
         modEventBus.addListener(AcademyCraftRegister::onNewRegistry);
+        modEventBus.addListener((EntityAttributeCreationEvent event) ->
+                event.put(EntityTypes.MISAKA_SISTER.get(), MisakaSisterEntity.createAttributes().build()));
         modEventBus.addListener(AcademyCraftRegister::onCommonSetup);
-        modEventBus.addListener(AcademyCraftRegister::onEntityAttributes);
         modEventBus.addListener(AcademyCraftRegister::onEntityAttributeModification);
         modEventBus.addListener(AcademyCraftRegister::onRegisterCapabilities);
     }
@@ -129,59 +136,22 @@ public final class AcademyCraftRegister {
 
     private static void onCommonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
-            MentalControlApi.registerBackend(new MentalControlRuntimeBackend());
-            MentalPerceptionApi.registerBackend(new MentalPerceptionRuntimeBackend());
-            GroupControlApi.registerBackend(new GroupControlRuntimeBackend());
-            MentalControlRosterApi.registerBackend(new MentaloutControlRosterBackend());
             AbilityProgramService.registerBackend(new AbilityProgramServiceBackend());
             SkillTuning.registerProvider(new SkillTuningCore());
-            Skill.registerCastCostModifier((player, skill, baseCost, cost, _) ->
-                    DarkmatterSixWings.Server.adjustCategoryCost(player, skill, baseCost, cost));
             Skill.registerCastCostModifier((player, skill, _, cost, discrete) ->
                     discrete ? CurrentSymbiosis.Server.adjustNextCastCost(player, skill, cost) : cost);
             AbilityRegistrationFinalizer.resolve();
+            org.academy.internal.server.misaka.MisakaComputeDevicesBootstrap.registerBuiltins();
+
             if (ModList.get().isLoaded("curios")) {
+                org.academy.internal.common.compatibility.MisakaEquipmentCuriosCompat.register();
                 MagneticHookCuriosCompat.register();
                 SpatialStorageCuriosCompat.register();
             }
-            MentalControlApi.registerAdapter(
-                    Identifier.fromNamespaceAndPath(MOD_ID, "warden"),
-                    100,
-                    new WardenMentalControlAdapter()
-            );
-            MentalControlApi.registerAdapter(
-                    Identifier.fromNamespaceAndPath(MOD_ID, "wither"),
-                    100,
-                    new WitherMentalControlAdapter()
-            );
-            MentalControlApi.registerAdapter(
-                    Identifier.fromNamespaceAndPath(MOD_ID, "ender_dragon"),
-                    100,
-                    new EnderDragonMentalControlAdapter()
-            );
-            MentalControlApi.registerAdapter(
-                    Identifier.fromNamespaceAndPath(MOD_ID, "vanilla_mob"),
-                    Integer.MIN_VALUE,
-                    new VanillaMobMentalControlAdapter()
-            );
-            MentalControlApi.registerAdapter(
-                    Identifier.fromNamespaceAndPath(MOD_ID, "server_player"),
-                    200,
-                    new ServerPlayerMentalControlAdapter()
-            );
-            PlayerNavigationApi.registerAdapter(
-                    Identifier.fromNamespaceAndPath(MOD_ID, "vanilla_player"),
-                    0,
-                    new DefaultPlayerNavigationAdapter()
-            );
             AbilityRegistrationValidator.validate();
             ABILITY_CATEGORIES.forEach(AbilityCategory::seal);
             NeoForge.EVENT_BUS.post(new AcademyRegistrationsReadyEvent());
         });
-    }
-
-    private static void onEntityAttributes(EntityAttributeCreationEvent event) {
-        event.put(EntityTypes.DARKMATTER_BEETLE.get(), DarkmatterBeetle.createAttributes().build());
     }
 
     private static void onEntityAttributeModification(EntityAttributeModificationEvent event) {
@@ -190,12 +160,22 @@ public final class AcademyCraftRegister {
         event.add(net.minecraft.world.entity.EntityTypes.PLAYER, PlayerAttributes.DEXTERITY);
         event.add(net.minecraft.world.entity.EntityTypes.PLAYER, PlayerAttributes.PERCEPTION);
         event.add(net.minecraft.world.entity.EntityTypes.PLAYER, PlayerAttributes.NEURAL_ACTIVITY);
+        event.add(net.minecraft.world.entity.EntityTypes.PLAYER, PlayerAttributes.PRECISION_OPERATION_RANGE_MULTIPLIER);
         for (var type : event.getTypes()) {
             if (!event.has(type, PlayerAttributes.TRUE_RESISTANCE)) event.add(type, PlayerAttributes.TRUE_RESISTANCE);
         }
     }
 
     private static void onRegisterCapabilities(RegisterCapabilitiesEvent event) {
+        event.registerBlockEntity(Capabilities.Item.BLOCK, BlockEntityTypes.MISAKA_DINING_TABLE.get(),
+                (table, side) -> VanillaContainerWrapper.of(table));
+        event.registerBlockEntity(Capabilities.Energy.BLOCK, BlockEntityTypes.WIRELESS_NODE.get(),
+                (node, side) -> node.feOutput());
+        event.registerItem(Capabilities.Energy.ITEM, (_, access) -> new ItemAccessEnergyHandler(
+                        access, ItemDataComponents.ENERGY.get(), MisakaEquipmentItem.ENERGY_CAPACITY,
+                        MisakaEquipmentItem.ENERGY_CAPACITY, MisakaEquipmentItem.ENERGY_CAPACITY),
+                Items.CALCULATION_ASSIST_ELECTRODE.get(), Items.ELECTROMAGNETIC_LOCKING_GOGGLES.get(),
+                Items.CLOCKWORK_BANDAGE.get());
         event.registerItem(
                 Capabilities.Energy.ITEM,
                 (_, access) -> new ItemAccessEnergyHandler(

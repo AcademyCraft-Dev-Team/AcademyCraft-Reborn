@@ -18,7 +18,6 @@ class ChunkMapRendererGeometryTest {
     @Test
     void screenCoordinatesAreCentredOnTheViewCentre() {
         var g = new ChunkMapRenderer.Geometry(0, 0, 320, 240, 10.0, 20.0, 1.0);
-        // The exact centre of the viewport is the centre of chunk (10, 20).
         assertEquals(160.0, g.screenX(10.0), 1.0e-9);
         assertEquals(120.0, g.screenZ(20.0), 1.0e-9);
     }

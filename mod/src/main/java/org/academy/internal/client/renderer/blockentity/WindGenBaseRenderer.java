@@ -31,6 +31,7 @@ public final class WindGenBaseRenderer implements BlockEntityRenderer<WindGenBas
     @Override
     public void extractRenderState(WindGenBaseBlockEntity blockEntity, WindGenBaseRenderState renderState, float partialTick, Vec3 cameraPosition, ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress) {
         BlockEntityRenderer.super.extractRenderState(blockEntity, renderState, partialTick, cameraPosition, breakProgress);
+        renderState.extractUpperLight(blockEntity);
         renderState.ageInTicks = blockEntity.ticks + partialTick;
         renderState.facing = blockEntity.getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING);
         renderState.isMain = blockEntity.isMain();
@@ -44,9 +45,9 @@ public final class WindGenBaseRenderer implements BlockEntityRenderer<WindGenBas
             poseStack.pushPose();
             var yRot = state.facing.getOpposite().toYRot();
             poseStack.pushPose();
-            poseStack.scale(1, 15 / 16f, 1);
             poseStack.translate(0, 1 / 16f, 0);
-            WindGenPillarRenderer.renderPillar(poseStack, submitNodeCollector, state.lightCoords);
+            poseStack.scale(1, 15 / 16f, 1);
+            WindGenPillarRenderer.renderPillar(poseStack, submitNodeCollector, state.lightCoords, state.upperLight);
             poseStack.popPose();
             poseStack.translate(0.5f, 0f, 0.5f);
             poseStack.translate(0, 1.5f, 0);
@@ -59,7 +60,7 @@ public final class WindGenBaseRenderer implements BlockEntityRenderer<WindGenBas
                     0
             );
             poseStack.popPose();
-        } else WindGenPillarRenderer.renderPillar(poseStack, submitNodeCollector, state.lightCoords);
+        } else WindGenPillarRenderer.renderPillar(poseStack, submitNodeCollector, state.lightCoords, state.upperLight);
     }
 
     @Override

@@ -8,9 +8,6 @@ import org.academy.internal.common.ability.program.compile.CompiledProgram;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Bounded, scalar-only explanation of the flow taken by one invocation.
- */
 public final class ProgramRunTrace {
     public static final int MAX_STEPS = 48;
     public static final int MAX_DETAIL_LENGTH = 120;

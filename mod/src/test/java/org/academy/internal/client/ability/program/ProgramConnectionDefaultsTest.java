@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProgramConnectionDefaultsTest {
     @Test
     void scalarConstantsMatchDraggedInputsWithoutChangingPaletteDefaults() {
-        var catalog = AbilityProgramDefinitions.mentalout().editorCatalog();
+        var catalog = AbilityProgramDefinitions.require(org.academy.AcademyCraft.academy("accelerator")).editorCatalog();
         var entry = catalog.entry(CommonProgramNodeIds.SCALAR_CONSTANT);
         for (var type : new ProgramValueType[]{
                 ProgramValueTypes.FLOAT, ProgramValueTypes.INTEGER,
@@ -27,7 +27,7 @@ class ProgramConnectionDefaultsTest {
 
     @Test
     void downstreamComparisonMatchesFloatingPointOutput() {
-        var catalog = AbilityProgramDefinitions.mentalout().editorCatalog();
+        var catalog = AbilityProgramDefinitions.require(org.academy.AcademyCraft.academy("accelerator")).editorCatalog();
         var entry = catalog.entry(CommonProgramNodeIds.NUMERIC_COMPARE);
         var configuration = ProgramConfigurationOptions.defaultsForConnection(
                 catalog, entry, ProgramValueTypes.FLOAT, false);

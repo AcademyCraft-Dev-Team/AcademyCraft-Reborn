@@ -16,54 +16,53 @@ import org.academy.api.common.ability.event.SkillExecutionPreEvent;
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.ability.SkillTuning;
+import org.academy.api.server.damage.DamageRuleExtensions;
 import org.academy.api.server.time.TemporalApi;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorExternalInterceptionService;
 import org.academy.internal.common.ability.accelerator.skills.lv2.KineticEnergyApplied;
 import org.academy.internal.common.ability.accelerator.skills.lv5.CrossingTheAbyss;
 import org.academy.internal.common.ability.aeromanip.skills.lv3.AtmosphereShield;
-import org.academy.internal.common.ability.darkmatter.modifier.DarkmatterModifierRuntime;
-import org.academy.internal.common.ability.darkmatter.skills.lv5.DarkmatterSixWings;
 import org.academy.internal.common.ability.electromaster.skills.lv1.ElectricalContact;
 import org.academy.internal.common.ability.electromaster.skills.lv4.ElectromagneticShield;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
-import org.academy.internal.common.ability.mentalout.control.MentalControlEvents;
 import org.academy.internal.common.ability.program.AbilityProgramTriggerRuntime;
 import org.academy.internal.common.ability.teleport.skills.lv5.Flashing;
-import org.academy.internal.common.event.DarkmatterEquipmentEvents;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.time.TemporalRuntime;
 
 import java.util.List;
 import java.util.function.Consumer;
 
-/**
- * Academy's own combat rules, in priority order. Mutable external events are deliberately
- * not posted for Academy damage. Vanilla armor/absorption and immutable Post notifications
- * continue to use the original damage path. Keep new category defenses in this list as well
- * as their ordinary-damage event adapters.
- */
 @EventBusSubscriber
 public final class AcademyDamageRules {
     private static final List<Consumer<LivingIncomingDamageEvent>> INCOMING = List.of(
             AcademyDamageRules::onIncomingDamage,
             SkillDamageEvents::onIncomingDamage,
             Flashing.Events::onIncomingDamage,
-            MentalControlEvents::onLivingAttacked,
+            event -> runIncomingExtensions(DamageRuleExtensions.IncomingStage.BEFORE_VECTOR_BOUNDARY, event),
             VectorExternalInterceptionService::protectIncomingBoundary,
-            DarkmatterEquipmentEvents.Events::onMatterDamageConversion,
-            DarkmatterSixWings.Events::onIncomingDamage,
+            event -> runIncomingExtensions(DamageRuleExtensions.IncomingStage.AFTER_VECTOR_BOUNDARY, event),
             AtmosphereShield.Events::onIncomingDamage,
             AbilityProgramTriggerRuntime::onIncomingDamage,
-            DarkmatterEquipmentEvents.Events::onIncomingDamage,
+            event -> runIncomingExtensions(DamageRuleExtensions.IncomingStage.AFTER_PROGRAM_TRIGGER, event),
             KineticEnergyApplied.Events::onIncomingDamage,
-            CrossingTheAbyss.Events::onIncomingDamage,
-            DarkmatterModifierRuntime.Events::onIncomingDamage,
+            event -> runIncomingExtensions(DamageRuleExtensions.IncomingStage.AFTER_CROSSING_ABYSS, event),
             ElectromagneticShield.Events::onIncomingDamage,
             ElectricalContact.Events::onIncomingDamage,
             ElectricalContact.Events::onConductiveDamage,
             VectorExternalInterceptionService::onIncomingDamage
     );
+
+    private static void runIncomingExtensions(
+            DamageRuleExtensions.IncomingStage stage,
+            LivingIncomingDamageEvent event
+    ) {
+        for (var rule : DamageRuleExtensions.incomingRules(stage)) {
+            if (event.isCanceled() || event.getEntity().isDeadOrDying()) break;
+            rule.accept(event);
+        }
+    }
 
     private AcademyDamageRules() {
     }
@@ -101,7 +100,7 @@ public final class AcademyDamageRules {
         DamageCompletionTracker.of(target).track(target, container);
         var event = new LivingDamageEvent.Pre(target, container);
         VectorExternalInterceptionService.protectAppliedBoundary(event);
-        DarkmatterSixWings.Events.onDarkmatterDamageApplied(event);
+        DamageRuleExtensions.fireAppliedPre(event);
         var beforeOutput = event.getNewDamage();
         OutputControl.Events.onDamagePre(event);
         if (event.getNewDamage() > beforeOutput && container.getOriginalDamage() > 0.0f) {
@@ -120,6 +119,8 @@ public final class AcademyDamageRules {
         if (target instanceof ServerPlayer player) {
             AbilitySystemServer.getSystem(player).getPropsManager().onDamagePre(event);
         }
+        org.academy.api.server.damage.HealthDamageObservations.freezeIntendedDamage(target, container.getSource(),
+                event.getNewDamage(), DamageTypes.bypassesAbsorption(container.getSource()));
         return event.getNewDamage();
     }
 

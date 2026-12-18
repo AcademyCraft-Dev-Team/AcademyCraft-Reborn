@@ -1,20 +1,17 @@
 package org.academy.internal.common.ability.program.registry;
 
+import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
+
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.*;
-import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/**
- * Baseline programmable surface for an ability category that has not installed action nodes yet.
- * It owns a category-isolated cast entry and the complete common program algebra.
- */
 public final class BaseAbilityProgramDefinition {
     private BaseAbilityProgramDefinition() {
     }

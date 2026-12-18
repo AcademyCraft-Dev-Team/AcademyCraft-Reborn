@@ -5,11 +5,15 @@ import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramGraph;
+import org.academy.api.common.ability.program.ProgramStructureAnchor;
+import org.academy.api.common.ability.program.ProgramStructureControl;
+import org.academy.api.common.ability.program.ProgramStructurePose;
+import org.academy.api.common.ability.program.ProgramStructureReference;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
+import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
+import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
 import org.academy.internal.common.ability.program.ProgramVmResult;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;
@@ -19,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ElectromasterProgramExecutionBridgeTest {
     @Test
     void definitionExposesCategoryNodesAndCapabilityBounds() {
-        var definition = AbilityProgramDefinitions.require(
+        var definition = DeclaredProgramDefinitionFixture.require(
                 ElectromasterProgramNodeCatalog.ELECTROMASTER);
         var catalog = definition.editorCatalog();
 
@@ -82,7 +86,7 @@ class ElectromasterProgramExecutionBridgeTest {
                 ),
                 List.of(edge(1, "entity", 2, "entity"))
         );
-        var compiled = AbilityProgramDefinitions.require(
+        var compiled = DeclaredProgramDefinitionFixture.require(
                         ElectromasterProgramNodeCatalog.ELECTROMASTER)
                 .compile(graph, Set.of(ElectromasterProgramCapabilities.ARC_DISCHARGE));
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
@@ -90,7 +94,7 @@ class ElectromasterProgramExecutionBridgeTest {
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
-        var result = ElectromasterProgramExecutionBridge.execute(
+        var result = DeclaredProgramDefinitionFixture.execute(ElectromasterProgramNodeCatalog.ELECTROMASTER,
                 compiled.program(), 20L, runtime, transaction);
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
@@ -116,14 +120,14 @@ class ElectromasterProgramExecutionBridgeTest {
                         edge(2, "position", 3, "destination")
                 )
         );
-        var compiled = AbilityProgramDefinitions.require(
+        var compiled = DeclaredProgramDefinitionFixture.require(
                         ElectromasterProgramNodeCatalog.ELECTROMASTER)
                 .compile(graph, Set.of(ElectromasterProgramCapabilities.MAGNETIC_MOVE));
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
-        var result = ElectromasterProgramExecutionBridge.execute(
+        var result = DeclaredProgramDefinitionFixture.execute(ElectromasterProgramNodeCatalog.ELECTROMASTER,
                 compiled.program(), 40L, runtime, transaction);
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
@@ -152,20 +156,20 @@ class ElectromasterProgramExecutionBridgeTest {
                         edge(3, "entities", 4, "entities")
                 )
         );
-        var compiled = AbilityProgramDefinitions.require(
+        var compiled = DeclaredProgramDefinitionFixture.require(
                         ElectromasterProgramNodeCatalog.ELECTROMASTER)
                 .compile(graph, Set.of(ElectromasterProgramCapabilities.CHAIN_DISCHARGE));
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
-        var result = ElectromasterProgramExecutionBridge.execute(
+        var result = DeclaredProgramDefinitionFixture.execute(ElectromasterProgramNodeCatalog.ELECTROMASTER,
                 compiled.program(), 80L, runtime, transaction);
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
         assertEquals(2, transaction.size());
         assertTrue(transaction.commit().successful());
-        assertEquals(List.of("arc:iron_item:2.0", "arc:armored_target:1.7"),
+        assertEquals(List.of("chain:caster->iron_item:2.0", "chain:iron_item->armored_target:1.7"),
                 runtime.applied);
         transaction.release();
     }
@@ -175,7 +179,7 @@ class ElectromasterProgramExecutionBridgeTest {
             Identifier type,
             JsonObject configuration
     ) {
-        var nodeType = AbilityProgramDefinitions.require(
+        var nodeType = DeclaredProgramDefinitionFixture.require(
                 ElectromasterProgramNodeCatalog.ELECTROMASTER).nodeLookup().find(type);
         assertNotNull(nodeType, type.toString());
         return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), configuration);
@@ -245,6 +249,11 @@ class ElectromasterProgramExecutionBridgeTest {
         }
 
         @Override
+        public ProgramActionTransaction.ProgramAction arcDischargeFrom(Object origin, Object entity, float power) {
+            return action("chain:" + origin + "->" + entity + ":" + power);
+        }
+
+        @Override
         public ProgramActionTransaction.ProgramAction magneticMove(
                 Object target,
                 ProgramWorldPosition destination,
@@ -292,6 +301,60 @@ class ElectromasterProgramExecutionBridgeTest {
                 ElectromasterProgramNodeCatalog.EnergyTargetType targetType
         ) {
             return action("recharge:" + target + ":" + targetType);
+        }
+
+        @Override
+        public StructureOperation extractStructure(
+                ProgramBlockPosition host,
+                int budget,
+                boolean forceMagnetize
+        ) {
+            return StructureOperation.unavailable("not_used_by_this_fixture");
+        }
+
+        @Override
+        public StructureOperation controlStructure(ProgramStructureReference structure) {
+            return StructureOperation.unavailable("not_used_by_this_fixture");
+        }
+
+        @Override
+        public StructureOperation moveStructure(
+                ProgramStructureControl control,
+                ProgramWorldPosition target,
+                ProgramStructureAnchor anchor,
+                double seconds
+        ) {
+            return StructureOperation.unavailable("not_used_by_this_fixture");
+        }
+
+        @Override
+        public StructureOperation rotateStructure(
+                ProgramStructureControl control,
+                ProgramStructurePose pose
+        ) {
+            return StructureOperation.unavailable("not_used_by_this_fixture");
+        }
+
+        @Override
+        public StructureOperation launchStructure(
+                ProgramStructureControl control,
+                ProgramDirection direction,
+                float power
+        ) {
+            return StructureOperation.unavailable("not_used_by_this_fixture");
+        }
+
+        @Override
+        public StructureOperation releaseStructure(ProgramStructureControl control) {
+            return StructureOperation.unavailable("not_used_by_this_fixture");
+        }
+
+        @Override
+        public StructureOperation staticizeStructure(
+                ProgramStructureReference structure,
+                ProgramBlockPosition target
+        ) {
+            return StructureOperation.unavailable("not_used_by_this_fixture");
         }
 
         @Override

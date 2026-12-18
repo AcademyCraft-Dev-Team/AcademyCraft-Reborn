@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.shared.linear;
 
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Objects;
@@ -10,10 +10,8 @@ import java.util.Optional;
 public final class ResolvedLinearAttack {
     private final LinearSegment original;
     private final LinearSegment outbound;
-    @Nullable
-    private final LinearSegment returnSegment;
-    @Nullable
-    private final LinearReflectionCandidate reflectionCandidate;
+    private final @Nullable LinearSegment returnSegment;
+    private final @Nullable LinearReflectionCandidate reflectionCandidate;
 
     private ResolvedLinearAttack(
             LinearSegment original,
@@ -107,5 +105,12 @@ public final class ResolvedLinearAttack {
 
     public List<LinearSegment> segments() {
         return returnSegment == null ? List.of(outbound) : List.of(outbound, returnSegment);
+    }
+
+    public ResolvedLinearAttack limitOutboundLength(double maximumLength) {
+
+        if (Double.isFinite(maximumLength) && maximumLength + 1.0e-6 * Math.max(1, outbound.length()) >= outbound.length()) return this;
+        var limited = outbound.limitedTo(maximumLength);
+        return limited == outbound ? this : unreflected(limited);
     }
 }

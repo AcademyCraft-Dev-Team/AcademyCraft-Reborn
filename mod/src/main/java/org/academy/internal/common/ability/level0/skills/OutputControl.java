@@ -104,9 +104,6 @@ public final class OutputControl extends Skill {
         return adjustResourceCost(system, playerId, chargedSkill, amount);
     }
 
-    /**
-     * Shared output curve for active damage-skill CP and compressed-air payments.
-     */
     public static float adjustResourceCost(
             AbilitySystemServer system,
             UUID playerId,
@@ -215,7 +212,7 @@ public final class OutputControl extends Skill {
         if (isOutputAdjustmentBypassed()
                 || !(source instanceof SkillDamageSource skillSource)
                 || !skillSource.getSkill().isOutputAdjustableDamage()
-                || skillSource.getSkill() == Skills.WIDE_AREA_INTERFERENCE.get()
+                || skillSource.getSkill().getKeyString().equals("academy:wide_area_interference")
                 || !(skillSource.getEntity() instanceof ServerPlayer player)) {
             return Float.NaN;
         }

@@ -3,9 +3,6 @@ package org.academy.internal.common.ability.program.registry;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 
-/**
- * Stable identifiers for the shared, ability-category-independent node algebra.
- */
 public final class CommonProgramNodeIds {
     public static final Identifier SCALAR_CONSTANT = id("value/scalar");
     public static final Identifier BOOLEAN_CONSTANT = id("value/boolean");
@@ -68,12 +65,14 @@ public final class CommonProgramNodeIds {
     public static final Identifier TRIGGER_HURT = id("flow/trigger/hurt");
     public static final Identifier TRIGGER_LOOP = id("flow/trigger/loop");
     public static final Identifier TRIGGER_MELEE = id("flow/trigger/melee");
+    public static final Identifier TRIGGER_OWNED_PROJECTILE = id("flow/trigger/owned_projectile");
     public static final Identifier TRIGGER_MOVEMENT = id("flow/trigger/movement");
     public static final Identifier TRIGGER_HEALTH_THRESHOLD =
             id("flow/trigger/health_threshold");
     public static final Identifier TRIGGER_CHAT = id("flow/trigger/chat");
     public static final Identifier VARIABLE_GET = id("state/variable_get");
     public static final Identifier VARIABLE_SET = id("state/variable_set");
+    public static final Identifier SAMPLE_VALUE = id("state/sample_value");
     public static final Identifier SHARED_VARIABLE_GET = id("state/shared_variable_get");
     public static final Identifier SHARED_VARIABLE_SET = id("state/shared_variable_set");
     public static final Identifier SHARED_VARIABLE_CLEAR = id("state/shared_variable_clear");
@@ -93,6 +92,8 @@ public final class CommonProgramNodeIds {
     public static final Identifier POSITION_TO_BLOCK = id("spatial/position_to_block");
     public static final Identifier BLOCK_TO_CENTER = id("spatial/block_to_center");
     public static final Identifier DIRECTION_CONSTANT = id("spatial/direction");
+    public static final Identifier STRUCTURE_POSE = id("spatial/structure_pose");
+    public static final Identifier STRUCTURE_ANCHOR = id("spatial/structure_anchor");
     public static final Identifier DIRECTION_CONSTRUCT = id("spatial/direction_construct");
     public static final Identifier DIRECTION_COMPONENTS = id("spatial/direction_components");
     public static final Identifier DIRECTION_BETWEEN = id("spatial/direction_between");
@@ -107,6 +108,16 @@ public final class CommonProgramNodeIds {
     public static final Identifier ENTITY_LOOK_DIRECTION = id("query/entity_look_direction");
     public static final Identifier ENTITY_MOVEMENT_DIRECTION = id("query/entity_movement_direction");
     public static final Identifier ENTITY_MOTION = id("query/entity_motion");
+    public static final Identifier LOOK_STRUCTURE = id("query/look_structure");
+    public static final Identifier STRUCTURES_AROUND = id("query/structures_around");
+    public static final Identifier NEAREST_STRUCTURE = id("query/nearest_structure");
+    public static final Identifier NEAREST_STRUCTURE_TO_POSITION = id("collection/structure/nearest_to_position");
+    public static final Identifier FILTER_STRUCTURE_DISTANCE = id("filter/structure/distance");
+    public static final Identifier STRUCTURE_VALID = id("query/structure_valid");
+    public static final Identifier FILTER_STRUCTURE_VALID = id("filter/structure/valid");
+    public static final Identifier FILTER_STRUCTURE_BLOCKS = id("filter/structure/blocks");
+    public static final Identifier FILTER_STRUCTURE_SOURCE = id("filter/structure/source");
+    public static final Identifier STRUCTURE_MOTION = id("query/structure_motion");
     public static final Identifier ENTITY_HEIGHT = id("query/entity_height");
     public static final Identifier ENTITY_DATA = id("query/entity_data");
     public static final Identifier CASTER = id("query/caster");
@@ -120,6 +131,7 @@ public final class CommonProgramNodeIds {
     public static final Identifier RAYCAST_BLOCK = id("query/raycast_block");
     public static final Identifier RAYCAST_ENTITY = id("query/raycast_entity");
     public static final Identifier BLOCK_NORMAL = id("query/block_normal");
+    public static final Identifier THROW_HELD_BLOCK = id("action/throw_held_block");
 
     public static final Identifier FILTER_ENTITY_ALIVE = id("filter/entity/alive");
     public static final Identifier FILTER_ENTITY_DISTANCE = id("filter/entity/distance");
@@ -129,6 +141,10 @@ public final class CommonProgramNodeIds {
     public static final Identifier FILTER_ENTITY_LAST_DAMAGED_BY =
             id("filter/entity/last_damaged_by");
     public static final Identifier FILTER_ENTITY_TYPE = id("filter/entity/type");
+    public static final Identifier FACTOR_ENTITY_TYPE = id("filter/factor_entity_type");
+    public static final Identifier FACTOR_BOX_TARGETS = id("query/factor_box_targets");
+    public static final Identifier FACTOR_VECTOR_PUSH = id("action/factor_vector_push");
+    public static final Identifier RELATIVE_TELEPORT = id("action/relative_teleport");
     public static final Identifier FILTER_ENTITY_HEALTH_AT_LEAST =
             id("filter/entity/health_at_least");
     public static final Identifier FILTER_ENTITY_HEALTH_AT_MOST =
@@ -156,13 +172,14 @@ public final class CommonProgramNodeIds {
     public static final Identifier RANDOM_DIRECTION = id("collection/direction/random");
     public static final Identifier SORT_POINTS_BY_DISTANCE = id("collection/point/distance_sort");
     public static final Identifier DEBUG_OUTPUT = id("action/debug_output");
+    public static final Identifier CHAT_TEXT = id("action/chat_text");
 
     private CommonProgramNodeIds() {
     }
 
     public static Identifier collection(String domain, String operation) {
         if (!switch (domain) {
-            case "entity", "world_position", "block_position", "direction" -> true;
+            case "entity", "structure", "world_position", "block_position", "direction" -> true;
             default -> false;
         }) {
             throw new IllegalArgumentException("Unknown collection domain " + domain);

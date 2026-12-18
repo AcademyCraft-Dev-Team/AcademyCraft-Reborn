@@ -1,5 +1,9 @@
 package org.academy.internal.common.ability.meltdowner.skills.lv4;
 
+import org.academy.api.server.ability.AbilityCastPresentation;
+
+import org.academy.api.server.ability.SkillTuning;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -58,8 +62,11 @@ public final class ParticleWaveCannon extends Skill {
     static final float DAMAGE_RADIUS = 1.2f;
     static final float BASE_DAMAGE = 40.0f;
     static final float MAX_HEALTH_DAMAGE_RATIO = 0.01f;
-    static final float BREAK_RADIUS = 0.6f;
-    static final int MINING_TIER = 4;
+    static final float BREAK_RADIUS = MeltdownerBeamActions.CANNON_TERRAIN_RADIUS;
+
+    public static float terrainRadius(int proficiencyMilestone) {
+        return proficiencyMilestone >= 2 ? BREAK_RADIUS * 1.15f : BREAK_RADIUS;
+    }
 
     public ParticleWaveCannon() {
         super(Builder
@@ -201,6 +208,7 @@ public final class ParticleWaveCannon extends Skill {
             ticks++;
             skill.reportActivity(player, false);
 
+            if (!beaming) AbilityCastPresentation.showCharge(player, skill, ticks, CHARGE_TICKS);
             if (!beaming && ticks >= CHARGE_TICKS) {
                 if (!skill.executeActive(player, (_, _) -> beginBeam())) {
                     end();
@@ -225,7 +233,7 @@ public final class ParticleWaveCannon extends Skill {
             }
 
             var start = visual.position();
-            var end = start.add(player.getLookAngle().scale(maximumLength));
+            var end = start.add(visual.getLookAngle().scale(visual.getBeamLength()));
             var damageTick = ticks % DAMAGE_INTERVAL_TICKS == 0;
             var system = AbilitySystemServer.getSystem(player);
             var payload = MeltdownerBeamActions.createPayload(
@@ -248,37 +256,24 @@ public final class ParticleWaveCannon extends Skill {
                     DAMAGE_INTERVAL_TICKS,
                     damageTick
             );
-            updateVisual(attack);
 
             if (DestroyBlocksSetting.canDestroyBlocks(player, Skills.PARTICLE_WAVE_CANNON.get())) {
                 skill.reportActivity(player, true);
-                MeltdownerBeamActions.destroyBlocksAlongSegment(
-                        initialLevel,
-                        attack.outbound(),
-                        breakRadius,
-                        MINING_TIER,
-                        false,
-                        true,
-                        true,
-                        player
-                );
+                var segment = attack.outbound();
+                attack = attack.limitOutboundLength(org.academy.api.server.ability.meltdowner.BeamMeltEffects.perforate(
+                        initialLevel, player, segment.start(), segment.end(), breakRadius, SkillTuning.miningLevel(initialLevel, skill)));
             }
             LinearAttackExecutor.SegmentExecutionResult outboundResult = null;
             if (damageTick) {
                 outboundResult = LinearAttackExecutor.executeOutbound(initialLevel, attack, payload);
             }
-            if (DestroyBlocksSetting.canDestroyBlocks(player, Skills.PARTICLE_WAVE_CANNON.get())) {
-                attack.returnSegment().ifPresent(segment -> MeltdownerBeamActions.destroyBlocksAlongSegment(
-                        initialLevel,
-                        segment,
-                        breakRadius,
-                        MINING_TIER,
-                        false,
-                        true,
-                        true,
-                        attack.reflectionCandidate().orElseThrow().reflector()
-                ));
+            if (attack.isRedirected() && DestroyBlocksSetting.canDestroyBlocks(player, Skills.PARTICLE_WAVE_CANNON.get())) {
+                var segment = attack.returnSegment().orElseThrow();
+                attack = attack.limitReturnLength(org.academy.api.server.ability.meltdowner.BeamMeltEffects.perforate(
+                        initialLevel, attack.reflectionCandidate().orElseThrow().terrainActor(player),
+                        segment.start(), segment.end(), breakRadius, SkillTuning.miningLevel(initialLevel, skill)));
             }
+            updateVisual(attack);
             if (damageTick) {
                 var returnResult = LinearAttackExecutor.executeReturn(initialLevel, attack, payload, outboundResult);
                 if (proficiencyMilestone >= 3) updateResidualTargets(outboundResult, returnResult, system);

@@ -40,6 +40,15 @@
       }
     },
     {
+      "id": "flicker_rate",
+      "name": "flicker rate",
+      "type": "FLOAT",
+      "default": {
+        "type": "FLOAT",
+        "value": 18
+      }
+    },
+    {
       "id": "length",
       "name": "length",
       "type": "FLOAT",
@@ -54,7 +63,7 @@
       "type": "FLOAT",
       "default": {
         "type": "FLOAT",
-        "value": 0.008
+        "value": 0.065
       }
     },
     {
@@ -90,7 +99,7 @@
       "type": "FLOAT",
       "default": {
         "type": "FLOAT",
-        "value": 0.6
+        "value": 1.25
       }
     },
     {
@@ -113,17 +122,15 @@
       "blocks": [
         {
           "id": "current",
-          "type": "vfx.block.electric_tree",
+          "type": "vfx.block.electric_bolt",
           "properties": {
             "length": "16",
-            "width": "0.008",
+            "width": "0.065",
             "spread": "1.1",
             "strands": "4",
-            "depth": "3",
-            "split": "2",
-            "duration": "0.6",
-            "density": "1.45",
-            "growth_time": "0.28"
+            "forks": "3",
+            "duration": "1.25",
+            "density": "1.45"
           }
         }
       ]
@@ -140,19 +147,22 @@
           "type": "vfx.block.output_arc",
           "properties": {
             "vertex": "academy:core/vfxgraph_arc",
-            "shader": "academy:core/vfxgraph_arc",
+            "shader": "academy:core/vfxgraph_axial_burst",
             "blend": "glow",
             "layer": "electricity",
             "thickness": "1",
-            "emission": "6.0",
-            "sparks": "0",
+            "emission": "1.15",
+            "sparks": "6",
             "segments": "12",
             "overall_scale": "1",
-            "branch_depth": "0",
-            "branch_count": "0",
-            "noise_strength": "0",
-            "drift_speed": "0",
-            "branch_brightness_scale": "1"
+            "branch_depth": "2",
+            "branch_count": "2",
+            "branch_angle": "1.25",
+            "branch_length_scale": "0.18",
+            "branch_width_scale": "0.35",
+            "noise_strength": "0.30",
+            "drift_speed": "2.4",
+            "branch_brightness_scale": "0.45"
           }
         }
       ]

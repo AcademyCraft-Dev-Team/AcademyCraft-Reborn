@@ -8,15 +8,14 @@ import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.server.team.TeamRelations;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Centralizes Meltdowner target eligibility without bypassing the friendly-fire setting.
- */
 public final class MeltdownerTargeting {
     private MeltdownerTargeting() {
     }
 
     public static boolean canAffectNegatively(ServerPlayer attacker, @Nullable Entity target) {
         if (target == null || target == attacker) return false;
+        if (target instanceof org.academy.internal.common.world.entity.misaka.MisakaSisterEntity sister
+                && FriendlyFireSetting.shouldPrevent(attacker, sister)) return false;
         if (PvpSetting.shouldPrevent(attacker, target)) return false;
         return allowsTarget(
                 TeamRelations.areAllied(attacker, target),

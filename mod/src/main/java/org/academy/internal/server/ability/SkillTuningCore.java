@@ -15,11 +15,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * Server-side source of {@link SkillTuning} values and the login snapshot publisher.
- *
- * <p>Owns every {@link AbilityConfig} lookup so the public facade stays free of config types.</p>
- */
 public final class SkillTuningCore implements SkillTuning.Provider {
     private static final float MAX_MULTIPLIER = 4.0f;
     private static final int MAX_ITERATION_TICKS = 20 * 60;
@@ -52,10 +47,6 @@ public final class SkillTuningCore implements SkillTuning.Provider {
         var settings = settings(config(server), skillId);
         return settings != null && settings.advanced.disarmPlayers;
     }
-
-    // ------------------------------------------------------------------
-    // Config-scoped resolution for internal call sites that already hold a config
-    // ------------------------------------------------------------------
 
     public static float rangeMultiplier(@Nullable AbilityConfig config, @Nullable String skillId) {
         return clampMultiplier(entry(config, skillId).map(SkillTuning.Entry::rangeMultiplier).orElse(1.0f));
@@ -127,10 +118,6 @@ public final class SkillTuningCore implements SkillTuning.Provider {
         return Float.isFinite(multiplier) ? Math.max(0.0f, maxHealthDamage * multiplier) : maxHealthDamage;
     }
 
-    // ------------------------------------------------------------------
-    // Login snapshot
-    // ------------------------------------------------------------------
-
     public static SkillTuning.SyncPacket snapshot(@Nullable AbilityConfig config) {
         if (config == null) return new SkillTuning.SyncPacket(Map.of(), 1.0f);
         var resolved = new HashMap<String, SkillTuning.Entry>();
@@ -144,7 +131,8 @@ public final class SkillTuningCore implements SkillTuning.Provider {
                         clampMultiplier(settings.costMultiplier),
                         settings.iterationTicks,
                         settings.maxStacks,
-                        settings.advanced.blockDestruction
+                        settings.advanced.blockDestruction, settings.maxHealthDamageMultiplier,
+                        settings.advanced.maxHealthDamage, settings.floatMap
                 ));
             }
         }
@@ -164,10 +152,6 @@ public final class SkillTuningCore implements SkillTuning.Provider {
         }
     }
 
-    // ------------------------------------------------------------------
-    // Helpers
-    // ------------------------------------------------------------------
-
     private static Optional<SkillTuning.Entry> entry(@Nullable AbilityConfig config, @Nullable String skillId) {
         var settings = settings(config, skillId);
         if (settings == null) return Optional.empty();
@@ -178,7 +162,8 @@ public final class SkillTuningCore implements SkillTuning.Provider {
                 clampMultiplier(settings.costMultiplier),
                 settings.iterationTicks,
                 settings.maxStacks,
-                settings.advanced.blockDestruction
+                settings.advanced.blockDestruction, settings.maxHealthDamageMultiplier,
+                        settings.advanced.maxHealthDamage, settings.floatMap
         ));
     }
 
@@ -200,5 +185,17 @@ public final class SkillTuningCore implements SkillTuning.Provider {
 
     private static float clampMultiplier(float value) {
         return Float.isFinite(value) ? Math.clamp(value, 0.0f, MAX_MULTIPLIER) : 1.0f;
+    }
+
+    @Override
+    public int miningLevel(MinecraftServer server, String skillId) {
+        var value = settings(config(server), skillId);
+        return value == null ? 3 : Math.clamp(value.advanced.miningLevel, 0, 3);
+    }
+
+    @Override
+    public int halfChargeMiningLevel(MinecraftServer server, String skillId) {
+        var value = settings(config(server), skillId);
+        return value == null ? 0 : Math.clamp(value.advanced.halfChargeMiningLevel, 0, 3);
     }
 }

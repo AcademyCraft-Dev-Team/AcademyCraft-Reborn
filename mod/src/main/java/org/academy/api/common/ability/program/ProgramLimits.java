@@ -1,8 +1,5 @@
 package org.academy.api.common.ability.program;
 
-/**
- * Structural limits granted by a programmable skill host.
- */
 public record ProgramLimits(int maxNodes, int maxEdges) {
     public static final ProgramLimits DEFAULT = new ProgramLimits(128, 256);
 

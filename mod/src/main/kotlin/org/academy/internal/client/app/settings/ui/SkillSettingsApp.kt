@@ -417,7 +417,7 @@ object SkillSettingsApp : App {
             val localizedDescription = L10n[descriptionKey]
             val description = if (localizedDescription == descriptionKey) {
                 translate("app.academy.skill_settings.tooltip.description_missing")
-            } else localizedDescription
+            } else org.academy.api.client.ability.AbilityDescriptionResolver.resolveSkillDescription(skill, localizedDescription)
 
             val lines = mutableListOf(
                 skill.translatedName,
@@ -580,7 +580,7 @@ object SkillSettingsApp : App {
                 val player = Minecraft.getInstance().player
                 val serverAllows = player == null
                         || DestroyBlocksSetting.isSkillBlockDestructionAvailable(player, skill)
-                // A server-disabled option is force-off and inert, never re-enableable by the client.
+
                 setChecked(
                     serverAllows
                             && (player == null || DestroyBlocksSetting.isSkillDestroyBlocksEnabled(player, skill))

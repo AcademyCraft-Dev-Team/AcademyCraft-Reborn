@@ -23,8 +23,10 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.ability.SkillProficiencyProfile;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.ability.WingFlightClient;
 import org.academy.internal.client.config.WingFlightConfig;
@@ -168,12 +170,16 @@ public final class StormWing extends Skill {
         public static void handleToggle(TogglePacket packet) {
             var player = packet.getPacketListener().getPlayer();
             var skill = Skills.STORM_WING.get();
-            if (!skill.isEnabled(player)) {
+            var enabling = !skill.isEnabled(player);
+            if (enabling) {
                 BlackWing.Server.forceDeactivate(player);
                 WhiteWing.Server.forceDeactivate(player);
                 PlatinumWing.Server.forceDeactivate(player);
             }
             skill.toggle(player);
+            if (enabling && skill.isEnabled(player)) {
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_WING_SURGE, 13);
+            }
             sync(player);
         }
 

@@ -1,13 +1,13 @@
 package org.academy.internal.common.world.damagesource;
 
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorRedirectKind;
 import org.academy.internal.server.ability.AbilitySystemServer;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.UUID;
@@ -15,12 +15,11 @@ import java.util.UUID;
 public final class ReflectedSkillDamageSource extends SkillDamageSource
         implements VectorRedirectedDamageSourceInfo {
     private final int reflectionDepth;
-    @Nullable
-    private final UUID originalAttackerId;
+    private final @Nullable UUID originalAttackerId;
 
     private ReflectedSkillDamageSource(
             DamageSource original,
-            ServerPlayer reflector,
+            LivingEntity reflector,
             Skill skill,
             int reflectionDepth,
             @Nullable UUID originalAttackerId
@@ -33,7 +32,7 @@ public final class ReflectedSkillDamageSource extends SkillDamageSource
 
     public static ReflectedSkillDamageSource from(
             DamageSource original,
-            ServerPlayer reflector,
+            LivingEntity reflector,
             Skill skill,
             @Nullable Entity originalAttacker
     ) {
@@ -42,7 +41,7 @@ public final class ReflectedSkillDamageSource extends SkillDamageSource
 
     public static ReflectedSkillDamageSource from(
             DamageSource original,
-            ServerPlayer reflector,
+            LivingEntity reflector,
             Skill skill,
             @Nullable Entity originalAttacker,
             int reflectionDepth
@@ -86,8 +85,8 @@ public final class ReflectedSkillDamageSource extends SkillDamageSource
         return VectorRedirectKind.REFLECTION;
     }
 
-    public ServerPlayer reflector() {
-        return (ServerPlayer) getEntity();
+    public LivingEntity reflector() {
+        return (LivingEntity) getEntity();
     }
 
     public boolean shouldTriggerSkillCallbacks() {

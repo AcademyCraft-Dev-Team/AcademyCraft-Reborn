@@ -138,6 +138,11 @@ public final class VfxBlocks {
                 List.of(prop("color", ValueType.COLOR, Value.color(1f, 1f, 1f, 1f)), prop("param", ValueType.STRING, Value.string("")))));
         blocks.register("vfx.block.init_color", InitBlocks::color);
 
+        metadata.register(typeWithPorts("vfx.block.mul_alpha", "init", "Multiply Alpha",
+                List.of(in("mul", "Multiplier", ValueType.FLOAT)),
+                List.of(prop("mul", ValueType.FLOAT, Value.of(1f)), prop("param", ValueType.STRING, Value.string("")))));
+        blocks.register("vfx.block.mul_alpha", InitBlocks::mulAlpha);
+
         metadata.register(typeWithPorts("vfx.block.init_size", "init", "Set Size",
                 List.of(in("size", "Size", ValueType.FLOAT)),
                 List.of(prop("size", ValueType.FLOAT, Value.of(0.1f)), prop("param", ValueType.STRING, Value.string("")))));
@@ -323,6 +328,27 @@ public final class VfxBlocks {
         metadata.register(type("vfx.block.output_instanced_tex", "output", "Output Instanced Textured Geometry",
                 Stream.concat(OUTPUT_PROPERTIES.stream(), INSTANCED_TEX_OUTPUT_PROPERTIES.stream()).toList()));
         blocks.register("vfx.block.output_instanced_tex", OutputBlocks::noop);
+        metadata.register(type("vfx.block.planar_sheet", "spawn", "Continuous Planar Sheet / Thin Fins",
+                PlanarSheetEmitter.properties()));
+        blocks.register("vfx.block.planar_sheet", (block, ports) -> PlanarSheetEmitter.create(block));
+        metadata.register(type("vfx.block.bound_path_strip", "spawn", "Bound Path / Curve Strip", BoundPathStripEmitter.properties()));
+        blocks.register("vfx.block.bound_path_strip", (block, ports) -> BoundPathStripEmitter.create(block));
+        var stripOutput = new ArrayList<>(OUTPUT_PROPERTIES);
+        stripOutput.add(prop("width_scale", ValueType.FLOAT, Value.of(1f)));
+        stripOutput.add(prop("alpha_scale", ValueType.FLOAT, Value.of(1f)));
+        stripOutput.add(prop("cross_sections", ValueType.INT, Value.of(1)));
+        stripOutput.add(prop("color", ValueType.COLOR, Value.color(1, 1, 1, 1)));
+        metadata.register(type("vfx.block.output_curve_strip", "output", "Output Curve Strip", stripOutput));
+        blocks.register("vfx.block.output_curve_strip", OutputBlocks::noop);
+        metadata.register(type("vfx.block.feather_array", "spawn", "Feather Array / Paired Skeleton", FeatherArrayEmitter.properties()));
+        blocks.register("vfx.block.feather_array", (block, ports) -> FeatherArrayEmitter.create(block));
+        metadata.register(type("vfx.block.material_fan", "spawn", "Material Fan / Curved Blade", MaterialFanEmitter.properties()));
+        blocks.register("vfx.block.material_fan", (block, ports) -> MaterialFanEmitter.create(block));
+        metadata.register(type("vfx.block.surface_laminae", "spawn", "Surface Laminae / Peel and Reconstruct", SurfaceLaminaEmitter.properties()));
+        blocks.register("vfx.block.surface_laminae", (block, ports) -> SurfaceLaminaEmitter.create(block));
+        metadata.register(type("vfx.block.output_material_surface", "output", "Output Material / Curved Surface", OUTPUT_PROPERTIES));
+        blocks.register("vfx.block.output_material_surface", OutputBlocks::noop);
+
         metadata.register(type("vfx.block.output_block_geometry", "output", "Output Block Geometry",
                 OUTPUT_PROPERTIES));
         blocks.register("vfx.block.output_block_geometry", OutputBlocks::noop);

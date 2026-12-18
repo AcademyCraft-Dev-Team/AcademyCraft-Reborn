@@ -9,11 +9,7 @@ import org.academy.internal.common.ability.program.registry.AbilityProgramDefini
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
 
 import java.util.Set;
-import java.util.stream.Collectors;
 
-/**
- * Small editable examples for a player's empty program slot.
- */
 public final class ProgramStarterTemplates {
     private ProgramStarterTemplates() {
     }
@@ -47,23 +43,20 @@ public final class ProgramStarterTemplates {
             entryConfiguration.addProperty("keyword", chatKeyword);
             entryConfiguration.addProperty("sender", "self");
         }
-        var outputConfiguration = catalog.entry(CommonProgramNodeIds.DEBUG_OUTPUT)
-                .defaultConfiguration().getAsJsonObject().deepCopy();
-        outputConfiguration.addProperty("value_type", "text");
-        outputConfiguration.addProperty("text", "{value}");
-        outputConfiguration.addProperty("audience", "self");
+        var outputConfiguration = catalog.entry(CommonProgramNodeIds.CHAT_TEXT)
+                .defaultConfiguration().getAsJsonObject();
         var valueConfiguration = new JsonObject();
         valueConfiguration.addProperty("value", outputText);
 
         var document = new ProgramEditorDocument(empty, definition, capabilities);
         var entry = add(document, entryId, 12, 42, entryConfiguration);
-        var output = add(entry.document, CommonProgramNodeIds.DEBUG_OUTPUT,
+        var output = add(entry.document, CommonProgramNodeIds.CHAT_TEXT,
                 260, 42, outputConfiguration);
         var value = add(output.document, CommonProgramNodeIds.TEXT_CONSTANT,
                 120, 130, valueConfiguration);
         document = value.document;
         document = connect(document, entry.id, "flow", output.id, "flow");
-        document = connect(document, value.id, "value", output.id, "value");
+        document = connect(document, value.id, "value", output.id, "text");
         if (!document.validation().valid()) {
             throw new IllegalStateException("Starter template did not compile");
         }
@@ -75,7 +68,7 @@ public final class ProgramStarterTemplates {
             JsonObject configuration
     ) {
         var before = document.program().graph().nodes().stream()
-                .map(ProgramGraph.Node::id).collect(Collectors.toSet());
+                .map(ProgramGraph.Node::id).collect(java.util.stream.Collectors.toSet());
         var result = document.addNode(type, x, y, configuration);
         if (!result.successful()) throw new IllegalStateException("Starter template node is unavailable");
         var updated = result.document();

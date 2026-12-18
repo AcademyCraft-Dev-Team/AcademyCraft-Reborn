@@ -35,15 +35,6 @@ import org.academy.internal.common.ability.aeromanip.skills.lv4.HighSpeedJet;
 import org.academy.internal.common.ability.aeromanip.skills.lv4.VortexPull;
 import org.academy.internal.common.ability.aeromanip.skills.lv5.AdiabaticCompression;
 import org.academy.internal.common.ability.aeromanip.skills.lv5.VacuumDomain;
-import org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterDisassemble;
-import org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterGeneration;
-import org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterShaping;
-import org.academy.internal.common.ability.darkmatter.skills.lv2.DarkmatterCut;
-import org.academy.internal.common.ability.darkmatter.skills.lv2.DarkmatterPhaseTuning;
-import org.academy.internal.common.ability.darkmatter.skills.lv3.DarkmatterRadiation;
-import org.academy.internal.common.ability.darkmatter.skills.lv4.DarkmatterCreation;
-import org.academy.internal.common.ability.darkmatter.skills.lv4.DarkmatterRepair;
-import org.academy.internal.common.ability.darkmatter.skills.lv5.DarkmatterSixWings;
 import org.academy.internal.common.ability.electromaster.skills.lv1.ArcGenerate;
 import org.academy.internal.common.ability.electromaster.skills.lv1.ElectricalContact;
 import org.academy.internal.common.ability.electromaster.skills.lv2.LightningNova;
@@ -71,17 +62,6 @@ import org.academy.internal.common.ability.meltdowner.skills.lv4.JetStrike;
 import org.academy.internal.common.ability.meltdowner.skills.lv4.ParticleWaveCannon;
 import org.academy.internal.common.ability.meltdowner.skills.lv5.AutoCruiseBeamCannon;
 import org.academy.internal.common.ability.meltdowner.skills.lv5.Disintegrate;
-import org.academy.internal.common.ability.mentalout.skills.lv1.MentalIntervention;
-import org.academy.internal.common.ability.mentalout.skills.lv1.MentalIntrusion;
-import org.academy.internal.common.ability.mentalout.skills.lv1.TargetMisidentification;
-import org.academy.internal.common.ability.mentalout.skills.lv2.MentalStupor;
-import org.academy.internal.common.ability.mentalout.skills.lv2.SensoryDistortion;
-import org.academy.internal.common.ability.mentalout.skills.lv3.CommandPositioning;
-import org.academy.internal.common.ability.mentalout.skills.lv3.ImpressionManipulation;
-import org.academy.internal.common.ability.mentalout.skills.lv4.MentalTakeover;
-import org.academy.internal.common.ability.mentalout.skills.lv4.PainSuppression;
-import org.academy.internal.common.ability.mentalout.skills.lv5.MindDestruction;
-import org.academy.internal.common.ability.mentalout.skills.lv5.WideAreaInterference;
 import org.academy.internal.common.ability.teleport.skills.lv1.SpaceFoldingTheorem;
 import org.academy.internal.common.ability.teleport.skills.lv1.ThreateningTeleport;
 import org.academy.internal.common.ability.teleport.skills.lv2.Disarm;
@@ -154,15 +134,11 @@ public final class Skills {
     public static final DeferredHolder<Skill, ThunderLance> THUNDER_LANCE = SKILLS.register(SkillNames.THUNDER_LANCE, ThunderLance::new);
     public static final DeferredHolder<Skill, Railgun> RAILGUN = SKILLS.register(SkillNames.RAILGUN, Railgun::new);
     public static final DeferredHolder<Skill, BallLightning> BALL_LIGHTNING = SKILLS.register(SkillNames.BALL_LIGHTNING, BallLightning::new);
-    /**
-     * Meltdowner
-     */
+
     public static final DeferredHolder<Skill, SingleHighSpeedElectronBeam> SINGLE_HIGH_SPEED_ELECTRON_BEAM = SKILLS.register(SkillNames.SINGLE_HIGH_SPEED_ELECTRON_BEAM, SingleHighSpeedElectronBeam::new);
     public static final DeferredHolder<Skill, ScatterBomb> SCATTER_BOMB = SKILLS.register(SkillNames.SCATTER_BOMB, ScatterBomb::new);
     public static final DeferredHolder<Skill, RadiationIntensify> RADIATION_INTENSIFY = SKILLS.register(SkillNames.RADIATION_INTENSIFY, RadiationIntensify::new);
-    /**
-     * Teleport
-     */
+
     public static final DeferredHolder<Skill, ThreateningTeleport> THREATENING_TELEPORT = SKILLS.register(SkillNames.THREATENING_TELEPORT, ThreateningTeleport::new);
     public static final DeferredHolder<Skill, SpaceFoldingTheorem> SPACE_FOLDING_THEOREM = SKILLS.register(SkillNames.SPACE_FOLDING_THEOREM, SpaceFoldingTheorem::new);
     public static final DeferredHolder<Skill, SelfTeleport> SELF_TELEPORT = SKILLS.register(SkillNames.SELF_TELEPORT, SelfTeleport::new);
@@ -175,47 +151,11 @@ public final class Skills {
     public static final DeferredHolder<Skill, Flashing> FLASHING = SKILLS.register(SkillNames.FLASHING, Flashing::new);
     public static final DeferredHolder<Skill, DefensiveTeleport> DEFENSIVE_TELEPORT = SKILLS.register(SkillNames.DEFENSIVE_TELEPORT, DefensiveTeleport::new);
     public static final DeferredHolder<Skill, ChunkLeap> CHUNK_LEAP = SKILLS.register(SkillNames.CHUNK_LEAP, ChunkLeap::new);
-    /**
-     * Darkmatter
-     */
-    public static final DeferredHolder<Skill, DarkmatterGeneration> DARKMATTER_GENERATION = SKILLS.register(SkillNames.DARKMATTER_GENERATION, DarkmatterGeneration::new);
-    public static final DeferredHolder<Skill, DarkmatterShaping> DARKMATTER_SHAPING = SKILLS.register(SkillNames.DARKMATTER_SHAPING, DarkmatterShaping::new);
-    public static final DeferredHolder<Skill, DarkmatterPhaseTuning> DARKMATTER_PHASE_TUNING = SKILLS.register(SkillNames.DARKMATTER_PHASE_TUNING, DarkmatterPhaseTuning::new);
-    public static final DeferredHolder<Skill, DarkmatterDisassemble> DARKMATTER_DISASSEMBLE = SKILLS.register(SkillNames.DARKMATTER_DISASSEMBLE, DarkmatterDisassemble::new);
-    public static final DeferredHolder<Skill, DarkmatterCut> DARKMATTER_CUT = SKILLS.register(SkillNames.DARKMATTER_CUT, DarkmatterCut::new);
-    public static final DeferredHolder<Skill, DarkmatterRadiation> DARKMATTER_RADIATION = SKILLS.register(SkillNames.DARKMATTER_INTERFERENCE, DarkmatterRadiation::new);
-    public static final DeferredHolder<Skill, DarkmatterRepair> DARKMATTER_REPAIR = SKILLS.register(SkillNames.DARKMATTER_REPAIR, DarkmatterRepair::new);
-    public static final DeferredHolder<Skill, DarkmatterCreation> DARKMATTER_CREATION = SKILLS.register(SkillNames.DARKMATTER_CREATION, DarkmatterCreation::new);
-    public static final DeferredHolder<Skill, DarkmatterSixWings> DARKMATTER_SIX_WINGS = SKILLS.register(SkillNames.DARKMATTER_SIX_WINGS, DarkmatterSixWings::new);
+
     public static final DeferredHolder<Skill, SpacialExcision> SPACIAL_EXCISION = SKILLS.register(SkillNames.SPACIAL_EXCISION, SpacialExcision::new);
     public static final DeferredHolder<Skill, CurrentRecharge> CURRENT_RECHARGE = SKILLS.register(SkillNames.CURRENT_RECHARGE, CurrentRecharge::new);
     public static final DeferredHolder<Skill, Disarm> DISARM = SKILLS.register(SkillNames.DISARM, Disarm::new);
     public static final DeferredHolder<Skill, Shackle> SHACKLE = SKILLS.register(SkillNames.SHACKLE, Shackle::new);
-    /**
-     * Mentalout
-     */
-    public static final DeferredHolder<Skill, MentalIntervention> MENTAL_INTERVENTION =
-            SKILLS.register(SkillNames.MENTAL_INTERVENTION, MentalIntervention::new);
-    public static final DeferredHolder<Skill, TargetMisidentification> TARGET_MISIDENTIFICATION =
-            SKILLS.register(SkillNames.TARGET_MISIDENTIFICATION, TargetMisidentification::new);
-    public static final DeferredHolder<Skill, MentalStupor> MENTAL_STUPOR =
-            SKILLS.register(SkillNames.MENTAL_STUPOR, MentalStupor::new);
-    public static final DeferredHolder<Skill, ImpressionManipulation> IMPRESSION_MANIPULATION =
-            SKILLS.register(SkillNames.IMPRESSION_MANIPULATION, ImpressionManipulation::new);
-    public static final DeferredHolder<Skill, MentalIntrusion> MENTAL_INTRUSION =
-            SKILLS.register(SkillNames.MENTAL_INTRUSION, MentalIntrusion::new);
-    public static final DeferredHolder<Skill, PainSuppression> PAIN_SUPPRESSION =
-            SKILLS.register(SkillNames.PAIN_SUPPRESSION, PainSuppression::new);
-    public static final DeferredHolder<Skill, MentalTakeover> MENTAL_TAKEOVER =
-            SKILLS.register(SkillNames.MENTAL_TAKEOVER, MentalTakeover::new);
-    public static final DeferredHolder<Skill, SensoryDistortion> SENSORY_DISTORTION =
-            SKILLS.register(SkillNames.SENSORY_DISTORTION, SensoryDistortion::new);
-    public static final DeferredHolder<Skill, CommandPositioning> COMMAND_POSITIONING =
-            SKILLS.register(SkillNames.COMMAND_POSITIONING, CommandPositioning::new);
-    public static final DeferredHolder<Skill, WideAreaInterference> WIDE_AREA_INTERFERENCE =
-            SKILLS.register(SkillNames.WIDE_AREA_INTERFERENCE, WideAreaInterference::new);
-    public static final DeferredHolder<Skill, MindDestruction> MIND_DESTRUCTION =
-            SKILLS.register(SkillNames.MIND_DESTRUCTION, MindDestruction::new);
 
     public static final DeferredHolder<Skill, StormWing> STORM_WING = SKILLS.register(SkillNames.STORM_WING, StormWing::new);
     public static final DeferredHolder<Skill, PlasmaGeneration> PLASMA_GENERATION = SKILLS.register(SkillNames.PLASMA_GENERATION, PlasmaGeneration::new);
@@ -231,9 +171,7 @@ public final class Skills {
     public static final DeferredHolder<Skill, JetStrike> JET_STRIKE = SKILLS.register(SkillNames.JET_STRIKE, JetStrike::new);
     public static final DeferredHolder<Skill, Disintegrate> DISINTEGRATE = SKILLS.register(SkillNames.DISINTEGRATE, Disintegrate::new);
     public static final DeferredHolder<Skill, AutoCruiseBeamCannon> AUTO_CRUISE_BEAM_CANNON = SKILLS.register(SkillNames.AUTO_CRUISE_BEAM_CANNON, AutoCruiseBeamCannon::new);
-    /**
-     * Level0 - Common Passive Skills
-     */
+
     public static final DeferredHolder<Skill, BrainDomainDevelopment> BRAIN_DOMAIN_DEVELOPMENT = SKILLS.register(SkillNames.BRAIN_DOMAIN_DEVELOPMENT, BrainDomainDevelopment::new);
     public static final DeferredHolder<Skill, MultipleBrainDomainSegmentation> MULTIPLE_BRAIN_DOMAIN_SEGMENTATION = SKILLS.register(SkillNames.MULTIPLE_BRAIN_DOMAIN_SEGMENTATION, MultipleBrainDomainSegmentation::new);
     public static final DeferredHolder<Skill, ParallelThoughtComputation> PARALLEL_THOUGHT_COMPUTATION = SKILLS.register(SkillNames.PARALLEL_THOUGHT_COMPUTATION, ParallelThoughtComputation::new);
@@ -245,4 +183,6 @@ public final class Skills {
 
     private Skills() {
     }
+
+    public static final DeferredHolder<Skill, org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint> ZERO_DIMENSION_POINT = SKILLS.register(SkillNames.ZERO_DIMENSION_POINT, org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint::new);
 }

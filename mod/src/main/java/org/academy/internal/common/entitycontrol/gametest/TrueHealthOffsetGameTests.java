@@ -22,7 +22,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
@@ -31,15 +33,18 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.damage.LawDetonationDamageSource;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.server.entity.SimulatedLivingDeathEvent;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.HealthOffsetAccess;
 import org.academy.internal.common.gametest.GameTestData;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
+import org.academy.internal.server.entity.CommittedDeathNotifications;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 @EventBusSubscriber
@@ -68,7 +73,7 @@ public final class TrueHealthOffsetGameTests {
         var types = level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE);
         var cta = new DamageSource(types.getOrThrow(DamageTypes.CTA));
         var dm = new LawDetonationDamageSource(SkillDamageSource.from(
-                new DamageSource(types.getOrThrow(DamageTypes.DM_DAMAGE)), Skills.DARKMATTER_CUT.get()));
+                new DamageSource(types.getOrThrow(DamageTypes.DM_DAMAGE)), Skills.ARC_GENERATE.get()));
 
         var locked = new LockedCow(level);
         locked.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
@@ -115,7 +120,17 @@ public final class TrueHealthOffsetGameTests {
         close(helper, 60, restored.getHealth(), "Serialized state restores with a new instance mask");
 
         var lethal = helper.spawn(EntityTypes.COW, 9, 2, 3);
-        helper.assertTrue(SkillDamageUtil.applyVerifiedTrueHealth(lethal, cta, 100), "Lethal CTA must commit");
+        var deathCount = new AtomicInteger();
+        Consumer<LivingDeathEvent> countDeath = event -> {
+            if (event.getEntity() == lethal) deathCount.incrementAndGet();
+        };
+        NeoForge.EVENT_BUS.addListener(countDeath);
+        try {
+            helper.assertTrue(SkillDamageUtil.applyVerifiedTrueHealth(lethal, cta, 100), "Lethal CTA must commit");
+            helper.assertTrue(deathCount.get() == 1, "Vanilla death must notify listeners once");
+        } finally {
+            NeoForge.EVENT_BUS.unregister(countDeath);
+        }
         helper.assertTrue(lethal.isDeadOrDying(), "Projected zero must enter death");
         var lethalState = ((HealthOffsetAccess) lethal).academy$getHealthOffset();
         helper.assertTrue(lethalState != null && lethalState.dead, "Death freezes projection");
@@ -127,7 +142,6 @@ public final class TrueHealthOffsetGameTests {
         helper.assertTrue(protectedCow.getHealth() > 0 && !protectedCow.isDeadOrDying(), "Totem must restore life");
         helper.assertTrue(((HealthOffsetAccess) protectedCow).academy$getHealthOffset() == null,
                 "Totem must clear zero projection");
-
 
         var canceled = helper.spawn(EntityTypes.COW, 12, 2, 5);
         Consumer<LivingDeathEvent> cancelDeath =
@@ -149,7 +163,6 @@ public final class TrueHealthOffsetGameTests {
         helper.assertTrue(!SkillDamageUtil.applyVerifiedTrueHealth(locked, cta, 0), "Zero damage is rejected");
         helper.assertTrue(((HealthOffsetAccess) (Object) locked).academy$getHealthOffset().lastHit == previousHit,
                 "Invalid damage cannot refresh the deadline");
-
 
         Consumer<LivingHealEvent> cancelHeal =
                 event -> {
@@ -178,9 +191,31 @@ public final class TrueHealthOffsetGameTests {
                 "An unhooked constant getter must not report projected success");
         helper.assertTrue(((HealthOffsetAccess) opaque).academy$getHealthOffset() == null,
                 "Unsupported getter cannot retain a phantom offset");
-        helper.assertTrue(Arrays.stream(LivingEntity.class.getDeclaredMethods())
-                        .noneMatch(method -> method.getName().contains("academy$inlineOffsetRead")),
-                "Runtime getHealth helper must have been removed after bytecode inlining");
+        var enhanced = ModList.get().isLoaded("academy_hack");
+        var inlined = Arrays.stream(LivingEntity.class.getDeclaredMethods())
+                .noneMatch(method -> method.getName().contains("academy$inlineOffsetRead"));
+        helper.assertTrue(inlined == enhanced, "Only the optional coremod should inline the health helper");
+        helper.assertTrue(Arrays.stream(AttachmentType.class.getFields())
+                .anyMatch(field -> field.getName().equals("defaultValueSupplier")),
+                "The attachment default supplier must be public at runtime");
+
+        var missed = helper.spawn(EntityTypes.COW, 13, 2, 3);
+        var fallbackCount = new AtomicInteger();
+        Consumer<LivingDeathEvent> countFallback = event -> {
+            if (event.getEntity() != missed) return;
+            helper.assertTrue(event instanceof SimulatedLivingDeathEvent, "Expected a committed notification");
+            helper.assertTrue(CommittedDeathNotifications.stopDispatch(true, missed, cta) != enhanced,
+                    "Only the optional coremod should prevent listener short circuits");
+            fallbackCount.incrementAndGet();
+        };
+        NeoForge.EVENT_BUS.addListener(countFallback);
+        try {
+            CommittedDeathNotifications.runDeath(missed, cta, () -> missed.dead = true);
+            helper.assertTrue(fallbackCount.get() == 1, "Missing vanilla death hook must be delivered once");
+        } finally {
+            NeoForge.EVENT_BUS.unregister(countFallback);
+            missed.discard();
+        }
 
         helper.runAfterDelay(199, () -> close(helper, 60, locked.getHealth(), "No release before ten seconds"));
         helper.runAfterDelay(300, () -> {

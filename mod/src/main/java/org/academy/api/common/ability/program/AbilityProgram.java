@@ -5,9 +5,6 @@ import net.minecraft.resources.Identifier;
 import java.util.Objects;
 import java.util.UUID;
 
-/**
- * One player-authored skill program owned by an ability category.
- */
 public record AbilityProgram(
         int schemaVersion,
         UUID id,

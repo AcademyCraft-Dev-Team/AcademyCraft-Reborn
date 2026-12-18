@@ -22,5 +22,6 @@ public enum ProgramDiagnosticCode {
     MULTIPLE_ENTRIES,
     INVALID_ENTRY,
     UNREACHABLE_FLOW_NODE,
-    DATA_CYCLE
+    DATA_CYCLE,
+    MIGRATION_REQUIRED
 }

@@ -9,7 +9,7 @@ import org.academy.internal.common.music.PlaybackTimeline;
 import org.academy.internal.common.music.QueueSnapshot;
 import org.academy.internal.common.music.SharedTrackEntry;
 import org.academy.internal.server.music.MusicRoomManager;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -20,9 +20,6 @@ import org.misaka.api.common.network.packet.PacketType;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 音乐室网络包：客户端操作请求（ActionPacket）与服务端房间状态/列表同步（SyncPacket/ListPacket）喵。
- */
 public final class MusicRoomPackets {
     private static boolean initialized;
 
@@ -94,8 +91,7 @@ public final class MusicRoomPackets {
         private final String token;
         private final float seekSeconds;
         private final int queueIndex;
-        @Nullable
-        private final SharedTrackEntry entry;
+        private final @Nullable SharedTrackEntry entry;
 
         public ActionPacket(
                 RoomAction action,
@@ -173,8 +169,7 @@ public final class MusicRoomPackets {
             return queueIndex;
         }
 
-        @Nullable
-        public SharedTrackEntry entry() {
+        public @Nullable SharedTrackEntry entry() {
             return entry;
         }
 
@@ -357,9 +352,6 @@ public final class MusicRoomPackets {
         }
     }
 
-    /**
-     * 推送给接收方（房主/被邀者）的待处理申请/邀请列表，客户端在 App 音乐室内渲染同意/拒绝按钮喵。
-     */
     @PacketTarget(ThreadType.CLIENT)
     public static final class PendingNoticePacket extends Packet<ClientPacketListener, PendingNoticePacket> {
         public record PendingItem(String token, boolean apply, String roomName, String otherPlayer) {

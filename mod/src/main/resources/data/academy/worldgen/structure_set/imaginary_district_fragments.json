@@ -1,0 +1,16 @@
+{
+  "placement": {
+    "type": "minecraft:random_spread",
+    "frequency": 0.5,
+    "salt": 237821106,
+    "separation": 32,
+    "spacing": 160,
+    "locate_offset": [8, 0, 8]
+  },
+  "structures": [
+    {
+      "structure": "academy:imaginary_district_fragment",
+      "weight": 1
+    }
+  ]
+}

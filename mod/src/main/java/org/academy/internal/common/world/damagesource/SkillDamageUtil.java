@@ -1,5 +1,6 @@
 package org.academy.internal.common.world.damagesource;
 
+import org.academy.api.common.damage.DamageComposition;
 import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -11,17 +12,13 @@ import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.Skill;
-import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
-import org.academy.internal.common.ability.darkmatter.targeting.DarkmatterTargeting;
+import org.academy.internal.common.ability.aeromanip.skills.lv3.AtmosphereShield;
+import org.academy.api.server.ability.ServerAddonHooks;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
-import org.academy.mixin.common.LivingEntityDamageInvoker;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
-/**
- * Central entry point for AcademyCraft category damage.
- */
 public final class SkillDamageUtil {
     private static final Logger LOGGER = AcademyCraft.getLogger();
     private static final float EPSILON = 0.0001f;
@@ -36,7 +33,7 @@ public final class SkillDamageUtil {
         if (target == attacker || DamageTypes.isImmunePlayer(target instanceof Player p ? p : null)) {
             return false;
         }
-        if (PvpSetting.shouldPrevent(attacker, target)) return false;
+        if (FriendlyFireSetting.shouldPrevent(attacker, target)) return false;
         if (!(target.level() instanceof ServerLevel level)) return false;
 
         var source = SkillDamageSource.of(attacker, skill, type);
@@ -46,14 +43,15 @@ public final class SkillDamageUtil {
         if (DamageTypes.usesDirectActuallyHurt(type)) {
             return applyDirectDamage(level, attacker, target, skill, source, amount);
         }
-        return target.hurtServer(level, source, amount);
+        return org.academy.api.server.damage.HealthDamageObservations.dispatch(target, source, amount,
+                () -> target.hurtServer(level, source, amount));
     }
 
     public static boolean apply(ServerPlayer attacker, LivingEntity target, Skill skill,
                                 ResourceKey<DamageType> type, float amount, float maximumHealthPart) {
         if (attacker == null || target == null || skill == null || type == null) return false;
         if (!(target.level() instanceof ServerLevel level) || !target.isAlive()
-                || target == attacker || PvpSetting.shouldPrevent(attacker, target)
+                || target == attacker || FriendlyFireSetting.shouldPrevent(attacker, target)
                 || DamageTypes.isImmunePlayer(target instanceof Player p ? p : null)
                 || !(amount > 0.0f) || !Float.isFinite(amount)) return false;
         var source = SkillDamageSource.of(attacker, skill, type);
@@ -63,7 +61,8 @@ public final class SkillDamageUtil {
                         ? applyVerifiedTrueHealth(target, source, amount)
                         : DamageTypes.usesDirectActuallyHurt(source)
                         ? applyDirectDamage(level, attacker, target, skill, source, amount)
-                        : target.hurtServer(level, source, amount));
+                        : org.academy.api.server.damage.HealthDamageObservations.dispatch(target, source, amount,
+                                () -> target.hurtServer(level, source, amount)));
     }
 
     public static boolean applyDirect(ServerLevel level, LivingEntity target,
@@ -71,9 +70,6 @@ public final class SkillDamageUtil {
         return applyDirect(level, target, source, amount, true);
     }
 
-    /**
-     * Direct category damage for non-player actors or effects without a skill owner.
-     */
     public static boolean applyDirect(ServerLevel level, LivingEntity target,
                                       DamageSource source, float amount) {
         if (source instanceof SkillDamageSource skillSource) {
@@ -83,7 +79,7 @@ public final class SkillDamageUtil {
                 || !(amount > 0.0f) || !Float.isFinite(amount)
                 || source.getEntity() == target || source.getDirectEntity() == target) return false;
         var attacker = PvpSetting.resolveAttacker(source);
-        if (PvpSetting.shouldPrevent(attacker, target)
+        if (FriendlyFireSetting.shouldPrevent(attacker, target)
                 || DamageTypes.isImmunePlayer(target instanceof Player player ? player : null)) return false;
         if (DamageTypes.usesVerifiedTrueHealth(source)) return applyVerifiedTrueHealth(target, source, amount);
         return applyDirectDamage(level, attacker, target, null, source, amount);
@@ -91,8 +87,7 @@ public final class SkillDamageUtil {
 
     private static boolean canApplyDirectDamage(ServerLevel level, LivingEntity target,
                                                 DamageSource source, float amount) {
-        // hurtServer normally rejects corpses before actuallyHurt. Our HEAD route bypasses
-        // that check, including when a multipart entity forwards another hit to its dead parent.
+
         return level != null && target != null && source != null && target.level() == level
                 && amount > 0.0f && Float.isFinite(amount) && !target.isRemoved() && target.isAlive()
                 && !target.dead
@@ -116,10 +111,9 @@ public final class SkillDamageUtil {
             boolean notifyCustomHurt
     ) {
         if (!canApplyDirectDamage(level, target, source, amount)) return false;
-        if (DarkmatterTargeting.isNetworkMember(target)
-                && DarkmatterTargeting.isDarkmatterDamage(source)) return false;
+        if (ServerAddonHooks.blocksFriendlySkillDamage(target, source)) return false;
         if (!(source.getEntity() instanceof ServerPlayer attacker)) return false;
-        if (PvpSetting.shouldPrevent(attacker, target)) return false;
+        if (FriendlyFireSetting.shouldPrevent(attacker, target)) return false;
         if (DamageTypes.isImmunePlayer(target instanceof Player p ? p : null)) {
             return false;
         }
@@ -132,11 +126,6 @@ public final class SkillDamageUtil {
         return applyDirectDamage(level, attacker, target, source.getSkill(), source, amount);
     }
 
-    /**
-     * Applies CTA/VEC through the verified authoritative-health route. Callers should use this
-     * instead of invoking {@code hurtServer} when the original amount must not be clipped by a
-     * custom entity override. The override still receives a non-mutating compatibility callback.
-     */
     public static boolean applyVerifiedTrueHealth(
             LivingEntity target,
             DamageSource source,
@@ -149,35 +138,34 @@ public final class SkillDamageUtil {
         if (!(target.level() instanceof ServerLevel)) return false;
         if (source.getEntity() == target || source.getDirectEntity() == target) return false;
         var attacker = PvpSetting.resolveAttacker(source);
-        if (attacker != null && PvpSetting.shouldPrevent(attacker, target)) return false;
+        if (FriendlyFireSetting.shouldPrevent(attacker, target)) return false;
         if (DamageTypes.isImmunePlayer(target instanceof Player player ? player : null)) return false;
         return new CTAEntityActuallyHurt(target).actuallyHurt(source, amount, true);
     }
 
     private static boolean applyDirectDamage(ServerLevel level, @Nullable ServerPlayer attacker,
-                                             LivingEntity target, @Nullable Skill skill,
-                                             DamageSource source, float amount) {
-        return applyDirectWithFallback(level, attacker, target, skill, source, amount);
+                                                   LivingEntity target, @Nullable Skill skill,
+                                                   DamageSource source, float amount) {
+        if (!canApplyDirectDamage(level, target, source, amount)) return false;
+        if (AtmosphereShield.Server.negateDamage(target, source, amount)) return false;
+        try (var ignored = org.academy.api.server.damage.HealthDamageObservations.begin(target, source, amount)) {
+            return applyDirectWithFallback(level, attacker, target, skill, source, amount);
+        }
     }
 
-    /**
-     * Retained injection ABI for extensions compiled against the former direct-damage entry.
-     * Both public apply overloads and the hurtServer route must pass through this hook so an
-     * extension's cancellation remains effective. The historical name does not enable melee
-     * retries: blocked damage still returns false and keeps its original category.
-     */
     private static boolean applyDirectWithFallback(ServerLevel level, @Nullable ServerPlayer attacker,
                                                    LivingEntity target, @Nullable Skill skill,
                                                    DamageSource source, float amount) {
         if (!canApplyDirectDamage(level, target, source, amount)) return false;
         var beforeHealth = target.getHealth();
         var beforeAbsorption = target.getAbsorptionAmount();
-        var containers = target.damageContainers;
+        var invoker = target;
+        var containers = invoker.damageContainers;
         var container = new DamageContainer(source, amount);
         containers.push(container);
 
         try {
-            ((LivingEntityDamageInvoker) target).academy$actuallyHurt(level, source, amount);
+            invoker.actuallyHurt(level, source, amount);
         } catch (Throwable error) {
             LOGGER.warn(
                     "Direct actuallyHurt failed for {}; preserving any damage already committed",
@@ -193,8 +181,7 @@ public final class SkillDamageUtil {
         var healthDamage = Math.max(0.0f, beforeHealth - target.getHealth());
         var absorptionDamage = Math.max(0.0f, beforeAbsorption - target.getAbsorptionAmount());
         var committed = healthDamage > EPSILON || absorptionDamage > EPSILON;
-        // Zero damage can be an intentional Academy defense. Never retry as ordinary melee,
-        // which would lose category identity and re-enter external mutable events.
+
         if (!committed) return false;
 
         completeDirectDamage(
@@ -207,11 +194,42 @@ public final class SkillDamageUtil {
         return true;
     }
 
-    /**
-     * Completes the outer half of vanilla's damage flow after a verified direct health mutation.
-     * The health mutation itself may bypass {@code hurtServer}, but kill attribution, criteria,
-     * death events, loot, experience, and the normal death-removal animation still use vanilla.
-     */
+    public static void completeProjectedDamage(LivingEntity target, DamageSource source,
+                                               float originalAmount, float inflictedAmount) {
+        if (!(target.level() instanceof ServerLevel level)) return;
+        target.getCombatTracker().recordDamage(source, inflictedAmount);
+        var attacker = PvpSetting.resolveAttacker(source);
+        var skill = source instanceof SkillDamageSource skillSource ? skillSource.getSkill() : null;
+        boolean completedDeath = target.dead
+                && org.academy.internal.server.entity.EntityDeathRuntime.isLethal(target);
+        completeDirectDamage(level, target, source, originalAmount, inflictedAmount,
+                attacker, skill, completedDeath, false);
+        DamageCompletionDeclaration.publish(target, source, originalAmount, inflictedAmount);
+    }
+
+    public static void completeDamageFeedback(LivingEntity target, DamageSource source, boolean lethal) {
+        if (!(target.level() instanceof ServerLevel level)
+                || !org.academy.api.server.damage.HealthDamageObservations.claimDamageFeedback(target, source)) return;
+        target.setInvulnerableTime(0);
+        target.needsSync = true;
+        if (!org.academy.api.server.ability.VectorGuardActions.suppressesHurtFeedback(target)) {
+            target.hurtDuration = 10;
+            target.hurtTime = target.hurtDuration;
+            target.walkAnimation.setSpeed(1.5f);
+            notifyCompletedDamage(target, () -> level.broadcastDamageEvent(target, source));
+        }
+        notifyCompletedDamage(target, () -> {
+            var invoker = target;
+            if (lethal) {
+                var sound = invoker.getDeathSound();
+                if (sound != null) target.playSound(sound, invoker.getSoundVolume(), target.getVoicePitch());
+            } else {
+                invoker.playHurtSound(source);
+            }
+            invoker.playSecondaryHurtSound(source);
+        });
+    }
+
     static void completeDirectDamage(
             ServerLevel level,
             LivingEntity target,
@@ -223,43 +241,43 @@ public final class SkillDamageUtil {
             boolean confirmedLethal,
             boolean checkDeathProtection
     ) {
+        org.academy.api.server.damage.HealthDamageObservations.recordDamageLifecycle(target, source);
+        var invoker = target;
         if (attacker != null) {
             target.setLastHurtByPlayer(attacker, 100);
             target.setLastHurtByMob(attacker);
         } else if (source.getEntity() instanceof LivingEntity livingAttacker) {
             target.setLastHurtByMob(livingAttacker);
         }
-        target.lastHurt = originalAmount;
-        target.lastDamageSource = source;
-        target.lastDamageStamp = level.getGameTime();
-        level.broadcastDamageEvent(target, source);
-        if (attacker != null && skill != null) {
-            PvpSetting.recordSkillDamage(attacker, target, inflictedAmount);
-            skill.onHurt(attacker, target, inflictedAmount);
-        }
-
-        if (target instanceof ServerPlayer hurtPlayer) {
-            CriteriaTriggers.ENTITY_HURT_PLAYER.trigger(
-                    hurtPlayer, source, originalAmount, inflictedAmount, false
-            );
-        }
-        if (attacker != null) {
-            CriteriaTriggers.PLAYER_HURT_ENTITY.trigger(
-                    attacker, target, source, originalAmount, inflictedAmount, false
-            );
-        }
-
-        for (var effect : target.getActiveEffects()) {
-            try {
-                effect.onMobHurt(level, target, source, inflictedAmount);
-            } catch (Throwable error) {
-                LOGGER.warn(
-                        "A direct-damage effect callback failed for {}",
-                        target.getStringUUID(),
-                        error
-                );
+        invoker.lastHurt = originalAmount;
+        invoker.lastDamageSource = source;
+        invoker.lastDamageStamp = level.getGameTime();
+        if (confirmedLethal) {
+            var protectedFromDeath = checkDeathProtection && invoker.checkTotemDeathProtection(source);
+            if (protectedFromDeath && !DamageTypes.usesVerifiedTrueHealth(source)) {
+                confirmedLethal = false;
+            } else {
+                TrueDamageCompatibility.completeLethalDamage(level, target, source);
             }
         }
+        completeDamageFeedback(target, source, confirmedLethal);
+
+        notifyCompletedDamage(target, () -> {
+            if (target instanceof ServerPlayer hurtPlayer) {
+                CriteriaTriggers.ENTITY_HURT_PLAYER.trigger(
+                        hurtPlayer, source, originalAmount, inflictedAmount, false);
+            }
+            if (attacker != null) {
+                CriteriaTriggers.PLAYER_HURT_ENTITY.trigger(
+                        attacker, target, source, originalAmount, inflictedAmount, false);
+            }
+        });
+
+        notifyCompletedDamage(target, () -> {
+            for (var effect : java.util.List.copyOf(target.getActiveEffects())) {
+                notifyCompletedDamage(target, () -> effect.onMobHurt(level, target, source, inflictedAmount));
+            }
+        });
 
         var completion = new DamageContainer(source, originalAmount);
         completion.setNewDamage(inflictedAmount);
@@ -267,31 +285,16 @@ public final class SkillDamageUtil {
         completion.setNewDamage(inflictedAmount);
         completion.setPostAttackInvulnerabilityTicks(0);
         completion.setShouldCauseSideEffects(false);
+        if (!org.academy.api.server.damage.HealthDamageObservations.deferDamageCompletion(target, completion, true)) {
+            notifyCompletedDamage(target, () -> target.onDamageTaken(completion));
+        }
+    }
+
+    private static void notifyCompletedDamage(LivingEntity target, Runnable notification) {
         try {
-            target.onDamageTaken(completion);
+            notification.run();
         } catch (Throwable error) {
-            LOGGER.warn(
-                    "A direct-damage completion callback failed for {}",
-                    target.getStringUUID(),
-                    error
-            );
+            LOGGER.warn("Completed damage notification failed for {}", target.getUUID(), error);
         }
-
-        if (!confirmedLethal) {
-            ((LivingEntityDamageInvoker) target).academy$playHurtSound(source);
-            target.playSecondaryHurtSound(source);
-            return;
-        }
-
-        var protectedFromDeath = checkDeathProtection
-                && target.checkTotemDeathProtection(source);
-        if (protectedFromDeath) return;
-
-        var deathSound = ((LivingEntityDamageInvoker) target).academy$getDeathSound();
-        if (deathSound != null) {
-            target.playSound(deathSound, ((LivingEntityDamageInvoker) target).academy$getSoundVolume(), target.getVoicePitch());
-        }
-        target.playSecondaryHurtSound(source);
-        TrueDamageCompatibility.completeLethalDamage(level, target, source);
     }
 }

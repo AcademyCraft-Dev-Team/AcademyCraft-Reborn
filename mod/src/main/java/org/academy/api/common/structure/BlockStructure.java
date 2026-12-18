@@ -3,12 +3,24 @@ package org.academy.api.common.structure;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * Stable manipulation surface shared by ability skills, precision-operation nodes,
- * and non-player systems.
- */
 public interface BlockStructure {
     Entity asEntity();
+
+    default StructureRef reference() {
+        var entity = asEntity();
+        return new StructureRef(entity.getUUID(), entity.level().dimension().identifier(),
+                StructureRef.LEGACY_ENTITY_BACKEND, 0L);
+    }
+
+    default StructurePose pose() {
+        var snapshot = snapshot();
+        return StructurePose.fromYawAroundPivot(position(), yawDegrees(),
+                new Vec3(snapshot.pivotX(), 0.0, snapshot.pivotZ()));
+    }
+
+    default Vec3 velocityPerSecond() {
+        return LegacyMotionUnits.velocityPerSecond(velocity());
+    }
 
     BlockStructureSnapshot snapshot();
 
@@ -32,16 +44,8 @@ public interface BlockStructure {
 
     void setYawDegrees(float yawDegrees);
 
-    /**
-     * Moves the entity pose to the nearest placement-compatible grid pose.
-     */
     void alignToGrid();
 
-    /**
-     * Ends active propulsion and dematerializes at the nearest grid pose. Natural cells marked
-     * for gravity become vanilla falling blocks from the lowest layer upward; fixed building
-     * cells restore directly. Cells that cannot enter the world become item drops.
-     */
     void beginGravitySettlement();
 
     default BlockStructureRestoreResult restoreToGrid() {
@@ -50,10 +54,6 @@ public interface BlockStructure {
 
     BlockStructureRestoreResult restoreToGrid(BlockStructurePlacementPolicy placementPolicy);
 
-    /**
-     * Ends the entity representation at the nearest grid pose. Placeable cells
-     * become world blocks and every remaining cell becomes a dropped block item.
-     */
     default BlockStructureSettlementResult settleToGrid() {
         return settleToGrid(BlockStructurePlacementPolicy.AIR_ONLY);
     }

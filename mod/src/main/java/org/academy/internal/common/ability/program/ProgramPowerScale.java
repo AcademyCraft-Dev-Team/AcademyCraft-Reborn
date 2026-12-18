@@ -1,12 +1,9 @@
 package org.academy.internal.common.ability.program;
 
-/**
- * Shared continuous power semantics for configurable ability-program actions.
- */
+import com.mojang.serialization.Codec;
+
 public final class ProgramPowerScale {
-    /**
-     * Lowest selectable power. Legacy serialized zeroes are normalized to this value.
-     */
+
     public static final float MIN = 0.01f;
     public static final float DEFAULT = 1.0f;
     public static final float MAX = 2.0f;
@@ -18,6 +15,11 @@ public final class ProgramPowerScale {
     private ProgramPowerScale() {
     }
 
+    public record Configuration(float power) {
+        public static final Codec<Configuration> CODEC = Codec.floatRange(0, MAX)
+                .optionalFieldOf("power", DEFAULT).xmap(Configuration::new, Configuration::power).codec();
+    }
+
     public static float require(float power) {
         if (!isAccepted(power)) {
             throw new IllegalArgumentException("Program power must be between 0.01 and 2");
@@ -25,30 +27,18 @@ public final class ProgramPowerScale {
         return Math.max(MIN, power);
     }
 
-    /**
-     * Accepts legacy zero-valued programs while new editors expose 0.01 as the minimum.
-     */
     public static boolean isAccepted(float power) {
         return Float.isFinite(power) && power >= LEGACY_MIN && power <= MAX;
     }
 
-    /**
-     * Damage reaches the same endpoints with diminishing changes near either limit.
-     */
     public static float damageMultiplier(float power) {
         return effectMultiplier(power);
     }
 
-    /**
-     * Shared marginal curve for damage and non-damage effect strength.
-     */
     public static float effectMultiplier(float power) {
         return marginalCurve(require(power), MIN, DEFAULT, MAX);
     }
 
-    /**
-     * CP maps 0.01/1/2 power to 0.1/1/4 with diminishing changes at both limits.
-     */
     public static float costMultiplier(float power) {
         return marginalCurve(
                 require(power), MIN_COST_MULTIPLIER, DEFAULT, MAX_COST_MULTIPLIER);
@@ -58,9 +48,6 @@ public final class ProgramPowerScale {
         return baseCost * costMultiplier(power);
     }
 
-    /**
-     * Continuously interpolates non-damage effects through the former three power tiers.
-     */
     public static double interpolate(
             float power,
             double controlled,

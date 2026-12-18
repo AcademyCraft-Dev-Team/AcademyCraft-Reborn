@@ -1,8 +1,5 @@
 package org.academy.api.common.ability.program;
 
-/**
- * Structural role used by the compiler to validate control-flow reachability.
- */
 public enum ProgramNodeRole {
     VALUE(false),
     QUERY(false),

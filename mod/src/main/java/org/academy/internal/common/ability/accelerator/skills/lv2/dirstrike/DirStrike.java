@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.accelerator.skills.lv2.dirstrike;
 
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.common.ability.SkillCastPoseId;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.QuadInstance;
@@ -27,6 +30,8 @@ import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ColorResolver;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -54,6 +59,10 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.client.time.TemporalEffectHistory;
+import org.academy.internal.client.time.TemporalPresentationClock;
+import org.academy.internal.client.time.TemporalReplayClient;
+import org.academy.internal.client.time.TemporalSpatialPresentation;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
@@ -61,6 +70,7 @@ import org.academy.internal.common.ability.accelerator.skills.lv1.VectorBlast;
 import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.network.TemporalVisualFields;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
@@ -81,7 +91,6 @@ import org.misaka.api.common.network.packet.PacketType;
 import java.nio.ByteBuffer;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-
 
 public class DirStrike extends Skill {
     public static final int EFFECT_RADIUS = 12;
@@ -139,6 +148,31 @@ public class DirStrike extends Skill {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
+    static @Nullable BlockPos findSurface(Level level, BlockPos origin, int xOffset, int zOffset) {
+        for (var yOffset = EFFECT_MAX_Y_OFFSET; yOffset >= EFFECT_MIN_Y_OFFSET; yOffset--) {
+            var pos = origin.offset(xOffset, yOffset, zOffset);
+            if (!level.isLoaded(pos)) continue;
+            var state = level.getBlockState(pos);
+            if (!renderableGround(level, pos, state)) continue;
+            var above = pos.above();
+            if (level.getBlockState(above).getCollisionShape(level, above).isEmpty()) return pos.immutable();
+        }
+        return null;
+    }
+
+    private static boolean renderableGround(Level level, BlockPos pos, BlockState state) {
+        return !state.isAir()
+                && !state.hasBlockEntity()
+                && state.getRenderShape() == RenderShape.MODEL
+                && state.getDestroySpeed(level, pos) >= 0.0f
+                && state.getFluidState().isEmpty()
+                && !state.getCollisionShape(level, pos).isEmpty();
+    }
+
+    static BlockPos liftedLightPosition(BlockPos ground) {
+        return ground.above();
+    }
+
     public static final class Client {
         public static final AbilitySystemClient.SkillInfo SKILL_INFO = AbilitySystemClient.addSkillInfo(
                 AbilityCategories.ACCELERATOR.get(),
@@ -158,8 +192,8 @@ public class DirStrike extends Skill {
         }
 
         public static final class DirStrikeGroundEffect implements EffectBlockGeometrySource {
-            private static final int MIN_Y_OFFSET = -3;
-            private static final int MAX_Y_OFFSET = 5;
+            private static final TemporalEffectHistory.Projection<GroundFrame> HISTORY =
+                    new TemporalEffectHistory.Projection<>(12L << 20, 64L << 10);
             private static final int MAX_GROUND_BLOCKS = 128;
             private static final int MAX_AIRBORNE_BLOCKS = 1024;
             private static final int MAX_ACTIVE_TIMELINES = 4;
@@ -189,6 +223,7 @@ public class DirStrike extends Skill {
                 var minecraft = Minecraft.getInstance();
                 var level = minecraft.level;
                 if (level == null || radius <= 0) return;
+                DirStrikeGroundVfxClient.register();
 
                 var modelRenderer = new ModelBlockRenderer(
                         minecraft.options.ambientOcclusion().get(), false, minecraft.getBlockColors());
@@ -208,13 +243,11 @@ public class DirStrike extends Skill {
                 );
                 if (samples.isEmpty()) return;
 
-                var endTick = samples.stream().mapToDouble(BlockSample::timelineEndTick).max().orElse(1.0);
                 var timeline = new Timeline(
                         level,
                         center,
-                        level.getGameTime(),
+                        TemporalPresentationClock.frameNanos(),
                         samples,
-                        endTick,
                         samplesHaveLayer(samples, ChunkSectionLayer.SOLID),
                         samplesHaveLayer(samples, ChunkSectionLayer.CUTOUT),
                         samplesHaveLayer(samples, ChunkSectionLayer.TRANSLUCENT)
@@ -236,13 +269,57 @@ public class DirStrike extends Skill {
                     return null;
                 }
 
-                var now = level.getGameTime() + minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-                ACTIVE.removeIf(timeline -> timeline.level != level
-                        || now - timeline.startTick > timeline.endTick + 2.0);
-                if (ACTIVE.isEmpty()) return null;
-                var timelines = List.copyOf(ACTIVE);
+                long nowNanos = TemporalPresentationClock.frameNanos();
+                boolean paused = minecraft.isPaused();
+                boolean hasLocalSpheres = TemporalSpatialPresentation.hasLocalSpheres(level);
+                boolean recording = TemporalReplayClient.active();
+                var timelines = new ArrayList<GroundFrame>(MAX_ACTIVE_TIMELINES);
+                if (recording) HISTORY.beginFrame();
+                for (var timeline : ACTIVE) {
+                    if (timeline.level != level) continue;
+                    double realDt = TemporalPresentationClock.sampleRealDeltaSeconds(timeline.lastNanos, nowNanos, paused);
+                    timeline.lastNanos = nowNanos;
+                    if (realDt > 0.0D) {
+                        if (!hasLocalSpheres) {
+                            double dtTicks = TemporalPresentationClock.spatialDeltaTicks(
+                                    level,
+                                    TemporalVisualFields.BLOCK_ENTITY,
+                                    timeline.center.x,
+                                    timeline.center.y,
+                                    timeline.center.z,
+                                    realDt
+                            );
+                            if (dtTicks > 0.0D) {
+                                for (int i = 0; i < timeline.sampleAges.length; i++) {
+                                    timeline.sampleAges[i] += dtTicks;
+                                }
+                            }
+                        } else {
+                            for (int i = 0; i < timeline.sampleAges.length; i++) {
+                                var pos = timeline.samples.get(i).position();
+                                timeline.sampleAges[i] += TemporalPresentationClock.spatialDeltaTicks(
+                                        level,
+                                        TemporalVisualFields.BLOCK_ENTITY,
+                                        pos.getX() + 0.5,
+                                        pos.getY() + 0.5,
+                                        pos.getZ() + 0.5,
+                                        realDt
+                                );
+                            }
+                        }
+                    }
+                }
+                ACTIVE.removeIf(timeline -> timeline.level != level || timeline.isFinished());
+                for (var timeline : ACTIVE) {
+                    if (!recording || HISTORY.live(timeline.center, 128L + 8L * timeline.sampleAges.length,
+                            timeline.geometry, timeline.frame::snapshot)) {
+                        timelines.add(timeline.frame);
+                    }
+                }
+                if (recording) HISTORY.replay(minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false), timelines::add);
+                if (timelines.isEmpty()) return null;
 
-                var requiredVertices = countLayerVertices(timelines, now);
+                var requiredVertices = countLayerVertices(timelines);
                 if (requiredVertices == 0) return null;
                 ensureCapacity(requiredVertices);
                 vertexData.clear();
@@ -251,7 +328,7 @@ public class DirStrike extends Skill {
                 var transformNormals = IrisIntegration.isShaderPackInUse();
                 for (var layer : ChunkSectionLayer.values()) {
                     var start = vertexData.position();
-                    var vertexCount = renderLayer(vertexData, timelines, now, layer, transformNormals);
+                    var vertexCount = renderLayer(vertexData, timelines, layer, transformNormals);
                     if (vertexCount == 0) continue;
                     var end = vertexData.position();
                     var layerVertices = vertexData.duplicate();
@@ -270,14 +347,14 @@ public class DirStrike extends Skill {
                 vertexData = BufferUtils.createByteBuffer(Math.toIntExact((long) newCapacity * VERTEX_STRIDE));
             }
 
-            private static int countLayerVertices(List<Timeline> timelines, double now) {
+            private static int countLayerVertices(List<GroundFrame> timelines) {
                 var count = 0;
                 for (var timeline : timelines) {
-                    var age = now - timeline.startTick;
-                    for (var sample : timeline.samples) {
+                    for (int i = 0; i < timeline.samples.size(); i++) {
+                        var sample = timeline.samples.get(i);
                         var mesh = sample.mesh;
                         if (mesh.isEmpty()) continue;
-                        var activeTick = (float) (age - sample.delay);
+                        var activeTick = (float) (timeline.sampleAges[i] - sample.delay);
                         if (activeTick < 0.0f || activeTick > sample.localEndTick()) continue;
                         var amount = motion(activeTick, sample.duration, sample.holdTicks);
                         if (amount <= 0.001f) continue;
@@ -300,7 +377,7 @@ public class DirStrike extends Skill {
                 return 1.0f - fall * fall;
             }
 
-            private static int renderLayer(ByteBuffer vertexData, List<Timeline> timelines, double now,
+            private static int renderLayer(ByteBuffer vertexData, List<GroundFrame> timelines,
                                            ChunkSectionLayer layer, boolean transformNormals) {
                 var poseStack = new PoseStack();
                 var rotation = new Quaternionf();
@@ -309,12 +386,12 @@ public class DirStrike extends Skill {
 
                 for (var timeline : timelines) {
                     if (!timeline.hasLayer(layer)) continue;
-                    var age = now - timeline.startTick;
-                    for (var sample : timeline.samples) {
+                    for (int i = 0; i < timeline.samples.size(); i++) {
+                        var sample = timeline.samples.get(i);
                         var mesh = sample.mesh;
                         var vertices = mesh.vertices(layer);
                         if (vertices.isEmpty()) continue;
-                        var activeTick = (float) (age - sample.delay);
+                        var activeTick = (float) (timeline.sampleAges[i] - sample.delay);
                         if (activeTick < 0.0f || activeTick > sample.localEndTick()) continue;
                         var amount = motion(activeTick, sample.duration, sample.holdTicks);
                         if (amount <= 0.001f) continue;
@@ -347,7 +424,7 @@ public class DirStrike extends Skill {
                 return vertexCount;
             }
 
-            private static int putVertices(PoseStack.Pose pose, ByteBuffer target,
+            static int putVertices(PoseStack.Pose pose, ByteBuffer target,
                                            List<CachedVertex> vertices, Vector3f position,
                                            boolean transformNormals) {
                 var positionMatrix = pose.pose();
@@ -462,11 +539,16 @@ public class DirStrike extends Skill {
             private static CachedMesh bakeMesh(ClientLevel level, BlockPos pos, BlockState state,
                                                ModelBlockRenderer modelRenderer, BlockStateModelSet modelSet,
                                                boolean cutoutLeaves) {
-                var renderState = new MovingBlockRenderState();
+                var renderState = new MovingBlockRenderState() {
+                    @Override
+                    public int getBlockTint(BlockPos sample, ColorResolver resolver) {
+                        return level.getBlockTint(pos, resolver);
+                    }
+                };
                 renderState.randomSeedPos = pos;
-                renderState.blockPos = pos;
+                renderState.blockPos = liftedLightPosition(pos);
                 renderState.blockState = state;
-                renderState.biome = level.getBiome(pos);
+                renderState.modelData = level.getModelData(pos);
                 renderState.cardinalLighting = level.cardinalLighting();
                 renderState.lightEngine = level.getLightEngine();
 
@@ -484,7 +566,7 @@ public class DirStrike extends Skill {
                         0.0f,
                         0.0f,
                         renderState,
-                        pos,
+                        renderState.blockPos,
                         state,
                         modelSet.get(state),
                         state.getSeed(pos)
@@ -527,29 +609,6 @@ public class DirStrike extends Skill {
                             normalZ
                     ));
                 }
-            }
-
-            private static @Nullable BlockPos findSurface(ClientLevel level, BlockPos origin,
-                                                int xOffset, int zOffset) {
-                for (var yOffset = MAX_Y_OFFSET; yOffset >= MIN_Y_OFFSET; yOffset--) {
-                    var pos = origin.offset(xOffset, yOffset, zOffset);
-                    if (!level.isLoaded(pos)) continue;
-                    var state = level.getBlockState(pos);
-                    if (!renderableGround(level, pos, state)) continue;
-                    var above = pos.above();
-                    var aboveState = level.getBlockState(above);
-                    if (!aboveState.isAir() && !aboveState.getCollisionShape(level, above).isEmpty()) continue;
-                    return pos.immutable();
-                }
-                return null;
-            }
-
-            private static boolean renderableGround(ClientLevel level, BlockPos pos, BlockState state) {
-                return !state.isAir()
-                        && !state.hasBlockEntity()
-                        && state.getRenderShape() == RenderShape.MODEL
-                        && state.getDestroySpeed(level, pos) >= 0.0f
-                        && state.getFluidState().isEmpty();
             }
 
             private static boolean insideGroundSector(double xOffset, double zOffset, Vec3 look) {
@@ -605,18 +664,55 @@ public class DirStrike extends Skill {
 
             private static void clear() {
                 ACTIVE.clear();
+                HISTORY.clear();
             }
 
-            private record Timeline(
-                    ClientLevel level,
-                    Vec3 center,
-                    long startTick,
-                    List<BlockSample> samples,
-                    double endTick,
-                    boolean solid,
-                    boolean cutout,
-                    boolean translucent
-            ) {
+            private static final class Timeline {
+                private final ClientLevel level;
+                private final Vec3 center;
+                private final List<BlockSample> samples;
+                private final double[] sampleAges;
+                private final GroundFrame frame;
+                private final TemporalEffectHistory.SharedGeometry geometry;
+                private long lastNanos;
+
+                private Timeline(
+                        ClientLevel level,
+                        Vec3 center,
+                        long startedNanos,
+                        List<BlockSample> samples,
+                        boolean solid,
+                        boolean cutout,
+                        boolean translucent
+                ) {
+                    this.level = level;
+                    this.center = center;
+                    this.lastNanos = startedNanos;
+                    this.samples = samples;
+                    this.sampleAges = new double[samples.size()];
+                    frame = new GroundFrame(samples, sampleAges, solid, cutout, translucent);
+                    long bytes = 128;
+                    for (var sample : samples) bytes += 384L + 72L * sample.mesh.vertexCount();
+                    geometry = new TemporalEffectHistory.SharedGeometry(bytes);
+                }
+
+                private boolean isFinished() {
+                    for (int i = 0; i < samples.size(); i++) {
+                        if (sampleAges[i] <= samples.get(i).timelineEndTick() + 2.0D) {
+                            return false;
+                        }
+                    }
+                    return true;
+                }
+
+            }
+
+            private record GroundFrame(List<BlockSample> samples, double[] sampleAges,
+                                       boolean solid, boolean cutout, boolean translucent) {
+                private GroundFrame snapshot() {
+                    return new GroundFrame(samples, sampleAges.clone(), solid, cutout, translucent);
+                }
+
                 private boolean hasLayer(ChunkSectionLayer layer) {
                     return switch (layer) {
                         case SOLID -> solid;
@@ -670,7 +766,7 @@ public class DirStrike extends Skill {
                 }
             }
 
-            private record CachedVertex(
+            record CachedVertex(
                     float x,
                     float y,
                     float z,
@@ -695,7 +791,7 @@ public class DirStrike extends Skill {
             }
 
             public static void register() {
-                if (effect != null) return;
+                if (effect != null && !effect.isStopped() && VfxGraphManager.INSTANCE.activeEffects().contains(effect)) return;
                 var spawned = VfxGraphManager.INSTANCE.spawn(ASSET, new Vector3f());
                 spawned.setAlwaysVisible(true);
                 spawned.bindBlockGeometry(new DirStrikeGroundEffect());
@@ -728,6 +824,62 @@ public class DirStrike extends Skill {
     }
 
     public static final class Server {
+        public static void strike(LivingEntity player, net.minecraft.server.level.ServerLevel level, boolean airborne,
+                                  int milestone, float rangeScale, float damage, java.util.function.Predicate<LivingEntity> permitted) {
+                var skill = Skills.DIR_STRIKE.get();
+                var playerPos = player.blockPosition();
+                var baseRadius = milestone >= 2 ? 14 : ATTACK_RADIUS;
+                var radius = airborne ? baseRadius + AIRBORNE_RADIUS_BONUS : baseRadius;
+                var targetRadius = rangeScale * radius;
+                var look = horizontalLook(player);
+                level.playSound(null, playerPos, SoundEvents.DIR_STRIKE.get(),
+                        SoundSource.PLAYERS, 1.0f, 1.0f);
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_GROUND_STOMP, 12);
+                DirStrikeVisualPacket.broadcast(
+                        level, player.position(), playerPos, radius, airborne, look);
+
+                var minY = playerPos.getY() + EFFECT_MIN_Y_OFFSET;
+                var maxY = playerPos.getY() + EFFECT_MAX_Y_OFFSET + 1;
+                var center = player.position();
+                var area = new AABB(
+                        center.x - targetRadius, minY, center.z - targetRadius,
+                        center.x + targetRadius, maxY, center.z + targetRadius
+                );
+                var source = SkillDamageSource.of(
+                        player,
+                        skill,
+                        DamageTypes.VEC
+                );
+                var targets = level.getEntitiesOfClass(LivingEntity.class, area,
+                        target -> target != player
+                                && target.isAlive()
+                                && !target.isSpectator()
+                                && permitted.test(target)
+                                && target.getY() >= minY
+                                && target.getY() <= maxY
+                                && isInsideStrikeArea(
+                                target.getX() - center.x,
+                                target.getZ() - center.z,
+                                targetRadius,
+                                airborne,
+                                look
+                        ));
+                for (var target : targets) {
+                    SkillDamageUtil.applyVerifiedTrueHealth(target, source, damage);
+                    var velocity = target.getDeltaMovement();
+                    var centerTarget = milestone >= 3
+                            && target.distanceToSqr(center) <= 16.0;
+                    target.setDeltaMovement(velocity.x, centerTarget ? -0.35 : 0.5, velocity.z);
+                    target.needsSync = true;
+                    if (centerTarget) {
+                        TimedSkillEffectRuntime.schedule(player, 6, () -> {
+                            if (!target.isAlive() || target.level() != level || !permitted.test(target)) return;
+                            SkillDamageUtil.applyVerifiedTrueHealth(
+                                    target, source, damage * 0.4f);
+                        });
+                    }
+                }
+        }
         private static final Set<UUID> DIVING_PLAYERS = ConcurrentHashMap.newKeySet();
 
         private Server() {
@@ -859,7 +1011,7 @@ public class DirStrike extends Skill {
             return (xOffset * look.x + zOffset * look.z) * inverseDistance >= GROUND_SECTOR_COS;
         }
 
-        private static Vec3 horizontalLook(ServerPlayer player) {
+        private static Vec3 horizontalLook(LivingEntity player) {
             var look = player.getLookAngle();
             var horizontal = new Vec3(look.x, 0.0, look.z);
             return horizontal.lengthSqr() <= 1.0e-8

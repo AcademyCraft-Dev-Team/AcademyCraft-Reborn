@@ -1,20 +1,26 @@
 package org.academy.internal.common.ability.aeromanip.program;
 
+import org.academy.internal.common.ability.SkillNames;
+
+import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.AbilityCategoryNames;
+import org.academy.internal.common.ability.aeromanip.movement.HighSpeedJetStructureService;
 import org.academy.internal.common.ability.program.registry.ProgramNodeLookup;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 
-/**
- * Strongly typed Aeromanip target and action schemas.
- */
 public final class AeromanipProgramNodeCatalog implements ProgramNodeLookup {
     public static final Identifier AEROMANIP = AcademyCraft.academy(AbilityCategoryNames.AEROMANIP);
     public static final AeromanipProgramNodeCatalog INSTANCE = new AeromanipProgramNodeCatalog();
@@ -40,6 +46,12 @@ public final class AeromanipProgramNodeCatalog implements ProgramNodeLookup {
                 ProgramNodeRole.ACTION,
                 ProgramNodePurity.ACTION,
                 capabilityScope(AeromanipProgramCapabilities.LAMINAR_CUT)));
+        put(result, AeromanipProgramNodeIds.VORTEX_PULL, unitType(
+                pointActionSchema(), ProgramNodeRole.ACTION, ProgramNodePurity.ACTION,
+                capabilityScope(AcademyCraft.academy(SkillNames.VORTEX_PULL))));
+        put(result, AeromanipProgramNodeIds.ADIABATIC_COMPRESSION, fixedType(
+                Codec.intRange(1, 3).optionalFieldOf("duration_seconds", 2).codec(),
+                pointActionSchema(), AcademyCraft.academy(SkillNames.ADIABATIC_COMPRESSION)));
         put(result, AeromanipProgramNodeIds.PLACE_TEMPORARY_JET_NOZZLE, dynamicType(
                 TemporaryNozzleConfiguration.CODEC,
                 configuration -> temporaryNozzleSchema(configuration.targetType()),
@@ -58,6 +70,47 @@ public final class AeromanipProgramNodeCatalog implements ProgramNodeLookup {
                 BlockStructureLaunchConfiguration.CODEC,
                 launchBlockStructureSchema(),
                 AeromanipProgramCapabilities.HIGH_SPEED_JET));
+        put(result, AeromanipProgramNodeIds.STRUCTURE_EXTRACT, structureExtractType());
+        put(result, AeromanipProgramNodeIds.STRUCTURE_EXTRACT_LEGACY, structureExtractType());
+        put(result, AeromanipProgramNodeIds.STRUCTURE_CONTROL, unitType(
+                structureControlSchema(),
+                ProgramNodeRole.ACTION,
+                ProgramNodePurity.ACTION,
+                capabilityScope(AeromanipProgramCapabilities.STRUCTURE)));
+        put(result, AeromanipProgramNodeIds.STRUCTURE_MOVE, structureMoveType());
+        put(result, AeromanipProgramNodeIds.STRUCTURE_MOVE_GROUP,
+                org.academy.internal.common.ability.program.ProgramStructureMovementNodes.type(capabilityScope(AeromanipProgramCapabilities.STRUCTURE)));
+        put(result, AeromanipProgramNodeIds.STRUCTURE_ROTATE_GROUP,
+                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.groupRotateType(
+                        capabilityScope(AeromanipProgramCapabilities.STRUCTURE)));
+        put(result, AeromanipProgramNodeIds.STRUCTURE_RESET_GROUP,
+                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.groupResetType(
+                        capabilityScope(AeromanipProgramCapabilities.STRUCTURE)));
+        put(result, AeromanipProgramNodeIds.STRUCTURE_SPIN_GROUP,
+                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.groupSpinType(
+                        capabilityScope(AeromanipProgramCapabilities.STRUCTURE)));
+        put(result, AeromanipProgramNodeIds.STRUCTURE_RESET_ORIENTATION,
+                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.resetType(
+                        capabilityScope(AeromanipProgramCapabilities.STRUCTURE)));
+        put(result, AeromanipProgramNodeIds.STRUCTURE_SPIN,
+                org.academy.internal.common.ability.program.ProgramStructureOrientationNodes.spinType(
+                        capabilityScope(AeromanipProgramCapabilities.STRUCTURE)));
+        put(result, AeromanipProgramNodeIds.STRUCTURE_ROTATE, unitType(
+                structureRotateSchema(),
+                ProgramNodeRole.ACTION,
+                ProgramNodePurity.ACTION,
+                capabilityScope(AeromanipProgramCapabilities.STRUCTURE)));
+        put(result, AeromanipProgramNodeIds.STRUCTURE_LAUNCH, structureLaunchType());
+        put(result, AeromanipProgramNodeIds.STRUCTURE_RELEASE, unitType(
+                structureReleaseSchema(),
+                ProgramNodeRole.ACTION,
+                ProgramNodePurity.ACTION,
+                capabilityScope(AeromanipProgramCapabilities.STRUCTURE)));
+        put(result, AeromanipProgramNodeIds.STRUCTURE_STATICIZE, unitType(
+                structureStaticizeSchema(),
+                ProgramNodeRole.ACTION,
+                ProgramNodePurity.ACTION,
+                capabilityScope(AeromanipProgramCapabilities.STRUCTURE)));
         types = Map.copyOf(result);
     }
 
@@ -78,6 +131,13 @@ public final class AeromanipProgramNodeCatalog implements ProgramNodeLookup {
         );
     }
 
+    private static ProgramNodeSchema pointActionSchema() {
+        return new ProgramNodeSchema(
+                List.of(ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
+                        ProgramPortDefinition.requiredInput("position", ProgramValueTypes.WORLD_POSITION)),
+                List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)));
+    }
+
     private static ProgramNodeSchema airflowPushSchema() {
         return new ProgramNodeSchema(
                 List.of(
@@ -85,7 +145,8 @@ public final class AeromanipProgramNodeCatalog implements ProgramNodeLookup {
                         ProgramPortDefinition.requiredInput(
                                 "entity", ProgramValueTypes.ENTITY_REFERENCE),
                         ProgramPortDefinition.requiredInput(
-                                "direction", ProgramValueTypes.DIRECTION)
+                                "direction", ProgramValueTypes.DIRECTION),
+                        ProgramPortDefinition.optionalInput("velocity", ProgramValueTypes.FLOAT)
                 ),
                 List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW))
         );
@@ -165,6 +226,186 @@ public final class AeromanipProgramNodeCatalog implements ProgramNodeLookup {
                 ),
                 List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW))
         );
+    }
+
+    private static ProgramNodeSchema structureExtractSchema() {
+        return new ProgramNodeSchema(
+                List.of(
+                        ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
+                        ProgramPortDefinition.requiredInput("host", ProgramValueTypes.BLOCK_POSITION)
+                ),
+                List.of(
+                        ProgramPortDefinition.output(
+                                "structure", ProgramValueTypes.STRUCTURE_REFERENCE),
+                        ProgramPortDefinition.output(
+                                "result", ProgramValueTypes.STRUCTURE_OPERATION_RESULT),
+                        ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)
+                )
+        );
+    }
+
+    private static ProgramNodeSchema structureControlSchema() {
+        return new ProgramNodeSchema(
+                List.of(
+                        ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
+                        ProgramPortDefinition.requiredInput(
+                                "structure", ProgramValueTypes.STRUCTURE_REFERENCE)
+                ),
+                List.of(
+                        ProgramPortDefinition.output(
+                                "control", ProgramValueTypes.STRUCTURE_CONTROL),
+                        ProgramPortDefinition.output(
+                                "result", ProgramValueTypes.STRUCTURE_OPERATION_RESULT),
+                        ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)
+                )
+        );
+    }
+
+    private static ProgramNodeSchema structureMoveSchema() {
+        return new ProgramNodeSchema(
+                List.of(
+                        ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
+                        ProgramPortDefinition.requiredInput(
+                                "control", ProgramValueTypes.STRUCTURE_CONTROL),
+                        ProgramPortDefinition.optionalInput(
+                                "target", ProgramValueTypes.WORLD_POSITION),
+                        ProgramPortDefinition.optionalInput(
+                                "anchor", ProgramValueTypes.STRUCTURE_ANCHOR),
+                        ProgramPortDefinition.optionalInput("seconds", ProgramValueTypes.FLOAT)
+                ),
+                List.of(
+                        ProgramPortDefinition.output("control", ProgramValueTypes.STRUCTURE_CONTROL),
+                        ProgramPortDefinition.output(
+                                "result", ProgramValueTypes.STRUCTURE_OPERATION_RESULT),
+                        ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)
+                )
+        );
+    }
+
+    private static ProgramNodeSchema structureRotateSchema() {
+        return new ProgramNodeSchema(
+                List.of(
+                        ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
+                        ProgramPortDefinition.requiredInput(
+                                "control", ProgramValueTypes.STRUCTURE_CONTROL),
+                        ProgramPortDefinition.optionalInput(
+                                "pose", ProgramValueTypes.STRUCTURE_POSE)
+                ),
+                List.of(
+                        ProgramPortDefinition.output("control", ProgramValueTypes.STRUCTURE_CONTROL),
+                        ProgramPortDefinition.output(
+                                "result", ProgramValueTypes.STRUCTURE_OPERATION_RESULT),
+                        ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)
+                )
+        );
+    }
+
+    private static ProgramNodeSchema structureLaunchSchema() {
+        return new ProgramNodeSchema(
+                List.of(
+                        ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
+                        ProgramPortDefinition.requiredInput(
+                                "control", ProgramValueTypes.STRUCTURE_CONTROL),
+                        ProgramPortDefinition.requiredInput(
+                                "direction", ProgramValueTypes.DIRECTION)
+                ),
+                List.of(
+                        ProgramPortDefinition.output(
+                                "result", ProgramValueTypes.STRUCTURE_OPERATION_RESULT),
+                        ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)
+                )
+        );
+    }
+
+    private static ProgramNodeSchema structureReleaseSchema() {
+        return new ProgramNodeSchema(
+                List.of(
+                        ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
+                        ProgramPortDefinition.requiredInput(
+                                "control", ProgramValueTypes.STRUCTURE_CONTROL)
+                ),
+                List.of(
+                        ProgramPortDefinition.output(
+                                "result", ProgramValueTypes.STRUCTURE_OPERATION_RESULT),
+                        ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)
+                )
+        );
+    }
+
+    private static ProgramNodeSchema structureStaticizeSchema() {
+        return new ProgramNodeSchema(
+                List.of(
+                        ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
+                        ProgramPortDefinition.requiredInput(
+                                "structure", ProgramValueTypes.STRUCTURE_REFERENCE),
+                        ProgramPortDefinition.optionalInput(
+                                "target", ProgramValueTypes.BLOCK_POSITION)
+                ),
+                List.of(
+                        ProgramPortDefinition.output(
+                                "result", ProgramValueTypes.STRUCTURE_OPERATION_RESULT),
+                        ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)
+                )
+        );
+    }
+
+    private static ProgramNodeType<ExtractStructureConfiguration> structureExtractType() {
+        return new FixedNodeType<>(
+                ExtractStructureConfiguration.CODEC,
+                structureExtractSchema(),
+                ProgramNodeRole.ACTION,
+                ProgramNodePurity.ACTION,
+                capabilityScope(AeromanipProgramCapabilities.STRUCTURE)
+        );
+    }
+
+    private static ProgramNodeType<MoveStructureConfiguration> structureMoveType() {
+        return new FixedNodeType<>(
+                MoveStructureConfiguration.CODEC,
+                structureMoveSchema(),
+                ProgramNodeRole.ACTION,
+                ProgramNodePurity.ACTION,
+                capabilityScope(AeromanipProgramCapabilities.STRUCTURE)
+        );
+    }
+
+    private static ProgramNodeType<LaunchStructureConfiguration> structureLaunchType() {
+        return new FixedNodeType<>(
+                LaunchStructureConfiguration.CODEC,
+                structureLaunchSchema(),
+                ProgramNodeRole.ACTION,
+                ProgramNodePurity.ACTION,
+                capabilityScope(AeromanipProgramCapabilities.STRUCTURE)
+        );
+    }
+
+    public static Identifier unifiedIdForLegacy(Identifier legacy) {
+        return AeromanipProgramNodeIds.LAUNCH_BLOCK_STRUCTURE.equals(legacy)
+                ? AeromanipProgramNodeIds.STRUCTURE_LAUNCH : legacy;
+    }
+
+    public static JsonObject legacyExtractConfiguration(JsonObject legacy) {
+        var parsed = BlockStructureLaunchConfiguration.CODEC
+                .parse(JsonOps.INSTANCE, legacy)
+                .result().orElse(null);
+        var configuration = new JsonObject();
+        configuration.addProperty("radius", parsed == null
+                ? (int) HighSpeedJetStructureService.DEFAULT_STRUCTURE_RADIUS
+                : parsed.structureRadius());
+        configuration.addProperty("budget", 0);
+        return configuration;
+    }
+
+    public static JsonObject legacyLaunchConfiguration(JsonObject legacy) {
+        var parsed = BlockStructureLaunchConfiguration.CODEC
+                .parse(JsonOps.INSTANCE, legacy)
+                .result().orElse(null);
+        var configuration = new JsonObject();
+        configuration.addProperty("power", parsed == null ? 1.0f : parsed.power());
+        configuration.addProperty("duration_seconds", parsed == null ? 8.0f : parsed.duration());
+        configuration.addProperty("restore_when_settled",
+                parsed == null || parsed.restoreWhenSettled());
+        return configuration;
     }
 
     private static ProgramNodeType<PowerConfiguration> powerType(
@@ -307,6 +548,42 @@ public final class AeromanipProgramNodeCatalog implements ProgramNodeLookup {
                         Codec.BOOL.optionalFieldOf("restore_when_settled", true)
                                 .forGetter(BlockStructureLaunchConfiguration::restoreWhenSettled)
                 ).apply(instance, BlockStructureLaunchConfiguration::new));
+    }
+
+    public record ExtractStructureConfiguration(int radius, int budget) {
+        public static final Codec<ExtractStructureConfiguration> CODEC =
+                RecordCodecBuilder.create(instance -> instance.group(
+                        Codec.intRange(2, 8).optionalFieldOf("radius", 2)
+                                .forGetter(ExtractStructureConfiguration::radius),
+                        Codec.intRange(0, HighSpeedJetStructureService.MAXIMUM_PROGRAM_BUDGET)
+                                .optionalFieldOf("budget", 0)
+                                .forGetter(ExtractStructureConfiguration::budget)
+                ).apply(instance, ExtractStructureConfiguration::new));
+    }
+
+    public record MoveStructureConfiguration(float durationSeconds) {
+        public static final Codec<MoveStructureConfiguration> CODEC =
+                Codec.floatRange(0.1f, 10.0f)
+                        .optionalFieldOf("duration_seconds", 1.0f)
+                        .xmap(MoveStructureConfiguration::new,
+                                MoveStructureConfiguration::durationSeconds)
+                        .codec();
+    }
+
+    public record LaunchStructureConfiguration(
+            float power,
+            float durationSeconds,
+            boolean restoreWhenSettled
+    ) {
+        public static final Codec<LaunchStructureConfiguration> CODEC =
+                RecordCodecBuilder.create(instance -> instance.group(
+                        Codec.floatRange(0.0f, 2.0f).optionalFieldOf("power", 1.0f)
+                                .forGetter(LaunchStructureConfiguration::power),
+                        Codec.floatRange(0.1f, 60.0f).optionalFieldOf("duration_seconds", 8.0f)
+                                .forGetter(LaunchStructureConfiguration::durationSeconds),
+                        Codec.BOOL.optionalFieldOf("restore_when_settled", true)
+                                .forGetter(LaunchStructureConfiguration::restoreWhenSettled)
+                ).apply(instance, LaunchStructureConfiguration::new));
     }
 
     public enum ChargeTier {

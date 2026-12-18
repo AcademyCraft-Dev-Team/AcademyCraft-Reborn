@@ -1,5 +1,12 @@
 package org.academy.internal.common.ability.aeromanip.skills.lv1;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.aeromanip.CompressedAirPlatforms;
+import org.academy.api.common.ability.program.ProgramBlockPosition;
+import org.academy.internal.common.ability.program.ProgramProjection;
+import org.academy.internal.common.ability.program.ProgramReach;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
@@ -59,9 +66,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-/**
- * Air-mobility stance, temporary hover, and temporary compressed-air foothold.
- */
 public final class LaminarBuffer extends Skill {
     static final float TOGGLE_CP_OCCUPATION = 12.0f;
     static final float HOVER_CP_COST = 10.0f;
@@ -288,6 +292,7 @@ public final class LaminarBuffer extends Skill {
             if (system.ensurePermanentOccupation(
                     player.getUUID(), cpCost(player, TOGGLE_CP_OCCUPATION), skill)) {
                 skill.reportTrigger(player);
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_DOME_HOLD, 10);
                 AeromanipVfx.burst(player.level(),
                         player.position().add(0.0, player.getBbHeight() * 0.45, 0.0), 0.75);
             }
@@ -302,6 +307,7 @@ public final class LaminarBuffer extends Skill {
             var hover = new HoverContext(player, skill, duration);
             HOVERS.put(player, hover);
             AbilitySystemServer.registerContext(hover);
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_DOME_HOLD, 10);
         }
 
         private static BlockPos platformPosition(ServerPlayer player) {
@@ -315,6 +321,50 @@ public final class LaminarBuffer extends Skill {
             return level.getBlockState(pos).isAir() && level.getFluidState(pos).isEmpty();
         }
 
+        public static boolean tryPlacePlatform(ServerPlayer player, BlockPos pos) {
+            var range = CompressedAirPlatforms.PLACE_RANGE;
+            return player.distanceToSqr(Vec3.atCenterOf(pos)) <= range * range
+                    && tryPlacePlatform(player, player.level(), pos);
+        }
+
+        public static boolean tryPlacePrecisionPlatform(ServerPlayer player, ProgramBlockPosition address) {
+            var pos = new BlockPos(address.x(), address.y(), address.z());
+            var level = player.level();
+            if (!address.dimension().equals(level.dimension().identifier())
+                    || !ProgramReach.action(player, AbilityCategories.AEROMANIP.get().getKey()).contains(Vec3.atCenterOf(pos))) {
+                var handle = ProgramProjection.requirePoint(player, address.center());
+                level = handle.level();
+                handle.requireBlock(player);
+                if (!ProgramProjection.loadedArea(level, new net.minecraft.world.phys.AABB(pos).inflate(1))) return false;
+            }
+            return tryPlacePlatform(player, level, pos);
+        }
+
+        private static boolean tryPlacePlatform(ServerPlayer player, ServerLevel level, BlockPos pos) {
+            if (!level.getServer().isSameThread()
+                    || !level.hasChunkAt(pos) || !level.isInWorldBounds(pos) || !level.getWorldBorder().isWithinBounds(pos)
+                    || !player.mayBuild() || !level.mayInteract(player, pos)
+                    || player.blockActionRestricted(level, pos, player.gameMode.getGameModeForPlayer())
+                    || !canPlacePlatform(level, pos)) return false;
+            var skill = Skills.LAMINAR_BUFFER.get();
+            return skill.executeActiveWithResource(
+                    player, _ -> cpCost(player, PLATFORM_CP_COST), _ -> PLATFORM_AIR_COST,
+                    (_, _) -> placePlatform(player, skill, level, pos));
+        }
+
+        private static void placePlatform(ServerPlayer player, LaminarBuffer skill, ServerLevel level, BlockPos pos) {
+            if (!canPlacePlatform(level, pos)) return;
+            level.setBlockAndUpdate(pos, Blocks.COMPRESSED_AIR_PLATFORM.get().defaultBlockState());
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_DOME_HOLD, 10);
+            var baseDuration = platformDuration(skill.hasProficiencyMilestone(player, 3));
+            var duration = Math.max(1, Math.round(baseDuration
+                    * AeromanipConfig.durationMultiplier(player, SkillNames.LAMINAR_BUFFER)));
+            level.scheduleTick(pos, Blocks.COMPRESSED_AIR_PLATFORM.get(), duration);
+            AeromanipVfx.field(level,
+                    new Vec3(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5), 0.82);
+            level.playSound(null, pos, SoundEvents.AIRFLOW_JET.get(),
+                    SoundSource.PLAYERS, 0.65f, 0.75f);
+        }
         private static void placePlatform(ServerPlayer player, LaminarBuffer skill, BlockPos pos) {
             var level = player.level();
             if (!canPlacePlatform(level, pos)) return;

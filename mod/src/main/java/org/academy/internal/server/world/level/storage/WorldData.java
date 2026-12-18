@@ -29,6 +29,7 @@ public final class WorldData {
     public static Gson createGson() {
         return new GsonBuilder()
                 .setPrettyPrinting()
+                .registerTypeAdapterFactory(new LegacyPlayerStateAdapter())
                 .registerTypeAdapter(SkillData.class, new SkillDataSerializer<>())
                 .create();
     }
@@ -81,6 +82,12 @@ public final class WorldData {
         var changed = false;
         for (var player : players.values()) changed |= player.migrateLegacyData();
         return changed;
+    }
+
+    public void prepareForSave(Gson gson) {
+        for (var player : players.values()) {
+            player.prepareExtensionsForSave(gson);
+        }
     }
 
     public Map<UUID, PlayerData> getPlayers() {

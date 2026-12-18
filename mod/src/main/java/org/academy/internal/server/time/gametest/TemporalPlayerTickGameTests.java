@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.channel.embedded.EmbeddedChannel;
+import io.netty.util.ReferenceCountUtil;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -14,14 +15,14 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -30,15 +31,13 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.damage.ReactionSlowdown;
 import org.academy.api.server.time.*;
 import org.academy.internal.common.ability.AbilityCategories;
-import org.academy.internal.common.ability.mentalout.control.MentalControlRuntime;
-import org.academy.internal.common.ability.mentalout.skills.lv5.MindDestruction;
 import org.academy.internal.common.gametest.GameTestData;
-import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.server.time.TemporalRuntime;
 import org.jspecify.annotations.Nullable;
 
@@ -47,9 +46,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * End-to-end pause, slowdown, acceleration and rollback coverage for players.
- */
 @EventBusSubscriber
 public final class TemporalPlayerTickGameTests {
     private static final Identifier TEST_INSTANCE_TYPE = AcademyCraft.academy(
@@ -101,7 +97,7 @@ public final class TemporalPlayerTickGameTests {
         ).start();
     }
 
-    private static ServerPlayer createPlayer(GameTestHelper helper, String prefix) {
+    static ServerPlayer createPlayer(GameTestHelper helper, String prefix) {
         var profile = new GameProfile(
                 UUID.randomUUID(),
                 prefix + UUID.randomUUID().toString().substring(0, 8)
@@ -113,8 +109,14 @@ public final class TemporalPlayerTickGameTests {
                 profile,
                 cookie.clientInformation()
         );
-        var connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);
+        var connection = new Connection(PacketFlow.SERVERBOUND) {
+            @Override
+            public boolean isMemoryConnection() {
+                return true;
+            }
+        };
+        var channel = new EmbeddedChannel(connection);
+        NetworkRegistry.configureMockConnection(connection);
         var server = helper.getLevel().getServer();
         server.getConnection().getConnections().add(connection);
         try {
@@ -126,9 +128,26 @@ public final class TemporalPlayerTickGameTests {
         player.connection.markClientLoaded();
         player.setGameMode(GameType.SURVIVAL);
         var position = helper.absoluteVec(new Vec3(2.5D, 2.0D, 2.5D));
-        player.snapTo(position.x, position.y, position.z, 0.0F, 0.0F);
+        player.connection.teleport(position.x, position.y, position.z, 0.0F, 0.0F);
+        ClientboundPlayerPositionPacket teleport = null;
+        Object outbound;
+        while ((outbound = channel.readOutbound()) != null) {
+            if (outbound instanceof ClientboundPlayerPositionPacket packet) teleport = packet;
+            ReferenceCountUtil.release(outbound);
+        }
+        helper.assertTrue(teleport != null, "Test player did not receive a teleport packet");
+        player.connection.handleAcceptTeleportPacket(new ServerboundAcceptTeleportationPacket(
+                teleport.id(), position.x, position.y, position.z, 0.0F, 0.0F
+        ));
         player.setNoGravity(true);
         return player;
+    }
+
+    static void removePlayer(ServerPlayer player) {
+        var server = player.level().getServer();
+        server.getConnection().getConnections().remove(player.connection.getConnection());
+        var players = server.getPlayerList();
+        if (players.getPlayer(player.getUUID()) == player) players.remove(player);
     }
 
     private static int playTime(ServerPlayer player) {
@@ -223,7 +242,7 @@ public final class TemporalPlayerTickGameTests {
             helper.assertTrue(controlled.getCooldowns().isOnCooldown(dirt),
                     "Paralysis must cool down carried items");
             var randomDuration = AbilityCategories.ELECTROMASTER.get().electricalInterruptionTicks(controlled);
-            helper.assertTrue(MentalControlRuntime.isFrozen(controlled),
+            helper.assertTrue(AbilityCategories.ELECTROMASTER.get().electricalInterruptionTicks(controlled) > 0,
                     "Electrical interruption must freeze player actions like mental stupor");
             helper.assertTrue(randomDuration >= 10 && randomDuration <= 20,
                     "Player cooldown must use an inclusive random 10-20 tick interval");
@@ -239,7 +258,7 @@ public final class TemporalPlayerTickGameTests {
                         "Ending paralysis must preserve a longer pre-existing cooldown");
             }));
             helper.runAfterDelay(randomDuration + 1L, () -> guarded(() -> {
-                helper.assertTrue(!MentalControlRuntime.isFrozen(controlled),
+                helper.assertTrue(AbilityCategories.ELECTROMASTER.get().electricalInterruptionTicks(controlled) == 0,
                         "Player action freeze must expire on physical time");
                 helper.assertTrue(!controlled.getCooldowns().isOnCooldown(dirt),
                         "Extra cooldown must expire on physical time despite player slowdown");
@@ -250,7 +269,7 @@ public final class TemporalPlayerTickGameTests {
             monster.setNoAi(true);
             monster.setItemSlot(EquipmentSlot.HEAD,
                     new ItemStack(Items.DIAMOND_HELMET));
-            // Select the upper endpoint without depending on other entities' random consumption.
+
             for (var seed = 0L; ; seed++) {
                 monster.getRandom().setSeed(seed);
                 if (monster.getRandom().nextInt(11) == 10) {
@@ -267,19 +286,17 @@ public final class TemporalPlayerTickGameTests {
                         "Mob attack lock must continue after the original half-second paralysis");
             }));
             helper.runAfterDelay(21L, () -> guarded(() -> {
-                helper.assertTrue(!MentalControlRuntime.isFrozen(monster),
+                helper.assertTrue(AbilityCategories.ELECTROMASTER.get().electricalInterruptionTicks(monster) == 0,
                         "Mob action freeze must expire after its interruption interval");
                 helper.assertTrue(!AbilityCategories.ELECTROMASTER.get().blocksMobAttack(monster),
                         "Mob attack lock must clear by twenty physical ticks");
                 monster.discard();
             }));
             snapshot();
-            for (var tick = 11L; tick < 41L; tick++) {
-                helper.runAfterDelay(tick, () -> guarded(() -> {
-                    var unrelated = field(Set.of(reference.getUUID()), 0.5D);
-                    unrelated.close();
-                }));
-            }
+            helper.startSequence().thenIdle(11).thenExecuteFor(30, () -> guarded(() -> {
+                var unrelated = field(Set.of(reference.getUUID()), 0.5D);
+                unrelated.close();
+            }));
             helper.runAfterDelay(300L, () -> guarded(this::validateTwoThirds));
         }
 
@@ -322,44 +339,9 @@ public final class TemporalPlayerTickGameTests {
 
         private void validateRollback() {
             assertDeltas(2, "Full-speed rollback retained stale temporal state");
-            beginMindDestruction();
-            helper.runAfterDelay(21L, () -> guarded(() -> {
-                helper.assertTrue(Math.abs(TemporalApi.get(controlled).effectiveScale(
-                                controlled, TemporalChannel.ENTITY) - 2.0D / 3.0D) < 1.0E-9,
-                        "Mind Destruction must slow its target after the first damaging pulse");
-            }));
-            helper.runAfterDelay(201L, () -> guarded(() -> {
-                helper.assertTrue(TemporalApi.get(controlled).effectiveScale(
-                                controlled, TemporalChannel.ENTITY) == 1.0D,
-                        "Mind Destruction must release its clock at skill expiry");
-                beginMindDestruction();
-                helper.runAfterDelay(21L, () -> guarded(() -> {
-                    MindDestruction
-                            .releaseEntity(reference.getUUID());
-                    helper.assertTrue(TemporalApi.get(controlled).effectiveScale(
-                                    controlled, TemporalChannel.ENTITY) == 1.0D,
-                            "Cancelling Mind Destruction must immediately release its clock");
-                    cleanup();
-                    helper.succeed();
-                }));
-            }));
+            cleanup();
+            helper.succeed();
         }
-
-        private void beginMindDestruction() {
-            PvpSetting.trySetPvpEnabled(controlled, true);
-            PvpSetting.trySetPvpEnabled(reference, true);
-            controlled.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
-            controlled.setHealth(1000);
-            try {
-                var start = MindDestruction.class
-                        .getDeclaredMethod("start", ServerPlayer.class, LivingEntity.class, boolean.class);
-                start.setAccessible(true);
-                start.invoke(null, reference, controlled, false);
-            } catch (ReflectiveOperationException error) {
-                throw new IllegalStateException("Could not start the actual Mind Destruction effect", error);
-            }
-        }
-
         private TemporalFieldLease field(Set<UUID> playerIds, double scale) {
             return TemporalApi.get(helper.getLevel().getServer()).acquireField(
                     new TemporalField(

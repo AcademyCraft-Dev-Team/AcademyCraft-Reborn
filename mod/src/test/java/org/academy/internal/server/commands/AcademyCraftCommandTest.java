@@ -20,7 +20,7 @@ class AcademyCraftCommandTest {
         assertTrue(AcademyCraftCommand.canSetAbilityCategory(
                 AcademyCraft.academy("level0"), false));
         assertFalse(AcademyCraftCommand.canSetAbilityCategory(
-                AcademyCraft.academy("darkmatter"), false));
+                AcademyCraft.academy("test_construction"), false));
         assertFalse(AcademyCraftCommand.canSetAbilityCategory(
                 Identifier.withDefaultNamespace("level0"), false));
     }
@@ -28,7 +28,7 @@ class AcademyCraftCommandTest {
     @Test
     void operatorsCanSetEveryRegisteredNamespace() {
         assertTrue(AcademyCraftCommand.canSetAbilityCategory(
-                AcademyCraft.academy("darkmatter"), true));
+                AcademyCraft.academy("test_construction"), true));
         assertTrue(AcademyCraftCommand.canSetAbilityCategory(
                 Identifier.fromNamespaceAndPath("example", "custom"), true));
     }

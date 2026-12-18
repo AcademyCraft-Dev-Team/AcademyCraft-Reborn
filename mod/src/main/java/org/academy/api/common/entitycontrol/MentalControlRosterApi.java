@@ -6,13 +6,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
-/**
- * Stable public access to the Mentalout controller's retained subject roster.
- */
 public final class MentalControlRosterApi {
-    /**
-     * Public per-candidate outcome of {@link #enroll}, independent of internal toggle states.
-     */
     public enum RosterEnrollmentOutcome {
         ADDED,
         ALREADY_CONTROLLED,
@@ -22,9 +16,6 @@ public final class MentalControlRosterApi {
         INVALID
     }
 
-    /**
-     * Implementation-provided backend; registered once during common setup.
-     */
     public interface Backend {
         List<LivingEntity> subjects(ServerPlayer controller);
 
@@ -45,28 +36,34 @@ public final class MentalControlRosterApi {
     }
 
     public static List<LivingEntity> subjects(ServerPlayer controller) {
-        return requireBackend().subjects(controller);
+        var current = backend;
+        return current == null ? List.of() : current.subjects(controller);
     }
 
     public static EnrollmentBatch enroll(
             ServerPlayer controller,
             List<? extends LivingEntity> candidates
     ) {
+        var current = backend;
+        if (current == null) {
+            var count = candidates.size();
+            return new EnrollmentBatch(0, 0, count, Collections.nCopies(count, RosterEnrollmentOutcome.UNSUPPORTED));
+        }
         var added = 0;
         var alreadyControlled = 0;
         var rejected = 0;
         var results = new ArrayList<RosterEnrollmentOutcome>();
-        var existing = new HashSet<>(requireBackend().subjectIds(controller));
+        var existing = new HashSet<>(current.subjectIds(controller));
         for (var candidate : List.copyOf(candidates)) {
             if (existing.contains(candidate.getUUID())) {
                 alreadyControlled++;
                 continue;
             }
-            var result = requireBackend().addTarget(controller, candidate);
+            var result = current.addTarget(controller, candidate);
             results.add(result);
             if (result == RosterEnrollmentOutcome.ADDED) {
                 added++;
-                existing = new HashSet<>(requireBackend().subjectIds(controller));
+                existing = new HashSet<>(current.subjectIds(controller));
             } else {
                 rejected++;
             }
@@ -74,17 +71,15 @@ public final class MentalControlRosterApi {
         return new EnrollmentBatch(added, alreadyControlled, rejected, results);
     }
 
-    /**
-     * Releases the requested subjects through the same path used by Mental Intervention.
-     */
     public static int release(ServerPlayer controller, Set<UUID> subjectIds) {
-        if (subjectIds.isEmpty()) return 0;
+        var current = backend;
+        if (current == null || subjectIds.isEmpty()) return 0;
         var controlled = new HashSet<UUID>();
-        for (var id : requireBackend().subjectIds(controller)) {
+        for (var id : current.subjectIds(controller)) {
             if (subjectIds.contains(id)) controlled.add(id);
         }
         if (controlled.isEmpty()) return 0;
-        requireBackend().releaseInterventionSubjects(controller, Set.copyOf(controlled));
+        current.releaseInterventionSubjects(controller, Set.copyOf(controlled));
         return controlled.size();
     }
 
@@ -97,11 +92,5 @@ public final class MentalControlRosterApi {
         public EnrollmentBatch {
             results = List.copyOf(results);
         }
-    }
-
-    private static Backend requireBackend() {
-        var current = backend;
-        if (current == null) throw new IllegalStateException("Mental roster backend is not registered");
-        return current;
     }
 }

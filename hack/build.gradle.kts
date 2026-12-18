@@ -24,6 +24,12 @@ val coremodSourceSet = sourceSets.create("coremod") {
     runtimeClasspath += compileClasspath
 }
 
+tasks.named<ProcessResources>(coremodSourceSet.processResourcesTaskName) {
+    from(rootProject.file("mod/src/main/resources/academy-sovereignty.methods")) {
+        rename { "academy-hack-sovereignty.methods" }
+    }
+}
+
 val coremodJar = tasks.register<Jar>("coremodJar") {
     archiveClassifier.set("coremod")
     from(coremodSourceSet.output)

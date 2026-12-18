@@ -14,7 +14,6 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import org.academy.AcademyCraftClient;
@@ -24,8 +23,10 @@ import org.academy.api.client.ability.ClientContext;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.render.LevelRenderEvent;
-import org.academy.api.client.render.Render;
-import org.academy.api.client.renderer.LineBoxRenderer;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.internal.client.render.vfx.TargetSelectionRenderer;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.Skill;
@@ -131,34 +132,21 @@ public class Disarm extends Skill {
                     cleanup();
                     return;
                 }
-                var minecraft = Minecraft.getInstance();
                 var range = AbilitySystemClient.getSkillProficiencyMilestone(Skills.DISARM.get()) >= 2
                         ? 20.0 : MAX_RANGE;
                 var target = TeleportTargeting.findFirstLivingEntity(player, range);
-                AABB preview;
                 if (target != null) {
                     targetEntityId = target.getId();
-                    preview = target.getBoundingBox().inflate(0.2);
+                    TargetSelectionRenderer.renderEntity(event, this, target,
+                            TargetSelectionRenderer.Palette.TELEPORT, TargetSelectionRenderer.State.LOCKED);
                 } else {
                     targetEntityId = -1;
-                    var point = player.getEyePosition(event.getPartialTick())
-                            .add(player.getViewVector(event.getPartialTick()).scale(range));
-                    preview = new AABB(point.x - 0.5, point.y - 0.5, point.z - 0.5,
-                            point.x + 0.5, point.y + 0.5, point.z + 0.5);
+                    var frame = event.getPartialTick();
+                    var phase = TemporalEntityPresentation.samplePhase(player, frame);
+                    var point = TemporalEntityPresentation.sampleEyePosition(player, frame, phase)
+                            .add(player.getViewVector(phase).scale(range));
+                    TargetSelectionRenderer.renderDestination(event, this, point, TargetSelectionRenderer.Palette.TELEPORT);
                 }
-
-                var camera = minecraft.gameRenderer.mainCamera().position();
-                var matrices = event.getMatrixStack();
-                matrices.pushPose();
-                matrices.translate((float) -camera.x, (float) -camera.y, (float) -camera.z);
-                event.submitCustomGeometry(Render.RenderTypes.MINE_DETECT_LINES,
-                        (snapshot, consumer) -> LineBoxRenderer.renderWireframeBox(
-                                snapshot, consumer, preview,
-                                target != null ? 0.6f : 1.0f,
-                                target != null ? 0.2f : 0.1f,
-                                target != null ? 1.0f : 0.1f,
-                                1.0f));
-                matrices.popPose();
             }
 
             private void cleanup() {
@@ -191,7 +179,6 @@ public class Disarm extends Skill {
         var level = target.level();
         var rng = new Random();
 
-        // Priority 1: offhand
         var offHand = target.getOffhandItem();
         if (!offHand.isEmpty()) {
             var dropped = dropItem(level, target, offHand, rng, delayedPickup);
@@ -199,7 +186,6 @@ public class Disarm extends Skill {
             return dropped;
         }
 
-        // Priority 2: main hand
         var mainHand = target.getMainHandItem();
         if (!mainHand.isEmpty()) {
             var dropped = dropItem(level, target, mainHand, rng, delayedPickup);
@@ -207,7 +193,6 @@ public class Disarm extends Skill {
             return dropped;
         }
 
-        // Priority 3: armor (random piece)
         var armorSlots = new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
         var armorItems = new ArrayList<EquipmentSlot>();
         for (var slot : armorSlots) {
@@ -220,7 +205,6 @@ public class Disarm extends Skill {
             return dropped;
         }
 
-        // Priority 4: hotbar and inventory (Player only)
         if (target instanceof Player playerTarget) {
             var inv = playerTarget.getInventory();
             for (var i = 0; i < 9; i++) {
@@ -247,8 +231,6 @@ public class Disarm extends Skill {
                                        boolean delayedPickup) {
         var item = new ItemEntity(level, target.getX(), target.getY() + 1, target.getZ(), stack.copy());
         level.addFreshEntity(item);
-        // Mobs evaluate nearby-item pickup on the same tick. Piglin brutes otherwise reclaim
-        // their own golden axe before the disarm impulse has moved it away.
         if (delayedPickup || !(target instanceof Player)) item.setPickUpDelay(100);
         item.setDeltaMovement(new Vec3(
                 rng.nextDouble() * 4 - 2, rng.nextDouble() * 2, rng.nextDouble() * 4 - 2));
@@ -266,7 +248,6 @@ public class Disarm extends Skill {
                     || CtaFriendlyFireWhitelist.shouldProtect(player, target)
                     || player.distanceToSqr(target) > range * range
                     || !EntityMotionGuard.canManipulateEquipmentFrom(player, target)) return;
-            // Taking items from another player is opt-in on the server; mobs are always disarmed.
             if (target instanceof Player && !SkillTuning.allowDisarmPlayers(player, skill)) return;
             var canTakeSecond = skill.hasProficiencyMilestone(player, 2)
                     && !target.getOffhandItem().isEmpty() && !target.getMainHandItem().isEmpty();
@@ -275,6 +256,7 @@ public class Disarm extends Skill {
                         || player.distanceToSqr(target) > range * range) return;
                 disarmTarget(target, ctx.milestone() >= 3);
                 if (canTakeSecond) disarmTarget(target, ctx.milestone() >= 3);
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_DART_FLICK, 9);
                 target.hurtServer(
                         player.level(),
                         SkillDamageSource.of(player, Skills.DISARM.get()),

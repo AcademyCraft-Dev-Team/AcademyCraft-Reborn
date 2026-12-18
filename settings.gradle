@@ -20,3 +20,4 @@ rootProject.name = "AcademyCraft-Reborn"
 include(":mod")
 include(":editor")
 include(":hack")
+include(":addon")

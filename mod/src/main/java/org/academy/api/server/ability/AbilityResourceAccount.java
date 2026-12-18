@@ -1,16 +1,30 @@
 package org.academy.api.server.ability;
 
-/**
- * Server-thread resource ledger. Amounts are final costs, with discounts already applied.
- */
 public interface AbilityResourceAccount {
     double current();
-
     double capacity();
-
     boolean tryConsume(double amount);
-
     double recover(double amount);
+
+    interface Debit {
+        double amount();
+        void commit();
+        void rollback();
+    }
+
+    default @org.jspecify.annotations.Nullable Debit debit(double amount) {
+        if (!Double.isFinite(amount) || amount < 0 || !tryConsume(amount)) return null;
+        return new Debit() {
+            private boolean completed;
+            @Override public double amount() { return amount; }
+            @Override public void commit() { completed = true; }
+            @Override public void rollback() {
+                if (completed) return;
+                completed = true;
+                recover(amount);
+            }
+        };
+    }
 
     default double consumeUpTo(double amount) {
         if (!Double.isFinite(amount) || amount <= 0) return 0;

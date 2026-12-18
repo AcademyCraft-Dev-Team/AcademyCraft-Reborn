@@ -22,6 +22,8 @@ public final class CtaFriendlyFireWhitelist {
 
     public static boolean shouldProtect(@Nullable Player attacker, LivingEntity target) {
         if (attacker == null || target == null) return false;
+        if (target instanceof org.academy.internal.common.world.entity.misaka.MisakaSisterEntity
+                && FriendlyFireSetting.shouldPrevent(attacker, target)) return true;
         if (isHostileTowardPlayer(target)) return false;
         if (FriendlyFireSetting.shouldPrevent(attacker, target)) return true;
         for (var entry : getList(attacker)) {

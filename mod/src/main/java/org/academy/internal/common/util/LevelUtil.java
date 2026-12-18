@@ -30,6 +30,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import org.academy.api.common.util.ViewTargetScanner;
+import org.academy.internal.common.erosion.BeamErosion;
 import org.academy.internal.server.ability.AbilityBlockDrops;
 import org.academy.internal.server.ability.AbilityEffectPolicy;
 import org.academy.internal.server.storage.SpatialStorageService;
@@ -57,9 +58,6 @@ public class LevelUtil {
         return canBreakBlock(blockState, null, null, miningLevel);
     }
 
-    /**
-     * Uses the actual world and position for blocks with context-dependent hardness.
-     */
     public static boolean canBreakBlock(
             BlockState blockState, @Nullable BlockGetter level, @Nullable BlockPos pos, int miningLevel
     ) {
@@ -179,26 +177,82 @@ public class LevelUtil {
         );
     }
 
-    /**
-     * Breaks a single block with ability attribution and drops, without the vanilla 2001
-     * destroy effect (block particles and break sound).
-     */
     public static boolean destroyBlockSilently(
             Level level,
             BlockPos pos,
             boolean dropBlock,
             @Nullable ServerPlayer breaker
     ) {
+        var before = level.getBlockState(pos);
+        var entity = level.getBlockEntity(pos);
+        return destroyBlockSilently(level, pos, dropBlock, breaker,
+                () -> level.getBlockState(pos) == before && level.getBlockEntity(pos) == entity);
+    }
+
+    public static boolean destroyBlockSilently(Level level, BlockPos pos, boolean dropBlock,
+                                               @Nullable ServerPlayer breaker,
+                                               java.util.function.BooleanSupplier stillCurrent) {
+        return destroyBlockSilently(level, pos, dropBlock, breaker, stillCurrent,
+                (position, state) -> canAbilityBreak(level, position, state, breaker));
+    }
+
+    public static boolean destroyBlockSilently(Level level, BlockPos pos, boolean dropBlock,
+                                               @Nullable ServerPlayer breaker,
+                                               java.util.function.BooleanSupplier stillCurrent,
+                                               java.util.function.BiPredicate<BlockPos, BlockState> admission) {
+        return destroyBlockSilently(level, pos, dropBlock, breaker,
+                new BreakGuard(stillCurrent, admission, ignored -> true, () -> true, ignored -> {}));
+    }
+
+    public record BreakGuard(java.util.function.BooleanSupplier stillCurrent,
+                             java.util.function.BiPredicate<BlockPos, BlockState> admission,
+                             java.util.function.Predicate<BlockPos> scanNeighbor,
+                             java.util.function.BooleanSupplier spaceCurrent,
+                             java.util.function.Consumer<BlockPos> removed) {}
+
+    public static boolean destroyBlockSilently(Level level, BlockPos pos, boolean dropBlock,
+                                               @Nullable ServerPlayer breaker, BreakGuard guard) {
+        return destroyBlockForAbility(level, pos, dropBlock, breaker, guard, null, true);
+    }
+
+    public static boolean destroyBlockForAbility(Level level, BlockPos pos, boolean dropBlock,
+            @Nullable ServerPlayer breaker, BreakGuard guard, @Nullable BlockDropHandler loot,
+            boolean silentNeighbors) {
+        return destroyBlockForAuthorizedAbility(level, pos, dropBlock, breaker, guard, loot, silentNeighbors);
+    }
+
+    public static boolean destroyBlockForAuthorizedAbility(Level level, BlockPos pos, boolean dropBlock,
+            @Nullable Entity source, BreakGuard guard, @Nullable BlockDropHandler loot, boolean silentNeighbors) {
+        return destroyBlockForAuthorizedAbility(level, pos, dropBlock, source, guard, loot, silentNeighbors, false);
+    }
+
+    public static boolean destroyBlockForAuthorizedAbility(Level level, BlockPos pos, boolean dropBlock,
+            @Nullable Entity source, BreakGuard guard, @Nullable BlockDropHandler loot, boolean silentNeighbors,
+            boolean retainFluid) {
+        var breaker = source instanceof ServerPlayer player ? player : null;
         var state = level.getBlockState(pos);
-        if (state.isAir() || !canAbilityBreak(level, pos, state, breaker)) return false;
+        if (state.isAir() || !guard.stillCurrent.getAsBoolean()
+                || !guard.admission.test(pos, state) || !guard.stillCurrent.getAsBoolean()) return false;
         try (var ignored = AbilityBlockDrops.capture(breaker)) {
             if (dropBlock || breaker != null && SpatialStorageService.hasEnabledUnit(breaker)) {
                 var blockEntity = state.hasBlockEntity() ? level.getBlockEntity(pos) : null;
-                Block.dropResources(state, level, pos, blockEntity, breaker, ItemStack.EMPTY);
+                boolean handled = loot != null && breaker != null && level instanceof ServerLevel server
+                        && loot.drop(server, pos, state, blockEntity, breaker);
+                if (!handled) Block.dropResources(state, level, pos, blockEntity, source, ItemStack.EMPTY);
             }
-            removeBlockAndUnsupportedNeighbors(level, pos, state, Blocks.AIR.defaultBlockState(), breaker, dropBlock);
+            if (!guard.stillCurrent.getAsBoolean()) {
+
+                throw new IllegalStateException("Ability target changed during loot callbacks");
+            }
+            var replacement = retainFluid ? state.getFluidState().createLegacyBlock() : Blocks.AIR.defaultBlockState();
+            if (silentNeighbors) {
+                removeBlockAndUnsupportedNeighbors(level, pos, state, replacement, source, dropBlock,
+                        guard.admission, guard.scanNeighbor, guard.spaceCurrent, guard.removed);
+            } else if (level.setBlock(pos, replacement, Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS)) {
+                guard.removed.accept(pos);
+            }
         }
-        return true;
+        return level.getBlockState(pos) != state;
     }
 
     private static Pair<Boolean, Double> destroyBlocksAlongPathInternal(
@@ -244,10 +298,27 @@ public class LevelUtil {
                     spawnParticles,
                     breaker,
                     dropHandler,
-                    removeUnsupportedBlocksSilently
+                    removeUnsupportedBlocksSilently, null
             );
         }
         return Pair.of(minBlockedDist < pathLength, minBlockedDist);
+    }
+
+    public record MeltResult(double distance, List<BlockPos> opened, java.util.Optional<BlockPos> obstruction) {}
+
+    public static MeltResult meltPath(ServerLevel level, ServerPlayer breaker, Vec3 start, Vec3 end, float radius,
+                                      int tier, boolean drops, boolean particles, boolean canBlock, boolean simulate,
+                                      @Nullable BlockDropHandler loot) {
+        var candidates = collectBlocksOptimized(level, start, end, radius, tier, canBlock, false);
+        var length = start.distanceTo(end);
+        var distance = calculateMinBlockedDistance(level, candidates.getRight(), start, end, radius, length, canBlock);
+        if (simulate) return new MeltResult(distance, List.of(), java.util.Optional.empty());
+        var opened = new ArrayList<BlockPos>();
+        var obstruction = candidates.getRight().stream().min(java.util.Comparator.comparingDouble(pos ->
+                getIntersectionT(start, end, new AABB(pos).inflate(radius))));
+        destroyBreakableBlocks(level, candidates.getLeft(), start, end, radius, length, distance, drops,
+                particles, breaker, loot, false, opened);
+        return new MeltResult(distance, opened, obstruction);
     }
 
     private static Pair<List<BlockPos>, List<BlockPos>> collectBlocksOptimized(
@@ -267,7 +338,7 @@ public class LevelUtil {
 
         var dir = end.subtract(start).normalize();
         var length = start.distanceTo(end);
-        // Step size heuristic: ensure we don't skip blocks meow
+
         var step = Math.max(0.5, radius * 0.8);
 
         ChunkAccess currentChunk = null;
@@ -287,7 +358,6 @@ public class LevelUtil {
                     var chunkX = SectionPos.blockToSectionCoord(x);
                     var chunkZ = SectionPos.blockToSectionCoord(z);
 
-                    // Cache chunk lookup to avoid repeated map access meow
                     if (chunkX != currentChunkX || chunkZ != currentChunkZ) {
                         currentChunk = level.getChunk(chunkX, chunkZ, ChunkStatus.FULL, false);
                         currentChunkX = chunkX;
@@ -327,7 +397,7 @@ public class LevelUtil {
         var blockAABB = shape.isEmpty()
                 ? new AABB(x, y, z, x + 1.0, y + 1.0, z + 1.0)
                 : shape.bounds().move(x, y, z);
-        // Sphere-AABB intersection check meow
+
         if (getIntersectionT(ctx.start, ctx.end, blockAABB.inflate(ctx.radius)) <= 1.0) {
             if (fluidVolume || canBreakBlock(state, ctx.level, ctx.mutablePos, ctx.miningLevel)) {
                 ctx.breakable.add(ctx.mutablePos.immutable());
@@ -379,7 +449,8 @@ public class LevelUtil {
             boolean spawnParticles,
             @Nullable ServerPlayer breaker,
             @Nullable BlockDropHandler dropHandler,
-            boolean removeUnsupportedBlocksSilently
+            boolean removeUnsupportedBlocksSilently,
+            @Nullable List<BlockPos> melted
     ) {
         var air = Blocks.AIR.defaultBlockState();
         for (var pos : breakableBlocks) {
@@ -392,8 +463,16 @@ public class LevelUtil {
             if (dist < minBlockedDist) {
                 var blockState = level.getBlockState(pos);
                 if (!canAbilityBreak(level, pos, blockState, breaker)) continue;
+                if (melted != null && level instanceof ServerLevel server && BeamErosion.supports(server, pos, blockState)) {
+                    var edit = BeamErosion.plan(server, pos, blockState, start, end, radius);
+                    if (edit == null) continue;
+                    if (!edit.collapses()) {
+                        BeamErosion.apply(server, pos, edit);
+                        continue;
+                    }
+                }
                 try (var dropScope = AbilityBlockDrops.capture(breaker)) {
-                    // Capture BE before setting block to air meow
+
                     var blockEntity = blockState.hasBlockEntity() ? level.getBlockEntity(pos) : null;
 
                     if (dropBlock || breaker != null
@@ -407,7 +486,7 @@ public class LevelUtil {
                     if (removeUnsupportedBlocksSilently) {
                         removeBlockAndUnsupportedNeighbors(level, pos, blockState, air, breaker, dropBlock);
                     } else {
-                        level.setBlock(pos, air, Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
+                        if (level.setBlock(pos, air, Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS) && melted != null) melted.add(pos);
                         if (spawnParticles) {
                             level.levelEvent(2001, pos, Block.getId(blockState));
                         }
@@ -425,26 +504,42 @@ public class LevelUtil {
             @Nullable ServerPlayer breaker,
             boolean dropNeighbors
     ) {
+        removeBlockAndUnsupportedNeighbors(level, pos, state, air, breaker, dropNeighbors,
+                (position, candidate) -> canAbilityBreak(level, position, candidate, breaker), ignored -> true, () -> true, ignored -> {});
+    }
+
+    private static void removeBlockAndUnsupportedNeighbors(Level level, BlockPos pos, BlockState state,
+            BlockState replacement, @Nullable Entity source, boolean dropNeighbors,
+            java.util.function.BiPredicate<BlockPos, BlockState> admission,
+            java.util.function.Predicate<BlockPos> scanNeighbor, java.util.function.BooleanSupplier spaceCurrent,
+            java.util.function.Consumer<BlockPos> onRemoved) {
+        var breaker = source instanceof ServerPlayer player ? player : null;
         var removedBlocks = new ArrayList<RemovedBlock>();
         var pending = new ArrayDeque<BlockPos>();
         var visited = new LongOpenHashSet();
 
-        // Suppress automatic shape propagation here. Otherwise an unsupported plant is routed
-        // through Block.updateOrDestroy -> Level.destroyBlock, which emits event 2001.
-        if (level.setBlock(pos, air, SILENT_BLOCK_UPDATE_FLAGS)) {
+        if (level.setBlock(pos, replacement, SILENT_BLOCK_UPDATE_FLAGS)) {
+            onRemoved.accept(pos);
             removedBlocks.add(new RemovedBlock(pos, state.getBlock()));
             enqueueNeighbors(pos, pending, visited);
         }
 
         while (!pending.isEmpty()) {
             var candidate = pending.removeFirst();
+            if (!scanNeighbor.test(candidate)) continue;
             var candidateState = level.getBlockState(candidate);
             if (candidateState.isAir() || candidateState.canSurvive(level, candidate)) continue;
-            if (!canAbilityBreak(level, candidate, candidateState, breaker)) continue;
+            var candidateEntity = level.getBlockEntity(candidate);
+            if (!admission.test(candidate, candidateState)
+                    || !spaceCurrent.getAsBoolean() || level.getBlockState(candidate) != candidateState || level.getBlockEntity(candidate) != candidateEntity) continue;
             if (dropNeighbors || breaker != null && SpatialStorageService.hasEnabledUnit(breaker)) {
-                Block.dropResources(candidateState, level, candidate, level.getBlockEntity(candidate), breaker, ItemStack.EMPTY);
+                Block.dropResources(candidateState, level, candidate, level.getBlockEntity(candidate), source, ItemStack.EMPTY);
             }
-            if (!level.setBlock(candidate, air, SILENT_BLOCK_UPDATE_FLAGS)) continue;
+            if (!spaceCurrent.getAsBoolean() || level.getBlockState(candidate) != candidateState || level.getBlockEntity(candidate) != candidateEntity) {
+                throw new IllegalStateException("Ability neighbour changed during loot callbacks");
+            }
+            if (!level.setBlock(candidate, Blocks.AIR.defaultBlockState(), SILENT_BLOCK_UPDATE_FLAGS)) continue;
+            onRemoved.accept(candidate);
 
             removedBlocks.add(new RemovedBlock(candidate, candidateState.getBlock()));
             enqueueNeighbors(candidate, pending, visited);
@@ -466,11 +561,6 @@ public class LevelUtil {
         }
     }
 
-    /**
-     * Ability beams interact with visible block geometry, not only entity collision geometry.
-     * Snow layers and powder snow deliberately expose an empty collision shape in several
-     * contexts, while their outline shape still describes the volume the beam must hit.
-     */
     static VoxelShape getAbilityInteractionShape(BlockState state, BlockGetter level, BlockPos pos) {
         var collision = state.getCollisionShape(level, pos);
         return selectAbilityInteractionShape(collision, state.getShape(level, pos));
@@ -480,7 +570,7 @@ public class LevelUtil {
         return collision.isEmpty() ? outline : collision;
     }
 
-    private static boolean canAbilityBreak(
+    public static boolean canAbilityBreak(
             Level level,
             BlockPos pos,
             BlockState state,
@@ -532,7 +622,8 @@ public class LevelUtil {
                         && e.isAlive()
                         && !HIGH_SPEED_ELECTRON_BEAM.equals(BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()))
         )) {
-            entity.hurtServer(serverLevel, damageSource, damage);
+            org.academy.api.server.entity.ShieldSuppressionService.observeDamage(entity, damageSource,
+                    () -> entity.hurtServer(serverLevel, damageSource, damage));
         }
     }
 
@@ -540,10 +631,6 @@ public class LevelUtil {
         return getIntersectionTPrimitive(start.x, start.y, start.z, end.x, end.y, end.z, aabb.minX, aabb.minY, aabb.minZ, aabb.maxX, aabb.maxY, aabb.maxZ);
     }
 
-    /**
-     * Slab method for Ray-AABB intersection.
-     * Calculates the entry time 't' along the ray direction.
-     */
     private static double getIntersectionTPrimitive(double startX, double startY, double startZ, double endX, double endY, double endZ, double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
         var dirX = endX - startX;
         var dirY = endY - startY;
@@ -552,15 +639,12 @@ public class LevelUtil {
         var tMin = 0.0;
         var tMax = 1.0;
 
-        // X Axis meow
         tMin = Math.max(tMin, getAxisEntryT(startX, dirX, minX, maxX));
         tMax = Math.min(tMax, getAxisExitT(startX, dirX, minX, maxX));
 
-        // Y Axis meow
         tMin = Math.max(tMin, getAxisEntryT(startY, dirY, minY, maxY));
         tMax = Math.min(tMax, getAxisExitT(startY, dirY, minY, maxY));
 
-        // Z Axis meow
         tMin = Math.max(tMin, getAxisEntryT(startZ, dirZ, minZ, maxZ));
         tMax = Math.min(tMax, getAxisExitT(startZ, dirZ, minZ, maxZ));
 
@@ -571,8 +655,7 @@ public class LevelUtil {
 
     private static double getAxisEntryT(double start, double dir, double min, double max) {
         if (Math.abs(dir) < 1.0E-7)
-            // Parallel and outside: Entry is +Infinity (forces failure)
-            // Parallel and inside: Entry is -Infinity (no constraint)
+
             return (start < min || start > max) ? Double.MAX_VALUE : -Double.MAX_VALUE;
         var invDir = 1.0 / dir;
         return Math.min((min - start) * invDir, (max - start) * invDir);
@@ -580,14 +663,12 @@ public class LevelUtil {
 
     private static double getAxisExitT(double start, double dir, double min, double max) {
         if (Math.abs(dir) < 1.0E-7)
-            // Parallel and outside: Exit is -Infinity (forces failure)
-            // Parallel and inside: Exit is +Infinity (no constraint)
+
             return (start < min || start > max) ? -Double.MAX_VALUE : Double.MAX_VALUE;
         var invDir = 1.0 / dir;
         return Math.max((min - start) * invDir, (max - start) * invDir);
     }
 
-    // Context object to avoid passing 10+ arguments meow
     private record BlockCollectionContext(
             Level level, Vec3 start, Vec3 end, float radius, int miningLevel, boolean canBlock,
             boolean includeFluids,
@@ -600,13 +681,5 @@ public class LevelUtil {
     }
 
     @FunctionalInterface
-    public interface BlockDropHandler {
-        boolean drop(
-                ServerLevel level,
-                BlockPos pos,
-                BlockState state,
-                @Nullable BlockEntity blockEntity,
-                ServerPlayer breaker
-        );
-    }
+    public interface BlockDropHandler extends org.academy.api.common.structure.upgrade.StructureDropHandler {}
 }

@@ -25,11 +25,12 @@ import org.academy.api.client.hud.ability.CpDisplayController
 import org.academy.api.client.input.InputSystem
 import org.academy.api.client.render.Render
 import org.academy.api.client.render.TextureBinding
+import org.academy.api.client.ability.ClientAddonHooks
 import org.academy.api.client.resources.R
 import org.academy.api.common.ability.AbilityCategory
 import org.academy.api.common.util.L10n
-import org.academy.internal.client.ability.darkmatter.DarkmatterClientState
 import org.academy.internal.client.hud.HudLayout
+import org.academy.internal.client.ability.aeromanip.AeromanipChargeHud
 import org.academy.internal.common.ability.AbilityCategories
 import org.joml.Vector3f
 import kotlin.math.roundToInt
@@ -61,9 +62,9 @@ private const val MP_LABEL_HEIGHT = 8f
 private const val MP_LABEL_MARGIN_RIGHT = 156f
 private const val MP_LABEL_MARGIN_BOTTOM = 1f
 
-private const val DARKMATTER_LABEL_WIDTH = 92f
-private const val DARKMATTER_LABEL_HEIGHT = 8f
-private const val DARKMATTER_LABEL_OFFSET_Y = 100f
+private const val CATEGORY_BADGE_WIDTH = 92f
+private const val CATEGORY_BADGE_HEIGHT = 8f
+private const val CATEGORY_BADGE_OFFSET_Y = 100f
 
 internal fun shouldShowAbilityResource(category: AbilityCategory, maximum: Float): Boolean {
     return category.resourceSpec.isPresent && maximum.isFinite() && maximum > 0f
@@ -90,17 +91,20 @@ private fun autoLerpColor(progress: Float): Color {
 class AbilityInfoHud private constructor() {
     private val context = Context()
     private val uiContext = UiContext()
+    private val combatUiContext = UiContext()
     private var activeSelectedSkill: SkillInfo? = null
 
     val root: WidgetContainer
         get() = context.get()
 
     fun perform(mouseX: Double, mouseY: Double, deltaPartialTick: Float) {
+        combatUiContext.perform(context.combatRoot, mouseX, mouseY, deltaPartialTick)
         if (context.get().alpha == 0f) return
         uiContext.perform(context.get(), mouseX, mouseY, deltaPartialTick)
     }
 
     fun render(target: RenderTarget) {
+        combatUiContext.upload(target, false)
         if (context.get().alpha == 0f) return
         uiContext.upload(target, false)
     }
@@ -288,10 +292,12 @@ class AbilityInfoHud private constructor() {
         private lateinit var info: FrameLayoutWidget
         lateinit var skillWheel: SkillWheelWidget
         private val root: FrameLayoutWidget = standaloneFrame { alpha = 0f }
+        val combatRoot: FrameLayoutWidget = standaloneFrame {}
 
         init {
             rebuildLayout()
             root.dispatchAttached()
+            combatRoot.dispatchAttached()
         }
 
         override fun get(): WidgetContainer {
@@ -299,10 +305,11 @@ class AbilityInfoHud private constructor() {
         }
 
         fun rebuildLayout() {
-            root.apply {
-                clearChildren()
-                buildContent()
-            }
+            root.clearChildren()
+            combatRoot.clearChildren()
+            buildContent()
+            root.requestLayout()
+            combatRoot.requestLayout()
         }
 
         private fun buildContent() {
@@ -387,31 +394,32 @@ class AbilityInfoHud private constructor() {
 
                 text("") {
                     setFrameUpdate {
-                        val isDarkmatter = AbilitySystemClient.getCategory() == AbilityCategories.DARKMATTER.get()
-                        visibility = if (isDarkmatter) {
+                        val category = AbilitySystemClient.getCategory()
+                        val categoryKey = category.key
+                val badgeText = ClientAddonHooks.categoryHudBadge(categoryKey)
+                        visibility = if (badgeText.isNotEmpty()) {
                             Widget.Visibility.VISIBLE
                         } else {
                             Widget.Visibility.GONE
                         }
-                        text = if (isDarkmatter) {
-                            val alphaValue = (DarkmatterClientState.alpha() * 100f).roundToInt()
-                            val betaValue = (DarkmatterClientState.beta() * 100f).roundToInt()
-                            "α$alphaValue%  β$betaValue%"
-                        } else {
-                            ""
-                        }
+                        text = badgeText
                         true
                     }
 
                     textSize = 7f
                     rgb(0.84f, 0.80f, 1.0f)
                     lp {
-                        size(DARKMATTER_LABEL_WIDTH, DARKMATTER_LABEL_HEIGHT)
+                        size(CATEGORY_BADGE_WIDTH, CATEGORY_BADGE_HEIGHT)
                         gravity(Gravity.CENTER)
                     }
                     gravity = Gravity.CENTER
-                    translationY = DARKMATTER_LABEL_OFFSET_Y
+                    translationY = CATEGORY_BADGE_OFFSET_Y
                 }
+            }
+
+            addCombatStatus(HudLayout.Region.AEROMANIP_CHARGE, AeromanipChargeHud::laminarStatus)
+            addCombatStatus(HudLayout.Region.DARKMATTER_COMBAT) {
+                ClientAddonHooks.combatStatus(HudLayout.Region.DARKMATTER_COMBAT.configKey)
             }
 
             val wheelBase = HudLayout.Region.SKILL_WHEEL.baseRect()
@@ -435,6 +443,47 @@ class AbilityInfoHud private constructor() {
             }
             HudLayout.registerLiveSize(HudLayout.Region.SKILL_WHEEL.configKey) {
                 HudLayout.Rect(0f, 0f, skillWheel.width, skillWheel.height)
+            }
+        }
+
+        private fun addCombatStatus(region: HudLayout.Region, getLines: () -> List<String>) {
+            val bounds = region.rect()
+            combatRoot.frame(region.configKey) {
+                layoutParams = FrameLayoutWidget.LayoutParams().apply {
+                    size(region.nominalWidth, region.nominalHeight)
+                    gravity(Gravity.TOP_LEFT)
+                    marginLeft = bounds.x
+                    marginTop = bounds.y
+                }
+                origin = 0f
+                scaleX = region.scaleXY
+                scaleY = region.scaleXY
+                var lines = emptyList<String>()
+                setFrameUpdate {
+                    lines = if (region.hidden) emptyList() else getLines()
+                    visibility = if (lines.isEmpty()) Widget.Visibility.GONE else Widget.Visibility.VISIBLE
+                    true
+                }
+                for (shadow in listOf(true, false)) {
+                    repeat(3) { row ->
+                        text("") {
+                            val offset = if (shadow) 1f else 0f
+                            layoutParams = FrameLayoutWidget.LayoutParams().apply {
+                                size(region.nominalWidth, 9f)
+                                gravity(Gravity.TOP_LEFT)
+                                marginLeft = offset
+                                marginTop = row * 9f + offset
+                            }
+                            gravity = Gravity.CENTER
+                            textSize = 8f
+                            if (shadow) textColor = 0xb0000000.toInt()
+                            setFrameUpdate {
+                                text = lines.getOrNull(row).orEmpty()
+                                true
+                            }
+                        }
+                    }
+                }
             }
         }
     }

@@ -9,6 +9,7 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -22,9 +23,11 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
@@ -145,8 +148,10 @@ public final class AutoCruiseBeamCannon extends Skill {
         public static void handleToggle(TogglePacket packet) {
             var player = packet.getPacketListener().getPlayer();
             var skill = Skills.AUTO_CRUISE_BEAM_CANNON.get();
+            var wasEnabled = skill.isEnabled(player);
             skill.toggle(player);
             if (!skill.isEnabled(player)) Events.STATES.remove(player);
+            else if (!wasEnabled) AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MELT_PALM_BEAM, 10);
         }
     }
 
@@ -199,7 +204,7 @@ public final class AutoCruiseBeamCannon extends Skill {
                 if (now < shot.applyAtTick) return false;
                 var target = findTarget(owner, shot.targetId);
                 if (target != null) applyShot(owner, target, shot.playerMultiplier,
-                        shot.damageScale, shot.milestone);
+                        shot.damageScale, shot.milestone, shot.direction);
                 return true;
             });
             if (pending.isEmpty()) PENDING.remove(owner);
@@ -217,7 +222,7 @@ public final class AutoCruiseBeamCannon extends Skill {
         }
 
         private static void applyShot(ServerPlayer owner, LivingEntity target, float playerMultiplier,
-                                      float damageScale, int milestone) {
+                                      float damageScale, int milestone, Vec3 direction) {
             if (!(target.level() instanceof ServerLevel level)) return;
             var marked = Skills.RADIATION_INTENSIFY.get().isEnabled(owner)
                     && RadiationIntensify.isMarked(target, level.getGameTime());
@@ -231,8 +236,15 @@ public final class AutoCruiseBeamCannon extends Skill {
             ) * damageScale;
             var maxHealthPart = target.getMaxHealth() * MAX_HEALTH_DAMAGE_RATIO * damageScale;
             var source = SkillDamageSource.of(owner, Skills.AUTO_CRUISE_BEAM_CANNON.get());
-            // Declare the max-health portion so the pipeline's plain damage multiplier skips it.
+            var center = target.getBoundingBox().getCenter();
+            var axis = direction.scale(Math.max(target.getBbWidth(), target.getBbHeight()) + 1);
+            var start = center.subtract(axis);
+            var end = center.add(axis);
+            if (!org.academy.api.server.ability.meltdowner.BeamMeltEffects.contacts(target, start, end, 2f / 16)) return;
             var hurt = DamageComposition.hurt(target, level, source, damage, maxHealthPart);
+            if (hurt) {
+                org.academy.api.server.ability.meltdowner.BeamMeltEffects.meltHit(level, target, start, end, 2f / 16);
+            }
             if (hurt && Skills.RADIATION_INTENSIFY.get().isEnabled(owner)) {
                 RadiationIntensify.mark(owner, target, level.getGameTime());
             }
@@ -248,6 +260,7 @@ public final class AutoCruiseBeamCannon extends Skill {
             var now = level.getGameTime();
             var shot = new PendingShot(
                     target.getUUID(),
+                    target.getBoundingBox().getCenter().subtract(owner.getEyePosition().add(0, -.3, 0)).normalize(),
                     playerMultiplier,
                     damageScale,
                     milestone,
@@ -308,8 +321,10 @@ public final class AutoCruiseBeamCannon extends Skill {
         }
 
         private static final class State {
+            private static final int POSE_INTERVAL_TICKS = 10;
             private long lastDetect = Long.MIN_VALUE / 2;
             private long lastFire = Long.MIN_VALUE / 2;
+            private long lastPose = Long.MIN_VALUE / 2;
             private final List<UUID> detected = new ArrayList<>();
             private @Nullable UUID consecutiveTarget;
             private int consecutiveShots;
@@ -338,6 +353,10 @@ public final class AutoCruiseBeamCannon extends Skill {
                         .getPlayerDamageMultiplier(player.getUUID());
                 if (skill.executeContinuous(player, (_, _) -> {
                     fire(player, target, multiplier, 1.0f, milestone);
+                    if (now - lastPose >= POSE_INTERVAL_TICKS) {
+                        AbilityCastPresentation.triggerPose(player, SkillCastPoseId.MELT_PALM_BEAM, 10);
+                        lastPose = now;
+                    }
                     if (milestone >= 3) {
                         if (target.getUUID().equals(consecutiveTarget)) consecutiveShots++;
                         else {
@@ -400,6 +419,7 @@ public final class AutoCruiseBeamCannon extends Skill {
 
         private static final class PendingShot {
             private final UUID targetId;
+            private final Vec3 direction;
             private final float playerMultiplier;
             private final float damageScale;
             private final int milestone;
@@ -409,6 +429,7 @@ public final class AutoCruiseBeamCannon extends Skill {
 
             private PendingShot(
                     UUID targetId,
+                    Vec3 direction,
                     float playerMultiplier,
                     float damageScale,
                     int milestone,
@@ -416,6 +437,7 @@ public final class AutoCruiseBeamCannon extends Skill {
                     long applyAtTick
             ) {
                 this.targetId = targetId;
+                this.direction = direction;
                 this.playerMultiplier = playerMultiplier;
                 this.damageScale = damageScale;
                 this.milestone = milestone;

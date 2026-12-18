@@ -1,28 +1,27 @@
 package org.academy.internal.common.ability.program.registry;
 
+import org.academy.api.common.ability.program.ProgramBindings;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
-import org.academy.internal.common.ability.mentalout.precision.PrecisionGraph;
+import org.academy.internal.common.ability.program.precision.PrecisionGraph;
+import org.academy.internal.common.ability.program.ProgramImmunityFilter;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Compatibility catalog for graphs imported from Precision Operation.
- * Its executors are composed with the common algebra by the shared program action gateway.
- */
 public final class PrecisionProgramNodeCatalog implements ProgramNodeLookup {
-    public static final Identifier MENTALOUT = AcademyCraft.academy("mentalout");
+    public static final Identifier CONTROL = AcademyCraft.academy(ProgramBindings.CONTROL);
     public static final PrecisionProgramNodeCatalog INSTANCE = new PrecisionProgramNodeCatalog();
 
     private final Map<Identifier, ProgramNodeType<?>> types;
 
     private PrecisionProgramNodeCatalog() {
         var mutable = new HashMap<Identifier, ProgramNodeType<?>>();
+        mutable.put(PrecisionProgramNodeIds.FILTER_MENTAL_IMMUNITY, new ProgramImmunityFilter(CONTROL));
         mutable.put(PrecisionProgramNodeIds.ON_CAST, new EntryNodeType());
         for (var kind : PrecisionGraph.NodeKind.values()) {
             mutable.put(PrecisionProgramNodeIds.id(kind), new PrecisionNodeType(kind));
@@ -81,7 +80,7 @@ public final class PrecisionProgramNodeCatalog implements ProgramNodeLookup {
 
         @Override
         public ProgramNodeScope scope() {
-            return ProgramNodeScope.category(MENTALOUT);
+            return ProgramNodeScope.category(CONTROL);
         }
     }
 
@@ -92,12 +91,7 @@ public final class PrecisionProgramNodeCatalog implements ProgramNodeLookup {
         private PrecisionNodeType(PrecisionGraph.NodeKind kind) {
             this.kind = kind;
             schema = new ProgramNodeSchema(
-                    kind.inputDefinitions().stream().map(definition -> new ProgramPortDefinition(
-                            definition.key(),
-                            valueType(definition.type()),
-                            definition.required(),
-                            definition.maxConnections()
-                    )).toList(),
+                    inputs(kind),
                     kind.outputDefinitions().stream().map(definition -> new ProgramPortDefinition(
                             definition.key(),
                             valueType(definition.type()),
@@ -105,6 +99,17 @@ public final class PrecisionProgramNodeCatalog implements ProgramNodeLookup {
                             definition.maxConnections()
                     )).toList()
             );
+        }
+
+        private static List<ProgramPortDefinition> inputs(PrecisionGraph.NodeKind kind) {
+            var ports = new java.util.ArrayList<>(kind.inputDefinitions().stream().map(definition -> new ProgramPortDefinition(
+                    definition.key(), valueType(definition.type()), definition.required(), definition.maxConnections())).toList());
+            if (kind == PrecisionGraph.NodeKind.GUARD_MODE) {
+                ports.add(ProgramPortDefinition.optionalInput("guard_detection", ProgramValueTypes.FLOAT));
+                ports.add(ProgramPortDefinition.optionalInput("guard_pursuit", ProgramValueTypes.FLOAT));
+                ports.add(ProgramPortDefinition.optionalInput("guard_spacing", ProgramValueTypes.FLOAT));
+            }
+            return List.copyOf(ports);
         }
 
         @Override
@@ -144,7 +149,11 @@ public final class PrecisionProgramNodeCatalog implements ProgramNodeLookup {
 
         @Override
         public ProgramNodeScope scope() {
-            return ProgramNodeScope.category(MENTALOUT);
+            if (kind == PrecisionGraph.NodeKind.TARGET_MISIDENTIFICATION) {
+                return new ProgramNodeScope(java.util.Set.of(CONTROL),
+                        java.util.Set.of(AcademyCraft.academy("target_misidentification")));
+            }
+            return ProgramNodeScope.category(CONTROL);
         }
 
         private static ProgramValueType valueType(PrecisionGraph.PortType type) {

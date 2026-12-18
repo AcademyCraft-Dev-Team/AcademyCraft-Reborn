@@ -21,6 +21,7 @@ public final class DamageTypes {
     public static final ResourceKey<DamageType> ADIABATIC_COMPRESSION = create("adiabatic_compression");
     public static final ResourceKey<DamageType> DM_DAMAGE = create("dmdamage");
     public static final ResourceKey<DamageType> ELECTRO_DAMAGE = create("electrodamage");
+    public static final ResourceKey<DamageType> ZERO_DIMENSION_POINT = create("zero_dimension_point");
     public static final ResourceKey<DamageType> MELT_DAMAGE = create("meltdamage");
     public static final ResourceKey<DamageType> SPACE_DAMAGE = create("spacedamage");
     public static final ResourceKey<DamageType> VEC = create("vec");
@@ -29,10 +30,10 @@ public final class DamageTypes {
 
     private static final Set<ResourceKey<DamageType>> ACADEMY_DAMAGE_TYPES = Set.of(
             RAILGUN, AERO_DAMAGE, LAMINAR_CUT, VACUUM_SUFFOCATION, ADIABATIC_COMPRESSION,
-            DM_DAMAGE, ELECTRO_DAMAGE, MELT_DAMAGE, SPACE_DAMAGE, VEC, CTA, MENTAL_DAMAGE
+            DM_DAMAGE, ELECTRO_DAMAGE, MELT_DAMAGE, ZERO_DIMENSION_POINT, SPACE_DAMAGE, VEC, CTA, MENTAL_DAMAGE
     );
     private static final Set<ResourceKey<DamageType>> DIRECT_ACTUALLY_HURT_TYPES = Set.of(
-            MELT_DAMAGE, SPACE_DAMAGE, VEC, CTA, MENTAL_DAMAGE,
+            MELT_DAMAGE, ZERO_DIMENSION_POINT, SPACE_DAMAGE, VEC, CTA, MENTAL_DAMAGE,
             VACUUM_SUFFOCATION, ADIABATIC_COMPRESSION
     );
     private static final Set<ResourceKey<DamageType>> VERIFIED_TRUE_HEALTH_TYPES = Set.of(

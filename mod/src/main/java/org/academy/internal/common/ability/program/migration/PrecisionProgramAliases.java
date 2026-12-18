@@ -1,14 +1,15 @@
 package org.academy.internal.common.ability.program.migration;
 
+import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
+import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeIds;
+
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramBook;
 import org.academy.api.common.ability.program.ProgramGraph;
-import org.academy.internal.common.ability.mentalout.precision.PrecisionGraph;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
-import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeIds;
+import org.academy.internal.common.ability.program.precision.PrecisionGraph;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -16,9 +17,6 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Compatibility aliases for legacy Precision nodes whose semantics now live in the common algebra.
- */
 public final class PrecisionProgramAliases {
     private static final Map<PrecisionGraph.NodeKind, Alias> BY_KIND;
     private static final Map<Identifier, Alias> BY_CANONICAL_TYPE;
@@ -135,7 +133,7 @@ public final class PrecisionProgramAliases {
             slots.add(new ProgramBook.Slot(normalized));
         }
         return changed
-                ? new ProgramBook(book.schemaVersion(), book.revision(), book.selectedSlot(), slots)
+                ? new ProgramBook(book.schemaVersion(), book.revision(), book.selectedSlot(), slots, book.packages())
                 : book;
     }
 

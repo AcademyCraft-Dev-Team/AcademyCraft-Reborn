@@ -1,18 +1,16 @@
 package org.academy.internal.common.ability.program.editor;
 
-import org.academy.api.common.ability.program.AbilityProgram;
-import org.academy.internal.common.ability.mentalout.precision.PrecisionGraph;
 import org.academy.internal.common.ability.program.migration.PrecisionProgramAliases;
 import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeCatalog;
 import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeIds;
+
+import org.academy.api.common.ability.program.AbilityProgram;
+import org.academy.internal.common.ability.program.precision.PrecisionGraph;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 
-/**
- * Reverse adapter used only by legacy Precision editor surfaces and data migration.
- */
 public final class PrecisionProgramExporter {
     private PrecisionProgramExporter() {
     }
@@ -22,7 +20,7 @@ public final class PrecisionProgramExporter {
             return new ExportResult(PrecisionGraph.EMPTY, PrecisionGraph.Diagnostic.OK);
         }
         if (program.schemaVersion() != AbilityProgram.CURRENT_SCHEMA_VERSION
-                || !program.category().equals(PrecisionProgramNodeCatalog.MENTALOUT)) return malformed();
+                || !program.category().equals(PrecisionProgramNodeCatalog.CONTROL)) return malformed();
         var nodes = new ArrayList<PrecisionGraph.Node>();
         var byId = new HashMap<Integer, ExportNode>();
         var entryId = -1;

@@ -3,15 +3,16 @@ package org.academy.internal.common.structure;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.academy.api.common.structure.BlockStructureCollision;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
-/**
- * Runtime broad-phase index and scoped exclusions for structure collisions.
- */
 public final class BlockStructureCollisionRuntime {
     private static final ThreadLocal<BlockStructureCollision> IGNORED = new ThreadLocal<>();
     private static final Map<Level, BlockStructureSpatialIndex<Entity>> LEVEL_INDEXES =
@@ -75,6 +76,36 @@ public final class BlockStructureCollisionRuntime {
         } finally {
             if (previous == null) IGNORED.remove();
             else IGNORED.set(previous);
+        }
+    }
+
+    public static final class CollisionQuery {
+        private final AABB bounds;
+        private final Set<BlockStructureCollision> collected = Collections.newSetFromMap(new IdentityHashMap<>());
+
+        public CollisionQuery(AABB bounds) {
+            this.bounds = bounds;
+        }
+
+        public List<VoxelShape> collect(BlockStructureCollision collision) {
+            if (!collected.add(collision) || isIgnored(collision)) return List.of();
+            var shapes = new ArrayList<VoxelShape>();
+            collision.collectCollisionShapes(bounds, shapes::add);
+            return List.copyOf(shapes);
+        }
+
+        public List<VoxelShape> appendTo(
+                List<VoxelShape> original,
+                Iterable<? extends BlockStructureCollision> candidates
+        ) {
+            ArrayList<VoxelShape> combined = null;
+            for (var collision : candidates) {
+                var shapes = collect(collision);
+                if (shapes.isEmpty()) continue;
+                if (combined == null) combined = new ArrayList<>(original);
+                combined.addAll(shapes);
+            }
+            return combined == null ? original : List.copyOf(combined);
         }
     }
 }

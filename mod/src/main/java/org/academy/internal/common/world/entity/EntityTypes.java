@@ -1,10 +1,13 @@
 package org.academy.internal.common.world.entity;
 
+import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
+import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
+import org.academy.internal.common.world.entity.misaka.OrbitalStrikeProxyEntity;
+import org.academy.internal.common.world.entity.misaka.RelaySatelliteEntity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
-import org.academy.internal.common.world.entity.ability.DarkmatterBeetle;
 import org.academy.internal.common.world.entity.projectile.*;
 import org.academy.internal.common.world.entity.skill.*;
 import org.academy.internal.common.world.entity.structure.BlockStructureEntity;
@@ -15,6 +18,9 @@ import static org.academy.AcademyCraft.MOD_ID;
 public class EntityTypes {
     public static final DeferredRegister.Entities ENTITY_TYPES = DeferredRegister.createEntities(MOD_ID);
 
+    public static final DeferredHolder<EntityType<?>, EntityType<org.academy.internal.common.erosion.ErosionFragment>> EROSION_FRAGMENT =
+            ENTITY_TYPES.registerEntityType("erosion_fragment", org.academy.internal.common.erosion.ErosionFragment::new,
+                    MobCategory.MISC, builder -> builder.sized(.5f, .5f).clientTrackingRange(10).updateInterval(1).noSummon());
     public static final DeferredHolder<EntityType<?>, EntityType<ThrownCoin>> THROWN_COIN =
             ENTITY_TYPES.registerEntityType(
                     "thrown_coin", ThrownCoin::new, MobCategory.MISC,
@@ -76,26 +82,6 @@ public class EntityTypes {
     public static final DeferredHolder<EntityType<?>, EntityType<Smoke>> SMOKE =
             ENTITY_TYPES.registerEntityType(
                     "smoke", Smoke::new, MobCategory.MISC);
-    public static final DeferredHolder<EntityType<?>, EntityType<DarkmatterCutSlash>> DARKMATTER_CUT_SLASH =
-            ENTITY_TYPES.registerEntityType(
-                    "darkmatter_cut_slash", DarkmatterCutSlash::new, MobCategory.MISC,
-                    builder -> builder.sized(0.1f, 0.1f).clientTrackingRange(64).updateInterval(1));
-    public static final DeferredHolder<EntityType<?>, EntityType<DarkmatterFeatherProjectile>> DARKMATTER_FEATHER_PROJECTILE =
-            ENTITY_TYPES.registerEntityType(
-                    "darkmatter_feather_projectile", DarkmatterFeatherProjectile::new, MobCategory.MISC,
-                    builder -> builder.sized(0.18f, 0.18f).clientTrackingRange(64).updateInterval(1));
-    public static final DeferredHolder<EntityType<?>, EntityType<DarkmatterCreatureProjectile>> DARKMATTER_CREATURE_PROJECTILE =
-            ENTITY_TYPES.registerEntityType(
-                    "darkmatter_creature_projectile", DarkmatterCreatureProjectile::new, MobCategory.MISC,
-                    builder -> builder.sized(0.22f, 0.22f).clientTrackingRange(96).updateInterval(1));
-    public static final DeferredHolder<EntityType<?>, EntityType<DarkmatterSpearProjectile>> DARKMATTER_SPEAR_PROJECTILE =
-            ENTITY_TYPES.registerEntityType(
-                    "darkmatter_spear_projectile", DarkmatterSpearProjectile::new, MobCategory.MISC,
-                    builder -> builder.sized(0.25f, 0.25f).clientTrackingRange(64).updateInterval(1));
-    public static final DeferredHolder<EntityType<?>, EntityType<DarkmatterBeetle>> DARKMATTER_BEETLE =
-            ENTITY_TYPES.registerEntityType(
-                    "darkmatter_beetle", DarkmatterBeetle::new, MobCategory.MISC,
-                    builder -> builder.sized(0.55f, 0.4f).clientTrackingRange(48).updateInterval(2));
     public static final DeferredHolder<EntityType<?>, EntityType<CleaningRobot>> CLEANING_ROBOT =
             ENTITY_TYPES.registerEntityType(
                     "cleaning_robot", CleaningRobot::new, MobCategory.MISC
@@ -108,6 +94,27 @@ public class EntityTypes {
                     builder -> builder.sized(1.0f, 1.0f)
                             .clientTrackingRange(160)
                             .updateInterval(1)
+            );
+    public static final DeferredHolder<EntityType<?>, EntityType<MisakaSisterEntity>> MISAKA_SISTER =
+            ENTITY_TYPES.registerEntityType(
+                    "misaka_sister", MisakaSisterEntity::new, MobCategory.CREATURE,
+                    builder -> builder.sized(0.6f * MisakaSisterEntity.STEVE_SCALE, 1.8f * MisakaSisterEntity.STEVE_SCALE)
+                            .clientTrackingRange(10).updateInterval(3));
+    public static final DeferredHolder<EntityType<?>, EntityType<RelaySatelliteEntity>> RELAY_SATELLITE =
+            ENTITY_TYPES.registerEntityType(
+                    "relay_satellite", RelaySatelliteEntity::new, MobCategory.MISC,
+                    builder -> builder.sized(0.8f, 0.8f).clientTrackingRange(256).updateInterval(2));
+    public static final DeferredHolder<EntityType<?>, EntityType<OrbitalStrikeProxyEntity>> ORBITAL_STRIKE_PROXY =
+            ENTITY_TYPES.registerEntityType(
+                    "orbital_strike_proxy", OrbitalStrikeProxyEntity::new, MobCategory.MISC,
+
+                    builder -> builder.sized(0.8f, 0.8f).clientTrackingRange(256).updateInterval(2));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<NativeStructureProjectionEntity>> NATIVE_STRUCTURE_PROJECTION =
+            ENTITY_TYPES.registerEntityType(
+                    "native_structure_projection", NativeStructureProjectionEntity::new, MobCategory.MISC,
+                    builder -> builder.sized(1.0f, 1.0f).noSave().noSummon()
+                            .clientTrackingRange(10).updateInterval(1)
             );
 
     private EntityTypes() {

@@ -107,11 +107,22 @@ public final class AbilityDeveloperLayoutEditor {
 
     private static Map<String, Map<String, Position>> loadDefaultLayout() {
         var result = new LinkedHashMap<String, Map<String, Position>>();
-        try (var input = AbilityDeveloperLayoutEditor.class.getResourceAsStream(RESOURCE_PATH)) {
-            if (input == null) {
-                LOGGER.warn("Missing built-in ability developer layout {}", RESOURCE_PATH);
-                return result;
+        var loader = AbilityDeveloperLayoutEditor.class.getClassLoader();
+        for (var path : List.of(RESOURCE_PATH.substring(1), "assets/academy/gui/ability_developer_extension.txt")) {
+            try {
+                var sources = loader.getResources(path);
+                while (sources.hasMoreElements()) {
+                    readLayout(sources.nextElement(), result);
+                }
+            } catch (RuntimeException | IOException exception) {
+                LOGGER.error("Unable to load ability developer layout {}", path, exception);
             }
+        }
+        return result;
+    }
+
+    private static void readLayout(java.net.URL source, Map<String, Map<String, Position>> result) throws IOException {
+        try (var input = source.openStream()) {
             try (var reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
                 String category = null;
                 String line;
@@ -136,10 +147,7 @@ public final class AbilityDeveloperLayoutEditor {
                     }
                 }
             }
-        } catch (RuntimeException | IOException exception) {
-            LOGGER.error("Unable to load built-in ability developer layout", exception);
         }
-        return result;
     }
 
     public record Position(float x, float y) {

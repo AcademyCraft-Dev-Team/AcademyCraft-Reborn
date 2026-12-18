@@ -5,12 +5,10 @@ import org.academy.api.common.ability.AbilityCategory;
 import org.academy.api.common.ability.AbilityFactorProfile;
 import org.academy.internal.common.ability.accelerator.Accelerator;
 import org.academy.internal.common.ability.aeromanip.Aeromanip;
-import org.academy.internal.common.ability.darkmatter.Darkmatter;
 import org.academy.internal.common.ability.development.AbilityDevelopmentProfiles;
 import org.academy.internal.common.ability.electromaster.Electromaster;
 import org.academy.internal.common.ability.level0.Level0;
 import org.academy.internal.common.ability.meltdowner.Meltdowner;
-import org.academy.internal.common.ability.mentalout.Mentalout;
 import org.academy.internal.common.ability.teleport.Teleport;
 import org.junit.jupiter.api.Test;
 
@@ -54,9 +52,7 @@ class InitialAbilitySelectorTest {
                 new Electromaster(),
                 new Teleport(),
                 new Meltdowner(),
-                new Aeromanip(),
-                new Darkmatter(),
-                new Mentalout()
+                new Aeromanip()
         );
     }
 

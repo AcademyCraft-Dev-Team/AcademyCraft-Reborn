@@ -19,13 +19,9 @@ import java.lang.invoke.MethodHandles;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
-import java.util.stream.Collectors;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Scope probe for replacing an instance-specific dispatch subclass with load-time method guards.
- */
 class PlayerProtectionLoadTimeProbeTest {
     private static final String BASE = PlayerProtectionLoadTimeProbeTest.class.getName() + "$Base";
     private static final String FOREIGN = PlayerProtectionLoadTimeProbeTest.class.getName() + "$ForeignPlayer";
@@ -115,8 +111,7 @@ class PlayerProtectionLoadTimeProbeTest {
                 var type = Type.getObjectType(node.name);
                 if (processor.handlesClass(new ClassProcessor.SelectionContext(type, false))) {
                     processor.processClass(new ClassProcessor.TransformationContext(
-                            type, node, false, (message, args) -> {
-                    }, () -> new byte[32]));
+                            type, node, false, (message, args) -> {}, () -> new byte[32]));
                 }
                 var writer = new ClassWriter(ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS);
                 node.accept(writer);
@@ -132,12 +127,12 @@ class PlayerProtectionLoadTimeProbeTest {
         private final Set<Target> targets;
 
         private GuardProcessor(Set<String> names) {
-            targets = names.stream().map(Target::new).collect(Collectors.toSet());
+            targets = names.stream().map(Target::new).collect(java.util.stream.Collectors.toSet());
         }
 
         @Override
         public ProcessorName name() {
-            return new ProcessorName("academy", "player_protection_probe");
+            return new ProcessorName("academy_hack", "player_protection_probe");
         }
 
         @Override

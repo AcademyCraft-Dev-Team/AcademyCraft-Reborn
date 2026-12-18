@@ -2,9 +2,6 @@ package org.academy.api.common.ability.program;
 
 import java.util.Objects;
 
-/**
- * A stable named input or output on a program node.
- */
 public record ProgramPortDefinition(
         String name,
         ProgramValueType type,

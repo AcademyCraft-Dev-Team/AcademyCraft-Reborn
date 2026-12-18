@@ -1,11 +1,11 @@
 package org.academy.mixin.common;
 
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.clock.ServerClockManager;
 import org.academy.AcademyCraftConfig;
 import org.academy.AcademyCraftServer;
 import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.internal.common.ability.accelerator.reflection.VectorReflectionRuntime;
 import org.academy.internal.server.time.TemporalRuntime;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
@@ -20,6 +20,14 @@ import java.util.function.BooleanSupplier;
 @SuppressWarnings("AddedMixinMembersNamePattern")
 @Mixin(value = MinecraftServer.class, priority = 2000)
 public abstract class MixinMinecraftServer implements MinecraftServerContext {
+    @Redirect(method = "forceGameTimeSynchronization", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/server/level/ServerLevel;getGameTime()J"))
+    private long academy$syncGlobalClockCursor(ServerLevel overworld) {
+        var runtime = academy$temporalRuntime();
+        long fallback = overworld.getGameTime();
+        return runtime == null ? fallback : runtime.serverClockTime(fallback);
+    }
+
     @Unique
     @Nullable
     private AcademyCraftServer academyCraftServer;
@@ -40,7 +48,6 @@ public abstract class MixinMinecraftServer implements MinecraftServerContext {
 
     @Inject(method = "halt", at = @At("HEAD"))
     private void halt(boolean wait, CallbackInfo ci) {
-        VectorReflectionRuntime.shutdown();
         getAcademyCraftServer().getAbilitySystemServer().halt();
     }
 

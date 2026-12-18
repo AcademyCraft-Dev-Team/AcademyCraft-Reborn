@@ -1,0 +1,48 @@
+modLoader = "kotlinforforge"
+loaderVersion = "${loaderVersion}"
+license = "${license}"
+
+[[mixins]]
+config = "academy_addon.mixins.json"
+
+[[mods]]
+modId = "${modId}"
+version = "${version}"
+displayName = "${displayName}"
+authors = "${authors}"
+description = "${description}"
+
+[[dependencies.${modId}]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${neoVersion},)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.${modId}]]
+modId = "minecraft"
+type = "required"
+versionRange = "${minecraftVersion}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.${modId}]]
+modId = "kotlinforforge"
+type = "required"
+versionRange = "${loaderVersion}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.${modId}]]
+modId = "${academyModId}"
+type = "required"
+versionRange = "[${academyVersion},)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.${modId}]]
+modId = "misaka_network"
+type = "required"
+versionRange = "${misakaVersion}"
+ordering = "NONE"
+side = "BOTH"

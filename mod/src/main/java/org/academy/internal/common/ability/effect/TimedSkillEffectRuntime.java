@@ -1,6 +1,7 @@
 package org.academy.internal.common.ability.effect;
 
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
@@ -8,13 +9,11 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import org.academy.AcademyCraft;
 import org.academy.api.common.ability.Skill;
 
 import java.util.*;
 
-/**
- * Bounded, session-only marks and cooldowns shared by proficiency effects.
- */
 @EventBusSubscriber
 public final class TimedSkillEffectRuntime {
     private static final int MAX_EFFECTS = 4096;
@@ -25,8 +24,14 @@ public final class TimedSkillEffectRuntime {
     private TimedSkillEffectRuntime() {
     }
 
-    public static boolean put(
+    public static synchronized boolean put(
             ServerPlayer source,
+            UUID target, Skill skill, String effect, int durationTicks, float value) {
+        return put((LivingEntity) source, target, skill, effect, durationTicks, value);
+    }
+
+    public static synchronized boolean put(
+            LivingEntity source,
             UUID target,
             Skill skill,
             String effect,
@@ -51,7 +56,7 @@ public final class TimedSkillEffectRuntime {
         return true;
     }
 
-    public static Optional<Entry> get(
+    public static synchronized Optional<Entry> get(
             UUID source,
             UUID target,
             Skill skill,
@@ -68,7 +73,7 @@ public final class TimedSkillEffectRuntime {
         return Optional.of(entry);
     }
 
-    public static Optional<Entry> consume(
+    public static synchronized Optional<Entry> consume(
             UUID source,
             UUID target,
             Skill skill,
@@ -80,7 +85,7 @@ public final class TimedSkillEffectRuntime {
         return entry == null || entry.expiresAt() <= gameTime ? Optional.empty() : Optional.of(entry);
     }
 
-    public static float maxValueForTarget(
+    public static synchronized float maxValueForTarget(
             UUID target,
             Skill skill,
             String effect,
@@ -99,7 +104,7 @@ public final class TimedSkillEffectRuntime {
         return maximum;
     }
 
-    public static Optional<UUID> sourceForTarget(
+    public static synchronized Optional<UUID> sourceForTarget(
             UUID target,
             Skill skill,
             String effect,
@@ -114,32 +119,36 @@ public final class TimedSkillEffectRuntime {
                 .findFirst();
     }
 
-    public static void clearSource(UUID source) {
+    public static synchronized void clearSource(UUID source) {
         EFFECTS.keySet().removeIf(key -> key.source().equals(source));
-        SCHEDULED.removeIf(action -> action.source().equals(source));
+        SCHEDULED.removeIf(action -> action.source().getUUID().equals(source));
     }
 
-    public static void clearEntity(UUID entity) {
+    public static synchronized void clearEntity(UUID entity) {
         EFFECTS.keySet().removeIf(key -> key.source().equals(entity) || key.target().equals(entity));
+        SCHEDULED.removeIf(action -> action.source().getUUID().equals(entity));
     }
 
-    public static void clearAll() {
+    public static synchronized void clearAll() {
         EFFECTS.clear();
         SCHEDULED.clear();
     }
 
-    static int size() {
+    static synchronized int size() {
         return EFFECTS.size();
     }
 
-    public static boolean schedule(ServerPlayer source, int delayTicks, Runnable action) {
+    public static synchronized boolean schedule(ServerPlayer source, int delayTicks, Runnable action) {
+        return schedule((LivingEntity) source, delayTicks, action);
+    }
+
+    public static synchronized boolean schedule(LivingEntity source, int delayTicks, Runnable action) {
         if (source == null || delayTicks < 0 || action == null || SCHEDULED.size() >= MAX_EFFECTS) return false;
-        var sourceId = source.getUUID();
-        var sourceCount = SCHEDULED.stream().filter(entry -> entry.source().equals(sourceId)).count();
+        var sourceCount = SCHEDULED.stream().filter(entry -> entry.source() == source).count();
         if (sourceCount >= MAX_EFFECTS_PER_SOURCE) return false;
         SCHEDULED.addLast(new ScheduledAction(
-                sourceId,
-                source.level().getGameTime() + delayTicks,
+                source,
+                (long) source.tickCount + delayTicks,
                 action
         ));
         return true;
@@ -158,19 +167,26 @@ public final class TimedSkillEffectRuntime {
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         var ready = new ArrayDeque<Runnable>();
-        var now = event.getServer().overworld().getGameTime();
-        purgeExpired(now);
-        for (var iterator = SCHEDULED.iterator(); iterator.hasNext(); ) {
-            var scheduled = iterator.next();
-            if (scheduled.executeAt() > now) continue;
-            ready.addLast(scheduled.action());
-            iterator.remove();
+        synchronized (TimedSkillEffectRuntime.class) {
+            var now = event.getServer().overworld().getGameTime();
+            purgeExpired(now);
+            for (var iterator = SCHEDULED.iterator(); iterator.hasNext(); ) {
+                var scheduled = iterator.next();
+                var owner = scheduled.source();
+                if (owner.isRemoved() || !owner.isAlive() || owner instanceof ServerPlayer player && player.hasDisconnected()) {
+                    iterator.remove();
+                    continue;
+                }
+                if (owner.tickCount < scheduled.executeAt()) continue;
+                ready.addLast(scheduled.action());
+                iterator.remove();
+            }
         }
         while (!ready.isEmpty()) {
             try {
                 ready.removeFirst().run();
             } catch (RuntimeException ignored) {
-                // A target may unload between scheduling and execution; the action is session-only.
+
             }
         }
     }
@@ -201,6 +217,6 @@ public final class TimedSkillEffectRuntime {
     public record Entry(long expiresAt, float value) {
     }
 
-    private record ScheduledAction(UUID source, long executeAt, Runnable action) {
+    private record ScheduledAction(LivingEntity source, long executeAt, Runnable action) {
     }
 }

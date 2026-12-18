@@ -25,17 +25,6 @@ import org.academy.internal.common.ability.teleport.skills.lv4.area.AreaTeleport
 
 import java.util.List;
 
-/**
- * 区块跃迁 (Chunk Leap) — a level-5 teleport skill that opens a zoomable, draggable chunk map.
- *
- * <p>The map can load chunks on demand (same or other dimensions), shows living entities, and lets
- * the player box-select equal-sized chunk regions to swap between two places — carrying their
- * contents, entities and the player along with them.
- *
- * <p>Pricing scales with the exchanged volume and the number of relocated entities, so large-scale
- * terrain rearrangement is self-limiting. The client may only *request*; every region is re-validated
- * and clamped server-side before anything moves.
- */
 public final class ChunkLeap extends Skill {
     public ChunkLeap() {
         super(Builder
@@ -52,19 +41,11 @@ public final class ChunkLeap extends Skill {
         );
     }
 
-    /**
-     * Charges CP for a region swap and runs {@code action} only if the charge succeeded.
-     *
-     * <p>{@code executeActive} is protected, so skill logic outside this class goes through here.
-     */
     public boolean executeSwap(ServerPlayer player, long chunkCount, long entityCount, Runnable action) {
         var cost = ChunkLeapCost.forSwap(chunkCount, entityCount);
         return executeActive(player, context -> cost, (context, actualCost) -> action.run());
     }
 
-    /**
-     * Charges CP for a single-entity teleport and runs {@code action} only if it succeeded.
-     */
     public boolean executeEntityTeleport(ServerPlayer player, Runnable action) {
         var cost = ChunkLeapCost.forEntityTeleport();
         return executeActive(player, context -> cost, (context, actualCost) -> action.run());
@@ -73,17 +54,11 @@ public final class ChunkLeap extends Skill {
     @Override
     public void initClient() {
         var key = getKey();
-        AcademyCraftConfig.registerTypeHandler(key,
-                ChunkLeapClientConfig.Action.INSTANCE);
-        var config = AcademyCraftClient.Config.INSTANCE
-                .<ChunkLeapClientConfig>getConfig(key);
+        AcademyCraftConfig.registerTypeHandler(key, ChunkLeapClientConfig.Action.INSTANCE);
+        var config = AcademyCraftClient.Config.INSTANCE.<ChunkLeapClientConfig>getConfig(key);
         config.registerSettings(this);
         ChunkLeapPackets.initClient();
-        InputSystem.addKeyBinding(Client.KEY_NAME_OPEN, config.getKeyBinding(
-                Client.KEY_NAME_OPEN,
-                InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_C,
-                        InputConstants.PRESS, InputConstants.MOD_ALT)
-        ), ctx -> Client.openMap());
+        Client.registerKeyBinding(config);
     }
 
     @Override
@@ -96,8 +71,7 @@ public final class ChunkLeap extends Skill {
                 AbilityCategories.TELEPORT.get(),
                 new AbilitySystemClient.SkillInfo(
                         Skills.CHUNK_LEAP.get(),
-                        List.of(AreaTeleportSelect
-                                .Client.SKILL_INFO),
+                        List.of(AreaTeleportSelect.Client.SKILL_INFO),
                         R.textures.chunk_leap_icon,
                         190,
                         60
@@ -105,14 +79,33 @@ public final class ChunkLeap extends Skill {
         );
         public static final String KEY_NAME_OPEN = SkillNames.CHUNK_LEAP + "_open";
 
-        /**
-         * Opens the map, or closes it when the map is already on screen.
-         */
+        private static void registerKeyBinding(ChunkLeapClientConfig config) {
+            InputSystem.addKeyBinding(KEY_NAME_OPEN, config.getKeyBinding(
+                    KEY_NAME_OPEN,
+                    InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_C,
+                            InputConstants.PRESS, InputConstants.MOD_ALT)
+            ), ctx -> {
+                var client = Minecraft.getInstance();
+                var screen = client.gui.screen();
+                var overlay = client.gui.overlay();
+                var player = client.player;
+                var level = client.level;
+                var binding = InputSystem.getKeyBinding(KEY_NAME_OPEN);
+                client.schedule(() -> {
+                    if (client.isWindowActive() && client.gui.screen() == screen && client.gui.overlay() == overlay
+                            && client.player == player && client.level == level
+                            && InputSystem.getKeyBinding(KEY_NAME_OPEN) == binding
+                            && InputSystem.isKeyBindingEnabled(KEY_NAME_OPEN)) {
+                        openMap();
+                    }
+                });
+            });
+        }
+
         private static void openMap() {
             var minecraft = Minecraft.getInstance();
             if (minecraft.player == null) return;
-            if (minecraft.gui.screen() instanceof
-                    ChunkLeapScreen) {
+            if (minecraft.gui.screen() instanceof ChunkLeapScreen) {
                 minecraft.gui.setScreen(null);
                 return;
             }

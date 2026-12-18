@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.reflection.compat;
 
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -26,7 +27,7 @@ public final class VectorMotionRedirects {
     public static VectorProjectileRedirectData mark(
             Entity entity,
             @Nullable UUID originalOwnerId,
-            ServerPlayer redirector,
+            LivingEntity redirector,
             VectorRedirectKind kind,
             long fingerprint
     ) {

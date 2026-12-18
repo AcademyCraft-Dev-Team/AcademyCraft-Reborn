@@ -15,9 +15,6 @@ import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
-/**
- * Bounded, fixed-schema snapshots replacing vanilla entity lifecycle traffic.
- */
 @PacketTarget(ThreadType.CLIENT)
 public final class SkillVfxPacket extends Packet<ClientPacketListener, SkillVfxPacket> {
     public static final StreamCodec<ByteBuf, SkillVfxPacket> CODEC = StreamCodec.of(
@@ -46,9 +43,15 @@ public final class SkillVfxPacket extends Packet<ClientPacketListener, SkillVfxP
             case SkillVfxState.Smoke ignored -> 4;
             case SkillVfxState.Slash ignored -> 5;
             case SkillVfxState.DistortionRing ignored -> 6;
+            case SkillVfxState.DimensionCut ignored -> 7;
         });
         Vec3.STREAM_CODEC.encode(b, state.position());
         switch (state) {
+            case SkillVfxState.DimensionCut s -> {
+                Vec3.STREAM_CODEC.encode(b, s.origin());
+                Vec3.STREAM_CODEC.encode(b, s.across());
+                ByteBufCodecs.VAR_INT.encode(b, s.lifetimeTicks());
+            }
             case SkillVfxState.Beam s -> {
                 b.writeFloat(s.xRot());
                 b.writeFloat(s.yRot());
@@ -121,6 +124,7 @@ public final class SkillVfxPacket extends Packet<ClientPacketListener, SkillVfxP
         int type = b.readUnsignedByte();
         var pos = vector(b);
         SkillVfxState state = switch (type) {
+            case 7 -> new SkillVfxState.DimensionCut(pos, vector(b), vector(b), ticks(b));
             case 0 -> {
                 float xRot = finite(b), yRot = finite(b), length = range(b, 0, 4096);
                 float scale = range(b, 0, 128), side = range(b, -128, 128);

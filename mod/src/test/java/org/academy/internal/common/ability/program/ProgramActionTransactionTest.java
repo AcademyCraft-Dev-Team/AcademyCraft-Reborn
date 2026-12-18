@@ -91,10 +91,32 @@ class ProgramActionTransactionTest {
         var released = new ProgramActionTransaction();
         released.stage(1, action(releasedEvents, "one", false, false));
         assertTrue(released.commit().successful());
+        assertEquals(List.of("validate-one", "apply-one"), releasedEvents);
         released.release();
         assertEquals(ProgramActionTransaction.State.RELEASED, released.state());
         assertThrows(IllegalStateException.class, released::rollback);
-        assertEquals(List.of("validate-one", "apply-one"), releasedEvents);
+        assertThrows(IllegalStateException.class, released::release);
+        assertEquals(List.of("validate-one", "apply-one", "release-one"), releasedEvents);
+    }
+
+    @Test
+    void sequentialEffectsPublishInOrderOnlyAfterReleaseEvenIfOneObserverFails() {
+        var events = new ArrayList<String>();
+        var transaction = ProgramActionTransaction.sequential();
+        transaction.stage(1, () -> new ProgramActionTransaction.Undo() {
+            @Override public void close() { fail("Released effects cannot roll back"); }
+
+            @Override public void released() {
+                assertEquals(ProgramActionTransaction.State.RELEASED, transaction.state());
+                events.add("release-one");
+                throw new IllegalStateException("observer failed");
+            }
+        });
+        transaction.stage(2, action(events, "two", false, false));
+        assertTrue(transaction.commit().successful());
+        assertEquals(List.of("validate-two", "apply-two"), events);
+        transaction.release();
+        assertEquals(List.of("validate-two", "apply-two", "release-one", "release-two"), events);
     }
 
     private static ProgramActionTransaction.ProgramAction action(
@@ -114,7 +136,10 @@ class ProgramActionTransactionTest {
             public ProgramActionTransaction.Undo apply() {
                 events.add("apply-" + name);
                 if (failApply) throw new IllegalStateException("apply failed");
-                return () -> events.add("undo-" + name);
+                return new ProgramActionTransaction.Undo() {
+                    @Override public void close() { events.add("undo-" + name); }
+                    @Override public void released() { events.add("release-" + name); }
+                };
             }
         };
     }

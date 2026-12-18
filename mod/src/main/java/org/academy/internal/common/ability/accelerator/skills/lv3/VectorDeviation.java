@@ -1,5 +1,11 @@
 package org.academy.internal.common.ability.accelerator.skills.lv3;
 
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
+
+import net.minecraft.sounds.SoundSource;
+import org.academy.api.server.ability.AbilitySoundFeedback;
+import org.academy.internal.common.sounds.SoundEvents;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -156,7 +162,8 @@ public class VectorDeviation extends Skill {
         private static void registerSettings() {
             if (settingsRegistered) return;
             settingsRegistered = true;
-            SkillSettingsRegistry.register(
+            VectorRedirectEffectPacket.initClient();
+        SkillSettingsRegistry.register(
                     Skills.VECTOR_DEVIATION.get(),
                     new SkillSettingsRegistry.Module(
                             "distortion_ring",
@@ -211,6 +218,11 @@ public class VectorDeviation extends Skill {
 
     public static final class Server {
         private static final float[] DAMAGE_REDUCTION_BY_MILESTONE = {0.5f, 0.7f, 0.9f};
+        public static void playDeviationSound(ServerPlayer player) {
+            AbilitySoundFeedback.playThrottled(player, "academy:vector_deviation", 10,
+                    SoundEvents.VECTOR_REFLECTION.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
+        }
+
         private static final ThreadLocal<Integer> HEALTH_WRITE_LIMIT_BYPASS =
                 ThreadLocal.withInitial(() -> 0);
         private static final ThreadLocal<@Nullable Deque<HealthReductionContext>> HEALTH_REDUCTION_CONTEXT =
@@ -227,6 +239,9 @@ public class VectorDeviation extends Skill {
             if (!skill.isEnabled(player)) {
                 clearState(player);
                 VectorReflection.Server.clearProtection(player);
+            } else {
+                ControlSovereignty.maintain(player, skill.getKey(), isActive(player));
+                VectorReflection.Server.purgeProtectedEffects(player);
             }
         }
 
@@ -377,6 +392,7 @@ public class VectorDeviation extends Skill {
         }
 
         private static void clearState(ServerPlayer player) {
+            ControlSovereignty.maintain(player, Skills.VECTOR_DEVIATION.get().getKey(), false);
             VectorContinuousInterceptionLeases.clear(player);
             VectorInterceptionTickets.clear(player);
             VectorCompatibilityEffectLimiter.clear(player);
@@ -553,7 +569,7 @@ public class VectorDeviation extends Skill {
                             var direction = refractedDirection(player.getLookAngle(), incomingDirection);
                             VectorReflection.Server.spawnGlowCircle(
                                     player, direction, mirrorPoint);
-                            VectorReflection.Server.playReflectionSound(player);
+                            playDeviationSound(player);
                         }
                     },
                     true
@@ -568,7 +584,7 @@ public class VectorDeviation extends Skill {
             var executed = skill.executeContinuous(
                     player,
                     _ -> VectorReflection.Server.projectileReflectionCost(0.0),
-                    (_, _) -> VectorReflection.Server.playReflectionSound(player),
+                    (_, _) -> playDeviationSound(player),
                     true
             );
             if (executed) VectorReflection.Server.deactivateAfterVectorChargeIfNeeded(player);
@@ -623,7 +639,7 @@ public class VectorDeviation extends Skill {
                 VectorProjectileStateAdapter.applyRedirect(projectile, refracted, previousOwner);
                 VectorReflection.Server.spawnGlowCircle(
                         player, refracted, projectile.position());
-                VectorReflection.Server.playReflectionSound(player);
+                playDeviationSound(player);
             }, true);
             if (executed) VectorReflection.Server.deactivateAfterVectorChargeIfNeeded(player);
             return executed;
@@ -636,7 +652,10 @@ public class VectorDeviation extends Skill {
         public static void onPlayerTick(PlayerTickEvent.Post event) {
             if (!(event.getEntity() instanceof ServerPlayer player)) return;
             var skill = Skills.VECTOR_DEVIATION.get();
-            if (!skill.isEnabled(player)) return;
+            if (!skill.isEnabled(player)) {
+                ControlSovereignty.maintain(player, skill.getKey(), false);
+                return;
+            }
             if (!AbilitySystemServer.getSystem(player).ensurePermanentOccupation(
                     player.getUUID(), skill.getMaintenanceCost(player), skill)) {
                 Server.forceDeactivate(player);
@@ -647,6 +666,7 @@ public class VectorDeviation extends Skill {
                 Server.forceDeactivate(player);
                 return;
             }
+            ControlSovereignty.maintain(player, skill.getKey(), true);
             VectorReflection.Server.maintainProtection(player);
             var box = player.getBoundingBox().inflate(INTERCEPT_MARGIN);
             for (var projectile : player.level().getEntitiesOfClass(Projectile.class, box, Entity::isAlive)) {

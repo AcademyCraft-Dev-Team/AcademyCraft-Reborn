@@ -46,6 +46,12 @@ import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.gametest.GameTestData;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.academy.internal.server.ability.electromaster.MagneticLevitation;
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
+import org.academy.internal.server.ability.SovereigntyRecheck;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import java.util.List;
 import java.util.UUID;
@@ -64,7 +70,7 @@ public final class ShieldAndMagneticRegressionGameTests {
 
     @SubscribeEvent
     private static void registerTests(RegisterGameTestsEvent event) {
-        for (var scenario : List.of("shield_paths", "beam_probe", "resistance_damage", "magnetic_flight")) {
+        for (var scenario : List.of("shield_paths", "beam_probe", "resistance_damage", "magnetic_flight", "sovereignty")) {
             var environment = event.registerEnvironment(AcademyCraft.academy("shield_magnetic/" + scenario),
                     new TestEnvironmentDefinition.AllOf(List.of()));
             event.registerTest(AcademyCraft.academy("shield_magnetic_" + scenario), new Instance(GameTestData.of(
@@ -91,6 +97,28 @@ public final class ShieldAndMagneticRegressionGameTests {
 
     private static void check(GameTestHelper helper, boolean condition, String message) {
         helper.assertTrue(condition, Component.literal(message));
+    }
+
+    private static void sovereignty(GameTestHelper helper, ServerPlayer player) {
+        var stack = new ItemStack(Items.BOW);
+        var hand = InteractionHand.MAIN_HAND;
+        player.setItemInHand(hand, stack);
+        player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.ARROW));
+        java.util.function.Supplier<InteractionResult> replay = () -> SovereigntyRecheck.use(player, hand, stack);
+        check(helper, SovereigntyRecheck.check(player, () -> InteractionResult.FAIL, replay) == InteractionResult.FAIL
+                && !player.isUsingItem(), "Ordinary failure is preserved");
+        try (var lease = ControlSovereignty.grant(player, TYPE)) {
+            check(helper, ControlSovereignty.isSovereign(player), "Granted control");
+            SovereigntyRecheck.check(player, () -> {
+                SovereigntyRecheck.reached();
+                return InteractionResult.FAIL;
+            }, replay);
+            check(helper, !player.isUsingItem(), "A real refusal must not be retried");
+            SovereigntyRecheck.check(player, () -> InteractionResult.FAIL, replay);
+            check(helper, player.isUsingItem(), "An intercepted bow use is recovered");
+            player.stopUsingItem();
+        }
+        check(helper, !ControlSovereignty.isSovereign(player), "Released control");
     }
 
     private static void shieldPaths(GameTestHelper helper, ServerPlayer attacker, ServerPlayer defender) {
@@ -214,6 +242,7 @@ public final class ShieldAndMagneticRegressionGameTests {
                     case "beam_probe" -> beamProbe(helper, attacker, defender);
                     case "resistance_damage" -> resistanceDamage(helper, attacker, defender);
                     case "magnetic_flight" -> magneticFlight(helper, attacker);
+                    case "sovereignty" -> sovereignty(helper, attacker);
                     default -> throw new IllegalArgumentException(scenario);
                 }
                 helper.succeed();

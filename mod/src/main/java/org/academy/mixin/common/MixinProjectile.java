@@ -1,6 +1,6 @@
 package org.academy.mixin.common;
 
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -23,6 +23,7 @@ public abstract class MixinProjectile {
     private void academy$reflectNearProtectedPlayer(CallbackInfo ci) {
         var projectile = (Projectile) (Object) this;
         if (projectile.level().isClientSide()) return;
+        if (org.academy.api.server.ability.VectorGuardActions.intercept(projectile)) return;
         VectorAttackAttributionResolver.captureProjectileOwner(projectile);
         if (VectorProjectileRedirects.isRedirected(projectile)) {
             VectorProjectileTargeting.maintainRedirectTarget(projectile);
@@ -34,13 +35,13 @@ public abstract class MixinProjectile {
                 .inflate(1.5);
         var owner = projectile.getOwner();
         var closest = projectile.level().getEntitiesOfClass(Player.class, path, candidate ->
-                        candidate instanceof ServerPlayer player
+                        candidate instanceof LivingEntity player
                                 && candidate != owner
                                 && VectorProjectileInterceptionService.canIntercept(player, projectile))
                 .stream()
                 .min(Comparator.comparingDouble(projectile::distanceToSqr))
                 .orElse(null);
-        if (closest instanceof ServerPlayer player) {
+        if (closest instanceof LivingEntity player) {
             VectorProjectileInterceptionService.intercept(player, projectile);
         }
     }
@@ -49,13 +50,18 @@ public abstract class MixinProjectile {
     private void academy$reflectProtectedPlayerHit(HitResult result, CallbackInfo ci) {
         var projectile = (Projectile) (Object) this;
         if (projectile.level().isClientSide() || !(result instanceof EntityHitResult entityHit)) return;
+        if (entityHit.getEntity() instanceof net.minecraft.world.entity.LivingEntity target
+                && org.academy.api.server.ability.VectorGuardActions.intercept(projectile, target)) {
+            ci.cancel();
+            return;
+        }
         if (VectorProjectileTargeting.blocksVectorDefenderHit(
                 projectile, entityHit.getEntity())) {
             VectorProjectileTargeting.maintainRedirectTarget(projectile);
             ci.cancel();
             return;
         }
-        if (entityHit.getEntity() instanceof ServerPlayer player
+        if (entityHit.getEntity() instanceof LivingEntity player
                 && VectorProjectileInterceptionService.intercept(player, projectile)) {
             ci.cancel();
         }

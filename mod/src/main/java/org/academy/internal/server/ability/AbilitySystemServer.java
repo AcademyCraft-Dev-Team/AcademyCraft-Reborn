@@ -1,5 +1,7 @@
 package org.academy.internal.server.ability;
 
+import org.academy.api.server.ability.AbilityResourceAccount;
+
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -351,7 +353,7 @@ public final class AbilitySystemServer implements SkillSystem {
         var started = developData.start(new DevelopAction() {
             @Override
             public int getTotalTicks() {
-                return 400; // 20 seconds
+                return 400;
             }
 
             @Override
@@ -1078,10 +1080,25 @@ public final class AbilitySystemServer implements SkillSystem {
         return tryTimedOccupation(uuid, amount, skill, iterationTicks);
     }
 
+    public static AbilityResourceAccount resourceAccount(ServerPlayer player, Skill skill, int iterationPoints) {
+        return getSystem(player).playerCPManager.resourceAccount(player, skill, iterationPoints);
+    }
+
     public float quoteTimedOccupation(ServerPlayer player, float amount, Skill skill) {
         if (!Float.isFinite(amount) || amount < 0) throw new IllegalArgumentException("Invalid occupation cost");
         var adjusted = skill.adjustProficiencyCost(player, SkillProficiencyProfile.CostKind.DYNAMIC, amount);
         return Math.max(0, adjusted * playerCPManager.getCalculationIntensity(player.getUUID()));
+    }
+
+    public boolean tryTimedOccupationIf(ServerPlayer player, float amount, Skill skill, BooleanSupplier action) {
+        if (!Float.isFinite(amount) || amount < 0) return false;
+        var adjusted = skill.adjustProficiencyCost(player, SkillProficiencyProfile.CostKind.DYNAMIC, amount);
+        var scaled = adjusted * SkillTuning.costMultiplier(minecraftServer, skill);
+        if (!Float.isFinite(scaled) || scaled < 0) return false;
+        var actual = Math.max(0, scaled * playerCPManager.getCalculationIntensity(player.getUUID()));
+        return playerCPManager.tryOccupationIf(player.getUUID(), actual, skill,
+                resolveIterationPoints(skill.getIterationTicks(player), scaled),
+                () -> EntityMotionGuard.callWithMotionSource(player, action::getAsBoolean));
     }
 
     public boolean tryTimedOccupation(ServerPlayer player, float amount, Skill skill) {
@@ -1531,5 +1548,21 @@ public final class AbilitySystemServer implements SkillSystem {
                 });
             });
         }
+    }
+
+    public void setPlayerEquipmentMaxCpBonus(UUID uuid, Identifier source, float bonus) {
+        playerCPManager.setEquipmentMaxCpBonus(uuid, source, bonus);
+    }
+
+    public void setPlayerEquipmentMaxCpBonuses(UUID uuid, Map<Identifier, Float> bonuses) {
+        playerCPManager.setEquipmentMaxCpBonuses(uuid, bonuses);
+    }
+
+    public void refreshPlayerCommonSkillBonuses(UUID uuid) {
+        playerCPManager.refreshCommonSkillBonuses(uuid);
+    }
+
+    public AbilityResourceAccount itemCpAccount(ServerPlayer player, net.minecraft.world.item.Item item, int iterationPoints) {
+        return playerCPManager.itemCpAccount(player, item, iterationPoints);
     }
 }

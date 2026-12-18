@@ -14,8 +14,6 @@ class AbilityProgramSpatialRangesTest {
     void builtInCategoriesUseOneDifferentialForQueriesAndActions() {
         var expected = Map.of(
                 AbilityCategoryNames.TELEPORT, 64.0,
-                AbilityCategoryNames.MENTALOUT, 64.0,
-                AbilityCategoryNames.DARKMATTER, 48.0,
                 AbilityCategoryNames.ELECTROMASTER, 48.0,
                 AbilityCategoryNames.MELTDOWNER, 32.0,
                 AbilityCategoryNames.AEROMANIP, 32.0,

@@ -57,6 +57,7 @@ public final class FriendlyFireSetting {
         if (attacker == null || target == null) return false;
         if (PvpSetting.shouldPrevent(attacker, target)) return true;
         if (isFriendlyFireEnabled(attacker)) return false;
+        if (target instanceof org.academy.internal.common.world.entity.misaka.MisakaSisterEntity) return true;
         if (target instanceof Player victim && victim != attacker
                 && TeamRelations.areTeammates(attacker, victim)) return true;
         var owner = getOwnerEntity(target);

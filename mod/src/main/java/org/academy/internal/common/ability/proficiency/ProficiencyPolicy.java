@@ -26,6 +26,14 @@ public final class ProficiencyPolicy {
     public static final int HARD_MAX_CAPTURED_PROJECTILES = 16;
     public static final int HARD_MAX_BONUS_ENTITIES_PER_TICK = 96;
     private static volatile Snapshot clientSnapshot = Snapshot.DEFAULT;
+    private static final java.util.Map<String, java.util.function.Predicate<Snapshot>> RESTRICTIONS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static void registerRestriction(String skill, java.util.function.Predicate<Snapshot> restriction) {
+        if (RESTRICTIONS.putIfAbsent(skill, restriction) != null) {
+            throw new IllegalStateException("Duplicate restriction for " + skill);
+        }
+    }
 
     private ProficiencyPolicy() {
     }
@@ -47,8 +55,10 @@ public final class ProficiencyPolicy {
             case SkillNames.MINING_BEAM -> !policy.allowMiningBeamSmelting();
             case SkillNames.AREA_TELEPORT_SELECT -> !policy.allowAreaTeleportTransforms()
                     || !policy.allowAreaTeleportSwap();
-            case SkillNames.MENTAL_TAKEOVER -> !policy.allowMentalTakeoverExtendedControls();
-            default -> false;
+            default -> {
+                var restriction = RESTRICTIONS.get(skill.getKey().getPath());
+                yield restriction != null && restriction.test(policy);
+            }
         };
     }
 
@@ -79,7 +89,7 @@ public final class ProficiencyPolicy {
             int maxAreaTeleportAxis,
             int maxCapturedProjectiles,
             int maxBonusEntitiesPerTick
-    ) {
+    ) implements org.academy.api.common.ability.AbilityDescriptionFormatter.Policy {
         public static final Snapshot DEFAULT = new Snapshot(
                 true, true, true, true, true,
                 HARD_MAX_AREA_TELEPORT_AXIS,

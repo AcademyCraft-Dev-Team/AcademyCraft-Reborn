@@ -13,28 +13,23 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import org.academy.AcademyCraft;
+import org.academy.internal.server.entity.SurvivalDefense;
+import org.academy.api.server.entity.VitalSuppressionService;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.ability.teleport.skills.lv5.Flashing;
-import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
-import org.academy.internal.server.damage.HealthLossGuards;
-import org.academy.internal.server.entity.SurvivalDefense;
 
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
 
-/**
- * Server-owned, instance-scoped projection. Reconciliation never publishes damage callbacks.
- */
 @EventBusSubscriber
 public final class TrueHealthOffsetRuntime {
-    public static final ThreadLocal<Boolean> RAW_READ = ThreadLocal.withInitial(() -> false);
     private static final String SAVE_KEY = "academy_true_health_offset";
     private static final Set<LivingEntity> ACTIVE = Collections.newSetFromMap(new IdentityHashMap<>());
     private static final ClassValue<Boolean> BASE_HEALTH_READER = new ClassValue<>() {
-        @Override
-        protected Boolean computeValue(Class<?> type) {
+        @Override protected Boolean computeValue(Class<?> type) {
             try {
                 return type.getMethod("getHealth").getDeclaringClass() == LivingEntity.class;
             } catch (ReflectiveOperationException ignored) {
@@ -43,28 +38,56 @@ public final class TrueHealthOffsetRuntime {
         }
     };
 
-    private TrueHealthOffsetRuntime() {
-    }
+    private TrueHealthOffsetRuntime() {}
 
     public static float effectiveHealth(LivingEntity entity) {
-        var raw = EntityControlApi.getAuthoritativeHealth(entity);
-        var state = ((HealthOffsetAccess) entity).academy$getHealthOffset();
-        if (state == null) return raw;
-        var offset = Double.longBitsToDouble(state.encodedOffset ^ state.mask);
-        if (!Double.isFinite(offset) || offset < 0) return raw;
-        return Math.min(raw, (float) Math.max(0, state.maximum - offset));
+        if (!VitalSuppressionService.isRawRead(entity)) {
+            if (org.academy.internal.server.entity.EntityDeathRuntime.isLethal(entity)) return 0;
+            float protectedHealth = VitalSuppressionService.protectedHealth(entity);
+            if (!Float.isNaN(protectedHealth)) return protectedHealth;
+        }
+        if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) {
+            return projectHealth(entity, org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.health(entity, 1.0f));
+        }
+        float raw = EntityControlApi.getAuthoritativeHealth(entity);
+        if (VitalSuppressionService.isRawRead(entity)) return raw;
+
+        if (overridesHealth(entity) && "vanilla".equals(EntityControlApi.describeTrueHealthLocator(entity))) {
+            float maximum = EntityControlApi.getTrueMaxHealth(entity);
+            if (Float.isFinite(maximum) && maximum > 0 && raw > maximum) raw = maximum;
+        }
+        return projectHealth(entity, applyStoredOffset(entity, raw));
     }
 
-    /**
-     * Only promise projection for a verified base reader and its actual health storage.
-     */
+    public static float applyStoredOffset(LivingEntity entity, float observed) {
+        var state = ((HealthOffsetAccess) entity).academy$getHealthOffset();
+        if (state == null) return observed;
+        double offset = Double.longBitsToDouble(state.encodedOffset ^ state.mask);
+        if (!Double.isFinite(offset) || offset < 0) return observed;
+        return Math.min(observed, (float) Math.max(0, state.maximum - offset));
+    }
+
+    private static float projectHealth(LivingEntity entity, float observed) {
+        var projected = VitalSuppressionService.projectedHealth(entity, observed);
+        return Float.isFinite(projected) ? projected : observed;
+    }
+
+    public static boolean overridesHealth(LivingEntity entity) {
+        return !BASE_HEALTH_READER.get(entity.getClass());
+    }
+
     public static boolean supports(LivingEntity entity) {
-        return entity instanceof HealthOffsetAccess && BASE_HEALTH_READER.get(entity.getClass())
+        if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) return false;
+        return entity instanceof HealthOffsetAccess && !overridesHealth(entity)
                 && EntityControlApi.describeTrueHealthLocator(entity).equals("vanilla");
     }
 
     public static boolean permits(LivingEntity entity, float expected) {
+        if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) {
+            return Float.isFinite(expected) && expected >= 0.0f;
+        }
         if (SurvivalDefense.applyHealthReadGuard(entity, expected) > expected + 0.0001f) return false;
+        if (org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.active(entity)) return false;
         if (entity instanceof ServerPlayer player) {
             if (VectorReflection.Server.usesFullInstanceProtection(player)
                     || Flashing.Server.blocksNegativeHealthWrite(player, expected)) return false;
@@ -74,11 +97,18 @@ public final class TrueHealthOffsetRuntime {
         return true;
     }
 
-    /**
-     * Called once per accepted true hit, never by maintenance or ordinary damage.
-     */
     public static boolean install(LivingEntity entity, float expected) {
-        if (!(entity.level() instanceof ServerLevel) || !supports(entity)
+        return supports(entity) && install(entity, expected, false);
+    }
+
+    public static boolean installIntent(LivingEntity entity, float expected) {
+        return overridesHealth(entity) && entity instanceof HealthOffsetAccess
+                && !org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)
+                && install(entity, expected, true);
+    }
+
+    private static boolean install(LivingEntity entity, float expected, boolean useCombatReader) {
+        if (!(entity.level() instanceof ServerLevel)
                 || !Float.isFinite(expected) || expected < 0 || !permits(entity, expected)) return false;
         double maximum = EntityControlApi.getTrueMaxHealth(entity);
         if (!Double.isFinite(maximum) || maximum <= 0 || expected > maximum) return false;
@@ -86,7 +116,7 @@ public final class TrueHealthOffsetRuntime {
         var previous = access.academy$getHealthOffset();
         var state = new HealthOffsetState(maximum, expected, entity.level().getGameTime());
         access.academy$setHealthOffset(state);
-        var observed = entity.getHealth();
+        float observed = useCombatReader ? effectiveHealth(entity) : entity.getHealth();
         if (!Float.isFinite(observed) || Math.abs(observed - expected) > 0.05f) {
             access.academy$setHealthOffset(previous);
             return false;
@@ -104,6 +134,7 @@ public final class TrueHealthOffsetRuntime {
     }
 
     public static void commitDeath(LivingEntity entity) {
+        if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) return;
         var state = ((HealthOffsetAccess) entity).academy$getHealthOffset();
         if (state == null) return;
         state.dead = true;
@@ -111,15 +142,13 @@ public final class TrueHealthOffsetRuntime {
         persistAndSync(entity);
     }
 
-    /**
-     * Called after normal damage: retain the already committed loss without refreshing timeout.
-     */
     public static void afterOrdinaryDamage(LivingEntity entity) {
+        if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) return;
         var state = ((HealthOffsetAccess) entity).academy$getHealthOffset();
         if (state == null || state.dead
-                || TrueDamageCompatibility.isHurtNotification(entity)) return;
-        var offset = Double.longBitsToDouble(state.encodedOffset ^ state.mask);
-        var observed = entity.getHealth();
+                || org.academy.internal.common.world.damagesource.TrueDamageCompatibility.isHurtNotification(entity)) return;
+        double offset = Double.longBitsToDouble(state.encodedOffset ^ state.mask);
+        float observed = entity.getHealth();
         if (Double.isFinite(offset) && Float.isFinite(observed)) {
             state.encodedOffset = Double.doubleToRawLongBits(Math.max(offset, state.maximum - observed)) ^ state.mask;
             persistAndSync(entity);
@@ -130,11 +159,8 @@ public final class TrueHealthOffsetRuntime {
         if (!(entity.level() instanceof ServerLevel)) return;
         var state = ((HealthOffsetAccess) entity).academy$getHealthOffset();
         if (state == null) return;
-        var offset = Double.longBitsToDouble(state.encodedOffset ^ state.mask);
-        if (!Double.isFinite(offset) || offset < 0) {
-            clear(entity);
-            return;
-        }
+        double offset = Double.longBitsToDouble(state.encodedOffset ^ state.mask);
+        if (!Double.isFinite(offset) || offset < 0) { clear(entity); return; }
         var tag = new CompoundTag();
         tag.putLong("value", state.encodedOffset);
         tag.putLong("mask", state.mask);
@@ -147,31 +173,32 @@ public final class TrueHealthOffsetRuntime {
     }
 
     private static void reconcile(LivingEntity entity) {
-        if (entity.isRemoved()) {
-            ACTIVE.remove(entity);
+        if (org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)) {
+            clear(entity);
             return;
         }
+        if (entity.isRemoved()) { ACTIVE.remove(entity); return; }
         var state = ((HealthOffsetAccess) entity).academy$getHealthOffset();
-        if (state == null) {
-            ACTIVE.remove(entity);
-            return;
-        }
+        if (state == null) { ACTIVE.remove(entity); return; }
         if (entity.dead) {
             state.dead = true;
             state.encodedOffset = Double.doubleToRawLongBits(state.maximum) ^ state.mask;
         }
         state.advance(entity.level().getGameTime(), EntityControlApi.getTrueMaxHealth(entity));
-        var offset = Double.longBitsToDouble(state.encodedOffset ^ state.mask);
-        if (!state.dead && offset <= 0) {
-            clear(entity);
-            return;
-        }
-        var ceiling = (float) Math.max(0, state.maximum - offset);
-        if (EntityControlApi.getAuthoritativeHealth(entity) > ceiling) {
-            HealthLossGuards.maintenance(entity,
+        double offset = Double.longBitsToDouble(state.encodedOffset ^ state.mask);
+        if (!state.dead && offset <= 0) { clear(entity); return; }
+        float ceiling = (float) Math.max(0, state.maximum - offset);
+        if (EntityControlApi.getAuthoritativeHealth(entity) > ceiling && needsPhysicalClamp(entity, ceiling)) {
+            org.academy.internal.server.damage.HealthLossGuards.maintenance(entity,
                     () -> EntityControlApi.forceSetTrueHealth(entity, ceiling));
         }
         persistAndSync(entity);
+    }
+
+    private static boolean needsPhysicalClamp(LivingEntity entity, float ceiling) {
+        if (!overridesHealth(entity) || !"vanilla".equals(EntityControlApi.describeTrueHealthLocator(entity))) return true;
+
+        return entity.getEntityData().get(net.minecraft.world.entity.LivingEntity.DATA_HEALTH_ID) > ceiling;
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -182,25 +209,23 @@ public final class TrueHealthOffsetRuntime {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void afterServerTick(ServerTickEvent.Post event) {
-        // Also advances paused entities; multiple logical entity ticks cannot accelerate decay.
+
         for (var entity : ACTIVE.toArray(LivingEntity[]::new)) reconcile(entity);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void join(EntityJoinLevelEvent event) {
         if (event.isCanceled() || !(event.getLevel() instanceof ServerLevel)
-                || !(event.getEntity() instanceof LivingEntity entity) || !supports(entity)) return;
+                || !(event.getEntity() instanceof LivingEntity entity)) return;
         var saved = entity.getPersistentData().getCompound(SAVE_KEY).orElse(null);
-        if (saved == null) return;
-        var maximum = saved.getDoubleOr("maximum", Double.NaN);
-        var offset = Double.longBitsToDouble(saved.getLongOr("value", 0) ^ saved.getLongOr("mask", 0));
-        var now = entity.level().getGameTime();
-        var hit = saved.getLongOr("hit", now - 400);
+        if (saved == null || org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState.protects(entity)
+                || !overridesHealth(entity) && !supports(entity)) return;
+        double maximum = saved.getDoubleOr("maximum", Double.NaN);
+        double offset = Double.longBitsToDouble(saved.getLongOr("value", 0) ^ saved.getLongOr("mask", 0));
+        long now = entity.level().getGameTime();
+        long hit = saved.getLongOr("hit", now - 400);
         if (!Double.isFinite(maximum) || maximum <= 0 || !Double.isFinite(offset)
-                || offset < 0 || offset > maximum || hit > now) {
-            clear(entity);
-            return;
-        }
+                || offset < 0 || offset > maximum || hit > now) { clear(entity); return; }
         var state = new HealthOffsetState(maximum, maximum - offset, hit);
         state.advancedAt = Math.clamp(saved.getLongOr("advanced", hit), hit, now);
         state.dead = saved.getBooleanOr("dead", false);
@@ -223,7 +248,5 @@ public final class TrueHealthOffsetRuntime {
     }
 
     @SubscribeEvent
-    public static void stop(ServerStoppedEvent event) {
-        ACTIVE.clear();
-    }
+    public static void stop(ServerStoppedEvent event) { ACTIVE.clear(); }
 }

@@ -1,38 +1,38 @@
 package org.academy.internal.common.ability.program.registry;
 
+import org.academy.api.common.ability.program.ProgramBindings;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
-import org.academy.internal.common.ability.mentalout.precision.PrecisionGraph;
+import org.academy.internal.common.ability.program.precision.PrecisionGraph;
+import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Stable resource identifiers used when importing the original Precision Operation format.
- */
 public final class PrecisionProgramNodeIds {
     public static final Identifier ON_CAST = AcademyCraft.academy("program/entry/on_cast");
+    public static final Identifier FILTER_MENTAL_IMMUNITY = AcademyCraft.academy("program/" + ProgramBindings.CONTROL + "/filter/mental_immunity");
 
     private static final String[] PATHS = {
             "target/caster",
-            "mentalout/roster",
-            "mentalout/intrusion_target",
+            ProgramBindings.CONTROL + "/roster",
+            ProgramBindings.CONTROL + "/intrusion_target",
             "target/look_living",
             "target/nearby_living",
             "filter/alive",
             "filter/distance",
             "filter/allies",
             "filter/enemies",
-            "mentalout/filter/control_supported",
+            ProgramBindings.CONTROL + "/filter/control_supported",
             "collection/exclude",
             "collection/nearest",
             "collection/limit",
-            "mentalout/action/target_misidentification",
-            "mentalout/action/mental_stupor",
-            "mentalout/action/impression_manipulation",
-            "mentalout/action/perception_mask",
-            "mentalout/action/start_intrusion",
-            "mentalout/action/end_intrusion",
+            ProgramBindings.CONTROL + "/action/target_misidentification",
+            ProgramBindings.CONTROL + "/action/mental_stupor",
+            ProgramBindings.CONTROL + "/action/impression_manipulation",
+            ProgramBindings.CONTROL + "/action/perception_mask",
+            ProgramBindings.CONTROL + "/action/start_intrusion",
+            ProgramBindings.CONTROL + "/action/end_intrusion",
             "filter/targeted_by",
             "filter/hostile_to",
             "filter/last_damaged_by",
@@ -42,10 +42,10 @@ public final class PrecisionProgramNodeIds {
             "filter/entity_type",
             "filter/health",
             "filter/has_target",
-            "mentalout/filter/affected",
-            "mentalout/action/path_to",
-            "mentalout/action/view_control",
-            "mentalout/action/remove_control",
+            ProgramBindings.CONTROL + "/filter/affected",
+            ProgramBindings.CONTROL + "/action/path_to",
+            ProgramBindings.CONTROL + "/action/view_control",
+            ProgramBindings.CONTROL + "/action/remove_control",
             "target/current_target",
             "target/last_attacker",
             "collection/entity_to_set",
@@ -58,7 +58,7 @@ public final class PrecisionProgramNodeIds {
             "filter/health_below",
             "filter/visible_from",
             "target/sight_position",
-            "mentalout/action/guard_mode",
+            ProgramBindings.CONTROL + "/action/guard_mode",
             "target/nearby_all_entities",
             "target/nearby_items",
             "target/nearby_projectiles",
@@ -85,7 +85,7 @@ public final class PrecisionProgramNodeIds {
         return AcademyCraft.academy("program/" + PATHS[kind.wireId()]);
     }
 
-    public static PrecisionGraph.NodeKind kind(Identifier id) {
+    public static PrecisionGraph.@Nullable NodeKind kind(Identifier id) {
         return KINDS_BY_ID.get(id);
     }
 

@@ -8,14 +8,12 @@ import org.academy.api.client.render.vfxgraph.curve.CurveBuffer;
 import org.academy.api.client.render.vfxgraph.curve.EffectCurveSource;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceProjector;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceSampler;
+import org.academy.api.client.render.vfxgraph.shape.SurfaceOcclusionSampler;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.IntConsumer;
 
-/**
- * 模拟帧上下文：dt、累计时间、随机源、黑板曲线/渐变、存活参数、本帧 spawn 批次、电弧缓冲。
- */
 public final class SimContext {
     private final float dt;
     private final float time;
@@ -34,6 +32,16 @@ public final class SimContext {
 
     public @Nullable EffectCurveSource arcSource(String name) {
         return arcSources.get(name);
+    }
+
+    private Map<String, SurfaceOcclusionSampler> occlusionSamplers = Map.of();
+
+    void setOcclusionSamplers(Map<String, SurfaceOcclusionSampler> samplers) {
+        occlusionSamplers = samplers;
+    }
+
+    public @Nullable SurfaceOcclusionSampler occlusionSampler(String name) {
+        return occlusionSamplers.get(name);
     }
 
     private Map<String, SurfaceSampler> samplers = Map.of();
@@ -142,9 +150,6 @@ public final class SimContext {
         return liveParams;
     }
 
-    /**
-     * 遍历本帧新粒子索引（由 incomingBatches 汇总）。
-     */
     public void forEachIncoming(IntConsumer action) {
         for (var batch : incomingBatches) {
             for (var i = batch.start(); i < batch.end(); i++) {
@@ -157,18 +162,12 @@ public final class SimContext {
         return overriddenParams.contains(paramId);
     }
 
-    /**
-     * 读取存活浮点参数（有绑定返回绑定值，无则返回默认）。
-     */
     public float paramFloat(String paramId, float defaultVal) {
         if (paramId.isEmpty()) return defaultVal;
         var v = liveParams.get(paramId);
         return v != null && v.type() == ValueType.FLOAT ? v.asFloat() : defaultVal;
     }
 
-    /**
-     * 读取存活 Vec3 参数的单个分量（index 0/1/2 = x/y/z）。
-     */
     public float paramVec3(String paramId, int index, float defaultVal) {
         if (paramId.isEmpty()) return defaultVal;
         var v = liveParams.get(paramId);
@@ -179,9 +178,6 @@ public final class SimContext {
         return defaultVal;
     }
 
-    /**
-     * 读取存活颜色参数的单个分量（index 0/1/2/3 = r/g/b/a）。
-     */
     public float paramColor(String paramId, int index, float defaultVal) {
         if (paramId.isEmpty()) return defaultVal;
         var v = liveParams.get(paramId);
@@ -192,46 +188,28 @@ public final class SimContext {
         return defaultVal;
     }
 
-    /**
-     * 获取黑板曲线。
-     */
     public @Nullable Curve curve(String id) {
         return curves.get(id);
     }
 
-    /**
-     * 获取黑板渐变。
-     */
     public @Nullable Gradient gradient(String id) {
         return gradients.get(id);
     }
 
-    /**
-     * 获取存活参数值。
-     */
     public @Nullable Value param(String id) {
         return liveParams.get(id);
     }
 
-    /**
-     * 设置存活参数（如果不存在）。
-     */
     public void paramIfAbsent(String id, Value value) {
         if (liveParams.containsKey(id)) return;
         liveParams.put(id, value);
         overriddenParams.add(id);
     }
 
-    /**
-     * 设置黑板曲线（如果不存在）。
-     */
     public void curveIfAbsent(String id, Curve curve) {
         curves.putIfAbsent(id, curve);
     }
 
-    /**
-     * 设置黑板渐变（如果不存在）。
-     */
     public void gradientIfAbsent(String id, Gradient gradient) {
         gradients.putIfAbsent(id, gradient);
     }

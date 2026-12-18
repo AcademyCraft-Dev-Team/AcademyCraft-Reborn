@@ -1,25 +1,32 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.level.ClipContext;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
-import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import org.academy.AcademyCraft;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
+import org.academy.internal.client.hud.ability.ToggleStatusHud;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
@@ -27,22 +34,33 @@ import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.common.structure.StructureQueries;
+import org.academy.api.server.ability.AbilitySoundFeedback;
+import org.academy.api.server.ability.AcceleratorVisualEffects;
+import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.api.server.ability.AbilityActorContext;
+import org.academy.api.server.ability.AbilityCastRequest;
+import org.academy.api.server.ability.AbilityExecutionHandle;
+import org.academy.api.server.ability.AbilitySkillExecutor;
+import org.academy.api.server.ability.EntityAbilityService;
+import org.academy.api.server.ability.WorldBlockTargets;
+import org.academy.api.server.entity.EntityExecutionHandle;
+import org.academy.api.server.entity.EntityExecutionState;
+import org.academy.api.server.entity.EntityExecutionService;
+import org.academy.api.server.entity.VitalSuppressionLease;
+import org.academy.api.server.entity.VitalSuppressionService;
 import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.internal.client.hud.ability.ToggleStatusHud;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWing;
 import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.attachment.AttachmentTypes;
-import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
 import org.academy.internal.common.world.damagesource.DamageTypes;
-import org.academy.internal.common.world.damagesource.ReflectedSkillDamageSource;
-import org.academy.internal.server.ability.AbilitySystemServer;
-import org.jspecify.annotations.Nullable;
+import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -51,14 +69,21 @@ import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
+import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
+import java.util.function.Predicate;
+
+import static com.mojang.blaze3d.platform.InputConstants.*;
 
 public final class CrossingTheAbyss extends Skill {
     private static final float RESERVED_CP = 100.0f;
+    public static final int SEPARATION_CP = 240;
+    public static final int SEPARATION_DELAY_TICKS = 20;
+    public static final int SEPARATION_ITERATION_POINTS = 80;
+    public static final double SEPARATION_RANGE = 32.0;
 
     public CrossingTheAbyss() {
         super(Builder.of(AbilityCategories.ACCELERATOR.get())
@@ -67,9 +92,9 @@ public final class CrossingTheAbyss extends Skill {
                 .energyCost(100_000)
                 .passive()
                 .initiallyDisabled()
-                .hidden()
                 .maintenanceCost(RESERVED_CP)
-                .iterationTicks(20)
+                .cpCost(SEPARATION_CP)
+                .iterationTicks(SEPARATION_ITERATION_POINTS)
                 .maxStacks(NO_STACK_LIMIT)
                 .dependsOn(Skills.WHITE_WING)
                 .devCondition(new DevCondition.LevelCondition(AbilityLevel.LEVEL5))
@@ -83,8 +108,13 @@ public final class CrossingTheAbyss extends Skill {
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
         InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, Client.CONFIG.getKeyBinding(
                 Client.KEY_NAME_TOGGLE,
-                InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_L, InputConstants.RELEASE, InputConstants.MOD_ALT)
+                InputSystem.combo(InputSystem.InputType.KEYBOARD, KEY_L, RELEASE, MOD_ALT)
         ), _ -> Client.toggle());
+        InputSystem.addKeyBinding(Client.KEY_NAME_SEPARATE, Client.CONFIG.getKeyBinding(
+                Client.KEY_NAME_SEPARATE,
+                InputSystem.combo(InputSystem.InputType.KEYBOARD, KEY_L, RELEASE,
+                        MOD_ALT | MOD_CONTROL)
+        ), _ -> Client.separate());
         ToggleStatusHud.Companion.registerStateProvider(Skills.CROSSING_THE_ABYSS.get(), () -> {
             var player = Minecraft.getInstance().player;
             return player != null && player.getData(AttachmentTypes.CROSSING_THE_ABYSS_ACTIVE.get());
@@ -94,74 +124,181 @@ public final class CrossingTheAbyss extends Skill {
     @Override
     public void initServer(MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
+        EntityAbilityService.register(new AbilitySkillExecutor() {
+            @Override public Skill skill() { return CrossingTheAbyss.this; }
+            @Override public int minimumLevel() { return 5; }
+            @Override public int cooldownTicks() { return 0; }
+            @Override public double range() { return SEPARATION_RANGE; }
+            @Override
+            public AbilityExecutionHandle start(AbilityActorContext actor, AbilityCastRequest request,
+                                                Predicate<LivingEntity> permittedTarget) {
+                var target = request.target();
+                if (target == null || !permittedTarget.test(target)) return null;
+                var handle = EntityExecutionService.authorize(actor.subject(), target,
+                        SkillDamageSource.of(actor.subject(), skill(), DamageTypes.CTA),
+                        skill().getKey(), SEPARATION_DELAY_TICKS,
+                        () -> permittedTarget.test(target) && EntityAbilityService.canAct(actor.subject())
+                                && actor.subject().distanceToSqr(target) <= Math.pow(SEPARATION_RANGE
+                                * org.academy.api.server.ability.SkillTuning.rangeMultiplier(actor.subject().level(), skill()), 2)
+                                && StructureQueries.clearSightline((ServerLevel) actor.subject().level(),
+                                actor.subject().getEyePosition(), target.getBoundingBox().getCenter()));
+                if (handle != null) Server.playSeparationLock(actor.subject(), target, handle);
+                return handle;
+            }
+        });
     }
 
     public static final class Client {
         public static final AbilitySystemClient.SkillInfo SKILL_INFO = AbilitySystemClient.addSkillInfo(
                 AbilityCategories.ACCELERATOR.get(),
-                new AbilitySystemClient.SkillInfo(
-                        Skills.CROSSING_THE_ABYSS.get(),
-                        List.of(WhiteWing.Client.SKILL_INFO),
-                        R.textures.crossing_the_abyss_icon,
-                        180, 50
-                )
-        );
+                new AbilitySystemClient.SkillInfo(Skills.CROSSING_THE_ABYSS.get(),
+                        List.of(WhiteWing.Client.SKILL_INFO), R.textures.crossing_the_abyss_icon, 180, 50));
         public static final String KEY_NAME_TOGGLE = SkillNames.CROSSING_THE_ABYSS + "_toggle";
+        public static final String KEY_NAME_SEPARATE = SkillNames.CROSSING_THE_ABYSS + "_separate";
         public static Config CONFIG = new Config();
 
-        private Client() {
-        }
+        private Client() {}
 
         private static void toggle() {
             if (!AbilitySystemClient.beginToggleRequest(Skills.CROSSING_THE_ABYSS.get())) return;
             MisakaNetworkClient.send(TogglePacket.INSTANCE);
         }
 
+        private static void separate() {
+            var player = Minecraft.getInstance().player;
+            if (player != null && player.getData(AttachmentTypes.CROSSING_THE_ABYSS_ACTIVE.get())) {
+                MisakaNetworkClient.send(SeparatePacket.INSTANCE);
+            }
+        }
+
         public static class Config extends KeyBindingConfig {
             public static final class Action implements TypeHandler<Config> {
                 public static final TypeHandler<Config> INSTANCE = new Action();
-
-                private Action() {
-                }
-
-                @Override
-                public Config getDefault() {
-                    return new Config();
-                }
-
-                @Override
-                public Class<Config> getTypeClass() {
-                    return Config.class;
-                }
+                private Action() {}
+                @Override public Config getDefault() { return new Config(); }
+                @Override public Class<Config> getTypeClass() { return Config.class; }
             }
         }
     }
 
     public static final class Server {
-        private static final int REQUIRED_SURVIVED_LETHAL_RECORDS = 3;
-        private static final Map<UUID, PendingHit> PENDING_HITS = new ConcurrentHashMap<>();
-        private static final Map<UUID, HealLock> HEAL_LOCKS = new ConcurrentHashMap<>();
-        private static final Map<UUID, Integer> SURVIVED_LETHAL = new ConcurrentHashMap<>();
+        private static final java.util.Map<java.util.UUID, Long> EPOCHS = new java.util.concurrent.ConcurrentHashMap<>();
+        private static final int MAX_SUPPRESSIONS = 4096;
+        private static final List<SeparationPresentation> SEPARATION_POSES = new ArrayList<>();
 
-        private Server() {
-        }
+        private record SeparationPresentation(LivingEntity actor, ServerLevel level, EntityExecutionHandle handle) {}
+        private static final Map<SuppressionKey, Suppression> SUPPRESSIONS = new HashMap<>();
+        private static final Map<ShieldKey, ShieldSuppression> SHIELD_SUPPRESSIONS = new HashMap<>();
+
+        private Server() {}
 
         @SubscribePacket
         public static void handleToggle(TogglePacket packet) {
             var player = packet.getPacketListener().getPlayer();
             var skill = Skills.CROSSING_THE_ABYSS.get();
+            var wasEnabled = skill.isEnabled(player);
             skill.toggle(player);
+            if (!wasEnabled && skill.isEnabled(player)) {
+                AbilitySoundFeedback.play(player, SoundEvents.CROSSING_THE_ABYSS.get(), SoundSource.PLAYERS, 0.8f, 0.95f);
+            }
             sync(player, skill.isEnabled(player));
             if (!skill.isEnabled(player)) clearForAttacker(player);
         }
 
-        public static boolean isActive(@Nullable ServerPlayer player) {
-            return player != null
+        @SubscribePacket
+        public static void handleSeparate(SeparatePacket packet) {
+            var player = packet.getPacketListener().getPlayer();
+            var target = pickTarget(player);
+            if (target != null) trySeparate(player, target, 1.0f);
+        }
+
+        public static boolean isActive(ServerPlayer player) {
+            return player != null && player.isAlive() && !player.hasDisconnected()
                     && Skills.CROSSING_THE_ABYSS.get().isEnabled(player)
                     && player.getData(AttachmentTypes.CROSSING_THE_ABYSS_ACTIVE.get());
         }
 
+        public static EntityExecutionHandle trySeparate(ServerPlayer player, LivingEntity target, float costMultiplier) {
+            return trySeparate(player, target, costMultiplier, false);
+        }
+
+        public static EntityExecutionHandle tryProgramSeparation(ServerPlayer player, LivingEntity target, float costMultiplier) {
+            return trySeparate(player, target, costMultiplier, true);
+        }
+
+        private static EntityExecutionHandle trySeparate(ServerPlayer player, LivingEntity target,
+                float costMultiplier, boolean precision) {
+            var skill = Skills.CROSSING_THE_ABYSS.get();
+            if (!Float.isFinite(costMultiplier) || costMultiplier <= 0 || !canSeparate(player, target, precision)) return null;
+            var accepted = new EntityExecutionHandle[1];
+            var binding = precision ? org.academy.api.server.ability.program.PrecisionTarget.current(player) : null;
+            SkillAction action = (context, actualCost) -> {
+                if (!canSeparate(player, target, precision)) return;
+                var source = SkillDamageSource.of(player, skill, DamageTypes.CTA);
+                accepted[0] = EntityExecutionService.authorize(
+                        player, target, source, skill.getKey(), SEPARATION_DELAY_TICKS,
+                        () -> binding == null ? permittedSeparation(player, target, precision)
+                                : binding.valid() && binding.within(() -> permittedSeparation(player, target, true)));
+            };
+            if (precision) skill.executeActive(player, context -> SEPARATION_CP * costMultiplier, action);
+            else skill.executeActive(player, context -> SEPARATION_CP * costMultiplier, action);
+            if (accepted[0] != null) playSeparationLock(player, target, accepted[0]);
+            return accepted[0];
+        }
+
+        private static void playSeparationLock(LivingEntity actor, LivingEntity target, EntityExecutionHandle handle) {
+            if (actor.level() instanceof ServerLevel level) {
+                SEPARATION_POSES.add(new SeparationPresentation(actor, level, handle));
+                AbilityCastPresentation.triggerPose(actor, SkillCastPoseId.VECTOR_CHARGE_BRACE, SEPARATION_DELAY_TICKS);
+            }
+            AbilitySoundFeedback.play(target, SoundEvents.CROSSING_THE_ABYSS.get(), SoundSource.PLAYERS, 0.8f, 1.0f);
+            if (actor.level() == target.level()) AcceleratorVisualEffects.abyssSeparateLock(actor, target);
+        }
+
+        public static boolean canSeparate(ServerPlayer player, LivingEntity target) {
+            return canSeparate(player, target, false);
+        }
+
+        public static boolean canSeparate(ServerPlayer player, LivingEntity target, boolean precision) {
+            return permittedSeparation(player, target, precision)
+                    && !EntityExecutionService.isPreparing(target) && !EntityExecutionService.isTerminal(target);
+        }
+
+        private static boolean permittedSeparation(ServerPlayer player, LivingEntity target, boolean precision) {
+            if (player == null || !player.isAlive() || player.hasDisconnected()
+                    || (precision ? Skills.CROSSING_THE_ABYSS.get().getRuntimeData(player).isEmpty() : !isActive(player))
+                    || player.isSpectator() || target == null || target == player
+                    || target.isRemoved() || !target.isAlive()
+                    || target.isSpectator() || CtaFriendlyFireWhitelist.shouldProtect(player, target)
+                    || PvpSetting.shouldPrevent(player, target)) return false;
+            if (precision) {
+                var binding = org.academy.api.server.ability.program.PrecisionTarget.current(player);
+                if (binding != null) return binding.entity() == target && binding.valid();
+                return target.level() == player.level()
+                        && org.academy.internal.common.ability.program.ProgramReach.action(player).contains(target.position());
+            }
+            if (target.level() != player.level()) return false;
+            var range = Skills.CROSSING_THE_ABYSS.get().scaledRange(player, SEPARATION_RANGE);
+            return player.distanceToSqr(target) <= range * range
+                    && StructureQueries.clearSightline(player.level(), player.getEyePosition(),
+                    target.getBoundingBox().getCenter());
+        }
+
+        private static LivingEntity pickTarget(ServerPlayer player) {
+            if (!isActive(player)) return null;
+            var range = Skills.CROSSING_THE_ABYSS.get().scaledRange(player, SEPARATION_RANGE);
+            var origin = player.getEyePosition();
+            var direction = player.getLookAngle();
+            var end = WorldBlockTargets.clip(player, origin, origin.add(direction.scale(range)),
+                    ClipContext.Block.COLLIDER).position();
+            var hit = ProjectileUtil.getEntityHitResult(player.level(), player, origin, end,
+                    player.getBoundingBox().expandTowards(direction.scale(range)).inflate(1),
+                    entity -> entity instanceof LivingEntity living && living != player && living.isAlive(), 0.3f);
+            return hit != null && hit.getEntity() instanceof LivingEntity living ? living : null;
+        }
+
         public static void forceDeactivate(ServerPlayer player) {
+            if (player == null) return;
             var skill = Skills.CROSSING_THE_ABYSS.get();
             var data = skill.getRuntimeData(player).orElse(null);
             if (data != null && data.isEnabled()) {
@@ -177,215 +314,217 @@ public final class CrossingTheAbyss extends Skill {
             var skill = Skills.CROSSING_THE_ABYSS.get();
             var active = skill.isEnabled(player) && player.isAlive() && !player.hasDisconnected();
             if (active) {
-                var system = AbilitySystemServer.getSystem(player);
-                active = system.ensurePermanentOccupation(
+                active = AbilitySystemServer.getSystem(player).ensurePermanentOccupation(
                         player.getUUID(), skill.getMaintenanceCost(player), skill);
                 if (!active) forceDeactivate(player);
             } else if (skill.getRuntimeData(player).map(data -> data.isEnabled()).orElse(false)) {
                 forceDeactivate(player);
             }
             sync(player, active);
-            if (player.tickCount % 20 == 0) cleanup(player);
         }
 
         private static void sync(ServerPlayer player, boolean active) {
             var attachment = AttachmentTypes.CROSSING_THE_ABYSS_ACTIVE.get();
+            if (player.getData(attachment) != active) EPOCHS.merge(player.getUUID(), 1L, Long::sum);
             if (player.getData(attachment) != active) {
                 player.setData(attachment, active);
                 player.syncData(attachment);
             }
         }
 
-        private static void recordIncoming(LivingIncomingDamageEvent event) {
-            if (event.getEntity().level().isClientSide() || event.isCanceled() || event.getAmount() <= 0) return;
-            if (ReflectedSkillDamageSource.isReflected(event.getSource())) return;
-            var attacker = resolvePlayer(event.getSource());
-            var target = event.getEntity();
-            if (!isActive(attacker) || target == attacker
-                    || CtaFriendlyFireWhitelist.shouldProtect(attacker, target)) return;
-            var trueHealth = CTAEntityActuallyHurt.readTrueHealth(target);
-            if (!Float.isFinite(trueHealth) || trueHealth <= 0.0f) return;
-            PENDING_HITS.put(target.getUUID(), new PendingHit(
-                    attacker.getUUID(), trueHealth, event.getAmount(), target.level().getGameTime()
-            ));
-            EntityControlApi.capTrueHealthTemporarily(
-                    target,
-                    Math.max(0.0f, trueHealth - event.getAmount()),
-                    2L
-            );
-            EntityControlApi.banHeal(target, trueHealth);
-        }
-
         private static void commitDamage(LivingDamageEvent.Post event) {
-            if (event.getEntity().level().isClientSide()) return;
-            if (ReflectedSkillDamageSource.isReflected(event.getSource())) return;
             var target = event.getEntity();
-            var pending = PENDING_HITS.remove(target.getUUID());
-            if (pending == null) return;
-            if (target.level().getGameTime() - pending.gameTime > 2) {
-                releasePendingTarget(target);
+            if (!(target.level() instanceof ServerLevel) || !(event.getHealthDamage() > 0)) return;
+            float committedHealth = org.academy.api.server.damage.HealthDamageObservations
+                    .committedDamageHealth(target, event.getSource());
+            suppressCommittedDamage(target, event.getSource(), committedHealth);
+        }
+
+        private static void suppressCommittedDamage(LivingEntity target, DamageSource source, float committedHealth) {
+            if (!Float.isFinite(committedHealth)) return;
+            if (!(org.academy.api.server.damage.HealthDamageObservations.admittedDamage(target, source, 1.0f) > 0)) return;
+            var attacker = resolvePlayer(source);
+            if (!(target.level() instanceof ServerLevel) || !isActive(attacker) || target == attacker || target.isRemoved()
+                    || CtaFriendlyFireWhitelist.shouldProtect(attacker, target)) return;
+            var skill = Skills.CROSSING_THE_ABYSS.get();
+            var duration = VitalSuppressionService.UNTIL_RELEASED;
+            var key = new SuppressionKey(attacker.getUUID(), target.getUUID());
+            var existing = SUPPRESSIONS.get(key);
+            if (existing != null && existing.target() == target && existing.lease.refresh(duration)) {
+                VitalSuppressionService.recordCommittedHealth(target, committedHealth);
                 return;
             }
-            var attacker = resolvePlayer(event.getSource());
-            if (attacker == null || !attacker.getUUID().equals(pending.attackerId) || !isActive(attacker)) {
-                releasePendingTarget(target);
-                return;
-            }
-
-            var appliedDamage = event.getHealthDamage();
-            var expectedHealth = pending.healthBefore - appliedDamage;
-            var observedHealth = CTAEntityActuallyHurt.readTrueHealth(target);
-            if (expectedHealth > 0 && observedHealth > expectedHealth) {
-                EntityControlApi.forceSetTrueHealth(target, expectedHealth);
-            }
-            EntityControlApi.clearTemporaryTrueHealthCap(target);
-            if (!target.isAlive()) {
-                EntityControlApi.allowHeal(target);
-                HEAL_LOCKS.remove(target.getUUID());
-                SURVIVED_LETHAL.remove(target.getUUID());
-                return;
-            }
-
-            var ceiling = Math.max(0.0f, CTAEntityActuallyHurt.readTrueHealth(target));
-            HEAL_LOCKS.compute(target.getUUID(), (_, existing) -> new HealLock(
-                    attacker.getUUID(),
-                    existing == null ? ceiling : Math.min(existing.ceiling, ceiling)
-            ));
-            EntityControlApi.banHeal(target, ceiling);
-
-            if (expectedHealth > 0) return;
-            var survived = SURVIVED_LETHAL.merge(target.getUUID(), 1, Integer::sum);
-            if (survived >= REQUIRED_SURVIVED_LETHAL_RECORDS) {
-                forceGuardedDeath(attacker, target);
-                SURVIVED_LETHAL.remove(target.getUUID());
-                HEAL_LOCKS.remove(target.getUUID());
-                EntityControlApi.allowHeal(target);
+            {
+                if (existing != null) {
+                    existing.lease.close();
+                    SUPPRESSIONS.remove(key);
+                }
+                if (SUPPRESSIONS.size() >= MAX_SUPPRESSIONS) return;
+                var lease = VitalSuppressionService.acquireCommitted(target,
+                        Identifier.fromNamespaceAndPath("academy", "crossing_the_abyss/" + attacker.getUUID()),
+                        duration, committedHealth);
+                SUPPRESSIONS.put(key, new Suppression(attacker, target, lease));
             }
         }
 
-        private static void forceGuardedDeath(ServerPlayer attacker, LivingEntity target) {
-            var level = (ServerLevel) target.level();
-            var source = SkillDamageSource.of(
-                    attacker,
-                    Skills.CROSSING_THE_ABYSS.get(),
-                    DamageTypes.CTA
-            );
-            var trueHealth = CTAEntityActuallyHurt.readTrueHealth(target);
-            new CTAEntityActuallyHurt(target).actuallyHurt(
-                    source,
-                    Float.isFinite(trueHealth) ? Math.max(1.0f, trueHealth + 1.0f) : Float.MAX_VALUE,
-                    true
-            );
+        private static ServerPlayer resolvePlayer(DamageSource source) {
+            return PvpSetting.resolveAttacker(source);
         }
 
-        public static boolean handleHeal(LivingEntity target, float amount) {
-            if (target.level().isClientSide() || amount <= 0) return false;
-            var lock = HEAL_LOCKS.get(target.getUUID());
-            if (lock == null) return false;
-            var server = target.level().getServer();
-            var attacker = server == null ? null : server.getPlayerList().getPlayer(lock.attackerId);
-            if (!isActive(attacker)) {
-                HEAL_LOCKS.remove(target.getUUID(), lock);
-                return false;
-            }
-            var trueHealth = CTAEntityActuallyHurt.readTrueHealth(target);
-            if (trueHealth + amount <= lock.ceiling) return false;
-            if (trueHealth < lock.ceiling) EntityControlApi.forceSetTrueHealth(target, lock.ceiling);
-            return true;
+        private static void suppressCommittedShield(org.academy.api.server.damage.ShieldDamageCommitEvent event) {
+            var target = event.getEntity();
+            if (target instanceof LivingEntity living && !(org.academy.api.server.damage.HealthDamageObservations
+                    .admittedDamage(living, event.source(), event.before() - event.remaining()) > 0)) return;
+            var attacker = resolvePlayer(event.source());
+            if (!(target.level() instanceof ServerLevel) || !isActive(attacker) || target == attacker
+                    || target.isRemoved() || !(event.before() > event.remaining())
+                    || target instanceof LivingEntity living && CtaFriendlyFireWhitelist.shouldProtect(attacker, living)) return;
+            var duration = VitalSuppressionService.UNTIL_RELEASED;
+            var key = new ShieldKey(attacker.getUUID(), target.getUUID(), event.pool());
+            var existing = SHIELD_SUPPRESSIONS.get(key);
+            if (existing == null && SHIELD_SUPPRESSIONS.size() >= MAX_SUPPRESSIONS) return;
+            var lease = org.academy.api.server.entity.ShieldSuppressionService.acquireCommitted(target,
+                    Identifier.fromNamespaceAndPath("academy", "crossing_the_abyss/" + attacker.getUUID()),
+                    duration, event.pool(), event.remaining());
+            if (existing != null) existing.lease.close();
+            if (lease.isActive()) SHIELD_SUPPRESSIONS.put(key, new ShieldSuppression(attacker, target, lease));
+            else SHIELD_SUPPRESSIONS.remove(key);
         }
 
-        public static void onLivingTick(LivingEntity target) {
-            if (target.level().isClientSide()) return;
-            var pending = PENDING_HITS.get(target.getUUID());
-            if (pending != null && target.level().getGameTime() - pending.gameTime > 2
-                    && PENDING_HITS.remove(target.getUUID(), pending)) {
-                releasePendingTarget(target);
-            }
-            var lock = HEAL_LOCKS.get(target.getUUID());
-            if (lock == null) return;
-            var server = target.level().getServer();
-            var attacker = server == null ? null : server.getPlayerList().getPlayer(lock.attackerId);
-            if (!isActive(attacker) || !target.isAlive()) {
-                HEAL_LOCKS.remove(target.getUUID(), lock);
-                SURVIVED_LETHAL.remove(target.getUUID());
-                EntityControlApi.allowHeal(target);
-                EntityControlApi.clearTemporaryTrueHealthCap(target);
-                return;
-            }
-            if (CTAEntityActuallyHurt.readTrueHealth(target) > lock.ceiling) {
-                EntityControlApi.forceSetTrueHealth(target, lock.ceiling);
-            }
+        private static void suppressIntendedDamage(org.academy.api.server.damage.LivingDamageIntentEvent event) {
+            var target = event.getEntity();
+            var attacker = resolvePlayer(event.source());
+            if (!(target.level() instanceof ServerLevel) || !isActive(attacker) || target == attacker || target.isRemoved()
+                    || CtaFriendlyFireWhitelist.shouldProtect(attacker, target) || PvpSetting.shouldPrevent(attacker, target)) return;
+            float absorbed = event.bypassAbsorption() ? 0 : Math.min(event.beforeAbsorption(), event.damage());
+            if (absorbed > 0) suppressIntendedShield(new org.academy.api.server.damage.ShieldDamageIntentEvent(
+                    target, org.academy.api.server.entity.ShieldSuppressionService.ABSORPTION,
+                    event.source(), event.beforeAbsorption(), absorbed));
+            float healthDamage = Math.max(0, event.damage() - absorbed);
+            if (!(healthDamage > 0)) return;
+            var duration = VitalSuppressionService.UNTIL_RELEASED;
+            var key = new SuppressionKey(attacker.getUUID(), target.getUUID());
+            var previous = SUPPRESSIONS.get(key);
+            if (previous == null && SUPPRESSIONS.size() >= MAX_SUPPRESSIONS) return;
+            var lease = VitalSuppressionService.suppressDamageIntent(event,
+                    Identifier.fromNamespaceAndPath("academy", "crossing_the_abyss/" + attacker.getUUID()),
+                    duration, attacker, () -> isActive(attacker) && target.level() == attacker.level()
+                            && !CtaFriendlyFireWhitelist.shouldProtect(attacker, target)
+                            && !PvpSetting.shouldPrevent(attacker, target));
+            if (lease == null) return;
+            if (previous != null) previous.lease.close();
+            SUPPRESSIONS.put(key, new Suppression(attacker, target, lease));
         }
 
-        private static @Nullable ServerPlayer resolvePlayer(DamageSource source) {
-            if (source.getEntity() instanceof ServerPlayer player) return player;
-            if (source.getDirectEntity() instanceof ServerPlayer player) return player;
-            if (source.getDirectEntity() instanceof Projectile projectile
-                    && projectile.getOwner() instanceof ServerPlayer player) return player;
-            return null;
+        private static void suppressIntendedShield(org.academy.api.server.damage.ShieldDamageIntentEvent event) {
+            var target = event.getEntity();
+            var attacker = resolvePlayer(event.source());
+            if (!(target.level() instanceof ServerLevel) || !isActive(attacker) || target == attacker || target.isRemoved()
+                    || !Float.isFinite(event.damage()) || !(event.damage() > 0) || !Float.isFinite(event.before())
+                    || target instanceof LivingEntity living && (CtaFriendlyFireWhitelist.shouldProtect(attacker, living)
+                    || PvpSetting.shouldPrevent(attacker, living))) return;
+            var duration = VitalSuppressionService.UNTIL_RELEASED;
+            var key = new ShieldKey(attacker.getUUID(), target.getUUID(), event.pool());
+            var previous = SHIELD_SUPPRESSIONS.get(key);
+            if (previous == null && SHIELD_SUPPRESSIONS.size() >= MAX_SUPPRESSIONS) return;
+            float damage = target instanceof LivingEntity living
+                    ? org.academy.api.server.damage.HealthDamageObservations.admittedDamage(living, event.source(), event.damage())
+                    : event.damage();
+            if (!(damage > 0)) return;
+            var lease = org.academy.api.server.entity.ShieldSuppressionService.acquireExpected(target,
+                    Identifier.fromNamespaceAndPath("academy", "crossing_the_abyss/" + attacker.getUUID()),
+                    duration, event.pool(), Math.max(0, event.before() - damage));
+            if (previous != null) previous.lease.close();
+            if (lease.isActive()) SHIELD_SUPPRESSIONS.put(key, new ShieldSuppression(attacker, target, lease));
+            else SHIELD_SUPPRESSIONS.remove(key);
         }
 
         private static void clearForAttacker(ServerPlayer attacker) {
-            var attackerId = attacker.getUUID();
-            var targetIds = PENDING_HITS.entrySet().stream()
-                    .filter(entry -> entry.getValue().attackerId.equals(attackerId))
-                    .map(Map.Entry::getKey)
-                    .collect(Collectors.toSet());
-            PENDING_HITS.entrySet().removeIf(entry -> entry.getValue().attackerId.equals(attackerId));
-            targetIds.addAll(HEAL_LOCKS.entrySet().stream()
-                    .filter(entry -> entry.getValue().attackerId.equals(attackerId))
-                    .map(Map.Entry::getKey)
-                    .toList());
-            HEAL_LOCKS.entrySet().removeIf(entry -> entry.getValue().attackerId.equals(attackerId));
-            var server = attacker.level().getServer();
-            for (var level : server.getAllLevels()) {
-                for (var targetId : targetIds) {
-                    if (level.getEntity(targetId) instanceof LivingEntity living) {
-                        EntityControlApi.allowHeal(living);
-                        EntityControlApi.clearTemporaryTrueHealthCap(living);
-                    }
+            SHIELD_SUPPRESSIONS.entrySet().removeIf(entry -> {
+                if (!entry.getKey().attacker.equals(attacker.getUUID())) return false;
+                entry.getValue().lease.close();
+                return true;
+            });
+            SUPPRESSIONS.entrySet().removeIf(entry -> {
+                if (!entry.getKey().attacker.equals(attacker.getUUID())) return false;
+                entry.getValue().lease.close();
+                return true;
+            });
+        }
+
+        private static void cleanup() {
+            SEPARATION_POSES.removeIf(presentation -> {
+                var actor = presentation.actor();
+                var handle = presentation.handle();
+                if (actor.level() != presentation.level() || !actor.isAlive() || actor.isRemoved()
+                        || actor instanceof ServerPlayer player && player.hasDisconnected()) return true;
+                if (handle.state() == EntityExecutionState.PREPARING) return false;
+                var receipt = handle.receipt();
+                if (receipt != null && receipt.deathSettled()) {
+                    AbilityCastPresentation.triggerPose(actor, SkillCastPoseId.VECTOR_ABYSS_SEVER, 11);
                 }
-            }
+                return true;
+            });
+            SHIELD_SUPPRESSIONS.entrySet().removeIf(entry -> {
+                var state = entry.getValue();
+                if (isActive(state.attacker)
+                        && retainedTarget(state.target()) && state.lease.isActive()) return false;
+                state.lease.close();
+                return true;
+            });
+            SUPPRESSIONS.entrySet().removeIf(entry -> {
+                var state = entry.getValue();
+                if (isActive(state.attacker)
+                        && retainedTarget(state.target()) && state.lease.isActive()) return false;
+                state.lease.close();
+                return true;
+            });
         }
 
-        private static void releasePendingTarget(LivingEntity target) {
-            EntityControlApi.clearTemporaryTrueHealthCap(target);
-            if (!HEAL_LOCKS.containsKey(target.getUUID())) EntityControlApi.allowHeal(target);
+        private static void clearAll() {
+            SEPARATION_POSES.clear();
+            SHIELD_SUPPRESSIONS.values().forEach(state -> state.lease.close());
+            SHIELD_SUPPRESSIONS.clear();
+            SUPPRESSIONS.values().forEach(state -> state.lease.close());
+            SUPPRESSIONS.clear();
         }
 
-        private static void cleanup(ServerPlayer player) {
-            if (!isActive(player)) clearForAttacker(player);
+        private static boolean retainedTarget(net.minecraft.world.entity.Entity target) {
+            return !target.isRemoved() || org.academy.internal.server.entity.EntityVitalTransferRuntime.retainedOnUnload(target);
         }
 
         private static void spreadHealingReduction(LivingDeathEvent event) {
             var attacker = resolvePlayer(event.getSource());
-            if (attacker == null) return;
             var skill = Skills.CROSSING_THE_ABYSS.get();
             if (!isActive(attacker) || !skill.hasProficiencyMilestone(attacker, 3)) return;
             var target = event.getEntity();
-            var level = target.level();
-            var spreadRadius = skill.scaledRange(attacker, 6.0f);
-            for (var nearby : level.getEntitiesOfClass(
-                    LivingEntity.class,
-                    target.getBoundingBox().inflate(spreadRadius),
-                    entity -> entity != attacker && entity != target && entity.isAlive()
-                            && !CtaFriendlyFireWhitelist.shouldProtect(attacker, entity))) {
-                TimedSkillEffectRuntime.put(
-                        attacker, nearby.getUUID(), skill, "healing_reduction", 100, 0.25f);
+            var range = skill.scaledRange(attacker, 6.0f);
+            for (var nearby : target.level().getEntitiesOfClass(LivingEntity.class,
+                    target.getBoundingBox().inflate(range), entity -> entity != attacker && entity != target
+                            && entity.isAlive() && !CtaFriendlyFireWhitelist.shouldProtect(attacker, entity))) {
+                TimedSkillEffectRuntime.put(attacker, nearby.getUUID(), skill, "healing_reduction", 100, 0.25f);
             }
         }
 
-        private record PendingHit(UUID attackerId, float healthBefore, float damage, long gameTime) {
+        private record SuppressionKey(UUID attacker, UUID target) {}
+        private record Suppression(ServerPlayer attacker, LivingEntity originalTarget, VitalSuppressionLease lease) {
+            LivingEntity target() {
+                return lease.subject() instanceof LivingEntity current ? current : originalTarget;
+            }
         }
-
-        private record HealLock(UUID attackerId, float ceiling) {
+        private record ShieldKey(UUID attacker, UUID target, Identifier pool) {}
+        private record ShieldSuppression(ServerPlayer attacker, net.minecraft.world.entity.Entity originalTarget,
+                                         org.academy.api.server.entity.ShieldSuppressionLease lease) {
+            net.minecraft.world.entity.Entity target() {
+                var current = lease.subject();
+                return current != null ? current : originalTarget;
+            }
         }
     }
 
     @EventBusSubscriber
     public static final class Events {
-        private Events() {
-        }
+        private Events() {}
 
         @SubscribeEvent
         public static void onPlayerTick(PlayerTickEvent.Post event) {
@@ -393,18 +532,46 @@ public final class CrossingTheAbyss extends Skill {
         }
 
         @SubscribeEvent
-        public static void onIncomingDamage(LivingIncomingDamageEvent event) {
-            Server.recordIncoming(event);
+        public static void onDamageApplied(LivingDamageEvent.Post event) { Server.commitDamage(event); }
+
+        @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
+        public static void onHealthCommitted(org.academy.api.server.damage.LivingHealthCommitEvent event) {
+            Server.suppressCommittedDamage(event.getEntity(), event.source(), event.health());
         }
 
         @SubscribeEvent
-        public static void onDamageApplied(LivingDamageEvent.Post event) {
-            Server.commitDamage(event);
+        public static void onShieldCommitted(org.academy.api.server.damage.ShieldDamageCommitEvent event) {
+            Server.suppressCommittedShield(event);
+        }
+
+        @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
+        public static void onIntendedDamage(org.academy.api.server.damage.LivingDamageIntentEvent event) {
+            org.academy.internal.common.ability.program.ProgramDamage.suppress(event);
+            Server.suppressIntendedDamage(event);
+        }
+
+        @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
+        public static void onIntendedShieldDamage(org.academy.api.server.damage.ShieldDamageIntentEvent event) {
+            Server.suppressIntendedShield(event);
         }
 
         @SubscribeEvent
-        public static void onDeath(LivingDeathEvent event) {
-            Server.spreadHealingReduction(event);
+        public static void onDeath(LivingDeathEvent event) { Server.spreadHealingReduction(event); }
+
+        @SubscribeEvent
+        public static void onServerTick(ServerTickEvent.Post event) { Server.cleanup(); }
+
+        @SubscribeEvent
+        public static void onServerStopped(ServerStoppedEvent event) { Server.clearAll(); }
+    }
+
+    @PacketTarget(ThreadType.SERVER)
+    public static final class SeparatePacket extends Packet<ServerGamePacketListenerImpl, SeparatePacket> {
+        public static final SeparatePacket INSTANCE = new SeparatePacket();
+        public static final StreamCodec<ByteBuf, SeparatePacket> CODEC = StreamCodec.unit(INSTANCE);
+        private SeparatePacket() {}
+        @Override public PacketType<ServerGamePacketListenerImpl, SeparatePacket> getPacketType() {
+            return PacketTypes.CROSSING_THE_ABYSS_SEPARATE.get();
         }
     }
 
@@ -412,13 +579,16 @@ public final class CrossingTheAbyss extends Skill {
     public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
-
-        private TogglePacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
+        private TogglePacket() {}
+        @Override public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
             return PacketTypes.CROSSING_THE_ABYSS_TOGGLE.get();
         }
+    }
+
+    public static void installProgramPolicy() {
+        org.academy.api.server.ability.program.ProgramSpacePolicy.register(
+                org.academy.AcademyCraft.academy(SkillNames.CROSSING_THE_ABYSS), Server::isActive,
+                Server::isActive, player -> Server.EPOCHS.getOrDefault(player.getUUID(), 0L),
+                player -> Skills.CROSSING_THE_ABYSS.get().getRuntimeData(player).isPresent());
     }
 }

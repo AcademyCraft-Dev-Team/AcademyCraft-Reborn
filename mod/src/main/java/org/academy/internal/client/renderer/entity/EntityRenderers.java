@@ -15,6 +15,10 @@ public final class EntityRenderers {
 
     @SubscribeEvent
     public static void onRegister(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(EntityTypes.MISAKA_SISTER.get(), MisakaSisterRenderer::new);
+        event.registerEntityRenderer(EntityTypes.RELAY_SATELLITE.get(), RelaySatelliteRenderer::new);
+        event.registerEntityRenderer(EntityTypes.ORBITAL_STRIKE_PROXY.get(), OrbitalStrikeProxyRenderer::new);
+        event.registerEntityRenderer(EntityTypes.EROSION_FRAGMENT.get(), org.academy.internal.client.render.erosion.ErosionFragmentRenderer::new);
         event.registerEntityRenderer(EntityTypes.THROWN_COIN.get(), ThrownCoinRenderer::new);
         event.registerEntityRenderer(EntityTypes.PAPER_AIRPLANE.get(),
                 context -> new ThrownItemRenderer<>(context, 0.75f, true));
@@ -31,14 +35,7 @@ public final class EntityRenderers {
         event.registerEntityRenderer(EntityTypes.KINETIC_SHOCKWAVE.get(), KineticShockwaveRenderer::new);
         event.registerEntityRenderer(EntityTypes.SMOKE.get(), SmokeRenderer::new);
         event.registerEntityRenderer(EntityTypes.CLEANING_ROBOT.get(), CleaningRobotRenderer::new);
-        event.registerEntityRenderer(EntityTypes.DARKMATTER_CUT_SLASH.get(), DarkmatterCutSlashRenderer::new);
-        event.registerEntityRenderer(EntityTypes.DARKMATTER_FEATHER_PROJECTILE.get(),
-                NoopRenderer::new);
-        event.registerEntityRenderer(EntityTypes.DARKMATTER_CREATURE_PROJECTILE.get(),
-                context -> new ThrownItemRenderer<>(context, 0.35f, true));
-        event.registerEntityRenderer(EntityTypes.DARKMATTER_SPEAR_PROJECTILE.get(),
-                context -> new ThrownItemRenderer<>(context, 1.25f, true));
-        event.registerEntityRenderer(EntityTypes.DARKMATTER_BEETLE.get(), DarkmatterBeetleRenderer::new);
+        event.registerEntityRenderer(EntityTypes.NATIVE_STRUCTURE_PROJECTION.get(), NativeStructureProjectionRenderer::new);
         event.registerEntityRenderer(EntityTypes.BLOCK_STRUCTURE.get(), BlockStructureRenderer::new);
     }
 }

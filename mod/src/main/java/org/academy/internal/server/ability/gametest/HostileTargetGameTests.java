@@ -28,12 +28,15 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.darkmatter.targeting.DarkmatterTargeting;
+import org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeapon;
 import org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeaponAttackContext;
+import org.academy.internal.common.ability.meltdowner.skills.lv5.AutoCruiseBeamCannon;
+import org.academy.internal.common.ability.program.CommonProgramExecutors;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.gametest.GameTestData;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
@@ -43,9 +46,6 @@ import org.academy.internal.server.ability.HostileTargets;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Exercises real attack events, direct skill damage declarations, target selectors and physical expiry.
- */
 @EventBusSubscriber
 public final class HostileTargetGameTests {
     private static final Identifier TYPE = AcademyCraft.academy("hostile_target_test_function");
@@ -68,13 +68,19 @@ public final class HostileTargetGameTests {
         }
     }
 
-    static ServerPlayer player(GameTestHelper helper, int x) {
+    public static ServerPlayer player(GameTestHelper helper, int x) {
         var profile = new GameProfile(UUID.randomUUID(), "hostile-" + UUID.randomUUID().toString().substring(0, 8));
         var cookie = CommonListenerCookie.createInitial(profile, false);
         var player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(),
                 profile, cookie.clientInformation());
-        var connection = new Connection(PacketFlow.SERVERBOUND);
+        var connection = new Connection(PacketFlow.SERVERBOUND) {
+            @Override
+            public boolean isMemoryConnection() {
+                return true;
+            }
+        };
         new EmbeddedChannel(connection);
+        NetworkRegistry.configureMockConnection(connection);
         helper.getLevel().getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
         player.connection.markClientLoaded();
         player.setGameMode(GameType.SURVIVAL);
@@ -85,7 +91,7 @@ public final class HostileTargetGameTests {
         return player;
     }
 
-    static void check(GameTestHelper helper, boolean condition, String message) {
+    public static void check(GameTestHelper helper, boolean condition, String message) {
         helper.assertTrue(condition, Component.literal(message));
     }
 
@@ -119,18 +125,14 @@ public final class HostileTargetGameTests {
         check(helper, !HostileTargets.isMarked(other, attacker), "A mark must not be shared in reverse");
     }
 
-    private static boolean selector(String type, String method, LivingEntity candidate, ServerPlayer owner) {
+    private static boolean selector(Class<?> targetClass, String method, LivingEntity candidate, ServerPlayer owner) {
         try {
-            var targetClass = Class.forName("org.academy.internal.common.ability." + type);
-            var precision = method.equals("isHostileTo");
-            var common = type.startsWith("program.");
+            var common = targetClass == CommonProgramExecutors.class;
             var signature = common ? new Class<?>[]{LivingEntity.class, LivingEntity.class, Object.class}
-                    : precision ? new Class<?>[]{LivingEntity.class, LivingEntity.class}
                     : new Class<?>[]{ServerPlayer.class, LivingEntity.class};
             var selector = targetClass.getDeclaredMethod(method, signature);
             selector.setAccessible(true);
             return (boolean) (common ? selector.invoke(null, candidate, owner, null)
-                    : precision ? selector.invoke(null, candidate, owner)
                     : selector.invoke(null, owner, candidate));
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException(error);
@@ -138,27 +140,24 @@ public final class HostileTargetGameTests {
     }
 
     private static void selectors(GameTestHelper helper, ServerPlayer owner, ServerPlayer target) {
-        var cannon = "meltdowner.skills.lv5.AutoCruiseBeamCannon$Events";
-        var magnetic = "electromaster.skills.lv3.MagneticWeapon$Context";
+        var cannon = AutoCruiseBeamCannon.Events.class;
+        var magnetic = MagneticWeapon.Server.Context.class;
         check(helper, !selector(cannon, "isDetectable", target, owner), "Unmarked players must not be cruise targets");
         check(helper, !selector(magnetic, "isEnemy", target, owner), "Unmarked players must not be magnetic targets");
-        check(helper, !selector("program.CommonProgramExecutors", "isHostileTo", target, owner),
+        check(helper, !selector(CommonProgramExecutors.class, "isHostileTo", target, owner),
                 "Players start outside the common hostile filter");
         for (var candidate : List.of(target, pig(helper))) {
             check(helper, HostileTargets.mark(owner, candidate), "Explicit hostile action must admit neutral targets");
             check(helper, selector(cannon, "isDetectable", candidate, owner), "Cruise cannon must read the mark");
             check(helper, selector(magnetic, "isEnemy", candidate, owner), "Magnetic weapon must read the mark");
-            check(helper, DarkmatterTargeting.isEnemyTarget(owner, candidate), "Darkmatter must read the mark");
-            check(helper, selector("program.CommonProgramExecutors", "isHostileTo", candidate, owner),
+            check(helper, selector(CommonProgramExecutors.class, "isHostileTo", candidate, owner),
                     "Common programs must read the mark in reference-to-candidate direction");
-            check(helper, selector("mentalout.precision.PrecisionOperationRuntime", "isHostileTo", candidate, owner),
-                    "Mental precision must read the same mark");
         }
     }
 
     private static void automatic(GameTestHelper helper, ServerPlayer attacker, ServerPlayer other) {
         for (var skill : List.of(Skills.AUTO_CRUISE_BEAM_CANNON.get(), Skills.ELECTRICAL_CONTACT.get(),
-                Skills.LIGHT_SHIELD.get(), Skills.DARKMATTER_CREATION.get())) {
+                Skills.LIGHT_SHIELD.get())) {
             var target = pig(helper);
             target.hurtServer(helper.getLevel(), SkillDamageSource.of(attacker, skill), 0.1f);
             check(helper, !HostileTargets.isMarked(attacker, target), "Automatic skill must not mark: " + skill.getKey());

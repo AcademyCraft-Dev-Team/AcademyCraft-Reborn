@@ -1,0 +1,129 @@
+package org.academy.internal.common.ability.program;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.ability.program.*;
+import org.academy.api.server.ability.WorldBlockTargets;
+import org.academy.internal.common.world.damagesource.PvpSetting;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Predicate;
+
+import static net.minecraft.util.Continuation.*;
+
+final class ProjectedQuery {
+    static final double SEARCH_LIMIT = 128;
+    static final double RAY_LIMIT = 4095;
+
+    private ProjectedQuery() {}
+
+    static ProgramFactor block(ProgramVmContext context, ServerPlayer actor, ServerLevel level,
+                               ProgramVector vector, ProgramReach.Area area) {
+        var address = vector.position(level.dimension().identifier());
+        if (!ProgramProjection.remote(actor, address, area)) return new ProgramFactor.Vector(vector);
+        var point = ProgramProjection.at(actor, address);
+        return point == null ? ProgramFactor.Empty.INSTANCE : ProgramProjection.handles(context).issue(point);
+    }
+
+    private static ProgramFactor entity(ProgramVmContext context, ServerPlayer actor, ServerLevel level,
+                                        Entity entity, ProgramReach.Area area) {
+        if (entity == actor || !entity.isAlive() || entity.isRemoved() || entity.isSpectator()
+                || ProgramProjection.loaded(level, entity.blockPosition()) == null) return ProgramFactor.Empty.INSTANCE;
+        if (level == actor.level() && area.contains(entity.position())) {
+            if (PvpSetting.shouldPrevent(actor, entity) || entity instanceof LivingEntity living
+                    && org.academy.api.common.entitycontrol.MentalPerceptionApi.perceptionDecision(actor, living)
+                    == org.academy.api.common.entitycontrol.PerceptionDecision.HIDDEN) return ProgramFactor.Empty.INSTANCE;
+            return new ProgramFactor.Entity(entity.getUUID());
+        }
+        return ProgramProjection.entityFactor(context, actor, level, entity.position(), entity);
+    }
+
+    static List<ProgramFactor> near(ProgramVmContext context, ServerPlayer actor, ProgramWorldPosition center,
+                                    double radius, ProgramReach.Area area, Predicate<Entity> filter) {
+        var point = ProgramProjection.requirePoint(actor, center);
+        var origin = point.origin();
+        var level = point.level();
+        var localRadius = Math.min(radius, Math.max(SEARCH_LIMIT, area.maximumRadius()));
+        var results = entities(context, actor, level, new AABB(origin, origin).inflate(localRadius), area,
+                e -> origin.distanceToSqr(e.position()) <= localRadius * localRadius && filter.test(e));
+        if (radius > localRadius && results.size() < ProgramProjectionIndex.PAGE) {
+            ProgramProjectionIndex.distant(actor, level, origin, localRadius, radius, candidate -> {
+                if (filter.test(candidate)) {
+                    var factor = entity(context, actor, level, candidate, area);
+                    if (factor != ProgramFactor.Empty.INSTANCE) results.add(factor);
+                }
+                return results.size() < ProgramProjectionIndex.PAGE;
+            });
+        }
+        return results;
+    }
+
+    static List<ProgramFactor> entities(ProgramVmContext context, ServerPlayer actor, ServerLevel level, AABB box,
+                                        ProgramReach.Area area, Predicate<Entity> filter) {
+        var results = new ArrayList<ProgramFactor>();
+        level.getEntities().get(EntityTypeTest.forClass(Entity.class), box.inflate(1e-7), entity -> {
+            if (!ProgramProjectionIndex.take(actor)) return ABORT;
+            if (!filter.test(entity)) return CONTINUE;
+            var value = entity(context, actor, level, entity, area);
+            if (value != ProgramFactor.Empty.INSTANCE) results.add(value);
+            return results.size() == ProgramProjectionIndex.PAGE ? ABORT : CONTINUE;
+        });
+        return results;
+    }
+
+    static ProgramFactor ray(ProgramVmContext context, ServerPlayer actor, ProgramWorldPosition address,
+                             ProgramDirection direction, double radius, String kind, ProgramReach.Area area,
+                             boolean projected) {
+        var level = projected ? ProgramProjection.requirePoint(actor, address).level() : actor.level();
+        var start = new Vec3(address.x(), address.y(), address.z());
+        var end = start.add(new Vec3(direction.x(), direction.y(), direction.z()).normalize().scale(radius));
+        var terrain = WorldBlockTargets.clip(level, actor.level() == level ? actor : null, start, end,
+                kind.equals("block") ? ClipContext.Block.OUTLINE : ClipContext.Block.COLLIDER);
+        if (kind.equals("block")) {
+            BlockPos hit = terrain.terrainBlock();
+            if (hit == null || terrain.normal() == null || !projected && !area.contains(Vec3.atCenterOf(hit))) {
+                return ProgramFactor.Empty.INSTANCE;
+            }
+            return block(context, actor, level, new ProgramVector(hit.getX() + .5, hit.getY() + .5, hit.getZ() + .5), area);
+        }
+
+        var stop = terrain.position();
+        int steps = Math.max(1, (int) Math.ceil(start.distanceTo(stop) / 32));
+        for (int i = 0; i < steps; i++) {
+            var a = start.lerp(stop, (double) i / steps);
+            var b = start.lerp(stop, (double) (i + 1) / steps);
+            var closest = new Object() {
+                double distance = Double.POSITIVE_INFINITY;
+                ProgramFactor result = ProgramFactor.Empty.INSTANCE;
+                boolean exhausted;
+            };
+            level.getEntities().get(EntityTypeTest.forClass(Entity.class), new AABB(a, b).inflate(1), candidate -> {
+                if (projected && !ProgramProjectionIndex.take(actor)) {
+                    closest.exhausted = true;
+                    return ABORT;
+                }
+                if (!candidate.isPickable() || !projected && !area.contains(candidate.position())) return CONTINUE;
+                var bounds = candidate.getBoundingBox().inflate(.3);
+                var hit = bounds.contains(a) ? a : bounds.clip(a, b).orElse(null);
+                if (hit == null || a.distanceToSqr(hit) >= closest.distance) return CONTINUE;
+                var factor = entity(context, actor, level, candidate, area);
+                if (factor != ProgramFactor.Empty.INSTANCE) {
+                    closest.distance = a.distanceToSqr(hit);
+                    closest.result = factor;
+                }
+                return CONTINUE;
+            });
+            if (closest.exhausted) return ProgramFactor.Empty.INSTANCE;
+            if (closest.result != ProgramFactor.Empty.INSTANCE) return closest.result;
+        }
+        return ProgramFactor.Empty.INSTANCE;
+    }
+}

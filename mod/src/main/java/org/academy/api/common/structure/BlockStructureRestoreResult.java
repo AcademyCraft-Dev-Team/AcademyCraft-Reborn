@@ -4,9 +4,6 @@ import net.minecraft.core.BlockPos;
 
 import java.util.Optional;
 
-/**
- * Result of restoring a movable structure to the world grid.
- */
 public record BlockStructureRestoreResult(
         Status status,
         Optional<BlockPos> problemPosition,
@@ -41,6 +38,7 @@ public record BlockStructureRestoreResult(
         UNLOADED,
         OUT_OF_WORLD,
         OCCUPIED,
-        WORLD_CHANGE_FAILED
+        WORLD_CHANGE_FAILED,
+        RECOVERY_REQUIRED
     }
 }

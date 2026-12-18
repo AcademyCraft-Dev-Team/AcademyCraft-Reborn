@@ -18,7 +18,7 @@ class ServerTeleportProgramRuntimeTest {
 
     @Test
     void targetTeleportNeverExceedsTheCategorySixtyFourBlockLimit() {
-        assertEquals(8.0, ServerTeleportProgramRuntime.entityTargetRange(0.0f));
+        assertEquals(64.0, ServerTeleportProgramRuntime.entityTargetRange(0.0f));
         assertEquals(64.0, ServerTeleportProgramRuntime.entityTargetRange(1.0f));
         assertEquals(64.0, ServerTeleportProgramRuntime.entityTargetRange(2.0f));
         assertEquals(64.0, ServerTeleportProgramRuntime.entityMoveRange(1.0f));
@@ -35,6 +35,10 @@ class ServerTeleportProgramRuntimeTest {
         assertEquals(30.0f, ServerTeleportProgramRuntime.entityCost(2.0f, 16.0));
         assertEquals(60.0f, ServerTeleportProgramRuntime.entityCost(2.0f, 32.0));
         assertEquals(120.0f, ServerTeleportProgramRuntime.entityCost(2.0f, 64.0));
+        for (double distance : new double[]{64.01, 512, 30_000_000}) {
+            assertEquals(ServerTeleportProgramRuntime.entityCost(2.0f, 64),
+                    ServerTeleportProgramRuntime.entityCost(2.0f, distance));
+        }
     }
 
     @Test
@@ -50,41 +54,32 @@ class ServerTeleportProgramRuntimeTest {
     }
 
     @Test
-    void blockItemTeleportBaseDamageUsesMaximumCpAndTargetHealthFloor() {
-        assertEquals(80.0f, ServerTeleportProgramRuntime.blockItemBaseDamage(
-                100.0f, 80.0f, 800.0f));
-        assertEquals(40.0f, ServerTeleportProgramRuntime.blockItemBaseDamage(
-                100.0f, 30.0f, 800.0f));
-        assertEquals(40.0f, ServerTeleportProgramRuntime.blockItemBaseDamage(
-                20.0f, 80.0f, 800.0f));
-        assertEquals(15.0f, ServerTeleportProgramRuntime.blockItemBaseDamage(
-                15.0f, 100.0f, 20.0f));
-        assertEquals(50.0f, ServerTeleportProgramRuntime.blockItemBaseDamage(
-                15.0f, 10.0f, 1_000.0f));
+    void blockItemTeleportBaseDamageUsesHardnessCapAndTargetHealthFloor() {
+        assertEquals(100.0f, ServerTeleportProgramRuntime.blockItemBaseDamage(100.0f, 800.0f));
+        assertEquals(40.0f, ServerTeleportProgramRuntime.blockItemBaseDamage(20.0f, 800.0f));
+        assertEquals(1000.0f, ServerTeleportProgramRuntime.blockItemBaseDamage(1500.0f, 1000.0f));
+        assertEquals(1500.0f, ServerTeleportProgramRuntime.blockItemBaseDamage(1000.0f, 30_000.0f));
     }
 
     @Test
     void blockItemTeleportRawBlockDamageIsHardnessTimesTen() {
         assertEquals(15.0f, ServerTeleportProgramRuntime.blockItemHardnessDamage(1.5f));
         assertEquals(500.0f, ServerTeleportProgramRuntime.blockItemHardnessDamage(50.0f));
+        assertEquals(1000.0f, ServerTeleportProgramRuntime.blockItemHardnessDamage(Float.MAX_VALUE));
     }
 
     @Test
-    void blockItemTeleportCostUsesRawDamageAndMaximumCp() {
-        assertEquals(11.5f, ServerTeleportProgramRuntime.blockItemTeleportCost(
-                ServerTeleportProgramRuntime.blockItemHardnessDamage(1.5f), 1_000.0f));
-        assertEquals(20.0f, ServerTeleportProgramRuntime.blockItemTeleportCost(
-                ServerTeleportProgramRuntime.blockItemHardnessDamage(50.0f), 100.0f));
-        assertEquals(10.0f, ServerTeleportProgramRuntime.blockItemTeleportCost(0.0f, 100.0f));
+    void blockItemTeleportCostCapsHardnessSurchargeIndependentlyOfDamage() {
+        assertEquals(6.5f, ServerTeleportProgramRuntime.blockItemTeleportCost(
+                ServerTeleportProgramRuntime.blockItemHardnessDamage(1.5f)));
+        assertEquals(25.0f, ServerTeleportProgramRuntime.blockItemTeleportCost(
+                ServerTeleportProgramRuntime.blockItemHardnessDamage(50.0f)));
+        assertEquals(5.0f, ServerTeleportProgramRuntime.blockItemTeleportCost(0.0f));
     }
 
     @Test
     void blockItemTeleportRejectsInvalidDamageInputs() {
-        assertEquals(0.0f, ServerTeleportProgramRuntime.blockItemBaseDamage(
-                Float.POSITIVE_INFINITY, 100.0f, 100.0f));
-        assertEquals(0.0f, ServerTeleportProgramRuntime.blockItemBaseDamage(
-                10.0f, Float.NaN, 100.0f));
-        assertEquals(0.0f, ServerTeleportProgramRuntime.blockItemBaseDamage(
-                10.0f, 100.0f, Float.NaN));
+        assertEquals(0.0f, ServerTeleportProgramRuntime.blockItemBaseDamage(Float.POSITIVE_INFINITY));
+        assertEquals(0.0f, ServerTeleportProgramRuntime.blockItemBaseDamage(10.0f, Float.NaN));
     }
 }

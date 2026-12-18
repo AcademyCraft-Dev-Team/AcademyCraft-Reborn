@@ -10,16 +10,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * Registry-resolved intermediate representation consumed by the metered VM.
- */
 public record CompiledProgram(
         ProgramGraph graph,
         int entryNodeId,
         Map<Integer, CompiledNode> nodes,
         List<Integer> dataOrder,
         Map<InputKey, List<OutputKey>> inputs,
-        Map<FlowKey, Integer> flowTargets
+        Map<FlowKey, ProgramGraph.Endpoint> flowTargets
 ) {
     public CompiledProgram {
         nodes = Map.copyOf(nodes);
@@ -36,6 +33,11 @@ public record CompiledProgram(
     }
 
     public Integer flowTarget(int nodeId, String port) {
+        var endpoint = flowEndpoint(nodeId, port);
+        return endpoint == null ? null : endpoint.nodeId();
+    }
+
+    public ProgramGraph.Endpoint flowEndpoint(int nodeId, String port) {
         return flowTargets.get(new FlowKey(nodeId, port));
     }
 

@@ -23,8 +23,22 @@ public record RenderSpec(
         float flashCap,
         PrimitiveTopology topology,
         Scale scale,
-        Color color
+        Color color,
+        CurveStripRender curveStrip
 ) {
+    public record CurveStripRender(float widthScale, float alphaScale, float red, float green, float blue, float alpha,
+                                   int crossSections) {
+        public static final CurveStripRender DEFAULT = new CurveStripRender(1, 1, 1, 1, 1, 1);
+
+        public CurveStripRender {
+            crossSections = Math.clamp(crossSections, 1, 2);
+        }
+
+        public CurveStripRender(float widthScale, float alphaScale, float red, float green, float blue, float alpha) {
+            this(widthScale, alphaScale, red, green, blue, alpha, 1);
+        }
+    }
+
     public record Scale(float x, float y, float z) {
     }
 
@@ -37,22 +51,22 @@ public record RenderSpec(
     public RenderSpec(Geometry geometry, Blend blend, Identifier vertexShader, Identifier fragmentShader,
                       @Nullable Identifier texture, String layer, ArcRender arc) {
         this(geometry, blend, vertexShader, fragmentShader, texture, null, layer, arc, 0f, null, 1f,
-                PrimitiveTopology.QUADS, UNIT_SCALE, WHITE);
+                PrimitiveTopology.QUADS, UNIT_SCALE, WHITE, CurveStripRender.DEFAULT);
     }
 
     public RenderSpec(Geometry geometry, Blend blend, Identifier vertexShader, Identifier fragmentShader,
                       @Nullable Identifier texture, String layer, ArcRender arc, float particleBoundsScale) {
         this(geometry, blend, vertexShader, fragmentShader, texture, null, layer, arc, particleBoundsScale, null, 1f,
-                PrimitiveTopology.QUADS, UNIT_SCALE, WHITE);
+                PrimitiveTopology.QUADS, UNIT_SCALE, WHITE, CurveStripRender.DEFAULT);
     }
 
     public static final RenderSpec DEFAULT = new RenderSpec(
             Geometry.QUAD, Blend.TRANSLUCENT,
             R.shaders.core.vfxgraph_particle, R.shaders.core.vfxgraph_particle, null, null, "",
-            ArcRender.DEFAULT, 0f, null, 1f, PrimitiveTopology.QUADS, UNIT_SCALE, WHITE);
+            ArcRender.DEFAULT, 0f, null, 1f, PrimitiveTopology.QUADS, UNIT_SCALE, WHITE, CurveStripRender.DEFAULT);
 
     public enum Geometry {
-        QUAD, MESH, LINE, RIBBON, ARC, DISTORTION_RING, SCREEN_FLASH, INSTANCED_TEX, BLOCK_QUADS
+        QUAD, MESH, LINE, RIBBON, ARC, DISTORTION_RING, SCREEN_FLASH, INSTANCED_TEX, BLOCK_QUADS, MATERIAL_SURFACE, CURVE_STRIP
     }
 
     public record DistortionRing(float strength, float width, float edgeBlur) {
@@ -102,6 +116,8 @@ public record RenderSpec(
             case "vfx.block.output_distortion_ring" -> Geometry.DISTORTION_RING;
             case "vfx.output_screen_flash", "vfx.block.output_screen_flash" -> Geometry.SCREEN_FLASH;
             case "vfx.output_instanced_tex", "vfx.block.output_instanced_tex" -> Geometry.INSTANCED_TEX;
+            case "vfx.block.output_material_surface" -> Geometry.MATERIAL_SURFACE;
+            case "vfx.block.output_curve_strip" -> Geometry.CURVE_STRIP;
             case "vfx.block.output_block_geometry" -> Geometry.BLOCK_QUADS;
             default -> Geometry.QUAD;
         };
@@ -134,7 +150,24 @@ public record RenderSpec(
                 distortion ? distortionRing(node) : null,
                 Math.max(0f, floatProp(node.properties(), "cap", 1f)),
                 geometry == Geometry.INSTANCED_TEX ? topology : PrimitiveTopology.QUADS,
-                scaleProp(node), colorProp(node));
+                scaleProp(node), colorProp(node), geometry == Geometry.CURVE_STRIP
+                        ? curveStripRender(node.properties()) : CurveStripRender.DEFAULT);
+    }
+
+    private static CurveStripRender curveStripRender(Map<String, String> properties) {
+        var color = new float[]{1, 1, 1, 1};
+        var parts = properties.getOrDefault("color", "1,1,1,1").split(",");
+        for (int i = 0; i < Math.min(4, parts.length); i++) {
+            try {
+                float value = Float.parseFloat(parts[i].trim());
+                if (Float.isFinite(value)) color[i] = Math.clamp(value, 0, 16);
+            } catch (NumberFormatException ignored) { }
+        }
+        float width = floatProp(properties, "width_scale", 1);
+        float alpha = floatProp(properties, "alpha_scale", 1);
+        return new CurveStripRender(Float.isFinite(width) ? Math.clamp(width, 0, 8) : 1,
+                Float.isFinite(alpha) ? Math.clamp(alpha, 0, 8) : 1,
+                color[0], color[1], color[2], color[3], intProp(properties, "cross_sections", 1));
     }
 
     private static Scale scaleProp(GraphNode node) {

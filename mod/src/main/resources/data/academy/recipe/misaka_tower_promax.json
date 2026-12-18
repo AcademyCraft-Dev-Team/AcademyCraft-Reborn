@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "academy:misaka_tower",
+    "minecraft:chorus_fruit",
+    "minecraft:pitcher_plant"
+  ],
+  "result": {
+    "id": "academy:misaka_tower_promax"
+  }
+}

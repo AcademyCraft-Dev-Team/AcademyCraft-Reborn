@@ -1,0 +1,163 @@
+{
+  "version": 1,
+  "kind": "vfx",
+  "id": "mental_pain_suppression",
+  "parameters": [
+    {
+      "id": "fade",
+      "name": "Buffer Fade",
+      "type": "CURVE",
+      "default": {
+        "type": "CURVE",
+        "curve": [
+          {"t": 0, "v": 0.2, "it": 0, "ot": 0, "i": "SMOOTH"},
+          {"t": 0.18, "v": 0.85, "it": 0, "ot": 0, "i": "SMOOTH"},
+          {"t": 1, "v": 0, "it": 0, "ot": 0, "i": "SMOOTH"}
+        ]
+      }
+    }
+  ],
+  "contexts": [
+    {
+      "id": "spawn",
+      "type": "SPAWN",
+      "name": "Pain Buffer Ripple",
+      "x": 0,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "gold_shell",
+          "type": "vfx.block.spawn_burst",
+          "properties": {
+            "count": "16",
+            "lifetime": "0.45",
+            "size": "0.14",
+            "color": "1.0,0.82,0.34,0.68",
+            "vx": "0",
+            "vy": "0.28",
+            "vz": "0",
+            "layer": "shell",
+            "shape": "sphere",
+            "radius": "0.52"
+          }
+        },
+        {
+          "id": "star_motes",
+          "type": "vfx.block.spawn_burst",
+          "properties": {
+            "count": "6",
+            "lifetime": "0.52",
+            "size": "0.18",
+            "color": "1.0,0.68,0.16,0.9",
+            "vx": "0",
+            "vy": "0.42",
+            "vz": "0",
+            "layer": "motes",
+            "shape": "sphere",
+            "radius": "0.48"
+          }
+        }
+      ]
+    },
+    {
+      "id": "init",
+      "type": "INITIALIZE",
+      "name": "Gentle Spread",
+      "x": 320,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "rand",
+          "type": "vfx.block.init_randomize",
+          "properties": {
+            "pos": "0.08",
+            "vel": "0.25",
+            "size": "0.25",
+            "lifetime": "0.18"
+          }
+        }
+      ]
+    },
+    {
+      "id": "update",
+      "type": "UPDATE",
+      "name": "Dissipate",
+      "x": 640,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "drag",
+          "type": "vfx.block.update_drag",
+          "properties": {
+            "drag": "2.6"
+          }
+        },
+        {
+          "id": "vel",
+          "type": "vfx.block.update_velocity",
+          "properties": {}
+        },
+        {
+          "id": "age",
+          "type": "vfx.block.update_age",
+          "properties": {}
+        },
+        {
+          "id": "a1",
+          "type": "vfx.block.life_alpha",
+          "properties": {
+            "curve": "fade",
+            "layer": "shell"
+          }
+        },
+        {
+          "id": "a2",
+          "type": "vfx.block.life_alpha",
+          "properties": {
+            "curve": "fade",
+            "layer": "motes"
+          }
+        }
+      ]
+    },
+    {
+      "id": "output",
+      "type": "OUTPUT",
+      "name": "Warm Gold Buffer",
+      "x": 960,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "out_shell",
+          "type": "vfx.block.output_quad",
+          "properties": {
+            "vertex": "academy:core/vfxgraph_particle",
+            "shader": "academy:core/vfxgraph_particle",
+            "blend": "translucent",
+            "layer": "shell"
+          }
+        },
+        {
+          "id": "out_motes",
+          "type": "vfx.block.output_quad",
+          "properties": {
+            "vertex": "academy:core/vfxgraph_textured_star",
+            "shader": "academy:core/vfxgraph_textured_star",
+            "texture": "academy:textures/ability/mentalout/effect/mental_star_single.png",
+            "blend": "translucent",
+            "layer": "motes"
+          }
+        }
+      ]
+    }
+  ],
+  "operators": [],
+  "flow": [
+    {"from": "spawn", "to": "init"},
+    {"from": "init", "to": "update"},
+    {"from": "update", "to": "output"}
+  ],
+  "blockFlows": [],
+  "dataEdges": [],
+  "outputs": ["out_shell", "out_motes"]
+}

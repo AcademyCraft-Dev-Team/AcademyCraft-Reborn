@@ -7,14 +7,16 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import org.academy.AcademyCraft;
+import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.api.server.entity.SurvivalDefenseAspect;
+import org.academy.internal.server.entity.SurvivalDefense;
+import org.academy.internal.common.authority.CallerAuthority;
 import org.academy.api.server.entity.SurvivalDefenseLease;
 import org.academy.api.server.entity.SurvivalDefenseProfile;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.slf4j.Logger;
 
 import java.lang.ref.WeakReference;
-import java.security.CodeSource;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
@@ -22,16 +24,11 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
-/**
- * Owner-scoped survival-state ledger and server-side repair loop.
- */
 public final class SurvivalDefenseRuntime {
     private static final Logger LOGGER = AcademyCraft.getLogger();
-    private static final StackWalker STATE_STACK_WALKER = StackWalker.getInstance(
-            StackWalker.Option.RETAIN_CLASS_REFERENCE
-    );
     private static final AtomicLong NEXT_LEASE_ID = new AtomicLong();
     private static final Map<UUID, Entry> ENTRIES = new ConcurrentHashMap<>();
+    private static final EffectiveDefense EMPTY_DEFENSE = new EffectiveDefense(Map.of(), 0.0F);
     private static final ThreadLocal<Boolean> BYPASS_HEALTH_GUARDS =
             ThreadLocal.withInitial(() -> false);
 
@@ -51,15 +48,20 @@ public final class SurvivalDefenseRuntime {
         }
 
         var leaseId = NEXT_LEASE_ID.incrementAndGet();
-        var contribution = new Contribution(leaseId, profile, owner);
+
+        var origin = CallerAuthority.after(SurvivalDefenseRuntime.class, "acquire", SurvivalDefense.class).origin();
+        var contribution = new Contribution(leaseId, profile, origin);
         var entry = ENTRIES.compute(entity.getUUID(), (_, current) -> {
             var result = current == null ? new Entry(entity) : current;
-            var previous = result.entity.get();
-            if (previous != entity) {
-                result.entity = new WeakReference<>(entity);
-                result.lastStableHealth = safeAuthoritativeHealth(entity, profile.minimumHealth());
+            synchronized (result) {
+                var previous = result.entity.get();
+                if (previous != entity) {
+                    result.entity = new WeakReference<>(entity);
+                    result.lastStableHealth = safeAuthoritativeHealth(entity, profile.minimumHealth());
+                }
+                result.contributions.put(leaseId, contribution);
+                result.publishDefense();
             }
-            result.contributions.put(leaseId, contribution);
             return result;
         });
         maintain(entity, entry);
@@ -68,30 +70,34 @@ public final class SurvivalDefenseRuntime {
 
     public static int strength(LivingEntity entity, SurvivalDefenseAspect aspect) {
         Objects.requireNonNull(aspect, "aspect");
-        if (!isServerEntity(entity)) return 0;
+        if (!isServerEntity(entity) || EntityExecutionService.isTerminal(entity)) return 0;
         var entry = ENTRIES.get(entity.getUUID());
         return entry == null ? 0 : effective(entry).strength(aspect);
     }
 
     public static float minimumHealth(LivingEntity entity) {
-        if (!isServerEntity(entity)) return 0.0f;
+        if (!isServerEntity(entity) || EntityExecutionService.isTerminal(entity)) return 0.0f;
         var entry = ENTRIES.get(entity.getUUID());
         return entry == null ? 0.0f : effective(entry).minimumHealth();
     }
 
     public static float clampHealthWrite(LivingEntity entity, float requestedHealth) {
+        if (EntityExecutionService.isTerminal(entity)) return 0;
         if (BYPASS_HEALTH_GUARDS.get() || !isServerEntity(entity)) return requestedHealth;
         var entry = ENTRIES.get(entity.getUUID());
         if (entry == null) return requestedHealth;
         var defense = effective(entry);
         if (defense.strength(SurvivalDefenseAspect.HEALTH_FLOOR) <= 0) return requestedHealth;
         if (!Float.isFinite(requestedHealth)) {
-            return Math.max(defense.minimumHealth(), entry.lastStableHealth);
+            synchronized (entry) {
+                return Math.max(defense.minimumHealth(), entry.lastStableHealth);
+            }
         }
         return Math.max(defense.minimumHealth(), requestedHealth);
     }
 
     public static float applyHealthReadGuard(LivingEntity entity, float observedHealth) {
+        if (EntityExecutionService.isTerminal(entity)) return 0;
         if (BYPASS_HEALTH_GUARDS.get() || !isServerEntity(entity)) return observedHealth;
         var entry = ENTRIES.get(entity.getUUID());
         if (entry == null) return observedHealth;
@@ -100,7 +106,9 @@ public final class SurvivalDefenseRuntime {
         if (Float.isFinite(observedHealth) && observedHealth >= defense.minimumHealth()) {
             return observedHealth;
         }
-        return Math.max(defense.minimumHealth(), entry.lastStableHealth);
+        synchronized (entry) {
+            return Math.max(defense.minimumHealth(), entry.lastStableHealth);
+        }
     }
 
     public static boolean maintain(LivingEntity entity) {
@@ -130,8 +138,11 @@ public final class SurvivalDefenseRuntime {
     public static void shutdown() {
         requireAcademyCaller("shutdown");
         for (var entry : ENTRIES.values()) {
-            entry.contributions.values().forEach(contribution -> contribution.active = false);
-            entry.contributions.clear();
+            synchronized (entry) {
+                entry.contributions.values().forEach(contribution -> contribution.active = false);
+                entry.contributions.clear();
+                entry.defense = EMPTY_DEFENSE;
+            }
         }
         ENTRIES.clear();
     }
@@ -152,6 +163,7 @@ public final class SurvivalDefenseRuntime {
     }
 
     private static boolean maintain(LivingEntity entity, Entry entry) {
+        if (EntityExecutionService.isTerminal(entity)) return false;
         var defense = effective(entry);
         if (defense.isEmpty()) return false;
 
@@ -177,7 +189,7 @@ public final class SurvivalDefenseRuntime {
             entity.deathTime = 0;
             entity.hurtTime = 0;
             entity.hurtDuration = 0;
-            entity.syncVelocity = false;
+            entity.needsSync = false;
             if (entity.getPose() == Pose.DYING) entity.setPose(Pose.STANDING);
             repaired = true;
         }
@@ -186,17 +198,19 @@ public final class SurvivalDefenseRuntime {
         if (floorStrength > 0) {
             var current = readAuthoritativeHealth(entity);
             var corruptHealth = !Float.isFinite(current) || current < defense.minimumHealth();
-            if (dying || illegalRemoval || corruptHealth) {
-                var target = Math.max(defense.minimumHealth(), entry.lastStableHealth);
-                var maximum = safeMaximumHealth(entity);
-                if (Float.isFinite(maximum) && maximum > 0.0f) target = Math.min(target, maximum);
-                if (target > 0.0f) {
-                    EntityControlApi.forceSetTrueHealth(entity, target);
-                    entry.lastStableHealth = target;
-                    repaired = true;
+            synchronized (entry) {
+                if (dying || illegalRemoval || corruptHealth) {
+                    var target = Math.max(defense.minimumHealth(), entry.lastStableHealth);
+                    var maximum = safeMaximumHealth(entity);
+                    if (Float.isFinite(maximum) && maximum > 0.0f) target = Math.min(target, maximum);
+                    if (target > 0.0f) {
+                        EntityControlApi.forceSetTrueHealth(entity, target);
+                        entry.lastStableHealth = target;
+                        repaired = true;
+                    }
+                } else if (current > 0.0f) {
+                    entry.lastStableHealth = current;
                 }
-            } else if (current > 0.0f) {
-                entry.lastStableHealth = current;
             }
         }
 
@@ -225,58 +239,37 @@ public final class SurvivalDefenseRuntime {
     }
 
     private static EffectiveDefense effective(Entry entry) {
-        return combine(entry.contributions.values().stream()
-                .filter(contribution -> contribution.active)
-                .map(contribution -> contribution.profile)
-                .toList());
+        return entry.defense;
     }
 
     private static void close(UUID entityId, Contribution contribution) {
         var caller = leaseCaller();
-        if (!sameCodeSource(caller, contribution.owner)) {
-            throw new SecurityException("Only the survival-defense lease owner may close it.");
+        if (!CallerAuthority.sameOwner(caller, contribution.owner)) {
+            CallerAuthority.rejected("survival-defense close", caller);
+            return;
         }
         var entry = ENTRIES.get(entityId);
         if (entry == null) {
             contribution.active = false;
             return;
         }
-        if (!contribution.active) return;
-        contribution.active = false;
-        entry.contributions.remove(contribution.id, contribution);
-        if (entry.contributions.isEmpty()) ENTRIES.remove(entityId, entry);
-    }
-
-    private static Class<?> leaseCaller() {
-        return STATE_STACK_WALKER.walk(frames -> frames
-                .map(StackWalker.StackFrame::getDeclaringClass)
-                .dropWhile(type -> type == Lease.class || type == SurvivalDefenseRuntime.class)
-                .findFirst()
-                .orElse(SurvivalDefenseRuntime.class));
-    }
-
-    private static void requireAcademyCaller(String entryMethod) {
-        var caller = STATE_STACK_WALKER.walk(frames -> frames
-                .dropWhile(frame -> frame.getDeclaringClass() != SurvivalDefenseRuntime.class
-                        || !frame.getMethodName().equals(entryMethod))
-                .skip(1)
-                .map(StackWalker.StackFrame::getDeclaringClass)
-                .findFirst()
-                .orElse(SurvivalDefenseRuntime.class));
-        if (!sameCodeSource(caller, AcademyCraft.class)) {
-            throw new SecurityException("Unauthorized survival-defense lifecycle invocation.");
+        synchronized (entry) {
+            if (!contribution.active) return;
+            contribution.active = false;
+            entry.contributions.remove(contribution.id, contribution);
+            entry.publishDefense();
+            if (entry.contributions.isEmpty()) ENTRIES.remove(entityId, entry);
         }
     }
 
-    private static boolean sameCodeSource(Class<?> left, Class<?> right) {
-        if (left == null || right == null) return false;
-        try {
-            var leftSource = left.getProtectionDomain().getCodeSource();
-            var rightSource = right.getProtectionDomain().getCodeSource();
-            return leftSource != null && rightSource != null
-                    && Objects.equals(leftSource.getLocation(), rightSource.getLocation());
-        } catch (SecurityException ignored) {
-            return false;
+    private static CallerAuthority.Caller leaseCaller() {
+        return CallerAuthority.after(Lease.class, "close");
+    }
+
+    private static void requireAcademyCaller(String entryMethod) {
+        var caller = CallerAuthority.after(SurvivalDefenseRuntime.class, entryMethod);
+        if (!caller.isAcademy()) {
+            throw new SecurityException("Unauthorized survival-defense lifecycle invocation.");
         }
     }
 
@@ -338,11 +331,14 @@ public final class SurvivalDefenseRuntime {
 
     private static void retireEntry(UUID entityId, Entry entry) {
         if (!ENTRIES.remove(entityId, entry)) return;
-        entry.contributions.values().forEach(contribution -> contribution.active = false);
-        entry.contributions.clear();
+        synchronized (entry) {
+            entry.contributions.values().forEach(contribution -> contribution.active = false);
+            entry.contributions.clear();
+            entry.defense = EMPTY_DEFENSE;
+        }
     }
 
-    record EffectiveDefense(
+    static record EffectiveDefense(
             Map<SurvivalDefenseAspect, Integer> strengths,
             float minimumHealth
     ) {
@@ -358,6 +354,7 @@ public final class SurvivalDefenseRuntime {
     private static final class Entry {
         private WeakReference<LivingEntity> entity;
         private final Map<Long, Contribution> contributions = new ConcurrentHashMap<>();
+        private volatile EffectiveDefense defense = EMPTY_DEFENSE;
         private float lastStableHealth;
         private long lastFailureLogNanos;
 
@@ -365,36 +362,55 @@ public final class SurvivalDefenseRuntime {
             this.entity = new WeakReference<>(entity);
             lastStableHealth = safeAuthoritativeHealth(entity, 1.0f);
         }
+
+        private void publishDefense() {
+            defense = contributions.isEmpty() ? EMPTY_DEFENSE : combine(contributions.values().stream()
+                    .filter(contribution -> contribution.active)
+                    .map(contribution -> contribution.profile)
+                    .toList());
+        }
     }
 
     private static final class Contribution {
         private final long id;
         private final SurvivalDefenseProfile profile;
-        private final Class<?> owner;
+        private final CallerAuthority.Origin owner;
         private volatile boolean active = true;
 
-        private Contribution(long id, SurvivalDefenseProfile profile, Class<?> owner) {
+        private Contribution(long id, SurvivalDefenseProfile profile, CallerAuthority.Origin owner) {
             this.id = id;
             this.profile = profile;
             this.owner = owner;
         }
     }
 
-    private record Lease(UUID entityId, Contribution contribution) implements SurvivalDefenseLease {
+    private static final class Lease implements SurvivalDefenseLease {
+        private final UUID entityId;
+        private final Contribution contribution;
+
+        private Lease(UUID entityId, Contribution contribution) {
+            this.entityId = entityId;
+            this.contribution = contribution;
+        }
 
         @Override
-            public SurvivalDefenseProfile profile() {
-                return contribution.profile;
-            }
-
-            @Override
-            public boolean isActive() {
-                return contribution.active;
-            }
-
-            @Override
-            public void close() {
-                SurvivalDefenseRuntime.close(entityId, contribution);
-            }
+        public UUID entityId() {
+            return entityId;
         }
+
+        @Override
+        public SurvivalDefenseProfile profile() {
+            return contribution.profile;
+        }
+
+        @Override
+        public boolean isActive() {
+            return contribution.active;
+        }
+
+        @Override
+        public void close() {
+            SurvivalDefenseRuntime.close(entityId, contribution);
+        }
+    }
 }

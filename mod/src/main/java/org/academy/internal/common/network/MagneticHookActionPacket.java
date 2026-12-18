@@ -1,12 +1,13 @@
 package org.academy.internal.common.network;
 
+import org.academy.api.server.ability.ServerAddonHooks;
+import org.academy.internal.common.ability.AbilityCategories;
+
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.neoforged.fml.ModList;
-import org.academy.internal.common.ability.mentalout.control.MentalControlRuntime;
-import org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager;
 import org.academy.internal.common.compatibility.MagneticHookCuriosCompat;
 import org.academy.internal.common.world.item.MagneticHookItem;
 import org.misaka.MisakaNetworkServer;
@@ -56,8 +57,8 @@ public final class MagneticHookActionPacket
             if (!ModList.get().isLoaded("curios")
                     || !player.isAlive()
                     || player.isSpectator()
-                    || PlayerControlSessionManager.blocksUntrustedWorldAction(player)
-                    || MentalControlRuntime.isFrozen(player)) {
+                    || ServerAddonHooks.blocksPlayerWorldAction(player)
+                || AbilityCategories.ELECTROMASTER.get().electricalInterruptionTicks(player) > 0) {
                 return;
             }
             MagneticHookCuriosCompat.findEquippedBeltHook(player)

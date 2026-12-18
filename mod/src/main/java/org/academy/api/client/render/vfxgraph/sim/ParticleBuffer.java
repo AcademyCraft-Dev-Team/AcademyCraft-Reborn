@@ -4,25 +4,11 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
 
-/**
- * SoA（结构体数组）粒子缓冲。并行 float 数组，swap-remove 删除，容量翻倍增长。
- *
- * <p>字段：position(x,y,z)、velocity(x,y,z)、color(r,g,b)、alpha/startAlpha、
- * size/startSize、age、lifetime、rotation、mass、seed（每粒子稳定随机种子）、
- * layer（由 {@link #layerByte(String)} 统一编码，供渲染按层拆分），以及每粒子环形 trail 历史
- * （TRAIL_LENGTH 个最近位置，M13-07）。</p>
- */
 public final class ParticleBuffer {
     private static final int INITIAL_CAPACITY = 64;
 
-    /**
-     * 每粒子 trail 历史长度。
-     */
     public static final int TRAIL_LENGTH = 8;
 
-    /**
-     * 递增种子计数器：swap-remove 与扩容均不改变 seed（着色器需要每粒子稳定的随机特征）。
-     */
     private long nextSeed = 1L;
 
     private float[] px;
@@ -48,6 +34,16 @@ public final class ParticleBuffer {
     private float[] trailY;
     private float[] trailZ;
     private int[] trailSize;
+    private float[] surfaceNx;
+    private float[] surfaceNy;
+    private float[] surfaceNz;
+    private float[] surfaceClipX;
+    private float[] surfaceClipY;
+    private float[] surfaceClipZ;
+    private float[] surfaceClipW;
+    private float[] surfacePenetration;
+    private byte[] surfaceDetail;
+    private CurveStripBuffer strips = new CurveStripBuffer();
     private int count;
 
     public ParticleBuffer() {
@@ -55,6 +51,15 @@ public final class ParticleBuffer {
     }
 
     public ParticleBuffer(int initialCapacity) {
+        surfaceNx = new float[initialCapacity];
+        surfaceNy = new float[initialCapacity];
+        surfaceNz = new float[initialCapacity];
+        surfaceClipX = new float[initialCapacity];
+        surfaceClipY = new float[initialCapacity];
+        surfaceClipZ = new float[initialCapacity];
+        surfaceClipW = new float[initialCapacity];
+        surfacePenetration = new float[initialCapacity];
+        surfaceDetail = new byte[initialCapacity];
         px = new float[initialCapacity];
         seed = new float[initialCapacity];
         layer = new byte[initialCapacity];
@@ -80,6 +85,46 @@ public final class ParticleBuffer {
         trailSize = new int[initialCapacity];
     }
 
+    public ParticleBuffer snapshot() {
+        var copy = new ParticleBuffer(Math.max(1, count));
+        copy.count = count;
+        copy.nextSeed = nextSeed;
+        System.arraycopy(px, 0, copy.px, 0, count);
+        System.arraycopy(seed, 0, copy.seed, 0, count);
+        System.arraycopy(layer, 0, copy.layer, 0, count);
+        System.arraycopy(py, 0, copy.py, 0, count);
+        System.arraycopy(pz, 0, copy.pz, 0, count);
+        System.arraycopy(vx, 0, copy.vx, 0, count);
+        System.arraycopy(vy, 0, copy.vy, 0, count);
+        System.arraycopy(vz, 0, copy.vz, 0, count);
+        System.arraycopy(cr, 0, copy.cr, 0, count);
+        System.arraycopy(cg, 0, copy.cg, 0, count);
+        System.arraycopy(cb, 0, copy.cb, 0, count);
+        System.arraycopy(alpha, 0, copy.alpha, 0, count);
+        System.arraycopy(startAlpha, 0, copy.startAlpha, 0, count);
+        System.arraycopy(size, 0, copy.size, 0, count);
+        System.arraycopy(startSize, 0, copy.startSize, 0, count);
+        System.arraycopy(age, 0, copy.age, 0, count);
+        System.arraycopy(lifetime, 0, copy.lifetime, 0, count);
+        System.arraycopy(rotation, 0, copy.rotation, 0, count);
+        System.arraycopy(mass, 0, copy.mass, 0, count);
+        System.arraycopy(trailX, 0, copy.trailX, 0, count * TRAIL_LENGTH);
+        System.arraycopy(trailY, 0, copy.trailY, 0, count * TRAIL_LENGTH);
+        System.arraycopy(trailZ, 0, copy.trailZ, 0, count * TRAIL_LENGTH);
+        System.arraycopy(trailSize, 0, copy.trailSize, 0, count);
+        System.arraycopy(surfaceNx, 0, copy.surfaceNx, 0, count);
+        System.arraycopy(surfaceNy, 0, copy.surfaceNy, 0, count);
+        System.arraycopy(surfaceNz, 0, copy.surfaceNz, 0, count);
+        System.arraycopy(surfaceClipX, 0, copy.surfaceClipX, 0, count);
+        System.arraycopy(surfaceClipY, 0, copy.surfaceClipY, 0, count);
+        System.arraycopy(surfaceClipZ, 0, copy.surfaceClipZ, 0, count);
+        System.arraycopy(surfaceClipW, 0, copy.surfaceClipW, 0, count);
+        System.arraycopy(surfacePenetration, 0, copy.surfacePenetration, 0, count);
+        System.arraycopy(surfaceDetail, 0, copy.surfaceDetail, 0, count);
+        copy.strips = strips.renderSnapshot();
+        return copy;
+    }
+
     public int count() {
         return count;
     }
@@ -88,14 +133,11 @@ public final class ParticleBuffer {
         return px.length;
     }
 
-    /**
-     * 分配一个新粒子（必要时扩容），返回其索引。
-     */
     public int spawn() {
         if (count == px.length) {
             grow();
         }
-        // Bug 修复：重置关键字段，防止 swap-remove 槽位复用时的残留数据泄漏
+
         var i = count;
         lifetime[i] = 0f;
         age[i] = 0f;
@@ -108,15 +150,30 @@ public final class ParticleBuffer {
         rotation[i] = 0f;
         mass[i] = 0f;
         trailSize[i] = 0;
+        surfaceNx[i] = 0f;
+        surfaceNy[i] = 0f;
+        surfaceNz[i] = 1f;
+        surfaceClipX[i] = 0f;
+        surfaceClipY[i] = 0f;
+        surfaceClipZ[i] = 0f;
+        surfaceClipW[i] = 1f;
+        surfacePenetration[i] = 0f;
+        surfaceDetail[i] = 0;
         return count++;
     }
 
-    /**
-     * swap-remove 删除索引 i 的粒子（末位粒子移入该槽）。
-     */
     public void kill(int i) {
         var last = --count;
         if (i != last) {
+            surfaceNx[i] = surfaceNx[last];
+            surfaceNy[i] = surfaceNy[last];
+            surfaceNz[i] = surfaceNz[last];
+            surfaceClipX[i] = surfaceClipX[last];
+            surfaceClipY[i] = surfaceClipY[last];
+            surfaceClipZ[i] = surfaceClipZ[last];
+            surfaceClipW[i] = surfaceClipW[last];
+            surfacePenetration[i] = surfacePenetration[last];
+            surfaceDetail[i] = surfaceDetail[last];
             px[i] = px[last];
             seed[i] = seed[last];
             layer[i] = layer[last];
@@ -145,6 +202,15 @@ public final class ParticleBuffer {
 
     private void grow() {
         var newCap = px.length * 2;
+        surfaceNx = Arrays.copyOf(surfaceNx, newCap);
+        surfaceNy = Arrays.copyOf(surfaceNy, newCap);
+        surfaceNz = Arrays.copyOf(surfaceNz, newCap);
+        surfaceClipX = Arrays.copyOf(surfaceClipX, newCap);
+        surfaceClipY = Arrays.copyOf(surfaceClipY, newCap);
+        surfaceClipZ = Arrays.copyOf(surfaceClipZ, newCap);
+        surfaceClipW = Arrays.copyOf(surfaceClipW, newCap);
+        surfacePenetration = Arrays.copyOf(surfacePenetration, newCap);
+        surfaceDetail = Arrays.copyOf(surfaceDetail, newCap);
         px = Arrays.copyOf(px, newCap);
         seed = Arrays.copyOf(seed, newCap);
         layer = Arrays.copyOf(layer, newCap);
@@ -170,7 +236,34 @@ public final class ParticleBuffer {
         trailSize = Arrays.copyOf(trailSize, newCap);
     }
 
-    // ---- position ----
+    public void setSurfaceNormal(int i, float x, float y, float z) {
+        surfaceNx[i] = x;
+        surfaceNy[i] = y;
+        surfaceNz[i] = z;
+    }
+
+    public float surfaceNormalX(int i) { return surfaceNx[i]; }
+    public float surfaceNormalY(int i) { return surfaceNy[i]; }
+    public float surfaceNormalZ(int i) { return surfaceNz[i]; }
+
+    public void setSurfaceClipPlane(int i, float x, float y, float z, float w) {
+        surfaceClipX[i] = x; surfaceClipY[i] = y; surfaceClipZ[i] = z; surfaceClipW[i] = w;
+    }
+    public float surfaceClipX(int i) { return surfaceClipX[i]; }
+    public float surfaceClipY(int i) { return surfaceClipY[i]; }
+    public float surfaceClipZ(int i) { return surfaceClipZ[i]; }
+    public float surfaceClipW(int i) { return surfaceClipW[i]; }
+    public void setSurfacePenetration(int i, float value) { surfacePenetration[i] = Math.clamp(value, 0, 1); }
+    public float surfacePenetration(int i) { return surfacePenetration[i]; }
+
+    public void setSurfaceDetail(int i, int detail) {
+        surfaceDetail[i] = (byte) org.academy.api.client.render.vfxgraph.shape.SurfaceDetailSelector.validDetail(detail);
+    }
+    public int surfaceDetail(int i) { return surfaceDetail[i]; }
+
+    public CurveStripBuffer strips() {
+        return strips;
+    }
 
     public float positionX(int i) {
         return px[i];
@@ -190,13 +283,9 @@ public final class ParticleBuffer {
         pz[i] = z;
     }
 
-    // ---- seed（每粒子稳定随机种子，M21 火焰） ----
-
     public float seed(int i) {
         return seed[i];
     }
-
-    // ---- layer（0=fire additive，1=smoke alpha，M21 引擎式分层） ----
 
     public byte layer(int i) {
         return layer[i];
@@ -206,21 +295,13 @@ public final class ParticleBuffer {
         this.layer[i] = layer;
     }
 
-    /**
-     * 粒子层编码（单一映射源，spawn/over-life 过滤/渲染层过滤共用）。
-     */
     public static byte layerByte(String layer) {
         return VfxLayers.id(layer);
     }
 
-    /**
-     * 层过滤编码：{@code ""}（或 null）→ -1（全部），否则按 {@link #layerByte}。
-     */
     public static byte layerFilter(@Nullable String layer) {
         return layer == null || layer.isEmpty() ? -1 : layerByte(layer);
     }
-
-    // ---- velocity ----
 
     public float velocityX(int i) {
         return vx[i];
@@ -239,8 +320,6 @@ public final class ParticleBuffer {
         vy[i] = y;
         vz[i] = z;
     }
-
-    // ---- color ----
 
     public float colorR(int i) {
         return cr[i];
@@ -270,9 +349,6 @@ public final class ParticleBuffer {
         startAlpha[i] = a;
     }
 
-    /**
-     * 仅写 RGB 通道（不动 alpha/startAlpha）：供 life_color 逐帧改色而不破坏起始 alpha 语义。
-     */
     public void setColorRgb(int i, float r, float g, float b) {
         cr[i] = r;
         cg[i] = g;
@@ -283,7 +359,10 @@ public final class ParticleBuffer {
         alpha[i] = a;
     }
 
-    // ---- size ----
+    public void scaleAlpha(int i, float multiplier) {
+        alpha[i] *= multiplier;
+        startAlpha[i] *= multiplier;
+    }
 
     public float size(int i) {
         return size[i];
@@ -302,8 +381,6 @@ public final class ParticleBuffer {
         size[i] = s;
     }
 
-    // ---- life ----
-
     public float age(int i) {
         return age[i];
     }
@@ -320,8 +397,6 @@ public final class ParticleBuffer {
         lifetime[i] = l;
     }
 
-    // ---- rotation（M13 orient）----
-
     public float rotation(int i) {
         return rotation[i];
     }
@@ -330,8 +405,6 @@ public final class ParticleBuffer {
         rotation[i] = r;
     }
 
-    // ---- mass（M13 drag）----
-
     public float mass(int i) {
         return mass[i];
     }
@@ -339,8 +412,6 @@ public final class ParticleBuffer {
     public void setMass(int i, float m) {
         mass[i] = m;
     }
-
-    // ---- trail 历史（M13-07 line/ribbon）----
 
     public int trailSize(int i) {
         return trailSize[i];
@@ -358,9 +429,6 @@ public final class ParticleBuffer {
         return trailZ[i * TRAIL_LENGTH + k];
     }
 
-    /**
-     * 把当前位置压入 trail（新样本在最前，k=0 最新）。
-     */
     public void pushTrail(int i, float x, float y, float z) {
         var size = Math.min(trailSize[i], TRAIL_LENGTH - 1);
         var base = i * TRAIL_LENGTH;

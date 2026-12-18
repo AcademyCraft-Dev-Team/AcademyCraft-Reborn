@@ -2,16 +2,18 @@ package org.academy.internal.server.time;
 
 import org.academy.api.server.time.TemporalPauseSource;
 
-import java.util.*;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
-/**
- * Reference-counted transient immunity contributions.
- */
 final class TemporalImmunityState {
     private final Map<UUID, EnumMap<TemporalPauseSource, Integer>> counts =
             new HashMap<>();
 
-    void acquire(UUID entityId, Set<TemporalPauseSource> sources) {
+    synchronized void acquire(UUID entityId, Set<TemporalPauseSource> sources) {
         var entityCounts = counts.computeIfAbsent(
                 entityId,
                 ignored -> new EnumMap<>(TemporalPauseSource.class)
@@ -21,7 +23,7 @@ final class TemporalImmunityState {
         }
     }
 
-    void release(UUID entityId, Set<TemporalPauseSource> sources) {
+    synchronized void release(UUID entityId, Set<TemporalPauseSource> sources) {
         var entityCounts = counts.get(entityId);
         if (entityCounts == null) return;
 
@@ -34,27 +36,27 @@ final class TemporalImmunityState {
         if (entityCounts.isEmpty()) counts.remove(entityId);
     }
 
-    boolean isImmune(UUID entityId, TemporalPauseSource source) {
+    synchronized boolean isImmune(UUID entityId, TemporalPauseSource source) {
         var entityCounts = counts.get(entityId);
         return entityCounts != null && entityCounts.getOrDefault(source, 0) > 0;
     }
 
-    boolean hasAny(UUID entityId) {
+    synchronized boolean hasAny(UUID entityId) {
         var entityCounts = counts.get(entityId);
         return entityCounts != null && !entityCounts.isEmpty();
     }
 
-    Set<TemporalPauseSource> sources(UUID entityId) {
+    synchronized Set<TemporalPauseSource> sources(UUID entityId) {
         var entityCounts = counts.get(entityId);
         if (entityCounts == null || entityCounts.isEmpty()) return Set.of();
         return Set.copyOf(entityCounts.keySet());
     }
 
-    Set<UUID> entityIds() {
+    synchronized Set<UUID> entityIds() {
         return Set.copyOf(new HashSet<>(counts.keySet()));
     }
 
-    void clear() {
+    synchronized void clear() {
         counts.clear();
     }
 }

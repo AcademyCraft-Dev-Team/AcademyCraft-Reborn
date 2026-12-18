@@ -56,9 +56,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
 
-/**
- * Runs with the live NeoForge event bus and applied damage mixins.
- */
 @EventBusSubscriber
 public final class DamagePolicyGameTests {
     private static final Identifier TYPE = AcademyCraft.academy("damage_policy_function");
@@ -193,7 +190,6 @@ public final class DamagePolicyGameTests {
         }
     }
 
-
     private static void verifyCategoryEffects(GameTestHelper helper, ServerPlayer player) {
         var level = helper.getLevel();
         var electric = helper.spawn(EntityTypes.COW, 3, 2, 5);
@@ -279,12 +275,13 @@ public final class DamagePolicyGameTests {
         lawTarget.addEffect(new MobEffectInstance(
                 MobEffects.RESISTANCE, 400, 4));
         var law = new LawDetonationDamageSource(
-                SkillDamageSource.of(player, Skills.DARKMATTER_CUT.get()));
+                SkillDamageSource.from(new DamageSource(level.registryAccess().lookupOrThrow(
+                        net.minecraft.core.registries.Registries.DAMAGE_TYPE).getOrThrow(DamageTypes.DM_DAMAGE)), Skills.ARC_GENERATE.get()));
         SkillDamageUtil.applyDirect(level, lawTarget, law, 10);
         helper.assertTrue(Math.abs(lawTarget.getHealth() - 990) < 0.01,
                 "Law detonation must subtract health through armor, resistance and absorption");
         helper.assertTrue(lawTarget.getLastDamageSource().is(DamageTypes.DM_DAMAGE),
-                "Law detonation must retain darkmatter category identity");
+                "Law detonation must retain the original category identity");
         lawTarget.discard();
 
         var armored = helper.spawn(EntityTypes.COW, 3, 2, 5);

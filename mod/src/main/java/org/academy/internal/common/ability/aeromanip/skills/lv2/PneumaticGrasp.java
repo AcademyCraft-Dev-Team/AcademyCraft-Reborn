@@ -2,6 +2,7 @@ package org.academy.internal.common.ability.aeromanip.skills.lv2;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceKey;
@@ -16,14 +17,15 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
+import org.academy.api.common.ability.aeromanip.PneumaticStructureControl;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.ability.ClientContext;
 import org.academy.api.client.config.KeyBindingConfig;
@@ -33,22 +35,28 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.structure.BlockStructure;
-import org.academy.api.server.ability.AbilityResourceUsage;
+import org.academy.api.common.structure.StructureDynamics;
+import org.academy.api.common.structure.StructureHit;
+import org.academy.api.common.structure.StructureQueries;
+import org.academy.api.common.structure.StructureRef;
+import org.academy.api.common.structure.StructureTraction;
+import org.academy.api.common.structure.StructureTractionSession;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.ServerContext;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.aeromanip.Aeromanip;
 import org.academy.internal.common.ability.aeromanip.config.AeromanipConfig;
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
 import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.server.ability.AbilitySystemServer;
-import org.jspecify.annotations.Nullable;
+import org.academy.internal.server.ability.AeromanipResourceManager;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -60,8 +68,9 @@ import org.misaka.api.common.network.packet.PacketType;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.WeakHashMap;
-
 
 public final class PneumaticGrasp extends Skill {
     private static final double MIN_CONTROL_DISTANCE = 2.0;
@@ -88,8 +97,7 @@ public final class PneumaticGrasp extends Skill {
         InputSystem.addKeyBinding(Client.KEY_NAME_STOP, Client.CONFIG.getKeyBinding(Client.KEY_NAME_STOP,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_G, InputConstants.RELEASE, 0)), _ -> Client.stop());
         Client.SKILL_INFO = AbilitySystemClient.addSkillInfo(AbilityCategories.AEROMANIP.get(),
-                new AbilitySystemClient.SkillInfo(Skills.PNEUMATIC_GRASP.get(),
-                        List.of(Objects.requireNonNull(FlowSense.Client.SKILL_INFO)),
+                new AbilitySystemClient.SkillInfo(Skills.PNEUMATIC_GRASP.get(), List.of(FlowSense.Client.SKILL_INFO),
                         R.textures.pneumatic_grasp_icon, 75, 72));
     }
 
@@ -101,9 +109,9 @@ public final class PneumaticGrasp extends Skill {
     public static final class Client {
         public static final String KEY_NAME_START = SkillNames.PNEUMATIC_GRASP + "_start";
         public static final String KEY_NAME_STOP = SkillNames.PNEUMATIC_GRASP + "_stop";
-        public static AbilitySystemClient.@Nullable SkillInfo SKILL_INFO;
+        public static AbilitySystemClient.SkillInfo SKILL_INFO;
         public static Config CONFIG = new Config();
-        private static @Nullable ControlContext currentContext;
+        private static ControlContext currentContext;
 
         private static void start() {
             if (currentContext != null || !AbilitySystemClient.canUseSkill(Skills.PNEUMATIC_GRASP.get())) return;
@@ -157,39 +165,82 @@ public final class PneumaticGrasp extends Skill {
 
         @SubscribePacket
         public static void handle(StartPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
-            if (ACTIVE.containsKey(player) || !Skills.PNEUMATIC_GRASP.get().isEnabled(player)) return;
+            start(packet.getPacketListener().getPlayer());
+        }
+
+        public static boolean start(ServerPlayer player) {
+            requireThread(player);
+            if (ACTIVE.containsKey(player) || !Skills.PNEUMATIC_GRASP.get().isEnabled(player)) return false;
             var context = new Context(player);
             ACTIVE.put(player, context);
             AbilitySystemServer.registerContext(context);
             Skills.PNEUMATIC_GRASP.get().reportTrigger(player);
+            return true;
         }
 
         @SubscribePacket
         public static void handle(StopPacket packet) {
-            var context = ACTIVE.get(packet.getPacketListener().getPlayer());
+            stop(packet.getPacketListener().getPlayer());
+        }
+
+        public static void stop(ServerPlayer player) {
+            requireThread(player);
+            var context = ACTIVE.get(player);
             if (context != null) context.end();
         }
 
         @SubscribePacket
         public static void handle(AdjustDistancePacket packet) {
-            var context = ACTIVE.get(packet.getPacketListener().getPlayer());
-            if (context != null) context.adjustDistance(packet.steps());
+            adjustDistance(packet.getPacketListener().getPlayer(), packet.steps());
+        }
+
+        public static void adjustDistance(ServerPlayer player, int steps) {
+            requireThread(player);
+            var context = ACTIVE.get(player);
+            if (context != null) context.adjustDistance(steps);
+        }
+
+        public enum TargetKind { NONE, ENTITY, STRUCTURE }
+
+        public record Diagnostic(TargetKind targetKind, StructureRef nativeRef, Vec3 localAnchor,
+                                 int controlActiveTicks, double holdDistance, boolean nativeControlActive) {}
+
+        public static Optional<Diagnostic> diagnostic(ServerPlayer player) {
+            requireThread(player);
+            var context = ACTIVE.get(player);
+            if (context == null || context.ended) return Optional.empty();
+            var structure = context.structureControl;
+            return Optional.of(new Diagnostic(structure != null ? TargetKind.STRUCTURE
+                    : context.controlledTarget != null ? TargetKind.ENTITY : TargetKind.NONE,
+                    structure == null ? null : structure.reference(), structure == null ? null : structure.localPoint(),
+                    context.activeTicks, context.holdDistance,
+                    structure != null && structure.status() == StructureTraction.Status.ACTIVE));
+        }
+
+        private static void requireThread(ServerPlayer player) {
+            Objects.requireNonNull(player, "player");
+            if (!player.level().getServer().isSameThread()) {
+                throw new IllegalStateException("Pneumatic Grasp requires the owning server thread");
+            }
         }
 
         private static final class Context extends ServerContext {
             private final ResourceKey<Level> dimension;
-            private final AbilityResourceUsage usageLease;
-            private @Nullable Entity controlledTarget;
+            private final org.academy.api.server.ability.AbilityResourceUsage usageLease;
+            private final UUID controllerId = UUID.randomUUID();
+            private Entity controlledTarget;
+            private StructureTractionSession structureControl;
+            private float structureResourceMultiplier = 1;
             private double controlledSpeedCap;
             private double holdDistance = DEFAULT_CONTROL_DISTANCE;
             private int activeTicks;
+            private boolean graspPoseActive;
             private boolean ended;
 
             private Context(ServerPlayer player) {
                 super(player);
                 dimension = player.level().dimension();
-                usageLease = Aeromanip.resourceService().beginUse(player);
+                usageLease = org.academy.internal.common.ability.aeromanip.Aeromanip.resourceService().beginUse(player);
             }
 
             private void end() {
@@ -201,6 +252,18 @@ public final class PneumaticGrasp extends Skill {
 
             @SubscribeEvent
             public void onTick(ServerTickEvent.Pre event) {
+                if (event.getServer() != player.level().getServer()) return;
+                try {
+                    tick();
+                } catch (RuntimeException | Error failure) {
+
+                    try { end(); }
+                    catch (RuntimeException | Error cleanup) { failure.addSuppressed(cleanup); }
+                    throw failure;
+                }
+            }
+
+            private void tick() {
                 var skill = Skills.PNEUMATIC_GRASP.get();
                 if (ended || player.hasDisconnected() || !player.isAlive()
                         || !player.level().dimension().equals(dimension) || !skill.isEnabled(player)) {
@@ -210,76 +273,202 @@ public final class PneumaticGrasp extends Skill {
                 skill.reportActivity(player, false);
                 var eye = player.getEyePosition();
                 var look = player.getLookAngle().normalize();
-                if (look.lengthSqr() <= 1.0e-8) return;
+                if (look.lengthSqr() <= 1.0e-8) {
+                    if (structureControl != null) end();
+                    else setGraspPose(false);
+                    return;
+                }
                 var skillLevel = Math.clamp(skill.getLevel(player), 0, 2);
                 var milestone = skill.getEffectiveProficiencyMilestone(player);
                 var range = 16.0 + skillLevel * 4.0 + (milestone >= 1 ? 8.0 : 0.0);
-                if (!isValidTarget(controlledTarget, skillLevel, range)) {
-                    controlledTarget = findTarget(eye, look, skillLevel, range);
+                if (structureControl != null) {
+                    moveStructure(eye, look, skillLevel, range);
+                    return;
+                }
+                var previousTarget = controlledTarget;
+                var validTarget = isValidTarget(previousTarget, skillLevel, range);
+                if (ended || controlledTarget != previousTarget) return;
+                if (!validTarget) {
+                    controlledTarget = null;
+                    var selected = findTarget(eye, look, skillLevel, range);
+                    if (ended) return;
+                    if (selected != null && selected.structureHit() != null) {
+                        var hit = selected.structureHit();
+                        var motion = StructureDynamics.motion(player.level(), hit.block().structure()).orElse(null);
+                        if (motion == null) { end(); return; }
+                        var acquired = StructureTraction.tryAcquire(player, controllerId, hit,
+                                PneumaticStructureControl.settings(motion.mass(), skillLevel, milestone, range),
+                                (actor, handle) -> actor == player && !player.isSpectator()
+                                        && player.getAbilities().mayBuild && player.level().mayInteract(player,
+                                        BlockPos.containing(handle.pose().localToWorldPoint(hit.localPoint()))));
+                        if (ended) {
+                            acquired.session().ifPresent(StructureTractionSession::close);
+                            return;
+                        }
+                        if (acquired.status() != StructureTraction.Status.ACTIVE) {
+
+                            end();
+                            return;
+                        }
+                        structureControl = acquired.session().orElseThrow();
+                        structureResourceMultiplier = PneumaticStructureControl.resourceMultiplier(motion.mass());
+                        moveStructure(eye, look, skillLevel, range);
+                        return;
+                    }
+                    controlledTarget = selected == null ? null : selected.entity();
                     controlledSpeedCap = controlledTarget instanceof Projectile
                             ? Math.max(0.1, controlledTarget.getDeltaMovement().length())
                             : 0.0;
                 }
-                if (controlledTarget == null) return;
-                activeTicks++;
-                if (activeTicks % 10 == 0 && !skill.executeContinuousWithResource(
-                        player,
-                        _ -> 10.0f,
-                        _ -> Math.max(0.0f, AeromanipConfig.skillFloat(
-                                player, SkillNames.PNEUMATIC_GRASP,
-                                "compressedAirPerInterval", 2.0f)),
-                        (_, _) -> {
-                        },
-                        true)) {
-                    end();
+                var target = controlledTarget;
+                if (target == null) {
+                    setGraspPose(false);
                     return;
                 }
-                if (milestone >= 3 && controlledTarget instanceof LivingEntity living
+                if (!consumeControlTick(skill)) return;
+                if (ended || controlledTarget != target) return;
+                if (milestone >= 3 && target instanceof LivingEntity living
                         && living.onGround() && activeTicks % 5 == 0
                         && !skill.executeContinuousWithResource(
                         player,
                         _ -> 5.0f,
                         _ -> 2.0f,
-                        (_, _) -> {
-                        },
+                        (_, _) -> { },
                         true)) {
                     end();
                     return;
                 }
-                var target = controlledTarget;
+                if (ended || controlledTarget != target) return;
+
+                validTarget = isValidTarget(target, skillLevel, range);
+                if (ended || controlledTarget != target) return;
+                if (!validTarget) {
+                    controlledTarget = null;
+                    setGraspPose(false);
+                    return;
+                }
                 EntityMotionGuard.runWithMotionSource(
                         player,
                         () -> moveTarget(target, eye, look, skillLevel));
+                if (ended || controlledTarget != target) return;
+                setGraspPose(true);
                 skill.reportActivity(player, true);
             }
 
-            private @Nullable Entity findTarget(Vec3 eye, Vec3 look,
-                                      int skillLevel, double range) {
-                var end = eye.add(look.scale(range));
-                var blockHit = player.level().clip(new ClipContext(
-                        eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-                var blockDistance = blockHit.getType() == HitResult.Type.MISS
-                        ? range * range
-                        : eye.distanceToSqr(blockHit.getLocation());
-                var hit = ProjectileUtil.getEntityHitResult(
-                        player.level(), player, eye, end,
-                        player.getBoundingBox().expandTowards(look.scale(range)).inflate(1.25),
-                        entity -> isControllable(entity, skillLevel),
-                        0.8f);
-                if (hit == null || eye.distanceToSqr(hit.getLocation()) >= blockDistance) return null;
-                return hit.getEntity();
+            private void setGraspPose(boolean active) {
+                if (graspPoseActive == active) return;
+                graspPoseActive = active;
+                AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.AERO_VORTEX_WEAVE,
+                        PneumaticGrasp.class, active);
             }
 
-            private boolean isValidTarget(@Nullable Entity target, int skillLevel, double range) {
-                if (target == null) return false;
+            private boolean consumeControlTick(PneumaticGrasp skill) {
+                activeTicks++;
+                if (activeTicks % 10 != 0 || skill.executeContinuousWithResource(
+                        player, _ -> 10.0f * structureResourceMultiplier,
+                        _ -> Math.max(0.0f, AeromanipConfig.skillFloat(
+                                player, SkillNames.PNEUMATIC_GRASP, "compressedAirPerInterval", 2.0f)) * structureResourceMultiplier,
+                        (_, _) -> { }, true)) return !ended;
+                end();
+                return false;
+            }
+
+            private record Target(Entity entity, StructureHit structureHit) {}
+
+            private Target findTarget(Vec3 eye, Vec3 look, int skillLevel, double range) {
+                var end = eye.add(look.scale(range));
+
+                if (!rayLoaded(eye, end)) return null;
+                var entityHit = entityHit(eye, end, skillLevel);
+                double entityDistance = entityHit == null ? Double.POSITIVE_INFINITY
+                        : eye.distanceToSqr(entityHit.getLocation());
+                var structureHit = StructureQueries.raycast(player.level(), eye, end).orElse(null);
+                double structureDistance = structureHit == null ? Double.POSITIVE_INFINITY
+                        : eye.distanceToSqr(structureHit.worldPoint());
+
+                if (structureHit != null && structureDistance <= entityDistance && structureDistance < range * range) {
+                    return new Target(null, structureHit);
+                }
+                if (entityHit == null || entityDistance >= range * range || entityDistance >= structureDistance
+                        || !clearSightline(eye, entityHit.getLocation())) return null;
+                return new Target(entityHit.getEntity(), null);
+            }
+
+            private EntityHitResult entityHit(Vec3 eye, Vec3 end, int skillLevel) {
+                return ProjectileUtil.getEntityHitResult(player.level(), player, eye, end,
+                        new AABB(eye, end).inflate(1.25), entity -> isControllable(entity, skillLevel), 0.8f);
+            }
+
+            private boolean isValidTarget(Entity target, int skillLevel, double range) {
                 return isControllable(target, skillLevel)
                         && target.level() == player.level()
                         && target.distanceToSqr(player) <= (range + 2.0) * (range + 2.0)
-                        && player.hasLineOfSight(target);
+                        && clearSightline(player.getEyePosition(), target.getEyePosition())
+                        && clearSightline(player.getEyePosition(), target.getBoundingBox().getCenter());
+            }
+
+            private boolean rayLoaded(Vec3 from, Vec3 to) {
+                int minX = Mth.floor(Math.min(from.x, to.x)) >> 4;
+                int maxX = Mth.floor(Math.max(from.x, to.x)) >> 4;
+                int minZ = Mth.floor(Math.min(from.z, to.z)) >> 4;
+                int maxZ = Mth.floor(Math.max(from.z, to.z)) >> 4;
+                for (int x = minX; x <= maxX; x++) {
+                    for (int z = minZ; z <= maxZ; z++) {
+                        if (!player.level().hasChunk(x, z)) return false;
+                    }
+                }
+                return true;
+            }
+
+            private boolean clearSightline(Vec3 eye, Vec3 point) {
+                double distance = eye.distanceToSqr(point);
+                if (distance < 1.0e-12 || distance > StructureQueries.MAX_RAY_LENGTH * StructureQueries.MAX_RAY_LENGTH) {
+                    return distance < 1.0e-12;
+                }
+                return StructureQueries.clearSightline(player.level(), eye, point);
+            }
+
+            private void moveStructure(Vec3 eye, Vec3 look, int skillLevel, double range) {
+                var control = structureControl;
+                if (ended || control == null) return;
+                if (control.status() != StructureTraction.Status.ACTIVE) {
+                    end();
+                    return;
+                }
+                var anchor = control.worldPoint();
+                double distance = eye.distanceToSqr(anchor);
+                var obstruction = distance < 1.0e-12 ? null : entityHit(eye, anchor, skillLevel);
+                if (distance > range * range || obstruction != null
+                        && eye.distanceToSqr(obstruction.getLocation()) < distance - 1.0e-8) {
+                    end();
+                    return;
+                }
+                var destination = player.isShiftKeyDown()
+                        ? anchor.add(anchor.subtract(eye).normalize().scale(4.0))
+                        : eye.add(look.scale(holdDistance));
+                var status = control.update(destination, Vec3.ZERO);
+                if (ended || structureControl != control) return;
+                if (status != StructureTraction.Status.ACTIVE) {
+                    end();
+                    return;
+                }
+                var skill = Skills.PNEUMATIC_GRASP.get();
+
+                if (!consumeControlTick(skill)) return;
+                if (ended || structureControl != control) return;
+                spawnStructureEffect(eye, control.worldPoint(), control.targetPosition());
+                if (ended || structureControl != control) return;
+                setGraspPose(true);
+                skill.reportActivity(player, true);
+            }
+
+            private void spawnStructureEffect(Vec3 eye, Vec3 anchor, Vec3 destination) {
+                if (activeTicks % 6 != 0) return;
+                spawnControlEffects(player.level(), eye, anchor, destination, 0.4);
             }
 
             private boolean isControllable(Entity entity, int skillLevel) {
-                if (entity == player || !entity.isAlive() || entity.isSpectator()) return false;
+                if (entity == null || entity == player || !entity.isAlive() || entity.isSpectator()) return false;
                 if (entity instanceof ItemEntity || entity instanceof ExperienceOrb || entity instanceof Projectile) {
                     return true;
                 }
@@ -343,22 +532,37 @@ public final class PneumaticGrasp extends Skill {
 
             private void spawnEffect(Entity target, Vec3 eye, Vec3 destination) {
                 if (!(player.level() instanceof ServerLevel level) || activeTicks % 6 != 0) return;
-                var targetCenter = target.getBoundingBox().getCenter();
-                var beam = targetCenter.subtract(eye);
+                spawnControlEffects(level, eye, target.getBoundingBox().getCenter(),
+                        destination, Math.max(0.4, target.getBbWidth() * 0.7));
+            }
+
+            private void spawnControlEffects(ServerLevel level, Vec3 eye, Vec3 anchor, Vec3 destination, double radius) {
+                var beam = anchor.subtract(eye);
                 if (beam.lengthSqr() > 1.0e-8) {
                     AeromanipVfx.stream(level, eye, beam, beam.length());
                 }
-                AeromanipVfx.vortex(level, targetCenter,
-                        Math.max(0.4, target.getBbWidth() * 0.7));
-                AeromanipVfx.burst(level, destination, 0.32);
+                if (activeTicks % 12 == 0) {
+                    AeromanipVfx.vortex(level, anchor, radius);
+                } else {
+                    AeromanipVfx.burst(level, destination, 0.32);
+                }
             }
 
             @Override
             protected void onUnregistered() {
+                setGraspPose(false);
                 controlledTarget = null;
                 controlledSpeedCap = 0.0;
-                usageLease.close();
-                ACTIVE.remove(player, this);
+                try {
+                    if (structureControl != null) {
+                        var released = structureControl;
+                        structureControl = null;
+                        released.close();
+                    }
+                } finally {
+                    try { usageLease.close(); }
+                    finally { ACTIVE.remove(player, this); }
+                }
             }
         }
     }

@@ -9,9 +9,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-/**
- * Identifies the initiator of legacy control writes at our own public/vanilla entry points.
- */
 public final class TemporalControlProvenance {
     private static final StackWalker WALKER = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
     private static final ClassValue<Map<String, String>> MIXIN_SOURCES = new ClassValue<>() {
@@ -32,6 +29,7 @@ public final class TemporalControlProvenance {
     private static final Set<String> MUTATION_WRAPPERS = Set.of(
             "setCanceled", "setKeyBindingEnabled", "setPos", "setPosRaw", "setDeltaMovement", "addDeltaMovement",
             "setXRot", "setYRot", "setYHeadRot", "setYBodyRot", "setRot", "move", "push",
+            "setPosition", "setRotation", "setEntity",
             "teleport", "teleportTo", "teleportRelative", "teleportSetPosition",
             "absSnapTo", "snapTo", "copyPosition", "lerpMotion", "lerpPositionAndRotationStep"
     );
@@ -62,8 +60,6 @@ public final class TemporalControlProvenance {
 
     private static boolean trusted(StackWalker.StackFrame frame) {
         var caller = frame.getDeclaringClass();
-        // A merged handler has the vanilla declaring class, but retains its original Mixin owner.
-        // Inspect that metadata before trusting the declaring class's code source.
         var mixedSource = MIXIN_SOURCES.get(caller).get(frame.getMethodName() + frame.getDescriptor());
         if (mixedSource != null) return mixedSource.startsWith("org.academy.");
         if (caller.getName().startsWith("net.minecraft.")) return true;

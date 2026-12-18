@@ -6,7 +6,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.AbilityCategoryNames;
 import org.academy.internal.common.ability.SkillNames;
-import org.academy.internal.common.ability.mentalout.precision.PrecisionGraph;
+import org.academy.internal.common.ability.program.precision.PrecisionGraph;
 import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.server.world.level.storage.PlayerData;
@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AbilityProgramManagerTest {
     @Test
-    void mentaloutFeedbackRetainsItsSpecificReason() {
+    void precisionFeedbackRetainsItsSpecificReason() {
         assertEquals(ProgramVmDiagnostic.CONTROL_RESISTANCE, AbilityProgramManager.precisionDiagnostic(
                 PrecisionGraph.Diagnostic.CONTROL_RESISTANCE));
         assertEquals(ProgramVmDiagnostic.PROFICIENCY_REQUIRED, AbilityProgramManager.precisionDiagnostic(
@@ -54,10 +54,10 @@ class AbilityProgramManagerTest {
         try {
             var trace = List.of(new ProgramRunTrace.Step(1, "", ""),
                     new ProgramRunTrace.Step(2, "true", "condition=true"));
-            var packet = new AbilityProgramManager.ResultPacket("academy:mentalout", 0,
+            var packet = new AbilityProgramManager.ResultPacket("academy:precision", 0,
                     AbilityProgramManager.FeedbackType.TRACE, 8,
                     AbilityProgramManager.ResultCode.OK, null, -1,
-                    ProgramVmDiagnostic.NONE, null, trace, true);
+                    ProgramVmDiagnostic.NONE, null, null, trace, true);
             AbilityProgramManager.ResultPacket.CODEC.encode(buffer, packet);
             var decoded = AbilityProgramManager.ResultPacket.CODEC.decode(buffer);
             assertEquals(trace, decoded.trace());
@@ -203,11 +203,11 @@ class AbilityProgramManagerTest {
     }
 
     @Test
-    void supportedRoutingIncludesMentaloutAndExcludesLevelZero() {
+    void supportedRoutingExcludesUnregisteredControlAndLevelZero() {
         assertTrue(AbilityProgramManager.isSupportedCategory(
                 AcademyCraft.academy(AbilityCategoryNames.ACCELERATOR)));
-        assertTrue(AbilityProgramManager.isSupportedCategory(
-                AcademyCraft.academy(AbilityCategoryNames.MENTALOUT)));
+        assertFalse(AbilityProgramManager.isSupportedCategory(
+                AcademyCraft.academy("unregistered_category")));
         assertFalse(AbilityProgramManager.isSupportedCategory(
                 AcademyCraft.academy(AbilityCategoryNames.LEVEL0)));
         assertFalse(AbilityProgramManager.isSupportedCategory(AcademyCraft.academy("unknown")));
@@ -219,13 +219,13 @@ class AbilityProgramManagerTest {
         assertAll(
                 () -> assertDiagnostic(
                         ProgramVmDiagnostic.BLOCK_BREAK_DISABLED,
-                        "Darkmatter block destruction is disabled"),
+                        "Generated block destruction is disabled"),
                 () -> assertDiagnostic(
                         ProgramVmDiagnostic.TARGET_PROTECTED,
-                        "Darkmatter target block cannot be broken or is protected"),
+                        "Generated target block cannot be broken or is protected"),
                 () -> assertDiagnostic(
                         ProgramVmDiagnostic.TARGET_OUT_OF_RANGE,
-                        "Darkmatter block target is outside program range"),
+                        "Generated block target is outside program range"),
                 () -> assertDiagnostic(
                         ProgramVmDiagnostic.POWER_LIMIT,
                         "Entity displacement exceeds its strength limit"),
@@ -243,7 +243,7 @@ class AbilityProgramManagerTest {
                         "Player inventory cannot hold all collected items"),
                 () -> assertDiagnostic(
                         ProgramVmDiagnostic.INVALID_DIRECTION,
-                        "Darkmatter Cut requires a non-vertical direction"),
+                        "Generated Cut requires a non-vertical direction"),
                 () -> assertDiagnostic(
                         ProgramVmDiagnostic.TARGET_MOVEMENT_PROTECTED,
                         "Target rejected forced movement"),

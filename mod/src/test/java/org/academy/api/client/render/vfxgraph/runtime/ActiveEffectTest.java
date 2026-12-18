@@ -65,7 +65,7 @@ class ActiveEffectTest {
         var blocks = new VfxBlockRegistry();
         VfxSeriesTestRegistration.registerAll(metadata, blocks);
         try (var stream = Objects.requireNonNull(
-                getClass().getResourceAsStream("/assets/academy/vfxgraph/darkmatter_repair.json"))) {
+                getClass().getResourceAsStream("/assets/academy/vfxgraph/surface_patches.json"))) {
             var system = new JsonVfxGraphCodec(metadata).decode(
                     JsonParser.parseReader(new InputStreamReader(stream,
                             StandardCharsets.UTF_8)).getAsJsonObject());

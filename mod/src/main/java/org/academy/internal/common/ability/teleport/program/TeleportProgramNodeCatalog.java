@@ -4,17 +4,16 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.StringRepresentable;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.AbilityCategoryNames;
+import org.academy.internal.common.ability.program.ProgramImmunityFilter;
 import org.academy.internal.common.ability.program.registry.ProgramNodeLookup;
 
 import java.util.*;
 import java.util.function.Function;
 
-/**
- * Strongly typed Teleport target and action schemas.
- */
 public final class TeleportProgramNodeCatalog implements ProgramNodeLookup {
     public static final Identifier TELEPORT = AcademyCraft.academy(AbilityCategoryNames.TELEPORT);
     public static final TeleportProgramNodeCatalog INSTANCE = new TeleportProgramNodeCatalog();
@@ -23,6 +22,7 @@ public final class TeleportProgramNodeCatalog implements ProgramNodeLookup {
 
     private TeleportProgramNodeCatalog() {
         var result = new HashMap<Identifier, ProgramNodeType<?>>();
+        put(result, TeleportProgramNodeIds.FILTER_SPATIAL_IMMUNITY, new ProgramImmunityFilter(TELEPORT));
         put(result, TeleportProgramNodeIds.CASTER, unitType(
                 querySchema(), ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY,
                 categoryScope()));
@@ -129,6 +129,7 @@ public final class TeleportProgramNodeCatalog implements ProgramNodeLookup {
                 "position", ProgramValueTypes.BLOCK_POSITION));
         if (configuration.mode() == BlockItemTeleportMode.PLACE) {
             inputs.add(ProgramPortDefinition.optionalInput("slot", ProgramValueTypes.INTEGER));
+            inputs.add(ProgramPortDefinition.optionalInput("direction", ProgramValueTypes.DIRECTION));
         }
         return new ProgramNodeSchema(
                 List.copyOf(inputs),
@@ -199,13 +200,27 @@ public final class TeleportProgramNodeCatalog implements ProgramNodeLookup {
                 ).apply(instance, TargetTeleportConfiguration::new));
     }
 
-    public record BlockItemTeleportConfiguration(BlockItemTeleportMode mode) {
+    public record BlockItemTeleportConfiguration(BlockItemTeleportMode mode, boolean damage, float power) {
         public static final Codec<BlockItemTeleportConfiguration> CODEC =
-                BlockItemTeleportMode.CODEC.optionalFieldOf(
-                                "mode", BlockItemTeleportMode.PLACE)
-                        .xmap(BlockItemTeleportConfiguration::new,
-                                BlockItemTeleportConfiguration::mode)
-                        .codec();
+                RecordCodecBuilder.create(instance -> instance.group(
+                        BlockItemTeleportMode.CODEC.optionalFieldOf("mode", BlockItemTeleportMode.PLACE)
+                                .forGetter(BlockItemTeleportConfiguration::mode),
+                        Codec.BOOL.optionalFieldOf("impact_damage", false).forGetter(BlockItemTeleportConfiguration::damage),
+                        Codec.floatRange(0, 2).optionalFieldOf("power", 1.0f).forGetter(BlockItemTeleportConfiguration::power)
+                ).apply(instance, BlockItemTeleportConfiguration::new));
+    }
+
+    public enum RelativeMode implements StringRepresentable {
+        TARGET, CASTER;
+
+        public static final Codec<RelativeMode> CODEC = StringRepresentable
+                .fromEnum(RelativeMode::values).optionalFieldOf("mode")
+                .xmap(value -> value.orElse(CASTER), Optional::of).codec();
+
+        @Override
+        public String getSerializedName() {
+            return name().toLowerCase(Locale.ROOT);
+        }
     }
 
     public enum BlockItemTeleportMode {
@@ -232,7 +247,8 @@ public final class TeleportProgramNodeCatalog implements ProgramNodeLookup {
 
     public enum TargetType {
         ENTITY("entity", "entity", ProgramValueTypes.ENTITY_REFERENCE),
-        BLOCK("block", "block", ProgramValueTypes.BLOCK_POSITION);
+        BLOCK("block", "block", ProgramValueTypes.BLOCK_POSITION),
+        STRUCTURE("structure", "structure", ProgramValueTypes.STRUCTURE_REFERENCE);
 
         private static final Codec<TargetType> CODEC = Codec.STRING.xmap(
                 TargetType::byName, TargetType::wireName);
@@ -302,6 +318,16 @@ public final class TeleportProgramNodeCatalog implements ProgramNodeLookup {
         @Override
         public ProgramNodeSchema schema(C configuration) {
             return schemaFactory.apply(configuration);
+        }
+
+        @Override
+        public List<ProgramConfigurationPort> configurationPorts(C configuration) {
+            var ports = ProgramNodeType.super.configurationPorts(configuration);
+            if (configuration instanceof BlockItemTeleportConfiguration placement
+                    && (placement.mode() != BlockItemTeleportMode.PLACE || !placement.damage())) {
+                return ports.stream().filter(port -> !port.field().equals("power")).toList();
+            }
+            return ports;
         }
     }
 }

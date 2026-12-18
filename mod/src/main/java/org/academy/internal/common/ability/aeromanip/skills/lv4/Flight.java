@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.aeromanip.skills.lv4;
 
+import org.academy.api.server.ability.ServerAddonHooks;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -28,7 +30,6 @@ import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.aeromanip.Aeromanip;
 import org.academy.internal.common.ability.aeromanip.config.AeromanipConfig;
-import org.academy.internal.common.ability.darkmatter.skills.lv5.DarkmatterSixWings;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.ability.SkillFlightController;
@@ -158,7 +159,7 @@ public final class Flight extends Skill {
 
         private static void syncFlight(ServerPlayer player, boolean enabled) {
             SkillFlightController.setSource(player, FLIGHT_SOURCE, enabled);
-            if (DarkmatterSixWings.Server.isActive(player)) return;
+            if (ServerAddonHooks.blocksFlight(player)) return;
             var targetSpeed = enabled
                     ? flyingSpeed(Skills.FLIGHT.get().getEffectiveProficiencyMilestone(player))
                     : DEFAULT_FLYING_SPEED;

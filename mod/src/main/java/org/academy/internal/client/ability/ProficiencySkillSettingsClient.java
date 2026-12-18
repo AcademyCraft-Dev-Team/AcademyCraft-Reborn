@@ -21,12 +21,6 @@ public final class ProficiencySkillSettingsClient {
         if (initialized) return;
         initialized = true;
         registerToggle(
-                Skills.DARKMATTER_SHAPING.get(),
-                "auto_repair",
-                "app.academy.skill_settings.advanced.darkmatter_auto_repair",
-                ProficiencySkillSettings.DARKMATTER_SHAPING_AUTO_REPAIR
-        );
-        registerToggle(
                 Skills.FLASHING.get(),
                 "auto_escape",
                 "app.academy.skill_settings.advanced.flashing_auto_escape",
@@ -68,7 +62,7 @@ public final class ProficiencySkillSettingsClient {
         );
     }
 
-    private static void registerToggle(
+    public static void registerToggle(
             Skill skill,
             String id,
             String labelKey,

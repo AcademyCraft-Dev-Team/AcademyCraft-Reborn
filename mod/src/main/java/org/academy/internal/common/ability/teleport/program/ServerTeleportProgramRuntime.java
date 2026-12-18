@@ -1,17 +1,21 @@
 package org.academy.internal.common.ability.teleport.program;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
+import org.academy.api.common.ability.program.ProgramVector;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -23,40 +27,58 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.academy.AcademyCraft;
 import org.academy.api.common.ability.Skill;
-import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.ForwardingProgramTargetResolver;
+import org.academy.api.common.ability.program.ProgramBlockPosition;
+import org.academy.api.common.ability.program.ProgramFactor;
+import org.academy.api.common.ability.program.ProgramDirection;
+import org.academy.api.common.ability.program.ProgramTargetResolver;
+import org.academy.api.common.ability.program.ProgramWorldPosition;
+import org.academy.api.common.ability.program.ProgramStructureReference;
+import org.academy.api.common.structure.StructureTeleports;
+import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.internal.server.ability.AbilityBlockDrops;
+import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.BlockItemDropCapture;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.accelerator.space.VectorSpaceRuntime;
+import org.academy.internal.common.ability.program.ProgramActionFailure;
 import org.academy.internal.common.ability.program.ProgramActionTransaction;
+import org.academy.internal.common.ability.program.ProgramDamage;
+import org.academy.internal.common.ability.program.ProgramProjection;
+import org.academy.internal.common.ability.program.ProgramVmDiagnostic;
+import org.academy.internal.common.ability.program.ProgramReach;
+import org.academy.internal.common.ability.program.registry.AbilityProgramSpatialRanges;
 import org.academy.internal.common.ability.program.ProgramPowerScale;
 import org.academy.internal.common.ability.program.ServerProgramTargetResolver;
-import org.academy.internal.common.ability.program.registry.AbilityProgramSpatialRanges;
+import org.academy.internal.common.ability.teleport.effect.NeedleDamage;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSafety;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
-import org.academy.internal.server.ability.AbilityBlockDrops;
-import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.internal.common.world.damagesource.DamageTypes;
+import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-/**
- * Authoritative Minecraft-server adapter for Teleport programs.
- */
 public final class ServerTeleportProgramRuntime implements TeleportProgramRuntime, ForwardingProgramTargetResolver {
     public static final double MAX_QUERY_RANGE = AbilityProgramSpatialRanges.forCategory(
             TeleportProgramNodeCatalog.TELEPORT).queryRange();
     public static final double MAX_ACTION_RANGE = AbilityProgramSpatialRanges.forCategory(
             TeleportProgramNodeCatalog.TELEPORT).actionRange();
-    public static final int MAX_QUERY_RESULTS = 128;
+    public static final int MAX_QUERY_RESULTS = ProgramFactor.Collection.MAX_MEMBERS;
     private static final double BLOCK_CELL_CONTACT_EPSILON = 1.0e-7;
-    private static final float BLOCK_ITEM_BASE_CP_COST = 10.0f;
+    private static final float BLOCK_ITEM_BASE_CP_COST = 5.0f;
+    private static final float BLOCK_ITEM_MAX_EXTRA_CP = 20.0f;
+    private static final float BLOCK_ITEM_MAX_HARDNESS_DAMAGE = 1000.0f;
     private static final float BLOCK_ITEM_DAMAGE_CP_RATIO = 0.1f;
     private static final float BLOCK_ITEM_HARDNESS_DAMAGE_MULTIPLIER = 10.0f;
     private static final float BLOCK_ITEM_MAX_HEALTH_DAMAGE_RATIO = 0.05f;
@@ -64,7 +86,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
     private final ServerPlayer player;
     private final float costMultiplier;
     private final ServerProgramTargetResolver targets;
-
+    private final ProgramReach actionReach;
     @Override
     public ProgramTargetResolver targetResolver() {
         return targets;
@@ -77,7 +99,8 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
     public ServerTeleportProgramRuntime(ServerPlayer player, float costMultiplier) {
         this.player = Objects.requireNonNull(player, "player");
         this.costMultiplier = requireCostMultiplier(costMultiplier);
-        targets = new ServerProgramTargetResolver(player, MAX_QUERY_RANGE, MAX_QUERY_RESULTS);
+        targets = new ServerProgramTargetResolver(player, TeleportProgramNodeCatalog.TELEPORT, MAX_QUERY_RESULTS);
+        actionReach = ProgramReach.action(player, TeleportProgramNodeCatalog.TELEPORT);
     }
 
     @Override
@@ -105,7 +128,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                 destination,
                 power,
                 Skills.SELF_TELEPORT.get(),
-                selfRange(power),
+                Double.POSITIVE_INFINITY,
                 selfCost(power),
                 false,
                 false,
@@ -126,6 +149,16 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
         if (targetType == TeleportProgramNodeCatalog.TargetType.BLOCK) {
             return teleportBlockAction(targetReference, destinationReference, direction, power);
         }
+        if (targetType == TeleportProgramNodeCatalog.TargetType.STRUCTURE) {
+            return teleportStructureAction(targetReference, destinationReference, direction, power);
+        }
+        if (targetReference instanceof ProgramProjection || destinationReference instanceof ProgramProjection
+                || targetReference instanceof Entity entity && needsProjection(entity, destinationPosition(destinationReference))) {
+            var destination = destinationReference instanceof ProgramProjection handle && !handle.isEntityProjection()
+                    ? handle
+                    : ProgramProjection.requirePoint(player, destinationPosition(destinationReference));
+            return teleportProjected(targetReference, destination, direction, power);
+        }
         return new ProgramActionTransaction.ProgramAction() {
             private Entity target;
             private ProgramActionTransaction.ProgramAction action;
@@ -133,14 +166,14 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             @Override
             public void validate() throws Exception {
                 target = requireEntityTarget(targetReference);
-                requireEntityInRange(target, entityTargetRange(power));
+                requireEntityInRange(target);
                 if (target != player) requireMovementAllowed(target);
                 action = teleportAction(
                         target,
                         destinationPosition(destinationReference),
                         power,
                         Skills.QUICK_LOCATION_TELEPORT.get(),
-                        entityMoveRange(power),
+                        actionReach.resolve().maximumRadius(),
                         entityBaseCost(power),
                         true,
                         target != player,
@@ -162,16 +195,226 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
     }
 
     @Override
+    public ProgramActionTransaction.ProgramAction teleportRelative(Object target, ProgramVector offset,
+            int dimensions, TeleportProgramNodeCatalog.TargetType type) {
+        return teleportRelative(target, offset, dimensions, type, TeleportProgramNodeCatalog.RelativeMode.CASTER);
+    }
+
+    @Override
+    public ProgramActionTransaction.ProgramAction teleportRelative(Object target, ProgramVector offset,
+            int dimensions, TeleportProgramNodeCatalog.TargetType type, TeleportProgramNodeCatalog.RelativeMode mode) {
+        var point = switch (mode) {
+            case CASTER -> casterRelativePoint(offset);
+            case TARGET -> {
+                var base = targetOrigin(target, type);
+                yield new ProgramWorldPosition(base.dimension(), base.x() + offset.x(),
+                        base.y() + offset.y(), base.z() + offset.z());
+            }
+        };
+        var origin = point.dimension();
+        var destinationDimension = origin;
+        if (dimensions != 0) {
+            if (type != TeleportProgramNodeCatalog.TargetType.ENTITY) {
+                throw new IllegalArgumentException("Dimension offsets require an entity target");
+            }
+            var dimensionsByName = targets.level().getServer().levelKeys().stream()
+                    .map(ResourceKey::identifier)
+                    .sorted(Comparator.comparing(Identifier::toString))
+                    .toList();
+            var index = dimensionsByName.indexOf(origin);
+            if (index < 0) throw new IllegalArgumentException("Teleport origin dimension is unavailable");
+            destinationDimension = dimensionsByName.get(Math.floorMod((long) index + dimensions, dimensionsByName.size()));
+        }
+        var destination = new ProgramWorldPosition(destinationDimension, point.x(), point.y(), point.z());
+
+        if (destinationDimension.equals(origin) || target instanceof ProgramProjection
+                || org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player))
+            return teleportEntity(target, destination, null, 1, type);
+        var entity = requireEntityTarget(target);
+        requireEntityInRange(entity);
+        if (entity != player) requireMovementAllowed(entity);
+        return teleportAction(entity, destination, 1, Skills.QUICK_LOCATION_TELEPORT.get(), Double.POSITIVE_INFINITY,
+                entityBaseCost(1), true, entity != player, false, true, null);
+    }
+
+    private ProgramWorldPosition casterRelativePoint(ProgramVector offset) {
+        var forward = player.getLookAngle().normalize();
+        var yaw = Math.toRadians(player.getYRot());
+        var right = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw));
+        var vertical = right.cross(forward).normalize();
+        var position = player.position().add(right.scale(offset.x()))
+                .add(vertical.scale(offset.y())).add(forward.scale(offset.z()));
+        return new ProgramWorldPosition(targets.level().dimension().identifier(), position.x, position.y, position.z);
+    }
+
+    private ProgramWorldPosition targetOrigin(Object target, TeleportProgramNodeCatalog.TargetType type) {
+        return switch (type) {
+            case ENTITY -> {
+                var entity = target instanceof ProgramProjection projection
+                        ? projection.requireEntity(player)
+                        : target instanceof Entity candidate && candidate.isAlive() && !candidate.isRemoved()
+                                && (targets.sameUsableLevel(candidate)
+                                        || org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player))
+                                ? candidate
+                                : requireEntityTarget(target);
+                yield new ProgramWorldPosition(entity.level().dimension().identifier(),
+                        entity.getX(), entity.getY(), entity.getZ());
+            }
+            case BLOCK -> {
+                if (!(target instanceof ProgramBlockPosition block)) throw ProgramProjection.unavailable();
+                yield block.center();
+            }
+            case STRUCTURE -> {
+                if (!(target instanceof ProgramStructureReference reference)) throw ProgramProjection.unavailable();
+                var motion = targets.structureMotion(reference).orElseThrow(ProgramProjection::unavailable);
+                var center = motion.pose().localToWorldPoint(motion.localCenterOfMass());
+                yield new ProgramWorldPosition(reference.reference().dimension(), center.x, center.y, center.z);
+            }
+        };
+    }
+
+    @Override
     public boolean isSpaceSafe(Object entityReference, ProgramWorldPosition position) {
+        if (entityReference instanceof ProgramProjection
+                || entityReference instanceof Entity entity && needsProjection(entity, position)) {
+            return safeProjectedDestination(projectedSubject(entityReference), ProgramProjection.requirePoint(player, position));
+        }
         var entity = requireEntityTarget(entityReference);
         var destination = targets.requireLocalPosition(position);
         var block = BlockPos.containing(destination);
-        if (!targets.level().isLoaded(block)
+        if (!targets.level().hasChunkAt(block)
                 || block.getY() < targets.level().getMinY()
                 || block.getY() >= targets.level().getMaxY()) return false;
         var moved = entity.getBoundingBox().move(destination.subtract(entity.position()));
         return targets.level().getWorldBorder().isWithinBounds(moved)
                 && targets.level().noCollision(entity, moved);
+    }
+
+    private boolean needsProjection(Entity target, ProgramWorldPosition destination) {
+        return org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
+                && (target.level() != player.level()
+                || !destination.dimension().equals(player.level().dimension().identifier())
+                || !actionReach.permitsStep(target.position(), new Vec3(destination.x(), destination.y(), destination.z())));
+    }
+
+    private Entity projectedSubject(Object reference) {
+        if (reference instanceof ProgramProjection projection) return projection.requireEntity(player);
+        if (reference == player) return player;
+        if (reference instanceof Entity entity && entity.isAlive() && !entity.isRemoved()
+                && entity.level() instanceof ServerLevel entityLevel
+                && ProgramProjection.targetAny(player, entityLevel, entity.position(), entity) != null) {
+            return entity;
+        }
+        throw ProgramProjection.unavailable();
+    }
+
+    private boolean safeProjectedDestination(Entity entity, ProgramProjection destination) {
+        var point = destination.origin();
+        var level = destination.level();
+        var moved = entity.getBoundingBox().move(point.subtract(entity.position()));
+        return !entity.isPassenger() && !entity.isVehicle()
+                && !org.academy.api.server.ability.spatial.SpatialTransferProtection.isTeleportBlocked(player, entity)
+                && destination.blockAvailable(player, false)
+                && ProgramProjection.loadedArea(level, moved.inflate(1))
+                && level.noCollision(entity, moved);
+    }
+
+    private ProgramActionTransaction.ProgramAction teleportProjected(Object reference,
+            ProgramProjection destination, @Nullable ProgramDirection direction, float power) {
+        var skill = Skills.QUICK_LOCATION_TELEPORT.get();
+        var point = destination.origin();
+        var level = destination.level();
+        return new ProgramActionTransaction.ProgramAction() {
+            @Override public void validate() {
+                requireCasterReady(skill);
+                var target = projectedSubject(reference);
+                if (target != player) requireMovementAllowed(target);
+                if (!safeProjectedDestination(target, destination)
+                        || target != player && !EntityMotionGuard.canApplyMotionFrom(player, target)) throw ProgramProjection.unavailable();
+            }
+
+            @Override public ProgramActionTransaction.Undo apply() {
+                validate();
+                var target = projectedSubject(reference);
+                var origin = (ServerLevel) target.level();
+                var start = target.position();
+                var motion = target.getDeltaMovement();
+                var yaw = target.getYRot();
+                var pitch = target.getXRot();
+                var arrived = paidTeleport(skill, entityCost(power, start.distanceTo(point)), target, level, point, direction);
+                setMotion(arrived, Vec3.ZERO);
+                arrived.resetFallDistance();
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 9);
+                return () -> {
+                    if (arrived.level() == level && arrived.position().distanceToSqr(point) < 1.0e-8
+                            && ProgramProjection.loadedArea(origin, arrived.getBoundingBox().move(start.subtract(point)).inflate(1))) {
+                        restore(arrived, origin, start, motion, yaw, pitch);
+                    }
+                };
+            }
+        };
+    }
+
+    private ProgramActionTransaction.ProgramAction teleportStructureAction(
+            Object targetReference, Object destinationReference, @Nullable ProgramDirection direction, float power
+    ) {
+        ProgramPowerScale.require(power);
+        if (!(targetReference instanceof ProgramStructureReference reference)) {
+            throw new IllegalArgumentException("Teleport target must be a physical structure");
+        }
+        var destination = destinationPosition(destinationReference);
+        return new ProgramActionTransaction.ProgramAction() {
+            private StructureTeleports.Request request;
+            private StructureTeleports.Request restore;
+            private double distance;
+
+            @Override public void validate() {
+                requireCasterReady(Skills.QUICK_LOCATION_TELEPORT.get());
+                if (!destination.dimension().equals(player.level().dimension().identifier())) {
+                    throw new IllegalArgumentException("Physical structure teleport cannot migrate dimensions");
+                }
+                var motion = targets.structureMotion(reference).orElseThrow(() ->
+                        new IllegalArgumentException("Teleport structure is unavailable or outside query range"));
+                var center = motion.pose().localToWorldPoint(motion.localCenterOfMass());
+                var canProject = org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player);
+                if (!actionReach.permitsPoint(player.level(), center)) {
+                    throw new IllegalArgumentException("Teleport structure is outside action range");
+                }
+                var point = canProject
+                        ? targets.requireSameDimensionPosition(destination)
+                        : targets.requireLocalPosition(destination);
+                if (canProject && !actionReach.permitsPoint(player.level(), point)) {
+                    throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_OUT_OF_RANGE, "destination", null);
+                }
+                distance = center.distanceTo(point);
+                if (!canProject && !actionReach.permitsStep(center, point)) {
+                    throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_OUT_OF_RANGE, "destination", null);
+                }
+                var rotation = direction == null ? null : new StructurePose(Vec3.ZERO,
+                        new org.joml.Quaterniond().rotationYXZ(Math.toRadians(-rotationYaw(direction)),
+                                Math.toRadians(rotationPitch(direction)), 0));
+                request = new StructureTeleports.Request(reference.reference(), reference.runtimeId(), point, rotation);
+                restore = new StructureTeleports.Request(reference.reference(), reference.runtimeId(), center, motion.pose());
+                if (StructureTeleports.check(player.level(), player, request) != StructureTeleports.Result.READY) {
+                    throw new IllegalArgumentException("Structure teleport destination is unavailable, occupied or unsafe");
+                }
+            }
+
+            @Override public ProgramActionTransaction.Undo apply() {
+                validate();
+                charge(Skills.QUICK_LOCATION_TELEPORT.get(), entityCost(power, distance));
+                if (StructureTeleports.teleport(player.level(), player, request) != StructureTeleports.Result.TELEPORTED) {
+                    throw new IllegalStateException("Structure teleport was rejected");
+                }
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 9);
+                var compensation = restore;
+                return () -> {
+                    if (StructureTeleports.teleport(player.level(), player, compensation) != StructureTeleports.Result.TELEPORTED) {
+                        throw new IllegalStateException("Unable to safely compensate structure teleport");
+                    }
+                };
+            }
+        };
     }
 
     private ProgramActionTransaction.ProgramAction teleportBlockAction(
@@ -180,6 +423,20 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             @Nullable ProgramDirection direction,
             float power
     ) {
+        if (!(sourceReference instanceof ProgramBlockPosition sourceBlock)) throw ProgramProjection.unavailable();
+        var sourceAddress = sourceBlock.center();
+        var destinationAddress = destinationPosition(destinationReference);
+        var remote = !sourceAddress.dimension().equals(player.level().dimension().identifier())
+                || !sourceAddress.dimension().equals(destinationAddress.dimension())
+                || destinationReference instanceof ProgramProjection
+                || !actionReach.permitsStep(new Vec3(sourceAddress.x(), sourceAddress.y(), sourceAddress.z()),
+                        new Vec3(destinationAddress.x(), destinationAddress.y(), destinationAddress.z()));
+        var from = remote ? ProgramProjection.requirePoint(player, sourceAddress) : null;
+        var to = destinationReference instanceof ProgramProjection handle && !handle.isEntityProjection()
+                ? handle
+                : remote ? ProgramProjection.requirePoint(player, destinationAddress) : null;
+        var level = from == null ? targets.level() : from.level();
+        var arrival = to == null ? level : to.level();
         return new ProgramActionTransaction.ProgramAction() {
             private BlockPos source;
             private BlockPos destination;
@@ -191,17 +448,20 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             @Override
             public void validate() {
                 requireCasterReady(Skills.QUICK_LOCATION_TELEPORT.get());
-                source = requireLocalBlock(sourceReference);
-                destination = destinationBlock(destinationReference);
-                if (source.equals(destination)) {
+                source = from == null ? requireLocalBlock(sourceReference) : from.requireBlock(player);
+                destination = to == null ? destinationBlock(destinationReference) : to.requireBlock(player);
+                if (from != null && (!ProgramProjection.loadedArea(level, new net.minecraft.world.phys.AABB(source).inflate(1))
+                        || !ProgramProjection.loadedArea(arrival, new net.minecraft.world.phys.AABB(destination).inflate(1)))) {
+                    throw ProgramProjection.unavailable();
+                }
+                if (level == arrival && source.equals(destination)) {
                     throw new IllegalArgumentException("Teleport block source equals destination");
                 }
-                if (Math.sqrt(source.distSqr(destination)) > entityMoveRange(power)) {
-                    throw new IllegalArgumentException("Block teleport exceeds its power limit");
+                if (!remote && !actionReach.permitsStep(Vec3.atCenterOf(source), Vec3.atCenterOf(destination))) {
+                    throw new IllegalArgumentException("Block teleport exceeds the category range");
                 }
-                requireEditableBlock(source);
-                requireEditableBlock(destination);
-                var level = targets.level();
+                requireEditableBlock(level, source);
+                requireEditableBlock(arrival, destination);
                 state = level.getBlockState(source);
                 if (state.isAir()
                         || state.getDestroySpeed(level, source) < 0.0f
@@ -209,65 +469,82 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                         && !player.canUseGameMasterBlocks()) {
                     throw new IllegalArgumentException("Block teleport target is invalid");
                 }
-                replacedState = level.getBlockState(destination);
+                replacedState = arrival.getBlockState(destination);
                 if (!replacedState.isAir()
-                        && (replacedState.getDestroySpeed(level, destination) < 0.0f
+                        && (replacedState.getDestroySpeed(arrival, destination) < 0.0f
                         || replacedState.getBlock() instanceof GameMasterBlock
                         && !player.canUseGameMasterBlocks())) {
                     throw new IllegalArgumentException(
                             "Block teleport destination cannot be replaced");
                 }
                 var rotated = orient(state, direction);
-                if (!rotated.canSurvive(level, destination)) {
+                if (!rotated.canSurvive(arrival, destination)) {
                     throw new IllegalArgumentException("Teleported block cannot survive at destination");
                 }
                 var blockEntity = level.getBlockEntity(source);
                 blockEntityTag = blockEntity == null ? null
                         : blockEntity.saveWithFullMetadata(level.registryAccess());
-                var replacedBlockEntity = level.getBlockEntity(destination);
+                var replacedBlockEntity = arrival.getBlockEntity(destination);
                 replacedBlockEntityTag = replacedBlockEntity == null ? null
-                        : replacedBlockEntity.saveWithFullMetadata(level.registryAccess());
+                        : replacedBlockEntity.saveWithFullMetadata(arrival.registryAccess());
             }
 
             @Override
             public ProgramActionTransaction.Undo apply() {
                 validate();
                 var movedState = orient(state, direction);
-                var level = targets.level();
-                charge(Skills.QUICK_LOCATION_TELEPORT.get(), entityCost(
-                        power, Math.sqrt(source.distSqr(destination))));
-                if (!replacedState.isAir() && !level.setBlock(
-                        destination,
-                        Blocks.AIR.defaultBlockState(),
-                        Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS
-                )) {
-                    throw new IllegalStateException("Unable to clear teleport destination");
+                var cost = entityCost(power, Math.sqrt(source.distSqr(destination))) * costMultiplier;
+                if (!AbilitySystemServer.getSystem(player).tryTimedOccupationIf(player, cost,
+                        Skills.QUICK_LOCATION_TELEPORT.get(), () -> moveBlock(movedState))) {
+                    throw new ProgramActionFailure(ProgramVmDiagnostic.INSUFFICIENT_CP, null);
                 }
-                level.setBlock(source, Blocks.AIR.defaultBlockState(),
-                        Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
-                if (!level.setBlock(destination, movedState,
-                        Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS)) {
-                    level.setBlock(source, state,
-                            Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
-                    restoreBlockEntity(source, state, blockEntityTag);
-                    level.setBlock(destination, replacedState,
-                            Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
-                    restoreBlockEntity(destination, replacedState, replacedBlockEntityTag);
-                    throw new IllegalStateException("Unable to place teleported block");
-                }
-                restoreBlockEntity(destination, movedState, blockEntityTag);
-                return () -> {
-                    if (level.getBlockState(destination).equals(movedState)) {
-                        level.setBlock(destination, replacedState,
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK, 9);
+                ProgramActionTransaction.Undo rollback = () -> {
+                    if (!arrival.hasChunkAt(destination) || !level.hasChunkAt(source)) return;
+                    if (arrival.getBlockState(destination).equals(movedState)) {
+                        arrival.setBlock(destination, replacedState,
                                 Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
-                        restoreBlockEntity(destination, replacedState, replacedBlockEntityTag);
+                        restoreBlockEntity(arrival, destination, replacedState, replacedBlockEntityTag);
                     }
                     if (level.getBlockState(source).isAir()) {
                         level.setBlock(source, state,
                                 Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
-                        restoreBlockEntity(source, state, blockEntityTag);
+                        restoreBlockEntity(level, source, state, blockEntityTag);
                     }
                 };
+                try {
+
+                    if (level != arrival) return rollback;
+                    var completed = VectorSpaceRuntime.pendingBlockTransfer(level, source, destination, state.getBlock());
+                    return new ProgramActionTransaction.Undo() {
+                        @Override public void close() throws Exception { rollback.close(); }
+                        @Override public void released() { completed.run(); }
+                    };
+                } catch (RuntimeException failure) {
+                    AcademyCraft.LOGGER.warn("Failed to observe completed block teleport at {}", source, failure);
+                    return rollback;
+                }
+            }
+
+            private boolean moveBlock(BlockState movedState) {
+                int flags = Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS;
+                try {
+                    if ((!replacedState.isAir() && !arrival.setBlock(destination, Blocks.AIR.defaultBlockState(), flags))
+                            || !level.setBlock(source, Blocks.AIR.defaultBlockState(), flags)
+                            || !arrival.setBlock(destination, movedState, flags)
+                            || !level.getBlockState(source).isAir()
+                            || !arrival.getBlockState(destination).is(movedState.getBlock())) {
+                        throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_REJECTED, "block", null);
+                    }
+                    restoreBlockEntity(arrival, destination, movedState, blockEntityTag);
+                    return true;
+                } catch (RuntimeException failure) {
+                    level.setBlock(source, state, flags);
+                    restoreBlockEntity(level, source, state, blockEntityTag);
+                    arrival.setBlock(destination, replacedState, flags);
+                    restoreBlockEntity(arrival, destination, replacedState, replacedBlockEntityTag);
+                    throw failure;
+                }
             }
         };
     }
@@ -315,7 +592,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             boolean distanceScaledCost,
             boolean externallyMoved,
             boolean allowCollision,
-            boolean unrestricted,
+            boolean remoteDestination,
             @Nullable ProgramDirection direction
     ) {
         Objects.requireNonNull(destination, "destination");
@@ -329,14 +606,18 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             public void validate() {
                 requireCasterReady(skill);
                 requireTeleportable(target, externallyMoved);
-                destinationLevel = unrestricted
+                destinationLevel = remoteDestination
                         ? requireDestinationLevel(destination)
                         : targets.level();
-                requested = unrestricted
+                requested = remoteDestination
                         ? new Vec3(destination.x(), destination.y(), destination.z())
                         : targets.requireLocalPosition(destination);
-                if (unrestricted) {
+                if (remoteDestination) {
                     var block = BlockPos.containing(requested);
+                    if (!destinationLevel.isInWorldBounds(block)
+                            || !destinationLevel.getWorldBorder().isWithinBounds(requested.x, requested.z)) {
+                        throw new IllegalArgumentException("Teleport destination is outside the world bounds");
+                    }
                     destinationLevel.getChunk(block.getX() >> 4, block.getZ() >> 4);
                 }
                 resolvedDestination = requireDestination(
@@ -345,7 +626,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                         requested,
                         maximumDisplacement,
                         allowCollision,
-                        !unrestricted
+                        !remoteDestination
                 );
             }
 
@@ -359,7 +640,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                         requested,
                         maximumDisplacement,
                         allowCollision,
-                        !unrestricted
+                        !remoteDestination
                 );
                 var origin = target.position();
                 var originLevel = (ServerLevel) target.level();
@@ -369,14 +650,13 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                 var actualCost = distanceScaledCost
                         ? distanceAdjustedCost(cost, origin.distanceTo(resolvedDestination))
                         : cost;
-                charge(skill, actualCost);
-                if (!teleport(target, destinationLevel, resolvedDestination, direction)) {
-                    throw new IllegalStateException("Target rejected program teleport");
-                }
-                setMotion(target, Vec3.ZERO);
-                target.resetFallDistance();
+                var arrived = paidTeleport(skill, actualCost, target, destinationLevel, resolvedDestination, direction);
+                setMotion(arrived, Vec3.ZERO);
+                arrived.resetFallDistance();
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SNAP_BLINK,
+                        skill == Skills.SELF_TELEPORT.get() ? 8 : 9);
                 return () -> restore(
-                        target, originLevel, origin, previousMotion, previousYaw, previousPitch);
+                        arrived, originLevel, origin, previousMotion, previousYaw, previousPitch);
             }
         };
     }
@@ -427,9 +707,9 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
         if (safe == null) {
             throw new IllegalArgumentException("Teleport destination is not safe and loaded");
         }
-        if (limitDistance && safe.distanceToSqr(target.position())
-                > maximumDisplacement * maximumDisplacement) {
-            throw new IllegalArgumentException("Teleport exceeds its power limit");
+        if (limitDistance && (!actionReach.permitsStep(target.position(), safe)
+                || safe.distanceToSqr(target.position()) > maximumDisplacement * maximumDisplacement)) {
+            throw new IllegalArgumentException("Teleport exceeds the category range");
         }
         return safe;
     }
@@ -441,83 +721,122 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             TeleportProgramNodeCatalog.BlockItemTeleportMode mode
     ) {
         Objects.requireNonNull(mode, "mode");
+        return teleportBlockOrItem(position, hotbarSlot, mode, false);
+    }
+
+    @Override
+    public ProgramActionTransaction.ProgramAction teleportBlockOrItem(
+            ProgramBlockPosition position, int hotbarSlot,
+            TeleportProgramNodeCatalog.BlockItemTeleportMode mode, boolean damage
+    ) {
+        return teleportBlockOrItem(position, hotbarSlot, mode, damage, ProgramPowerScale.DEFAULT);
+    }
+
+    @Override
+    public ProgramActionTransaction.ProgramAction teleportBlockOrItem(
+            ProgramBlockPosition position, int hotbarSlot,
+            TeleportProgramNodeCatalog.BlockItemTeleportMode mode, boolean damage, float power
+    ) {
+        return teleportBlockOrItem(position, hotbarSlot, mode, damage, power, null);
+    }
+
+    @Override
+    public ProgramActionTransaction.ProgramAction teleportBlockOrItem(
+            ProgramBlockPosition position, int hotbarSlot,
+            TeleportProgramNodeCatalog.BlockItemTeleportMode mode, boolean damage, float power,
+            @Nullable ProgramDirection direction
+    ) {
         return mode == TeleportProgramNodeCatalog.BlockItemTeleportMode.PLACE
-                ? placeBlockOrItem(position, hotbarSlot)
+                ? placeBlockOrItem(position, hotbarSlot, damage, direction)
                 : collectBlockAndItems(position);
     }
 
     private ProgramActionTransaction.ProgramAction placeBlockOrItem(
             ProgramBlockPosition position,
-            int hotbarSlot
+            int hotbarSlot,
+            boolean damage,
+            @Nullable ProgramDirection direction
     ) {
+        var projection = actionReach.projection(position.center());
+        var level = projection == null ? targets.level() : projection.level();
         return new ProgramActionTransaction.ProgramAction() {
             private BlockPos target;
             private int inventorySlot;
             private BlockState replacedState;
             private CompoundTag replacedBlockEntityTag;
             private ItemStack transmitted;
+            private TeleportPlacement placement;
 
             @Override
             public void validate() {
                 requireCasterReady(Skills.SELF_TELEPORT.get());
-                target = requireLocalBlock(position);
-                requireEditableBlock(target);
+                target = inventoryTransferPoint(position, projection);
+                requireEditableBlock(level, target);
                 inventorySlot = resolveHotbarSlot(hotbarSlot);
                 transmitted = player.getInventory().getItem(inventorySlot).copyWithCount(1);
                 if (transmitted.isEmpty()) {
-                    throw new IllegalArgumentException("Teleport item slot is empty");
+                    var diagnostic = hotbarSlot == 0
+                            ? ProgramVmDiagnostic.TELEPORT_HOTBAR_SELECTED_EMPTY
+                            : ProgramVmDiagnostic.TELEPORT_HOTBAR_SLOT_EMPTY;
+                    throw new ProgramActionFailure(diagnostic, "slot", null);
                 }
-                var level = targets.level();
                 replacedState = level.getBlockState(target);
-                requireBreakable(target, replacedState);
+                requireBreakable(level, target, replacedState);
                 var replacedBlockEntity = level.getBlockEntity(target);
                 replacedBlockEntityTag = replacedBlockEntity == null ? null
                         : replacedBlockEntity.saveWithFullMetadata(level.registryAccess());
-                if (transmitted.getItem() instanceof BlockItem blockItem
-                        && !blockItem.getBlock().defaultBlockState().canSurvive(level, target)) {
-                    throw new IllegalArgumentException("Teleported block cannot survive at target");
-                }
+                placement = transmitted.getItem() instanceof BlockItem
+                        ? new TeleportPlacement(level, player, transmitted, target, direction) : null;
             }
 
             @Override
             public ProgramActionTransaction.Undo apply() {
                 validate();
-                var level = targets.level();
                 var inventory = snapshotInventory();
                 var spawned = new ArrayList<ItemEntity>();
-                var damageTargets = entitiesTouchingBlockCell(target);
-                var rawDamage = blockItemRawDamage(target, transmitted);
-                var maximumCp = AbilitySystemServer.getSystem(player)
-                        .getPlayerMaxCP(player.getUUID());
-                var damagePlan = planDamageAtTarget(rawDamage, maximumCp, damageTargets);
+                var rawDamage = damage ? blockItemRawDamage(level, target, transmitted) : 0.0f;
+                var needle = damage && NeedleDamage.isNeedle(transmitted);
+                var itemDamage = needle ? 1.0f + NeedleDamage.ironSwordBonus() : rawDamage;
+                var damagePlan = damage
+                        ? planDamageAtTarget(itemDamage, 1.0f, entitiesTouchingBlockCell(level, target))
+                        : List.<BlockItemDamage>of();
+                var transfer = new Object() { boolean started; };
                 try {
-                    charge(Skills.SELF_TELEPORT.get(), blockItemTeleportCost(rawDamage, maximumCp));
-                    var drops = removeBlockCollectingDrops(target, replacedState, transmitted);
-                    for (var drop : drops) spawned.add(spawnItem(target, drop));
-                    var source = player.getInventory().getItem(inventorySlot);
-                    if (!player.isCreative()) source.shrink(1);
-                    if (transmitted.getItem() instanceof BlockItem blockItem) {
-                        if (!level.setBlock(target, blockItem.getBlock().defaultBlockState(),
-                                Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS)) {
-                            throw new IllegalStateException("Unable to place teleported block");
-                        }
-                    } else {
-                        spawned.add(spawnItem(target, transmitted));
+                    var paid = AbilitySystemServer.getSystem(player).tryTimedOccupationIf(player,
+                            blockItemTeleportCost(damagePlan.isEmpty() ? 0 : rawDamage) * costMultiplier,
+                            Skills.SELF_TELEPORT.get(), () -> {
+                                transfer.started = true;
+                                if (placement == null || !placement.keepDestination(replacedState)) {
+                                    var drops = removeBlockCollectingDrops(level, target, replacedState, transmitted);
+                                    for (var drop : drops) spawned.add(spawnItem(level, target, drop));
+                                }
+                                var source = player.getInventory().getItem(inventorySlot);
+                                if (!player.isCreative()) source.shrink(1);
+                                if (transmitted.getItem() instanceof BlockItem blockItem) {
+                                    placement.place(blockItem, pos -> requireEditableBlock(level, pos));
+                                } else {
+                                    spawned.add(spawnItem(level, target, transmitted));
+                                }
+                                return true;
+                            });
+                    if (!paid) throw new ProgramActionFailure(ProgramVmDiagnostic.INSUFFICIENT_CP, null);
+                    if (placement != null) placement.commit();
+                    if (projection == null) damageAtTarget(damagePlan, needle);
+                    else for (var hit : damagePlan) {
+                        if (!(hit.target() instanceof LivingEntity living)) continue;
+                        var handle = ProgramProjection.target(player, level, projection.origin(), living);
+                        if (handle != null) damageAtTarget(List.of(hit), needle, handle);
                     }
-                    damageAtTarget(damagePlan);
                     player.getInventory().setChanged();
-                    return () -> {
-                        spawned.forEach(Entity::discard);
-                        level.setBlock(target, replacedState,
-                                Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
-                        restoreBlockEntity(target, replacedState, replacedBlockEntityTag);
-                        restoreInventory(inventory);
-                    };
+
+                    return ProgramActionTransaction.Undo.NONE;
                 } catch (RuntimeException exception) {
+                    if (!transfer.started) throw exception;
                     spawned.forEach(Entity::discard);
+                    if (placement != null) placement.rollback();
                     level.setBlock(target, replacedState,
                             Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
-                    restoreBlockEntity(target, replacedState, replacedBlockEntityTag);
+                    restoreBlockEntity(level, target, replacedState, replacedBlockEntityTag);
                     restoreInventory(inventory);
                     throw exception;
                 }
@@ -528,6 +847,8 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
     private ProgramActionTransaction.ProgramAction collectBlockAndItems(
             ProgramBlockPosition position
     ) {
+        var projection = actionReach.projection(position.center());
+        var level = projection == null ? targets.level() : projection.level();
         return new ProgramActionTransaction.ProgramAction() {
             private BlockPos target;
             private BlockState state;
@@ -536,11 +857,10 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             @Override
             public void validate() {
                 requireCasterReady(Skills.SELF_TELEPORT.get());
-                target = requireLocalBlock(position);
-                requireEditableBlock(target);
-                var level = targets.level();
+                target = inventoryTransferPoint(position, projection);
+                requireEditableBlock(level, target);
                 state = level.getBlockState(target);
-                requireBreakable(target, state);
+                requireBreakable(level, target, state);
                 var blockEntity = level.getBlockEntity(target);
                 blockEntityTag = blockEntity == null ? null
                         : blockEntity.saveWithFullMetadata(level.registryAccess());
@@ -549,46 +869,48 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             @Override
             public ProgramActionTransaction.Undo apply() {
                 validate();
-                var level = targets.level();
                 var inventory = snapshotInventory();
                 var nearby = level.getEntitiesOfClass(
                         ItemEntity.class, new AABB(target), Entity::isAlive);
                 var removed = nearby.stream()
                         .map(item -> new RemovedItem(item.getItem().copy(), item.position()))
                         .toList();
+                var transfer = new Object() { boolean started; };
                 try {
-                    charge(Skills.SELF_TELEPORT.get(), 10.0f);
-                    var collected = new ArrayList<ItemStack>(removeBlockCollectingDrops(
-                            target, state, player.getMainHandItem()));
-                    removed.forEach(item -> collected.add(item.stack.copy()));
-                    for (var stack : collected) addToInventory(stack);
-                    nearby.forEach(Entity::discard);
-                    player.getInventory().setChanged();
-                    return () -> {
+                    var paid = AbilitySystemServer.getSystem(player).tryTimedOccupationIf(player,
+                            BLOCK_ITEM_BASE_CP_COST * costMultiplier, Skills.SELF_TELEPORT.get(), () -> {
+                                transfer.started = true;
+                                var collected = new ArrayList<ItemStack>(removeBlockCollectingDrops(
+                                        level, target, state, player.getMainHandItem()));
+                                removed.forEach(item -> collected.add(item.stack.copy()));
+                                for (var stack : collected) addToInventory(stack);
+                                return true;
+                            });
+                    if (!paid) throw new ProgramActionFailure(ProgramVmDiagnostic.INSUFFICIENT_CP, null);
+                } catch (RuntimeException exception) {
+
+                    if (transfer.started) {
                         restoreInventory(inventory);
                         level.setBlock(target, state,
                                 Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
-                        restoreBlockEntity(target, state, blockEntityTag);
-                        removed.forEach(this::respawn);
-                    };
-                } catch (RuntimeException exception) {
-                    restoreInventory(inventory);
-                    level.setBlock(target, state,
-                            Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
-                    restoreBlockEntity(target, state, blockEntityTag);
-                    for (var index = 0; index < nearby.size(); index++) {
-                        if (!nearby.get(index).isAlive()) respawn(removed.get(index));
+                        restoreBlockEntity(level, target, state, blockEntityTag);
+                        for (var index = 0; index < nearby.size(); index++) {
+                            if (!nearby.get(index).isAlive()) respawn(removed.get(index));
+                        }
                     }
                     throw exception;
                 }
+                nearby.forEach(Entity::discard);
+                player.getInventory().setChanged();
+                return ProgramActionTransaction.Undo.NONE;
             }
 
             private void respawn(RemovedItem item) {
                 var restored = new ItemEntity(
-                        targets.level(), item.position.x, item.position.y, item.position.z,
+                        level, item.position.x, item.position.y, item.position.z,
                         item.stack.copy());
                 restored.setDeltaMovement(Vec3.ZERO);
-                targets.level().addFreshEntity(restored);
+                level.addFreshEntity(restored);
             }
         };
     }
@@ -606,14 +928,14 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                     target, level, requested, maximumDisplacement, limitDistance);
         }
         var block = BlockPos.containing(requested);
-        if (!level.isLoaded(block)
+        if (!level.hasChunkAt(block)
                 || block.getY() < level.getMinY()
                 || block.getY() >= level.getMaxY()) {
             throw new IllegalArgumentException("Teleport destination is not loaded");
         }
-        if (limitDistance && requested.distanceToSqr(target.position())
-                > maximumDisplacement * maximumDisplacement) {
-            throw new IllegalArgumentException("Teleport exceeds its power limit");
+        if (limitDistance && (!actionReach.permitsStep(target.position(), requested)
+                || requested.distanceToSqr(target.position()) > maximumDisplacement * maximumDisplacement)) {
+            throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_OUT_OF_RANGE, "destination", null);
         }
         var moved = target.getBoundingBox().move(requested.subtract(target.position()));
         if (!level.getWorldBorder().isWithinBounds(moved)) {
@@ -622,8 +944,8 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
         return requested;
     }
 
-    private void requireEntityInRange(Entity entity, double range) {
-        if (entity.distanceToSqr(player) > range * range) {
+    private void requireEntityInRange(Entity entity) {
+        if (!actionReach.contains(entity.position())) {
             throw new IllegalArgumentException("Entity target is outside program range");
         }
     }
@@ -635,15 +957,26 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
         }
     }
 
-    private boolean teleport(
+    private Entity paidTeleport(Skill skill, float cost, Entity target, ServerLevel level, Vec3 point,
+                                @Nullable ProgramDirection direction) {
+        var result = new Entity[1];
+        if (!AbilitySystemServer.getSystem(player).tryTimedOccupationIf(player, cost * costMultiplier, skill, () -> {
+            result[0] = teleport(target, level, point, direction);
+            if (result[0] == null) throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_REJECTED, "entity", null);
+            return true;
+        })) throw new ProgramActionFailure(ProgramVmDiagnostic.INSUFFICIENT_CP, null);
+        return result[0];
+    }
+
+    private @Nullable Entity teleport(
             Entity entity, ServerLevel level, Vec3 destination, @Nullable ProgramDirection direction
     ) {
         return EntityMotionGuard.callWithMotionSource(
                 player,
                 () -> direction == null
-                        ? TeleportSync.teleportInstantly(entity, level, destination)
-                        : TeleportSync.teleportInstantly(entity, level, destination,
-                        rotationYaw(direction), rotationPitch(direction))
+                        ? TeleportSync.teleportInstantlyAndResolve(entity, level, destination)
+                        : TeleportSync.teleportInstantlyAndResolve(entity, level, destination,
+                                rotationYaw(direction), rotationPitch(direction))
         );
     }
 
@@ -673,13 +1006,14 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             return;
         }
         EntityMotionGuard.runInternalCorrection(entity, () -> {
-            if (!TeleportSync.teleportInstantly(entity, level, position, yaw, pitch)) {
+            var restored = TeleportSync.teleportInstantlyAndResolve(entity, level, position, yaw, pitch);
+            if (restored == null) {
                 throw new IllegalStateException("Unable to restore teleported entity");
             }
-            entity.setDeltaMovement(motion);
+            restored.setDeltaMovement(motion);
+            restored.syncVelocity = true;
+            syncMotion(restored);
         });
-        entity.syncVelocity = true;
-        syncMotion(entity);
     }
 
     private static void syncMotion(Entity entity) {
@@ -694,7 +1028,23 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             return new ProgramWorldPosition(
                     dimension, x + 0.5, y, z + 0.5);
         }
-        throw new IllegalArgumentException("Teleport destination must be a block or world position");
+        if (value instanceof ProgramProjection handle) {
+            if (handle.isEntityProjection()) {
+                var entity = handle.requireEntity(player);
+                return new ProgramWorldPosition(entity.level().dimension().identifier(),
+                        entity.getX(), entity.getY(), entity.getZ());
+            }
+            var origin = handle.origin();
+            return new ProgramWorldPosition(handle.level().dimension().identifier(), origin.x, origin.y, origin.z);
+        }
+        if (value instanceof Entity entity) {
+            if (!entity.isAlive() || entity.isRemoved()) {
+                throw new IllegalArgumentException("Teleport destination entity is unavailable");
+            }
+            return new ProgramWorldPosition(entity.level().dimension().identifier(),
+                    entity.getX(), entity.getY(), entity.getZ());
+        }
+        throw new IllegalArgumentException("Teleport destination must be a block, entity, or world position");
     }
 
     private ServerLevel requireDestinationLevel(ProgramWorldPosition destination) {
@@ -708,10 +1058,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
 
     private BlockPos destinationBlock(Object value) {
         if (value instanceof ProgramBlockPosition block) return requireLocalBlock(block);
-        if (value instanceof ProgramWorldPosition world) {
-            return requireLocalBlock(ProgramBlockPosition.containing(world));
-        }
-        throw new IllegalArgumentException("Block teleport destination is invalid");
+        return requireLocalBlock(ProgramBlockPosition.containing(destinationPosition(value)));
     }
 
     private BlockPos requireLocalBlock(Object value) {
@@ -720,20 +1067,26 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             throw new IllegalArgumentException("Teleport block is in another dimension");
         }
         var position = new BlockPos(x, y, z);
-        if (!targets.level().isLoaded(position)
+        if (!targets.level().hasChunkAt(position)
                 || position.getY() < targets.level().getMinY()
                 || position.getY() >= targets.level().getMaxY()
-                || Vec3.atCenterOf(position).distanceToSqr(player.position())
-                > MAX_ACTION_RANGE * MAX_ACTION_RANGE) {
+                || !actionReach.contains(Vec3.atCenterOf(position))) {
             throw new IllegalArgumentException("Teleport block is outside program range");
         }
         return position;
     }
 
-    private void requireEditableBlock(BlockPos position) {
-        if (!targets.level().mayInteract(player, position)
+    private BlockPos inventoryTransferPoint(ProgramBlockPosition position, @Nullable ProgramProjection projection) {
+        if (projection == null) return requireLocalBlock(position);
+        var pos = projection.requireBlock(player);
+        if (!ProgramProjection.loadedArea(projection.level(), new AABB(pos).inflate(1))) throw ProgramProjection.unavailable();
+        return pos;
+    }
+
+    private void requireEditableBlock(ServerLevel level, BlockPos position) {
+        if (!level.mayInteract(player, position)
                 || player.blockActionRestricted(
-                targets.level(), position, player.gameMode.getGameModeForPlayer())) {
+                level, position, player.gameMode.getGameModeForPlayer())) {
             throw new IllegalArgumentException("Teleport block is protected");
         }
     }
@@ -741,25 +1094,23 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
     private int resolveHotbarSlot(int configuredSlot) {
         if (configuredSlot == 0) return player.getInventory().getSelectedSlot();
         if (configuredSlot < 1 || configuredSlot > 9) {
-            throw new IllegalArgumentException("Teleport hotbar slot must be between 1 and 9");
+            throw new ProgramActionFailure(ProgramVmDiagnostic.TELEPORT_HOTBAR_SLOT_OUT_OF_RANGE, "slot", null);
         }
         return configuredSlot - 1;
     }
 
-    private void requireBreakable(BlockPos position, BlockState state) {
+    private void requireBreakable(ServerLevel level, BlockPos position, BlockState state) {
         if (state.isAir()) return;
-        if (state.getDestroySpeed(targets.level(), position) < 0.0f
+        if (state.getDestroySpeed(level, position) < 0.0f
                 || state.getBlock() instanceof GameMasterBlock
                 && !player.canUseGameMasterBlocks()) {
             throw new IllegalArgumentException("Teleport target block cannot be broken");
         }
     }
 
-    private List<ItemStack> removeBlockCollectingDrops(BlockPos position, BlockState state, ItemStack tool) {
-        var result = new ArrayList<>(blockDrops(position, state, tool));
-        var level = targets.level();
-        // Chests emit their inventory from onRemove, independently of the block loot table.
-        // Keep those emissions in the same transaction as the primary drops and inventory edits.
+    private List<ItemStack> removeBlockCollectingDrops(ServerLevel level, BlockPos position, BlockState state, ItemStack tool) {
+        var result = new ArrayList<>(blockDrops(level, position, state, tool));
+
         try (var capture = BlockItemDropCapture.capture(level)) {
             if (!state.isAir() && !level.setBlock(position, Blocks.AIR.defaultBlockState(),
                     Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS)) {
@@ -771,6 +1122,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
     }
 
     private List<ItemStack> blockDrops(
+            ServerLevel level,
             BlockPos position,
             BlockState state,
             ItemStack tool
@@ -778,25 +1130,25 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
         if (state.isAir()) return List.of();
         return AbilityBlockDrops.getDrops(player,
                 state,
-                targets.level(),
+                level,
                 position,
-                targets.level().getBlockEntity(position),
+                level.getBlockEntity(position),
                 player,
                 tool
         );
     }
 
-    private ItemEntity spawnItem(BlockPos position, ItemStack stack) {
+    private ItemEntity spawnItem(ServerLevel level, BlockPos position, ItemStack stack) {
         if (stack.isEmpty()) {
             throw new IllegalArgumentException("Cannot teleport an empty item stack");
         }
         var center = Vec3.atCenterOf(position);
         var item = new ItemEntity(
-                targets.level(), center.x, center.y, center.z, stack.copy());
+                level, center.x, center.y, center.z, stack.copy());
         item.setDeltaMovement(Vec3.ZERO);
         item.setDefaultPickUpDelay();
         item.setThrower(player);
-        if (!targets.level().addFreshEntity(item)) {
+        if (!level.addFreshEntity(item)) {
             throw new IllegalStateException("Unable to spawn teleported item");
         }
         return item;
@@ -824,13 +1176,13 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
         var remaining = value.copy();
         player.getInventory().add(remaining);
         if (!remaining.isEmpty()) {
-            throw new IllegalStateException("Player inventory cannot hold all collected items");
+            throw new ProgramActionFailure(ProgramVmDiagnostic.INVENTORY_FULL, null);
         }
     }
 
-    private List<Entity> entitiesTouchingBlockCell(BlockPos target) {
+    private List<Entity> entitiesTouchingBlockCell(ServerLevel level, BlockPos target) {
         var cell = new AABB(target);
-        return List.copyOf(targets.level().getEntities(
+        return List.copyOf(level.getEntities(
                 player,
                 cell.inflate(BLOCK_CELL_CONTACT_EPSILON),
                 entity -> entity.isAlive()
@@ -844,86 +1196,119 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                 && entityBounds.maxZ >= cell.minZ && entityBounds.minZ <= cell.maxZ;
     }
 
-    private float blockItemRawDamage(BlockPos target, ItemStack transmitted) {
-        var rawDamage = transmitted.getItem() instanceof BlockItem blockItem
-                ? blockItemHardnessDamage(blockItem.getBlock().defaultBlockState()
-                .getDestroySpeed(targets.level(), target))
-                : (float) Math.max(0.0, transmitted.getAttributeModifiers().compute(
-                Attributes.ATTACK_DAMAGE,
-                player.getAttributeBaseValue(Attributes.ATTACK_DAMAGE),
-                EquipmentSlot.MAINHAND
-        ));
-        return Float.isFinite(rawDamage) ? rawDamage : 0.0f;
+    private float blockItemRawDamage(ServerLevel level, BlockPos target, ItemStack transmitted) {
+        if (!(transmitted.getItem() instanceof BlockItem blockItem)) return 0.0f;
+        return blockItemHardnessDamage(blockItem.getBlock().defaultBlockState().getDestroySpeed(level, target));
+    }
+
+    @Override
+    public ProgramActionTransaction.ProgramAction spatialImpact(Object reference, float power, boolean damage, int durationTicks) {
+        return () -> {
+            requireCasterReady(Skills.SELF_TELEPORT.get());
+            var projection = reference instanceof ProgramProjection handle ? handle : null;
+            Entity target;
+            if (projection != null) {
+                target = projection.requireHostileLiving(player);
+            } else if (reference instanceof LivingEntity living && living.isAlive() && !living.isRemoved()
+                    && (living.level() != targets.level() || !actionReach.contains(living.position()))
+                    && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)
+                    && living.level() instanceof ServerLevel targetLevel) {
+                projection = ProgramProjection.target(player, targetLevel, living.position(), living);
+                if (projection == null) throw ProgramProjection.unavailable();
+                target = living;
+            } else {
+                target = requireEntityTarget(reference);
+                requireEntityInRange(target);
+            }
+            if (target == player || !(target instanceof LivingEntity living)) {
+                throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_REJECTED, "entity");
+            }
+            if (PvpSetting.shouldPrevent(player, living) || CtaFriendlyFireWhitelist.shouldProtect(player, living)) {
+                throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_PROTECTED, "entity");
+            }
+            charge(Skills.SELF_TELEPORT.get(), ProgramPowerScale.cost(10.0f, power));
+            var undo = org.academy.api.server.ability.teleport.SpatialInterference.suppress(living, durationTicks);
+            if (damage) damageAtTarget(planDamageAtTarget(0, ProgramPowerScale.damageMultiplier(power), List.of(target)),
+                    false, projection);
+            return undo::run;
+        };
     }
 
     private List<BlockItemDamage> planDamageAtTarget(
             float rawDamage,
-            float maximumCp,
+            float damageScale,
             List<Entity> damageTargets
     ) {
-        if (!(rawDamage > 0.0f) || !Float.isFinite(rawDamage)) return List.of();
         var result = new ArrayList<BlockItemDamage>();
+        var hardnessOrItemDamage = blockItemBaseDamage(rawDamage * damageScale);
         for (var entity : damageTargets) {
-            if (!entity.isAlive()) continue;
-            if (entity instanceof LivingEntity living
-                    && CtaFriendlyFireWhitelist.shouldProtect(player, living)) continue;
+            if (!entity.isAlive() || PvpSetting.shouldPrevent(player, entity)) continue;
             if (entity instanceof LivingEntity living) {
+                if (CtaFriendlyFireWhitelist.shouldProtect(player, living)) continue;
                 var maxHealthDamage = Math.max(0.0f, living.getMaxHealth())
-                        * BLOCK_ITEM_MAX_HEALTH_DAMAGE_RATIO;
-                var cpLimited = blockItemBaseDamage(rawDamage, maximumCp);
-                var baseDamage = blockItemBaseDamage(rawDamage, maximumCp, living.getMaxHealth());
-                // The hit is whichever term is greater; only the winning term may be declared as the
-                // percentage portion so the pipeline's plain damage multiplier skips it correctly.
-                var maxHealthPart = maxHealthDamage >= cpLimited ? maxHealthDamage : 0.0f;
+                        * BLOCK_ITEM_MAX_HEALTH_DAMAGE_RATIO * damageScale;
+                var baseDamage = Math.max(hardnessOrItemDamage, maxHealthDamage);
+
+                var maxHealthPart = maxHealthDamage >= hardnessOrItemDamage ? maxHealthDamage : 0.0f;
                 if (baseDamage > 0.0f) {
                     result.add(new BlockItemDamage(entity, baseDamage, maxHealthPart));
                 }
                 continue;
             }
-            var baseDamage = blockItemBaseDamage(rawDamage, maximumCp);
-            if (baseDamage > 0.0f) result.add(new BlockItemDamage(entity, baseDamage, 0.0f));
+            if (hardnessOrItemDamage > 0.0f) result.add(new BlockItemDamage(entity, hardnessOrItemDamage, 0.0f));
         }
         return List.copyOf(result);
     }
 
-    private void damageAtTarget(List<BlockItemDamage> damagePlan) {
+    private void damageAtTarget(List<BlockItemDamage> damagePlan, boolean needle) {
+        damageAtTarget(damagePlan, needle, null);
+    }
+
+    private void damageAtTarget(List<BlockItemDamage> damagePlan, boolean needle, @Nullable ProgramProjection projection) {
         if (damagePlan.isEmpty()) return;
-        var source = SkillDamageSource.of(player, Skills.SELF_TELEPORT.get());
+        var original = SkillDamageSource.of(player, Skills.SELF_TELEPORT.get(), DamageTypes.SPACE_DAMAGE);
+        var source = needle ? new NeedleDamage(original) : original;
+        var level = projection == null ? targets.level() : projection.level();
         for (var damage : damagePlan) {
             if (damage.target().isAlive()) {
-                DamageComposition.hurt(damage.target(), targets.level(), source,
-                        damage.baseDamage(), damage.maxHealthPart());
+
+                var amount = needle && !(damage.target() instanceof LivingEntity)
+                        ? NeedleDamage.finalDamage(damage.baseDamage()) : damage.baseDamage();
+                if (!needle && damage.target() instanceof LivingEntity living) {
+                    ProgramDamage.hurt(ProgramDamage.capture(), living, source, amount, damage.maxHealthPart(), projection,
+                            () -> DamageComposition.hurt(living, level, source, amount, damage.maxHealthPart()));
+                } else {
+                    DamageComposition.hurt(damage.target(), level, source, amount, damage.maxHealthPart());
+                }
             }
         }
     }
 
-    static float blockItemBaseDamage(float rawDamage, float maximumCp) {
-        if (!Float.isFinite(rawDamage) || !Float.isFinite(maximumCp)) return 0.0f;
-        return Math.min(Math.max(0.0f, rawDamage), Math.max(0.0f, maximumCp));
+    static float blockItemBaseDamage(float rawDamage) {
+        if (!Float.isFinite(rawDamage)) return 0.0f;
+        return Math.clamp(rawDamage, 0.0f, BLOCK_ITEM_MAX_HARDNESS_DAMAGE);
     }
 
     static float blockItemBaseDamage(
             float rawDamage,
-            float maximumCp,
             float targetMaxHealth
     ) {
         if (!Float.isFinite(targetMaxHealth)) return 0.0f;
-        if (!Float.isFinite(rawDamage) || !Float.isFinite(maximumCp)) return 0.0f;
-        var cpLimitedDamage = blockItemBaseDamage(rawDamage, maximumCp);
+        var hardnessDamage = blockItemBaseDamage(rawDamage);
         var maxHealthDamage = Math.max(0.0f, targetMaxHealth)
                 * BLOCK_ITEM_MAX_HEALTH_DAMAGE_RATIO;
-        return Math.max(cpLimitedDamage, maxHealthDamage);
+        return Math.max(hardnessDamage, maxHealthDamage);
     }
 
     static float blockItemHardnessDamage(float hardness) {
         if (!Float.isFinite(hardness) || !(hardness > 0.0f)) return 0.0f;
-        var damage = hardness * BLOCK_ITEM_HARDNESS_DAMAGE_MULTIPLIER;
-        return Float.isFinite(damage) ? damage : 0.0f;
+        return Math.min(hardness, BLOCK_ITEM_MAX_HARDNESS_DAMAGE / BLOCK_ITEM_HARDNESS_DAMAGE_MULTIPLIER)
+                * BLOCK_ITEM_HARDNESS_DAMAGE_MULTIPLIER;
     }
 
-    static float blockItemTeleportCost(float rawDamage, float maximumCp) {
+    static float blockItemTeleportCost(float rawDamage) {
         return BLOCK_ITEM_BASE_CP_COST
-                + blockItemBaseDamage(rawDamage, maximumCp) * BLOCK_ITEM_DAMAGE_CP_RATIO;
+                + Math.min(BLOCK_ITEM_MAX_EXTRA_CP, blockItemBaseDamage(rawDamage) * BLOCK_ITEM_DAMAGE_CP_RATIO);
     }
 
     private static BlockState orient(
@@ -958,16 +1343,12 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                 : z >= 0.0 ? Direction.SOUTH : Direction.NORTH;
     }
 
-    private void restoreBlockEntity(
-            BlockPos position,
-            BlockState state,
-            @Nullable CompoundTag tag
-    ) {
+    private static void restoreBlockEntity(ServerLevel level, BlockPos position, BlockState state, @Nullable CompoundTag tag) {
         if (tag == null) return;
         var blockEntity = BlockEntity.loadStatic(
-                position.immutable(), state, tag, targets.level().registryAccess());
+                position.immutable(), state, tag, level.registryAccess());
         if (blockEntity != null) {
-            targets.level().setBlockEntity(blockEntity);
+            level.setBlockEntity(blockEntity);
             blockEntity.setChanged();
         }
     }
@@ -980,23 +1361,18 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
         return (float) Math.toDegrees(-Math.asin(Math.clamp(direction.y(), -1.0, 1.0)));
     }
 
-    private static double selfRange(float power) {
-        return Math.min(MAX_ACTION_RANGE,
-                ProgramPowerScale.interpolate(power, 8.0, 16.0, 32.0));
-    }
-
     private static float selfCost(float power) {
         return ProgramPowerScale.cost(10.0f, power);
     }
 
     static double entityTargetRange(float power) {
-        return Math.min(MAX_ACTION_RANGE,
-                ProgramPowerScale.interpolate(power, 8.0, 64.0, 128.0));
+        ProgramPowerScale.require(power);
+        return MAX_ACTION_RANGE;
     }
 
     static double entityMoveRange(float power) {
-        return Math.min(MAX_ACTION_RANGE,
-                ProgramPowerScale.interpolate(power, 8.0, 64.0, 128.0));
+        ProgramPowerScale.require(power);
+        return MAX_ACTION_RANGE;
     }
 
     private static float entityBaseCost(float power) {
@@ -1007,12 +1383,17 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
         return distanceAdjustedCost(entityBaseCost(power), actualDistance);
     }
 
+    public static float entityCostForTest(float power, double actualDistance) {
+        return entityCost(power, actualDistance);
+    }
+
     private static float distanceAdjustedCost(float baseCost, double actualDistance) {
         if (!Double.isFinite(actualDistance) || actualDistance < 0.0) {
             throw new IllegalArgumentException("Teleport distance must be finite and non-negative");
         }
-        if (actualDistance <= 16.0) return baseCost * 0.25f;
-        if (actualDistance <= 32.0) return baseCost * 0.5f;
+        double billedDistance = Math.min(64.0, actualDistance);
+        if (billedDistance <= 16.0) return baseCost * 0.25f;
+        if (billedDistance <= 32.0) return baseCost * 0.5f;
         return baseCost;
     }
 

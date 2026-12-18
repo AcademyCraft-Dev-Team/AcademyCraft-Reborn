@@ -1,0 +1,174 @@
+{
+  "version": 1,
+  "kind": "vfx",
+  "id": "kinetic_throw_lift",
+  "parameters": [
+    {
+      "id": "dust_alpha",
+      "name": "Dust Fade",
+      "type": "CURVE",
+      "default": {
+        "type": "CURVE",
+        "curve": [
+          {"t": 0, "v": 0.15, "it": 0, "ot": 0, "i": "SMOOTH"},
+          {"t": 0.16, "v": 0.62, "it": 0, "ot": 0, "i": "SMOOTH"},
+          {"t": 1, "v": 0, "it": 0, "ot": 0, "i": "SMOOTH"}
+        ]
+      }
+    }
+  ],
+  "contexts": [
+    {
+      "id": "spawn",
+      "type": "SPAWN",
+      "name": "Ground Detach Wave",
+      "x": 0,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "dust_ring",
+          "type": "vfx.block.spawn_burst",
+          "properties": {
+            "count": "32",
+            "lifetime": "0.85",
+            "size": "0.42",
+            "color": "0.82,0.86,0.92,0.34",
+            "vx": "0",
+            "vy": "0.95",
+            "vz": "0",
+            "layer": "dust",
+            "shape": "torus",
+            "radius": "2.4",
+            "half_x": "0.24"
+          }
+        },
+        {
+          "id": "lift_threads",
+          "type": "vfx.block.spawn_burst",
+          "properties": {
+            "count": "18",
+            "lifetime": "0.62",
+            "size": "0.22",
+            "color": "0.75,0.9,1.0,0.65",
+            "vx": "0",
+            "vy": "3.2",
+            "vz": "0",
+            "layer": "threads",
+            "shape": "torus",
+            "radius": "1.9",
+            "half_x": "0.18"
+          }
+        }
+      ]
+    },
+    {
+      "id": "init",
+      "type": "INITIALIZE",
+      "name": "Upward Scatter",
+      "x": 320,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "rand",
+          "type": "vfx.block.init_randomize",
+          "properties": {
+            "pos": "0.28",
+            "vel": "0.65",
+            "size": "0.38",
+            "lifetime": "0.24"
+          }
+        }
+      ]
+    },
+    {
+      "id": "update",
+      "type": "UPDATE",
+      "name": "Rising Wake",
+      "x": 640,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "vortex",
+          "type": "vfx.block.update_vortex",
+          "properties": {
+            "strength": "0.75",
+            "pull": "-1.2",
+            "vertical_pull": "0.35",
+            "layer": "dust"
+          }
+        },
+        {
+          "id": "drag",
+          "type": "vfx.block.update_drag",
+          "properties": {
+            "drag": "1.6"
+          }
+        },
+        {
+          "id": "vel",
+          "type": "vfx.block.update_velocity",
+          "properties": {}
+        },
+        {
+          "id": "age",
+          "type": "vfx.block.update_age",
+          "properties": {}
+        },
+        {
+          "id": "a1",
+          "type": "vfx.block.life_alpha",
+          "properties": {
+            "curve": "dust_alpha",
+            "layer": "dust"
+          }
+        },
+        {
+          "id": "a2",
+          "type": "vfx.block.life_alpha",
+          "properties": {
+            "curve": "dust_alpha",
+            "layer": "threads"
+          }
+        }
+      ]
+    },
+    {
+      "id": "output",
+      "type": "OUTPUT",
+      "name": "Kinetic Lift Output",
+      "x": 960,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "out_dust",
+          "type": "vfx.block.output_quad",
+          "properties": {
+            "vertex": "academy:core/vfxgraph_aeromanip_mist",
+            "shader": "academy:core/vfxgraph_aeromanip_mist",
+            "blend": "translucent",
+            "layer": "dust"
+          }
+        },
+        {
+          "id": "out_threads",
+          "type": "vfx.block.output_quad",
+          "properties": {
+            "vertex": "academy:core/vfxgraph_particle",
+            "shader": "academy:core/vfxgraph_plasma_spark",
+            "blend": "glow",
+            "layer": "threads"
+          }
+        }
+      ]
+    }
+  ],
+  "operators": [],
+  "flow": [
+    {"from": "spawn", "to": "init"},
+    {"from": "init", "to": "update"},
+    {"from": "update", "to": "output"}
+  ],
+  "blockFlows": [],
+  "dataEdges": [],
+  "outputs": ["out_dust", "out_threads"]
+}

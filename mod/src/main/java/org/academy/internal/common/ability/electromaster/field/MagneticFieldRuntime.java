@@ -13,7 +13,9 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.ability.SkillProficiencyProfile;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.GravityControl;
 import org.academy.api.server.ability.ServerContext;
 import org.academy.api.server.ability.SkillAvailability;
@@ -170,7 +172,10 @@ public final class MagneticFieldRuntime {
             hovering = true;
             state(player, true, true);
             if (activeTicks % 2 == 0) MagneticSupportPacket.broadcast(player, support());
-            if (activeTicks++ == 0) skill.reportTrigger(player);
+            if (activeTicks++ == 0) {
+                skill.reportTrigger(player);
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_MAGNET_CHANNEL, 12);
+            }
             skill.reportActivity(player, step.velocity().lengthSqr() > 1.0e-8);
         }
 

@@ -83,7 +83,6 @@ public final class Meltdowner extends AbilityCategory {
         }
 
         private static final Map<Long, BeamReplica> BEAM_REPLICAS = new HashMap<>();
-        private static final Map<Long, Long> BEAM_RECEIVED_AT = new HashMap<>();
 
         public static void registerBeamSession() {
             SkillVfxStates.registerSession(new SkillVfxStates.Session() {
@@ -99,12 +98,11 @@ public final class Meltdowner extends AbilityCategory {
                     while (iterator.hasNext()) {
                         var entry = iterator.next();
                         var replica = entry.getValue();
-                        if (tick - BEAM_RECEIVED_AT.getOrDefault(entry.getKey(), tick) > 100) {
+                        if (replica.snapshot.expired(tick)) {
                             replica.release();
                         } else if (replica.apply(tick)) {
                             continue;
                         }
-                        BEAM_RECEIVED_AT.remove(entry.getKey());
                         iterator.remove();
                     }
                 }
@@ -113,7 +111,6 @@ public final class Meltdowner extends AbilityCategory {
                 public void reset() {
                     BEAM_REPLICAS.values().forEach(BeamReplica::release);
                     BEAM_REPLICAS.clear();
-                    BEAM_RECEIVED_AT.clear();
                 }
             });
         }
@@ -126,43 +123,37 @@ public final class Meltdowner extends AbilityCategory {
                 var mirror = new HighSpeedElectronBeam(EntityTypes.HIGH_SPEED_ELECTRON_BEAM.get(), level);
                 var replica = new BeamReplica(mirror, state, tick);
                 BEAM_REPLICAS.put(id, replica);
-                BEAM_RECEIVED_AT.put(id, tick);
                 replica.apply(tick);
                 replica.vfx.start();
                 return;
             }
-            existing.state = state;
-            BEAM_RECEIVED_AT.put(id, tick);
+            existing.snapshot = existing.snapshot.update(state, tick);
+            existing.endingAt = Long.MAX_VALUE;
             existing.apply(tick);
         }
 
         private static void endBeam(long id, SkillVfxState.End end, long tick) {
             var replica = BEAM_REPLICAS.get(id);
             if (replica == null) return;
-            BEAM_REPLICAS.remove(id);
-            BEAM_RECEIVED_AT.remove(id);
-            if (!end.hidden() && replica.entity instanceof HighSpeedElectronBeam beam
-                    && beam.hasFired() && !beam.isContinuous()) {
-                BEAM_REPLICAS.put(id, replica);
-                BEAM_RECEIVED_AT.put(id, tick);
+            var beam = replica.entity;
+            if (!end.hidden() && beam.hasFired() && !beam.isContinuous()) {
                 replica.endingAt = tick + Math.max(3, beam.currentRayLifeTicks);
                 return;
             }
+            BEAM_REPLICAS.remove(id);
             replica.release();
         }
 
         private static final class BeamReplica {
             final HighSpeedElectronBeam entity;
             final ElectronBeamGraphVfx vfx;
-            SkillVfxState.Beam state;
-            long receivedAt;
+            SkillVfxStates.Snapshot<SkillVfxState.Beam> snapshot;
             long endingAt = Long.MAX_VALUE;
 
             BeamReplica(HighSpeedElectronBeam entity, SkillVfxState.Beam state, long now) {
                 this.entity = entity;
                 this.vfx = new ElectronBeamGraphVfx(entity);
-                this.state = state;
-                receivedAt = now;
+                snapshot = new SkillVfxStates.Snapshot<>(state, now);
             }
 
             boolean apply(long now) {
@@ -170,7 +161,10 @@ public final class Meltdowner extends AbilityCategory {
                     release();
                     return false;
                 }
-                entity.applyVisualSnapshot(state, Math.min(25f, (float) (now - receivedAt)));
+                entity.applyVisualSnapshot(snapshot.state(), snapshot.elapsed(now));
+                if (now < snapshot.fireVisibleUntil()) {
+                    entity.currentRayLifeTicks = Math.max(3, entity.currentRayLifeTicks);
+                }
                 return true;
             }
 

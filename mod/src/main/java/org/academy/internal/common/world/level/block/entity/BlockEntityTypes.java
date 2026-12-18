@@ -11,6 +11,17 @@ import static org.academy.AcademyCraft.MOD_ID;
 public final class BlockEntityTypes {
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_TYPES =
             DeferredRegister.create(BuiltInRegistries.BLOCK_ENTITY_TYPE, MOD_ID);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<InertAimDiffusionFieldBlockEntity>> INERT_AIM_DIFFUSION_FIELD =
+            BLOCK_ENTITY_TYPES.register("inert_aim_diffusion_field", () -> new BlockEntityType<>(
+                    InertAimDiffusionFieldBlockEntity::new, Blocks.INERT_AIM_DIFFUSION_FIELD.get()));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HibernationPodBlockEntity>> HIBERNATION_POD =
+            BLOCK_ENTITY_TYPES.register(
+                    "hibernation_pod",
+                    () -> new BlockEntityType<>(
+                            HibernationPodBlockEntity::new,
+                            Blocks.HIBERNATION_POD.get()
+                    )
+            );
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<WirelessNodeBlockEntity>> WIRELESS_NODE =
             BLOCK_ENTITY_TYPES.register(
                     "wireless_node",
@@ -75,17 +86,37 @@ public final class BlockEntityTypes {
                             Blocks.SOLAR_GEN.get()
                     )
             );
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DarkmatterBlockEntity>> DARKMATTER_BLOCK =
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SolarGenBlockEntity>> GEOTHERMAL_GEN =
+            BLOCK_ENTITY_TYPES.register("geothermal_gen",
+                    () -> new BlockEntityType<>(SolarGenBlockEntity::new, Blocks.GEOTHERMAL_GEN.get()));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<AerospaceSignalCabinBlockEntity>> AEROSPACE_SIGNAL_CABIN =
             BLOCK_ENTITY_TYPES.register(
-                    "darkmatter_block",
+                    "aerospace_signal_cabin",
                     () -> new BlockEntityType<>(
-                            DarkmatterBlockEntity::new,
-                            Blocks.DARKMATTER_BLOCK.get()
+                            AerospaceSignalCabinBlockEntity::new,
+                            Blocks.AEROSPACE_SIGNAL_CABIN.get()
                     )
             );
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SatelliteLaunchPadBlockEntity>> SATELLITE_LAUNCH_PAD =
+            BLOCK_ENTITY_TYPES.register(
+                    "satellite_launch_pad",
+                    () -> new BlockEntityType<>(
+                            SatelliteLaunchPadBlockEntity::new,
+                            Blocks.SATELLITE_LAUNCH_PAD.get()
+                    )
+            );
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<EnergyLaserTowerBlockEntity>> ENERGY_LASER_TOWER =
+            BLOCK_ENTITY_TYPES.register(
+                    "energy_laser_tower",
+                    () -> new BlockEntityType<>(
+                            EnergyLaserTowerBlockEntity::new,
+                            Blocks.ENERGY_LASER_TOWER.get()
+                    )
+            );
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MisakaDiningTableBlockEntity>> MISAKA_DINING_TABLE =
+            BLOCK_ENTITY_TYPES.register("misaka_dining_table", () -> new BlockEntityType<>(
+                    MisakaDiningTableBlockEntity::new, Blocks.MISAKA_DINING_TABLE.get()));
 
     private BlockEntityTypes() {
     }
-
-
 }

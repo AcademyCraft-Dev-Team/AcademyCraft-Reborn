@@ -1,9 +1,13 @@
 package org.academy.internal.common.ability.teleport.skills.lv4.area;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,12 +27,19 @@ import net.minecraft.world.ticks.TickPriority;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import org.academy.AcademyCraft;
+import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
-import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
+import org.academy.internal.common.ability.teleport.TeleportDevices;
 import org.academy.internal.common.ability.teleport.area.AreaTeleportState;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
+import org.academy.internal.common.ability.teleport.targeting.TeleportStructures;
+import org.academy.api.common.structure.StructurePose;
+import org.academy.api.common.structure.StructureTeleports;
+import org.academy.internal.common.structure.upgrade.control.TranslationSweep;
 import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.world.level.block.MultiBlock;
+import org.jspecify.annotations.Nullable;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
@@ -43,10 +54,7 @@ import java.util.Set;
 
 public final class AreaTeleportStart {
     private static final Logger LOGGER = AcademyCraft.getLogger();
-    /**
-     * Area Teleport writes a complete snapshot transactionally. Per-cell side effects would drop container
-     * contents and detach supported blocks while their neighbours are only partially written.
-     */
+
     private static final int BLOCK_FLAGS = Block.UPDATE_CLIENTS
             | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
 
@@ -85,9 +93,12 @@ public final class AreaTeleportStart {
                     || !(player.level() instanceof ServerLevel level)
                     || !validate(level, player, source, destination, transform, swap)) return;
 
+            var devices = prepareDevices(level, player, source, destination, transform, swap);
+            if (devices == null) return;
             skill.executeAreaTeleport(player, (ctx, actualCost) -> {
-                if (move(level, player, source, destination, transform, swap,
-                        ctx.milestone() >= 2)) {
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_COOP_LINK, 11);
+                if (movePrepared(level, player, source, destination, transform, swap,
+                        ctx.milestone() >= 2, devices)) {
                     AreaTeleportState.clear(player.getUUID());
                     AreaTeleportSelect.Server.sync(player);
                 }
@@ -154,11 +165,61 @@ public final class AreaTeleportStart {
             return !event.isCanceled();
         }
 
-        static boolean move(ServerLevel level, ServerPlayer player,
+        public static boolean move(ServerLevel level, ServerPlayer player,
                             AreaTeleportState.Region source, AreaTeleportState.Region destination,
                             AreaTeleportState.Transform transform,
                             boolean swap,
                             boolean fallProtection) {
+            var devices = prepareDevices(level, player, source, destination, transform, swap);
+            return devices != null && movePrepared(level, player, source, destination, transform, swap,
+                    fallProtection, devices);
+        }
+
+        private static @Nullable TeleportDevices prepareDevices(ServerLevel level, ServerPlayer player,
+                AreaTeleportState.Region source, AreaTeleportState.Region destination,
+                AreaTeleportState.Transform transform, boolean swap) {
+            var devices = new TeleportDevices();
+            try {
+                collectDevices(devices, level, source, destination, transform, true);
+                collectDevices(devices, level, destination, source, transform.inverse(), swap);
+                devices.validate();
+                return devices;
+            } catch (TeleportDevices.Refusal refused) {
+                player.sendOverlayMessage(Component.translatable(refused.getMessage()));
+                return null;
+            }
+        }
+
+        private static void collectDevices(TeleportDevices devices, ServerLevel level,
+                AreaTeleportState.Region from, AreaTeleportState.Region to,
+                AreaTeleportState.Transform transform, boolean moving) {
+            for (var pos : BlockPos.betweenClosed(from.min(), from.max())) {
+                var state = level.getBlockState(pos);
+                if (!state.hasBlockEntity()) continue;
+                var entity = level.getBlockEntity(pos);
+                if (entity == null) {
+                    if (state.getBlock() instanceof MultiBlock) throw TeleportDevices.incomplete();
+                    continue;
+                }
+                devices.include(level, entity, level, moving ? transformBlockPosition(pos, from, to, transform) : null,
+                        moving ? transformState(state, transform) : state);
+            }
+        }
+
+        private static boolean movePrepared(ServerLevel level, ServerPlayer player,
+                AreaTeleportState.Region source, AreaTeleportState.Region destination,
+                AreaTeleportState.Transform transform, boolean swap, boolean fallProtection, TeleportDevices devices) {
+            final List<StructureTeleports.Request> structures;
+            final List<StructureTeleports.Request> originalStructures;
+            try {
+                var forward = new ArrayList<StructureTeleports.Request>();
+                var original = new ArrayList<StructureTeleports.Request>();
+                collectStructures(level, source, destination, transform, forward, original);
+                if (swap) collectStructures(level, destination, source, transform.inverse(), forward, original);
+                if (forward.size() > 8) return false;
+                structures = List.copyOf(forward);
+                originalStructures = List.copyOf(original);
+            } catch (IllegalArgumentException unavailable) { return false; }
             var sourceCells = capture(level, source);
             var destinationCells = capture(level, destination);
             var sourceBlockTicks = captureScheduledTicks(level.getBlockTicks(), source);
@@ -168,11 +229,13 @@ public final class AreaTeleportStart {
             var sourceEntities = freezeEntities(level, source, player);
             var destinationEntities = swap ? freezeEntities(level, destination, player) : List.<FrozenEntity>of();
             var committed = false;
+            var structuresMoved = false;
             try {
                 if (swap) write(level, source, transformCells(
-                        destinationCells, destination, source, transform.inverse()));
+                        destinationCells, destination, source, transform.inverse()), devices);
                 else fill(level, source, Blocks.AIR.defaultBlockState());
-                write(level, destination, transformCells(sourceCells, source, destination, transform));
+                write(level, destination, transformCells(sourceCells, source, destination, transform), devices);
+                devices.commit();
                 for (var frozen : sourceEntities) {
                     frozen.relocate(transformPosition(
                                     frozen.position, source, destination, transform),
@@ -184,6 +247,12 @@ public final class AreaTeleportStart {
                                         frozen.position, destination, source, transform.inverse()),
                                 transformYaw(frozen.yRot, transform.inverse()));
                     }
+                }
+                if (!structures.isEmpty()) {
+                    if (StructureTeleports.teleportBatch(level, player, structures) != StructureTeleports.Result.TELEPORTED) {
+                        throw new IllegalStateException("Physical structures rejected area teleport");
+                    }
+                    structuresMoved = true;
                 }
                 reconnectRiding(sourceEntities);
                 reconnectRiding(destinationEntities);
@@ -200,10 +269,15 @@ public final class AreaTeleportStart {
                 return true;
             } catch (Throwable error) {
                 LOGGER.error("Area Teleport transaction rolled back", error);
-                write(level, destination, destinationCells);
-                write(level, source, sourceCells);
+                write(level, destination, destinationCells, null);
+                write(level, source, sourceCells, null);
+                devices.rollback();
                 sourceEntities.forEach(FrozenEntity::restorePosition);
                 destinationEntities.forEach(FrozenEntity::restorePosition);
+                if (structuresMoved && StructureTeleports.teleportBatch(level, player, originalStructures)
+                        != StructureTeleports.Result.TELEPORTED) {
+                    LOGGER.error("Area teleport could not safely restore physical structure positions");
+                }
                 reconnectRiding(sourceEntities);
                 reconnectRiding(destinationEntities);
                 restoreScheduledTicks(level.getBlockTicks(), source, destination,
@@ -219,6 +293,38 @@ public final class AreaTeleportStart {
                     sourceEntities.forEach(FrozenEntity::restorePosition);
                     destinationEntities.forEach(FrozenEntity::restorePosition);
                 }
+            }
+        }
+
+        private static void collectStructures(ServerLevel level, AreaTeleportState.Region source,
+                                              AreaTeleportState.Region destination, AreaTeleportState.Transform transform,
+                                              List<StructureTeleports.Request> moves,
+                                              List<StructureTeleports.Request> originals) {
+            for (var body : TeleportStructures.intersecting(level, source.box())) {
+                var bounds = body.localBoxes().stream()
+                        .map(box -> TranslationSweep.Box.of(box, body.motion().pose()).bounds())
+                        .reduce(net.minecraft.world.phys.AABB::minmax).orElseThrow();
+                if (!bounds.intersects(source.box())) continue;
+                if (bounds.minX < source.box().minX || bounds.maxX > source.box().maxX
+                        || bounds.minY < source.box().minY || bounds.maxY > source.box().maxY
+                        || bounds.minZ < source.box().minZ || bounds.maxZ > source.box().maxZ) {
+                    throw new IllegalArgumentException("Area teleport cannot split a selected physical structure");
+                }
+                if (transform == AreaTeleportState.Transform.MIRROR_X || transform == AreaTeleportState.Transform.MIRROR_Z) {
+                    throw new IllegalArgumentException("A rigid physical structure cannot be mirrored without rewriting contents");
+                }
+                var center = body.motion().pose().localToWorldPoint(body.motion().localCenterOfMass());
+                double angle = switch (transform) {
+                    case ROTATE_90 -> -Math.PI / 2;
+                    case ROTATE_180 -> Math.PI;
+                    case ROTATE_270 -> Math.PI / 2;
+                    default -> 0;
+                };
+                var rotation = new StructurePose(Vec3.ZERO, new org.joml.Quaterniond().rotationY(angle)
+                        .mul(body.motion().pose().rotation()));
+                moves.add(new StructureTeleports.Request(body.reference(), body.runtimeId(),
+                        transformPosition(center, source, destination, transform), rotation));
+                originals.add(new StructureTeleports.Request(body.reference(), body.runtimeId(), center, body.motion().pose()));
             }
         }
 
@@ -440,9 +546,6 @@ public final class AreaTeleportStart {
             return result;
         }
 
-        // NeoForge 26.3 deprecates the context-free BlockState#rotate(Rotation) in favour of the
-        // level-aware overload; this snapshot only transforms captured (world-independent) cells.
-        @SuppressWarnings("deprecation")
         private static BlockState transformState(
                 BlockState state,
                 AreaTeleportState.Transform transform
@@ -482,7 +585,8 @@ public final class AreaTeleportStart {
                     }
         }
 
-        private static void write(ServerLevel level, AreaTeleportState.Region region, Cell[] cells) {
+        private static void write(ServerLevel level, AreaTeleportState.Region region, Cell[] cells,
+                                  @Nullable TeleportDevices devices) {
             var cursor = new BlockPos.MutableBlockPos();
             var index = 0;
             for (var x = region.min().getX(); x <= region.max().getX(); x++)
@@ -490,14 +594,16 @@ public final class AreaTeleportStart {
                     for (var z = region.min().getZ(); z <= region.max().getZ(); z++) {
                         cursor.set(x, y, z);
                         var cell = cells[index++];
-                        level.setBlock(cursor, cell.state, BLOCK_FLAGS);
+                        var changed = level.setBlock(cursor, cell.state, BLOCK_FLAGS);
                         if (cell.tag != null) {
                             var entity = BlockEntity.loadStatic(cursor.immutable(), cell.state, cell.tag,
                                     level.registryAccess());
-                            if (entity != null) {
-                                level.setBlockEntity(entity);
-                                entity.setChanged();
-                            }
+                            if (entity == null) throw new IllegalStateException("Cannot restore block entity at " + cursor);
+                            if (devices != null) devices.restore(level, entity);
+                            level.setBlockEntity(entity);
+                            entity.setChanged();
+
+                            if (!changed) level.sendBlockUpdated(entity.getBlockPos(), cell.state, cell.state, Block.UPDATE_CLIENTS);
                         }
                     }
         }

@@ -9,14 +9,15 @@ import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.academy.internal.common.util.EnergyChargeHelper;
-import org.academy.internal.common.world.level.block.Blocks;
 
 public final class SolarGenMenu extends AbstractContainerMenu {
     public final ContainerLevelAccess access;
+    private final Container generator;
 
     public SolarGenMenu(int containerId, Inventory playerInventory, ContainerLevelAccess pAccess, Container windgenContainer) {
         super(MenuTypes.SOLAR_GEN.get(), containerId);
         access = pAccess;
+        generator = windgenContainer;
         addSlot(new Slot(windgenContainer, 0, 44, 59) {
             @Override
             public boolean mayPlace(ItemStack stack) {
@@ -64,6 +65,6 @@ public final class SolarGenMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return stillValid(access, player, Blocks.SOLAR_GEN.get());
+        return generator.stillValid(player);
     }
 }

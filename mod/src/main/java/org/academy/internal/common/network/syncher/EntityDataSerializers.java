@@ -1,5 +1,8 @@
 package org.academy.internal.common.network.syncher;
 
+import org.academy.internal.common.structure.space.NativeStructureView;
+import org.academy.internal.common.structure.space.NativeStructureViewState;
+import org.academy.internal.common.structure.space.NativeStructureLidTargets;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.syncher.EntityDataSerializer;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -21,4 +24,14 @@ public final class EntityDataSerializers {
 
     private EntityDataSerializers() {
     }
+
+    public static final DeferredHolder<EntityDataSerializer<?>, EntityDataSerializer<NativeStructureView>> NATIVE_STRUCTURE_VIEW =
+            ENTITY_DATA_SERIALIZERS.register("native_structure_view",
+                    () -> EntityDataSerializer.forValueType(NativeStructureView.STREAM_CODEC));
+    public static final DeferredHolder<EntityDataSerializer<?>, EntityDataSerializer<NativeStructureViewState>> NATIVE_STRUCTURE_VIEW_STATE =
+            ENTITY_DATA_SERIALIZERS.register("native_structure_view_state",
+                    () -> EntityDataSerializer.forValueType(NativeStructureViewState.STREAM_CODEC));
+    public static final DeferredHolder<EntityDataSerializer<?>, EntityDataSerializer<NativeStructureLidTargets>> NATIVE_STRUCTURE_LID_TARGETS =
+            ENTITY_DATA_SERIALIZERS.register("native_structure_lid_targets",
+                    () -> EntityDataSerializer.forValueType(NativeStructureLidTargets.STREAM_CODEC));
 }

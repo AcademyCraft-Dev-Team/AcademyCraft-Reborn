@@ -13,26 +13,18 @@ import org.academy.internal.common.ability.teleport.map.ChunkMapClientState;
 import org.academy.internal.common.ability.teleport.map.MapTileBuilder;
 import org.jspecify.annotations.Nullable;
 
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Draws the 区块跃迁 map: the chunk raster, the chunk grid, selection rectangles and entity markers.
- *
- * <p>All geometry derives from {@link Geometry}, which is pure screen/pixel math and therefore
- * testable. The raster is drawn as a single textured quad, clamped to the intersection of the viewport
- * and the texture's anchor window — sampling outside the window is what previously smeared the map
- * across the screen when panning or zooming. Grid lines and selections are thin filled rects; together
- * that keeps a full-screen map inside a handful of draw calls instead of one per chunk.
- */
 public final class ChunkMapRenderer {
     private static final int PLACEHOLDER = 0xFF0E0E12;
     private static final int GRID_MINOR = 0x14FFFFFF;
     private static final int GRID_MAJOR = 0x28FFFFFF;
-    private static final int SOURCE_FILL = 0x557B3FA1;
-    private static final int SOURCE_BORDER = 0xFFC77DFF;
-    private static final int TARGET_FILL = 0x5579C58D;
-    private static final int TARGET_BORDER = 0xFF9BE3AE;
+    private static final int SOURCE_FILL = 0x22FFFFFF;
+    private static final int SOURCE_BORDER = 0xFFF4F4F4;
+    private static final int TARGET_FILL = 0x36D1BBF4;
+    private static final int TARGET_BORDER = 0xFFD1BBF4;
     private static final int DANGER_BORDER = 0xFFE16F68;
     private static final int MAJOR_EVERY = 8;
     private static final int MIN_CHUNK_SIZE = 2;
@@ -44,9 +36,6 @@ public final class ChunkMapRenderer {
         this.texture = texture;
     }
 
-    /**
-     * Visible viewport and view transform, in screen pixels and chunk units.
-     */
     public record Geometry(int left, int top, int width, int height,
                            double centerChunkX, double centerChunkZ, double zoom) {
         public int right() {
@@ -61,9 +50,6 @@ public final class ChunkMapRenderer {
             return Math.max(MIN_CHUNK_SIZE, 16.0 * zoom);
         }
 
-        /**
-         * Screen X of a chunk boundary.
-         */
         public double screenX(double chunkX) {
             return left + width / 2.0 + (chunkX - centerChunkX) * chunkSize();
         }
@@ -89,7 +75,8 @@ public final class ChunkMapRenderer {
         }
     }
 
-    public void applyTilePatches(ResourceKey<Level> dimension) {
+    public void applyTilePatches(@Nullable ResourceKey<Level> dimension) {
+        if (dimension == null) return;
         var patches = ChunkMapClientState.drainTilePatches();
         if (patches.isEmpty()) return;
         var map = ChunkMapClientState.map(dimension.identifier().toString());
@@ -97,12 +84,14 @@ public final class ChunkMapRenderer {
             if (!patch.dimensionId().equals(dimension.identifier().toString())) continue;
             for (var tile : patch.tiles()) {
                 var texels = map.tile(tile.chunkX(), tile.chunkZ());
+                if (texels == null) continue;
                 texture.setChunk(tile.chunkX(), tile.chunkZ(), texels);
             }
         }
     }
 
-    public void resyncAll(ResourceKey<Level> dimension) {
+    public void resyncAll(@Nullable ResourceKey<Level> dimension) {
+        if (dimension == null) return;
         var map = ChunkMapClientState.map(dimension.identifier().toString());
         for (var z = 0; z < ChunkMapTexture.WINDOW_CHUNKS; z++) {
             for (var x = 0; x < ChunkMapTexture.WINDOW_CHUNKS; x++) {
@@ -115,14 +104,10 @@ public final class ChunkMapRenderer {
         }
     }
 
-    /**
-     * Draws the raster, clipped to the anchor window, over a placeholder backdrop.
-     */
     public void renderMap(GuiGraphicsExtractor graphics, Geometry g) {
         graphics.enableScissor(g.left(), g.top(), g.right(), g.bottom());
         graphics.fill(g.left(), g.top(), g.right(), g.bottom(), PLACEHOLDER);
 
-        // Intersect the visible chunk range with the texture window.
         var x0 = Math.max(g.minVisibleChunkX(), texture.originChunkX());
         var z0 = Math.max(g.minVisibleChunkZ(), texture.originChunkZ());
         var x1 = Math.min(g.maxVisibleChunkX(), texture.originChunkX() + ChunkMapTexture.WINDOW_CHUNKS - 1);
@@ -142,9 +127,6 @@ public final class ChunkMapRenderer {
         graphics.disableScissor();
     }
 
-    /**
-     * Chunk grid: fine lines every chunk, brighter every {@link #MAJOR_EVERY}.
-     */
     public void renderGrid(GuiGraphicsExtractor graphics, Geometry g) {
         graphics.enableScissor(g.left(), g.top(), g.right(), g.bottom());
         var size = g.chunkSize();
@@ -163,65 +145,61 @@ public final class ChunkMapRenderer {
         graphics.disableScissor();
     }
 
-    /**
-     * Draws the source chunks and the derived target chunks.
-     *
-     * <p>Chunks are filled individually rather than as one rectangle, because a selection may be
-     * disconnected (ctrl-clicked) and must show exactly which chunks it contains.
-     */
     public void renderSelection(GuiGraphicsExtractor graphics, Geometry g,
-                                Set<ChunkPos> sourceChunks,
-                                Set<ChunkPos> targetChunks,
-                                boolean clamped) {
+                                Set<ChunkPos> sourceChunks, Set<ChunkPos> targetChunks, boolean clamped) {
         graphics.enableScissor(g.left(), g.top(), g.right(), g.bottom());
-        var sourceBorder = clamped ? DANGER_BORDER : SOURCE_BORDER;
-        for (var chunk : sourceChunks) {
-            renderChunkCell(graphics, g, chunk, SOURCE_FILL, sourceBorder);
-        }
-        for (var chunk : targetChunks) {
-            renderChunkCell(graphics, g, chunk, TARGET_FILL, TARGET_BORDER);
-        }
+        renderContour(graphics, g, sourceChunks, SOURCE_FILL, clamped ? DANGER_BORDER : SOURCE_BORDER, false);
+        renderContour(graphics, g, targetChunks, TARGET_FILL, TARGET_BORDER, true);
         graphics.disableScissor();
     }
 
-    /**
-     * Fills one chunk cell and outlines it, clipped to the viewport.
-     */
-    private void renderChunkCell(GuiGraphicsExtractor graphics, Geometry g,
-                                 ChunkPos chunk, int fill, int borderColor) {
-        var x0 = (int) Math.round(g.screenX(chunk.x()));
-        var z0 = (int) Math.round(g.screenZ(chunk.z()));
-        var x1 = (int) Math.round(g.screenX(chunk.x() + 1));
-        var z1 = (int) Math.round(g.screenZ(chunk.z() + 1));
-        var left = Math.max(g.left(), x0);
-        var top = Math.max(g.top(), z0);
-        var right = Math.min(g.right(), x1);
-        var bottom = Math.min(g.bottom(), z1);
-        if (right <= left || bottom <= top) return;
-        graphics.fill(left, top, right, bottom, fill);
-        graphics.fill(left, top, right, top + 1, borderColor);
-        graphics.fill(left, bottom - 1, right, bottom, borderColor);
-        graphics.fill(left, top, left + 1, bottom, borderColor);
-        graphics.fill(right - 1, top, right, bottom, borderColor);
+    public void renderTargetPreview(GuiGraphicsExtractor graphics, Geometry g, List<ChunkPos> chunks) {
+        graphics.enableScissor(g.left(), g.top(), g.right(), g.bottom());
+        renderContour(graphics, g, Set.copyOf(chunks), 0x16D1BBF4, 0xBFD1BBF4, true);
+        graphics.disableScissor();
     }
 
-    /**
-     * Draws one marker per entity: player skin faces, type-cached living-entity previews, then category squares.
-     *
-     * <p>Entity previews use the vanilla GUI model renderer rather than copied texture assumptions. Unsupported
-     * entities keep their disposition square, while new preview textures are admitted progressively so dense radar
-     * scenes fill in without a frame-time spike or requiring the cursor to hover a marker.
-     *
-     * <p>The local player is ringed in blue so the map answers "where am I" without a legend.
-     */
-    public void renderMarkers(GuiGraphicsExtractor graphics, Geometry g, ResourceKey<Level> dimension,
+    private static void renderContour(GuiGraphicsExtractor graphics, Geometry g, Set<ChunkPos> chunks,
+                                      int fill, int stroke, boolean dashed) {
+        for (var chunk : chunks) {
+            var cx = chunk.x();
+            var cz = chunk.z();
+            var x0 = (int) Math.round(g.screenX(cx));
+            var y0 = (int) Math.round(g.screenZ(cz));
+            var x1 = (int) Math.round(g.screenX(cx + 1));
+            var y1 = (int) Math.round(g.screenZ(cz + 1));
+            if (x1 <= x0 || y1 <= y0 || x1 <= g.left() || x0 >= g.right() || y1 <= g.top() || y0 >= g.bottom()) continue;
+            graphics.fill(x0, y0, x1, y1, fill);
+            if (!chunks.contains(new ChunkPos(cx, cz - 1))) edge(graphics, x0, x1, y0, stroke, false, dashed);
+            if (!chunks.contains(new ChunkPos(cx, cz + 1))) edge(graphics, x0, x1, y1 - 1, stroke, false, dashed);
+            if (!chunks.contains(new ChunkPos(cx - 1, cz))) edge(graphics, y0, y1, x0, stroke, true, dashed);
+            if (!chunks.contains(new ChunkPos(cx + 1, cz))) edge(graphics, y0, y1, x1 - 1, stroke, true, dashed);
+        }
+    }
+
+    private static void edge(GuiGraphicsExtractor graphics, int start, int end, int fixed, int color,
+                             boolean vertical, boolean dashed) {
+        if (!dashed) {
+            if (vertical) graphics.fill(fixed, start, fixed + 1, end, color);
+            else graphics.fill(start, fixed, end, fixed + 1, color);
+            return;
+        }
+        for (var dash = Math.floorDiv(start, 6) * 6; dash < end; dash += 6) {
+            var from = Math.max(start, dash);
+            var to = Math.min(end, dash + 4);
+            if (from >= to) continue;
+            if (vertical) graphics.fill(fixed, from, fixed + 1, to, color);
+            else graphics.fill(from, fixed, to, fixed + 1, color);
+        }
+    }
+
+    public void renderMarkers(GuiGraphicsExtractor graphics, Geometry g, @Nullable ResourceKey<Level> dimension,
                               int selectedEntityId, int hoveredEntityId,
                               @Nullable UUID localPlayerId) {
         if (dimension == null) return;
         var markers = ChunkMapClientState.map(dimension.identifier().toString()).markers();
         graphics.enableScissor(g.left(), g.top(), g.right(), g.bottom());
         var size = g.chunkSize();
-        // Portraits read best a little larger than a bare dot, but must not swallow the terrain at low zoom.
         var radius = Math.max(3, Math.min(6, (int) Math.round(size / 7.0)));
         var diameter = radius * 2;
         entityThumbnails.beginFrame();
@@ -236,7 +214,6 @@ public final class ChunkMapRenderer {
 
             var portrait = portraitFor(marker);
             if (portrait != null) {
-                // A square instrument frame matches the map grid and keeps pale faces visible on bright terrain.
                 fillSquare(graphics, x, z, diameter + 2, 0xD0000000);
                 blitFace(graphics, portrait, x, z, diameter, 0xFFFFFFFF, false);
                 blitFace(graphics, portrait, x, z, diameter, 0xFFFFFFFF, true);
@@ -254,7 +231,6 @@ public final class ChunkMapRenderer {
             }
 
             if (self) {
-                // The one thing worth knowing at a glance: where the viewer is.
                 bracket(graphics, x, z, diameter + 6, 0xFF4D9BFF);
                 bracket(graphics, x, z, diameter + 8, 0x804D9BFF);
             }
@@ -319,7 +295,7 @@ public final class ChunkMapRenderer {
     }
 
     public ChunkLeapPackets.@Nullable Marker pickMarker(Geometry g, double mouseX, double mouseY,
-                                                        ResourceKey<Level> dimension) {
+                                                        @Nullable ResourceKey<Level> dimension) {
         if (dimension == null) return null;
         var markers = ChunkMapClientState.map(dimension.identifier().toString()).markers();
         ChunkLeapPackets.Marker best = null;
@@ -339,7 +315,7 @@ public final class ChunkMapRenderer {
     }
 
     public ChunkLeapPackets.@Nullable Marker hoveredMarker(Geometry g, double mouseX, double mouseY,
-                                                           ResourceKey<Level> dimension) {
+                                                           @Nullable ResourceKey<Level> dimension) {
         return pickMarker(g, mouseX, mouseY, dimension);
     }
 
@@ -354,4 +330,5 @@ public final class ChunkMapRenderer {
             default -> 0xFFB8B1A3;
         };
     }
+
 }

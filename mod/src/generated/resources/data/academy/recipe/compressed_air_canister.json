@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "G": "minecraft:glass",
+    "I": "minecraft:iron_ingot",
+    "L": "minecraft:lever",
+    "P": "academy:imag_phase_plate"
+  },
+  "pattern": [
+    " L ",
+    "PGP",
+    "PIP"
+  ],
+  "result": {
+    "id": "academy:compressed_air_canister"
+  }
+}

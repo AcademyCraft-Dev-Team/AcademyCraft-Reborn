@@ -8,17 +8,7 @@ import org.academy.api.common.gson.TypeHandler;
 
 import java.util.List;
 
-/**
- * Persisted client settings for 区块跃迁.
- *
- * <p>Unlike {@link TeleportDistanceConfig} these options are not a single value, so they live in
- * their own config class and are surfaced through the Skill Settings app. The server never trusts
- * them: every one of them limits what the client asks for, not what the server allows.
- */
 public class ChunkLeapClientConfig extends KeyBindingConfig {
-    /**
-     * Client selection preference, bounded by the server-authoritative nine-chunk limit.
-     */
     public static final int MIN_REGION_CHUNKS = 1;
     public static final int MAX_REGION_CHUNKS = 9;
     public static final int MAX_VIEW_RADIUS = 20;
@@ -28,13 +18,10 @@ public class ChunkLeapClientConfig extends KeyBindingConfig {
     private boolean autoLoadMap = true;
     private int viewRadiusChunks = 12;
     private boolean showEntities = true;
-    private final int entityRefreshTicks = 10;
+    private int entityRefreshTicks = 10;
     private boolean confirmSwap = true;
     private boolean seamlessTransition = true;
 
-    /**
-     * Static mirror so the map screen and view requester can read settings without a skill lookup.
-     */
     private static volatile ChunkLeapClientConfig active;
 
     public ChunkLeapClientConfig() {

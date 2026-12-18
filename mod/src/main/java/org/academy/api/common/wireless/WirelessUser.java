@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import org.jspecify.annotations.Nullable;
 
 public interface WirelessUser {
+
     default boolean suppliesWirelessEnergy() {
         return true;
     }

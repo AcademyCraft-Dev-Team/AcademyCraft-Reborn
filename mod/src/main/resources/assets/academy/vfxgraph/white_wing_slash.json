@@ -1,0 +1,197 @@
+{
+  "version": 1,
+  "kind": "vfx",
+  "id": "white_wing_slash",
+  "parameters": [
+    {
+      "id": "deploy",
+      "name": "deploy",
+      "type": "FLOAT",
+      "default": {
+        "type": "FLOAT",
+        "value": 1
+      }
+    },
+    {
+      "id": "phase",
+      "name": "phase",
+      "type": "FLOAT",
+      "default": {
+        "type": "FLOAT",
+        "value": 1
+      }
+    },
+    {
+      "id": "speed",
+      "name": "speed",
+      "type": "FLOAT",
+      "default": {
+        "type": "FLOAT",
+        "value": 1
+      }
+    },
+    {
+      "id": "guard_strength",
+      "name": "guard_strength",
+      "type": "FLOAT",
+      "default": {
+        "type": "FLOAT",
+        "value": 1
+      }
+    },
+    {
+      "id": "impact_strength",
+      "name": "impact_strength",
+      "type": "FLOAT",
+      "default": {
+        "type": "FLOAT",
+        "value": 1
+      }
+    },
+    {
+      "id": "opacity",
+      "name": "opacity",
+      "type": "FLOAT",
+      "default": {
+        "type": "FLOAT",
+        "value": 1
+      }
+    },
+    {
+      "id": "width",
+      "name": "Feather width multiplier",
+      "type": "FLOAT",
+      "default": {
+        "type": "FLOAT",
+        "value": 2
+      }
+    },
+    {
+      "id": "taper",
+      "name": "Feather breadth multiplier",
+      "type": "CURVE",
+      "default": {
+        "type": "CURVE",
+        "curve": [
+          {
+            "t": 0,
+            "v": 1,
+            "it": 0,
+            "ot": 0,
+            "i": "LINEAR"
+          },
+          {
+            "t": 1,
+            "v": 1,
+            "it": 0,
+            "ot": 0,
+            "i": "LINEAR"
+          }
+        ]
+      }
+    },
+    {
+      "id": "color",
+      "name": "Soft white feather color",
+      "type": "COLOR",
+      "default": {
+        "type": "COLOR",
+        "r": 1,
+        "g": 1,
+        "b": 1,
+        "a": 1
+      }
+    },
+    {
+      "id": "lod_points",
+      "name": "Per-feather LOD samples",
+      "type": "INT",
+      "default": {
+        "type": "INT",
+        "value": 16
+      }
+    }
+  ],
+  "contexts": [
+    {
+      "id": "curves",
+      "type": "SPAWN",
+      "name": "Articulated flight feathers",
+      "x": 0,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "flight_blades",
+          "type": "vfx.block.bound_path_strip",
+          "properties": {
+            "source": "paths",
+            "layer": "flight_blades",
+            "width": "2",
+            "opacity": "1",
+            "color": "1,1,1,1",
+            "max_paths": "8",
+            "max_points": "32",
+            "width_curve": "taper",
+            "opacity_param": "opacity",
+            "color_param": "color",
+            "max_points_param": "lod_points"
+          }
+        }
+      ]
+    },
+    {
+      "id": "material",
+      "type": "OUTPUT",
+      "name": "Soft white feather vanes and restrained bloom",
+      "x": 480,
+      "y": 0,
+      "blocks": [
+        {
+          "id": "flight_blades_core",
+          "type": "vfx.block.output_curve_strip",
+          "properties": {
+            "layer": "flight_blades",
+            "blend": "translucent",
+            "vertex": "academy:core/vfxgraph_curve_strip",
+            "shader": "academy:core/vfxgraph_curve_wing_blade",
+            "width_scale": "1",
+            "alpha_scale": "0.88",
+            "color": "1,1,1,1",
+            "soft_depth": "true",
+            "cull_zero_alpha": "true",
+            "cross_sections": "2"
+          }
+        },
+        {
+          "id": "flight_blades_glow",
+          "type": "vfx.block.output_curve_strip",
+          "properties": {
+            "layer": "flight_blades",
+            "blend": "glow",
+            "vertex": "academy:core/vfxgraph_curve_strip",
+            "shader": "academy:core/vfxgraph_curve_wing_blade",
+            "width_scale": "1.06",
+            "alpha_scale": "0.03",
+            "color": "1,1,1,1",
+            "soft_depth": "true",
+            "cull_zero_alpha": "true",
+            "cross_sections": "2"
+          }
+        }
+      ]
+    }
+  ],
+  "operators": [],
+  "flow": [
+    {
+      "from": "curves",
+      "to": "material"
+    }
+  ],
+  "blockFlows": [],
+  "dataEdges": [],
+  "outputs": [
+    "flight_blades_core",
+    "flight_blades_glow"
+  ]
+}

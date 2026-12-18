@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "academy:block/phased_iron_block"
+  }
+}

@@ -3,14 +3,10 @@ package org.academy.hack.coremod.transform;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.*;
 
-import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
-/**
- * Applies immunity at known vanilla/Academy boundaries without naming addons or their handlers.
- */
 public final class TemporalBoundaryTransformer {
     private static final String CALLBACK = "Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;";
     private static final String ENTITY = "Lnet/minecraft/world/entity/Entity;";
@@ -22,39 +18,44 @@ public final class TemporalBoundaryTransformer {
             "org/academy/api/client/input/InputSystem", Set.of("handleKey", "handleMouseButton", "handleMouseScroll")
     );
 
-    private TemporalBoundaryTransformer() {
-    }
+    private TemporalBoundaryTransformer() {}
 
     public static void apply(ClassNode owner) {
-        if (owner.name.equals("net/minecraft/server/level/ServerLevel")) {
+        if (owner.name.equals(SERVER)) {
+            RuntimeHookActivation.install(owner, "markBoundaryHookActive");
+        } else if (owner.name.equals("net/minecraft/server/level/ServerLevel")) {
             rewrite(owner, method -> method.name.equals("tickNonPassenger"), SERVER, "protectTickCallback", 1);
             rewrite(owner, method -> method.name.equals("tickPassenger"), SERVER, "protectTickCallback", 2);
         } else if (owner.name.equals("net/minecraft/client/multiplayer/ClientLevel")) {
             rewrite(owner, method -> method.name.equals("tickNonPassenger"), CLIENT, "protectTickCallback", 1);
+            rewrite(owner, method -> method.name.equals("tickPassenger"), CLIENT, "protectTickCallback", 2);
         } else {
             var boundaries = INPUT_BOUNDARIES.get(owner.name);
             if (boundaries != null) {
-                rewrite(owner, method -> boundaries.contains(method.name), CLIENT, "protectInputCallback", -1);
+                rewrite(owner, method -> boundaries.contains(method.name)
+                        || boundaries.stream().anyMatch(name -> method.name.startsWith(name + "$mixinextras$")),
+                        CLIENT, "protectInputCallback", -1);
             }
         }
     }
 
     static int rewrite(ClassNode owner, Predicate<MethodNode> boundary, String guardOwner,
                        String guardMethod, int entityLocal) {
-        var foreignHandlers = new HashSet<String>();
+        return rewrite(owner, boundary, guardOwner, guardMethod, entityLocal, MixinArtifactAuthority::isAuthorized);
+    }
+
+    static int rewrite(ClassNode owner, Predicate<MethodNode> boundary, String guardOwner,
+                       String guardMethod, int entityLocal, Predicate<String> authorized) {
+        var foreignHandlers = new java.util.HashSet<String>();
         for (var method : owner.methods) {
             if (method.visibleAnnotations == null) continue;
             for (var annotation : method.visibleAnnotations) {
                 if (!annotation.desc.equals("Lorg/spongepowered/asm/mixin/transformer/meta/MixinMerged;")) continue;
-                for (var i = 0; i < annotation.values.size(); i += 2) {
-                    if (annotation.values.get(i).equals("mixin")
-                            && !annotation.values.get(i + 1).toString().startsWith("org.academy.")) {
-                        foreignHandlers.add(method.name + method.desc);
-                    }
-                }
+                var source = MixinInjectorMetadata.string(annotation, "mixin");
+                if (source != null && !authorized.test(source)) foreignHandlers.add(method.name + method.desc);
             }
         }
-        var changed = 0;
+        int changed = 0;
         for (var method : owner.methods) {
             if (!boundary.test(method)) continue;
             for (var instruction : method.instructions.toArray()) {
@@ -63,6 +64,13 @@ public final class TemporalBoundaryTransformer {
                         || !foreignHandlers.contains(call.name + call.desc)) continue;
                 if (call.getPrevious() instanceof MethodInsnNode previous
                         && previous.owner.equals(guardOwner) && previous.name.equals(guardMethod)) continue;
+                if (call.getPrevious() instanceof MethodInsnNode fallback && fallback.owner.equals(owner.name)
+                        && fallback.name.equals(entityLocal < 0 ? "academy$temporalInputFallback" : "academy$temporalTickFallback")) {
+                    fallback.owner = guardOwner;
+                    fallback.name = guardMethod;
+                    changed++;
+                    continue;
+                }
                 var protection = new InsnList();
                 if (entityLocal >= 0) protection.add(new VarInsnNode(Opcodes.ALOAD, entityLocal));
                 protection.add(new MethodInsnNode(Opcodes.INVOKESTATIC, guardOwner, guardMethod,

@@ -7,7 +7,6 @@ import org.academy.internal.common.ability.accelerator.Accelerator;
 import org.academy.internal.common.ability.aeromanip.Aeromanip;
 import org.academy.internal.common.ability.electromaster.Electromaster;
 import org.academy.internal.common.ability.meltdowner.Meltdowner;
-import org.academy.internal.common.ability.mentalout.Mentalout;
 import org.academy.internal.common.ability.teleport.Teleport;
 import org.junit.jupiter.api.Test;
 
@@ -24,8 +23,7 @@ class AbilityCategoryIconAssetTest {
                 new IconExpectation(new Accelerator(), R.textures.ability.accelerator.icon),
                 new IconExpectation(new Electromaster(), R.textures.ability.electromaster.icon),
                 new IconExpectation(new Meltdowner(), R.textures.ability.meltdowner.icon),
-                new IconExpectation(new Teleport(), R.textures.ability.teleport.icon),
-                new IconExpectation(new Mentalout(), R.textures.ability.mentalout.icon)
+                new IconExpectation(new Teleport(), R.textures.ability.teleport.icon)
         );
 
         for (var expectation : expectations) {

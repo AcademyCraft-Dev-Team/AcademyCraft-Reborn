@@ -1,8 +1,10 @@
 package org.academy.internal.common.advancement;
 
+import org.academy.api.common.ability.AbilityExtensions;
+import org.academy.AcademyCraft;
+
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import org.academy.AcademyCraft;
 import org.academy.api.common.ability.AbilityCategory;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
@@ -13,21 +15,23 @@ public final class AbilityAdvancements {
     public static final String CRITERION = "achieved";
     public static final Identifier ROOT = AcademyCraft.academy("ability/root");
     public static final Identifier ACCELERATOR = AcademyCraft.academy("ability/accelerator");
-    public static final Identifier DARKMATTER = AcademyCraft.academy("ability/darkmatter");
     public static final Identifier TELEPORT = AcademyCraft.academy("ability/teleport");
     public static final Identifier MELTDOWNER = AcademyCraft.academy("ability/meltdowner");
-    public static final Identifier MENTALOUT = AcademyCraft.academy("ability/mentalout");
     public static final Identifier AEROMANIP = AcademyCraft.academy("ability/aeromanip");
     public static final Identifier ELECTROMASTER = AcademyCraft.academy("ability/electromaster");
     public static final List<Identifier> BRANCHES = List.of(
             ACCELERATOR,
-            DARKMATTER,
             TELEPORT,
             MELTDOWNER,
-            MENTALOUT,
             AEROMANIP,
             ELECTROMASTER
     );
+
+    private static List<Identifier> branches() {
+        var branches = new java.util.ArrayList<>(BRANCHES);
+        AbilityExtensions.advancements().keySet().forEach(key -> branches.add(key.withPrefix("ability/")));
+        return branches;
+    }
 
     private AbilityAdvancements() {
     }
@@ -42,12 +46,12 @@ public final class AbilityAdvancements {
     public static void onLevelChanged(ServerPlayer player, AbilityCategory category, int level) {
         if (category == AbilityCategories.ACCELERATOR.get()) {
             setThresholdBranch(player, ACCELERATOR, level >= 5);
-        } else if (category == AbilityCategories.DARKMATTER.get()) {
-            setThresholdBranch(player, DARKMATTER, level >= 5);
         } else if (category == AbilityCategories.TELEPORT.get()) {
             setThresholdBranch(player, TELEPORT, level >= 4);
-        } else if (category == AbilityCategories.MENTALOUT.get()) {
-            setThresholdBranch(player, MENTALOUT, level >= 5);
+        } else {
+            var key = category.getKey();
+            var threshold = AbilityExtensions.advancements().get(key);
+            if (threshold != null) setThresholdBranch(player, key.withPrefix("ability/"), level >= threshold);
         }
     }
 
@@ -70,7 +74,7 @@ public final class AbilityAdvancements {
     }
 
     public static void revokeAll(ServerPlayer player) {
-        for (var branch : BRANCHES) {
+        for (var branch : branches()) {
             setCompleted(player, branch, false);
         }
     }
@@ -84,7 +88,7 @@ public final class AbilityAdvancements {
     }
 
     private static void completeExclusively(ServerPlayer player, Identifier selected) {
-        for (var branch : BRANCHES) {
+        for (var branch : branches()) {
             if (!branch.equals(selected)) {
                 setCompleted(player, branch, false);
             }

@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.api.common.ability.program.ProgramBindings;
+import org.academy.api.common.ability.program.ProgramStructureOperationResult;
+
 import java.util.Locale;
 
 public enum ProgramVmDiagnostic {
@@ -12,6 +15,7 @@ public enum ProgramVmDiagnostic {
     ACTION_REJECTED,
     TARGET_OUT_OF_RANGE,
     INSUFFICIENT_CP,
+    INSUFFICIENT_IRON_SAND,
     SKILL_UNAVAILABLE,
     TARGET_INVALID,
     TARGET_MOVEMENT_PROTECTED,
@@ -40,7 +44,111 @@ public enum ProgramVmDiagnostic {
     TARGET_LIMIT,
     CLIENT_TIMEOUT,
     PLANNING_BUDGET_EXHAUSTED,
-    UNSUPPORTED_MOVEMENT_MODE;
+    UNSUPPORTED_MOVEMENT_MODE,
+    ACTION_UNAVAILABLE,
+    SUBLEVEL_RUNTIME_UNAVAILABLE,
+    SUBLEVEL_PLOT_CAPACITY_UNAVAILABLE,
+    TARGET_PHYSICS_PREPARE_FAILED,
+    TARGET_PHYSICS_FINALIZE_FAILED,
+    NO_FREE_NATIVE_SLOT,
+    NOT_IN_PLAIN_BLOCK_WHITELIST,
+    ACTION_PREPARING,
+    ACTION_BINDING_STALE,
+    ACTION_INPUT_CONFLICT,
+    ACTION_INPUT_INVALID,
+    ACTION_TARGET_UNREACHABLE,
+    ACTION_BUSY,
+    NATIVE_CAST_REJECTED,
+    EMPTY_FACTOR_INPUT,
+    FACTOR_TYPE_MISMATCH,
+    CONFIGURATION_INPUT_INVALID,
+    CONFIGURATION_INPUT_RANGE,
+    QUERY_OUT_OF_RANGE,
+    QUERY_RADIUS_INVALID,
+    ENTANGLEMENT_ENDPOINT_UNAVAILABLE,
+    ENTANGLEMENT_NOTHING_TO_COLLECT,
+    ENTANGLEMENT_BALANCE_INSUFFICIENT,
+    MENTAL_WORK_REJECTED,
+    CONSTRUCTION_TEMPLATE_INVALID,
+    CONSTRUCTION_LIQUID_OCCUPIED,
+    CONSTRUCTION_LIQUID_EVAPORATES,
+    CONSTRUCTION_LIQUID_INSUFFICIENT_MP,
+    CHAT_TEXT_INVALID,
+    INTEGER_DIVISION_OVERFLOW,
+    NO_MAGNETIC_PARTICIPATION,
+    SUPPORT_UNRESOLVED,
+    WAIT_DURATION_RANGE,
+    COLLECTION_INDEX_RANGE,
+    CHAT_HISTORY_RANGE,
+    VARIABLE_NOT_INITIALIZED,
+    NUMERIC_OPERATOR_UNKNOWN,
+    ROOT_DEGREE_ZERO,
+    RANDOM_BOUNDS_REVERSED,
+    INVALID_BLOCK_TAG,
+    TEXT_CUT_UNPAIRED,
+    TEXT_CUT_ORDER,
+    TEXT_CUT_OVERLAP,
+    MOTION_VELOCITY_CHOICE,
+    MOTION_AXIS_REQUIRED,
+    MOTION_AXIS_MISMATCH,
+    VOLUME_CROSS_DIMENSION,
+    VOLUME_TOO_LARGE,
+    DISTANCE_SORT_TARGET_UNAVAILABLE,
+    DISTANCE_SORT_CROSS_DIMENSION,
+    RAY_DIRECTION_ZERO,
+    INTEGER_RESULT_OVERFLOW,
+    INTEGER_POWER_NEGATIVE_EXPONENT,
+    INTEGER_POWER_LIMIT,
+    CONVERSION_INTEGER_OVERFLOW,
+    CONVERSION_FLOAT_OVERFLOW,
+    CONTROL_DESTINATION_ENTITY_UNAVAILABLE,
+    CONTROL_DESTINATION_CROSS_DIMENSION,
+    CONTROL_DESTINATION_OUT_OF_RANGE,
+    CONTROL_DESTINATION_INPUT_INVALID,
+    LAMINAR_PLANE_PARALLEL,
+    RECHARGE_ENTITY_NO_STORAGE,
+    CONSTRUCTION_BEETLE_CP,
+    CONSTRUCTION_BEETLE_LIMIT,
+    CONSTRUCTION_BEETLE_MATTER,
+    CONSTRUCTION_BEETLE_POSITION,
+    BEAM_AIM_POINTS_COINCIDE,
+    BLOCK_DISPLACEMENT_DESTINATION_ENTITY,
+    BLOCK_DISPLACEMENT_DESTINATION_OCCUPIED,
+    BLOCK_DISPLACEMENT_DESTINATION_UNSUPPORTED,
+    BLOCK_DISPLACEMENT_SOURCE_AIR,
+    BLOCK_DISPLACEMENT_SOURCE_IMMOVABLE,
+    DISPLACEMENT_DIRECTION_ZERO,
+    TELEPORT_HOTBAR_SELECTED_EMPTY,
+    TELEPORT_HOTBAR_SLOT_EMPTY,
+    TELEPORT_HOTBAR_SLOT_OUT_OF_RANGE,
+    MENTAL_SIGHT_NO_HIT,
+    MAGNETIC_MOVE_LEGACY_BLOCK,
+    CONSTRUCTION_NO_DISASSEMBLY_TARGET,
+    PHASE_CHUNK_LOCKED,
+    PHASE_CHUNK_LIMIT,
+    PHASE_CHUNK_COOLDOWN,
+    PHASE_CHUNK_NOT_GENERATED,
+    PHASE_CHUNK_SCAN_FAILED,
+    PHASE_CHUNK_TIMEOUT;
+
+    public static ProgramVmDiagnostic structureFailure(ProgramStructureOperationResult result) {
+        for (var token : result.detail().split(":")) {
+            var diagnostic = switch (token.trim().toLowerCase(Locale.ROOT)) {
+                case "sublevel_runtime_unavailable" -> SUBLEVEL_RUNTIME_UNAVAILABLE;
+                case "sublevel_plot_capacity_unavailable" -> SUBLEVEL_PLOT_CAPACITY_UNAVAILABLE;
+                case "target_physics_prepare_failed" -> TARGET_PHYSICS_PREPARE_FAILED;
+                case "target_finalize_failed", "target_physics_finalize_failed" -> TARGET_PHYSICS_FINALIZE_FAILED;
+                case "no_free_native_slot" -> NO_FREE_NATIVE_SLOT;
+                case "not_in_plain_block_whitelist" -> NOT_IN_PLAIN_BLOCK_WHITELIST;
+                case "no_magnetic_participation" -> NO_MAGNETIC_PARTICIPATION;
+                case "support_unresolved" -> SUPPORT_UNRESOLVED;
+                default -> null;
+            };
+            if (diagnostic != null) return diagnostic;
+        }
+        return result.status() == ProgramStructureOperationResult.Status.UNAVAILABLE
+                ? ACTION_UNAVAILABLE : ACTION_REJECTED;
+    }
 
     public String translationKey() {
         var prefix = switch (this) {
@@ -49,6 +157,7 @@ public enum ProgramVmDiagnostic {
                  PLANNING_BUDGET_EXHAUSTED, UNSUPPORTED_MOVEMENT_MODE -> "message.academy.precision_operation.";
             default -> "message.academy.program.execution.diagnostic.";
         };
-        return prefix + name().toLowerCase(Locale.ROOT);
+        var key = name().toLowerCase(Locale.ROOT);
+        return prefix + (key.startsWith("construction_") ? ProgramBindings.translation(key) : key);
     }
 }

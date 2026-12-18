@@ -28,12 +28,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.IntFunction;
 
-/**
- * 通用 VFX 图 spawn 包（M20，A4）：服务端指定图资产、世界坐标、局部 +Y 朝向、寿命与可选跟随实体，客户端经
- * {@link VfxGraphManager} 生成效果。可携带一组 FLOAT 存活参数（经 {@code ActiveEffect.bind}
- * 绑定到图的 `param` 属性）。可选的局部 +X 朝向用于固定需要控制翻滚角的平面效果；图资产缺失时客户端静默忽略，
- * 不影响既有技能表现。
- */
 @PacketTarget(ThreadType.CLIENT)
 public final class SpawnVfxGraphPacket extends Packet<ClientPacketListener, SpawnVfxGraphPacket> {
     private static final Logger LOGGER = AcademyCraft.getLogger();
@@ -131,9 +125,6 @@ public final class SpawnVfxGraphPacket extends Packet<ClientPacketListener, Spaw
         return floatParams;
     }
 
-    /**
-     * 按距离过滤向附近玩家广播。
-     */
     public static void broadcast(ServerLevel level, Identifier assetId, Vec3 position) {
         broadcast(level, assetId, position, new Vec3(0, 1, 0), -1, 1f, 3f, Map.of());
     }
@@ -165,9 +156,6 @@ public final class SpawnVfxGraphPacket extends Packet<ClientPacketListener, Spaw
         }
     }
 
-    /**
-     * Axial effects are visible to observers near any point on the scaled +Y path.
-     */
     double distanceToEffectSquared(Vec3 observer) {
         var length = floatParams.getOrDefault("length", 0f) * (double) scale;
         if (!Double.isFinite(length) || length <= 0 || direction.lengthSqr() < 1.0e-8)
@@ -231,6 +219,11 @@ public final class SpawnVfxGraphPacket extends Packet<ClientPacketListener, Spaw
     }
 
     public static final class Client {
+        public static void spawn(Identifier assetId, Vec3 position, Vec3 direction, float scale, float lifetime,
+                                 Map<String, Float> parameters) {
+            handle(new SpawnVfxGraphPacket(assetId, position, direction, -1, scale, lifetime, parameters));
+        }
+
         private Client() {
         }
 
@@ -257,7 +250,7 @@ public final class SpawnVfxGraphPacket extends Packet<ClientPacketListener, Spaw
                 if (packet.scale >= 8f) effect.setAlwaysVisible(true);
                 var boundsRadius = packet.floatParams.getOrDefault("bounds_radius", 0f) * packet.scale;
                 if (boundsRadius > 0) {
-                    // A following radial effect keeps its bounds centered on its moving origin.
+
                     effect.bindFrame((active, camera, partialTick) -> {
                         active.setCullingSphere(active.position(), boundsRadius);
                         return follow == null || follow.isAlive();
@@ -276,11 +269,10 @@ public final class SpawnVfxGraphPacket extends Packet<ClientPacketListener, Spaw
                     var value = entry.getValue();
                     effect.bind(entry.getKey(), () -> Value.of(value));
                 }
-                // Local presentation input, sampled each frame so F5 changes an existing effect.
-                // Graphs that do not consume this parameter retain their original appearance.
+
                 effect.bind("view_first_person", () -> Value.of(minecraft.options.getCameraType().isFirstPerson() ? 1f : 0f));
             } catch (Exception e) {
-                // 图资产缺失或参数非法时静默兜底，不影响既有技能表现
+
                 LOGGER.debug("Unable to spawn vfx graph {}", packet.assetId, e);
             }
         }

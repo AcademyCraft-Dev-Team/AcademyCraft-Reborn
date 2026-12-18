@@ -3,39 +3,47 @@ package org.academy.internal.server.damage;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.server.ability.AbilityResourceAccount;
-import org.academy.internal.common.entitycontrol.HealthOffsetAccess;
-import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
-import org.jspecify.annotations.Nullable;
+import org.academy.api.server.entity.EntityExecutionService;
+import org.academy.internal.common.util.WeakIdentityMap;
 
-import java.util.*;
-import java.util.function.Consumer;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.DoublePredicate;
+import java.util.function.Consumer;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
-/**
- * Resource-backed protection at health submission, shared by normal and true-health writers.
- */
 public final class HealthLossGuards {
-    private static final Map<LivingEntity, Map<Identifier, Protection>> PROTECTIONS = new WeakHashMap<>();
+    private static final WeakIdentityMap<LivingEntity, Map<Identifier, Protection>> PROTECTIONS = new WeakIdentityMap<>();
     private static final ThreadLocal<Set<LivingEntity>> WRITING = ThreadLocal.withInitial(
             () -> Collections.newSetFromMap(new IdentityHashMap<>()));
-    private static final ThreadLocal<Map<LivingEntity, List<DeathProtection>>> DEATH_PROTECTIONS =
+    private static final ThreadLocal<Map<LivingEntity, java.util.List<DeathProtection>>> DEATH_PROTECTIONS =
             ThreadLocal.withInitial(IdentityHashMap::new);
 
-    private HealthLossGuards() {
+    private HealthLossGuards() {}
+
+    public static boolean hasProtection(LivingEntity subject) {
+        var protections = protections(subject);
+        if (subject.level().isClientSide() || EntityExecutionService.isTerminal(subject) || protections == null) return false;
+        for (var protection : protections.values()) {
+            if (protection.active.getAsBoolean()) return true;
+        }
+        return false;
     }
 
-    public record Resolution(double health, double absorbed, double cost, boolean fullyAbsorbed) {
+    public record Resolution(double health, double absorbed, double cost, boolean fullyAbsorbed) {}
+
+    @FunctionalInterface
+    public interface LossPolicy {
+        Resolution resolve(double current, double requested, double available);
     }
 
-    public record ProtectedResult<T>(T value, boolean preventedDeath) {
-    }
+    public record ProtectedResult<T>(T value, boolean preventedDeath) {}
 
-    /**
-     * Protects only lethal health submissions made by this synchronous action, after resource
-     * absorption. Does not heal, affect nonlethal hits or leave invulnerability on the subject.
-     * A cancelled/rejected write never reports a prevented death. Server thread only.
-     */
     public static <T> ProtectedResult<T> protectDeath(LivingEntity subject, float remainingHealth, Supplier<T> action) {
         if (!Float.isFinite(remainingHealth) || remainingHealth <= 0) {
             throw new IllegalArgumentException("Remaining health must be positive and finite");
@@ -65,53 +73,61 @@ public final class HealthLossGuards {
 
     public static void set(LivingEntity subject, Identifier source, AbilityResourceAccount account,
                            double costPerHealth, boolean enabled) {
-        set(subject, source, account, costPerHealth, enabled, _ -> {
-        });
+        set(subject, source, account, costPerHealth, enabled, _ -> {});
     }
 
-    /**
-     * Reports only successfully committed protection, never previews or refunded health writes.
-     */
     public static void set(LivingEntity subject, Identifier source, AbilityResourceAccount account,
                            double costPerHealth, boolean enabled, Consumer<Resolution> onAbsorbed) {
-        if (subject.level().isClientSide()) return;
-        if (!enabled) {
-            var protections = PROTECTIONS.get(subject);
-            if (protections != null) {
-                protections.remove(source);
-                if (protections.isEmpty()) PROTECTIONS.remove(subject);
-            }
-            return;
-        }
-        if (!Double.isFinite(costPerHealth) || costPerHealth <= 0)
-            throw new IllegalArgumentException("Invalid health cost");
-        PROTECTIONS.computeIfAbsent(subject, _ -> new LinkedHashMap<>())
-                .put(source, new Protection(account, costPerHealth, onAbsorbed));
+        set(subject, source, account, costPerHealth, enabled, onAbsorbed, () -> true);
     }
 
-    /**
-     * Side-effect-free; suitable for admission checks.
-     */
+    public static void set(LivingEntity subject, Identifier source, AbilityResourceAccount account,
+                           double costPerHealth, boolean enabled, Consumer<Resolution> onAbsorbed,
+                           BooleanSupplier active) {
+        if (!enabled) {
+            remove(subject, source);
+            return;
+        }
+        if (!Double.isFinite(costPerHealth) || costPerHealth <= 0) throw new IllegalArgumentException("Invalid health cost");
+        set(subject, source, account, (current, requested, available) ->
+                resolve(current, requested, available, costPerHealth), onAbsorbed, active);
+    }
+
+    public static void set(LivingEntity subject, Identifier source, AbilityResourceAccount account,
+                           LossPolicy policy, Consumer<Resolution> onAbsorbed, BooleanSupplier active) {
+        if (subject.level().isClientSide()) return;
+        PROTECTIONS.computeIfAbsent(subject, _ -> new LinkedHashMap<>())
+                .put(source, new Protection(account, policy, onAbsorbed, active));
+    }
+
+    public static void remove(LivingEntity subject, Identifier source) {
+        var protections = protections(subject);
+        if (protections != null) {
+            protections.remove(source);
+            if (protections.isEmpty()) PROTECTIONS.remove(subject);
+        }
+    }
+
     public static float preview(LivingEntity subject, float current, float requested) {
+        if (EntityExecutionService.isTerminal(subject)) return 0.0f;
         if (WRITING.get().contains(subject) || subject.level().isClientSide()) return requested;
-        var protections = PROTECTIONS.get(subject);
+        var protections = protections(subject);
         current = effectiveCurrent(subject, current);
         var result = requested;
         if (protections != null) for (var protection : protections.values()) {
-            result = (float) resolve(current, result, protection.account.current(), protection.costPerHealth).health();
+            if (!protection.active.getAsBoolean()) continue;
+            result = (float) protection.policy.resolve(current, result, protection.account.current()).health();
         }
         return protectLethalSubmission(subject, current, result);
     }
 
-    /**
-     * Writer returns true only when it accepted the protected value. Nested writers do not repay.
-     */
     public static boolean commit(LivingEntity subject, float current, float requested, DoublePredicate writer) {
+        if (EntityExecutionService.isTerminal(subject)) return writer.test(0.0f);
         if (subject.level().isClientSide() || WRITING.get().contains(subject)
                 || !Float.isFinite(current) || !Float.isFinite(requested) || requested >= current) {
             return writer.test(requested);
         }
-        var protections = PROTECTIONS.get(subject);
+        var protections = protections(subject);
         if ((protections == null || protections.isEmpty()) && !DEATH_PROTECTIONS.get().containsKey(subject)) {
             return writer.test(requested);
         }
@@ -122,10 +138,13 @@ public final class HealthLossGuards {
         var success = false;
         WRITING.get().add(subject);
         try {
-            if (protections != null) for (var protection : List.copyOf(protections.values())) {
-                var resolution = resolve(current, result, protection.account.current(), protection.costPerHealth);
-                if (resolution.cost() > 0 && protection.account.tryConsume(resolution.cost())) {
-                    paid.add(new Payment(protection, resolution));
+            if (protections != null) for (var protection : java.util.List.copyOf(protections.values())) {
+                if (!protection.active.getAsBoolean()) continue;
+                var resolution = protection.policy.resolve(current, result, protection.account.current());
+                if (!(resolution.absorbed() > 0)) continue;
+                var debit = resolution.cost() > 0 ? protection.account.debit(resolution.cost()) : null;
+                if (resolution.cost() == 0 || debit != null) {
+                    paid.add(new Payment(protection, resolution, debit));
                     result = (float) resolution.health();
                 }
             }
@@ -136,30 +155,30 @@ public final class HealthLossGuards {
             }
             return success;
         } finally {
-            if (!success) for (var payment : paid) payment.protection.account.recover(payment.resolution.cost());
+            for (var payment : paid) {
+                if (payment.debit == null) continue;
+                if (success) payment.debit.commit();
+                else payment.debit.rollback();
+            }
             WRITING.get().remove(subject);
             if (WRITING.get().isEmpty()) WRITING.remove();
             if (success) for (var payment : paid) payment.protection.onAbsorbed.accept(payment.resolution);
         }
     }
 
-    /**
-     * Internal maintenance/reconciliation; callers must not use this to submit a new attack.
-     */
-    public static <T extends @Nullable Object> T maintenance(LivingEntity subject, Supplier<T> action) {
+    public static <T> T maintenance(LivingEntity subject, Supplier<T> action) {
         var added = WRITING.get().add(subject);
-        try {
-            return action.get();
-        } finally {
+        try { return action.get(); }
+        finally {
             if (added) WRITING.get().remove(subject);
             if (WRITING.get().isEmpty()) WRITING.remove();
         }
     }
 
     private static float effectiveCurrent(LivingEntity subject, float rawCurrent) {
-        if (((HealthOffsetAccess) subject).academy$getHealthOffset() == null) return rawCurrent;
-        // An existing projection is already committed damage, not a fresh bill for this resource.
-        return Math.min(rawCurrent, TrueHealthOffsetRuntime.effectiveHealth(subject));
+        if (((org.academy.internal.common.entitycontrol.HealthOffsetAccess) subject).academy$getHealthOffset() == null) return rawCurrent;
+
+        return Math.min(rawCurrent, org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime.effectiveHealth(subject));
     }
 
     private static float protectLethalSubmission(LivingEntity subject, float current, float requested) {
@@ -175,14 +194,15 @@ public final class HealthLossGuards {
         private final float remainingHealth;
         private boolean prevented;
 
-        private DeathProtection(float remainingHealth) {
-            this.remainingHealth = remainingHealth;
-        }
+        private DeathProtection(float remainingHealth) { this.remainingHealth = remainingHealth; }
     }
 
-    private record Protection(AbilityResourceAccount account, double costPerHealth, Consumer<Resolution> onAbsorbed) {
+    private static Map<Identifier, Protection> protections(LivingEntity subject) {
+        return PROTECTIONS.get(subject);
     }
 
-    private record Payment(Protection protection, Resolution resolution) {
-    }
+    private record Protection(AbilityResourceAccount account, LossPolicy policy, Consumer<Resolution> onAbsorbed,
+                              BooleanSupplier active) {}
+    private record Payment(Protection protection, Resolution resolution,
+                           AbilityResourceAccount.@org.jspecify.annotations.Nullable Debit debit) {}
 }

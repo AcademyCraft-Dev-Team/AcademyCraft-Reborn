@@ -5,16 +5,19 @@ import net.minecraft.resources.Identifier;
 
 import java.util.Objects;
 
-/**
- * Immutable, dimension-bound work area used by autonomous entity-control tasks.
- */
 public record BlockWorkRegion(
         Identifier dimension,
         BlockPos minimum,
-        BlockPos maximum
+        BlockPos maximum,
+        boolean sparse
 ) {
     public static final int MAX_AXIS_LENGTH = 32;
     public static final int MAX_VOLUME = 4096;
+    public static final int MAX_SPARSE_AXIS_LENGTH = 65;
+
+    public BlockWorkRegion(Identifier dimension, BlockPos minimum, BlockPos maximum) {
+        this(dimension, minimum, maximum, false);
+    }
 
     public BlockWorkRegion {
         Objects.requireNonNull(dimension, "dimension");
@@ -35,8 +38,8 @@ public record BlockWorkRegion(
         var sizeX = (long) max.getX() - min.getX() + 1;
         var sizeY = (long) max.getY() - min.getY() + 1;
         var sizeZ = (long) max.getZ() - min.getZ() + 1;
-        if (sizeX > MAX_AXIS_LENGTH || sizeY > MAX_AXIS_LENGTH
-                || sizeZ > MAX_AXIS_LENGTH || (long) sizeX * sizeY * sizeZ > MAX_VOLUME) {
+        var maxAxis = sparse ? MAX_SPARSE_AXIS_LENGTH : MAX_AXIS_LENGTH;
+        if (sizeX > maxAxis || sizeY > maxAxis || sizeZ > maxAxis || !sparse && sizeX * sizeY * sizeZ > MAX_VOLUME) {
             throw new IllegalArgumentException("Block work region exceeds its safety limit");
         }
     }
@@ -85,6 +88,12 @@ public record BlockWorkRegion(
 
     public int volume() {
         return sizeX() * sizeY() * sizeZ();
+    }
+
+    public boolean contains(BlockPos pos) {
+        return pos.getX() >= minimum.getX() && pos.getX() <= maximum.getX()
+                && pos.getY() >= minimum.getY() && pos.getY() <= maximum.getY()
+                && pos.getZ() >= minimum.getZ() && pos.getZ() <= maximum.getZ();
     }
 
     public BlockPos center() {

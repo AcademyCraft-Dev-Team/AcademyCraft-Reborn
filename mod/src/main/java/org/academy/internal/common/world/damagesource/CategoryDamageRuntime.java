@@ -39,7 +39,7 @@ import org.academy.api.common.damage.TrueHealthDamageSource;
 import org.academy.api.server.time.TemporalApi;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
-import org.academy.internal.common.ability.mentalout.control.MentalControlMobAccess;
+import org.academy.api.common.entitycontrol.MobGoalAccess;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.entity.SurvivalDefense;
@@ -145,10 +145,10 @@ public final class CategoryDamageRuntime {
         state.points = (int) (sum % 5L);
         state.chargeExpires = now + CHARGE_TIMEOUT_TICKS;
         if (discharges > 0) {
-            // Roll once per discharge; a new shorter roll cannot shorten an existing lock.
+
             var duration = INTERRUPTION_MIN_TICKS + target.getRandom().nextInt(
                     INTERRUPTION_MAX_TICKS - INTERRUPTION_MIN_TICKS + 1);
-            // Resolve damage first: a rejected/fully immune hit must never grant the action lock.
+
             if (!discharge(target, cause, discharges)) return 0;
             if (!target.isAlive()) return discharges;
             state.paralyzedUntil = now + PARALYSIS_TICKS;
@@ -180,16 +180,15 @@ public final class CategoryDamageRuntime {
                 || EntityControlApi.clampHealthWrite(target, 0.0f) >= before) {
             return false;
         }
-        // Zero charge on the secondary source prevents its completion callback from recharging.
-        // Batch simultaneous thresholds without an unbounded loop for public API callers.
+
         var settings = ((MinecraftServerContext) level.getServer())
                 .getAcademyCraftServer().getAbilityConfig().electromaster;
         var damage = settings.paralysisDamage(target.getMaxHealth());
-        // Disabling the extra damage does not disable interruption on a vulnerable target.
+
         if (damage <= 0.0f) return true;
         var total = (float) Math.min(Float.MAX_VALUE, (double) damage * count);
         var dischargeSource = TrueHealthDamageSource.of(source);
-        // Keep a winning percentage term out of ordinary skill/global damage multipliers.
+
         var maximumHealthPart = damage > settings.paralysisDamage(0.0f) ? total : 0.0f;
         var accepted = DamageComposition.withMaximumHealthPart(target, dischargeSource, maximumHealthPart,
                 () -> SkillDamageUtil.applyVerifiedTrueHealth(target, dischargeSource, total));
@@ -203,7 +202,7 @@ public final class CategoryDamageRuntime {
             AbilitySystemServer.getSystem(player).interruptActiveSkills(player);
         }
         if (target instanceof Mob mob) {
-            if (mob instanceof MentalControlMobAccess access) access.academy$stopAutonomousGoals();
+            if (mob instanceof MobGoalAccess access) access.academy$stopAutonomousGoals();
             ((Brain<LivingEntity>) mob.getBrain())
                     .stopAll((ServerLevel) mob.level(), mob);
             mob.getNavigation().stop();

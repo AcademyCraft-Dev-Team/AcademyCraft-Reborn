@@ -1,5 +1,12 @@
 package org.academy;
 
+import org.academy.internal.common.ability.accelerator.reflection.VectorReflectionRuntime;
+
+import org.academy.internal.server.misaka.*;
+import org.academy.internal.common.network.misaka.MisakaPackets;
+import org.academy.api.common.misaka.*;
+import org.academy.api.server.ability.ServerAddonHooks;
+
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -12,7 +19,6 @@ import org.academy.api.common.profiler.AcademyProfiler;
 import org.academy.api.common.util.FileUtil;
 import org.academy.api.server.time.TemporalService;
 import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.internal.common.ability.mentalout.precision.PrecisionOperationRuntime;
 import org.academy.internal.common.ability.proficiency.ProficiencySkillSettings;
 import org.academy.internal.common.ability.program.AbilityProgramManager;
 import org.academy.internal.common.ability.program.ServerProgramScheduler;
@@ -29,6 +35,8 @@ import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.config.AbilityConfig;
 import org.academy.internal.server.config.DimensionEffectsConfig;
 import org.academy.internal.server.config.GenericConfig;
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
+import org.academy.api.common.ability.sovereignty.SovereigntyPolicy;
 import org.academy.internal.server.config.MusicConfig;
 import org.academy.internal.server.entity.SurvivalDefenseRuntime;
 import org.academy.internal.server.music.MusicRoomManager;
@@ -39,7 +47,7 @@ import org.academy.internal.server.time.TemporalRuntime;
 import org.academy.internal.server.wireless.WirelessManager;
 import org.academy.internal.server.world.level.storage.PlayerData;
 import org.academy.internal.server.world.level.storage.WorldData;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.io.File;
@@ -47,9 +55,6 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.file.Path;
 
-/**
- * MinecraftServer, 不区分 IntegratedServer 或 DedicatedServer 喵
- */
 @EventBusSubscriber
 public final class AcademyCraftServer {
     private static final Logger LOGGER = AcademyCraft.getLogger();
@@ -63,6 +68,7 @@ public final class AcademyCraftServer {
     private final GenericConfig genericConfig;
     private final MusicConfig musicConfig;
     private final DimensionEffectsConfig dimensionEffectsConfig;
+    private final VectorReflectionRuntime vectorReflectionRuntime;
     private final TemporalRuntime temporalRuntime;
     private long lastSaveTick = 0;
 
@@ -88,10 +94,24 @@ public final class AcademyCraftServer {
 
         worldData = WorldData.getWorldData(worldDataFile);
         temporalRuntime = new TemporalRuntime(server);
+        vectorReflectionRuntime = new VectorReflectionRuntime(server);
         abilitySystemServer = new AbilitySystemServer(context, worldData, abilityConfig);
         abilitySystemServer.init();
         damageCompletionTracker = new DamageCompletionTracker();
         WirelessManager.initServer();
+        org.academy.internal.server.ability.EntityAbilityRuntime.install();
+        org.academy.internal.common.network.NativeStructureUsePacket.initServer();
+        org.academy.internal.common.network.NativeStructureMinePacket.initServer();
+        org.academy.internal.common.network.SubLevelInteractPacket.initServer();
+        org.academy.internal.common.network.SubLevelMiningPacket.initServer();
+        org.academy.internal.common.network.EntityExecutionAckPacket.initServer();
+        MisakaPackets.initServer();
+        MisakaNAT.install(WirelessForwardingMisakaNAT.INSTANCE);
+        MisakaRelayAccess.install(SatelliteMisakaRelayAccess.INSTANCE);
+        MisakaComputeAccess.install(ServerMisakaComputeAccess.INSTANCE);
+        ServerMisakaComputeAccess.INSTANCE.bindServer(server);
+        MisakaComputeDevicesBootstrap.registerBuiltins();
+
         PvpSetting.initServer();
         FriendlyFireSetting.initServer();
         DestroyBlocksSetting.initServer();
@@ -114,9 +134,11 @@ public final class AcademyCraftServer {
         FileUtil.checkFile(file);
         AcademyCraftConfig.registerTypeHandler(AbilityConfig.KEY, AbilityConfig.Action.INSTANCE);
         AcademyCraftConfig.registerTypeHandler(GenericConfig.KEY, GenericConfig.Action.INSTANCE);
+        AcademyCraftConfig.registerTypeHandler(SovereigntyPolicy.KEY, new SovereigntyPolicy.Action());
         AcademyCraftConfig.registerTypeHandler(MusicConfig.KEY, MusicConfig.Action.INSTANCE);
         var config = new AcademyCraftConfig(file);
         config.getConfig(GenericConfig.KEY);
+        ControlSovereignty.configure(config.getConfig(SovereigntyPolicy.KEY));
         return config;
     }
 
@@ -137,8 +159,14 @@ public final class AcademyCraftServer {
         var instance = context.getAcademyCraftServer();
         ServerProgramScheduler.clear(event.getServer());
         AbilityProgramManager.clear();
-        PrecisionOperationRuntime.clear(event.getServer());
+        ServerAddonHooks.onServerStopping(event.getServer());
+        VectorReflectionRuntime.shutdown(event.getServer());
         instance.abilitySystemServer.onServerStopping();
+        MisakaNAT.install(null);
+        MisakaRelayAccess.install(null);
+        MisakaComputeAccess.install(null);
+        ServerMisakaComputeAccess.INSTANCE.clearServer();
+
         SurvivalDefenseRuntime.shutdown();
         instance.temporalRuntime.shutdown();
         LOGGER.info("Server stopping. Performing final data saves...");
@@ -218,6 +246,7 @@ public final class AcademyCraftServer {
         String jsonSnapshot;
         try {
             var gson = WorldData.createGson();
+            worldData.prepareForSave(gson);
             jsonSnapshot = gson.toJson(worldData);
         } catch (Exception e) {
             LOGGER.error("Failed to serialize WorldData", e);
@@ -236,5 +265,9 @@ public final class AcademyCraftServer {
         } catch (IOException e) {
             LOGGER.error("Failed to write WorldData to disk", e);
         }
+    }
+
+    public VectorReflectionRuntime getVectorReflectionRuntime() {
+        return vectorReflectionRuntime;
     }
 }

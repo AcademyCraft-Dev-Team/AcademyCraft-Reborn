@@ -27,14 +27,16 @@ import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.input.MouseScrollEvent;
 import org.academy.api.client.render.LevelRenderEvent;
-import org.academy.api.client.render.Render;
-import org.academy.api.client.renderer.LineBoxRenderer;
+import org.academy.internal.client.render.vfx.TargetSelectionRenderer;
 import org.academy.api.client.resources.R;
 import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.common.structure.StructureTeleports;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
@@ -42,6 +44,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.teleport.skills.lv3.LocationTeleport;
 import org.academy.internal.common.ability.teleport.skills.lv4.QuickLocationTeleport;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSafety;
+import org.academy.internal.common.ability.teleport.targeting.TeleportStructures;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.entitycontrol.MultipartEntityTargeting;
@@ -175,23 +178,11 @@ public final class DefensiveTeleport extends Skill {
                         .filter(Objects::nonNull)
                         .distinct()
                         .toList();
-                var cameraPosition = event.getCameraPosition();
-                var renderBox = cameraRelativeBox(box, cameraPosition);
-                var selectedRenderBoxes = selected.stream()
-                        .map(entity -> cameraRelativeBox(
-                                entity.getBoundingBox().inflate(0.04), cameraPosition))
-                        .toList();
-                event.submitCustomGeometry(Render.RenderTypes.MINE_DETECT_LINES,
-                        (snapshot, consumer) -> {
-                            LineBoxRenderer.renderWireframeBox(
-                                    snapshot, consumer, renderBox,
-                                    1.0f, 0.25f, 0.75f, 1.0f);
-                            for (var selectedBox : selectedRenderBoxes) {
-                                LineBoxRenderer.renderWireframeBox(
-                                        snapshot, consumer, selectedBox,
-                                        1.0f, 1.0f, 1.0f, 1.0f);
-                            }
-                        });
+                TargetSelectionRenderer.renderRegion(event, this, box, TargetSelectionRenderer.Palette.TELEPORT);
+                for (var entity : selected) {
+                    TargetSelectionRenderer.renderEntity(event, entity, entity,
+                            TargetSelectionRenderer.Palette.TELEPORT, TargetSelectionRenderer.State.SECONDARY);
+                }
             }
 
             private static boolean isPreviewThreat(Player player, Entity entity) {
@@ -295,10 +286,22 @@ public final class DefensiveTeleport extends Skill {
                     .filter(Objects::nonNull)
                     .distinct()
                     .toList();
-            if (selected.isEmpty()) return;
+            final List<org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess.Body> structures;
+            try {
+                structures = TeleportStructures.intersecting(player.level(), selection).stream()
+                        .filter(body -> body.linearVelocity().lengthSqr() >= 1.0
+                                && body.linearVelocity().dot(player.position().subtract(body.motion().pose()
+                                .localToWorldPoint(body.motion().localCenterOfMass()))) > 0)
+                        .filter(body -> !friendlyStructure(player, body.reference()))
+                        .toList();
+            } catch (IllegalArgumentException unavailable) {
+                return;
+            }
+            if (selected.isEmpty() && structures.isEmpty()) return;
 
             skill.executeActive(player, (ctx, _) -> {
                 var index = 0;
+                var moved = false;
                 for (var entity : selected) {
                     if (!EntityMotionGuard.canApplyMotionFrom(player, entity)) continue;
                     var offsetX = index % 3 - 1;
@@ -306,7 +309,7 @@ public final class DefensiveTeleport extends Skill {
                     var desired = destination.add(offsetX * 0.55, 0, offsetZ * 0.55);
                     var safe = TeleportSafety.findSafe(entity, destinationLevel, desired);
                     if (safe == null) continue;
-                    TeleportSync.teleportInstantly(entity, destinationLevel, safe);
+                    moved |= TeleportSync.teleportInstantly(entity, destinationLevel, safe);
                     entity.resetFallDistance();
                     if (ctx.milestone() >= 3) {
                         if (entity instanceof Projectile projectile) {
@@ -318,7 +321,26 @@ public final class DefensiveTeleport extends Skill {
                     }
                     index++;
                 }
+                if (destinationLevel == player.level()) {
+                    for (var body : structures) {
+                        var centerOfMass = body.motion().pose().localToWorldPoint(body.motion().localCenterOfMass());
+                        moved |= StructureTeleports.teleport(player.level(), player, new StructureTeleports.Request(
+                                body.reference(), body.runtimeId(), destination.add(centerOfMass.subtract(center)), null))
+                                == StructureTeleports.Result.TELEPORTED;
+                    }
+                }
+                if (moved) AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_SPATIAL_SLICE, 10);
             });
+        }
+
+        private static boolean friendlyStructure(ServerPlayer player, org.academy.api.common.structure.StructureRef reference) {
+            var metadata = org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance
+                    .metadata(player.level().getServer(), reference).orElse(null);
+            if (metadata == null || metadata.ownerId().isEmpty()) return false;
+            var ownerId = metadata.ownerId().orElseThrow();
+            if (ownerId.equals(player.getUUID())) return true;
+            var owner = player.level().getServer().getPlayerList().getPlayer(ownerId);
+            return owner != null && TeamRelations.areAllied(player, owner);
         }
 
         static boolean isSelectedThreat(ServerPlayer player, Entity entity) {
@@ -342,9 +364,6 @@ public final class DefensiveTeleport extends Skill {
         }
     }
 
-    /**
-     * Compatibility helper retained for existing behavioral tests.
-     */
     public static final class Events {
         private Events() {
         }

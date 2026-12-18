@@ -9,6 +9,8 @@ plugins {
     alias(libs.plugins.download)
 }
 
+apply(from = rootProject.file("gradle/native-physics.gradle.kts"))
+
 val minecraftVersion = libs.versions.minecraft.get()
 val misakaVersion = libs.versions.misaka.get()
 val neoVersion = libs.versions.neoforge.get()
@@ -19,8 +21,6 @@ val isCompat = (System.getProperty("isCompat") ?: System.getenv("IS_COMPAT") ?: 
 val modId = project.property("mod_id").toString()
 
 val renderDocVersion = libs.versions.renderdoc.get()
-val renderNurseVersion = libs.versions.rendernurse.get()
-val renderNurseJar = layout.buildDirectory.file("renderdoc/render-nurse/render-nurse.jar")
 
 val renderDocDownloadDir = layout.buildDirectory.dir("renderdoc/download")
 val renderDocInstallDir = layout.buildDirectory.dir("renderdoc/installation").get().asFile
@@ -119,7 +119,6 @@ neoForge {
             client()
             environment("IS_COMPAT", "true")
             gameDirectory.set(rootProject.file("run"))
-            // due to shit iris
             systemProperty("neoforge.disableGlValidation", "true")
         }
         register("clientDevWithRenderDoc") {
@@ -127,11 +126,6 @@ neoForge {
             environment("IS_DEV", "true")
             gameDirectory.set(rootProject.file("run"))
             environment("LD_PRELOAD", renderDocLibraryFile.absolutePath)
-            jvmArguments.addAll(
-                "-javaagent:${renderNurseJar.get().asFile.absolutePath}",
-                "--enable-preview",
-                "-Dneoforge.rendernurse.renderdoc.library=${renderDocLibraryFile.absolutePath}"
-            )
         }
         register("clientData") {
             clientData()
@@ -149,9 +143,14 @@ neoForge {
         register("gameTestServer") {
             type.set("gameTestServer")
             environment("IS_DEV", "true")
-            gameDirectory.set(rootProject.file("run/gametest"))
+            gameDirectory.set(rootProject.file(providers.gradleProperty("academyGameTestDirectory").orElse("run/gametest").get()))
+            programArguments.addAll("--packs", file("src/test/gametest_packs").absolutePath)
             providers.gradleProperty("academyGameTests").orNull?.let {
                 programArguments.addAll("--tests", it)
+                when (it) {
+                    "academy:native_structure_query" -> systemProperty("academy.nativeStructureQueryTests", "true")
+                    "academy:structure_transactions" -> systemProperty("academy.structureTransactionTests", "true")
+                }
             }
         }
         register("serverCompat") {
@@ -164,10 +163,13 @@ neoForge {
             logLevel.set(Level.DEBUG)
             systemProperty("terminal.ansi", "true")
 
-            systemProperty("mixin.debug.export", "true")
-
-            jvmArgument("-XX:+AllowEnhancedClassRedefinition")
-            jvmArgument("-Xverify:none")
+            if (name == "gameTestServer") {
+                jvmArgument("-Xcheck:jni")
+            } else {
+                systemProperty("mixin.debug.export", "true")
+                jvmArgument("-XX:+AllowEnhancedClassRedefinition")
+                jvmArgument("-Xverify:none")
+            }
         }
     }
 
@@ -176,6 +178,10 @@ neoForge {
             sourceSet(sourceSets.main.get())
         }
     }
+}
+
+tasks.register("gameTestServer") {
+    dependsOn("runGameTestServer")
 }
 
 fun DependencyHandler.apiAndJarJar(dep: Any) {
@@ -251,7 +257,6 @@ dependencies {
     compat(libs.sodium)
     compileOnly(libs.iris)
     compat(libs.vitrail)
-    compat(libs.jade)
     compat(libs.jei)
 
     apiAndJarJar(libs.misaka)
@@ -266,6 +271,7 @@ dependencies {
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
+    testRuntimeOnly("io.github.llamalad7:mixinextras-neoforge:0.5.5")
 
     implAndJarJar(libs.jflac)
     implAndJarJar(libs.jlayer)
@@ -287,13 +293,6 @@ idea {
         isDownloadSources = true
         isDownloadJavadoc = true
     }
-}
-
-val downloadRenderNurse = tasks.register<Download>("downloadRenderNurse") {
-    description = "Downloads render-nurse"
-    src("https://maven.neoforged.net/releases/net/neoforged/render-nurse/${renderNurseVersion}/render-nurse-${renderNurseVersion}.jar")
-    dest(renderNurseJar)
-    overwrite(true)
 }
 
 val downloadRenderDoc = tasks.register<Download>("downloadRenderDoc") {
@@ -322,7 +321,7 @@ val extractRenderDoc = tasks.register<Sync>("extractRenderDoc") {
 }
 
 tasks.register("setupRenderDoc") {
-    description = "Downloads and extracts RenderDoc and render-nurse (overwrites existing files)"
+    description = "Downloads and extracts RenderDoc"
     group = "academy"
-    dependsOn(downloadRenderNurse, extractRenderDoc)
+    dependsOn(extractRenderDoc)
 }

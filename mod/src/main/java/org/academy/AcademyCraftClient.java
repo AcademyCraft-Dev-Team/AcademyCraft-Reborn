@@ -1,5 +1,11 @@
 package org.academy;
 
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import org.academy.internal.client.misaka.MisakaPickupClient;
+import org.academy.internal.common.network.misaka.MisakaPackets;
+import org.academy.internal.client.app.misaka.MisakaDeviceQuotaApp;
+import org.academy.internal.client.gui.screen.MisakaDiningTableScreen;
+import org.academy.internal.common.world.inventory.MenuTypes;
 import com.google.common.reflect.TypeToken;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.brigadier.arguments.FloatArgumentType;
@@ -14,7 +20,6 @@ import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.resources.model.EquipmentClientInfo;
 import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -36,6 +41,7 @@ import net.neoforged.neoforge.client.fluid.FluidTintSources;
 import net.neoforged.neoforge.client.renderstate.AvatarRenderStateModifier;
 import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
 import org.academy.api.client.ability.AbilitySystemClient;
+import org.academy.api.client.ability.ClientAddonHooks;
 import org.academy.api.client.gui.environment.UiEnvironment;
 import org.academy.api.client.gui.imgui.ImGuiUIDebugger;
 import org.academy.api.client.gui.imgui.ImGuiUtilApi;
@@ -56,7 +62,6 @@ import org.academy.api.common.util.FileUtil;
 import org.academy.api.common.util.UncheckedUtil;
 import org.academy.api.server.ability.SkillTuning;
 import org.academy.internal.client.ability.ProficiencySkillSettingsClient;
-import org.academy.internal.client.ability.mentalout.MentaloutRosterClientState;
 import org.academy.internal.client.ability.program.AbilityProgramEditorClient;
 import org.academy.internal.client.animation.AbilityDeveloperSleepClient;
 import org.academy.internal.client.app.music.backend.MusicPlayerBackend;
@@ -79,8 +84,12 @@ import org.academy.internal.client.hud.HudLayoutConfig;
 import org.academy.internal.client.hud.HudManager;
 import org.academy.internal.client.particle.*;
 import org.academy.internal.client.profiler.ProfilerClientHooks;
-import org.academy.internal.client.render.fluid.ImagPhaseFluidRenderer;
 import org.academy.internal.client.render.effect.VfxContexts;
+import org.academy.internal.client.render.vfx.AcceleratorAuraVfx;
+import org.academy.internal.client.render.vfx.VectorAccelSonicRingVfx;
+import org.academy.internal.client.render.vfx.ZeroDimensionCutVfx;
+import org.academy.internal.client.renderer.effect.LightShieldEffectRenderer;
+import org.academy.internal.client.render.fluid.ImagPhaseFluidRenderer;
 import org.academy.internal.client.renderer.blockentity.WindGenPillarRenderer;
 import org.academy.internal.client.renderer.entity.layers.CloudroomLayer;
 import org.academy.internal.client.renderer.entity.layers.quantum.QuantumInterferenceLayer;
@@ -89,7 +98,6 @@ import org.academy.internal.client.time.TemporalClientRuntime;
 import org.academy.internal.client.world.item.ImagPhaseDowsingRodClient;
 import org.academy.internal.common.ability.accelerator.Accelerator;
 import org.academy.internal.common.ability.accelerator.skills.lv5.PlasmaGeneration;
-import org.academy.internal.common.ability.darkmatter.Darkmatter;
 import org.academy.internal.common.ability.electromaster.Electromaster;
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.ability.teleport.network.InstantTeleportSyncPacket;
@@ -116,7 +124,6 @@ import java.util.function.BiConsumer;
 import static org.academy.AcademyCraft.academy;
 import static org.academy.AcademyCraft.vanilla;
 
-
 @EventBusSubscriber(Dist.CLIENT)
 @Mod(value = AcademyCraft.MOD_ID, dist = Dist.CLIENT)
 public final class AcademyCraftClient {
@@ -136,26 +143,47 @@ public final class AcademyCraftClient {
         TerminalHud.Companion.addApp(MusicApp.INSTANCE);
         PropsIcon.INSTANCE.init();
         TerminalHud.Companion.addApp(PropsApp.INSTANCE);
+        TerminalHud.Companion.addApp(MisakaDeviceQuotaApp.INSTANCE);
         PropsClientState.INSTANCE.init();
 
         MusicPlayerBackend.Companion.init();
         Screens.register();
+        org.academy.internal.common.network.NativeStructureMiningProgressPacket.initClient();
+        org.academy.internal.common.network.NativeStructureUseResultPacket.initClient();
+        org.academy.internal.common.network.SubLevelStatePacket.initClient();
+        org.academy.internal.common.network.SubLevelPosePacket.initClient();
+        org.academy.internal.common.network.SubLevelPoseBatchPacket.initClient();
+        org.academy.internal.common.network.SubLevelMiningProgressPacket.initClient();
+        org.academy.internal.common.network.EntityExecutionStatePacket.initClient();
+        MisakaPackets.initClient();
+        org.academy.internal.client.render.vfx.AcceleratorVfxClient.init();
+        org.academy.internal.client.misaka.MisakaEquipmentClient.init();
+        MisakaPickupClient.init();
+
         AbilitySystemClient.init();
+        org.academy.internal.client.animation.SkillCastAnimationClient.init();
         HudManager.INSTANCE.initMain();
         AbilityProgramEditorClient.init();
         InstantTeleportSyncPacket.initClient();
+        org.academy.internal.client.render.entitycut.EntityCutClient.init();
+        org.academy.internal.client.render.vfx.BeamMeltClient.init();
         TemporalImmunitySyncPacket.initClient();
         SpawnVfxGraphPacket.initClient();
         SkillVfxPacket.initClient();
         MagneticSupportPacket.initClient();
-        DarkmatterVisualPacket.initClient();
+        ClientAddonHooks.runClientInits();
         ProficiencyPolicy.initClient();
+        org.academy.api.common.ability.AbilityDescriptionFormatter.install(ProficiencyPolicy::client,
+                org.academy.internal.common.ability.program.registry.AbilityProgramSpatialRanges::forCategory);
         SkillTuning.initClient();
         PvpSetting.initClient();
         ProficiencySkillSettingsClient.init();
         ClientSyncManager.init();
         ImagPhaseDowsingRodClient.init();
         Accelerator.Client.registerWings();
+        AcceleratorAuraVfx.register();
+        VectorAccelSonicRingVfx.register();
+        ZeroDimensionCutVfx.register();
         PlasmaGeneration.Client.PlasmaVfxClient.register();
         Electromaster.Client.registerSkyStrike();
     }
@@ -451,14 +479,13 @@ public final class AcademyCraftClient {
     @SubscribeEvent
     public static void onClientStopped(ClientStoppedEvent event) {
         TemporalClientRuntime.reset();
-        MentaloutRosterClientState.clearLocal();
+        ClientAddonHooks.runDisconnectCleanups();
         ImGuiUtilApi.INSTANCE.close();
         FontRepository.INSTANCE.close();
 
         AtlasManager.INSTANCE.closeAll();
         SpacialExcision.Client.Vfx.close();
         PostEffect.close();
-        Darkmatter.Client.InterferenceFieldClient.close();
         GlowEffect.getInstance().close();
         VfxContexts.close();
         VfxGraphManager.INSTANCE.close();
@@ -517,6 +544,10 @@ public final class AcademyCraftClient {
 
     @SubscribeEvent
     public static void onEntityRenderersAddLayers(EntityRenderersEvent.AddLayers event) {
+        for (var skin : event.getSkins()) {
+            var renderer = event.getPlayerRenderer(skin);
+            if (renderer != null) renderer.addLayer(new LightShieldEffectRenderer(renderer));
+        }
         for (var type : event.getEntityTypes()) {
             var renderer = event.getRenderer(type);
             if (renderer instanceof LivingEntityRenderer<?, ?, ?>) {
@@ -539,6 +570,12 @@ public final class AcademyCraftClient {
             @Override
             public <T extends Avatar & ClientAvatarEntity> void accept(T avatar, AvatarRenderState renderState) {
                 AbilityDeveloperSleepClient.extract(avatar, renderState);
+                if (!org.academy.internal.client.time.TemporalAnimationHistory.playing(avatar)) {
+                    org.academy.internal.client.animation.WingFlightAnimationClient.prepareRenderState(avatar, renderState, 0.0f);
+                    org.academy.internal.client.animation.SkillCastAnimationClient.prepareRenderState(avatar, renderState, 0.0f);
+                }
+                renderState.setRenderData(LightShieldEffectRenderer.CONTEXT_KEY,
+                        avatar.getData(AttachmentTypes.LIGHT_SHIELD_ACTIVE.get()));
                 renderState.setRenderData(CloudroomLayer.VISIBLE,
                         CloudroomLayer.shouldReveal(avatar));
             }
@@ -552,6 +589,10 @@ public final class AcademyCraftClient {
 
     private static BiConsumer<LivingEntity, LivingEntityRenderState> living() {
         return (livingEntity, livingEntityRenderState) -> {
+            if (livingEntity instanceof net.minecraft.world.entity.monster.zombie.Zombie) {
+                livingEntityRenderState.setRenderData(org.academy.internal.client.render.erosion.ErodedZombieModel.WOUNDS,
+                        livingEntity.getExistingDataOrNull(AttachmentTypes.ZOMBIE_EROSION.get()));
+            }
             livingEntityRenderState.setRenderData(
                     QuantumInterferenceLayer.CONTEXT_KEY,
                     livingEntity.getExistingDataOrNull(AttachmentTypes.QUANTUM_DATA.get())
@@ -610,10 +651,6 @@ public final class AcademyCraftClient {
                 academy("imag_phase_dowsing_rod"),
                 ImagPhaseDowsingRodSpecialRenderer.Unbaked.MAP_CODEC
         );
-        event.register(
-                academy("darkmatter_trident"),
-                DarkmatterTridentSpecialRenderer.Unbaked.MAP_CODEC
-        );
     }
 
     @SubscribeEvent
@@ -628,16 +665,6 @@ public final class AcademyCraftClient {
                 return HumanoidModel.ArmPose.CROSSBOW_HOLD;
             }
         }, Items.IMAG_PHASE_DOWSING_ROD.get());
-        event.registerItem(new IClientItemExtensions() {
-                               @Override
-                               public int getArmorLayerTintColor(
-                                       ItemStack stack, EquipmentClientInfo.Layer layer,
-                                       int layerIdx, int fallbackColor
-                               ) {
-                                   return 0;
-                               }
-                           }, Items.DARK_MATTER_HELMET.get(), Items.DARK_MATTER_CHESTPLATE.get(),
-                Items.DARK_MATTER_LEGGINGS.get(), Items.DARK_MATTER_BOOTS.get());
     }
 
     @SubscribeEvent
@@ -675,4 +702,10 @@ public final class AcademyCraftClient {
         private Config() {
         }
     }
+
+    @SubscribeEvent
+    private static void registerMenuScreens(RegisterMenuScreensEvent event) {
+        event.register(MenuTypes.MISAKA_DINING_TABLE.get(), MisakaDiningTableScreen::new);
+    }
+
 }

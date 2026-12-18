@@ -5,7 +5,6 @@ import net.minecraft.client.renderer.extract.LevelExtractor;
 import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import org.academy.internal.client.ability.mentalout.MentalIntrusionClientState;
 import org.academy.internal.client.renderer.entity.layers.CloudroomLayer;
 import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
 import org.spongepowered.asm.mixin.Mixin;
@@ -26,18 +25,13 @@ public abstract class MixinLevelExtractor {
             long chunkFadeDuration,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        if (MentalIntrusionClientState.isHidden(entity)) {
-            cir.setReturnValue(false);
-            return;
-        }
         if (entity instanceof LivingEntity living
                 && CloudroomLayer.shouldReveal(living)
                 && frustum.isVisible(entity.getBoundingBox())) {
             cir.setReturnValue(true);
             return;
         }
-        // Vanilla additionally requires the entity's chunk section to be compiled and
-        // visible. A fast player can outrun that compilation and blink every other frame.
+
         if (entity instanceof Avatar avatar && WingFlightPose.hasActiveFlightPose(avatar)) {
             cir.setReturnValue(true);
         }

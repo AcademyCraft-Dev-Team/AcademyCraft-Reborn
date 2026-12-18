@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "kind": "vfx",
+  "id": "kinetic_throw_impact",
+  "parameters": [],
+  "contexts": [
+    {
+      "id": "spawn", "type": "SPAWN", "name": "Kinetic detonation", "x": 0, "y": 0,
+      "blocks": [
+        {
+          "id": "billow", "type": "vfx.block.spawn_burst",
+          "properties": {
+            "shape": "point", "count": "1", "size": "5.5", "lifetime": "1.33",
+            "color": "1,1,1,1", "layer": "smoke"
+          }
+        },
+        {
+          "id": "ejecta", "type": "vfx.block.spawn_burst",
+          "properties": {
+            "shape": "sphere", "radius": "0.35", "count": "28", "size": "0.10",
+            "lifetime": "0.56", "color": "1,0.58,0.19,0.9", "layer": "ion_spark"
+          }
+        }
+      ]
+    },
+    {
+      "id": "init", "type": "INITIALIZE", "name": "Scatter ejecta", "x": 380, "y": 0,
+      "blocks": [
+        {"id": "scatter", "type": "vfx.block.init_velocity", "properties": {"vx": "0", "vy": "2.1", "vz": "0", "random": "9"}}
+      ]
+    },
+    {
+      "id": "update", "type": "UPDATE", "name": "Advance flipbook and debris", "x": 760, "y": 0,
+      "blocks": [
+        {"id": "advect", "type": "vfx.block.update_velocity", "properties": {}},
+        {"id": "age", "type": "vfx.block.update_age", "properties": {}}
+      ]
+    },
+    {
+      "id": "output", "type": "OUTPUT", "name": "Blender volume and hot fragments", "x": 1140, "y": 0,
+      "blocks": [
+        {
+          "id": "draw", "type": "vfx.block.output_quad",
+          "properties": {
+            "vertex": "academy:core/vfxgraph_flipbook_4x4",
+            "shader": "academy:core/vfxgraph_flipbook_4x4",
+            "texture": "academy:textures/ability/accelerator/kinetic_throw_impact.png",
+            "layer": "smoke", "blend": "translucent", "bounds_scale": "2"
+          }
+        },
+        {
+          "id": "draw_ejecta", "type": "vfx.block.output_quad_glow",
+          "properties": {
+            "vertex": "academy:core/vfxgraph_plasma_spark", "shader": "academy:core/vfxgraph_plasma_spark",
+            "layer": "ion_spark", "blend": "glow"
+          }
+        }
+      ]
+    }
+  ],
+  "operators": [], "flow": [{"from": "spawn", "to": "init"}, {"from": "init", "to": "update"}, {"from": "update", "to": "output"}],
+  "blockFlows": [{"from": "ejecta", "to": "scatter"}], "dataEdges": [], "outputs": ["draw", "draw_ejecta"]
+}

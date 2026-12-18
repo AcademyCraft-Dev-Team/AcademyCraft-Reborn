@@ -9,11 +9,15 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 import org.academy.AcademyCraft;
 import org.academy.api.server.time.TemporalPauseSource;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
-/**
- * Persistent server-owned time-control state.
- */
 public final class TemporalSavedData extends SavedData {
     private static final Codec<UUID> UUID_CODEC = Codec.STRING.comapFlatMap(
             value -> {
@@ -77,26 +81,26 @@ public final class TemporalSavedData extends SavedData {
         return server.overworld().getDataStorage().computeIfAbsent(SAVED_DATA_TYPE);
     }
 
-    boolean isImmune(UUID entityId, TemporalPauseSource source) {
+    synchronized boolean isImmune(UUID entityId, TemporalPauseSource source) {
         var sources = persistentImmunities.get(entityId);
         return sources != null && sources.contains(source);
     }
 
-    boolean hasAny(UUID entityId) {
+    synchronized boolean hasAny(UUID entityId) {
         var sources = persistentImmunities.get(entityId);
         return sources != null && !sources.isEmpty();
     }
 
-    Set<TemporalPauseSource> sources(UUID entityId) {
+    synchronized Set<TemporalPauseSource> sources(UUID entityId) {
         var sources = persistentImmunities.get(entityId);
         return sources == null ? Set.of() : Set.copyOf(sources);
     }
 
-    Set<UUID> entityIds() {
+    synchronized Set<UUID> entityIds() {
         return Set.copyOf(persistentImmunities.keySet());
     }
 
-    boolean setPersistent(
+    synchronized boolean setPersistent(
             UUID entityId,
             Set<TemporalPauseSource> sources,
             boolean enabled
@@ -121,14 +125,14 @@ public final class TemporalSavedData extends SavedData {
         return changed;
     }
 
-    Map<UUID, Set<TemporalPauseSource>> snapshot() {
+    synchronized Map<UUID, Set<TemporalPauseSource>> snapshot() {
         var result = new HashMap<UUID, Set<TemporalPauseSource>>();
         persistentImmunities.forEach((entityId, sources) ->
                 result.put(entityId, Set.copyOf(sources)));
         return Map.copyOf(result);
     }
 
-    private List<ImmunityEntry> entries() {
+    private synchronized List<ImmunityEntry> entries() {
         var result = new ArrayList<ImmunityEntry>(persistentImmunities.size());
         persistentImmunities.forEach((entityId, sources) ->
                 result.add(new ImmunityEntry(entityId, List.copyOf(sources))));

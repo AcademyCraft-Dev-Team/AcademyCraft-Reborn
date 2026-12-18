@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.electromaster.skills.lv5;
 
+import net.minecraft.network.codec.ByteBufCodecs;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -28,9 +30,11 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.MaxHealthDamage;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AreaEffectTargets;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
@@ -129,6 +133,12 @@ public class Thunderclap extends Skill {
                             "sky_strike_feedback",
                             "app.academy.skill_settings.advanced.sky_strike_feedback",
                             List.of(
+                                    new SkillSettingsRegistry.Toggle("ignite",
+                                            "app.academy.skill_settings.advanced.sky_strike_ignite",
+                                            () -> CONFIG.ignite, enabled -> {
+                                                CONFIG.ignite = enabled;
+                                                persistVisualSettings();
+                                            }),
                                     new SkillSettingsRegistry.FloatRange(
                                             "flash_intensity",
                                             "app.academy.skill_settings.advanced.sky_strike_flash",
@@ -161,10 +171,11 @@ public class Thunderclap extends Skill {
 
         public static void onUse() {
             if (!AbilitySystemClient.canUseSkill(Skills.THUNDERCLAP.get())) return;
-            MisakaNetworkClient.send(UsePacket.INSTANCE);
+            MisakaNetworkClient.send(new UsePacket(CONFIG.ignite));
         }
 
         public static class Config extends KeyBindingConfig {
+            private boolean ignite = true;
             private float flashIntensity = 1.0f;
             private float shakeIntensity = 1.0f;
 
@@ -216,7 +227,10 @@ public class Thunderclap extends Skill {
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var targetPos = resolveTarget(player, level, milestone);
             if (targetPos == null) return;
-            skill.executeActive(player, (context, _) -> strike(player, level, targetPos, context.milestone()));
+            skill.executeActive(player, (context, _) -> {
+                strike(player, level, targetPos, context.milestone(), p.ignite);
+                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_SKY_CALL, 13);
+            });
         }
 
         private static @Nullable Vec3 resolveTarget(ServerPlayer player, ServerLevel level, int milestone) {
@@ -246,9 +260,9 @@ public class Thunderclap extends Skill {
             return selectNearestTarget(start, blockPos, entityHit == null ? null : entityHit.getLocation());
         }
 
-        private static void strike(ServerPlayer player, ServerLevel level, Vec3 targetPos, int milestone) {
+        private static void strike(ServerPlayer player, ServerLevel level, Vec3 targetPos, int milestone, boolean ignite) {
             ElectromasterArcEffects.spawnSkyStrike(level, targetPos, SkyStrikeProfile.THUNDERCLAP);
-            VanillaLightningEffects.trigger(level, targetPos, player);
+            VanillaLightningEffects.trigger(level, targetPos, player, ignite);
 
             var system = AbilitySystemServer.getSystem(player);
             var abilityPower = system.getPlayerAbilityPowerMultiplier(player.getUUID());
@@ -277,10 +291,12 @@ public class Thunderclap extends Skill {
 
     @PacketTarget(ThreadType.SERVER)
     public static final class UsePacket extends Packet<ServerGamePacketListenerImpl, UsePacket> {
-        public static final UsePacket INSTANCE = new UsePacket();
-        public static final StreamCodec<ByteBuf, UsePacket> CODEC = StreamCodec.unit(INSTANCE);
+        public static final UsePacket INSTANCE = new UsePacket(true);
+        public static final StreamCodec<ByteBuf, UsePacket> CODEC = ByteBufCodecs.BOOL.map(UsePacket::new, p -> p.ignite);
+        private final boolean ignite;
 
-        private UsePacket() {
+        private UsePacket(boolean ignite) {
+            this.ignite = ignite;
         }
 
         @Override

@@ -1,8 +1,10 @@
 package org.academy.internal.client.render.effect;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -13,6 +15,12 @@ import java.util.Set;
 public final class VfxContexts {
     private static final Set<TickingVfx> TICKING = new LinkedHashSet<>();
     private static final Set<FrameSampler> SAMPLERS = new LinkedHashSet<>();
+    private static final Set<WorldEffect> WORLD_EFFECTS = new LinkedHashSet<>();
+
+    @FunctionalInterface
+    public interface WorldEffect {
+        void submit(FrameContext context, PoseStack poses, SubmitNodeCollector output);
+    }
 
     private VfxContexts() {
     }
@@ -25,7 +33,12 @@ public final class VfxContexts {
         SAMPLERS.add(sampler);
     }
 
-    public static void submit(DeltaTracker deltaTracker, CameraRenderState cameraState) {
+    public static void register(WorldEffect effect) {
+        WORLD_EFFECTS.add(effect);
+    }
+
+    public static void submit(DeltaTracker deltaTracker, CameraRenderState cameraState,
+                              PoseStack poses, SubmitNodeCollector output) {
         var frameProjection = FrameProjectionContext.currentCopy();
         var projection = frameProjection == null
                 ? new Matrix4f(cameraState.projectionMatrix) : frameProjection;
@@ -44,6 +57,7 @@ public final class VfxContexts {
         );
         tick(ctx);
         for (var sampler : SAMPLERS) sampler.sample(ctx);
+        for (var effect : WORLD_EFFECTS) effect.submit(ctx, poses, output);
     }
 
     private static void tick(FrameContext ctx) {
@@ -62,5 +76,6 @@ public final class VfxContexts {
         for (var effect : TICKING) effect.onRemoved();
         TICKING.clear();
         SAMPLERS.clear();
+        WORLD_EFFECTS.clear();
     }
 }

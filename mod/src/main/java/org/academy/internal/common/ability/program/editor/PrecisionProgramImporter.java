@@ -1,19 +1,17 @@
 package org.academy.internal.common.ability.program.editor;
 
+import org.academy.internal.common.ability.program.migration.PrecisionProgramAliases;
+import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeIds;
+
 import com.google.gson.JsonObject;
 import org.academy.api.common.ability.program.ProgramEditorLayout;
 import org.academy.api.common.ability.program.ProgramGraph;
-import org.academy.internal.common.ability.mentalout.precision.PrecisionGraph;
-import org.academy.internal.common.ability.program.migration.PrecisionProgramAliases;
-import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeIds;
+import org.academy.internal.common.ability.program.precision.PrecisionGraph;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * Deterministic, one-way import from the original Precision Operation graph format.
- */
 public final class PrecisionProgramImporter {
     private PrecisionProgramImporter() {
     }
@@ -37,9 +35,6 @@ public final class PrecisionProgramImporter {
         return importNormalizedGraph(validation.normalized());
     }
 
-    /**
-     * Converts an in-progress legacy canvas without requiring all inputs or flow links yet.
-     */
     public static ImportResult importEditableGraph(PrecisionGraph source) {
         if (source == null || source.nodes().isEmpty()) {
             return new ImportResult(

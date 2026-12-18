@@ -18,6 +18,9 @@ import org.academy.api.common.gson.TypeHandler;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.sdl.SDLKeycode;
 import org.lwjgl.sdl.SDLScancode;
+import org.lwjgl.sdl.SDLKeyboard;
+import org.lwjgl.sdl.SDLMouse;
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.*;
@@ -35,6 +38,8 @@ public final class InputSystem {
     public static final int SIDE_LEFT = 1;
     public static final int SIDE_RIGHT = 2;
 
+    private static final Map<String, BooleanSupplier> TIME_INDEPENDENT_BINDINGS = new LinkedHashMap<>();
+    private static final ThreadLocal<RawInputScope> RAW_INPUT = new ThreadLocal<>();
     private static final Map<String, KeyBinding> KEY_BINDINGS = new LinkedHashMap<>();
     private static final Map<String, MaintainedBinding> MAINTAINED_BINDINGS = new HashMap<>();
     private static final Map<String, BooleanSupplier> EXCLUSIVE_BINDINGS = new LinkedHashMap<>();
@@ -127,6 +132,7 @@ public final class InputSystem {
         cancelMaintainedKeyBinding(keyName);
         cancelPairedBindingsFor(keyName);
         MAINTAINED_BINDINGS.remove(keyName);
+        TIME_INDEPENDENT_BINDINGS.remove(keyName);
         KEY_BINDINGS.remove(keyName);
         bindingRevision++;
     }
@@ -316,11 +322,6 @@ public final class InputSystem {
         return 2;
     }
 
-    /**
-     * Tests whether an input belongs to the physical gesture of a binding while ignoring its
-     * press/release phase. Maintained branch actions use this to yield to a rebound primary action
-     * that occupies the same gesture.
-     */
     public static boolean matchesKeyBindingGesture(String keyName, BindingContext context) {
         var binding = KEY_BINDINGS.get(keyName);
         if (binding == null || !binding.enabled) return false;
@@ -331,9 +332,6 @@ public final class InputSystem {
         return combo.keys.isEmpty() || combo.keys.contains(context.input);
     }
 
-    /**
-     * Replaces the KeyCombination of an existing binding, keeping its handler intact.
-     */
     public static void updateKeyBinding(String keyName, KeyCombination combo) {
         setKeyBinding(keyName, combo);
     }
@@ -341,19 +339,19 @@ public final class InputSystem {
     public static void setKeyBindingEnabled(String keyName, boolean enabled) {
         var current = KEY_BINDINGS.get(keyName);
         if (current == null) return;
-        if (!isUiContext()
+        if (!UiInputContext.isActive() && !isUiContext()
                 && TemporalInputAccess.isExternalControl()) {
             enabled = TemporalInputAccess.externalWrite(keyName, enabled, current.enabled,
-                    TemporalInputAccess.isLocalExternallyImmune());
+                    TemporalInputAccess.isLocalExternallyImmune() || isTimeIndependent(keyName));
         } else {
-            TemporalInputAccess.ownedWrite(keyName);
+            TemporalInputAccess.ownedWrite(keyName, enabled);
         }
         setBindingEnabledUnchecked(keyName, enabled);
     }
 
     public static void refreshTemporalBindingRestrictions() {
         TemporalInputAccess.effectiveStates(
-                TemporalInputAccess.isLocalExternallyImmune()
+                TemporalInputAccess.isLocalExternallyImmune(), InputSystem::isTimeIndependent
         ).forEach(InputSystem::setBindingEnabledUnchecked);
     }
 
@@ -387,7 +385,36 @@ public final class InputSystem {
     }
 
     public static boolean isDown(InputType type, int key) {
-        return stateOf(type).getOrDefault(key, InputConstants.RELEASE) != InputConstants.RELEASE;
+        return actionOf(type, key) != InputConstants.RELEASE;
+    }
+
+    public static boolean rawDown(InputType type, int key) {
+        if (key <= 0) return false;
+        try {
+            if (type == InputType.MOUSE)
+                return key <= 32 && (SDLMouse.SDL_GetMouseState(null, null) & (1 << (key - 1))) != 0;
+            var keys = SDLKeyboard.SDL_GetKeyboardState();
+            return keys != null && key < keys.limit() && keys.get(key) != 0;
+        } catch (RuntimeException | LinkageError failure) {
+            ControlSovereignty.warn("raw input", failure);
+            return isDown(type, key);
+        }
+    }
+
+    private static void reconcilePhysicalInputs() {
+        if (UiInputContext.isActive() || rebindSession != null) return;
+        var keys = new LinkedHashSet<InputKey>();
+        for (var binding : KEY_BINDINGS.values()) {
+            if (!binding.enabled || binding.combo.unbound) continue;
+            for (int code : binding.combo.keys) keys.add(new InputKey(binding.combo.type, code));
+        }
+        for (var key : keys) {
+            boolean down = rawDown(key.type, key.key);
+            if (isDown(key.type, key.key) == down) continue;
+            int action = down ? InputConstants.PRESS : InputConstants.RELEASE;
+            stateOf(key.type).put(key.key, action);
+            dispatch(key.type, key.key, action, modifiersForDispatch(key.type, key.key, action, SDLKeyboard.SDL_GetModState()));
+        }
     }
 
     public static boolean isPhysicalDown(KeyMapping mapping) {
@@ -395,7 +422,7 @@ public final class InputSystem {
         var type = key.getType() == InputConstants.Type.MOUSE
                 ? InputType.MOUSE
                 : InputType.KEYBOARD;
-        return isDown(type, key.getValue());
+        return rawDown(type, key.getValue());
     }
 
     public static int actionOf(InputType type, int key) {
@@ -510,6 +537,13 @@ public final class InputSystem {
                 || minecraft.gui.screen() != null || !minecraft.isWindowActive()) {
             cancelMaintainedKeyBindings();
             return;
+        }
+        if (minecraft.gui.overlay() == null && !minecraft.isPaused()) {
+            try {
+                reconcilePhysicalInputs();
+            } catch (RuntimeException | LinkageError failure) {
+                ControlSovereignty.warn("skill input", failure);
+            }
         }
         for (var keyName : List.copyOf(ACTIVE_MAINTAINED_BINDINGS.keySet())) {
             var maintained = MAINTAINED_BINDINGS.get(keyName);
@@ -639,10 +673,14 @@ public final class InputSystem {
                 return;
             }
         }
+        var currentScope = RAW_INPUT.get();
+        if (currentScope != null && currentScope.independentOnly && currentScope.matches(eventType, input, action)) return;
         for (var entry : KEY_BINDINGS.entrySet()) {
             var keyName = entry.getKey();
             var binding = entry.getValue();
             if (!binding.enabled || EXCLUSIVE_BINDINGS.containsKey(keyName)) continue;
+            var raw = RAW_INPUT.get();
+            if (raw != null && raw.matches(eventType, input, action) && raw.dispatched.contains(keyName)) continue;
             var combo = binding.combo;
             if (action == InputConstants.RELEASE
                     && consumeSuppressedPairedRelease(keyName, eventType, input)) {
@@ -793,6 +831,10 @@ public final class InputSystem {
     }
 
     static int modifiersForDispatch(InputType type, int input, int action, int modifiers) {
+        var rawInput = RAW_INPUT.get();
+        if (rawInput != null && rawInput.matches(type, input, action)) {
+            return rawInput.context.modifiers;
+        }
         var inputKey = new InputKey(type, input);
         var normalized = normalizeModifiers(modifiers);
         if (action == InputConstants.PRESS) {
@@ -868,10 +910,6 @@ public final class InputSystem {
         );
     }
 
-    /**
-     * Canonicalizes modifiers to the combined per-class masks, dropping side information.
-     * Used for gesture comparisons and for storing side-agnostic ("either side") bindings.
-     */
     public static int canonicalizeModifiers(int modifiers) {
         if (modifiers == ANY_MODIFIER) return ANY_MODIFIER;
         var masked = normalizeModifiers(modifiers);
@@ -914,7 +952,10 @@ public final class InputSystem {
     private static boolean matches(KeyCombination combo, InputType eventType, int input, int action, int modifiers) {
         if (combo.unbound) return false;
         if (combo.type != eventType) return false;
-        if (!combo.availableWhenScreen && ClientUtil.hasScreen()) return false;
+        if (!combo.availableWhenScreen) {
+            var raw = RAW_INPUT.get();
+            if (raw != null ? raw.screenBlocksBindings : ClientUtil.hasScreen()) return false;
+        }
         if (combo.action != ANY_ACTION && combo.action != action) return false;
         if (combo.modifiers != ANY_MODIFIER
                 && !modifiersMatch(combo.modifiers, modifiers)) return false;
@@ -930,6 +971,93 @@ public final class InputSystem {
 
     private static Map<Integer, Integer> stateOf(InputType type) {
         return type == InputType.KEYBOARD ? KEYBOARD_STATE : MOUSE_STATE;
+    }
+
+    public static void markTimeIndependentKeyBinding(String keyName, BooleanSupplier canTrigger) {
+        if (!KEY_BINDINGS.containsKey(keyName)) {
+            throw new IllegalArgumentException("Unknown input binding: " + keyName);
+        }
+        TIME_INDEPENDENT_BINDINGS.put(keyName, Objects.requireNonNull(canTrigger));
+    }
+
+    private static boolean isTimeIndependent(String keyName) {
+        var eligibility = TIME_INDEPENDENT_BINDINGS.get(keyName);
+        return eligibility != null && eligibility.getAsBoolean();
+    }
+
+    public static TemporalDispatchScope beginTimeIndependentInput(
+            InputType type, int input, int action, int modifiers, boolean gameplayInput
+    ) {
+        return beginTimeIndependentInput(type, input, action, modifiers, gameplayInput, false);
+    }
+
+    public static TemporalDispatchScope beginTimeIndependentInput(
+            InputType type, int input, int action, int modifiers, boolean gameplayInput, boolean frozen
+    ) {
+        stateOf(type).put(input, action);
+        var dispatchModifiers = modifiersForDispatch(type, input, action, modifiers);
+        var client = net.minecraft.client.Minecraft.getInstance();
+        var screenBlocksBindings = client != null && (client.gui.screen() != null || client.gui.overlay() != null);
+        var scope = new RawInputScope(new BindingContext(type, input, action, dispatchModifiers), RAW_INPUT.get(),
+                screenBlocksBindings, frozen && gameplayInput && !screenBlocksBindings && !UiInputContext.isActive());
+        RAW_INPUT.set(scope);
+        try {
+            if (!gameplayInput || screenBlocksBindings || UiInputContext.isActive() || rebindSession != null) return scope;
+            for (var entry : EXCLUSIVE_BINDINGS.entrySet()) {
+                var binding = KEY_BINDINGS.get(entry.getKey());
+                if (binding != null && binding.enabled && entry.getValue().getAsBoolean()
+                        && matches(binding.combo, type, input, action, dispatchModifiers)) return scope;
+            }
+            for (var keyName : List.copyOf(TIME_INDEPENDENT_BINDINGS.keySet())) {
+                var binding = KEY_BINDINGS.get(keyName);
+                if (binding == null || !binding.enabled || !isTimeIndependent(keyName)
+                        || !matches(binding.combo, type, input, action, dispatchModifiers)) continue;
+                scope.dispatched.add(keyName);
+                binding.handler.accept(scope.context);
+            }
+            return scope;
+        } catch (RuntimeException | Error failure) {
+            scope.abort();
+            throw failure;
+        }
+    }
+
+    public interface TemporalDispatchScope extends AutoCloseable {
+        @Override void close();
+        void abort();
+    }
+
+    private static final class RawInputScope implements TemporalDispatchScope {
+        private final BindingContext context;
+        private final @Nullable RawInputScope previous;
+        private final boolean screenBlocksBindings;
+        private final boolean independentOnly;
+        private final Set<String> dispatched = new HashSet<>();
+        private boolean closed;
+
+        private RawInputScope(BindingContext context, @Nullable RawInputScope previous, boolean screenBlocksBindings,
+                              boolean independentOnly) {
+            this.context = context;
+            this.previous = previous;
+            this.screenBlocksBindings = screenBlocksBindings;
+            this.independentOnly = independentOnly;
+        }
+
+        private boolean matches(InputType type, int input, int action) {
+            return context.type == type && context.input == input && context.action == action;
+        }
+
+        @Override public void close() {
+            if (closed) return;
+            abort();
+        }
+
+        @Override public void abort() {
+            if (closed) return;
+            closed = true;
+            if (previous == null) RAW_INPUT.remove();
+            else RAW_INPUT.set(previous);
+        }
     }
 
     public enum InputType {

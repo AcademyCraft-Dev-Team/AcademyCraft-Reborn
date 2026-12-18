@@ -8,12 +8,9 @@ import java.util.Set;
 
 import static org.academy.api.common.ability.SkillProficiencyProfile.CostKind.*;
 
-/**
- * Scalar proficiency declarations for every category-scoped Academy skill.
- */
 public final class SkillProficiencyProfiles {
     private static final String PREFIX = "academy:";
-    private static final Set<String> DECLARED_SKILLS = Set.of(
+    private static final Set<String> DECLARED_SKILLS = new java.util.HashSet<>(Set.of(
             "airflow_jet", "laminar_buffer", "flow_sense", "atmosphere_shield", "breathing_bubble",
             "pneumatic_grasp", "tailwind_field", "laminar_cutter", "rejecting_wind", "vortex_pull",
             "high_speed_jet", "turbulent_cavitation", "flight", "vacuum_domain", "adiabatic_compression",
@@ -26,20 +23,14 @@ public final class SkillProficiencyProfiles {
             "lightning_storm", "thunderclap",
             "single_high_speed_electron_beam", "scatter_bomb", "radiation_intensify", "mining_beam",
             "light_shield", "cloudroom", "particle_wave_cannon", "jet_strike", "disintegrate",
-            "auto_cruise_beam_cannon",
+            "auto_cruise_beam_cannon", "zero_dimension_point",
             "threatening_teleport", "space_folding_theorem", "self_teleport", "spatial_synergy",
             "piercing_teleportation", "flesh_ripping", "location_teleport", "quick_location_teleport",
             "area_teleport_select", "flashing",
-            "defensive_teleport", "spacial_excision", "disarm", "shackle", "chunk_leap",
-            "darkmatter_generation", "darkmatter_shaping", "darkmatter_phase_tuning",
-            "darkmatter_disassemble", "darkmatter_cut", "darkmatter_interference",
-            "darkmatter_repair", "darkmatter_creation", "darkmatter_six_wings",
-            "mental_intervention", "target_misidentification", "mental_stupor", "impression_manipulation",
-            "mental_intrusion", "mental_takeover", "sensory_distortion", "command_positioning",
-            "mind_destruction", "wide_area_interference", "pain_suppression"
-    );
-    private static final Map<String, String> CUSTOM_PROFILE_REASONS = Map.ofEntries(
-            Map.entry("pain_suppression", "fixed resistance, maintenance and final-damage cost have no proficiency scaling"),
+            "defensive_teleport", "spacial_excision", "disarm", "shackle", "chunk_leap"
+    ));
+    private static final Map<String, String> CUSTOM_PROFILE_REASONS = new HashMap<>(Map.ofEntries(
+            Map.entry("zero_dimension_point", "entity cutting uses fixed cost, reach and damage at every proficiency tier"),
             Map.entry("airflow_jet", "release-tier damage, movement, and duration milestones are resolved together"),
             Map.entry("laminar_buffer", "sharing, hover duration, and platform lifetime milestones are resolved together"),
             Map.entry("flow_sense", "range, cadence and synchronization budgets are resolved together"),
@@ -54,21 +45,22 @@ public final class SkillProficiencyProfiles {
             Map.entry("radiation_intensify", "mark duration and damage segments are resolved by the mark runtime"),
             Map.entry("space_folding_theorem", "passive damage and refund rules have no scalar CP profile"),
             Map.entry("spacial_excision", "state activation has no proficiency branch"),
-            Map.entry("chunk_leap", "swap geometry and volume-based cost have no proficiency branch"),
-            Map.entry("darkmatter_generation", "server-authoritative MP/CP ledger implements its milestones"),
-            Map.entry("darkmatter_shaping", "MP cost, integrity lifetime and gamma shaping are resolved together"),
-            Map.entry("darkmatter_phase_tuning", "server phase-point cadence implements its milestones"),
-            Map.entry("darkmatter_disassemble", "MP cost, phase targeting and gamma field are resolved together"),
-            Map.entry("darkmatter_cut", "MP cost, mark and mirror slash are resolved together"),
-            Map.entry("darkmatter_interference", "continuous MP cadence, exposure and gamma blades are resolved together"),
-            Map.entry("darkmatter_repair", "productive MP consumption and repair target counts are resolved together"),
-            Map.entry("darkmatter_creation", "blueprint investment, reservation and module values are resolved together"),
-            Map.entry("darkmatter_six_wings", "dynamic CP maintenance and gamma multipliers are resolved together"),
-            Map.entry("wide_area_interference", "adapter-backed group orders reserve their proficiency tiers for future commands")
-    );
+            Map.entry("chunk_leap", "swap geometry and volume-based cost have no proficiency branch")
+    ));
     private static final Map<String, SkillProficiencyProfile> PROFILES = createProfiles();
 
     private SkillProficiencyProfiles() {
+    }
+
+    public static synchronized void register(Map<String, SkillProficiencyProfile> profiles, Map<String, String> custom) {
+        var paths = new java.util.HashSet<>(profiles.keySet());
+        paths.addAll(custom.keySet());
+        if (paths.size() != profiles.size() + custom.size() || paths.stream().anyMatch(DECLARED_SKILLS::contains)) {
+            throw new IllegalArgumentException("Duplicate skill proficiency plan");
+        }
+        PROFILES.putAll(profiles);
+        CUSTOM_PROFILE_REASONS.putAll(custom);
+        DECLARED_SKILLS.addAll(paths);
     }
 
     public static SkillProficiencyProfile forSkill(@Nullable String skillId) {
@@ -82,7 +74,7 @@ public final class SkillProficiencyProfiles {
     }
 
     public static Set<String> declaredSkillPaths() {
-        return DECLARED_SKILLS;
+        return Set.copyOf(DECLARED_SKILLS);
     }
 
     public static @Nullable String customProfileReason(@Nullable String skillId) {
@@ -101,8 +93,7 @@ public final class SkillProficiencyProfiles {
                 "kinetic_energy_applied", "black_wing", "white_wing", "platinum_wing",
                 "crossing_the_abyss", "storm_wing", "mine_detect", "magnetic_weapon",
                 "current_symbiosis", "bioelectric_operation", "electrical_contact",
-                "cloudroom", "spatial_synergy", "mental_intrusion",
-                "mental_takeover", "sensory_distortion");
+                "cloudroom", "spatial_synergy");
         put(profiles, costs(Map.of(MAINTENANCE, 0.9f, DYNAMIC, 0.9f)), "iron_sand_arsenal");
         put(profiles, continuous(0.9f), "adiabatic_compression");
         put(profiles, cast(0.9f), "laminar_cutter", "vortex_pull",
@@ -111,22 +102,17 @@ public final class SkillProficiencyProfiles {
                 "lightning_storm", "thunderclap", "single_high_speed_electron_beam", "scatter_bomb",
                 "jet_strike", "disintegrate", "threatening_teleport", "self_teleport", "piercing_teleportation",
                 "flesh_ripping", "location_teleport", "quick_location_teleport", "area_teleport_select",
-                "disarm", "shackle", "mental_intervention", "target_misidentification");
+                "disarm", "shackle");
         put(profiles, costs(Map.of(MAINTENANCE, 0.9f, CONTINUOUS, 0.9f)),
                 "electromagnetic_shield", "flashing", "defensive_teleport");
         put(profiles, costs(Map.of(CAST, 0.9f, CONTINUOUS, 0.9f, MAINTENANCE, 0.9f)),
                 "auto_cruise_beam_cannon");
-        put(profiles, costs(Map.of(DYNAMIC, 0.9f)), "command_positioning");
-        put(profiles, costsByTier(DYNAMIC, 1.0f, 0.9f, 0.8f, 0.8f),
-                "mental_stupor", "impression_manipulation");
-        put(profiles, costsByTier(CAST, 1.0f, 0.9f, 0.8f, 0.7f),
-                "mind_destruction");
         put(profiles, costs(Map.of(DYNAMIC, 0.85f)), "reflection_filter");
         put(profiles, SkillProficiencyProfile.builder()
                         .iterationTicks(10, 10, 10, 5)
                         .build(),
                 "vector_reflection", "vector_deviation");
-        return Map.copyOf(profiles);
+        return profiles;
     }
 
     private static SkillProficiencyProfile cast(float at1000) {
@@ -145,16 +131,6 @@ public final class SkillProficiencyProfiles {
         var builder = SkillProficiencyProfile.builder();
         values.forEach((kind, value) -> builder.costs(kind, 1.0f, value, value, value));
         return builder.build();
-    }
-
-    private static SkillProficiencyProfile costsByTier(
-            SkillProficiencyProfile.CostKind kind,
-            float base,
-            float at1000,
-            float at2000,
-            float at3000
-    ) {
-        return SkillProficiencyProfile.builder().costs(kind, base, at1000, at2000, at3000).build();
     }
 
     private static void put(

@@ -1,6 +1,7 @@
 package org.academy.internal.common.ability.aeromanip.skills.lv5;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
@@ -11,37 +12,38 @@ import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.common.NeoForgeMod;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import org.academy.AcademyCraft;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
+import org.academy.internal.client.hud.ability.ToggleStatusHud;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.AreaQueryService;
+import org.academy.internal.server.damage.AbilityDamageService;
 import org.academy.api.common.gson.TypeHandler;
-import org.academy.api.server.ability.AbilityResourceUsage;
-import org.academy.api.server.ability.AreaEffectTargets;
+import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.internal.client.hud.ability.ToggleStatusHud;
 import org.academy.internal.common.ability.AbilityCategories;
+import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.aeromanip.Aeromanip;
 import org.academy.internal.common.ability.aeromanip.config.AeromanipConfig;
+import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
+import org.academy.internal.common.ability.aeromanip.VacuumVisuals;
 import org.academy.internal.common.ability.aeromanip.skills.lv2.BreathingBubble;
 import org.academy.internal.common.ability.aeromanip.skills.lv4.VortexPull;
-import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
-import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
-import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.damagesource.DamageTypes;
-import org.academy.internal.server.ability.AbilitySystemServer;
-import org.academy.internal.server.damage.AbilityDamageService;
+import org.academy.internal.server.ability.AeromanipResourceManager;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -52,11 +54,8 @@ import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.List;
 import java.util.Map;
-import java.util.WeakHashMap;
+import java.util.IdentityHashMap;
 
-/**
- * Toggleable player-centred vacuum that rapidly exhausts the air of drowning-capable targets.
- */
 public final class VacuumDomain extends Skill {
     static final double RADIUS = 50.0;
     static final double MILESTONE_THREE_RADIUS = 100.0;
@@ -65,7 +64,6 @@ public final class VacuumDomain extends Skill {
     static final int DROWNING_AIR_THRESHOLD = -20;
     private static final int EFFECT_INTERVAL_TICKS = 2;
     private static final int DAMAGE_INTERVAL_TICKS = 10;
-    private static final int VISUAL_INTERVAL_TICKS = 10;
     private static final float DAMAGE_FRACTION = 0.05f;
 
     public VacuumDomain() {
@@ -111,6 +109,7 @@ public final class VacuumDomain extends Skill {
 
     @Override
     public void initClient() {
+        VacuumVisuals.initClient();
         var key = getKey();
         AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
@@ -119,7 +118,9 @@ public final class VacuumDomain extends Skill {
                 InputConstants.KEY_Y,
                 InputConstants.RELEASE,
                 0);
-        var binding = Client.CONFIG.getKeyBinding(Client.KEY_NAME_TOGGLE, defaultBinding);
+        var binding = Client.CONFIG.getKeyBinding(
+                Client.KEY_NAME_TOGGLE,
+                Client.CONFIG.getKeyBinding(Client.LEGACY_KEY_NAME_CAST, defaultBinding));
         InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, binding, _ -> Client.toggle());
         ToggleStatusHud.Companion.registerStateProvider(
                 Skills.VACUUM_DOMAIN.get(),
@@ -144,6 +145,7 @@ public final class VacuumDomain extends Skill {
                                 130,
                                 72));
         public static final String KEY_NAME_TOGGLE = SkillNames.VACUUM_DOMAIN + "_toggle";
+        public static final String LEGACY_KEY_NAME_CAST = SkillNames.VACUUM_DOMAIN + "_cast";
         public static Config CONFIG = new Config();
 
         private Client() {
@@ -175,8 +177,8 @@ public final class VacuumDomain extends Skill {
     }
 
     public static final class Server {
-        private static final Map<ServerPlayer, AbilityResourceUsage> ACTIVE =
-                new WeakHashMap<>();
+        private static final Map<ServerPlayer, Domain> ACTIVE =
+                new IdentityHashMap<>();
 
         private Server() {
         }
@@ -189,15 +191,18 @@ public final class VacuumDomain extends Skill {
             if (!skill.isEnabled(player)) stop(player);
         }
 
-        private static void start(ServerPlayer player) {
-            ACTIVE.computeIfAbsent(player, current -> Aeromanip.resourceService().beginUse(current));
+        private static boolean start(ServerPlayer player) {
+            var current = ACTIVE.get(player);
+            if (current != null && (current.level != player.level() || current.query.isClosed())) stop(player);
+            if (ACTIVE.containsKey(player)) return false;
+            ACTIVE.put(player, new Domain(player));
+            return true;
         }
 
-        private static void stop(ServerPlayer player) {
-            var lease = ACTIVE.remove(player);
-            if (lease != null) lease.close();
+        public static void stop(ServerPlayer player) {
+            var domain = ACTIVE.remove(player);
+            if (domain != null) domain.query.close();
         }
-
         private static void disable(ServerPlayer player, VacuumDomain skill) {
             stop(player);
             var system = AbilitySystemServer.getSystem(player);
@@ -207,49 +212,58 @@ public final class VacuumDomain extends Skill {
 
         private static boolean canAffectTarget(ServerPlayer owner, LivingEntity target) {
             if (target == owner || !target.isAlive() || target.isRemoved()
-                    || target.getMaxAirSupply() <= 0
-                    || !target.canDrownInFluidType(NeoForgeMod.WATER_TYPE.value())) {
+                    || target.getMaxAirSupply() <= 0 || target.canBreatheUnderwater()) {
                 return false;
             }
             if (target instanceof TamableAnimal animal && animal.isOwnedBy(owner)) return false;
             return AeromanipTargeting.canAffectNegatively(owner, target);
         }
 
-        private static void applyDomain(ServerPlayer owner, VacuumDomain skill, int milestone) {
-            if (!(owner.level() instanceof ServerLevel level)) return;
-            var radius = radiusForMilestone(milestone)
-                    * AeromanipConfig.rangeMultiplier(owner, SkillNames.VACUUM_DOMAIN);
-            var center = owner.getBoundingBox().getCenter();
-            var targets = AreaEffectTargets.inSphereByBoundsCenter(
-                    level, center, radius, target -> canAffectTarget(owner, target));
-            var cap = ProficiencyPolicy.server(owner).maxBonusEntitiesPerTick();
-            var damageSource = SkillDamageSource.of(
-                    owner, skill, DamageTypes.VACUUM_SUFFOCATION);
-            var drain = milestone >= 2
-                    ? MILESTONE_TWO_AIR_DRAIN_PER_PULSE
-                    : BASE_AIR_DRAIN_PER_PULSE;
-            var handled = 0;
-            for (var target : targets) {
-                if (handled++ >= cap) break;
-                var protectedByBubble = BreathingBubble.Server.protects(target);
-                var air = airSupplyAfterPulse(
-                        target.getAirSupply(), target.getMaxAirSupply(), drain, protectedByBubble);
-                target.setAirSupply(air);
-                if (!protectedByBubble && shouldDealDamage(owner.tickCount, air)) {
-                    // The damage pipeline applies the skill's configured damage multiplier centrally.
-                    var damage = baseDamage(target.getMaxHealth());
-                    AbilityDamageService.applySource(level, target, damageSource, damage, damage);
-                }
-            }
-            spawnVisual(level, center, radius, owner.tickCount);
+        private static void applyDomain(ServerPlayer owner, int milestone) {
+            var domain = ACTIVE.get(owner);
+            if (domain == null) return;
+            domain.milestone = milestone;
+            var radius = radiusForMilestone(milestone) * AeromanipConfig.rangeMultiplier(owner, SkillNames.VACUUM_DOMAIN);
+            domain.query.update(owner.getBoundingBox().getCenter(), radius, EFFECT_INTERVAL_TICKS,
+                    ProficiencyPolicy.server(owner).maxBonusEntitiesPerTick());
+            domain.visual.update((float) Math.min(radius, 12));
         }
 
-        private static void spawnVisual(ServerLevel level, Vec3 center, double radius, int ticks) {
-            if (ticks % VISUAL_INTERVAL_TICKS != 0) return;
-            AeromanipVfx.vortex(level, center, Math.min(radius, 12.0));
+        private static final class Domain implements AreaQueryService.Effect {
+            final ServerPlayer owner;
+            final ServerLevel level;
+            final org.academy.api.server.ability.AbilityResourceUsage lease;
+            final AreaQueryService.Session query;
+            final VacuumVisuals.Lease visual;
+            final Int2LongOpenHashMap damageAt = new Int2LongOpenHashMap();
+            final SkillDamageSource damageSource;
+            int milestone;
+            Domain(ServerPlayer owner) {
+                this.owner = owner; level = owner.level();
+                lease = org.academy.internal.common.ability.aeromanip.Aeromanip.resourceService().beginUse(owner);
+                damageSource = SkillDamageSource.of(owner, Skills.VACUUM_DOMAIN.get(), DamageTypes.VACUUM_SUFFOCATION);
+                visual = new VacuumVisuals.Lease(owner);
+                query = AreaQueryService.open(level, owner, AreaQueryService.Point.BOUNDS_CENTER, this);
+            }
+            @Override public boolean matches(LivingEntity target) { return canAffectTarget(owner, target); }
+            @Override public void apply(LivingEntity target, long tick) {
+                boolean protectedByBubble = BreathingBubble.Server.protects(target);
+                int drain = milestone >= 2 ? MILESTONE_TWO_AIR_DRAIN_PER_PULSE : BASE_AIR_DRAIN_PER_PULSE;
+                int air = airSupplyAfterPulse(target.getAirSupply(), target.getMaxAirSupply(), drain, protectedByBubble);
+                target.setAirSupply(air);
+                long due = damageAt.getOrDefault(target.getId(), tick + Math.floorMod(-owner.tickCount, DAMAGE_INTERVAL_TICKS));
+                if (tick >= due) {
+                    damageAt.put(target.getId(), tick + DAMAGE_INTERVAL_TICKS);
+                    if (!protectedByBubble && air <= DROWNING_AIR_THRESHOLD) {
+                        float damage = baseDamage(target.getMaxHealth());
+                        AbilityDamageService.applySource(level, target, damageSource, damage, damage);
+                    }
+                } else damageAt.put(target.getId(), due);
+            }
+            @Override public void removed(LivingEntity target) { damageAt.remove(target.getId()); }
+            @Override public void closed() { lease.close(); visual.close(); damageAt.clear(); }
         }
     }
-
     @EventBusSubscriber
     public static final class Events {
         private Events() {
@@ -266,8 +280,9 @@ public final class VacuumDomain extends Skill {
                         skill.getMaintenanceCost(player),
                         skill);
             }
+            var opened = false;
             if (enabled) {
-                Server.start(player);
+                opened = Server.start(player);
                 var interval = Math.max(1, Math.round(AeromanipConfig.skillFloat(
                         player, SkillNames.VACUUM_DOMAIN,
                         "compressedAirIntervalTicks", 10.0f)));
@@ -279,18 +294,25 @@ public final class VacuumDomain extends Skill {
                             ? baseCost * 0.75f
                             : baseCost;
                     enabled = skill.executeContinuousWithResource(
-                            player, _ -> 0.0f, _ -> airCost, (_, _) -> {
-                            }, true);
+                            player, _ -> 0.0f, _ -> airCost, (_, _) -> { }, true);
                 }
             }
             if (!enabled) {
                 Server.disable(player, skill);
                 return;
             }
-            if (player.tickCount % EFFECT_INTERVAL_TICKS == 0) {
-                Server.applyDomain(
-                        player, skill, skill.getEffectiveProficiencyMilestone(player));
-            }
+            if (opened) AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_DOME_HOLD, 10);
+            Server.applyDomain(player, skill.getEffectiveProficiencyMilestone(player));
+        }
+
+        @SubscribeEvent public static void logout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+            if (event.getEntity() instanceof ServerPlayer player) Server.stop(player);
+        }
+        @SubscribeEvent public static void dimension(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent event) {
+            if (event.getEntity() instanceof ServerPlayer player) Server.stop(player);
+        }
+        @SubscribeEvent public static void stopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {
+            Server.ACTIVE.values().forEach(domain -> domain.query.close()); Server.ACTIVE.clear();
         }
     }
 

@@ -8,11 +8,12 @@ import net.minecraft.world.entity.Relative;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.portal.TeleportTransition;
+import org.academy.api.server.damage.DamageRuleExtensions;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
-import org.academy.internal.common.ability.darkmatter.targeting.DarkmatterTargeting;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.entitycontrol.ImagineBreakerHealthAccess;
 import org.academy.internal.server.damage.DefenseFeedbackSuppression;
+import org.academy.internal.server.effect.EntityCutEffectRuntime;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -26,6 +27,11 @@ import java.util.Set;
 public abstract class MixinServerPlayer extends Player implements ImagineBreakerHealthAccess {
     private MixinServerPlayer(Level level, GameProfile gameProfile) {
         super(level, gameProfile);
+    }
+
+    @Inject(method = "die", at = @At("TAIL"))
+    private void academy$confirmPlayerCutDeath(DamageSource source, CallbackInfo ci) {
+        EntityCutEffectRuntime.playerDeathAccepted((ServerPlayer) (Object) this);
     }
 
     @Override
@@ -115,8 +121,8 @@ public abstract class MixinServerPlayer extends Player implements ImagineBreaker
                     target = "Lnet/minecraft/server/level/ServerPlayer;canHarmPlayer(Lnet/minecraft/world/entity/player/Player;)Z"
             )
     )
-    private boolean academy$allowNonTeamDarkmatterPvp(ServerPlayer victim, Player attacker) {
-        return DarkmatterTargeting.shouldBypassPvpCheck(victim, attacker)
+    private boolean academy$allowAddonPvp(ServerPlayer victim, Player attacker) {
+        return DamageRuleExtensions.shouldBypassPvp(victim, attacker)
                 || victim.canHarmPlayer(attacker);
     }
 }

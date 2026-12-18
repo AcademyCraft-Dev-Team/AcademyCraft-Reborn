@@ -6,9 +6,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 
 public final class MentalPerceptionApi {
-    /**
-     * Implementation-provided backend; registered once during common setup.
-     */
+
     public interface Backend {
         PerceptionDecision decision(LivingEntity observer, LivingEntity target);
     }
@@ -23,16 +21,12 @@ public final class MentalPerceptionApi {
     }
 
     public static PerceptionDecision perceptionDecision(LivingEntity observer, LivingEntity target) {
-        return requireBackend().decision(observer, target);
+        var current = backend;
+        return current == null ? PerceptionDecision.PASS : current.decision(observer, target);
     }
 
     public static boolean canPerceive(LivingEntity observer, LivingEntity target) {
         return perceptionDecision(observer, target) != PerceptionDecision.HIDDEN;
     }
 
-    private static Backend requireBackend() {
-        var current = backend;
-        if (current == null) throw new IllegalStateException("Mental perception backend is not registered");
-        return current;
-    }
 }

@@ -1,5 +1,6 @@
 package org.academy.api.client.gui.widget
 
+import com.mojang.blaze3d.platform.InputConstants
 import org.academy.api.client.gui.event.MouseEvent
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.MeasureSpec
@@ -82,7 +83,7 @@ class BlurPanelWidgetTest {
         root.addChild("panel", panel)
         root.measureAndLayout(200f, 200f)
 
-        val event = MouseEvent.createPressEvent(25.0, 15.0, 0)
+        val event = MouseEvent.createPressEvent(25.0, 15.0, InputConstants.MOUSE_BUTTON_LEFT)
         root.dispatchEvent(event)
 
         assertTrue(event.isConsumed, "press over clickable blur panel must be consumed")
@@ -95,7 +96,7 @@ class BlurPanelWidgetTest {
             layoutParams = FrameLayoutWidget.LayoutParams().size(50f, 30f)
         }
 
-        val event = MouseEvent.createPressEvent(25.0, 15.0, 0)
+        val event = MouseEvent.createPressEvent(25.0, 15.0, InputConstants.MOUSE_BUTTON_LEFT)
         panel.dispatchEvent(event)
 
         assertTrue(!event.isConsumed, "blur panel without onClick must not consume clicks")

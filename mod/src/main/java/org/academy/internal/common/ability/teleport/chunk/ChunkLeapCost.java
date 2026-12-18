@@ -1,14 +1,5 @@
 package org.academy.internal.common.ability.teleport.chunk;
 
-/**
- * Single source of truth for 区块跃迁 pricing, shared by the client map screen (estimate/preview)
- * and the server (authoritative charge).
- *
- * <p>Cost grows linearly with the exchanged volume and the number of relocated entities so that
- * large-scale terrain rearrangement is self-limiting. All arithmetic saturates: a client-supplied
- * (and therefore untrusted) count must never wrap the cost to a negative number and turn a huge
- * swap into a refund.
- */
 public final class ChunkLeapCost {
     public static final int BASE = 100;
     public static final int PER_CHUNK = 4;

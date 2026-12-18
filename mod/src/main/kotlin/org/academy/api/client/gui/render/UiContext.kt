@@ -148,20 +148,14 @@ open class UiContext {
         val environment = UiEnvironment.get()
         val effectiveScale = environment.guiScale
 
-        val commands = commandList.getAndSet(null)
-        if (commands.isNullOrEmpty()) return
-
+        val commands = commandList.getAndSet(null) ?: mutableListOf()
         val preparedCommands = prepareItemCommands(commands, effectiveScale)
 
-        if (blurRegions.isEmpty() || aboveTarget == null) {
+        if (preparedCommands.isEmpty() || blurRegions.isEmpty() || aboveTarget == null || backdropBlur == null) {
             drawPrepared(target, preparedCommands, clear, guiScaledW, guiScaledH, effectiveScale)
         } else {
             val segments = splitCommandsForBlurByIndex(preparedCommands, blurRegions)
-            if (backdropBlur != null) {
-                drawSegments(target, aboveTarget, segments, clear, guiScaledW, guiScaledH, effectiveScale, backdropBlur)
-            } else {
-                drawPrepared(target, preparedCommands, clear, guiScaledW, guiScaledH, effectiveScale)
-            }
+            drawSegments(target, aboveTarget, segments, clear, guiScaledW, guiScaledH, effectiveScale, backdropBlur)
         }
     }
 
@@ -195,7 +189,7 @@ open class UiContext {
                 }
             }
 
-            if (segmentRegions.isNotEmpty()) {
+            if (segmentRegions.isNotEmpty() && (!isFirst || !clear)) {
                 backdropBlur.capture(targetView, segmentRegions.maxOf { it.radius })
                 for ((x, y, width, height, radius) in segmentRegions) {
                     backdropBlur.fillRegion(
@@ -266,11 +260,11 @@ open class UiContext {
             var i = 0
 
             while (i < sortedRegions.size) {
-                val region = sortedRegions[i]
-                val idx = region.commandIndex
-
-                if (idx > prevIndex) {
-                    result.add(commands.subList(prevIndex, idx).toMutableList() to emptyList())
+                val idx = sortedRegions[i].commandIndex
+                var end = prevIndex
+                while (end < commands.size && commands[end].commandIndex < idx) end++
+                if (end > prevIndex) {
+                    result.add(commands.subList(prevIndex, end).toMutableList() to emptyList())
                 }
 
                 val sameIndex = mutableListOf<BlurRegion>()
@@ -279,7 +273,7 @@ open class UiContext {
                     i++
                 }
                 result.add(mutableListOf<SubmittedCommand>() to sameIndex)
-                prevIndex = idx
+                prevIndex = end
             }
 
             if (prevIndex < commands.size) {
@@ -365,7 +359,7 @@ open class UiContext {
             ) { _ ->
                 DynamicGpuDataStorageMapped<DynamicGpuData>(
                     uboClass.getSimpleName() + "_UBO", size,
-                    GpuBuffer.USAGE_UNIFORM or GpuBuffer.USAGE_COPY_DST, 2
+                    GpuBuffer.USAGE_UNIFORM, 2
                 )
             })
     }

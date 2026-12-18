@@ -42,7 +42,6 @@ import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.program.ServerAcceleratorProgramRuntime;
 import org.academy.internal.common.ability.aeromanip.program.ServerAeromanipProgramRuntime;
-import org.academy.internal.common.ability.darkmatter.program.ServerDarkmatterProgramRuntime;
 import org.academy.internal.common.ability.electromaster.program.ServerElectromasterProgramRuntime;
 import org.academy.internal.common.ability.meltdowner.program.ServerMeltdownerProgramRuntime;
 import org.academy.internal.common.ability.meltdowner.skills.lv2.MiningBeam;
@@ -58,9 +57,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * World-level regressions for harvesting, teleport collection and target queries.
- */
 @EventBusSubscriber
 public final class SkillRepairGameTests {
     private static final Identifier TYPE = AcademyCraft.academy("skill_repair_function");
@@ -217,16 +213,18 @@ public final class SkillRepairGameTests {
     }
 
     private static void verifyNormals(GameTestHelper helper, ServerPlayer player) {
+        verifyNormals(helper, player, List.of(
+                new ServerAcceleratorProgramRuntime(player),
+                new ServerAeromanipProgramRuntime(player),
+                new ServerElectromasterProgramRuntime(player),
+                new ServerMeltdownerProgramRuntime(player),
+                new ServerTeleportProgramRuntime(player)));
+    }
+
+    public static void verifyNormals(GameTestHelper helper, ServerPlayer player, List<ProgramTargetResolver> runtimes) {
         var pos = helper.absolutePos(new BlockPos(5, 5, 5));
         var level = helper.getLevel();
         level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
-        var runtimes = List.<ProgramTargetResolver>of(
-                new ServerAcceleratorProgramRuntime(player),
-                new ServerAeromanipProgramRuntime(player),
-                new ServerDarkmatterProgramRuntime(player),
-                new ServerElectromasterProgramRuntime(player),
-                new ServerMeltdownerProgramRuntime(player),
-                new ServerTeleportProgramRuntime(player));
         for (var runtime : runtimes) {
             for (var face : Direction.values()) {
                 var center = Vec3.atCenterOf(pos).add(face.getStepX() * 2, face.getStepY() * 2, face.getStepZ() * 2);

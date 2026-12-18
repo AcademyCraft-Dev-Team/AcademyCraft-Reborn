@@ -4,9 +4,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * The typed port surface exposed by one configured node instance.
- */
 public record ProgramNodeSchema(
         List<ProgramPortDefinition> inputs,
         List<ProgramPortDefinition> outputs

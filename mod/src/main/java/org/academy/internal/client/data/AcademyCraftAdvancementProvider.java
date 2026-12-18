@@ -38,10 +38,8 @@ public final class AcademyCraftAdvancementProvider extends AdvancementSubProvide
         root.register(output);
 
         branch(root, AbilityAdvancements.ACCELERATOR, net.minecraft.world.item.Items.FEATHER, "accelerator");
-        branch(root, AbilityAdvancements.DARKMATTER, Items.DARKMATTER.get(), "darkmatter");
         branch(root, AbilityAdvancements.TELEPORT, net.minecraft.world.item.Items.ENDER_PEARL, "teleport");
         branch(root, AbilityAdvancements.MELTDOWNER, net.minecraft.world.item.Items.SLIME_BALL, "meltdowner");
-        branch(root, AbilityAdvancements.MENTALOUT, net.minecraft.world.item.Items.COMPASS, "mentalout");
         branch(root, AbilityAdvancements.AEROMANIP, Items.WIND_GEN_FAN_ITEM.get(), "aeromanip");
         branch(root, AbilityAdvancements.ELECTROMASTER, Items.COIN.get(), "electromaster");
     }

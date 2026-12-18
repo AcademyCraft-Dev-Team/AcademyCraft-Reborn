@@ -3,6 +3,8 @@ package org.academy.internal.common.ability.accelerator.program;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import org.academy.internal.common.ability.program.ProgramProjection;
+import org.jspecify.annotations.Nullable;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -17,9 +19,6 @@ import org.academy.internal.common.ability.electromaster.skills.lv3.MagnetManipu
 
 import java.util.*;
 
-/**
- * Guides program-displaced blocks with the same homing profile as Magnet Manipulation.
- */
 @EventBusSubscriber
 public final class AcceleratorBlockDisplacementRuntime {
     private static final int BLOCK_UPDATE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS;
@@ -38,12 +37,17 @@ public final class AcceleratorBlockDisplacementRuntime {
             BlockState state,
             double maximumSpeed
     ) {
+        return start(player, source, destination, state, maximumSpeed, null);
+    }
+
+    static Movement start(ServerPlayer player, BlockPos source, BlockPos destination, BlockState state,
+                          double maximumSpeed, @Nullable ProgramProjection projection) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(destination, "destination");
         Objects.requireNonNull(state, "state");
-        if (!(player.level() instanceof ServerLevel level)
-                || !Double.isFinite(maximumSpeed)
+        var level = projection == null ? player.level() : projection.level();
+        if (!Double.isFinite(maximumSpeed)
                 || maximumSpeed <= 0.0
                 || !level.getBlockState(source).equals(state)
                 || !level.getBlockState(destination).isAir()) {
@@ -68,7 +72,7 @@ public final class AcceleratorBlockDisplacementRuntime {
                 destination.immutable(),
                 state,
                 fallingBlock,
-                maximumSpeed
+                maximumSpeed, projection
         );
         ACTIVE.add(movement);
         return movement;
@@ -87,6 +91,7 @@ public final class AcceleratorBlockDisplacementRuntime {
         private final BlockState state;
         private final FallingBlockEntity fallingBlock;
         private final double maximumSpeed;
+        private final @Nullable ProgramProjection projection;
         private int controlledTicks;
         private boolean active = true;
         private boolean placed;
@@ -98,7 +103,7 @@ public final class AcceleratorBlockDisplacementRuntime {
                 BlockPos destination,
                 BlockState state,
                 FallingBlockEntity fallingBlock,
-                double maximumSpeed
+                double maximumSpeed, @Nullable ProgramProjection projection
         ) {
             this.player = player;
             this.level = level;
@@ -107,13 +112,16 @@ public final class AcceleratorBlockDisplacementRuntime {
             this.state = state;
             this.fallingBlock = fallingBlock;
             this.maximumSpeed = maximumSpeed;
+            this.projection = projection;
         }
 
         private void tick() {
             if (!active) return;
             if (player.hasDisconnected()
                     || !player.isAlive()
-                    || player.level() != level
+                    || (projection == null ? player.level() != level : !projection.validOrigin(player)
+                    || !player.mayBuild() || !level.mayInteract(player, destination)
+                    || !ProgramProjection.loadedArea(level, new AABB(source).minmax(new AABB(destination)).inflate(1)))
                     || !Skills.KINETIC_ENERGY_APPLIED.get().isEnabled(player)
                     || fallingBlock.isRemoved()
                     || !fallingBlock.isAlive()) {
@@ -121,7 +129,7 @@ public final class AcceleratorBlockDisplacementRuntime {
                 return;
             }
             if (++controlledTicks > MAX_CONTROL_TICKS
-                    || !level.isLoaded(destination)
+                    || !level.hasChunkAt(destination)
                     || !level.getWorldBorder().isWithinBounds(destination)) {
                 releaseToGravity();
                 return;
@@ -184,11 +192,11 @@ public final class AcceleratorBlockDisplacementRuntime {
         void rollback() {
             finish();
             if (!fallingBlock.isRemoved()) fallingBlock.discard();
-            if (placed && level.isLoaded(destination)
+            if (placed && level.hasChunkAt(destination)
                     && level.getBlockState(destination).equals(state)) {
                 level.setBlock(destination, Blocks.AIR.defaultBlockState(), BLOCK_UPDATE_FLAGS);
             }
-            if (level.isLoaded(source) && level.getBlockState(source).isAir()) {
+            if (level.hasChunkAt(source) && level.getBlockState(source).isAir()) {
                 level.setBlock(source, state, BLOCK_UPDATE_FLAGS);
             }
         }

@@ -1,5 +1,9 @@
 package org.academy.internal.common.ability.meltdowner.skills.lv2;
 
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.SkillTuning;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
@@ -50,7 +54,7 @@ import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.util.LevelUtil;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
-import org.academy.internal.common.world.item.DarkmatterItemUtil;
+import org.academy.api.common.util.EnchantmentUtil;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -71,7 +75,6 @@ public final class MiningBeam extends Skill {
     static final float DAMAGE_RADIUS = 0.6f;
     static final float BASE_DAMAGE = 12.0f;
     static final float BREAK_RADIUS = 0.35f;
-    static final int MINING_TIER = 4;
 
     public MiningBeam() {
         super(Builder
@@ -178,6 +181,7 @@ public final class MiningBeam extends Skill {
             CONTEXT_MAP.put(player, context);
             AbilitySystemServer.registerContext(context);
             skill.reportTrigger(player);
+            AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.MELT_CANNON_CHARGE, MiningBeam.class, true);
         }
 
         @SubscribePacket
@@ -248,7 +252,7 @@ public final class MiningBeam extends Skill {
                         start,
                         start.add(player.getLookAngle().scale(maximumLength)),
                         breakRadius,
-                        MINING_TIER,
+                        SkillTuning.miningLevel(initialLevel, Skills.MINING_BEAM.get()),
                         true,
                         true,
                         true,
@@ -272,6 +276,7 @@ public final class MiningBeam extends Skill {
                             skill.scaledRange(player,
                                     proficiencyMilestone >= 2 ? DAMAGE_RADIUS * 1.2f : DAMAGE_RADIUS)
                     )
+                    .targetFilter(MiningBeam::canDamageEntity)
                     .damage(_ -> damage)
                     .build();
             var attack = ContinuousBeamReflection.resolve(
@@ -286,7 +291,7 @@ public final class MiningBeam extends Skill {
 
             if (breakTick && destroyBlocks) {
                 skill.reportActivity(player, true);
-                executeMiningSegment(initialLevel, attack.outbound(), breakRadius, false, player, player);
+                attack = attack.limitOutboundLength(executeMiningSegment(initialLevel, attack.outbound(), breakRadius, false, player, player));
             }
             LinearAttackExecutor.SegmentExecutionResult outboundResult = null;
             if (damageTick) {
@@ -296,7 +301,7 @@ public final class MiningBeam extends Skill {
                 var returnSegment = attack.returnSegment().orElseThrow();
                 var returnLength = executeMiningSegment(
                         initialLevel, returnSegment, breakRadius, !(breakTick && destroyBlocks),
-                        attack.reflectionCandidate().orElseThrow().reflector(), player);
+                        attack.reflectionCandidate().orElseThrow().terrainActor(player), player);
                 attack = attack.limitReturnLength(returnLength);
             }
             updateVisual(attack);
@@ -325,6 +330,7 @@ public final class MiningBeam extends Skill {
         protected void onUnregistered() {
             ended = true;
             Server.CONTEXT_MAP.remove(player, this);
+            AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.MELT_CANNON_CHARGE, MiningBeam.class, false);
             ContinuousBeam.kill(visual);
         }
     }
@@ -339,9 +345,6 @@ public final class MiningBeam extends Skill {
         );
     }
 
-    /**
-     * Shared harvesting path for held, reflected and precision-program mining beams.
-     */
     public static double executeMiningSegment(
             ServerLevel level,
             LinearSegment segment,
@@ -350,11 +353,12 @@ public final class MiningBeam extends Skill {
             ServerPlayer breaker,
             ServerPlayer harvester
     ) {
-        return MeltdownerBeamActions.executeBlocksAlongSegment(
-                level, segment, radius, MINING_TIER, true, true, true, simulate, breaker,
+        return LevelUtil.destroyBlocksAlongPath(
+                level, segment.start(), segment.end(), radius, SkillTuning.miningLevel(level, Skills.MINING_BEAM.get()),
+                true, true, true, simulate, breaker,
                 (world, pos, state, blockEntity, _) ->
                         dropConfiguredResources(world, pos, state, blockEntity, harvester)
-        );
+        ).getRight();
     }
 
     public static boolean dropRefinedResources(
@@ -381,7 +385,7 @@ public final class MiningBeam extends Skill {
             ServerPlayer player
     ) {
         if (!Skills.MINING_BEAM.get().hasProficiencyMilestone(player, 3)) {
-            Block.dropResources(state, level, pos, blockEntity, player, new ItemStack(Items.NETHERITE_PICKAXE));
+            Block.dropResources(state, level, pos, blockEntity, player, org.academy.internal.server.ability.AbilityBlockDrops.miningTool(state));
             return true;
         }
         return switch (getHarvestMode(player)) {
@@ -389,7 +393,7 @@ public final class MiningBeam extends Skill {
                 if (ProficiencyPolicy.server(player).allowMiningBeamSmelting()) {
                     yield dropSmeltedResources(level, pos, state, blockEntity, player);
                 }
-                Block.dropResources(state, level, pos, blockEntity, player, new ItemStack(Items.NETHERITE_PICKAXE));
+                Block.dropResources(state, level, pos, blockEntity, player, org.academy.internal.server.ability.AbilityBlockDrops.miningTool(state));
                 yield true;
             }
             case FORTUNE_III -> dropEnchantedResources(
@@ -411,7 +415,7 @@ public final class MiningBeam extends Skill {
             BlockEntity blockEntity,
             ServerPlayer player
     ) {
-        var drops = Block.getDrops(state, level, pos, blockEntity, player, new ItemStack(Items.NETHERITE_PICKAXE));
+        var drops = Block.getDrops(state, level, pos, blockEntity, player, org.academy.internal.server.ability.AbilityBlockDrops.miningTool(state));
         if (drops.isEmpty()) return false;
         for (var drop : drops) {
             var input = new SingleRecipeInput(drop.copyWithCount(1));
@@ -444,8 +448,8 @@ public final class MiningBeam extends Skill {
             ResourceKey<Enchantment> enchantment,
             int enchantmentLevel
     ) {
-        var tool = new ItemStack(Items.NETHERITE_PICKAXE);
-        DarkmatterItemUtil.setEnchantmentLevel(
+        var tool = org.academy.internal.server.ability.AbilityBlockDrops.miningTool(state);
+        EnchantmentUtil.setEnchantmentLevel(
                 level.registryAccess(), tool, enchantment, enchantmentLevel);
         for (var drop : Block.getDrops(state, level, pos, blockEntity, player, tool)) {
             if (!drop.isEmpty()) Block.popResource(level, pos, drop);
@@ -490,5 +494,9 @@ public final class MiningBeam extends Skill {
         public PacketType<ServerGamePacketListenerImpl, StopPacket> getPacketType() {
             return PacketTypes.MINING_BEAM_STOP.get();
         }
+    }
+
+    public static boolean canDamageEntity(net.minecraft.world.entity.Entity entity) {
+        return !(entity instanceof net.minecraft.world.entity.item.ItemEntity) && !(entity instanceof net.minecraft.world.entity.ExperienceOrb);
     }
 }

@@ -28,16 +28,13 @@ public final class LearningHelper {
         };
     }
 
-    /**
-     * Hidden skills are unfinished content and must not count towards progression budgets.
-     */
     public static boolean isSkillVisible(Skill skill) {
         return !skill.isHidden();
     }
 
     public static float getAbilityExpRequirement(AbilityCategory category, int currentLevel) {
         var count = category.getSkills().stream()
-                .filter(LearningHelper::isSkillVisible)
+                .filter(skill -> isSkillVisible(skill) && !(skill instanceof ProgressionReward))
                 .filter(skill -> skill.getRecommendedLevel().getLevelCode() == currentLevel)
                 .count();
         var base = Math.max(1L, count) * 1000.0f;
@@ -53,7 +50,7 @@ public final class LearningHelper {
 
         var result = new ArrayList<Skill>();
         for (var skill : Registries.SKILLS) {
-            if (isSkillAvailableForCategory(category, skill)) {
+            if (isSkillAvailableForCategory(category, skill) || skill instanceof ProgressionReward reward && reward.supportsCategory(category)) {
                 result.add(skill);
             }
         }

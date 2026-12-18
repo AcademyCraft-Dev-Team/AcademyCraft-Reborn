@@ -1,29 +1,20 @@
 package org.academy.internal.server.ability;
 
-import net.minecraft.world.entity.EntityTypes;
+import org.academy.api.server.ability.AbilityResourceAccount;
+
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.phys.Vec3;
-import org.academy.api.server.ability.AbilityResourceAccount;
 import org.academy.internal.server.team.TeamRelations;
-import org.jspecify.annotations.Nullable;
 
-/**
- * Shared ownership and swept-volume tests. Destruction is paid once on the server thread.
- */
 public final class HostileProjectiles {
-    private HostileProjectiles() {
-    }
+    private HostileProjectiles() {}
 
     public static boolean sweptIntersectsSphere(Vec3 start, Vec3 end, Vec3 center, double radius) {
         return sphereEntry(start, end, center, radius) != null;
     }
 
-    /**
-     * Earliest impact along this tick's swept path, for authoritative interception and its VFX.
-     */
-    public static @Nullable Vec3 sphereEntry(Vec3 start, Vec3 end, Vec3 center, double radius) {
+    public static @org.jspecify.annotations.Nullable Vec3 sphereEntry(Vec3 start, Vec3 end, Vec3 center, double radius) {
         if (!Double.isFinite(radius) || radius < 0) return null;
         var segment = end.subtract(start);
         var lengthSquared = segment.lengthSqr();
@@ -41,19 +32,18 @@ public final class HostileProjectiles {
 
     public static boolean isThreatTo(LivingEntity actor, Projectile projectile) {
         if (!projectile.isAlive() || projectile.isRemoved() || projectile.level() != actor.level()) return false;
-        if (projectile instanceof AbstractArrow arrow && arrow.isInGround())
-            return false;
+        if (projectile instanceof net.minecraft.world.entity.projectile.arrow.AbstractArrow arrow && arrow.isInGround()) return false;
         var owner = projectile.getOwner();
         if (owner == actor || owner != null && TeamRelations.areAllied(actor, owner)) return false;
         if (owner instanceof LivingEntity living) return HostileTargets.isHostile(actor, living);
-        // Unowned utility projectiles (pearls, fishing hooks, eggs...) are not attacks.
+
         var type = projectile.getType();
-        return projectile instanceof AbstractArrow
-                || type == EntityTypes.FIREBALL
-                || type == EntityTypes.SMALL_FIREBALL
-                || type == EntityTypes.DRAGON_FIREBALL
-                || type == EntityTypes.WITHER_SKULL
-                || type == EntityTypes.BREEZE_WIND_CHARGE;
+        return projectile instanceof net.minecraft.world.entity.projectile.arrow.AbstractArrow
+                || type == net.minecraft.world.entity.EntityTypes.FIREBALL
+                || type == net.minecraft.world.entity.EntityTypes.SMALL_FIREBALL
+                || type == net.minecraft.world.entity.EntityTypes.DRAGON_FIREBALL
+                || type == net.minecraft.world.entity.EntityTypes.WITHER_SKULL
+                || type == net.minecraft.world.entity.EntityTypes.BREEZE_WIND_CHARGE;
     }
 
     public static boolean tryDestroy(LivingEntity actor, Projectile projectile, AbilityResourceAccount resource,

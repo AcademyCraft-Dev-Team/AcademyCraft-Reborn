@@ -18,6 +18,7 @@ import org.academy.api.client.resources.R;
 import org.academy.internal.client.world.item.ImagPhaseDowsingRodClient;
 import org.academy.internal.common.world.item.Items;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
 import java.util.ArrayDeque;
@@ -140,13 +141,12 @@ public final class ImagPhaseDowsingRodSpecialRenderer
         var player = Minecraft.getInstance().player;
         if (player == null) return;
 
+        var camera = Minecraft.getInstance().gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
+        var offset = camera.viewRotationMatrix.invert(new Matrix4f())
+                .transformDirection(new Vector3f(0.0F, -0.065F, -0.65F));
         var mapPose = new PoseStack();
-        mapPose.translate(0.0F, 0.0F, -0.65F);
-        mapPose.rotate(Axis.XP.rotationDegrees(player.getXRot()));
-        mapPose.rotate(Axis.YP.rotationDegrees(player.getYRot()));
-        mapPose.scale(-1.0F, 1.0F, -1.0F);
-        mapPose.translate(0.0F, -0.065F, 0.0F);
-        var playerPosition = player.position();
+        mapPose.translate(offset.x, offset.y, offset.z);
+        var playerPosition = player.getPosition(camera.cameraEntityPartialTicks);
 
         collector.submitCustomGeometry(
                 mapPose,
@@ -166,13 +166,13 @@ public final class ImagPhaseDowsingRodSpecialRenderer
     ) {
         addCuboid(
                 consumer, matrix,
-                -PIXEL_SIZE / 4.0F, 0.0F, -PIXEL_SIZE / 4.0F,
+                0.0F, 0.0F, 0.0F,
                 PIXEL_SIZE / 2.0F, PIXEL_SIZE * 5.0F, PIXEL_SIZE / 2.0F,
                 1.0F, 1.0F, 1.0F, 1.0F
         );
 
         for (var sectionOrigin : targets) {
-            var relative = Vec3.atLowerCornerOf(sectionOrigin).subtract(playerPosition);
+            var relative = Vec3.atLowerCornerOf(sectionOrigin).add(8, 8, 8).subtract(playerPosition);
             var x = (float) relative.x() * MAP_SCALE;
             var y = (float) relative.y() * MAP_SCALE;
             var z = (float) relative.z() * MAP_SCALE;

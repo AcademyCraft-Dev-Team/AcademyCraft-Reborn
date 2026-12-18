@@ -85,7 +85,7 @@ public final class LinearAttackExecutor {
             LinearSegment segment,
             LinearAttackPayload payload,
             boolean reflected,
-            @Nullable ServerPlayer reflector,
+            @Nullable LivingEntity reflector,
             @Nullable Entity excludedEntity,
             @Nullable Set<Entity> excludedFoldHits
     ) {
@@ -97,7 +97,8 @@ public final class LinearAttackExecutor {
                         && payload.canTarget(entity, reflected, reflector)
                         && (!reflected
                         || !(entity instanceof LivingEntity living)
-                        || !CtaFriendlyFireWhitelist.shouldProtect(reflector, living));
+                        || !(reflector instanceof ServerPlayer player)
+                        || !CtaFriendlyFireWhitelist.shouldProtect(player, living));
         var candidates = ViewTargetScanner.scanOrdered(
                 level,
                 excludedEntity,
@@ -115,14 +116,14 @@ public final class LinearAttackExecutor {
                 payload.outgoingDamageSource(), Objects.requireNonNull(reflector), payload.skill(), payload.attacker())
                 : payload.outgoingDamageSource();
         for (var target : candidates) {
-            if (!segmentHits.add(target)) continue;
+            if (!segmentHits.add(target) || !payload.contacts(target, segment)) continue;
             if (excludedFoldHits != null && excludedFoldHits.contains(target)) continue;
 
             var damage = payload.damage(target);
             if (!(damage > 0.0f)) continue;
             var hurt = DamageComposition.hurt(
                     target, level, source, damage, payload.maximumHealthDamage(target));
-            payload.afterHit(target, reflected, hurt);
+            payload.afterHit(target, reflected, hurt, segment);
             hits.add(target);
         }
         return List.copyOf(hits);

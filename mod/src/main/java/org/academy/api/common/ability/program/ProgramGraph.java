@@ -6,10 +6,6 @@ import net.minecraft.resources.Identifier;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * Semantic graph saved for one player-authored ability program.
- * Editor positions and selection state are deliberately stored separately.
- */
 public record ProgramGraph(List<Node> nodes, List<Edge> edges) {
     public static final ProgramGraph EMPTY = new ProgramGraph(List.of(), List.of());
 

@@ -26,25 +26,28 @@ import org.academy.api.client.ability.ClientContext;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.render.LevelRenderEvent;
-import org.academy.api.client.render.Render;
-import org.academy.api.client.renderer.LineBoxRenderer;
 import org.academy.api.client.resources.R;
 import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.MaxHealthDamage;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.util.ViewTargetScanner;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.SkillTuning;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.client.render.vfx.TargetSelectionRenderer;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
 import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
+import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.core.particles.ParticleTypes;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SoundEvents;
@@ -102,6 +105,11 @@ public class BloodflowReverse extends Skill {
                 + Math.max(0.0, additionalRange);
     }
 
+    public static @Nullable LivingEntity findCastTarget(Player player, int milestone, float rangeMultiplier) {
+        var range = targetRange(player, milestone >= 2 ? 4.0 : 0.0) * rangeMultiplier;
+        return findTargetWithinRange(player, player.getEyePosition(), player.getLookAngle(), range, _ -> true);
+    }
+
     public static @Nullable LivingEntity findTarget(
             LivingEntity observer,
             Vec3 eyePosition,
@@ -123,11 +131,6 @@ public class BloodflowReverse extends Skill {
                 targetRange(observer, additionalRange), candidateFilter);
     }
 
-    /**
-     * Scans with an already resolved absolute range. Server call sites pass a
-     * {@link Skill#scaledRange} result so the configured range multiplier applies to the
-     * whole reach instead of only {@link #targetRange}'s additional-range term.
-     */
     public static @Nullable LivingEntity findTargetWithinRange(
             LivingEntity observer,
             Vec3 eyePosition,
@@ -156,7 +159,7 @@ public class BloodflowReverse extends Skill {
         AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
 
-        var binding = Client.CONFIG.getKeyBinding(Client.KEY_NAME,
+        var binding = Client.CONFIG.getMaintainedKeyBinding(Client.KEY_NAME,
                 InputSystem.combo(InputSystem.InputType.MOUSE, InputConstants.MOUSE_BUTTON_RIGHT,
                         InputSystem.ANY_ACTION, InputConstants.MOD_ALT)
         );
@@ -198,7 +201,7 @@ public class BloodflowReverse extends Skill {
         private static void end() {
             var context = currentContext;
             if (context == null) return;
-            var hasTarget = context.hasTarget();
+            var hasTarget = findTarget(context.player) != null;
             context.cleanup();
             if (hasTarget && !ClientUtil.hasScreen()) {
                 MisakaNetworkClient.send(ReverseBloodflowPacket.INSTANCE);
@@ -207,11 +210,9 @@ public class BloodflowReverse extends Skill {
 
         private static final class TargetContext extends ClientContext {
             private final LocalPlayer player;
-            private @Nullable LivingEntity target;
 
             private TargetContext(LocalPlayer player) {
                 this.player = player;
-                updateTarget(0.0f);
             }
 
             @SubscribeEvent
@@ -222,32 +223,11 @@ public class BloodflowReverse extends Skill {
                     cleanup();
                     return;
                 }
-                var target = updateTarget(event.getPartialTick());
+                var target = findTarget(player);
                 if (target == null) return;
 
-                var minecraft = Minecraft.getInstance();
-                var camera = minecraft.gameRenderer.mainCamera().position();
-                var bounds = target.getBoundingBox().inflate(TARGET_BOX_INFLATE);
-                var matrices = event.getMatrixStack();
-                matrices.pushPose();
-                matrices.translate((float) -camera.x, (float) -camera.y, (float) -camera.z);
-                event.submitCustomGeometry(Render.RenderTypes.MINE_DETECT_LINES, (snapshot, consumer) ->
-                        LineBoxRenderer.renderWireframeBox(
-                                snapshot, consumer, bounds,
-                                1.0f, 0.15f, 0.15f, 1.0f
-                        ));
-                matrices.popPose();
-            }
-
-            private @Nullable LivingEntity updateTarget(float partialTick) {
-                target = findTarget(player, partialTick);
-                return target;
-            }
-
-            private boolean hasTarget() {
-                return updateTarget(
-                        Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false)
-                ) != null;
+                TargetSelectionRenderer.renderEntity(event, this, target,
+                        TargetSelectionRenderer.Palette.BLOODFLOW, TargetSelectionRenderer.State.LOCKED);
             }
 
             private void cleanup() {
@@ -256,14 +236,11 @@ public class BloodflowReverse extends Skill {
             }
         }
 
-        private static @Nullable LivingEntity findTarget(LocalPlayer player, float partialTick) {
-            var eyePosition = player.getEyePosition(partialTick);
-            return BloodflowReverse.findTarget(
-                    player,
-                    eyePosition,
-                    player.getViewVector(partialTick),
-                    0.0
-            );
+        private static @Nullable LivingEntity findTarget(LocalPlayer player) {
+            var skill = Skills.BLOODFLOW_REVERSE.get();
+            var milestone = ProficiencyPolicy.client().enabled()
+                    ? AbilitySystemClient.getSkillProficiencyMilestone(skill) : 0;
+            return findCastTarget(player, milestone, SkillTuning.clientRangeMultiplier(skill));
         }
 
         public static class Config extends KeyBindingConfig {
@@ -305,48 +282,43 @@ public class BloodflowReverse extends Skill {
                             100.0f,
                             context.system().getPlayerMaxCP(player.getUUID()) * 0.2f
                     ),
-                    (ctx, actualCost) -> {
-                        var serverLevel = player.level();
-                        if (!(serverLevel instanceof ServerLevel)) return;
-                        if (!target.isAlive() || target.isRemoved() || target.level() != serverLevel) return;
-
-                        var currentStacks = getBloodflowStacks(target);
-                        var newStacks = currentStacks + 1;
-                        var amplifier = Math.min(newStacks - 1, 4);
-                        var skill = Skills.BLOODFLOW_REVERSE.get();
-                        var duration = skill.hasProficiencyMilestone(player, 2) ? 250 : 200;
-
-                        var damage = calculateDamage(target.getMaxHealth());
-                        var source = SkillDamageSource.of(player, skill, DamageTypes.VEC);
-                        var damaged = DamageComposition.withMaximumHealthPart(
-                                target, source, target.getMaxHealth() * DAMAGE.maxHealthRatio(),
-                                () -> SkillDamageUtil.applyVerifiedTrueHealth(target, source, damage));
-                        if (!damaged) return;
-
-                        target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, duration, amplifier));
-                        target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, duration, amplifier));
-                        target.addEffect(new MobEffectInstance(MobEffects.MINING_FATIGUE, duration, amplifier));
-
-                        serverLevel.sendParticles(ParticleTypes.BLOOD_SPLASH.get(),
-                                target.getX(), target.getY(0.6), target.getZ(),
-                                12, 0.4, 0.55, 0.4, 0.12);
-                        spawnSurfaceBloodSprays(serverLevel, player, target);
-                        serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
-                                SoundEvents.BLOODFLOW_REVERSE.get(), SoundSource.AMBIENT, 1.0f, 1.0f);
-
-                        setBloodflowStacks(target, newStacks);
-                        if (skill.hasProficiencyMilestone(player, 3)) {
-                            var reduction = target instanceof Player
-                                    || AeromanipTargeting.isBoss(target)
-                                    ? 0.25f
-                                    : 0.5f;
-                            TimedSkillEffectRuntime.put(
-                                    player, target.getUUID(), skill, "healing_reduction", 200, reduction);
-                        }
-                    });
+                    (ctx, actualCost) -> applyHit(player, target, Skills.BLOODFLOW_REVERSE.get().getEffectiveProficiencyMilestone(player)));
         }
 
-        private static void spawnSurfaceBloodSprays(ServerLevel level, ServerPlayer player, LivingEntity target) {
+        public static void applyHit(LivingEntity actor, LivingEntity target, int milestone) {
+            if (!(actor.level() instanceof ServerLevel level) || !target.isAlive()
+                    || target.isRemoved() || target.level() != level) return;
+            var newStacks = getBloodflowStacks(target) + 1;
+            var amplifier = Math.min(newStacks - 1, 4);
+            var skill = Skills.BLOODFLOW_REVERSE.get();
+            var duration = milestone >= 2 ? 250 : 200;
+            float maximum = target.getMaxHealth();
+
+            float boundedMaximum = Float.isFinite(maximum) ? Math.max(0, maximum) : 0;
+            var damage = calculateDamage(boundedMaximum);
+            var source = SkillDamageSource.of(actor, skill, DamageTypes.VEC);
+            var damaged = DamageComposition.withMaximumHealthPart(
+                    target, source, boundedMaximum * DAMAGE.maxHealthRatio(),
+                    () -> SkillDamageUtil.applyVerifiedTrueHealth(target, source, damage));
+            if (!damaged) return;
+            AbilityCastPresentation.triggerPose(actor, SkillCastPoseId.VECTOR_PALM_SNAP, 9);
+
+            target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, duration, amplifier));
+            target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, duration, amplifier));
+            target.addEffect(new MobEffectInstance(MobEffects.MINING_FATIGUE, duration, amplifier));
+            level.sendParticles(ParticleTypes.BLOOD_SPLASH.get(), target.getX(), target.getY(0.6), target.getZ(),
+                    12, 0.4, 0.55, 0.4, 0.12);
+            spawnSurfaceBloodSprays(level, actor, target);
+            level.playSound(null, actor.getX(), actor.getY(), actor.getZ(),
+                    SoundEvents.BLOODFLOW_REVERSE.get(), SoundSource.AMBIENT, 1.0f, 1.0f);
+            setBloodflowStacks(target, newStacks);
+            if (milestone >= 3) {
+                var reduction = target instanceof Player || AeromanipTargeting.isBoss(target) ? .25f : .5f;
+                TimedSkillEffectRuntime.put(actor, target.getUUID(), skill, "healing_reduction", 200, reduction);
+            }
+        }
+
+        private static void spawnSurfaceBloodSprays(ServerLevel level, LivingEntity player, LivingEntity target) {
             var origin = new Vec3(target.getX(), target.getY(0.6), target.getZ());
             for (var pitch : BLOOD_SPRAY_PITCHES) {
                 var yaw = player.getYRot() + level.getRandom().nextFloat() * 40.0f - 20.0f;
@@ -385,17 +357,7 @@ public class BloodflowReverse extends Skill {
 
         private static @Nullable LivingEntity findTarget(ServerPlayer player) {
             var skill = Skills.BLOODFLOW_REVERSE.get();
-            var additionalRange = skill.hasProficiencyMilestone(player, 2)
-                    ? 4.0 : 0.0;
-            var range = skill.scaledRange(player,
-                    BloodflowReverse.targetRange(player, additionalRange));
-            return BloodflowReverse.findTargetWithinRange(
-                    player,
-                    player.getEyePosition(),
-                    player.getLookAngle(),
-                    range,
-                    _ -> true
-            );
+            return findCastTarget(player, skill.getEffectiveProficiencyMilestone(player), skill.getRangeMultiplier(player));
         }
 
         private static int getBloodflowStacks(LivingEntity entity) {
@@ -412,7 +374,7 @@ public class BloodflowReverse extends Skill {
             data.putInt(EFFECT_KEY, stacks);
         }
 
-        public static float adjustHealing(@Nullable LivingEntity entity, float amount) {
+        public static float adjustHealing(LivingEntity entity, float amount) {
             if (entity == null || !(amount > 0.0f) || entity.level().isClientSide()) return amount;
             var reduction = TimedSkillEffectRuntime.maxValueForTarget(
                     entity.getUUID(),

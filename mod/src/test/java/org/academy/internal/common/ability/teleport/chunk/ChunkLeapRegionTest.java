@@ -10,10 +10,6 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ChunkLeapRegionTest {
-    /**
-     * Dimension keys are built from identifiers rather than {@code Level.OVERWORLD}: referencing the
-     * constant initialises {@code Level}, which a plain JUnit run cannot bootstrap.
-     */
     private static final ResourceKey<Level> OVERWORLD = key("minecraft:overworld");
     private static final ResourceKey<Level> NETHER = key("minecraft:the_nether");
 
@@ -90,8 +86,6 @@ class ChunkLeapRegionTest {
 
     @Test
     void clampAreaShrinksRunawaySelectionsToTheCap() {
-        // A drag that raced from chunk (0,0) to (500,400) must be cut down to the configured cap
-        // before the client ever renders, validates or requests it.
         var runaway = ChunkLeapRegion.of(OVERWORLD,
                 new ChunkPos(0, 0),
                 new ChunkPos(500, 400));
@@ -103,7 +97,6 @@ class ChunkLeapRegionTest {
 
     @Test
     void clampAreaKeepsTheAnchorOnItsOriginalCorner() {
-        // Dragging up-left from the anchor: the anchor is now the bottom-right corner and must stay.
         var region = ChunkLeapRegion.of(OVERWORLD,
                 new ChunkPos(10, 10),
                 new ChunkPos(3, 3));

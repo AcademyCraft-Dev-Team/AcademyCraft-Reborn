@@ -7,7 +7,10 @@ import org.academy.api.common.ability.program.ProgramValue;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 public final class ProgramVmContext implements ProgramExecutionContext {
     private final long gameTime;
@@ -15,7 +18,11 @@ public final class ProgramVmContext implements ProgramExecutionContext {
     private final Map<String, Object> executorState;
     private final @Nullable Object attachment;
     private int nodeId = -1;
+    private String flowInput = "flow";
     private @Nullable Identifier nodeType;
+    private @Nullable PackageRunner packageRunner;
+    private @Nullable PackageFrame packageFrame;
+    private List<String> packagePath = List.of();
 
     ProgramVmContext(
             long gameTime,
@@ -34,9 +41,6 @@ public final class ProgramVmContext implements ProgramExecutionContext {
         return frame == null ? gameTime : frame.gameTime().orElse(gameTime);
     }
 
-    /**
-     * Stable identity of the node currently invoking an executor.
-     */
     public int nodeId() {
         if (nodeId < 0) throw new IllegalStateException("No program node is currently executing");
         return nodeId;
@@ -53,6 +57,14 @@ public final class ProgramVmContext implements ProgramExecutionContext {
                 .flatMap(frame -> frame.environment(ProgramTargetResolver.class));
     }
 
+    @Override
+    public Optional<UUID> launchedProjectile() {
+        return attachment(ProgramExecutionFrame.class).flatMap(ProgramExecutionFrame::invocation)
+                .flatMap(ProgramInvocationContext::launchedProjectile)
+                .filter(id -> targetResolver().flatMap(resolver ->
+                        AbilityProgramTriggerRuntime.currentLaunch(resolver.caster())).filter(id::equals).isPresent());
+    }
+
     public Optional<ProgramValue<?>> variable(String name) {
         return Optional.ofNullable(variables.get(name));
     }
@@ -66,6 +78,67 @@ public final class ProgramVmContext implements ProgramExecutionContext {
 
     public void removeVariable(String name) {
         variables.remove(name);
+    }
+
+    void bindPackages(@Nullable PackageRunner runner, @Nullable PackageFrame frame, List<String> path) {
+        packageRunner = runner;
+        packageFrame = frame;
+        packagePath = path;
+    }
+
+    List<String> packagePath() { return packagePath; }
+
+    org.academy.api.common.ability.program.ProgramNodeStep invokePackage(
+            ProgramPackageNodes.Call call, org.academy.api.common.ability.program.ProgramInputView inputs, boolean pure) {
+        if (packageRunner == null) throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_UNAVAILABLE, "package_library_missing");
+        return packageRunner.run(call, inputs, pure);
+    }
+
+    Map<String, ProgramValue<?>> packageArguments() {
+        if (packageFrame == null) throw new IllegalStateException("Package arguments require a package invocation");
+        return packageFrame.arguments;
+    }
+
+    void flowInput(String input) {
+        flowInput = input;
+    }
+
+    String packageInlet() {
+        if (packageFrame == null) throw new IllegalStateException("Package routing requires a package invocation");
+        return packageFrame.inlet;
+    }
+
+    void returnPackage(Map<String, ProgramValue<?>> outputs) {
+        if (packageFrame == null) throw new IllegalStateException("Package return requires a package invocation");
+        packageFrame.outputs = Map.copyOf(outputs);
+        packageFrame.outlet = flowInput;
+    }
+
+    @FunctionalInterface
+    interface PackageRunner {
+        org.academy.api.common.ability.program.ProgramNodeStep run(
+                ProgramPackageNodes.Call call, org.academy.api.common.ability.program.ProgramInputView inputs, boolean pure);
+    }
+
+    static final class PackageFrame {
+        final Map<String, ProgramValue<?>> arguments;
+        final Set<String> requiredArguments;
+        final String inlet;
+        final java.util.function.Predicate<String> connectedExit;
+        @Nullable Map<String, ProgramValue<?>> outputs;
+        @Nullable String outlet;
+
+        PackageFrame(Map<String, ProgramValue<?>> arguments) {
+            this(arguments, Set.of(), "flow", exit -> true);
+        }
+
+        PackageFrame(Map<String, ProgramValue<?>> arguments, Set<String> requiredArguments, String inlet,
+                     java.util.function.Predicate<String> connectedExit) {
+            this.arguments = Map.copyOf(arguments);
+            this.requiredArguments = Set.copyOf(requiredArguments);
+            this.inlet = inlet;
+            this.connectedExit = connectedExit;
+        }
     }
 
     Optional<Object> executorState(String name) {

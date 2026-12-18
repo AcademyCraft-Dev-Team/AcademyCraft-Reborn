@@ -1,16 +1,41 @@
 package org.academy.internal.common.ability.accelerator.reflection.compat;
 
+import net.minecraft.nbt.CompoundTag;
+
+import net.minecraft.world.entity.LivingEntity;
+import java.util.WeakHashMap;
+import java.util.LinkedHashMap;
+import net.minecraft.server.level.ServerLevel;
+import java.util.List;
+
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.Projectile;
 import org.academy.internal.common.attachment.AttachmentTypes;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
 
 public final class VectorProjectileRedirects {
     private static final String ORIGINAL_OWNER_PICKUP_TAG =
             "academy_vector_original_owner_pickup";
+
+    private static final int HISTORY_LIMIT = 2_048;
+    private static final long HISTORY_TICKS = 100;
+    private static final WeakHashMap<ServerLevel, LinkedHashMap<UUID, Reflection>> RECENT = new WeakHashMap<>();
+
+    public static List<UUID> recentBy(ServerPlayer player) {
+        var level = player.level();
+        var history = RECENT.get(level);
+        if (history == null) return List.of();
+        var cutoff = level.getGameTime() - HISTORY_TICKS;
+        history.values().removeIf(reflection -> reflection.tick() < cutoff);
+        return history.entrySet().stream().filter(entry -> entry.getValue().actor().equals(player.getUUID()))
+                .map(java.util.Map.Entry::getKey).toList();
+    }
+
+    private record Reflection(UUID actor, long tick) {
+    }
 
     private VectorProjectileRedirects() {
     }
@@ -26,7 +51,7 @@ public final class VectorProjectileRedirects {
 
     public static VectorProjectileRedirectData mark(
             Projectile projectile,
-            ServerPlayer redirector,
+            LivingEntity redirector,
             VectorRedirectKind kind
     ) {
         var current = get(projectile);
@@ -44,15 +69,15 @@ public final class VectorProjectileRedirects {
         );
         projectile.getPersistentData().putBoolean(ORIGINAL_OWNER_PICKUP_TAG, true);
         projectile.setData(AttachmentTypes.VECTOR_REFLECTED_PROJECTILE.get(), true);
+        if (kind == VectorRedirectKind.REFLECTION && projectile.level() instanceof ServerLevel level) {
+            var history = RECENT.computeIfAbsent(level, ignored -> new LinkedHashMap<>());
+            history.remove(projectile.getUUID());
+            history.put(projectile.getUUID(), new Reflection(redirector.getUUID(), level.getGameTime()));
+            while (history.size() > HISTORY_LIMIT) history.pollFirstEntry();
+        }
         return data;
     }
 
-    /**
-     * Keeps pickup authorization separate from the redirected projectile's current owner. The
-     * current owner remains the redirector for damage and attribution, while the original shooter
-     * may still recover a landed projectile. The persistent marker keeps this permission across
-     * chunk saves without changing the projectile owner stored by vanilla.
-     */
     public static boolean allowsOriginalOwnerPickup(Projectile projectile, Entity picker) {
         if (projectile == null || picker == null) return false;
         var data = get(projectile);
@@ -74,11 +99,15 @@ public final class VectorProjectileRedirects {
         return redirected && originalOwnerId != null && originalOwnerId.equals(pickerId);
     }
 
-    static long fingerprint(Projectile projectile, UUID originalOwnerId, ServerPlayer redirector) {
+    static long fingerprint(Projectile projectile, UUID originalOwnerId, LivingEntity redirector) {
         var value = projectile.level().getGameTime();
         value = 31L * value + projectile.getId();
         value = 31L * value + redirector.getUUID().hashCode();
         value = 31L * value + (originalOwnerId == null ? 0 : originalOwnerId.hashCode());
         return value;
+    }
+
+    public static void clearPersistentDataForNewProjectile(CompoundTag data) {
+        data.remove(ORIGINAL_OWNER_PICKUP_TAG);
     }
 }

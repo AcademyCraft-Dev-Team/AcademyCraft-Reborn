@@ -4,79 +4,48 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
 
-/**
- * Preserves every world-query capability when an ability runtime wraps a shared resolver.
- */
 public interface ForwardingProgramTargetResolver extends ProgramTargetResolver {
     ProgramTargetResolver targetResolver();
 
-    @Override
-    default Object caster() {
-        return targetResolver().caster();
+    @Override default Object caster() { return targetResolver().caster(); }
+    @Override default Optional<Object> lookTarget() { return targetResolver().lookTarget(); }
+    @Override default Optional<ProgramBlockPosition> lookBlockTarget() { return targetResolver().lookBlockTarget(); }
+    @Override default Optional<ProgramStructureReference> lookStructureTarget() { return targetResolver().lookStructureTarget(); }
+    @Override default List<ProgramStructureReference> structuresAround(ProgramWorldPosition center, double radius) {
+        return targetResolver().structuresAround(center, radius);
     }
-
-    @Override
-    default Optional<Object> lookTarget() {
-        return targetResolver().lookTarget();
+    @Override default OptionalDouble structureDistanceTo(ProgramStructureReference reference, ProgramWorldPosition point) {
+        return targetResolver().structureDistanceTo(reference, point);
     }
-
-    @Override
-    default Optional<ProgramBlockPosition> lookBlockTarget() {
-        return targetResolver().lookBlockTarget();
+    @Override default boolean isStructureValid(ProgramStructureReference reference) { return targetResolver().isStructureValid(reference); }
+    @Override default Optional<org.academy.api.common.structure.StructureBlockSummary> structureContents(ProgramStructureReference reference) {
+        return targetResolver().structureContents(reference);
     }
-
-    @Override
-    default Optional<ProgramWorldPosition> positionOf(Object entity) {
-        return targetResolver().positionOf(entity);
+    @Override default Optional<ProgramStructureSource> structureSource(ProgramStructureReference reference) { return targetResolver().structureSource(reference); }
+    @Override default Optional<org.academy.api.common.structure.StructureDynamics.State> structureMotion(ProgramStructureReference reference) {
+        return targetResolver().structureMotion(reference);
     }
-
-    @Override
-    default Optional<ProgramWorldPosition> positionOf(Object entity, ProgramEntityPositionAnchor anchor) {
+    @Override default Optional<ProgramWorldPosition> positionOf(Object entity) { return targetResolver().positionOf(entity); }
+    @Override default Optional<ProgramWorldPosition> positionOf(Object entity, ProgramEntityPositionAnchor anchor) {
         return targetResolver().positionOf(entity, anchor);
     }
-
-    @Override
-    default Optional<ProgramDirection> lookDirectionOf(Object entity) {
-        return targetResolver().lookDirectionOf(entity);
-    }
-
-    @Override
-    default Optional<ProgramVector> motionOf(Object entity) {
-        return targetResolver().motionOf(entity);
-    }
-
-    @Override
-    default Optional<ProgramDirection> movementDirectionOf(Object entity) {
-        return targetResolver().movementDirectionOf(entity);
-    }
-
-    @Override
-    default OptionalDouble heightOf(Object entity) {
-        return targetResolver().heightOf(entity);
-    }
-
-    @Override
-    default List<?> entitiesAround(ProgramWorldPosition center, double radius) {
+    @Override default Optional<ProgramDirection> lookDirectionOf(Object entity) { return targetResolver().lookDirectionOf(entity); }
+    @Override default Optional<ProgramVector> motionOf(Object entity) { return targetResolver().motionOf(entity); }
+    @Override default Optional<ProgramDirection> movementDirectionOf(Object entity) { return targetResolver().movementDirectionOf(entity); }
+    @Override default OptionalDouble heightOf(Object entity) { return targetResolver().heightOf(entity); }
+    @Override default List<?> entitiesAround(ProgramWorldPosition center, double radius) {
         return targetResolver().entitiesAround(center, radius);
     }
-
-    @Override
-    default Optional<ProgramBlockPosition> raycastBlock(ProgramWorldPosition origin, ProgramDirection direction, double range) {
+    @Override default Optional<ProgramBlockPosition> raycastBlock(ProgramWorldPosition origin, ProgramDirection direction, double range) {
         return targetResolver().raycastBlock(origin, direction, range);
     }
-
-    @Override
-    default Optional<Object> raycastEntity(ProgramWorldPosition origin, ProgramDirection direction, double range) {
+    @Override default Optional<Object> raycastEntity(ProgramWorldPosition origin, ProgramDirection direction, double range) {
         return targetResolver().raycastEntity(origin, direction, range);
     }
-
-    @Override
-    default Optional<ProgramDirection> blockNormalFromView(Object entity, double range) {
+    @Override default Optional<ProgramDirection> blockNormalFromView(Object entity, double range) {
         return targetResolver().blockNormalFromView(entity, range);
     }
-
-    @Override
-    default Optional<ProgramDirection> raycastBlockNormal(ProgramWorldPosition origin, ProgramDirection direction, double range) {
+    @Override default Optional<ProgramDirection> raycastBlockNormal(ProgramWorldPosition origin, ProgramDirection direction, double range) {
         return targetResolver().raycastBlockNormal(origin, direction, range);
     }
 }

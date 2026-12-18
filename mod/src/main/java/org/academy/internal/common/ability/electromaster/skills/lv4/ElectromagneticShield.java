@@ -22,8 +22,10 @@ import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.ability.SkillProficiencyProfile;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
@@ -173,6 +175,9 @@ public final class ElectromagneticShield extends Skill {
             skill.toggle(player);
             if (wasEnabled != skill.isEnabled(player)) {
                 setShieldState(player, 0, currentCapacity(player));
+                if (!wasEnabled) {
+                    AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_NOVA_BURST, 10);
+                }
             }
         }
 

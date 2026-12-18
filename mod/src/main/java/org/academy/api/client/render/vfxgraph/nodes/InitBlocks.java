@@ -67,6 +67,15 @@ final class InitBlocks {
         });
     }
 
+    static SimNode mulAlpha(VfxBlock block, PortValueSource ports) {
+        var multiplier = BlockProps.getFloat(block.properties(), "mul", 1f);
+        var param = BlockProps.getString(block.properties(), "param", "");
+        return (buf, ctx) -> ctx.forEachIncoming(i -> {
+            var value = BlockSim.portFloat(ports, "mul", i, buf, ctx, multiplier);
+            buf.scaleAlpha(i, param.isEmpty() ? value : ctx.paramFloat(param, value));
+        });
+    }
+
     static SimNode size(VfxBlock block, PortValueSource ports) {
         var properties = block.properties();
         var size = BlockProps.getFloat(properties, "size", 0.1f);

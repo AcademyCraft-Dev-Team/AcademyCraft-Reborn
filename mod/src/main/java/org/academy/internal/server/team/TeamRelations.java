@@ -4,9 +4,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 
-/**
- * Unified team relation covering vanilla {@code /team} and Academy {@code /teams}.
- */
 public final class TeamRelations {
     private TeamRelations() {
     }
@@ -26,13 +23,8 @@ public final class TeamRelations {
         return areTeammates((Entity) first, second);
     }
 
-    /**
-     * Unified gameplay alliance check for ability targeting.
-     *
-     * <p>This preserves entity-specific alliance rules (including mental-control relations and
-     * owned entities) while also admitting members of the self-service {@code /teams} system.</p>
-     */
     public static boolean areAllied(Entity first, Entity second) {
+        if (org.academy.internal.server.terminal.ControlTerminal.shareFaction(first, second)) return true;
         if (areTeammates(first, second)) return true;
         return first.isAlliedTo(second);
     }

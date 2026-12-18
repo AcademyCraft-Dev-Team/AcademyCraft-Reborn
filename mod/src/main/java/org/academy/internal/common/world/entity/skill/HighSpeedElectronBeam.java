@@ -14,6 +14,7 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.util.ViewTargetScanner;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.meltdowner.beam.MeltdownerBeamActions;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.ability.meltdowner.beam.MeltdownerBeamDamage;
 import org.academy.internal.common.ability.meltdowner.skills.lv1.RadiationIntensify;
@@ -323,80 +324,19 @@ public class HighSpeedElectronBeam extends RenderOnlyEntity {
 
     private void fire(ServerLevel level, ServerPlayer owner) {
         var start = position();
-        var end = start.add(getLookAngle().scale(length));
-        if (sourceSkill == Skills.MINING_BEAM.get()) {
-            var miningLength = MiningBeam
-                    .executeMiningSegment(level, new LinearSegment(start, end), 0.25f, true, owner, owner);
-            end = start.add(getLookAngle().scale(miningLength));
-            setBeamLength((float) miningLength);
-        }
-
-        var hitIndex = new AtomicInteger();
-        var source = SkillDamageSource.of(owner, sourceSkill);
-        var payload = LinearAttackPayload
-                .builder(owner, sourceSkill, source, 0.125f)
-                .maximumHealthDamage(target -> hitIndex.get() == 0 && target instanceof LivingEntity living
-                        ? living.getMaxHealth() * targetMaxHealthDamageRatio : 0.0f)
-                .targetFilter(target -> target.getType() != getType())
-                .outboundTargetFilter(target -> !target.getUUID().equals(ignoredTargetId)
-                        && MeltdownerTargeting.canAffectNegatively(owner, target))
-                .damage(target -> {
-                    var living = target instanceof LivingEntity entity ? entity : null;
-                    var index = hitIndex.get();
-                    if (index > (proficiencyMilestone >= 3 ? 1 : 0)) return 0.0f;
-                    var marked = radiationEnabled && living != null
-                            && RadiationIntensify
-                            .isMarked(living, level.getGameTime());
-                    var markMultiplier = Skills.RADIATION_INTENSIFY.get()
-                            .hasProficiencyMilestone(owner, 2) ? 1.6f : 1.5f;
-                    var hitBaseDamage = index == 0 ? baseDamage : baseDamage * 0.6f;
-                    var hitMaxHealthRatio = index == 0 ? targetMaxHealthDamageRatio : 0.0f;
-                    var targetMaxHealth = living == null ? 0.0f : living.getMaxHealth();
-                    return powerScaledBase
-                            ? MeltdownerBeamDamage
-                            .calculatePowerScaledBase(hitBaseDamage, hitMaxHealthRatio, targetMaxHealth,
-                                    abilityPower, playerDamageMultiplier, marked, markMultiplier)
-                            : MeltdownerBeamDamage.calculate(
-                            hitBaseDamage, hitMaxHealthRatio, targetMaxHealth,
-                            playerDamageMultiplier, marked, markMultiplier);
-                })
-                .onHit((target, _, hurt) -> {
-                    hitIndex.incrementAndGet();
-                    if (hurt && radiationEnabled && target instanceof LivingEntity living) {
-                        RadiationIntensify
-                                .mark(owner, living, level.getGameTime());
-                    }
-                })
-                .build();
-        var attack = LinearReflectionResolver.resolve(level, new LinearSegment(start, end), payload);
-
-        if (destroysBlocks()) destroyBlocks(level, owner, attack.outbound());
-        if (destroysProjectiles) {
-            destroyProjectiles(level, owner, attack.outbound());
-        }
-        var outboundResult = LinearAttackExecutor.executeOutbound(level, attack, payload);
-        if (destroysBlocks() && attack.isRedirected()) {
-            destroyBlocks(
-                    level,
-                    attack.reflectionCandidate().orElseThrow().reflector(),
-                    attack.returnSegment().orElseThrow()
-            );
-        }
+        var attack = MeltdownerBeamActions.firePulse(level, owner,
+                new LinearSegment(start, start.add(getLookAngle().scale(length))),
+                new MeltdownerBeamActions.Pulse(sourceSkill, baseDamage, targetMaxHealthDamageRatio,
+                        abilityPower, playerDamageMultiplier, powerScaledBase, radiationEnabled, destroysBlocks(),
+                        destroysProjectiles, proficiencyMilestone, ignoredTargetId));
+        setBeamLength((float) attack.original().length());
         if (attack.isRedirected()) {
-            if (destroysProjectiles) {
-                destroyProjectiles(
-                        level,
-                        attack.reflectionCandidate().orElseThrow().reflector(),
-                        attack.returnSegment().orElseThrow()
-                );
-            }
             setReflection(
                     (float) attack.outbound().length(),
                     (float) attack.returnVisualLength(),
                     attack.returnSegment().orElseThrow().direction()
             );
         } else clearReflection();
-        LinearAttackExecutor.executeReturn(level, attack, payload, outboundResult);
     }
 
     private @Nullable ServerPlayer resolveOwner(ServerLevel level) {

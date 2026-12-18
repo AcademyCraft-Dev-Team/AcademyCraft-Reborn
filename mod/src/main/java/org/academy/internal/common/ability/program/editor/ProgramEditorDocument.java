@@ -1,23 +1,29 @@
 package org.academy.internal.common.ability.program.editor;
 
+import org.academy.internal.common.ability.program.compile.ProgramGraphValidator;
+import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
+
 import com.google.gson.JsonElement;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.*;
-import org.academy.internal.common.ability.program.compile.ProgramGraphValidator;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
-/**
- * Immutable, named-port editing surface shared by all ability-program screens.
- */
 public final class ProgramEditorDocument {
     private static final int MAX_NODE_ID = 1_000_000;
 
     private final AbilityProgram program;
     private final ProgramEditorNodeCatalog catalog;
     private final ProgramCompileContext context;
+
+    ProgramEditorNodeCatalog catalog() {
+        return catalog;
+    }
+
+    ProgramValidationResult validationOf(AbilityProgram candidate) {
+        return ProgramGraphValidator.validate(candidate.graph(), context, catalog);
+    }
 
     public ProgramEditorDocument(
             AbilityProgram program,
@@ -50,7 +56,10 @@ public final class ProgramEditorDocument {
         if (!program.category().equals(catalog.category())) {
             throw new IllegalArgumentException("Program editor catalog category does not match the program");
         }
-        this.program = applyEditorDefaults(program, catalog);
+        this.program = applyEditorDefaults(
+                org.academy.internal.common.ability.program.migrate.ProgramGraphMigrations
+                        .migrate(program, catalog).program(),
+                catalog);
         this.catalog = catalog;
         context = new ProgramCompileContext(
                 this.program.category(),
@@ -59,10 +68,6 @@ public final class ProgramEditorDocument {
         );
     }
 
-    /**
-     * Enriches valid legacy configurations with newly introduced editor defaults. The raw values
-     * always win, so opening an old graph cannot silently replace a player's explicit setting.
-     */
     private static AbilityProgram applyEditorDefaults(
             AbilityProgram program,
             ProgramEditorNodeCatalog catalog
@@ -127,6 +132,9 @@ public final class ProgramEditorDocument {
         }
         var entry = catalog.entry(typeId);
         if (entry == null) return failure(ProgramDiagnosticCode.UNKNOWN_NODE_TYPE, -1, null);
+        if (entry.type() instanceof ProgramNodeExtension<?> extension && extension.requiresMigration()) {
+            return failure(ProgramDiagnosticCode.MIGRATION_REQUIRED, -1, null);
+        }
         if (!entry.type().scope().allowsCategory(context.category())) {
             return failure(ProgramDiagnosticCode.CATEGORY_MISMATCH, -1, null);
         }

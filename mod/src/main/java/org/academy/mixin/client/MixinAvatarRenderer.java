@@ -14,7 +14,6 @@ import net.minecraft.world.item.ItemStack;
 import org.academy.api.client.render.vfxgraph.shape.FirstPersonHandSurface;
 import org.academy.api.client.render.vfxgraph.shape.HumanoidSurfacePose;
 import org.academy.internal.client.animation.AbilityDeveloperSleepClient;
-import org.academy.internal.client.animation.WingFlightAnimationClient;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Mixin;
@@ -84,15 +83,5 @@ public abstract class MixinAvatarRenderer {
             state.leftHandItemState.clear();
             state.leftHandItemStack = ItemStack.EMPTY;
         }
-    }
-
-    @Inject(
-            method = "extractRenderState(Lnet/minecraft/world/entity/Avatar;Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;F)V",
-            at = @At("RETURN")
-    )
-    private void extractWingFlightAnimation(
-            Avatar avatar, AvatarRenderState state, float partialTick, CallbackInfo ci
-    ) {
-        WingFlightAnimationClient.prepareRenderState(avatar, state, partialTick);
     }
 }

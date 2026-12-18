@@ -1,10 +1,12 @@
 package org.academy.api.server.time;
 
-/**
- * Sources of a hard time pause that may be bypassed independently.
- */
 public enum TemporalPauseSource {
     VANILLA_FREEZE,
     ACADEMY_PAUSE,
-    EXTERNAL_COMPATIBILITY
+    EXTERNAL_COMPATIBILITY,
+    CONTROL_TERMINAL_DIMENSION;
+
+    public TemporalPauseSource immunityFamily() {
+        return this == CONTROL_TERMINAL_DIMENSION ? ACADEMY_PAUSE : this;
+    }
 }

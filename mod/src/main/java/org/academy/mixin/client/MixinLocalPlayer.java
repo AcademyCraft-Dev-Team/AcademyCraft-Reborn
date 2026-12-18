@@ -1,19 +1,79 @@
 package org.academy.mixin.client;
 
+import org.academy.internal.client.ability.InputSovereignty;
+
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.minecraft.client.player.ClientInput;
+import net.minecraft.world.entity.player.Player;
+import org.academy.internal.client.sublevel.SubLevelClientState;
+import org.academy.internal.client.time.TemporalClientRuntime;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.academy.internal.client.ability.VectorReflectionClientRuntime;
-import org.academy.internal.client.ability.mentalout.PlayerControlClientState;
 import org.academy.internal.common.entitycontrol.ImagineBreakerHealthAccess;
+import org.academy.internal.common.erosion.ErodedBlocks;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LocalPlayer.class)
 public abstract class MixinLocalPlayer extends AbstractClientPlayer implements ImagineBreakerHealthAccess {
+    @Inject(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/ClientInput;tick()V"))
+    private void academy$stepProbe(CallbackInfo ci) {
+        InputSovereignty.stepped((LocalPlayer) (Object) this);
+    }
+
+    @Inject(method = "tick", at = @At("RETURN"))
+    private void academy$recoverTick(CallbackInfo ci) {
+        InputSovereignty.recover((LocalPlayer) (Object) this, this::academy$baseStep);
+    }
+
+    @Inject(method = "sendChanges", at = @At("HEAD"))
+    private void academy$recoverBeforeSend(CallbackInfo ci) {
+        InputSovereignty.recover((LocalPlayer) (Object) this, this::academy$baseStep);
+    }
+
+    @org.spongepowered.asm.mixin.Unique
+    private void academy$baseStep() {
+        super.aiStep();
+    }
+    @WrapOperation(method = "aiStep", at = @At(value = "INVOKE",
+            target = "Lnet/neoforged/neoforge/client/ClientHooks;onMovementInputUpdate(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/client/player/ClientInput;)V"))
+    private void academy$guardMovementInput(Player player, ClientInput input, Operation<Void> original) {
+        TemporalClientRuntime.guardMovementUpdate(input, TemporalClientRuntime.isExternallyImmune(player),
+                () -> original.call(player, input));
+    }
+
+    @Inject(method = "raycastHitResult", at = @At("RETURN"), cancellable = true)
+    private void academy$pickBoreWall(float partial, Entity camera, CallbackInfoReturnable<HitResult> result) {
+        if (camera != this || !isShiftKeyDown() || isSpectator() || result.getReturnValue().getType() != HitResult.Type.MISS) return;
+        var eye = getEyePosition(partial);
+        var feet = getPosition(partial);
+        for (var pos = BlockPos.containing(eye); pos.getY() >= net.minecraft.util.Mth.floor(feet.y); pos = pos.below()) {
+            var cell = ErodedBlocks.at(level(), pos);
+            if (cell == null || cell.state() != level().getBlockState(pos)) continue;
+            var origin = Vec3.atLowerCornerOf(pos);
+            var local = cell.solid().shape().closestPointTo(eye.subtract(origin));
+            if (local.isEmpty()) continue;
+            var hit = local.get().add(origin);
+            if (eye.distanceToSqr(hit) > blockInteractionRange() * blockInteractionRange()) continue;
+            var normal = eye.subtract(hit);
+            result.setReturnValue(new BlockHitResult(hit, Direction.getApproximateNearest(normal.x, normal.y, normal.z), pos, false));
+            return;
+        }
+    }
+
     protected MixinLocalPlayer(ClientLevel level, GameProfile gameProfile) {
         super(level, gameProfile);
     }
@@ -23,26 +83,9 @@ public abstract class MixinLocalPlayer extends AbstractClientPlayer implements I
         VectorReflectionClientRuntime.imaginebreaker((LocalPlayer) (Object) this, amount);
     }
 
-    @Inject(
-            method = "aiStep",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/neoforged/neoforge/client/ClientHooks;onMovementInputUpdate(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/client/player/ClientInput;)V",
-                    shift = At.Shift.AFTER
-            )
-    )
-    private void academy$applyAuthorizedPlayerControlInputBeforeActions(CallbackInfo ci) {
+    @Inject(method = "tick", at = @At("HEAD"))
+    private void academy$carrySubLevelSupportBeforeMovement(CallbackInfo ci) {
         var player = (LocalPlayer) (Object) this;
-        PlayerControlClientState.applyAuthorizedInput(player);
-        if (PlayerControlClientState.prepareAuthorizedFlight(player)) {
-            // An authorized vertical input is not a physical double-tap request. Keeping this at
-            // zero prevents jump pulses near the target altitude from toggling flight back off.
-            this.jumpTriggerTime = 0;
-        }
-    }
-
-    @Inject(method = "applyInput", at = @At("HEAD"))
-    private void academy$applyAuthorizedPlayerControlInput(CallbackInfo ci) {
-        PlayerControlClientState.applyAuthorizedInput((LocalPlayer) (Object) this);
+        if (!TemporalClientRuntime.isPlayerSimulationPaused(player)) SubLevelClientState.carryLocalPlayer(player);
     }
 }

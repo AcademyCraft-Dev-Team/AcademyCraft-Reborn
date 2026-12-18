@@ -1,25 +1,47 @@
 package org.academy.internal.client.time;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec2;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.input.TemporalInputAccess;
+import org.academy.api.client.input.UiInputContext;
 import org.academy.api.server.time.TemporalAccumulator;
 import org.academy.api.server.time.TemporalPauseSource;
+import org.academy.internal.client.ability.AbilityAttackInput;
+import org.academy.internal.common.time.TemporalPlayerImmunity;
 import org.academy.internal.server.time.TemporalBoundaryProtection;
+import org.academy.internal.server.time.TemporalControlProvenance;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.util.*;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Supplier;
 
-/**
- * Client-side wall-clock compensation for server-authorized immunity.
- */
 public final class TemporalClientRuntime {
+    static {
+        TemporalInputAccess.registerBridge(new TemporalInputAccessBridge());
+    }
+
     private static final long TICK_NANOS = 50_000_000L;
     private static final long FREEZE_GRACE_NANOS = 55_000_000L;
+    private static final int MAX_BASE_TICKS_PER_FRAME = 10;
+    private static final int MAX_RATE_TICKS_PER_BASE_TICK = 8;
+    private static final int MAX_LOCAL_TICKS_PER_FRAME = MAX_BASE_TICKS_PER_FRAME * MAX_RATE_TICKS_PER_BASE_TICK;
+    private static final TemporalAccumulator LOCAL_PLAYER_CLOCK = new TemporalAccumulator();
     private static final Map<UUID, TickState> TICK_STATES = new HashMap<>();
     private static final Map<UUID, ScaledTickState> SCALED_TICK_STATES =
             new HashMap<>();
@@ -31,12 +53,14 @@ public final class TemporalClientRuntime {
     private static long serverHeartbeat = Long.MIN_VALUE;
     private static UUID sessionPlayerId;
     private static boolean hadWorld;
+    private static @Nullable LocalPlayer clockPlayer;
+    private static int localFrameTick;
+    private static float localFramePhase = -1.0F;
+    private static long frameNanos;
+    private static boolean dispatchingLocalTicks;
     private static boolean compensatingLocal;
     private static boolean compensatingRemote;
-
-    static {
-        TemporalInputAccess.registerBridge(new TemporalInputAccessBridge());
-    }
+    private static volatile boolean inputHookActive;
 
     private TemporalClientRuntime() {
     }
@@ -59,6 +83,7 @@ public final class TemporalClientRuntime {
             TICK_STATES.clear();
             SCALED_TICK_STATES.clear();
             SCALED_TICK_STACK.clear();
+            resetLocalClock(null);
         }
         if (newRevision <= revision) return;
 
@@ -76,9 +101,9 @@ public final class TemporalClientRuntime {
         SCALED_TICK_STATES.entrySet().removeIf(entry ->
                 !nextScales.containsKey(entry.getKey())
                         || Float.compare(
-                        entry.getValue().scale,
-                        nextScales.get(entry.getKey())
-                ) != 0
+                                entry.getValue().scale,
+                                nextScales.get(entry.getKey())
+                        ) != 0
         );
         revision = newRevision;
         serverHeartbeat = newServerHeartbeat;
@@ -89,12 +114,20 @@ public final class TemporalClientRuntime {
     }
 
     public static boolean isImmune(Entity entity) {
-        return entity != null && immunityMasks.getOrDefault(entity.getUUID(), 0) != 0;
+        return TemporalPlayerImmunity.isAutomatic(entity)
+                || entity != null && immunityMasks.getOrDefault(entity.getUUID(), 0) != 0;
+    }
+
+    static boolean isAcademyPauseImmune(Entity entity) {
+        return TemporalPlayerImmunity.isAutomatic(entity)
+                || (immunityMasks.getOrDefault(entity.getUUID(), 0)
+                & (1 << TemporalPauseSource.ACADEMY_PAUSE.ordinal())) != 0;
     }
 
     public static boolean isExternallyImmune(Entity entity) {
-        return entity != null && (immunityMasks.getOrDefault(entity.getUUID(), 0)
-                & (1 << TemporalPauseSource.EXTERNAL_COMPATIBILITY.ordinal())) != 0;
+        return TemporalPlayerImmunity.isAutomatic(entity)
+                || entity != null && (immunityMasks.getOrDefault(entity.getUUID(), 0)
+                        & (1 << TemporalPauseSource.EXTERNAL_COMPATIBILITY.ordinal())) != 0;
     }
 
     public static CallbackInfo protectTickCallback(
@@ -107,7 +140,161 @@ public final class TemporalClientRuntime {
             CallbackInfo callback) {
         var minecraft = Minecraft.getInstance();
         return TemporalBoundaryProtection.protectCallback(
-                callback, minecraft != null && minecraft.gui.screen() == null && isExternallyImmune(minecraft.player));
+                callback, minecraft != null && minecraft.gui.screen() == null && isExternallyImmune(minecraft.player),
+                UiInputContext::isActive);
+    }
+
+    public static CallbackInfo protectInputFallback(CallbackInfo callback) {
+        return TemporalBoundaryProtection.useMixinBoundary() ? protectInputCallback(callback) : callback;
+    }
+
+    public static void markInputHookActive() {
+        inputHookActive = true;
+    }
+
+    public static boolean useMixinInput() {
+        return !inputHookActive;
+    }
+
+    public static void runInputFallback(Runnable action) {
+        if (useMixinInput()) action.run();
+    }
+
+    public static void routeInputFallback(Supplier<InputBoundaryScope> open, Runnable vanilla) {
+        if (!useMixinInput()) {
+            vanilla.run();
+            return;
+        }
+        try (var scope = open.get()) {
+            if (!scope.consumed()) vanilla.run();
+        }
+    }
+
+    public static boolean worldInputFrozen(Minecraft minecraft) {
+        return minecraft != null && minecraft.player != null && minecraft.level != null
+                && isPlayerSimulationPaused(minecraft.player);
+    }
+
+    public static void guardMovementUpdate(ClientInput input, boolean immune, Runnable update) {
+        if (!useMixinInput() || !immune || UiInputContext.isActive()) {
+            update.run();
+            return;
+        }
+        var keys = input.keyPresses;
+        var movement = input.getMoveVector();
+        try {
+            update.run();
+        } finally {
+            input.keyPresses = keys;
+            input.moveVector = movement;
+        }
+    }
+
+    public static InputBoundaryScope beginKeyboardInput(long handle, int action, KeyEvent event) {
+        var minecraft = Minecraft.getInstance();
+        if (minecraft == null || handle != minecraft.getWindow().handle() || !minecraft.isWindowActive()) {
+            return InputBoundaryScope.EMPTY;
+        }
+        AbilityAttackInput.observeInput(minecraft, InputConstants.getKey(event), action);
+        var scope = new InputBoundaryScope(InputSystem.beginTimeIndependentInput(
+                InputSystem.InputType.KEYBOARD, event.key(), action, event.modifiers(),
+                minecraft.player != null && minecraft.gui.screen() == null && minecraft.gui.overlay() == null,
+                worldInputFrozen(minecraft)));
+        return scope.route(callback -> InputSystem.handleKey(action, event, callback));
+    }
+
+    public static InputBoundaryScope beginMouseInput(long handle, MouseButtonInfo button, int action) {
+        var minecraft = Minecraft.getInstance();
+        if (minecraft == null || handle != minecraft.getWindow().handle() || !minecraft.isWindowActive()) {
+            return InputBoundaryScope.EMPTY;
+        }
+        AbilityAttackInput.observeInput(minecraft, InputConstants.Type.MOUSE.getOrCreate(button.button()), action);
+        var scope = new InputBoundaryScope(InputSystem.beginTimeIndependentInput(
+                InputSystem.InputType.MOUSE, button.button(), action, button.modifiers(),
+                minecraft.player != null && minecraft.gui.screen() == null && minecraft.gui.overlay() == null,
+                worldInputFrozen(minecraft)));
+        return scope.route(callback -> InputSystem.handleMouseButton(button.button(), action, button.modifiers(), callback));
+    }
+
+    public static Input guardInputWrite(ClientInput input, Input requested) {
+        if (frozenInput(input)) return Input.EMPTY;
+        return shouldProtectInput(input) ? input.keyPresses : requested;
+    }
+
+    public static Vec2 guardMoveVectorWrite(ClientInput input, Vec2 requested) {
+        if (frozenInput(input)) return Vec2.ZERO;
+        return shouldProtectInput(input) ? input.getMoveVector() : requested;
+    }
+
+    private static boolean frozenInput(ClientInput input) {
+        var minecraft = Minecraft.getInstance();
+        return minecraft != null && minecraft.player != null && minecraft.player.input == input
+                && worldInputFrozen(minecraft);
+    }
+
+    private static boolean shouldProtectInput(ClientInput input) {
+        var minecraft = Minecraft.getInstance();
+        return minecraft != null && minecraft.player != null && minecraft.player.input == input
+                && isExternallyImmune(minecraft.player) && !UiInputContext.isActive()
+                && TemporalControlProvenance.isExternalControl();
+    }
+
+    public static boolean shouldBlockCameraMutation(Camera camera) {
+        var minecraft = Minecraft.getInstance();
+        return minecraft != null && minecraft.gameRenderer != null
+                && minecraft.gameRenderer.mainCamera() == camera && isExternallyImmune(minecraft.player)
+                && !UiInputContext.isActive() && TemporalControlProvenance.isExternalControl();
+    }
+
+    public static boolean guardCameraDetached(Camera camera, boolean requested) {
+        return shouldBlockCameraMutation(camera) ? camera.isDetached() : requested;
+    }
+
+    public static boolean inputRouted() {
+        return InputBoundaryScope.DEPTH.get() != null;
+    }
+
+    public static final class InputBoundaryScope implements AutoCloseable {
+        private static final ThreadLocal<Integer> DEPTH = new ThreadLocal<>();
+        private static final InputBoundaryScope EMPTY = new InputBoundaryScope(null);
+        private InputSystem.@Nullable TemporalDispatchScope raw;
+        private boolean consumed;
+
+        InputBoundaryScope(InputSystem.@Nullable TemporalDispatchScope raw) {
+            this.raw = raw;
+        }
+
+        InputBoundaryScope route(java.util.function.Consumer<CallbackInfo> dispatch) {
+            var callback = new CallbackInfo("academyInput", true);
+            var depth = DEPTH.get();
+            DEPTH.set(depth == null ? 1 : depth + 1);
+            try {
+                dispatch.accept(callback);
+                consumed = callback.isCancelled();
+                return this;
+            } catch (RuntimeException | Error failure) {
+                abort();
+                throw failure;
+            }
+        }
+
+        public boolean consumed() {
+            return consumed;
+        }
+
+        public void abort() {
+            close();
+        }
+
+        @Override
+        public void close() {
+            if (raw == null) return;
+            raw.close();
+            raw = null;
+            int depth = DEPTH.get();
+            if (depth == 1) DEPTH.remove();
+            else DEPTH.set(depth - 1);
+        }
     }
 
     public static boolean isLocalExternallyImmune() {
@@ -123,22 +310,61 @@ public final class TemporalClientRuntime {
         return playerId == null ? 1.0D : playerScales.getOrDefault(playerId, 1.0F);
     }
 
-    public static boolean isPlayerSimulationPaused(Player player) {
-        return player != null && effectivePlayerScale(player.getUUID()) == 0.0D;
+    private static double effectiveScale(Player player) {
+        return TemporalPlayerImmunity.isAutomatic(player) ? 1.0D : effectivePlayerScale(player.getUUID());
     }
 
-    /**
-     * Dispatches a client player using only a server-authorized scale snapshot.
-     */
+    public static boolean isPlayerSimulationPaused(Player player) {
+        return player != null && effectiveScale(player) == 0.0D;
+    }
+
+    public static boolean usesLocalPlayerClock(@Nullable LocalPlayer player) {
+        if (player == null || player.isRemoved()) return false;
+        var scale = effectiveScale(player);
+        return scale == 0.0D || scale != 1.0D && !player.isPassenger();
+    }
+
+    public static float sampleLocalPlayerPhase(LocalPlayer player, float vanillaPhase) {
+        if (isPlayerSimulationPaused(player)) return 1.0F;
+        if (clockPlayer == player && localFrameTick == player.tickCount && localFramePhase >= 0.0F) {
+            return localFramePhase;
+        }
+        return sampleCompensatedPhase(player, vanillaPhase);
+    }
+
+    static float sampleRemotePlayerPhase(Player player, float vanillaPhase) {
+        var scale = effectiveScale(player);
+        if (scale == 0.0D) return 1.0F;
+        if (scale < 1.0D && !player.isPassenger()) {
+            var state = SCALED_TICK_STATES.get(player.getUUID());
+            double credit = state != null && state.scale == scale ? state.accumulator.credit() : 0.0D;
+            return (float) Math.clamp(credit + vanillaPhase * scale, 0.0D, 1.0D);
+        }
+        return sampleCompensatedPhase(player, vanillaPhase);
+    }
+
+    private static float sampleCompensatedPhase(Player player, float vanillaPhase) {
+        if (!isImmune(player) || effectiveScale(player) != 1.0D) return vanillaPhase;
+        var state = TICK_STATES.get(player.getUUID());
+        if (state != null && state.lastCompensationNanos != Long.MIN_VALUE
+                && state.lastProgressNanos == state.lastCompensationNanos) {
+            return Math.clamp((float) (frameNanos - state.lastProgressNanos) / TICK_NANOS, 0.0F, 1.0F);
+        }
+        return vanillaPhase;
+    }
+
     public static boolean dispatchPlayerTicks(ClientLevel level, Player player) {
         if (level == null || player == null || player.isRemoved()
                 || compensatingRemote) {
             return false;
         }
+        if (player instanceof LocalPlayer localPlayer) {
+            return usesLocalPlayerClock(localPlayer) && !dispatchingLocalTicks;
+        }
         var playerId = player.getUUID();
         if (SCALED_TICK_STACK.contains(playerId)) return false;
 
-        var scale = effectivePlayerScale(playerId);
+        var scale = effectiveScale(player);
         var logicalTicks = logicalTicks(playerId, scale);
         if (logicalTicks == 1) return false;
         if (logicalTicks == 0) return true;
@@ -163,10 +389,7 @@ public final class TemporalClientRuntime {
         observeProgress(minecraft, System.nanoTime());
     }
 
-    /**
-     * Called from the render-loop boundary even when {@link Minecraft#tick()} stalls.
-     */
-    public static void afterFrame(Minecraft minecraft) {
+    public static void beforeFrame(Minecraft minecraft) {
         var player = minecraft.player;
         var level = minecraft.level;
         if (player == null || level == null) {
@@ -178,16 +401,64 @@ public final class TemporalClientRuntime {
             sessionPlayerId = player.getUUID();
             TICK_STATES.clear();
         }
+        if (clockPlayer != player) resetLocalClock(player);
 
         var now = System.nanoTime();
         observeProgress(minecraft, now);
         if (minecraft.isPaused()) return;
+        frameNanos = now;
 
-        if (isImmune(player)) compensateLocal(minecraft, player, now);
+        var tracker = TemporalClientClocks.simulationTracker(minecraft.getDeltaTracker());
+        var elapsed = Math.clamp(tracker.getGameTimeDeltaTicks(), 0.0F, MAX_BASE_TICKS_PER_FRAME);
+        var scale = effectiveScale(player);
+        if (scale == 0.0D) {
+            player.input.keyPresses = Input.EMPTY;
+            player.input.moveVector = Vec2.ZERO;
+        }
+        if (usesLocalPlayerClock(player)) {
+            if (scale > 0.0D && level.isTickingEntity(player) && !level.tickRateManager().isEntityFrozen(player)) {
+
+                var ticks = LOCAL_PLAYER_CLOCK.advance(elapsed * scale, MAX_LOCAL_TICKS_PER_FRAME);
+                dispatchingLocalTicks = true;
+                try {
+                    for (var i = 0; i < ticks && !player.isRemoved() && !player.isPassenger(); i++) {
+                        tickLocalPlayer(minecraft, level, player);
+                    }
+                } finally {
+                    dispatchingLocalTicks = false;
+                }
+            }
+            var phase = scale == 0.0D ? 1.0F : (float) LOCAL_PLAYER_CLOCK.credit();
+            localFramePhase = localFrameTick == player.tickCount ? Math.max(localFramePhase, phase) : phase;
+        } else {
+            if (isImmune(player) && scale == 1.0D) {
+                compensateLocal(minecraft, level, player, now);
+            }
+
+            localFramePhase = localFramePhase >= 0.0F && localFrameTick == player.tickCount
+                    ? Math.min(1.0F, localFramePhase + elapsed) : -1.0F;
+            var phase = localFramePhase >= 0.0F ? localFramePhase : tracker.getGameTimeDeltaPartialTick(true);
+            LOCAL_PLAYER_CLOCK.reset();
+            LOCAL_PLAYER_CLOCK.advance(Math.min(phase, Math.nextDown(1.0F)), 1);
+        }
+        localFrameTick = player.tickCount;
         compensateRemote(minecraft, player, now);
     }
 
+    private static void resetLocalClock(@Nullable LocalPlayer player) {
+        clockPlayer = player;
+        LOCAL_PLAYER_CLOCK.reset();
+        localFramePhase = -1.0F;
+    }
+
+    private static void tickLocalPlayer(Minecraft minecraft, ClientLevel level, LocalPlayer player) {
+        var renderer = minecraft.gameRenderer;
+        if (renderer.mainCamera().entity() == player) renderer.mainCamera().tick();
+        level.guardEntityTick(level::tickNonPassenger, player);
+    }
+
     public static void reset() {
+        TemporalReplayClient.clear();
         InputSystem.clearTemporalBindingRestrictions();
         immunityMasks = Map.of();
         playerScales = Map.of();
@@ -199,6 +470,9 @@ public final class TemporalClientRuntime {
         TICK_STATES.clear();
         SCALED_TICK_STATES.clear();
         SCALED_TICK_STACK.clear();
+        resetLocalClock(null);
+        frameNanos = 0;
+        dispatchingLocalTicks = false;
         compensatingLocal = false;
         compensatingRemote = false;
     }
@@ -216,15 +490,16 @@ public final class TemporalClientRuntime {
             state = new ScaledTickState((float) scale);
             SCALED_TICK_STATES.put(playerId, state);
         }
-        return state.accumulator.advance(scale, 8);
+        return state.accumulator.advance(scale, MAX_RATE_TICKS_PER_BASE_TICK);
     }
 
     private static void compensateLocal(
             Minecraft minecraft,
+            ClientLevel level,
             LocalPlayer player,
             long now
     ) {
-        if (player.isRemoved() || player.isSpectator() || player.isPassenger()
+        if (player.isRemoved() || player.isPassenger() || !level.isTickingEntity(player)
                 || compensatingLocal) {
             return;
         }
@@ -238,18 +513,9 @@ public final class TemporalClientRuntime {
         compensatingLocal = true;
         try {
             tickConnection(minecraft);
-            try {
-                player.tick();
-            } catch (Throwable ignored) {
-            }
-            try {
-                if (minecraft.gameMode != null) minecraft.gameMode.tick();
-            } catch (Throwable ignored) {
-            }
-            try {
-                minecraft.gameRenderer.tick();
-            } catch (Throwable ignored) {
-            }
+            if (minecraft.gameMode != null) minecraft.gameMode.tick();
+            tickLocalPlayer(minecraft, level, player);
+            state.observe(player.tickCount, now);
         } finally {
             compensatingLocal = false;
         }
@@ -264,7 +530,7 @@ public final class TemporalClientRuntime {
         var seen = new HashSet<UUID>();
         var connectionTicked = false;
         for (Player player : minecraft.level.players()) {
-            if (player == localPlayer || !isImmune(player)) continue;
+            if (player == localPlayer || !isImmune(player) || effectiveScale(player) != 1.0D) continue;
             seen.add(player.getUUID());
             if (player.isRemoved() || player.isPassenger()) continue;
             var state = TICK_STATES.computeIfAbsent(
@@ -283,14 +549,13 @@ public final class TemporalClientRuntime {
                 minecraft.level.tickNonPassenger(player);
                 state.observe(player.tickCount, now);
             } catch (Throwable ignored) {
-                // Remote compensation is visual/predictive and may safely retry.
+
             } finally {
                 compensatingRemote = false;
             }
         }
         TICK_STATES.keySet().removeIf(entityId ->
                 !entityId.equals(localPlayer.getUUID())
-                        && immunityMasks.containsKey(entityId)
                         && !seen.contains(entityId)
         );
     }
@@ -306,7 +571,7 @@ public final class TemporalClientRuntime {
     private static void observeProgress(Minecraft minecraft, long now) {
         if (minecraft == null || minecraft.level == null) return;
         for (Player player : minecraft.level.players()) {
-            if (!isImmune(player)) continue;
+            if (!isImmune(player) || effectiveScale(player) != 1.0D) continue;
             TICK_STATES.computeIfAbsent(
                     player.getUUID(),
                     ignored -> TickState.start(player.tickCount, now)

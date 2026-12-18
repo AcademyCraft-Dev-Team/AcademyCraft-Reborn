@@ -3,7 +3,6 @@ package org.academy.internal.common.ability.program;
 import org.academy.internal.common.ability.program.compile.CompiledProgram;
 import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 
-
 import org.jspecify.annotations.Nullable;
 
 import java.util.LinkedHashMap;
@@ -11,9 +10,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/**
- * Bounded scheduler for resumable ability-program VM sessions.
- */
 public final class ProgramSessionScheduler<K> {
     public static final int DEFAULT_MAX_SESSIONS = 256;
 
@@ -70,7 +66,10 @@ public final class ProgramSessionScheduler<K> {
         if (maxLifetimeTicks < 1) {
             throw new IllegalArgumentException("Session lifetime must be positive");
         }
-        if (sessions.containsKey(key) || sessions.size() >= maxSessions) return false;
+        if (sessions.containsKey(key) || sessions.size() >= maxSessions) {
+            ProgramAutomaticMetrics.count(ProgramAutomaticMetrics.Counter.SESSION_REJECTED);
+            return false;
+        }
         sessions.put(key, new RunningSession<>(
                 session,
                 executors,
@@ -80,6 +79,7 @@ public final class ProgramSessionScheduler<K> {
                 maxLifetimeTicks,
                 listener
         ));
+        ProgramAutomaticMetrics.count(ProgramAutomaticMetrics.Counter.SESSION_ADMITTED);
         return true;
     }
 
@@ -90,9 +90,6 @@ public final class ProgramSessionScheduler<K> {
         }
     }
 
-    /**
-     * Advances one session without exposing its mutable runtime state.
-     */
     public void tick(K key, long gameTime) {
         Objects.requireNonNull(key, "key");
         if (gameTime < 0) {
@@ -100,6 +97,7 @@ public final class ProgramSessionScheduler<K> {
         }
         var running = sessions.get(key);
         if (running == null) return;
+        ProgramAutomaticMetrics.count(ProgramAutomaticMetrics.Counter.SESSION_TICK);
         if (gameTime - running.startedAt >= running.maxLifetimeTicks) {
             terminate(key, running, Termination.expired(running.vm.currentNodeId()));
             return;
@@ -119,7 +117,8 @@ public final class ProgramSessionScheduler<K> {
             case FAILED -> terminate(
                     key,
                     running,
-                    Termination.failed(result.nodeId(), result.diagnostic())
+                    Termination.failed(result.nodeId(), result.diagnostic(),
+                            result.port(), result.detail())
             );
             case FUEL_EXHAUSTED, SUSPENDED -> {
             }
@@ -149,12 +148,25 @@ public final class ProgramSessionScheduler<K> {
         return List.copyOf(sessions.keySet());
     }
 
+    @Nullable Observation observation(K key) {
+        var running = sessions.get(key);
+        return running == null ? null : new Observation(running.vm, running.attachment);
+    }
+
+    record Observation(ProgramVm.Session session, @Nullable Object attachment) {}
+
     private void terminate(K key, RunningSession<K> running, Termination termination) {
         if (!sessions.remove(key, running)) return;
         notifyListener(key, running, termination);
     }
 
     private void notifyListener(K key, RunningSession<K> running, Termination termination) {
+        ProgramAutomaticMetrics.count(switch (termination.kind()) {
+            case COMPLETED -> ProgramAutomaticMetrics.Counter.SESSION_COMPLETED;
+            case FAILED -> ProgramAutomaticMetrics.Counter.SESSION_FAILED;
+            case EXPIRED -> ProgramAutomaticMetrics.Counter.SESSION_EXPIRED;
+            case CANCELLED -> ProgramAutomaticMetrics.Counter.SESSION_CANCELLED;
+        });
         try {
             running.listener.onTerminated(key, termination);
         } catch (RuntimeException ignored) {
@@ -176,22 +188,29 @@ public final class ProgramSessionScheduler<K> {
     public record Termination(
             TerminationKind kind,
             int nodeId,
-            ProgramVmDiagnostic diagnostic
+            ProgramVmDiagnostic diagnostic,
+            @Nullable String port,
+            @Nullable String detail
     ) {
         private static Termination completed(int nodeId) {
-            return new Termination(TerminationKind.COMPLETED, nodeId, ProgramVmDiagnostic.NONE);
+            return new Termination(TerminationKind.COMPLETED, nodeId, ProgramVmDiagnostic.NONE, null, null);
         }
 
-        private static Termination failed(int nodeId, ProgramVmDiagnostic diagnostic) {
-            return new Termination(TerminationKind.FAILED, nodeId, diagnostic);
+        private static Termination failed(
+                int nodeId,
+                ProgramVmDiagnostic diagnostic,
+                @Nullable String port,
+                @Nullable String detail
+        ) {
+            return new Termination(TerminationKind.FAILED, nodeId, diagnostic, port, detail);
         }
 
         private static Termination expired(int nodeId) {
-            return new Termination(TerminationKind.EXPIRED, nodeId, ProgramVmDiagnostic.NONE);
+            return new Termination(TerminationKind.EXPIRED, nodeId, ProgramVmDiagnostic.NONE, null, null);
         }
 
         private static Termination cancelled(int nodeId) {
-            return new Termination(TerminationKind.CANCELLED, nodeId, ProgramVmDiagnostic.NONE);
+            return new Termination(TerminationKind.CANCELLED, nodeId, ProgramVmDiagnostic.NONE, null, null);
         }
     }
 

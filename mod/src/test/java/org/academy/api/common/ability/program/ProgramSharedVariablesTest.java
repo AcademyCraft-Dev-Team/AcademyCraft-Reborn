@@ -1,6 +1,8 @@
 package org.academy.api.common.ability.program;
 
 import com.google.gson.Gson;
+import org.academy.api.common.ability.program.ProgramValue;
+import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.internal.server.world.level.storage.PlayerData;
 import org.junit.jupiter.api.Test;
 
@@ -15,15 +17,15 @@ class ProgramSharedVariablesTest {
         var mode = ProgramSharedVariables.encode(new ProgramValue<>(ProgramValueTypes.TEXT, "守卫"));
         var count = ProgramSharedVariables.encode(new ProgramValue<>(ProgramValueTypes.INTEGER, 3));
         ProgramSharedVariables.validateName("模式");
-        player.setProgramSharedVariable("academy:mentalout", "模式", mode);
-        player.setProgramSharedVariable("academy:mentalout", "count", count);
+        player.setProgramSharedVariable("academy:precision", "模式", mode);
+        player.setProgramSharedVariable("academy:precision", "count", count);
         player.setProgramSharedVariable("academy:electromaster", "mode", count);
 
-        assertEquals(2, player.getProgramSharedVariables("academy:mentalout").size());
-        player.removeProgramSharedVariable("academy:mentalout", "模式");
-        assertEquals(count, player.getProgramSharedVariables("academy:mentalout").get("count"));
-        player.clearProgramSharedVariables("academy:mentalout");
-        assertTrue(player.getProgramSharedVariables("academy:mentalout").isEmpty());
+        assertEquals(2, player.getProgramSharedVariables("academy:precision").size());
+        player.removeProgramSharedVariable("academy:precision", "模式");
+        assertEquals(count, player.getProgramSharedVariables("academy:precision").get("count"));
+        player.clearProgramSharedVariables("academy:precision");
+        assertTrue(player.getProgramSharedVariables("academy:precision").isEmpty());
         assertEquals(count, player.getProgramSharedVariables("academy:electromaster").get("mode"));
 
         var restored = new Gson().fromJson(new Gson().toJson(player), PlayerData.class);

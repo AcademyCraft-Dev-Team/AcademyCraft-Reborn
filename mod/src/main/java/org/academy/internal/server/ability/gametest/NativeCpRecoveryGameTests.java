@@ -36,9 +36,6 @@ import org.academy.internal.server.ability.PlayerCPManager;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Exercises actual category switching, CP ticking and optional installed-addon recovery vetoes.
- */
 @EventBusSubscriber
 public final class NativeCpRecoveryGameTests {
     private static final Identifier TYPE = AcademyCraft.academy("native_cp_recovery_function");
@@ -89,7 +86,6 @@ public final class NativeCpRecoveryGameTests {
             data.getCpData().setMaxCP(600);
             data.getCpData().setAvailableCP(600);
             if (scenario.equals("category_return")) {
-                // When installed, use the actual addon's category and its CP manager injections.
                 var shadow = org.academy.api.common.registries.Registries.ABILITY_CATEGORIES.stream()
                         .filter(category -> category.getKey().getNamespace().equals("shadowmaster"))
                         .findFirst().orElse(AbilityCategories.TELEPORT.get());
@@ -104,15 +100,12 @@ public final class NativeCpRecoveryGameTests {
                 helper.assertTrue(system.getPlayerAvailableCP(uuid) == 600 && data.getCpOccupations().isEmpty(),
                         "Category switching must release old occupations and refill the repaired maximum");
             } else {
-                // The same scenarios run with and without the user's addon JARs in the test instance.
-                // Only this regression fixture knows the optional addon; production code has no dependency.
                 try {
                     exhaustion = Class.forName("cn.academy.alice.ability.codeunknown.StarMapExhaustion");
                     exhaustion.getMethod("triggerFromManualClose", ServerPlayer.class).invoke(null, player);
                     helper.assertTrue((boolean) exhaustion.getMethod("isExhausted", UUID.class).invoke(null, uuid),
                             "The installed addon must actually veto the legacy recovery entry point");
                 } catch (ClassNotFoundException ignored) {
-                    // Standalone base-mod regression run.
                 }
                 var cp = data.getCpData();
                 cp.setStatus(AbilityData.Status.NORMAL);
@@ -125,8 +118,8 @@ public final class NativeCpRecoveryGameTests {
                     occupations.add(valid);
                     occupations.add(new AbilityData.CpOccupationData(30, 0, "removed_addon:skill", true));
                     occupations.add(new AbilityData.CpOccupationData(50, 100,
-                            Skills.DARKMATTER_GENERATION.get().getKeyString(), false));
-                    cp.setCurrMP(25); // Old-category MP must not exempt its foreign CP reservation.
+                            Skills.VECTOR_REFLECTION.get().getKeyString(), false));
+                    cp.setCurrMP(25);
                     manager().tick(player);
                     helper.assertTrue(occupations.size() == 1 && occupations.getFirst() == valid,
                             "Tick must remove foreign debt while retaining the current category's timed occupation");

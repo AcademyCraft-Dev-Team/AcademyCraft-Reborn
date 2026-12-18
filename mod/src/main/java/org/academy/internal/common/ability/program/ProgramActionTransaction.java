@@ -1,20 +1,13 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.AcademyCraft;
+import org.academy.api.common.ability.program.ProgramFactor;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * Bounded transaction for world-affecting program actions.
- *
- * <p>Actions settle in staging order. Deferred transactions validate and apply each action as one
- * ordered step during commit; sequential transactions settle each action as soon as it is staged.
- * Successfully applied actions return compensators, which are invoked in reverse order if a later
- * action or the surrounding program fails. Once the caller has transferred ownership of the
- * effects to its long-lived runtime, it must call {@link #release()}.</p>
- */
 public final class ProgramActionTransaction {
     public static final int DEFAULT_MAX_ACTIONS = 256;
 
@@ -39,11 +32,8 @@ public final class ProgramActionTransaction {
         this.settlementMode = Objects.requireNonNull(settlementMode, "settlementMode");
     }
 
-    /**
-     * Creates a transaction whose actions settle as their flow nodes are reached.
-     */
     public static ProgramActionTransaction sequential() {
-        return new ProgramActionTransaction(DEFAULT_MAX_ACTIONS, SettlementMode.SEQUENTIAL);
+        return new ProgramActionTransaction(ProgramFactor.Collection.MAX_MEMBERS, SettlementMode.SEQUENTIAL);
     }
 
     public void stage(int nodeId, ProgramAction action) {
@@ -52,7 +42,7 @@ public final class ProgramActionTransaction {
         if (staged.size() >= maxActions) {
             throw new IllegalStateException("Program action transaction exceeds its action limit");
         }
-        var entry = new StagedAction(nodeId, Objects.requireNonNull(action, "action"));
+        var entry = new StagedAction(nodeId, Objects.requireNonNull(action, "action"), ProgramActionSound.muted());
         staged.add(entry);
         if (settlementMode == SettlementMode.SEQUENTIAL) settle(entry);
     }
@@ -71,9 +61,6 @@ public final class ProgramActionTransaction {
         return Result.success(state, Phase.APPLY);
     }
 
-    /**
-     * Rolls back an unfinished sequential execution after VM failure or cancellation.
-     */
     public Result abort() {
         if (state == State.FAILED || state == State.ROLLED_BACK) {
             return lastFailure == null ? Result.success(state, Phase.ROLLBACK) : lastFailure;
@@ -93,9 +80,6 @@ public final class ProgramActionTransaction {
         );
     }
 
-    /**
-     * Compensates an already committed transaction. Calling it after an apply failure is harmless.
-     */
     public Result rollback() {
         if (state == State.ROLLED_BACK || state == State.FAILED) {
             return Result.success(state, Phase.ROLLBACK);
@@ -114,13 +98,17 @@ public final class ProgramActionTransaction {
         );
     }
 
-    /**
-     * Transfers responsibility for committed effects to the caller and discards compensators.
-     */
     public void release() {
         requireState(State.COMMITTED);
-        applied.clear();
         state = State.RELEASED;
+        for (var action : applied) {
+            try (var sound = ProgramActionSound.enter(action.muted)) {
+                action.undo.released();
+            } catch (RuntimeException failure) {
+                AcademyCraft.LOGGER.warn("Failed to publish completed program action at node {}", action.nodeId, failure);
+            }
+        }
+        applied.clear();
     }
 
     public State state() {
@@ -136,17 +124,17 @@ public final class ProgramActionTransaction {
     }
 
     private Result settle(StagedAction entry) {
-        try {
+        try (var sound = ProgramActionSound.enter(entry.muted)) {
             entry.action.validate();
         } catch (Exception exception) {
             return fail(entry, Phase.VALIDATE, exception);
         }
-        try {
+        try (var sound = ProgramActionSound.enter(entry.muted)) {
             var undo = Objects.requireNonNull(
                     entry.action.apply(),
                     "Program action returned a null compensator"
             );
-            applied.add(new AppliedAction(entry.nodeId, undo));
+            applied.add(new AppliedAction(entry.nodeId, undo, entry.muted));
             return Result.success(state, Phase.APPLY);
         } catch (Exception exception) {
             return fail(entry, Phase.APPLY, exception);
@@ -165,8 +153,9 @@ public final class ProgramActionTransaction {
     private int rollbackApplied() {
         var failures = 0;
         for (var index = applied.size() - 1; index >= 0; index--) {
-            try {
-                applied.get(index).undo.close();
+            var action = applied.get(index);
+            try (var sound = ProgramActionSound.enter(action.muted)) {
+                action.undo.close();
             } catch (Exception exception) {
                 failures++;
             }
@@ -198,6 +187,9 @@ public final class ProgramActionTransaction {
 
         @Override
         void close() throws Exception;
+
+        default void released() {
+        }
     }
 
     public enum State {
@@ -242,9 +234,6 @@ public final class ProgramActionTransaction {
         }
     }
 
-    /**
-     * Runtime failure raised when immediate sequential settlement rejects an action.
-     */
     public static final class SettlementException extends RuntimeException {
         private final Result result;
 
@@ -258,9 +247,9 @@ public final class ProgramActionTransaction {
         }
     }
 
-    private record StagedAction(int nodeId, ProgramAction action) {
+    private record StagedAction(int nodeId, ProgramAction action, boolean muted) {
     }
 
-    private record AppliedAction(int nodeId, Undo undo) {
+    private record AppliedAction(int nodeId, Undo undo, boolean muted) {
     }
 }
