@@ -46,7 +46,7 @@ public final class PainSuppressionGameTests {
 
     @SubscribeEvent
     private static void registerTests(RegisterGameTestsEvent event) {
-        for (var scenario : List.of("toggle", "damage", "direct", "insufficient_cp")) {
+        for (var scenario : List.of("toggle", "damage", "cooldown", "direct", "insufficient_cp")) {
             var environment = event.registerEnvironment(AcademyCraft.academy("pain_suppression/" + scenario),
                     new TestEnvironmentDefinition.AllOf(List.of()));
             event.registerTest(AcademyCraft.academy("pain_suppression_" + scenario), new Instance(GameTestData.of(
@@ -98,8 +98,12 @@ public final class PainSuppressionGameTests {
         ABILITY_TESTS.check(helper, !ControlSovereignty.isSovereign(target), "Changing category releases control");
     }
 
+    private static void independentHit(GameTestHelper helper, ServerPlayer target, Runnable action, float expectedDamage) {
+        target.damageCooldownTime = 0;
+        hit(helper, target, action, expectedDamage);
+    }
+
     private static void hit(GameTestHelper helper, ServerPlayer target, Runnable action, float expectedDamage) {
-        target.setInvulnerableTime(0);
         var health = target.getHealth();
         var beforeCp = cp(target);
         action.run();
@@ -111,21 +115,30 @@ public final class PainSuppressionGameTests {
 
     private static void damage(GameTestHelper helper, ServerPlayer target) {
         var source = target.damageSources().generic();
-        hit(helper, target, () -> target.hurtServer(helper.getLevel(), source, 10), 2);
-        hit(helper, target, () -> target.hurtServer(helper.getLevel(), source, 15), 3);
-        hit(helper, target, () -> target.hurtServer(helper.getLevel(), source, 200), 40);
+        independentHit(helper, target, () -> target.hurtServer(helper.getLevel(), source, 10), 2);
+        independentHit(helper, target, () -> target.hurtServer(helper.getLevel(), source, 15), 3);
+        independentHit(helper, target, () -> target.hurtServer(helper.getLevel(), source, 200), 40);
         target.getAttribute(Attributes.MAX_ABSORPTION).setBaseValue(20);
         target.setAbsorptionAmount(20);
-        hit(helper, target, () -> target.hurtServer(helper.getLevel(), source, 5), 0);
+        independentHit(helper, target, () -> target.hurtServer(helper.getLevel(), source, 5), 0);
+        ABILITY_TESTS.check(helper, target.getAbsorptionAmount() < 20, "Absorption must actually intercept the hit");
+    }
+
+    private static void cooldown(GameTestHelper helper, ServerPlayer target) {
+        var source = target.damageSources().generic();
+        hit(helper, target, () -> target.hurtServer(helper.getLevel(), source, 10), 2);
+        hit(helper, target, () -> target.hurtServer(helper.getLevel(), source, 15), 1);
+        hit(helper, target, () -> target.hurtServer(helper.getLevel(), source, 35), 4);
+        hit(helper, target, () -> target.hurtServer(helper.getLevel(), source, 35), 0);
     }
 
     private static void direct(GameTestHelper helper, ServerPlayer target, ServerPlayer attacker) {
         var arc = SkillDamageSource.of(attacker, SKILL_ACTIONS.arcGenerate());
-        hit(helper, target, () -> target.hurtServer(helper.getLevel(), arc, 15), 3);
+        independentHit(helper, target, () -> target.hurtServer(helper.getLevel(), arc, 15), 3);
         var melt = SkillDamageSource.of(attacker, SKILL_ACTIONS.singleHighSpeedElectronBeam());
-        hit(helper, target, () -> target.hurtServer(helper.getLevel(), melt, 10), 10);
+        independentHit(helper, target, () -> target.hurtServer(helper.getLevel(), melt, 10), 10);
         var cta = SkillDamageSource.of(attacker, AddonSkills.MIND_DESTRUCTION.get(), COMBAT.ctaDamage());
-        hit(helper, target, () -> COMBAT.applyVerifiedTrueHealth(target, cta, 20), 7.2f);
+        independentHit(helper, target, () -> COMBAT.applyVerifiedTrueHealth(target, cta, 20), 7.2f);
     }
 
     private static void insufficientCp(GameTestHelper helper, ServerPlayer target) {
@@ -159,6 +172,7 @@ public final class PainSuppressionGameTests {
                 switch (scenario) {
                     case "toggle" -> toggle(helper, target);
                     case "damage" -> damage(helper, target);
+                    case "cooldown" -> cooldown(helper, target);
                     case "direct" -> direct(helper, target, attacker);
                     case "insufficient_cp" -> insufficientCp(helper, target);
                     default -> throw new IllegalArgumentException(scenario);
