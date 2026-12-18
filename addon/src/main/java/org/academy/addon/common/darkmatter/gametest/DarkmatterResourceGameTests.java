@@ -223,7 +223,8 @@ public final class DarkmatterResourceGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var player = createPlayer(helper, 3);
-                var system = ABILITIES.system(player);
+                var power = ABILITIES.system(player).getPlayerCPManager().getAbilityPowerMultiplier(player.getUUID());
+                helper.assertTrue(power > 1, "CP debt scenario requires a calculation bonus");
                 var manager = Darkmatter.resourceService();
                 helper.assertTrue(manager.debugSetPools(player, 20.0f, 0.0f, 0.0f, 0.0f),
                         "Failed to initialize the resource ledger");
@@ -231,7 +232,7 @@ public final class DarkmatterResourceGameTests {
                         "Created MP was not added immediately");
                 var created = manager.getView(player);
                 assertClose(helper, 10.0f, created.createdMatter(), "Created pool mismatch");
-                assertClose(helper, 20.0f, created.createdCpDebt(), "CP debt mismatch");
+                assertClose(helper, 20.0f / power, created.createdCpDebt(), "CP debt mismatch");
 
                 helper.assertTrue(manager.consume(player, 6.0f,
                                 AddonSkills.DARKMATTER_GENERATION.get(), 20),
@@ -239,7 +240,7 @@ public final class DarkmatterResourceGameTests {
                 var consumed = manager.getView(player);
                 assertClose(helper, 4.0f, consumed.createdMatter(),
                         "Consumption did not use created MP first");
-                assertClose(helper, 8.0f, consumed.createdCpDebt(),
+                assertClose(helper, 8.0f / power, consumed.createdCpDebt(),
                         "Consumption released the wrong CP debt share");
                 assertClose(helper, 20.0f, consumed.naturalMatter(),
                         "Natural MP was consumed before created MP");
@@ -247,8 +248,15 @@ public final class DarkmatterResourceGameTests {
                         "Failed to reset the resource ledger");
                 helper.assertTrue(manager.create(player, 2.0f, 0.1f),
                         "Created MP rejected a caller cost below the public floor");
-                assertClose(helper, 2.0f, manager.getView(player).createdCpDebt(),
-                        "Public creation bypassed the one-CP-per-MP debt floor");
+                assertClose(helper, 2.0f / power, manager.getView(player).createdCpDebt(),
+                        "Creation must apply the unit floor before scaling");
+                manager.reconcile(player);
+                assertClose(helper, 2.0f / power, manager.getView(player).createdCpDebt(),
+                        "Reconciliation must preserve discounted CP debt");
+                helper.assertTrue(manager.debugSetPools(player, 0, 2, 2.0f / power, 0),
+                        "Ledger rejected discounted CP debt");
+                helper.assertTrue(!manager.debugSetPools(player, 0, 2, 1.0f / power, 0),
+                        "Ledger accepted debt below the discounted floor");
                 removePlayer(helper, player);
                 helper.succeed();
             }
@@ -259,17 +267,21 @@ public final class DarkmatterResourceGameTests {
             void run(GameTestHelper helper) {
                 var player = createPlayer(helper, 1);
                 var manager = Darkmatter.resourceService();
-                helper.assertTrue(manager.debugSetPools(player, 99.0f, 0.0f, 0.0f, 8.0f),
+                var power = ABILITIES.system(player).getPlayerCPManager().getAbilityPowerMultiplier(player.getUUID());
+                var capacity = 108.0f * power - 8.0f;
+                helper.assertTrue(manager.debugSetPools(player, capacity - 0.5f, 0.0f, 0.0f, 8.0f),
                         "Failed to initialize a reservation-limited natural pool");
+                assertClose(helper, capacity, manager.getView(player).effectiveCapacity(),
+                        "Reservation must be deducted after scaling capacity");
                 helper.runAtTickTime(25, () -> {
-                    assertClose(helper, 100.0f, manager.getView(player).naturalMatter(),
+                    assertClose(helper, capacity, manager.getView(player).naturalMatter(),
                             "Natural MP did not recover to the effective capacity");
                     helper.assertTrue(manager.debugSetPools(
-                                    player, 110.0f, 0.0f, 0.0f, 8.0f),
+                                    player, capacity + 10, 0.0f, 0.0f, 8.0f),
                             "Failed to initialize natural MP above the effective capacity");
                 });
                 helper.runAtTickTime(50, () -> {
-                    assertClose(helper, 110.0f, manager.getView(player).naturalMatter(),
+                    assertClose(helper, capacity + 10, manager.getView(player).naturalMatter(),
                             "Reservation incorrectly truncated existing MP");
                     removePlayer(helper, player);
                     helper.succeed();
@@ -971,8 +983,8 @@ public final class DarkmatterResourceGameTests {
                                 new PlayerTickEvent.Post(player));
                         assertClose(helper, 2 + 8.2f * tick, player.getHealth(),
                                 "Every tick must heal 8 alpha health plus 1% maximum health");
-                        assertClose(helper, 50 - 4 * tick, manager.getView(player).totalMatter(),
-                                "Alpha recovery must spend 4 MP per tick");
+                        assertClose(helper, 50 - 0.04f * tick, manager.getView(player).totalMatter(),
+                                "Alpha recovery must spend 0.04 MP per tick");
                         ABILITY_TESTS.afterEntityTick(
                                 new EntityTickEvent.Post(player));
                         assertClose(helper, 2 + 8.2f * tick, player.getHealth(),
@@ -983,7 +995,8 @@ public final class DarkmatterResourceGameTests {
                     manager.setAlphaPoints(player, 0);
                     helper.assertTrue(DarkmatterRepair.Server.tryPulse(player), "Pure beta recovery failed");
                     assertClose(helper, 19.6f, player.getHealth(), "Beta must heal 1 plus 1% maximum health");
-                    assertClose(helper, 41, manager.getView(player).totalMatter(), "Pure beta must spend 1 MP");
+                    assertClose(helper, 50 - 2 * 0.04f - 0.01f, manager.getView(player).totalMatter(),
+                            "Pure beta must spend 0.01 MP");
 
                     var beforeOffset = ABILITY_TESTS.healthOffset(player);
                     COMBAT.banHeal(player, 19.6f);
@@ -1035,14 +1048,14 @@ public final class DarkmatterResourceGameTests {
                         "Alpha repair restored the wrong integrity fraction");
                 helper.assertTrue(player.getAbsorptionAmount() > 0.0f,
                         "Successful alpha repair did not grant structural absorption");
-                assertClose(helper, 46.0f, manager.getView(player).totalMatter(),
+                assertClose(helper, 50 - 0.04f, manager.getView(player).totalMatter(),
                         "Alpha repair consumed the wrong MP amount");
 
                 DarkmatterItemUtil.setIntegrity(tool, 1.0f);
                 player.setAbsorptionAmount(0.0f);
                 helper.assertTrue(!DarkmatterRepair.Server.tryPulse(player),
                         "Repair consumed a pulse for absorption without damaged equipment");
-                assertClose(helper, 46.0f, manager.getView(player).totalMatter(),
+                assertClose(helper, 50 - 0.04f, manager.getView(player).totalMatter(),
                         "Idle repair consumed MP");
 
                 helper.assertTrue(manager.setAlphaPoints(player, 0),
@@ -1089,7 +1102,8 @@ public final class DarkmatterResourceGameTests {
                 helper.assertTrue(DarkmatterRepair.Server.productivePulses(
                                 player.getUUID()) == 5,
                         "Repair productive-pulse ledger diverged from actual work");
-                assertClose(helper, 40.2f, manager.getView(player).totalMatter(),
+                var spent = 0.04f + 0.01f + (0.04f + 2 * 0.01f) * 0.8f;
+                assertClose(helper, 50 - spent, manager.getView(player).totalMatter(),
                         "Repair costs did not follow beta allocation and the proficiency discount");
                 removePlayer(helper, player);
                 helper.succeed();

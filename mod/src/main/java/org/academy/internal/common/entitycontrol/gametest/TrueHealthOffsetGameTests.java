@@ -37,11 +37,13 @@ import org.academy.api.server.entity.SimulatedLivingDeathEvent;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.HealthOffsetAccess;
+import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
 import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.academy.internal.server.entity.CommittedDeathNotifications;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -138,25 +140,28 @@ public final class TrueHealthOffsetGameTests {
         var protectedCow = helper.spawn(EntityTypes.COW, 11, 2, 3);
         protectedCow.setItemInHand(InteractionHand.MAIN_HAND,
                 new ItemStack(Items.TOTEM_OF_UNDYING));
-        helper.assertTrue(SkillDamageUtil.applyVerifiedTrueHealth(protectedCow, cta, 100), "Totem hit must commit");
-        helper.assertTrue(protectedCow.getHealth() > 0 && !protectedCow.isDeadOrDying(), "Totem must restore life");
-        helper.assertTrue(((HealthOffsetAccess) protectedCow).academy$getHealthOffset() == null,
-                "Totem must clear zero projection");
-
-        var canceled = helper.spawn(EntityTypes.COW, 12, 2, 5);
-        Consumer<LivingDeathEvent> cancelDeath =
-                event -> {
-                    if (event.getEntity() == canceled) event.setCanceled(true);
-                };
-        NeoForge.EVENT_BUS.addListener(cancelDeath);
+        var notifications = new ArrayList<LivingDeathEvent>();
+        Consumer<LivingDeathEvent> cancelNotification = event -> {
+            if (event.getEntity() != protectedCow) return;
+            notifications.add(event);
+            event.setCanceled(true);
+        };
+        NeoForge.EVENT_BUS.addListener(cancelNotification);
         try {
-            SkillDamageUtil.applyVerifiedTrueHealth(canceled, cta, 100);
-            helper.assertTrue(canceled.getHealth() > 0 && !canceled.isDeadOrDying(),
-                    "Canceled death restores life and releases zero projection");
-            helper.assertTrue(((HealthOffsetAccess) canceled).academy$getHealthOffset() == null,
-                    "Canceled death clears offset state");
+            helper.assertTrue(SkillDamageUtil.applyVerifiedTrueHealth(protectedCow, cta, 100), "Totem hit must commit");
+            helper.assertTrue(protectedCow.getHealth() > 0 && !protectedCow.isDeadOrDying(), "Totem must restore life");
+            helper.assertTrue(((HealthOffsetAccess) protectedCow).academy$getHealthOffset() == null,
+                    "Totem must clear zero projection");
+            helper.assertTrue(protectedCow.getMainHandItem().isEmpty(), "Totem must be consumed");
+            helper.assertTrue(notifications.isEmpty(), "Totem must prevent death notification");
+            helper.assertTrue(SkillDamageUtil.applyVerifiedTrueHealth(protectedCow, cta, 100),
+                    "Follow-up lethal hit must commit");
+            helper.assertTrue(protectedCow.isDeadOrDying(), "Consumed totem cannot protect twice");
+            helper.assertTrue(notifications.size() == 1 && notifications.getFirst() instanceof SimulatedLivingDeathEvent
+                            && !notifications.getFirst().isCanceled(),
+                    "Committed death must send one non-cancellable notification");
         } finally {
-            NeoForge.EVENT_BUS.unregister(cancelDeath);
+            NeoForge.EVENT_BUS.unregister(cancelNotification);
         }
 
         var previousHit = ((HealthOffsetAccess) (Object) locked).academy$getHealthOffset().lastHit;
@@ -187,10 +192,18 @@ public final class TrueHealthOffsetGameTests {
             }
         };
         opaque.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
-        helper.assertTrue(!SkillDamageUtil.applyVerifiedTrueHealth(opaque, cta, 30),
-                "An unhooked constant getter must not report projected success");
-        helper.assertTrue(((HealthOffsetAccess) opaque).academy$getHealthOffset() == null,
-                "Unsupported getter cannot retain a phantom offset");
+        try {
+            close(helper, 100, EntityControlApi.getTrueHealth(opaque), "Initial combat health");
+            for (var hit = 1; hit <= 2; hit++) {
+                helper.assertTrue(SkillDamageUtil.applyVerifiedTrueHealth(opaque, cta, 30),
+                        "Verified damage must reach the combat reader");
+                close(helper, 100, opaque.getHealth(), "Constant getter must remain unchanged");
+                close(helper, 100 - hit * 30, EntityControlApi.getTrueHealth(opaque),
+                        "Combat health must accumulate damage despite a constant getter");
+            }
+        } finally {
+            TrueHealthOffsetRuntime.clear(opaque);
+        }
         var enhanced = ModList.get().isLoaded("academy_hack");
         var inlined = Arrays.stream(LivingEntity.class.getDeclaredMethods())
                 .noneMatch(method -> method.getName().contains("academy$inlineOffsetRead"));

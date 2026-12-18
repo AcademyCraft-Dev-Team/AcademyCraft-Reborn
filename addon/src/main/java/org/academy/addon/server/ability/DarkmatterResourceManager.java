@@ -250,7 +250,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
         if (!supportsMatter(player) || !Float.isFinite(natural) || !Float.isFinite(created)
                 || !Float.isFinite(cpDebt) || !Float.isFinite(reserved)
                 || natural < 0.0f || created < 0.0f || cpDebt < 0.0f || reserved < 0.0f
-                || cpDebt + EPSILON < created * MIN_CREATED_CP_PER_UNIT
+                || cpDebt + EPSILON < minimumDebt(player, created)
                 || created <= EPSILON && cpDebt > EPSILON
                 || reserved > getBaseCapacity(player) + EPSILON) return false;
         var data = playerDataManager.getData(player.getUUID());
@@ -292,7 +292,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
         }
 
         changed |= ensureInitialized(data, player);
-        var minimumDebt = state.getCreatedMatter() * MIN_CREATED_CP_PER_UNIT;
+        var minimumDebt = minimumDebt(player, state.getCreatedMatter());
         if (state.getCreatedCpDebt() + EPSILON < minimumDebt) {
             state.setCreatedCpDebt(minimumDebt);
             changed = true;
@@ -398,6 +398,11 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
     static float baseCapacity(int abilityLevel, float powerMultiplier) {
         var level = Math.clamp(abilityLevel, 0, 5);
         return (BASE_MATTER + level * level * MATTER_PER_LEVEL_SQUARED) * powerMultiplier;
+    }
+
+    private float minimumDebt(ServerPlayer player, float created) {
+        return created * creationUnitCost(MIN_CREATED_CP_PER_UNIT,
+                playerCPManager.getAbilityPowerMultiplier(player.getUUID()));
     }
 
     static float creationUnitCost(float cpPerUnit, float powerMultiplier) {
