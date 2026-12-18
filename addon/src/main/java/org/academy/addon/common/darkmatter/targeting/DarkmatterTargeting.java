@@ -1,9 +1,5 @@
 package org.academy.addon.common.darkmatter.targeting;
 
-import org.academy.addon.registry.AddonSkills;
-
-import org.academy.addon.common.darkmatter.Darkmatter;
-
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -15,15 +11,15 @@ import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
-import org.academy.api.common.damage.SkillDamageSource;
-import org.academy.internal.server.ability.HostileTargets;
-import org.academy.internal.server.team.TeamRelations;
+import org.academy.addon.common.darkmatter.Darkmatter;
 import org.academy.addon.common.world.entity.ability.DarkmatterBeetle;
-import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
-import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.api.common.damage.SkillDamageSource;
 import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
+
+import static org.academy.AcademyServices.COMBAT;
 
 public final class DarkmatterTargeting {
     private static final ThreadLocal<PvpBypass> PVP_BYPASS = new ThreadLocal<>();
@@ -38,8 +34,8 @@ public final class DarkmatterTargeting {
     public static boolean areAllied(Entity first, Entity second) {
         if (first == null || second == null) return false;
         if (first == second
-                || TeamRelations.areAllied(first, second)
-                || TeamRelations.areAllied(second, first)) return true;
+                || COMBAT.areAllied(first, second)
+                || COMBAT.areAllied(second, first)) return true;
         if (first instanceof DarkmatterBeetle beetle && beetle.isOwnerAlly(second)) return true;
         return second instanceof DarkmatterBeetle beetle && beetle.isOwnerAlly(first);
     }
@@ -50,7 +46,7 @@ public final class DarkmatterTargeting {
         if (target instanceof Player player && (player.isCreative() || player.isSpectator())) {
             return false;
         }
-        if (PvpSetting.shouldPrevent(owner, target)) return false;
+        if (COMBAT.preventsPvp(owner, target)) return false;
         if (areAllied(owner, target)) return false;
         return !(target instanceof TamableAnimal tame && tame.isOwnedBy(owner));
     }
@@ -75,8 +71,8 @@ public final class DarkmatterTargeting {
                 || areAllied(owner, targetOwner)) return false;
         if (owner instanceof ServerPlayer player) {
             return target instanceof Player
-                    ? PvpSetting.protectionReason(player, target) == PvpSetting.ProtectionReason.NONE
-                    : !FriendlyFireSetting.shouldPrevent(player, target);
+                    ? COMBAT.allowsPvp(player, target)
+                    : !COMBAT.preventsFriendlyFire(player, target);
         }
         return !(target instanceof Player) || ownerRef == null;
     }
@@ -91,7 +87,7 @@ public final class DarkmatterTargeting {
     public static boolean isEnemyTarget(ServerPlayer owner, LivingEntity target) {
         if (!isAttackableBy(owner, target)) return false;
         if (target instanceof Player) return true;
-        return HostileTargets.isMarked(owner, target)
+        return COMBAT.isHostile(owner, target)
                 || target instanceof Enemy
                 || target instanceof Mob mob && mob.getTarget() == owner;
     }

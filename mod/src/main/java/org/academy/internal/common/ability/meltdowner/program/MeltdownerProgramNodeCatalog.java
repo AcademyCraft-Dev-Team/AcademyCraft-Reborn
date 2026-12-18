@@ -7,9 +7,9 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.StringRepresentable;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
-import org.academy.internal.common.ability.program.ProgramPowerScale;
-import org.academy.internal.common.ability.AbilityCategoryNames;
-import org.academy.internal.common.ability.program.registry.ProgramNodeLookup;
+import org.academy.api.common.ability.program.ProgramPowerScale;
+import org.academy.api.common.ability.AbilityCategoryNames;
+import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 
 import java.util.*;
 import java.util.function.Function;

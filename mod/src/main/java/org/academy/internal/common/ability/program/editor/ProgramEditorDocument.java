@@ -1,8 +1,8 @@
 package org.academy.internal.common.ability.program.editor;
 
+import org.academy.api.common.ability.program.ProgramCatalogs;
 import org.academy.internal.common.ability.program.compile.ProgramGraphValidator;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
-
 import com.google.gson.JsonElement;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.*;
@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
-public final class ProgramEditorDocument {
+public final class ProgramEditorDocument implements ProgramCatalogs.Document {
     private static final int MAX_NODE_ID = 1_000_000;
 
     private final AbilityProgram program;
@@ -424,7 +424,7 @@ public final class ProgramEditorDocument {
     public record EditResult(
             @Nullable ProgramEditorDocument document,
             @Nullable ProgramDiagnostic diagnostic
-    ) {
+    ) implements ProgramCatalogs.EditResult {
         public EditResult {
             if ((document == null) == (diagnostic == null)) {
                 throw new IllegalArgumentException("Program edit result needs exactly one outcome");

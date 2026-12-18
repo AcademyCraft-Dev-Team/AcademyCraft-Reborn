@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.api.common.ability.program.ProgramVmDiagnostic;
 import org.academy.api.common.ability.program.ProgramStructureOperationResult;
 import org.junit.jupiter.api.Test;
 

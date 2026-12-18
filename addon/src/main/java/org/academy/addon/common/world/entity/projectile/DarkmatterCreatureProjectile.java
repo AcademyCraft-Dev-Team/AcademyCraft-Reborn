@@ -1,8 +1,5 @@
 package org.academy.addon.common.world.entity.projectile;
 
-import org.academy.addon.registry.AddonSkills;
-import org.academy.addon.registry.AddonItems;
-
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,14 +22,17 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
-import org.academy.addon.server.ability.DarkmatterGraphEffects;
-import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.addon.common.darkmatter.damage.DarkmatterLawMark;
 import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
-import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.addon.common.world.entity.ability.DarkmatterBeetle;
+import org.academy.addon.registry.AddonItems;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.server.ability.DarkmatterGraphEffects;
+import org.academy.api.common.damage.SkillDamageSource;
 
 import java.util.UUID;
+
+import static org.academy.AcademyServices.SKILL_ACTIONS;
 
 public final class DarkmatterCreatureProjectile extends AbstractArrow implements ItemSupplier {
     private static final Identifier PENETRATION_ID =
@@ -123,7 +123,7 @@ public final class DarkmatterCreatureProjectile extends AbstractArrow implements
             return;
         }
         var hurt = outputAdjustmentBypassed
-                ? OutputControl.callWithoutOutputAdjustment(() -> hurtWithPenetration(
+                ? SKILL_ACTIONS.callWithoutOutputAdjustment(() -> hurtWithPenetration(
                 level,
                 target,
                 SkillDamageSource.of(owner, AddonSkills.DARKMATTER_CREATION.get()),

@@ -1,12 +1,9 @@
 package org.academy.addon.common.mentalout.precision;
 
-import org.academy.internal.common.ability.program.precision.PrecisionGraph;
-
-import org.academy.addon.common.mentalout.precision.PrecisionOperationManager;
-
-import org.academy.addon.common.mentalout.precision.PrecisionOperationResultPacketTest;
-
 import io.netty.buffer.Unpooled;
+import org.academy.addon.common.mentalout.precision.PrecisionOperationManager;
+import org.academy.addon.common.mentalout.precision.PrecisionOperationResultPacketTest;
+import org.academy.api.common.ability.program.precision.PrecisionGraph;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;

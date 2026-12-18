@@ -3,7 +3,7 @@ package org.academy.api.common.ability.aeromanip;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.LegacyMotionUnits;
 import org.academy.api.common.structure.StructurePhysicsControl;
-import org.academy.internal.common.ability.program.ProgramPowerScale;
+import org.academy.api.common.ability.program.ProgramPowerScale;
 
 import java.util.List;
 

@@ -37,7 +37,7 @@ public final class TemporalReplayCoordinationGameTests {
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(AcademyCraft.academy("time/replay_coordination"),
                 new TestEnvironmentDefinition.AllOf(List.of()));
-        var data = org.academy.internal.common.gametest.GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
+        var data = org.academy.api.common.gametest.GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
                 40, 0, true, Rotation.NONE, false, 1, 1, false, 16);
         event.registerTest(AcademyCraft.academy("time_replay_coordination"), new Instance(data));
     }

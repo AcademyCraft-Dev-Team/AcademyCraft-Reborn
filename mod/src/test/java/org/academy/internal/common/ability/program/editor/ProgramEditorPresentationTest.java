@@ -1,16 +1,14 @@
 package org.academy.internal.common.ability.program.editor;
 
+import org.academy.api.common.ability.program.ProgramCatalogs;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramEditorLayout;
 import org.academy.api.common.ability.program.ProgramGraph;
-import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds;
-import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds;
-import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeIds;
-import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
+import org.academy.api.common.ability.program.compile.ProgramBookCodec;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -44,7 +42,7 @@ class ProgramEditorPresentationTest {
             var entry = definition.editorCatalog().entry(type);
             assertNotNull(entry);
             assertFalse(entry.visible());
-            assertEquals(ProgramEditorNodeCatalog.PresentationStatus.RETIRED, entry.presentationStatus());
+            assertEquals(ProgramCatalogs.PresentationStatus.RETIRED, entry.presentationStatus());
         }
         var bytes = ProgramBookCodec.encodeProgram(document.program());
         var result = ProgramBookCodec.decodeProgram(bytes);
@@ -65,7 +63,7 @@ class ProgramEditorPresentationTest {
         assertNotNull(entry.presentationStatus().titleTranslationKey());
         assertNotNull(entry.presentationStatus().descriptionTranslationKey());
         var visible = copyWithId(entry, Identifier.parse("test:program/custom_value"), true);
-        assertEquals(ProgramEditorNodeCatalog.PresentationStatus.AVAILABLE, visible.presentationStatus());
+        assertEquals(ProgramCatalogs.PresentationStatus.AVAILABLE, visible.presentationStatus());
         assertNull(visible.presentationStatus().titleTranslationKey());
         assertNull(visible.presentationStatus().descriptionTranslationKey());
         assertSame(entry.type(), visible.type());

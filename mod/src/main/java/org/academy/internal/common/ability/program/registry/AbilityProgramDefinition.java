@@ -1,15 +1,15 @@
 package org.academy.internal.common.ability.program.registry;
 
+import org.academy.api.common.ability.program.registry.AbilityProgramSpatialRanges;
+import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 import org.academy.internal.common.ability.program.CommonProgramExecutors;
 import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 import org.academy.internal.common.ability.program.ProgramGroupAction;
 import org.academy.internal.common.ability.program.ProgramNodeExtensionIndex;
 import org.academy.internal.common.ability.program.migrate.ProgramGraphMigrations;
-
-import org.academy.internal.common.ability.program.compile.ProgramCompileResult;
+import org.academy.api.common.ability.program.compile.ProgramCompileResult;
 import org.academy.internal.common.ability.program.compile.ProgramCompiler;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
-
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.profiler.AcademyProfiler;

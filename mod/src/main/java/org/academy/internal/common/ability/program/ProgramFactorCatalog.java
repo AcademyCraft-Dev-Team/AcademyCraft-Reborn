@@ -12,7 +12,7 @@ import org.academy.internal.common.ability.electromaster.program.ElectromasterPr
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;

@@ -1,6 +1,6 @@
 package org.academy.addon.client.mentalout;
-import org.academy.internal.client.ability.program.PrecisionEditorGeometry;
 
+import org.academy.api.client.ability.program.PrecisionEditorGeometry;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;

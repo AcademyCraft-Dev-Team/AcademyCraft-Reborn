@@ -29,7 +29,7 @@ import org.academy.api.common.ability.SyncTypes;
 import org.academy.api.common.data.AbilityData;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.gametest.GameTestData;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.ability.PlayerCPManager;
 

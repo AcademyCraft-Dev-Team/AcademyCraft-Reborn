@@ -25,7 +25,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.time.*;
-import org.academy.internal.common.gametest.GameTestData;
+import org.academy.api.common.gametest.GameTestData;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;

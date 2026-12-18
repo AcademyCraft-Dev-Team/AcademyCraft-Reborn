@@ -1,12 +1,12 @@
 package org.academy.addon.server.ability;
 
-import org.academy.api.server.ability.AbilitySoundFeedback;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
-import org.academy.addon.common.network.MentaloutVisualPacket;
 import org.academy.addon.common.network.MentaloutVisualPacket.Kind;
-import org.academy.internal.server.ability.AbilityVisualBroadcast;
+import org.academy.addon.common.network.MentaloutVisualPacket;
+import org.academy.api.server.ability.AbilitySoundFeedback;
+import org.academy.api.server.ability.AbilityVisualBroadcast;
 
 public final class MentaloutVisualEffects {
     private MentaloutVisualEffects() {

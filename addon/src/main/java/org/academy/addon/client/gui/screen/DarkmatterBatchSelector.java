@@ -1,13 +1,13 @@
 package org.academy.addon.client.gui.screen;
 
 import net.minecraft.network.chat.Component;
+import org.academy.addon.common.darkmatter.skills.lv1.DarkmatterShaping;
+import org.academy.api.client.gui.chrome.SkillGuiTokens;
 import org.academy.api.client.gui.layout.Gravity;
 import org.academy.api.client.gui.widget.ButtonWidget;
 import org.academy.api.client.gui.widget.FrameLayoutWidget;
 import org.academy.api.client.gui.widget.TextInputWidget;
 import org.academy.api.client.gui.widget.TextWidget;
-import org.academy.internal.client.gui.chrome.SkillGuiTokens;
-import org.academy.addon.common.darkmatter.skills.lv1.DarkmatterShaping;
 
 final class DarkmatterBatchSelector extends FrameLayoutWidget {
     static final int WIDTH = 102;

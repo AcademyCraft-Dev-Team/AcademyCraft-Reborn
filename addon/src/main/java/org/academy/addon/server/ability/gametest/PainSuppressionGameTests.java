@@ -1,9 +1,5 @@
 package org.academy.addon.server.ability.gametest;
 
-import org.academy.addon.registry.AddonSkills;
-
-import org.academy.addon.registry.AddonAbilityCategories;
-
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -24,22 +20,20 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
+import org.academy.addon.common.mentalout.skills.lv4.PainSuppression;
+import org.academy.addon.registry.AddonAbilityCategories;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.academy.api.common.attribute.PlayerAttributes;
 import org.academy.api.common.damage.SkillDamageSource;
-import org.academy.internal.common.ability.AbilityCategories;
-import org.academy.internal.common.ability.Skills;
-import org.academy.addon.common.mentalout.skills.lv4.PainSuppression;
-import org.academy.internal.common.gametest.GameTestData;
-import org.academy.internal.common.world.damagesource.DamageTypes;
-import org.academy.internal.common.world.damagesource.SkillDamageUtil;
-import org.academy.internal.server.ability.AbilitySystemServer;
-import org.academy.internal.server.ability.gametest.AbilityGameTestSetup;
-import org.academy.api.common.ability.sovereignty.ControlSovereignty;
+import org.academy.api.common.gametest.GameTestData;
 
 import java.util.List;
 
-import static org.academy.internal.server.ability.gametest.HostileTargetGameTests.check;
-import static org.academy.internal.server.ability.gametest.HostileTargetGameTests.player;
+import static org.academy.AcademyServices.ABILITIES;
+import static org.academy.AcademyServices.ABILITY_TESTS;
+import static org.academy.AcademyServices.COMBAT;
+import static org.academy.AcademyServices.SKILL_ACTIONS;
 
 @EventBusSubscriber
 public final class PainSuppressionGameTests {
@@ -62,8 +56,8 @@ public final class PainSuppressionGameTests {
     }
 
     private static void prepare(GameTestHelper helper, ServerPlayer player) {
-        var system = AbilitySystemServer.getSystem(player);
-        AbilityGameTestSetup.initialize(helper, player, AddonAbilityCategories.MENTALOUT.get(), 4, 1000);
+        var system = ABILITIES.system(player);
+        ABILITY_TESTS.initialize(helper, player, AddonAbilityCategories.MENTALOUT.get(), 4, 1000);
         system.addPlayerSkill(player, AddonSkills.PAIN_SUPPRESSION.get().getKeyString());
         var data = system.getPlayerData(player.getUUID());
         data.setAcademyMaxCp(1000);
@@ -75,33 +69,33 @@ public final class PainSuppressionGameTests {
     }
 
     private static float intensity(ServerPlayer player) {
-        return AbilitySystemServer.getSystem(player).getPlayerCalculationIntensity(player.getUUID());
+        return ABILITIES.system(player).getPlayerCalculationIntensity(player.getUUID());
     }
 
     private static float cp(ServerPlayer player) {
-        return AbilitySystemServer.getSystem(player).getPlayerAvailableCP(player.getUUID());
+        return ABILITIES.system(player).getPlayerAvailableCP(player.getUUID());
     }
 
     private static void near(GameTestHelper helper, double expected, double actual, String message) {
-        check(helper, Math.abs(expected - actual) < 0.001, message + ": expected=" + expected + ", actual=" + actual);
+        ABILITY_TESTS.check(helper, Math.abs(expected - actual) < 0.001, message + ": expected=" + expected + ", actual=" + actual);
     }
 
     private static void toggle(GameTestHelper helper, ServerPlayer target) {
-        check(helper, ControlSovereignty.isSovereign(target), "Pain suppression grants control");
+        ABILITY_TESTS.check(helper, ControlSovereignty.isSovereign(target), "Pain suppression grants control");
         near(helper, 1000 - 40 * intensity(target), cp(target), "Enabling reserves exactly 40 CP");
         near(helper, 8, target.getAttributeValue(PlayerAttributes.TRUE_RESISTANCE), "Enabling grants 8 resistance immediately");
         PainSuppression.Server.sync(target);
         near(helper, 1000 - 40 * intensity(target), cp(target), "Maintenance must not accumulate");
         target.getAttribute(PlayerAttributes.TRUE_RESISTANCE).setBaseValue(2);
         PainSuppression.Server.setActive(target, false);
-        check(helper, !ControlSovereignty.isSovereign(target), "Disabling releases control");
+        ABILITY_TESTS.check(helper, !ControlSovereignty.isSovereign(target), "Disabling releases control");
         near(helper, 2, target.getAttributeValue(PlayerAttributes.TRUE_RESISTANCE), "Disabling removes only this skill's modifier");
         near(helper, 1000, cp(target), "Disabling releases maintenance CP");
         PainSuppression.Server.setActive(target, true);
-        AbilityGameTestSetup.initialize(helper, target, AbilityCategories.ELECTROMASTER.get(), 4, 1000);
+        ABILITY_TESTS.initialize(helper, target, SKILL_ACTIONS.electromaster(), 4, 1000);
         PainSuppression.Server.sync(target);
         near(helper, 2, target.getAttributeValue(PlayerAttributes.TRUE_RESISTANCE), "Changing category removes the skill modifier");
-        check(helper, !ControlSovereignty.isSovereign(target), "Changing category releases control");
+        ABILITY_TESTS.check(helper, !ControlSovereignty.isSovereign(target), "Changing category releases control");
     }
 
     private static void hit(GameTestHelper helper, ServerPlayer target, Runnable action, float expectedDamage) {
@@ -126,20 +120,20 @@ public final class PainSuppressionGameTests {
     }
 
     private static void direct(GameTestHelper helper, ServerPlayer target, ServerPlayer attacker) {
-        var arc = SkillDamageSource.of(attacker, Skills.ARC_GENERATE.get());
+        var arc = SkillDamageSource.of(attacker, SKILL_ACTIONS.arcGenerate());
         hit(helper, target, () -> target.hurtServer(helper.getLevel(), arc, 15), 3);
-        var melt = SkillDamageSource.of(attacker, Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get());
+        var melt = SkillDamageSource.of(attacker, SKILL_ACTIONS.singleHighSpeedElectronBeam());
         hit(helper, target, () -> target.hurtServer(helper.getLevel(), melt, 10), 10);
-        var cta = SkillDamageSource.of(attacker, AddonSkills.MIND_DESTRUCTION.get(), DamageTypes.CTA);
-        hit(helper, target, () -> SkillDamageUtil.applyVerifiedTrueHealth(target, cta, 20), 7.2f);
+        var cta = SkillDamageSource.of(attacker, AddonSkills.MIND_DESTRUCTION.get(), COMBAT.ctaDamage());
+        hit(helper, target, () -> COMBAT.applyVerifiedTrueHealth(target, cta, 20), 7.2f);
     }
 
     private static void insufficientCp(GameTestHelper helper, ServerPlayer target) {
-        var system = AbilitySystemServer.getSystem(target);
+        var system = ABILITIES.system(target);
         system.getPlayerData(target.getUUID()).getCpData().setAvailableCP(1);
         target.hurtServer(helper.getLevel(), target.damageSources().generic(), 15);
-        check(helper, !AddonSkills.PAIN_SUPPRESSION.get().isEnabled(target), "Unaffordable damage charge must disable the skill");
-        check(helper, !ControlSovereignty.isSovereign(target), "Failed payment releases control immediately");
+        ABILITY_TESTS.check(helper, !AddonSkills.PAIN_SUPPRESSION.get().isEnabled(target), "Unaffordable damage charge must disable the skill");
+        ABILITY_TESTS.check(helper, !ControlSovereignty.isSovereign(target), "Failed payment releases control immediately");
         near(helper, 0, target.getAttributeValue(PlayerAttributes.TRUE_RESISTANCE), "Failed payment must remove resistance immediately");
         near(helper, 1 + 40 * intensity(target), cp(target), "Failed payment must release maintenance without creating negative CP");
     }
@@ -158,8 +152,8 @@ public final class PainSuppressionGameTests {
 
         @Override
         public void run(GameTestHelper helper) {
-            var target = player(helper, 2);
-            var attacker = player(helper, 8);
+            var target = ABILITY_TESTS.player(helper, 2);
+            var attacker = ABILITY_TESTS.player(helper, 8);
             try {
                 prepare(helper, target);
                 switch (scenario) {

@@ -1,31 +1,30 @@
 package org.academy.addon.common.mentalout.precision;
 
-import org.academy.internal.common.ability.program.precision.PrecisionGraph;
-
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
-import org.academy.api.common.entitycontrol.MentalControlApi;
 import org.academy.api.common.ability.program.*;
-import org.academy.internal.common.ability.program.*;
-import org.academy.internal.common.ability.program.compile.CompiledProgram;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeCatalog;
-import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeIds;
-import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
-import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
+import org.academy.api.common.ability.program.ProgramRuntime.*;
+import org.academy.api.common.ability.program.compile.CompiledProgram;
+import org.academy.api.common.ability.program.precision.PrecisionGraph;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
+import org.academy.api.common.entitycontrol.MentalControlApi;
 
 import java.util.*;
 import java.util.function.LongSupplier;
 
+import static org.academy.AcademyServices.PROGRAM_CATALOGS;
+import static org.academy.AcademyServices.PROGRAM_RUNTIME;
+
 final class PrecisionProgramExecutionBridge {
     private static final int MAX_FUEL = PrecisionGraph.MAX_NODES * PrecisionGraph.MAX_NODES + 1;
-    private static final Map<Identifier, ProgramNodeExecutor<?>> PRECISION_EXECUTORS =
+    private static final Map<Identifier, NodeHandler<?>> PRECISION_EXECUTORS =
             createPrecisionExecutors();
 
     private PrecisionProgramExecutionBridge() {
     }
 
-    static ProgramExecutorLookup categoryExecutors() {
+    static Handlers categoryExecutors() {
         return PRECISION_EXECUTORS::get;
     }
 
@@ -56,7 +55,7 @@ final class PrecisionProgramExecutionBridge {
             ProgramTargetResolver targetResolver,
             ProgramActionTransaction transaction,
             NativeNodeHandler nodeHandler,
-            ProgramInvocationContext invocation,
+            Invocation invocation,
             LongSupplier worldGameTime
     ) {
         var execution = prepareNative(
@@ -77,13 +76,13 @@ final class PrecisionProgramExecutionBridge {
             ProgramTargetResolver targetResolver,
             ProgramActionTransaction transaction,
             NativeNodeHandler nodeHandler,
-            ProgramInvocationContext invocation,
+            Invocation invocation,
             LongSupplier worldGameTime
     ) {
         var environment = new NativeEnvironment(runtimeView, targetResolver, nodeHandler);
         return new NativeExecution(
-                new ProgramVm.Session(program),
-                new ProgramExecutionFrame(
+                PROGRAM_RUNTIME.session(program),
+                PROGRAM_RUNTIME.frame(
                         transaction, environment, invocation, worldGameTime)
         );
     }
@@ -98,13 +97,13 @@ final class PrecisionProgramExecutionBridge {
         return NativeResult.failure(diagnostic, result.nodeId(), result.diagnostic());
     }
 
-    record NativeExecution(ProgramVm.Session session, ProgramExecutionFrame frame) {
+    record NativeExecution(Session session, Frame frame) {
         ProgramVmResult run(long gameTime) {
             return run(gameTime, MAX_FUEL);
         }
 
         ProgramVmResult run(long gameTime, int fuel) {
-            return session.run(gameTime, fuel, AbilityProgramDefinitions.precision().executors(), frame);
+            return session.run(gameTime, fuel, PROGRAM_CATALOGS.precision().executors(), frame);
         }
     }
 
@@ -140,12 +139,12 @@ final class PrecisionProgramExecutionBridge {
             ActionFactory actionFactory
     ) {
         var trace = new Trace(values, flowTrace, runtimeView, targetResolver, actionFactory);
-        var frame = new ProgramExecutionFrame(transaction, trace);
-        var result = new ProgramVm.Session(program).run(
+        var frame = PROGRAM_RUNTIME.frame(transaction, trace);
+        var result = PROGRAM_RUNTIME.session(program).run(
                 gameTime,
                 MAX_FUEL,
-                org.academy.internal.common.ability.program.registry.ProgramExecutorLookup.firstOf(
-                        categoryExecutors(), AbilityProgramDefinitions.precision().executors()),
+                Handlers.firstOf(
+                        categoryExecutors(), PROGRAM_CATALOGS.precision().executors()),
                 frame
         );
         if (result.status() == ProgramVmResult.Status.COMPLETED && trace.complete()) {
@@ -157,8 +156,8 @@ final class PrecisionProgramExecutionBridge {
         return ReplayResult.failure(diagnostic, result.nodeId(), result.diagnostic());
     }
 
-    private static Map<Identifier, ProgramNodeExecutor<?>> createPrecisionExecutors() {
-        var result = new HashMap<Identifier, ProgramNodeExecutor<?>>();
+    private static Map<Identifier, NodeHandler<?>> createPrecisionExecutors() {
+        var result = new HashMap<Identifier, NodeHandler<?>>();
         result.put(PrecisionProgramNodeIds.FILTER_MENTAL_IMMUNITY,
                 (context, _, inputs) -> ProgramImmunityFilter.execute(inputs,
                         target -> target instanceof LivingEntity living && MentalControlApi.hasMentalProtection(living)));
@@ -234,7 +233,7 @@ final class PrecisionProgramExecutionBridge {
     @FunctionalInterface
     interface NativeNodeHandler {
         ProgramNodeStep execute(
-                ProgramVmContext context,
+                NodeContext context,
                 PrecisionGraph.NodeKind kind,
                 PrecisionProgramNodeCatalog.PrecisionConfiguration configuration,
                 ProgramInputView inputs
@@ -242,15 +241,15 @@ final class PrecisionProgramExecutionBridge {
     }
 
     private record TraceExecutor(PrecisionGraph.NodeKind kind)
-                implements ProgramNodeExecutor<PrecisionProgramNodeCatalog.PrecisionConfiguration> {
+                implements NodeHandler<PrecisionProgramNodeCatalog.PrecisionConfiguration> {
 
         @Override
             public ProgramNodeStep execute(
-                    ProgramVmContext context,
+                    NodeContext context,
                     PrecisionProgramNodeCatalog.PrecisionConfiguration configuration,
                     ProgramInputView inputs
             ) {
-                var frame = context.attachment(ProgramExecutionFrame.class).orElseThrow();
+                var frame = context.attachment(Frame.class).orElseThrow();
                 var nativeEnvironment = frame.environment(NativeEnvironment.class).orElse(null);
                 if (nativeEnvironment != null) {
                     if (kind == PrecisionGraph.NodeKind.CASTER) {

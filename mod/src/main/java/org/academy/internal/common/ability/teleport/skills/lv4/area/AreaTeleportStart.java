@@ -2,7 +2,6 @@ package org.academy.internal.common.ability.teleport.skills.lv4.area;
 
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
-
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -29,7 +28,7 @@ import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.ability.teleport.TeleportDevices;
 import org.academy.internal.common.ability.teleport.area.AreaTeleportState;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSync;

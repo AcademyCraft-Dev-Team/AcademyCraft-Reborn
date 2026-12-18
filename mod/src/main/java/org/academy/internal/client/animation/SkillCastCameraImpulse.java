@@ -1,5 +1,6 @@
 package org.academy.internal.client.animation;
 
+import org.academy.api.client.animation.MotionCurves;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.Mth;
@@ -8,7 +9,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
-import org.academy.AcademyCraft;
 import org.academy.internal.client.time.TemporalPresentationClock;
 
 @EventBusSubscriber(Dist.CLIENT)

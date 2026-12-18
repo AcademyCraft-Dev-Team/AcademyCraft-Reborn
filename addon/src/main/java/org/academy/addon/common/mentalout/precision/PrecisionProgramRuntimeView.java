@@ -8,13 +8,14 @@ import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.projectile.Projectile;
-import org.academy.internal.server.team.TeamRelations;
 import org.academy.addon.common.mentalout.control.MentalControlRuntime;
-import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
-import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.academy.api.common.ability.program.ProgramRuntime.*;
 
 import java.util.LinkedHashSet;
 import java.util.List;
+
+import static org.academy.AcademyServices.COMBAT;
+import static org.academy.AcademyServices.PROGRAM_RUNTIME;
 
 interface PrecisionProgramRuntimeView {
     Object caster();
@@ -81,7 +82,7 @@ interface PrecisionProgramRuntimeView {
             var area = queryArea();
             if (!org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
                 return entitySet(area.entities(player, type, range,
-                        entity -> entity.isAlive() && !entity.isRemoved() && !PvpSetting.shouldPrevent(player, entity)));
+                        entity -> entity.isAlive() && !entity.isRemoved() && !COMBAT.preventsPvp(player, entity)));
             }
             var level = player.level();
             var origin = player.position();
@@ -91,18 +92,18 @@ interface PrecisionProgramRuntimeView {
                     new net.minecraft.world.phys.AABB(origin, origin).inflate(localRadius),
                     entity -> entity != player && entity.isAlive() && !entity.isRemoved()
                             && !entity.isSpectator()
-                            && !PvpSetting.shouldPrevent(player, entity)
+                            && !COMBAT.preventsPvp(player, entity)
                             && origin.distanceToSqr(entity.position()) <= localSq
                             && (area.contains(entity.position())
-                                    || org.academy.internal.common.ability.program.ProgramProjection.loaded(level, entity.blockPosition()) != null
+                                    || PROGRAM_RUNTIME.loaded(level, entity.blockPosition()) != null
                                             && level.mayInteract(player, entity.blockPosition()))));
             if (range > localRadius) {
-                org.academy.internal.common.ability.program.ProgramProjectionIndex.distant(
+                PROGRAM_RUNTIME.distant(
                         player, level, origin, localRadius, range, entity -> {
                             if (type.isInstance(entity) && entity != player && entity.isAlive() && !entity.isRemoved()
                                     && !entity.isSpectator()
-                                    && !PvpSetting.shouldPrevent(player, entity)
-                                    && org.academy.internal.common.ability.program.ProgramProjection.loaded(level, entity.blockPosition()) != null
+                                    && !COMBAT.preventsPvp(player, entity)
+                                    && PROGRAM_RUNTIME.loaded(level, entity.blockPosition()) != null
                                     && level.mayInteract(player, entity.blockPosition())) {
                                 results.add(entity);
                             }
@@ -140,7 +141,7 @@ interface PrecisionProgramRuntimeView {
             if (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
                 var pos = entity.blockPosition();
                 return entity.position().distanceToSqr(player.position()) <= limit * limit
-                        && org.academy.internal.common.ability.program.ProgramProjection.loaded(player.level(), pos) != null
+                        && PROGRAM_RUNTIME.loaded(player.level(), pos) != null
                         && player.level().mayInteract(player, pos);
             }
             return queryArea().contains(entity.position(), limit);
@@ -148,9 +149,9 @@ interface PrecisionProgramRuntimeView {
 
         @Override
         public boolean ally(Object value) {
-            return value == player || value instanceof Entity entity && (TeamRelations.areAllied(player, entity)
+            return value == player || value instanceof Entity entity && (COMBAT.areAllied(player, entity)
                     || entity instanceof LivingEntity living
-                    && FriendlyFireSetting.shouldPrevent(player, living));
+                    && COMBAT.preventsFriendlyFire(player, living));
         }
 
         @Override
@@ -211,9 +212,9 @@ interface PrecisionProgramRuntimeView {
             return player.getRandom().nextInt(bound);
         }
 
-        private org.academy.internal.common.ability.program.ProgramReach.Area queryArea() {
-            return org.academy.internal.common.ability.program.ProgramReach.query(player,
-                    org.academy.internal.common.ability.program.registry.PrecisionProgramNodeCatalog.CONTROL).resolve();
+        private Range queryArea() {
+            return PROGRAM_RUNTIME.query(player,
+                    org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog.CONTROL).resolve();
         }
 
         private static double requireRange(double range) {

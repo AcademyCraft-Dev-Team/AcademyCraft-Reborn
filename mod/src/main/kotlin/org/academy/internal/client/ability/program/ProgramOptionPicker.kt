@@ -2,7 +2,7 @@ package org.academy.internal.client.ability.program
 
 import com.google.gson.JsonElement
 import org.academy.internal.client.ability.program.ProgramConfigurationOptions.Option
-import org.academy.internal.client.gui.layout.ProgramEditorBounds
+import org.academy.api.client.gui.layout.ProgramEditorBounds
 import kotlin.math.ceil
 
 internal class ProgramOptionPicker(

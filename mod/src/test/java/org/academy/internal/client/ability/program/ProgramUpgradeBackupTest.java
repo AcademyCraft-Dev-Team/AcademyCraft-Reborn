@@ -6,8 +6,8 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramEditorLayout;
 import org.academy.api.common.ability.program.ProgramGraph;
-import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.compile.ProgramBookCodec;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

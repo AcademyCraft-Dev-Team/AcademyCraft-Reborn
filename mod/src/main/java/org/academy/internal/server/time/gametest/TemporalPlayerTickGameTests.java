@@ -37,7 +37,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.damage.ReactionSlowdown;
 import org.academy.api.server.time.*;
 import org.academy.internal.common.ability.AbilityCategories;
-import org.academy.internal.common.gametest.GameTestData;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.server.time.TemporalRuntime;
 import org.jspecify.annotations.Nullable;
 

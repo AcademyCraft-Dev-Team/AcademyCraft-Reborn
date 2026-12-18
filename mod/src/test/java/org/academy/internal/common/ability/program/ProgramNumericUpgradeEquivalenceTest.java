@@ -8,7 +8,7 @@ import org.academy.internal.common.ability.program.compile.ProgramCompiler;
 import org.academy.internal.common.ability.program.migrate.ProgramNumericUpgrades;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.junit.jupiter.api.Test;

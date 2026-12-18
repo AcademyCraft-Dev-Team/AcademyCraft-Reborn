@@ -55,7 +55,7 @@ import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargetin
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
-import org.academy.internal.common.gametest.GameTestData;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.server.entity.SurvivalDefense;
 
 import java.util.ArrayList;

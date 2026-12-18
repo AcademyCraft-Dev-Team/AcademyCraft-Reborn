@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.api.common.ability.program.ProgramActionFailure;
+import org.academy.api.common.ability.program.ProgramVmDiagnostic;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.ProgramExecutionContext;
 import org.academy.api.common.ability.program.ProgramTargetResolver;
@@ -12,7 +14,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-public final class ProgramVmContext implements ProgramExecutionContext {
+public final class ProgramVmContext implements ProgramExecutionContext, org.academy.api.common.ability.program.ProgramRuntime.NodeContext {
     private final long gameTime;
     private final Map<String, ProgramValue<?>> variables;
     private final Map<String, Object> executorState;

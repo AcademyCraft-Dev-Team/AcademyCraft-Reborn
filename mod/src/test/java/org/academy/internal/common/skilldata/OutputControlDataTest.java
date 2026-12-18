@@ -1,5 +1,6 @@
 package org.academy.internal.common.skilldata;
 
+import org.academy.api.common.skilldata.OutputControlData;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

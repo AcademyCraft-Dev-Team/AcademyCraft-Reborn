@@ -1,5 +1,6 @@
 package org.academy.internal.server.ability;
 
+import org.academy.api.server.ability.AbilitySubsystem;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyCraft;

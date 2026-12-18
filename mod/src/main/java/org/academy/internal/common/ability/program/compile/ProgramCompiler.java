@@ -1,7 +1,8 @@
 package org.academy.internal.common.ability.program.compile;
 
-import org.academy.internal.common.ability.program.registry.ProgramNodeLookup;
-
+import org.academy.api.common.ability.program.compile.CompiledProgram;
+import org.academy.api.common.ability.program.compile.ProgramCompileResult;
+import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 import com.mojang.serialization.JsonOps;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.profiler.AcademyProfiler;

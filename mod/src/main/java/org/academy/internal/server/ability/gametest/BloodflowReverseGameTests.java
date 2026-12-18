@@ -26,7 +26,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.ability.accelerator.skills.lv5.BloodflowReverse;
 import org.academy.internal.common.core.particles.ParticleTypes;
-import org.academy.internal.common.gametest.GameTestData;
+import org.academy.api.common.gametest.GameTestData;
 
 import java.util.List;
 

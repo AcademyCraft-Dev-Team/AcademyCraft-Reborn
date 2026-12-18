@@ -12,9 +12,9 @@ import org.academy.api.common.ability.program.ProgramStructurePose;
 import org.academy.api.common.ability.program.ProgramStructureReference;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
-import org.academy.internal.common.ability.program.ProgramActionTransaction;
-import org.academy.internal.common.ability.program.ProgramVmResult;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.ProgramActionTransaction;
+import org.academy.api.common.ability.program.ProgramVmResult;
 import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeTier;
 import org.junit.jupiter.api.Test;
 

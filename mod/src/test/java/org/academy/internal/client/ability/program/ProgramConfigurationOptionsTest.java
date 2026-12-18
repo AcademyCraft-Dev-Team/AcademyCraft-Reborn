@@ -1,9 +1,8 @@
 package org.academy.internal.client.ability.program;
 
 import com.google.gson.JsonPrimitive;
-import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeCatalog;
-import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds;
+import org.academy.api.common.ability.accelerator.program.AcceleratorProgramNodeIds;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeCatalog;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds;
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeCatalog;
@@ -11,7 +10,7 @@ import org.academy.internal.common.ability.electromaster.program.ElectromasterPr
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeCatalog;
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeCatalog;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeIds;
 import org.junit.jupiter.api.Test;

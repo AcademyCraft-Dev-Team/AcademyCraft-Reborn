@@ -1,6 +1,6 @@
 package org.academy.addon.common.mentalout.precision;
 
-import org.academy.internal.common.ability.program.precision.PrecisionGraph;
+import org.academy.api.common.ability.program.precision.PrecisionGraph;
 
 import java.util.ArrayList;
 import java.util.HashMap;

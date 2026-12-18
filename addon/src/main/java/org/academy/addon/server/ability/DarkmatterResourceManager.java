@@ -1,30 +1,26 @@
 package org.academy.addon.server.ability;
 
-import org.academy.addon.registry.AddonAbilityProfiles;
-import org.academy.internal.server.ability.AbilitySubsystem;
-import org.academy.internal.server.ability.PlayerCPManager;
-import org.academy.internal.server.ability.PlayerDataManager;
-import org.academy.internal.server.ability.SyncManager;
-
-import org.academy.addon.registry.DarkmatterStateStore;
-
-import org.academy.addon.registry.AddonSkills;
-
-import org.academy.addon.registry.AddonAbilityCategories;
-
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyCraft;
-import org.academy.api.common.ability.AbilityResourceSpec;
-import org.academy.api.common.ability.Skill;
-import org.academy.api.common.ability.SyncTypes;
-import org.academy.api.common.data.AbilityData;
 import org.academy.addon.common.darkmatter.Darkmatter;
 import org.academy.addon.common.darkmatter.DarkmatterPhaseSnapshot;
 import org.academy.addon.common.darkmatter.DarkmatterResourceService;
 import org.academy.addon.common.darkmatter.DarkmatterResourceView;
 import org.academy.addon.common.darkmatter.network.SyncDarkmatterStatePacket;
 import org.academy.addon.common.darkmatter.skills.lv5.DarkmatterSixWings;
-import org.academy.internal.server.world.level.storage.PlayerData;
+import org.academy.addon.registry.AddonAbilityCategories;
+import org.academy.addon.registry.AddonAbilityProfiles;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.registry.DarkmatterStateStore;
+import org.academy.api.common.ability.AbilityResourceSpec;
+import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SyncTypes;
+import org.academy.api.common.data.AbilityData;
+import org.academy.api.server.ability.AbilityCapacity;
+import org.academy.api.server.ability.AbilityPlayerData;
+import org.academy.api.server.ability.AbilityPlayers;
+import org.academy.api.server.ability.AbilitySubsystem;
+import org.academy.api.server.ability.AbilitySync;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
@@ -39,13 +35,13 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
     private static final String GENERATION_SKILL_ID = "academy:darkmatter_generation";
     private static final AbilityResourceSpec RESOURCE = Darkmatter.MATTER_RESOURCE;
 
-    private final PlayerDataManager playerDataManager;
-    private final PlayerCPManager playerCPManager;
-    private final SyncManager syncManager;
+    private final AbilityPlayers playerDataManager;
+    private final AbilityCapacity playerCPManager;
+    private final AbilitySync syncManager;
 
-    public DarkmatterResourceManager(PlayerDataManager playerDataManager,
-                                     PlayerCPManager playerCPManager,
-                                     SyncManager syncManager) {
+    public DarkmatterResourceManager(AbilityPlayers playerDataManager,
+                                     AbilityCapacity playerCPManager,
+                                     AbilitySync syncManager) {
         this.playerDataManager = playerDataManager;
         this.playerCPManager = playerCPManager;
         this.syncManager = syncManager;
@@ -330,7 +326,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
         commit(data, player);
     }
 
-    private boolean ensureInitialized(PlayerData data, ServerPlayer player) {
+    private boolean ensureInitialized(AbilityPlayerData data, ServerPlayer player) {
         var state = DarkmatterStateStore.get(data);
         if (state.isResourceInitialized()) return false;
         var current = data.getCpData().getCurrMP();
@@ -345,7 +341,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
         return true;
     }
 
-    private boolean mirrorToAbilityData(PlayerData data, ServerPlayer player) {
+    private boolean mirrorToAbilityData(AbilityPlayerData data, ServerPlayer player) {
         var cpData = data.getCpData();
         var state = DarkmatterStateStore.get(data);
         var effective = Math.max(0.0f, getBaseCapacity(player) - state.getReservedMatter());
@@ -361,7 +357,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
         return changed;
     }
 
-    private void commit(PlayerData data, ServerPlayer player) {
+    private void commit(AbilityPlayerData data, ServerPlayer player) {
         mirrorToAbilityData(data, player);
         data.markDirty();
         scheduleAllSync(player);
@@ -386,12 +382,12 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
                 timedSkill, Math.max(0.0f, timed), Math.max(0, iterationTicks));
     }
 
-    private void removeMatterOccupation(ServerPlayer player, PlayerData data) {
+    private void removeMatterOccupation(ServerPlayer player, AbilityPlayerData data) {
         if (matterOccupation(data) <= EPSILON) return;
         replaceMatterOccupation(player, 0.0f, null, 0.0f, 0);
     }
 
-    private static float matterOccupation(PlayerData data) {
+    private static float matterOccupation(AbilityPlayerData data) {
         return (float) data.getCpOccupations().stream()
                 .filter(AbilityData.CpOccupationData::isPermanent)
                 .filter(occupation -> GENERATION_SKILL_ID.equals(occupation.getSkillId()))

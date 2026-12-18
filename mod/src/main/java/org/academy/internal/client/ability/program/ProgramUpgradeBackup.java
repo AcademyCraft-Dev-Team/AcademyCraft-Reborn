@@ -3,7 +3,7 @@ package org.academy.internal.client.ability.program;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import org.academy.api.common.ability.program.AbilityProgram;
-import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
+import org.academy.api.common.ability.program.compile.ProgramBookCodec;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;

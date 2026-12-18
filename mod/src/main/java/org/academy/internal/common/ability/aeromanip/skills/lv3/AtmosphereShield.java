@@ -1,10 +1,8 @@
 package org.academy.internal.common.ability.aeromanip.skills.lv3;
 
 import org.academy.api.common.ability.sovereignty.ControlSovereignty;
-
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
-import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
-
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;

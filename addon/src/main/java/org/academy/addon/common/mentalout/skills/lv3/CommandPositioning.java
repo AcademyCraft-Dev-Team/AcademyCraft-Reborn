@@ -1,10 +1,5 @@
 package org.academy.addon.common.mentalout.skills.lv3;
 
-import org.academy.addon.registry.AddonSkillNames;
-import org.academy.addon.registry.AddonSkills;
-import org.academy.addon.registry.AddonPacketTypes;
-import org.academy.addon.registry.AddonAbilityCategories;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.chat.Component;
@@ -12,17 +7,24 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
-import org.academy.api.server.ability.AbilitySoundFeedback;
-import org.academy.addon.server.ability.MentaloutVisualEffects;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.internal.common.sounds.SoundEvents;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
+import org.academy.addon.common.mentalout.config.MentaloutConfig;
+import org.academy.addon.common.mentalout.control.MentalControlRuntime;
+import org.academy.addon.common.mentalout.control.MentaloutControlContext;
+import org.academy.addon.common.mentalout.control.MentaloutControlCost;
+import org.academy.addon.common.mentalout.control.MentaloutRequestGuard;
+import org.academy.addon.common.mentalout.skills.lv1.MentalIntervention;
+import org.academy.addon.common.mentalout.targeting.MentaloutTargeting;
+import org.academy.addon.registry.AddonAbilityCategories;
+import org.academy.addon.registry.AddonPacketTypes;
+import org.academy.addon.registry.AddonSkillNames;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.server.ability.MentaloutVisualEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
@@ -30,18 +32,13 @@ import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.ability.SkillProficiencyProfile;
 import org.academy.api.common.entitycontrol.*;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.addon.common.mentalout.config.MentaloutConfig;
-import org.academy.addon.common.mentalout.control.MentaloutControlContext;
-import org.academy.addon.common.mentalout.control.MentaloutControlCost;
-import org.academy.addon.common.mentalout.control.MentaloutRequestGuard;
-import org.academy.addon.common.mentalout.control.MentalControlRuntime;
-import org.academy.addon.common.mentalout.targeting.MentaloutTargeting;
-import org.academy.addon.common.mentalout.skills.lv1.MentalIntervention;
-import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -57,6 +54,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+
+import static org.academy.AcademyServices.COMBAT;
 
 public final class CommandPositioning extends Skill {
     public static final int CONTROL_PRIORITY = 250;
@@ -278,7 +277,7 @@ public final class CommandPositioning extends Skill {
             );
             if (destination instanceof ControlDestination.Entity(var uuid)
                     && player.level().getEntity(uuid) instanceof LivingEntity living
-                    && PvpSetting.shouldPrevent(player, living)) return;
+                    && COMBAT.preventsPvp(player, living)) return;
             if (destination == null) {
                 feedback(player, "message.academy.mentalout.command_positioning.no_destination");
                 return;

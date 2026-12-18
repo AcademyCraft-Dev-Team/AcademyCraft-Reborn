@@ -1,14 +1,14 @@
 package org.academy.internal.client.ability.program;
 
+import org.academy.api.common.ability.program.ProgramCatalogs;
 import org.academy.api.common.ability.program.ProgramBindings;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.*;
-import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -74,7 +74,7 @@ public final class ProgramTaskPreview {
             for (var capability : entry.type().scope().requiredCapabilities()) {
                 if (!capabilities.contains(capability)) notice(notices, "missing_capability", node.id(), capability.toString());
             }
-            if (entry.presentationStatus() == ProgramEditorNodeCatalog.PresentationStatus.UNRELEASED) {
+            if (entry.presentationStatus() == ProgramCatalogs.PresentationStatus.UNRELEASED) {
                 notice(notices, "unreleased", node.id());
             }
             var configuration = node.configuration().isJsonObject() ? node.configuration().getAsJsonObject() : new JsonObject();

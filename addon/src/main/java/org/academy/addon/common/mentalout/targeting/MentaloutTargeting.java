@@ -9,11 +9,12 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.entitycontrol.ControlDestination;
+import org.academy.api.common.entitycontrol.MultipartEntityTargeting;
 import org.academy.api.server.ability.WorldBlockTargets;
-import org.academy.internal.common.ability.program.ProgramReach;
-import org.academy.internal.common.entitycontrol.MultipartEntityTargeting;
-import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.jspecify.annotations.Nullable;
+
+import static org.academy.AcademyServices.COMBAT;
+import static org.academy.AcademyServices.PROGRAM_RUNTIME;
 
 public final class MentaloutTargeting {
     static final double MAX_RANGE = 16.0;
@@ -35,7 +36,7 @@ public final class MentaloutTargeting {
         if (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) {
             return findProjectedLookedAtLiving(player, 4095.0);
         }
-        var range = ProgramReach.query(player).playerRadius();
+        var range = PROGRAM_RUNTIME.query(player).playerRadius();
         return findLookedAtLiving(player, range, range, true);
     }
 
@@ -138,7 +139,7 @@ public final class MentaloutTargeting {
         if (observer == null || !observer.isAlive() || observer.isRemoved()) return null;
         var projected = pvpActor != null && org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(pvpActor);
         var maximum = pvpActor == null ? PROFICIENCY_MAX_SIGHT_RANGE
-                : projected ? 4095.0 : ProgramReach.query(pvpActor).resolve().maximumRadius();
+                : projected ? 4095.0 : PROGRAM_RUNTIME.query(pvpActor).resolve().maximumRadius();
         range = Math.clamp(Double.isFinite(range) ? range : maximum, 1.0, maximum);
         var level = observer.level();
         var eye = observer.getEyePosition();
@@ -146,7 +147,7 @@ public final class MentaloutTargeting {
         if (look.lengthSqr() <= 1.0e-6) return null;
 
         var end = pvpActor == null || projected ? eye.add(look.normalize().scale(range))
-                : ProgramReach.query(pvpActor).resolve().rayEnd(eye, look.normalize(), range);
+                : PROGRAM_RUNTIME.query(pvpActor).resolve().rayEnd(eye, look.normalize(), range);
         Vec3 entityRayEnd;
         Vec3 destination;
         if (pvpActor == null) {
@@ -218,7 +219,7 @@ public final class MentaloutTargeting {
                 && !living.isRemoved()
                 && hitEntity.isPickable()
                 && !living.isSpectator()
-                && (pvpActor == null || !PvpSetting.shouldPrevent(pvpActor, living));
+                && (pvpActor == null || !COMBAT.preventsPvp(pvpActor, living));
     }
 
     public static boolean isValidTarget(ServerPlayer player, LivingEntity target, double range) {

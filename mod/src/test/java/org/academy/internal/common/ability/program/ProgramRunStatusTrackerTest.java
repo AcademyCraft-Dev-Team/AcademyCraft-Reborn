@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.api.common.ability.program.ProgramActionTransaction;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.ProgramRunStatus;
 import org.junit.jupiter.api.Test;

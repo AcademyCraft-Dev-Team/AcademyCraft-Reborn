@@ -68,9 +68,9 @@ import org.academy.api.server.ability.EntityAbilityService;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.ability.accelerator.skills.lv1.VectorAccel;
-import org.academy.internal.common.ability.program.ProgramPowerScale;
+import org.academy.api.common.ability.program.ProgramPowerScale;
 import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.ability.program.ProgramDamage;
 import org.jspecify.annotations.Nullable;
@@ -79,7 +79,6 @@ import org.academy.internal.common.network.PacketTypes;
 import org.academy.api.common.ability.data.SkillData;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.*;
-import com.mojang.blaze3d.platform.InputConstants;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -521,10 +520,10 @@ public class KineticEnergyApplied extends Skill {
                 List<Float> costs
         ) {
             if (!canCreateProgramShockwave(player) || costs == null || costs.isEmpty()) return false;
-            var charges = new ArrayList<AbilitySystemServer.TimedOccupationCharge>(costs.size());
+            var charges = new ArrayList<org.academy.api.server.ability.ServerAbilities.TimedOccupationCharge>(costs.size());
             for (var cost : costs) {
                 if (cost == null || !Float.isFinite(cost) || cost < 0.0f) return false;
-                charges.add(new AbilitySystemServer.TimedOccupationCharge(cost, 5));
+                charges.add(new org.academy.api.server.ability.ServerAbilities.TimedOccupationCharge(cost, 5));
             }
             return AbilitySystemServer.getSystem(player).tryTimedOccupations(
                     player.getUUID(), Skills.KINETIC_ENERGY_APPLIED.get(), charges);

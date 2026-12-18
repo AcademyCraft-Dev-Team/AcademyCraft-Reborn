@@ -8,7 +8,7 @@ import org.academy.api.common.ability.program.ProgramGraph;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeCatalog;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

@@ -41,10 +41,10 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
-import org.academy.api.common.entitycontrol.*;
 import org.academy.addon.common.mentalout.control.*;
 import org.academy.addon.common.mentalout.targeting.MentaloutTargeting;
-import org.academy.internal.common.gametest.GameTestData;
+import org.academy.api.common.entitycontrol.*;
+import org.academy.api.common.gametest.GameTestData;
 
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;

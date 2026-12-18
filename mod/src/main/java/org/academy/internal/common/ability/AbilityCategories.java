@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability;
 
+import org.academy.api.common.ability.AbilityCategoryNames;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.academy.AcademyCraft;

@@ -1,12 +1,16 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.api.common.ability.program.ProgramActionFailure;
+import org.academy.api.common.ability.program.ProgramActionSound;
+import org.academy.api.common.ability.program.ProgramActionTransaction;
+import org.academy.api.common.ability.program.ProgramVmDiagnostic;
+import org.academy.api.common.ability.program.ProgramVmResult;
 import org.academy.api.common.ability.program.ProgramBindings;
 import net.minecraft.resources.Identifier;
-import org.academy.internal.common.ability.program.compile.CompiledProgram;
+import org.academy.api.common.ability.program.compile.CompiledProgram;
 import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ProgramActionRejection;
 import org.academy.api.common.ability.program.ProgramConfigurationPorts;

@@ -1,30 +1,6 @@
 package org.academy.addon.client.mentalout
 
-import org.academy.internal.client.ability.program.PrecisionEditorGeometry
-
 import com.mojang.blaze3d.platform.InputConstants
-import net.minecraft.client.gui.GuiGraphicsExtractor
-import net.minecraft.client.gui.components.EditBox
-import net.minecraft.client.input.CharacterEvent
-import net.minecraft.client.input.KeyEvent
-import net.minecraft.client.input.MouseButtonEvent
-import net.minecraft.network.chat.Component
-import org.academy.api.client.ability.AbilityDescriptionResolver
-import org.academy.api.client.gui.screen.UiScreen
-import org.academy.api.client.gui.widget.Widget
-import org.academy.api.common.ability.program.AbilityProgram
-import org.academy.api.common.entitycontrol.ControlCapability
-import org.academy.internal.client.gui.chrome.SkillChromeDraw
-import org.academy.internal.client.gui.layout.ProgramEditorLayout
-import org.academy.internal.client.gui.layout.ProgramEditorVariant
-import org.academy.internal.client.gui.layout.buildProgramEditorLayout
-import org.academy.internal.common.ability.program.precision.PrecisionGraph
-import org.academy.addon.common.mentalout.precision.PrecisionOperationManager
-import org.academy.internal.common.ability.program.*
-import org.academy.internal.common.ability.program.editor.PrecisionProgramExporter
-import org.academy.internal.common.ability.program.editor.PrecisionProgramImporter
-import org.academy.internal.common.ability.program.editor.ProgramEditorDocument
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions
 import java.util.ArrayDeque
 import java.util.Locale
 import java.util.OptionalInt
@@ -35,6 +11,28 @@ import kotlin.math.round
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.math.sign
+import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.components.EditBox
+import net.minecraft.client.input.CharacterEvent
+import net.minecraft.client.input.KeyEvent
+import net.minecraft.client.input.MouseButtonEvent
+import net.minecraft.network.chat.Component
+import org.academy.AcademyServices.PROGRAM_CATALOGS
+import org.academy.addon.common.mentalout.precision.PrecisionOperationManager
+import org.academy.api.client.ability.AbilityDescriptionResolver
+import org.academy.api.client.ability.program.PrecisionEditorGeometry
+import org.academy.api.client.gui.chrome.SkillChromeDraw
+import org.academy.api.client.gui.layout.ProgramEditorLayout
+import org.academy.api.client.gui.layout.buildProgramEditorLayout
+import org.academy.api.client.gui.screen.UiScreen
+import org.academy.api.client.gui.widget.Widget
+import org.academy.api.common.ability.program.AbilityProgram
+import org.academy.api.common.ability.program.ProgramCatalogs
+import org.academy.api.common.ability.program.ProgramRuntime
+import org.academy.api.common.ability.program.editor.PrecisionProgramExporter
+import org.academy.api.common.ability.program.editor.PrecisionProgramImporter
+import org.academy.api.common.ability.program.precision.PrecisionGraph
+import org.academy.api.common.entitycontrol.ControlCapability
 
 class PrecisionOperationScreen(
     private var slot: Int,
@@ -43,8 +41,8 @@ class PrecisionOperationScreen(
 ) : UiScreen(Component.translatable("screen.academy.precision_operation.title")) {
     private val undo = ArrayDeque<PrecisionGraph>()
     private val redo = ArrayDeque<PrecisionGraph>()
-    private var document: ProgramEditorDocument =
-        ProgramEditorDocument(program, AbilityProgramDefinitions.precision(), emptySet())
+    private var document: ProgramCatalogs.Document =
+        PROGRAM_CATALOGS.document(program, PROGRAM_CATALOGS.precision(), emptySet())
     private var graph: PrecisionGraph = run {
         val exported = PrecisionProgramExporter.export(program)
         if (exported.valid()) exported.graph() else PrecisionGraph.EMPTY
@@ -92,7 +90,7 @@ class PrecisionOperationScreen(
     private lateinit var layout: ProgramEditorLayout
 
     init {
-        this.slot = slot.coerceIn(0, AbilityProgramManager.SLOT_COUNT - 1)
+        this.slot = slot.coerceIn(0, ProgramRuntime.SLOT_COUNT - 1)
     }
 
     override fun onInit() {
@@ -197,7 +195,7 @@ class PrecisionOperationScreen(
         revision = serverRevision
         if (slot != selectedSlot) return
         program = serverProgram
-        document = ProgramEditorDocument(program, AbilityProgramDefinitions.precision(), emptySet())
+        document = PROGRAM_CATALOGS.document(program, PROGRAM_CATALOGS.precision(), emptySet())
         val exported = PrecisionProgramExporter.export(program)
         setGraph(if (exported.valid()) exported.graph() else PrecisionGraph.EMPTY, false)
     }
@@ -286,7 +284,7 @@ class PrecisionOperationScreen(
             x += 96
         }
         val tabWidth = slotTabWidth()
-        for (index in 0 until AbilityProgramManager.SLOT_COUNT) {
+        for (index in 0 until ProgramRuntime.SLOT_COUNT) {
             val label = Component.translatable("screen.academy.precision_operation.slot", index + 1)
             button(graphics, x, panelY + 2, tabWidth, 16, label, mouseX, mouseY, index == slot, true)
             x += tabWidth + 2
@@ -847,7 +845,7 @@ class PrecisionOperationScreen(
     private fun handleTopBarClick(mouseX: Double, mouseY: Double): Boolean {
         var x = panelX + 4 + (if (panelW >= 620) 96 else 0)
         val tabWidth = slotTabWidth()
-        for (index in 0 until AbilityProgramManager.SLOT_COUNT) {
+        for (index in 0 until ProgramRuntime.SLOT_COUNT) {
             if (inside(mouseX, mouseY, x.toDouble(), (panelY + 2).toDouble(), tabWidth.toDouble(), 16.0)) {
                 PrecisionOperationClient.updateLocal(slot, graph)
                 slot = index
@@ -893,7 +891,7 @@ class PrecisionOperationScreen(
         val startX = panelX + 4 + (if (panelW >= 620) 96 else 0)
         val toolsX = panelX + panelW - TOOL_LABELS.size * (TOOL_SIZE + 2) - 2
         val available = maxOf(0, toolsX - startX - 4)
-        return (available / AbilityProgramManager.SLOT_COUNT - 2).coerceIn(14, 38)
+        return (available / ProgramRuntime.SLOT_COUNT - 2).coerceIn(14, 38)
     }
 
     private fun toggleLeftSidebar() {
@@ -1437,11 +1435,11 @@ class PrecisionOperationScreen(
             imported.graph(),
             imported.editorLayout()
         )
-        document = ProgramEditorDocument(program, AbilityProgramDefinitions.precision(), emptySet())
+        document = PROGRAM_CATALOGS.document(program, PROGRAM_CATALOGS.precision(), emptySet())
         PrecisionOperationClient.updateLocalProgram(slot, program)
     }
 
-    fun document(): ProgramEditorDocument = document
+    fun document(): ProgramCatalogs.Document = document
 
     private fun visibleKinds(): List<PrecisionGraph.NodeKind> {
         val query = search?.value?.trim()?.lowercase(Locale.ROOT) ?: ""

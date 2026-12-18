@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.flight;
 
+import org.academy.api.common.ability.WingPose;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -73,8 +74,8 @@ public final class WingFlightRuntime {
                 session.previousButtons, input.remainingMomentum(), scale)));
         session.previousButtons = input.buttons();
         player.resetFallDistance();
-        WingFlightPose.sync(player, input.has(WingControlIntent.BOOST) ? WingFlightPose.Pose.FAST
-                : input.buttons() != 0 ? WingFlightPose.Pose.SLOW : WingFlightPose.coastingPose(player));
+        WingFlightPose.sync(player, input.has(WingControlIntent.BOOST) ? WingPose.FAST
+                : input.buttons() != 0 ? WingPose.SLOW : WingFlightPose.coastingPose(player));
     }
 
     @SubscribeEvent

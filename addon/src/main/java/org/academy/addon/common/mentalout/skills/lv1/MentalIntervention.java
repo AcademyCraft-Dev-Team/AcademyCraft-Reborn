@@ -1,27 +1,28 @@
 package org.academy.addon.common.mentalout.skills.lv1;
 
-import org.academy.addon.registry.AddonSkillNames;
-import org.academy.addon.client.AddonResources;
-import org.academy.addon.registry.AddonSkills;
-import org.academy.addon.registry.AddonPacketTypes;
-import org.academy.addon.registry.AddonAbilityCategories;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
-import org.academy.api.server.ability.AbilitySoundFeedback;
-import org.academy.addon.server.ability.MentaloutVisualEffects;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.internal.common.sounds.SoundEvents;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
+import org.academy.addon.client.AddonResources;
+import org.academy.addon.common.mentalout.control.MentalControlRuntime;
+import org.academy.addon.common.mentalout.control.MentaloutControlContext;
+import org.academy.addon.common.mentalout.control.MentaloutRequestGuard;
+import org.academy.addon.common.mentalout.network.MentaloutRosterPackets;
+import org.academy.addon.common.mentalout.resistance.MentalResistanceManager;
+import org.academy.addon.common.mentalout.targeting.MentaloutTargeting;
+import org.academy.addon.registry.AddonAbilityCategories;
+import org.academy.addon.registry.AddonPacketTypes;
+import org.academy.addon.registry.AddonSkillNames;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.server.ability.MentaloutVisualEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
@@ -29,15 +30,11 @@ import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.addon.common.mentalout.control.MentaloutControlContext;
-import org.academy.addon.common.mentalout.control.MentalControlRuntime;
-import org.academy.addon.common.mentalout.resistance.MentalResistanceManager;
-import org.academy.addon.common.mentalout.control.MentaloutRequestGuard;
-import org.academy.addon.common.mentalout.network.MentaloutRosterPackets;
-import org.academy.addon.common.mentalout.targeting.MentaloutTargeting;
-import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -48,6 +45,8 @@ import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.List;
 import java.util.stream.Collectors;
+
+import static org.academy.AcademyServices.COMBAT;
 
 public final class MentalIntervention extends Skill {
     public MentalIntervention() {
@@ -154,7 +153,7 @@ public final class MentalIntervention extends Skill {
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var range = selectionRange(player);
             var selected = MentaloutTargeting.findLookedAtLivingExtended(player, range);
-            if (selected != null && PvpSetting.shouldPrevent(player, selected)) return;
+            if (selected != null && COMBAT.preventsPvp(player, selected)) return;
             var result = MentaloutControlContext.toggleTarget(player, selected);
             if (result == MentaloutControlContext.ToggleResult.ADDED
                     && milestone >= 3 && selected != null && !(selected instanceof ServerPlayer)) {

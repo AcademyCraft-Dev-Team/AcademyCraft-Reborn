@@ -1,7 +1,5 @@
 package org.academy.addon.common.mentalout.resistance;
 
-import org.academy.addon.registry.AddonPacketTypes;
-
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.chat.Component;
@@ -11,13 +9,13 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
-import org.academy.api.common.entitycontrol.MentalControlTags;
-import org.academy.api.common.entitycontrol.MentalImmunity;
 import org.academy.addon.client.mentalout.MentalResistanceClientState;
 import org.academy.addon.common.mentalout.control.*;
 import org.academy.addon.common.mentalout.precision.PrecisionOperationRuntime;
 import org.academy.addon.common.mentalout.skills.lv5.MindDestruction;
-import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.addon.registry.AddonPacketTypes;
+import org.academy.api.common.entitycontrol.MentalControlTags;
+import org.academy.api.common.entitycontrol.MentalImmunity;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -27,6 +25,8 @@ import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.*;
+
+import static org.academy.AcademyServices.ABILITIES;
 
 public final class MentalResistanceManager {
     public static final int INPUT_MASK = 0x3F;
@@ -72,10 +72,10 @@ public final class MentalResistanceManager {
                 || controller.level() != subject.level() || MentalImmunity.isSuppressed(subject) || isResistant(subject)) {
             return;
         }
-        var system = AbilitySystemServer.getSystem(controller);
+        var system = ABILITIES.system(controller);
         var controllerLevel = normalizedAbilityLevel(system.getPlayerLevel(controller.getUUID()));
         var subjectLevel = normalizedAbilityLevel(
-                AbilitySystemServer.getSystem(subject).getPlayerLevel(subject.getUUID()));
+                ABILITIES.system(subject).getPlayerLevel(subject.getUUID()));
         var now = subject.level().getGameTime();
         var challenge = CHALLENGES.computeIfAbsent(subject.getUUID(), _ -> new Challenge(subject));
         challenge.exposures.put(controller.getUUID(), new Exposure(
@@ -105,7 +105,7 @@ public final class MentalResistanceManager {
                 continue;
             }
             var subjectLevel = normalizedAbilityLevel(
-                    AbilitySystemServer.getSystem(subject).getPlayerLevel(subject.getUUID()));
+                    ABILITIES.system(subject).getPlayerLevel(subject.getUUID()));
             challenge.refresh(subjectLevel, now);
         }
     }

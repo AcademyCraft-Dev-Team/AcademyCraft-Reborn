@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.teleport.program;
 
+import org.academy.api.common.ability.program.ProgramCatalogs;
 import com.google.gson.JsonObject;
 import org.academy.api.common.ability.program.ProgramLimits;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
@@ -25,7 +26,7 @@ public final class TeleportProgramDefinition {
                         entryId,
                         entryType,
                         new JsonObject(),
-                        ProgramEditorNodeCatalog.Group.FLOW,
+                        ProgramCatalogs.Group.FLOW,
                         "screen.academy.program.node.on_cast",
                         "screen.academy.program.port.",
                         null
@@ -44,12 +45,12 @@ public final class TeleportProgramDefinition {
             }
             var suffix = id.getPath().substring(id.getPath().lastIndexOf('/') + 1);
             var group = id.getPath().contains("/target/")
-                    ? ProgramEditorNodeCatalog.Group.TARGET
+                    ? ProgramCatalogs.Group.TARGET
                     : id.getPath().contains("/filter/")
-                    ? ProgramEditorNodeCatalog.Group.FILTER
+                    ? ProgramCatalogs.Group.FILTER
                     : id.getPath().contains("/logic/")
-                    ? ProgramEditorNodeCatalog.Group.LOGIC
-                    : ProgramEditorNodeCatalog.Group.ACTION;
+                    ? ProgramCatalogs.Group.LOGIC
+                    : ProgramCatalogs.Group.ACTION;
             editor.add(
                     id,
                     type,

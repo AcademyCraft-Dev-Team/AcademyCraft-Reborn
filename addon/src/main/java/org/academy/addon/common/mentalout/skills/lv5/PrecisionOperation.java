@@ -1,20 +1,19 @@
 package org.academy.addon.common.mentalout.skills.lv5;
 
-import org.academy.addon.registry.AddonAbilityCategories;
-
 import com.google.gson.annotations.SerializedName;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import org.academy.AcademyCraft;
+import org.academy.addon.common.mentalout.precision.PrecisionProgramBookMigrator;
+import org.academy.addon.registry.AddonAbilityCategories;
 import org.academy.api.common.ability.data.SkillData;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramBook;
-import org.academy.internal.common.ability.program.precision.PrecisionGraph;
-import org.academy.internal.common.ability.program.AbilityProgramManager;
-import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
-import org.academy.internal.common.ability.program.editor.PrecisionProgramExporter;
-import org.academy.internal.common.ability.program.migration.PrecisionProgramAliases;
-import org.academy.addon.common.mentalout.precision.PrecisionProgramBookMigrator;
+import org.academy.api.common.ability.program.ProgramRuntime;
+import org.academy.api.common.ability.program.compile.ProgramBookCodec;
+import org.academy.api.common.ability.program.editor.PrecisionProgramExporter;
+import org.academy.api.common.ability.program.migration.PrecisionProgramAliases;
+import org.academy.api.common.ability.program.precision.PrecisionGraph;
 
 import java.util.ArrayList;
 import java.util.Base64;
@@ -22,7 +21,7 @@ import java.util.List;
 import java.util.UUID;
 
 public final class PrecisionOperation {
-    private static final int SLOT_COUNT = AbilityProgramManager.SLOT_COUNT;
+    private static final int SLOT_COUNT = ProgramRuntime.SLOT_COUNT;
 
     private PrecisionOperation() {
     }

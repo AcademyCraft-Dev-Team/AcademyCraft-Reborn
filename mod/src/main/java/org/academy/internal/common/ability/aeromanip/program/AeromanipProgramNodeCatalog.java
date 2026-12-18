@@ -1,7 +1,6 @@
 package org.academy.internal.common.ability.aeromanip.program;
 
 import org.academy.internal.common.ability.SkillNames;
-
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
@@ -10,9 +9,9 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
-import org.academy.internal.common.ability.AbilityCategoryNames;
+import org.academy.api.common.ability.AbilityCategoryNames;
 import org.academy.internal.common.ability.aeromanip.movement.HighSpeedJetStructureService;
-import org.academy.internal.common.ability.program.registry.ProgramNodeLookup;
+import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 
 import java.util.ArrayList;
 import java.util.HashMap;

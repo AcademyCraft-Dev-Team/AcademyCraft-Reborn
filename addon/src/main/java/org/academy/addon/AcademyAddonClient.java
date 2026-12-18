@@ -2,50 +2,47 @@ package org.academy.addon;
 
 import net.minecraft.client.entity.ClientAvatarEntity;
 import net.minecraft.client.renderer.entity.NoopRenderer;
-import net.minecraft.client.renderer.entity.state.AvatarRenderState;
-import net.minecraft.world.entity.Avatar;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.resources.model.EquipmentClientInfo;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterSpecialModelRendererEvent;
-import net.neoforged.neoforge.client.renderstate.AvatarRenderStateModifier;
-import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
+import net.neoforged.neoforge.client.renderstate.AvatarRenderStateModifier;
+import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
 import org.academy.addon.client.darkmatter.DarkmatterClientState;
-import org.academy.addon.common.darkmatter.skills.lv2.DarkmatterPhaseTuning;
-import org.academy.addon.common.darkmatter.skills.lv3.DarkmatterRadiation;
-import org.academy.addon.registry.AddonAbilityCategories;
-import org.academy.api.client.ability.AbilitySystemClient;
-import org.academy.internal.client.hud.HudLayout;
-import net.minecraft.network.chat.Component;
-import java.util.ArrayList;
-import java.util.List;
 import org.academy.addon.client.hud.ability.ControlledTargetsHud;
 import org.academy.addon.client.mentalout.*;
 import org.academy.addon.client.renderer.entity.DarkmatterBeetleRenderer;
 import org.academy.addon.client.renderer.entity.DarkmatterCutSlashRenderer;
 import org.academy.addon.client.renderer.entity.layers.DarkmatterSixWingLayer;
 import org.academy.addon.client.renderer.special.DarkmatterTridentSpecialRenderer;
-import org.academy.addon.common.darkmatter.Darkmatter.Client.InterferenceFieldClient;
 import org.academy.addon.common.darkmatter.Darkmatter.Client.DarkmatterSlashVfx;
+import org.academy.addon.common.darkmatter.Darkmatter.Client.InterferenceFieldClient;
+import org.academy.addon.common.darkmatter.skills.lv2.DarkmatterPhaseTuning;
+import org.academy.addon.common.darkmatter.skills.lv3.DarkmatterRadiation;
 import org.academy.addon.common.mentalout.Mentalout.Client.MentalTargetStarVfx;
 import org.academy.addon.common.network.DarkmatterVisualPacket;
+import org.academy.addon.registry.AddonAbilityCategories;
 import org.academy.addon.registry.AddonEntityTypes;
 import org.academy.addon.registry.AddonItems;
 import org.academy.addon.registry.AddonSkills;
+import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.ability.ClientAddonHooks;
-import org.academy.internal.client.ability.ProficiencySkillSettingsClient;
-import org.academy.internal.client.ability.SkillVfxStates;
-import org.academy.internal.client.animation.WingFlightAnimationClient;
-import org.academy.internal.client.animation.WingFlightAnimationTimeline;
-import org.academy.internal.common.ability.proficiency.ProficiencySkillSettings;
+import org.academy.api.client.hud.HudLayout;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.academy.AcademyCraft.academy;
+import static org.academy.AcademyPresentation.PRESENTATION;
 
 @Mod(value = AcademyAddon.MOD_ID, dist = Dist.CLIENT)
 public final class AcademyAddonClient {
@@ -112,9 +109,9 @@ public final class AcademyAddonClient {
     private static void init() {
         DarkmatterVisualPacket.initClient();
         org.academy.addon.client.render.vfx.MentaloutVfxClient.init();
-        SkillVfxStates.registerSlash(DarkmatterSlashVfx::spawn);
+        PRESENTATION.registerSlash(DarkmatterSlashVfx::spawn);
         MentalTargetStarVfx.register();
-        ProficiencySkillSettingsClient.registerToggle(
+        PRESENTATION.registerToggle(
                 AddonSkills.DARKMATTER_SHAPING.get(), "auto_repair",
                 "app.academy.skill_settings.advanced.darkmatter_auto_repair",
                 org.academy.addon.registry.AddonAbilityProfiles.AUTO_REPAIR);
@@ -131,8 +128,8 @@ public final class AcademyAddonClient {
         event.registerAvatarEntityModifier(new AvatarRenderStateModifier() {
             @Override
             public <T extends Avatar & ClientAvatarEntity> void accept(T avatar, AvatarRenderState state) {
-                var playback = WingFlightAnimationClient.playback(avatar.getId());
-                if (playback == null) playback = WingFlightAnimationClient.sample(avatar, 0.0f);
+                var playback = PRESENTATION.playback(avatar.getId());
+                if (playback == null) playback = PRESENTATION.sample(avatar, 0.0f);
                 DarkmatterSixWingLayer.apply(avatar, state, DarkmatterSixWingLayer.sample(avatar, playback));
             }
         });

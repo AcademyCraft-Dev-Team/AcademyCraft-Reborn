@@ -1,7 +1,7 @@
 package org.academy.internal.server.ability;
 
+import org.academy.api.server.ability.AbilitySubsystem;
 import org.academy.api.server.ability.AbilityResourceAccount;
-
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -51,7 +51,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
-public final class AbilitySystemServer implements SkillSystem {
+public final class AbilitySystemServer implements SkillSystem, org.academy.api.server.ability.ServerAbilities {
     private static final Logger LOGGER = AcademyCraft.getLogger();
     private static final StackWalker STATE_STACK_WALKER = StackWalker.getInstance(
             StackWalker.Option.RETAIN_CLASS_REFERENCE
@@ -1233,9 +1233,6 @@ public final class AbilitySystemServer implements SkillSystem {
         }
         return new MixedOccupationCharges(
                 Math.max(0.0f, permanentAmount * intensity), List.copyOf(actualTimed));
-    }
-
-    public record TimedOccupationCharge(float amount, int iterationPoints) {
     }
 
     private record MixedOccupationCharges(

@@ -5,8 +5,8 @@ import com.mojang.serialization.Codec;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeCatalog;
-import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.compile.ProgramBookCodec;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;

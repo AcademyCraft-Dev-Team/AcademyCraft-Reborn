@@ -37,7 +37,7 @@ import org.academy.api.server.entity.SimulatedLivingDeathEvent;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.HealthOffsetAccess;
-import org.academy.internal.common.gametest.GameTestData;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.academy.internal.server.entity.CommittedDeathNotifications;

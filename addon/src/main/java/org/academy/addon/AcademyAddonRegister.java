@@ -24,6 +24,7 @@ import org.academy.api.server.command.CommandExtensions;
 import org.academy.api.server.damage.DamageRuleExtensions;
 
 import static org.academy.AcademyCraft.academy;
+import static org.academy.AcademyServices.ABILITIES;
 import static org.academy.api.server.damage.DamageRuleExtensions.IncomingStage.*;
 
 public final class AcademyAddonRegister {
@@ -32,7 +33,7 @@ public final class AcademyAddonRegister {
 
     static void register(IEventBus bus) {
         org.academy.addon.registry.AddonAbilityProfiles.register();
-        org.academy.internal.common.ability.proficiency.ProficiencyPolicy.registerRestriction(
+        ABILITIES.registerRestriction(
                 org.academy.addon.registry.AddonSkillNames.MENTAL_TAKEOVER,
                 policy -> !policy.allowMentalTakeoverExtendedControls());
         AddonSoundEvents.SOUND_EVENTS.register(bus);

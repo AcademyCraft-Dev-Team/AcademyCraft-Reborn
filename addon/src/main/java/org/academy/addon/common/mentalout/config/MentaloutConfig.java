@@ -1,11 +1,11 @@
 package org.academy.addon.common.mentalout.config;
 
 import com.google.gson.annotations.SerializedName;
-
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.internal.server.config.AbilityConfig;
+
+import static org.academy.AcademyServices.ABILITIES;
 
 public final class MentaloutConfig {
     private MentaloutConfig() {
@@ -132,7 +132,7 @@ public final class MentaloutConfig {
         if (!(server instanceof MinecraftServerContext context)) {
             return new MentaloutSettings();
         }
-        var config = context.getAcademyCraftServer().getAbilityConfig();
+        var config = ABILITIES.settings(context);
         return config.extension("mentalout", MentaloutSettings.class, MentaloutSettings::new);
     }
 

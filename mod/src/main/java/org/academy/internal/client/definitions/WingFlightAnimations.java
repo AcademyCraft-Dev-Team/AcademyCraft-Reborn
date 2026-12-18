@@ -11,7 +11,7 @@ import com.geckolib.cache.model.BakedGeoModel;
 import com.geckolib.renderer.base.GeoRenderState;
 import it.unimi.dsi.fastutil.objects.Reference2DoubleMaps;
 import net.minecraft.resources.Identifier;
-import org.academy.internal.client.animation.WingFlightAnimationTimeline;
+import org.academy.api.client.animation.WingFlightAnimationTimeline;
 import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;

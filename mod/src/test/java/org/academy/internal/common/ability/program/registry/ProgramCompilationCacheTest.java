@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.program.registry;
 
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
@@ -8,7 +10,7 @@ import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.profiler.AcademyProfiler;
 import org.academy.internal.common.ability.program.PrecisionPerformanceGraphs;
-import org.academy.internal.common.ability.program.compile.ProgramCompileResult;
+import org.academy.api.common.ability.program.compile.ProgramCompileResult;
 import org.academy.internal.common.ability.program.compile.ProgramCompiler;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;

@@ -1,5 +1,11 @@
 package org.academy.internal.client.ability.program
 
+import org.academy.api.client.ability.program.ModularProgramEditorSession
+import org.academy.api.client.ability.program.ProgramWindow
+import org.academy.api.client.ability.program.ProgramEditors
+import org.academy.api.common.ability.program.ProgramCatalogs
+import org.academy.api.client.ability.program.PrecisionEditorGeometry
+import org.academy.api.client.ability.program.ProgramUiGraphics
 import org.academy.api.common.ability.program.ProgramBindings
 import com.google.gson.JsonElement
 import com.google.gson.JsonPrimitive
@@ -19,7 +25,6 @@ import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.render.Canvas
-import org.academy.api.client.gui.screen.UiScreen
 import org.academy.api.client.gui.widget.*
 import org.academy.api.common.ability.program.*
 import org.academy.internal.client.ability.program.ProgramClipboardCodec
@@ -35,21 +40,20 @@ import org.academy.internal.client.ability.program.ProgramEditorCachePolicy
 import org.academy.internal.client.ability.program.ProgramUpgradeBackup
 import org.academy.api.common.profiler.AcademyProfiler
 import org.academy.internal.client.gui.OperationGuideOverlay
-import org.academy.internal.client.gui.chrome.SkillChromeDraw
-import org.academy.internal.client.gui.chrome.SkillGuiTokens
-import org.academy.internal.client.gui.layout.PrecisionEditorChrome
-import org.academy.internal.client.gui.layout.ProgramEditorBounds
-import org.academy.internal.client.gui.layout.ProgramEditorLayout
-import org.academy.internal.client.gui.layout.ProgramEditorTool
-import org.academy.internal.client.gui.layout.ProgramEditorVariant
-import org.academy.internal.client.gui.layout.buildPrecisionEditorChrome
-import org.academy.internal.client.gui.layout.buildProgramEditorLayout
-import org.academy.internal.common.ability.AbilityCategoryNames
-import org.academy.internal.common.ability.program.precision.PrecisionGraph
-import org.academy.internal.common.ability.program.ProgramExecutionFeedbackType
+import org.academy.api.client.gui.chrome.SkillChromeDraw
+import org.academy.api.client.gui.chrome.SkillGuiTokens
+import org.academy.api.client.gui.layout.PrecisionEditorChrome
+import org.academy.api.client.gui.layout.ProgramEditorBounds
+import org.academy.api.client.gui.layout.ProgramEditorLayout
+import org.academy.api.client.gui.layout.ProgramEditorTool
+import org.academy.api.client.gui.layout.buildPrecisionEditorChrome
+import org.academy.api.client.gui.layout.buildProgramEditorLayout
+import org.academy.api.common.ability.AbilityCategoryNames
+import org.academy.api.common.ability.program.precision.PrecisionGraph
+import org.academy.api.common.ability.program.ProgramExecutionFeedbackType
 import org.academy.internal.common.ability.program.*
 import org.academy.internal.common.ability.program.ProgramFactorCatalog
-import org.academy.internal.common.ability.program.compile.ProgramBookCodec
+import org.academy.api.common.ability.program.compile.ProgramBookCodec
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog
 import org.academy.internal.common.ability.program.editor.ProgramPackageSelection
@@ -57,8 +61,8 @@ import org.academy.internal.common.ability.program.migrate.ProgramNumericUpgrade
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds
-import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeIds
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds
 import java.math.BigDecimal
 import java.io.IOException
 import java.util.*
@@ -69,8 +73,8 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.math.sign
 
-class ModularProgramScreen(private val session: ModularProgramEditorSession) :
-    UiScreen(session.title()) {
+class ModularProgramScreen(private val session: ModularProgramEditorSession<in ModularProgramScreen>) :
+    ProgramWindow(session.title()) {
     private val definition: AbilityProgramDefinition
     private val catalog: ProgramEditorNodeCatalog
     private val capabilities: Set<Identifier>
@@ -91,7 +95,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
     private var cachedPaletteEntries: List<ProgramEditorNodeCatalog.Entry>? = null
     private var cachedRootCards: List<ProgramPaletteCatalog.Card>? = null
     private var cachedCardQuery: String? = null
-    private var cachedCardLayer: ProgramPaletteCatalog.Layer? = null
+    private var cachedCardLayer: ProgramEditors.Layer? = null
     private data class History(val program: AbilityProgram, val packages: Map<String, ProgramPackage>)
     private var undo = ArrayDeque<History>()
     private var redo = ArrayDeque<History>()
@@ -130,8 +134,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
     private var updatingConfigurationInput = false
     private var draggingPowerField: String? = null
     private var draggingPowerNode = -1
-    private var selectedGroup: ProgramEditorNodeCatalog.Group = ProgramEditorNodeCatalog.Group.TARGET
-    private var paletteLayer = ProgramPaletteCatalog.Layer.COMMON
+    private var selectedGroup: ProgramCatalogs.Group = ProgramCatalogs.Group.TARGET
+    private var paletteLayer = ProgramEditors.Layer.COMMON
     private var paletteFamilyId: String? = null
     private var paletteScroll = 0
     private var selectedNode = -1
@@ -355,7 +359,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         syncConfigurationInputs()
     }
 
-    fun applyServerState(selectedSlot: Int, serverProgram: AbilityProgram, serverRevision: Long) {
+    override fun applyServerState(selectedSlot: Int, serverProgram: AbilityProgram, serverRevision: Long) {
         closeNumericUpgradePreview()
         revision = serverRevision
         if (packageEdit != null || slot != selectedSlot || (precisionGuide != null && document.program() == serverProgram)) return
@@ -415,7 +419,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         runTraceScroll = 0
     }
 
-    fun applyResult(
+    override fun applyResult(
         resultSlot: Int,
         type: ProgramExecutionFeedbackType,
         serverRevision: Long,
@@ -703,7 +707,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
                 tplX + 16.5f, canvasY + 3f, if (enabled) TEXT else DIM,
                 ProgramUiGraphics.BODY_FONT_SIZE, 30f)
         }
-        val layers = ProgramPaletteCatalog.Layer.entries
+        val layers = ProgramEditors.Layer.entries
         val layerW = (width - 8) / layers.size
         for (index in layers.indices) {
             button(graphics, x + 4 + index * layerW, canvasY + paletteLayerOffset,
@@ -715,11 +719,11 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
             button(graphics, x + 4, canvasY + paletteTabOffset, width - 8, 12,
                 Component.translatable("screen.academy.program.palette.back", cardLabel(family)),
                 mouseX, mouseY, false, false)
-        } else if (paletteLayer == ProgramPaletteCatalog.Layer.COMMON) {
+        } else if (paletteLayer == ProgramEditors.Layer.COMMON) {
             smallText(graphics, Component.translatable("screen.academy.program.palette.common_hint").string,
                 x + 4, canvasY + paletteTabOffset + 3, DIM, width - 8)
         } else {
-            val groups = ProgramEditorNodeCatalog.Group.entries
+            val groups = ProgramCatalogs.Group.entries
             val tabW = maxOf(11, (width - 8) / groups.size)
             for (index in groups.indices) {
                 val group = groups[index]
@@ -798,7 +802,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         }
     }
 
-    private fun starterTasks(): List<ProgramTaskTemplates.Kind> =
+    private fun starterTasks(): List<ProgramEditors.Kind> =
         ProgramTaskTemplates.available(definition, capabilities)
 
     private fun starterBounds(): Rect {
@@ -1779,7 +1783,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
                     (x + width - 50).toDouble(), (canvasY + 1).toDouble(), 33.0, 12.0)) {
                 return listOf(TooltipLine(Component.translatable("screen.academy.program.task_template.open_hint").string, TEXT))
             }
-            val layers = ProgramPaletteCatalog.Layer.entries
+            val layers = ProgramEditors.Layer.entries
             val layerW = (width - 8) / layers.size
             for (index in layers.indices) {
                 if (inside(mouseX.toDouble(), mouseY.toDouble(), (x + 4 + index * layerW).toDouble(),
@@ -1787,8 +1791,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
                     return listOf(TooltipLine(Component.translatable(layers[index].translationKey() + ".description").string, TEXT))
                 }
             }
-            if (paletteFamilyId == null && paletteLayer != ProgramPaletteCatalog.Layer.COMMON) {
-                val groups = ProgramEditorNodeCatalog.Group.entries
+            if (paletteFamilyId == null && paletteLayer != ProgramEditors.Layer.COMMON) {
+                val groups = ProgramCatalogs.Group.entries
                 val tabW = maxOf(11, (width - 8) / groups.size)
                 for (index in groups.indices) {
                     if (inside(mouseX.toDouble(), mouseY.toDouble(), (x + 4 + index * tabW).toDouble(),
@@ -2837,7 +2841,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         if (!session.precisionRules() && inside(mouseX, mouseY, (x + width - 50).toDouble(), (canvasY + 1).toDouble(), 33.0, 12.0)) {
             return openTaskTemplates()
         }
-        val layers = ProgramPaletteCatalog.Layer.entries
+        val layers = ProgramEditors.Layer.entries
         val layerW = (width - 8) / layers.size
         for (index in layers.indices) {
             if (inside(mouseX, mouseY, (x + 4 + index * layerW).toDouble(),
@@ -2855,8 +2859,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
                 paletteScroll = 0
                 return true
             }
-        } else if (paletteLayer != ProgramPaletteCatalog.Layer.COMMON) {
-            val groups = ProgramEditorNodeCatalog.Group.entries
+        } else if (paletteLayer != ProgramEditors.Layer.COMMON) {
+            val groups = ProgramCatalogs.Group.entries
             val tabW = maxOf(11, (width - 8) / groups.size)
             for (index in groups.indices) {
                 if (inside(mouseX, mouseY, (x + 4 + index * tabW).toDouble(),
@@ -4107,7 +4111,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
             ProgramPaletteCatalog.Card("${family.id()}/$index", entry.translationKey(),
                 entry.descriptionTranslationKey(), entry.group(), listOf(entry), false)
         }
-        return if (paletteLayer != ProgramPaletteCatalog.Layer.COMMON && search?.text.isNullOrBlank())
+        return if (paletteLayer != ProgramEditors.Layer.COMMON && search?.text.isNullOrBlank())
             cards.filter { it.group() == selectedGroup } else cards
     }
 
@@ -4125,7 +4129,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         return paletteEntries()
             .asSequence()
             .filter { it.visible() }
-            .filter { it.presentationStatus() == ProgramEditorNodeCatalog.PresentationStatus.AVAILABLE }
+            .filter { it.presentationStatus() == ProgramCatalogs.PresentationStatus.AVAILABLE }
             .filter { it.type().role() != ProgramNodeRole.ENTRY }
             .filter { entryUnlocked(it) }
             .filter {
@@ -4893,24 +4897,24 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
         private fun inspectorConfigurationOffset(descriptionHeight: Int): Int =
             maxOf(58, descriptionHeight + INSPECTOR_DESCRIPTION_Y + 4)
 
-        private fun groupKey(group: ProgramEditorNodeCatalog.Group): String =
+        private fun groupKey(group: ProgramCatalogs.Group): String =
             "screen.academy.precision_operation.program_group." + group.name.lowercase(Locale.ROOT)
 
-        private fun groupGlyph(group: ProgramEditorNodeCatalog.Group): String = when (group) {
-            ProgramEditorNodeCatalog.Group.TARGET -> "T"
-            ProgramEditorNodeCatalog.Group.COLLECTION -> "S"
-            ProgramEditorNodeCatalog.Group.FILTER -> "F"
-            ProgramEditorNodeCatalog.Group.LOGIC -> "L"
-            ProgramEditorNodeCatalog.Group.FLOW -> ">"
-            ProgramEditorNodeCatalog.Group.ACTION -> "A"
-            ProgramEditorNodeCatalog.Group.VALUE -> "V"
+        private fun groupGlyph(group: ProgramCatalogs.Group): String = when (group) {
+            ProgramCatalogs.Group.TARGET -> "T"
+            ProgramCatalogs.Group.COLLECTION -> "S"
+            ProgramCatalogs.Group.FILTER -> "F"
+            ProgramCatalogs.Group.LOGIC -> "L"
+            ProgramCatalogs.Group.FLOW -> ">"
+            ProgramCatalogs.Group.ACTION -> "A"
+            ProgramCatalogs.Group.VALUE -> "V"
         }
 
-        private fun groupColor(group: ProgramEditorNodeCatalog.Group): Int = when (group) {
-            ProgramEditorNodeCatalog.Group.TARGET, ProgramEditorNodeCatalog.Group.VALUE -> 0xFFFFFFFF.toInt()
-            ProgramEditorNodeCatalog.Group.COLLECTION -> 0xD9FFFFFF.toInt()
-            ProgramEditorNodeCatalog.Group.FILTER, ProgramEditorNodeCatalog.Group.LOGIC -> 0xBFFFFFFF.toInt()
-            ProgramEditorNodeCatalog.Group.FLOW, ProgramEditorNodeCatalog.Group.ACTION -> 0xF2FFFFFF.toInt()
+        private fun groupColor(group: ProgramCatalogs.Group): Int = when (group) {
+            ProgramCatalogs.Group.TARGET, ProgramCatalogs.Group.VALUE -> 0xFFFFFFFF.toInt()
+            ProgramCatalogs.Group.COLLECTION -> 0xD9FFFFFF.toInt()
+            ProgramCatalogs.Group.FILTER, ProgramCatalogs.Group.LOGIC -> 0xBFFFFFFF.toInt()
+            ProgramCatalogs.Group.FLOW, ProgramCatalogs.Group.ACTION -> 0xF2FFFFFF.toInt()
         }
 
         private fun portOffsetY(node: NodeView, index: Int): Int =

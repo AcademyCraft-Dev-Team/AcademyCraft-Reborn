@@ -2,7 +2,6 @@ package org.academy.internal.common.ability.meltdowner.program;
 
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -33,13 +32,13 @@ import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTrans
 import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferData.Point;
 import org.academy.internal.common.ability.meltdowner.skills.lv1.SingleHighSpeedElectronBeam;
 import org.academy.internal.common.ability.meltdowner.skills.lv5.ZeroDimensionPoint;
-import org.academy.internal.common.ability.program.ProgramActionFailure;
-import org.academy.internal.common.ability.program.ProgramActionTransaction;
-import org.academy.internal.common.ability.program.ProgramVmDiagnostic;
+import org.academy.api.common.ability.program.ProgramActionFailure;
+import org.academy.api.common.ability.program.ProgramActionTransaction;
+import org.academy.api.common.ability.program.ProgramVmDiagnostic;
 import org.academy.internal.common.ability.program.ProgramReach;
 import org.academy.internal.common.ability.program.ProgramProjection;
-import org.academy.internal.common.ability.program.registry.AbilityProgramSpatialRanges;
-import org.academy.internal.common.ability.program.ProgramPowerScale;
+import org.academy.api.common.ability.program.registry.AbilityProgramSpatialRanges;
+import org.academy.api.common.ability.program.ProgramPowerScale;
 import org.academy.internal.common.ability.program.ServerProgramTargetResolver;
 import org.academy.internal.common.ability.shared.linear.LinearSegment;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;

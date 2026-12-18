@@ -1,12 +1,5 @@
 package org.academy.addon.common.darkmatter.skills.lv4;
 
-import org.academy.addon.registry.AddonSkillNames;
-import org.academy.addon.client.AddonResources;
-import org.academy.addon.registry.AddonSkills;
-import org.academy.addon.registry.AddonPacketTypes;
-import org.academy.addon.registry.AddonAbilityCategories;
-import org.academy.addon.registry.AddonEntityTypes;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
@@ -18,8 +11,8 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -28,10 +21,21 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraft;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
+import org.academy.addon.client.AddonResources;
+import org.academy.addon.client.gui.screen.DarkmatterCreationScreen;
+import org.academy.addon.common.darkmatter.creature.DarkmatterCreatureBlueprint;
+import org.academy.addon.common.darkmatter.skills.lv2.DarkmatterCut;
+import org.academy.addon.common.darkmatter.skills.lv5.DarkmatterSixWings;
+import org.academy.addon.common.skilldata.DarkmatterCreationData;
+import org.academy.addon.common.world.entity.ability.DarkmatterBeetle;
+import org.academy.addon.registry.AddonAbilityCategories;
+import org.academy.addon.registry.AddonEntityTypes;
+import org.academy.addon.registry.AddonPacketTypes;
+import org.academy.addon.registry.AddonSkillNames;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.server.ability.DarkmatterGraphEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
@@ -39,18 +43,11 @@ import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
-import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AbilitySoundFeedback;
-import org.academy.internal.common.sounds.SoundEvents;
-import org.academy.addon.server.ability.DarkmatterGraphEffects;
 import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.addon.client.gui.screen.DarkmatterCreationScreen;
-import org.academy.addon.common.darkmatter.creature.DarkmatterCreatureBlueprint;
-import org.academy.addon.common.darkmatter.skills.lv2.DarkmatterCut;
-import org.academy.addon.common.darkmatter.skills.lv5.DarkmatterSixWings;
-import org.academy.addon.common.skilldata.DarkmatterCreationData;
-import org.academy.addon.common.world.entity.ability.DarkmatterBeetle;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -66,6 +63,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 
+import static org.academy.AcademyServices.ABILITIES;
+
 public final class DarkmatterCreation extends Skill {
     public static final int MAX_CREATURES = 16;
 
@@ -74,7 +73,7 @@ public final class DarkmatterCreation extends Skill {
     public static final float MATTER_COST_PER_BEETLE = MIN_INVESTMENT;
 
     public static final float RESERVED_CP_PER_BEETLE = 40.0f;
-    private static final double MAX_PROGRAM_RANGE = org.academy.internal.common.ability.program.registry.AbilityProgramSpatialRanges.forCategory(org.academy.AcademyCraft.academy("darkmatter")).actionRange();
+    private static final double MAX_PROGRAM_RANGE = org.academy.api.common.ability.program.registry.AbilityProgramSpatialRanges.forCategory(org.academy.AcademyCraft.academy("darkmatter")).actionRange();
     private static final long SLOW_CLEANUP_WARNING_NANOS = 50_000_000L;
 
     public static double followSpeed(int milestone) {
@@ -317,7 +316,7 @@ public final class DarkmatterCreation extends Skill {
             if (data.getSummons().size() >= MAX_CREATURES) return SummonResult.LIMIT_REACHED;
             var blueprint = data.getBlueprint(normalizedSlot, abilityLevel);
             if (!blueprint.validate(abilityLevel).isEmpty()) return SummonResult.INVALID_BLUEPRINT;
-            var system = AbilitySystemServer.getSystem(player);
+            var system = ABILITIES.system(player);
             var resource = org.academy.addon.common.darkmatter.Darkmatter.resourceService();
             var investment = blueprint.investment();
             var view = resource.getView(player);
@@ -439,7 +438,7 @@ public final class DarkmatterCreation extends Skill {
             var creature = createCreature(level, player, position, blueprint, slot);
             if (creature == null) return SummonResult.SPAWN_FAILED;
             if (!level.noCollision(creature)) return SummonResult.NO_SPAWN_SPACE;
-            var system = AbilitySystemServer.getSystem(player);
+            var system = ABILITIES.system(player);
             if (checkCasterMatter && org.academy.addon.common.darkmatter.Darkmatter.resourceService().getView(player).totalMatter() + 1.0e-4f
                     < blueprint.investment()) return SummonResult.INSUFFICIENT_MP;
             if (system.getPlayerAvailableCP(player.getUUID()) + 1.0e-4f < RESERVED_CP_PER_BEETLE) {
@@ -640,12 +639,12 @@ public final class DarkmatterCreation extends Skill {
 
         private static void updateData(ServerPlayer player,
                                        Consumer<DarkmatterCreationData> updater) {
-            AbilitySystemServer.getSystem(player).updatePlayerSkillData(player.getUUID(),
+            ABILITIES.system(player).updatePlayerSkillData(player.getUUID(),
                     AddonSkills.DARKMATTER_CREATION.get(), DarkmatterCreationData.class, updater);
         }
 
         private static boolean replaceCreationOccupation(ServerPlayer player, int creatureCount) {
-            return AbilitySystemServer.getSystem(player).replacePermanentOccupation(
+            return ABILITIES.system(player).replacePermanentOccupation(
                     player.getUUID(),
                     Math.clamp(creatureCount, 0, MAX_CREATURES) * RESERVED_CP_PER_BEETLE,
                     AddonSkills.DARKMATTER_CREATION.get());

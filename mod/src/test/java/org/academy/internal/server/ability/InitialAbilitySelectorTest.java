@@ -5,7 +5,7 @@ import org.academy.api.common.ability.AbilityCategory;
 import org.academy.api.common.ability.AbilityFactorProfile;
 import org.academy.internal.common.ability.accelerator.Accelerator;
 import org.academy.internal.common.ability.aeromanip.Aeromanip;
-import org.academy.internal.common.ability.development.AbilityDevelopmentProfiles;
+import org.academy.api.common.ability.development.AbilityDevelopmentProfiles;
 import org.academy.internal.common.ability.electromaster.Electromaster;
 import org.academy.internal.common.ability.level0.Level0;
 import org.academy.internal.common.ability.meltdowner.Meltdowner;

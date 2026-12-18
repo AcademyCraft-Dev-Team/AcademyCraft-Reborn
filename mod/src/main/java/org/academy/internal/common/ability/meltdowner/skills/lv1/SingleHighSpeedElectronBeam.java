@@ -32,7 +32,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.meltdowner.Meltdowner;
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
-import org.academy.internal.common.entitycontrol.MultipartEntityTargeting;
+import org.academy.api.common.entitycontrol.MultipartEntityTargeting;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;

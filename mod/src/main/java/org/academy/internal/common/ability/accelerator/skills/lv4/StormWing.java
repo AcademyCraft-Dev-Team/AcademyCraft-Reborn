@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.skills.lv4;
 
+import org.academy.api.common.ability.WingPose;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -40,7 +41,7 @@ import org.academy.internal.common.ability.accelerator.flight.WingFlightRuntime;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.BlackWing;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.PlatinumWing;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWing;
-import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.ability.AbilitySystemServer;
@@ -217,7 +218,7 @@ public final class StormWing extends Skill {
             if (!active) {
                 // This path runs for every player tick. Never clear fall distance here.
                 WingFlightRuntime.clear(player, Skills.STORM_WING.get());
-                if (wasActive) WingFlightPose.sync(player, WingFlightPose.Pose.IDLE);
+                if (wasActive) WingFlightPose.sync(player, WingPose.IDLE);
             }
         }
 
@@ -240,7 +241,7 @@ public final class StormWing extends Skill {
             if (!isActive(player)) return;
             WingFlightRuntime.tick(player, skill);
             var now = player.level().getGameTime();
-            var boosting = player.getData(AttachmentTypes.WING_FLIGHT_POSE.get()) == WingFlightPose.Pose.FAST;
+            var boosting = player.getData(AttachmentTypes.WING_FLIGHT_POSE.get()) == WingPose.FAST;
             tickTurbulence(player, now, boosting);
         }
 

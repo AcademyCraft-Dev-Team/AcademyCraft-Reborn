@@ -1,16 +1,14 @@
 package org.academy.addon;
 
-import org.academy.addon.client.AddonResources;
-import org.academy.internal.common.ability.*;
-
 import net.minecraft.resources.Identifier;
+import org.academy.addon.client.AddonResources;
+import org.academy.addon.common.mentalout.Mentalout;
 import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityCategory;
-import org.academy.addon.common.mentalout.Mentalout;
 import org.junit.jupiter.api.Test;
 
-import javax.imageio.ImageIO;
 import java.util.List;
+import javax.imageio.ImageIO;
 
 import static org.junit.jupiter.api.Assertions.*;
 

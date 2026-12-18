@@ -1,19 +1,16 @@
 package org.academy.addon.client.mentalout;
-import org.academy.internal.client.ability.program.ModularProgramScreen;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import org.academy.addon.common.mentalout.precision.PrecisionProgramBookMigrator;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramBook;
 import org.academy.api.common.ability.program.ProgramEditorLayout;
 import org.academy.api.common.ability.program.ProgramGraph;
-import org.academy.internal.common.ability.program.precision.PrecisionGraph;
-import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
-import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
-import org.academy.addon.common.mentalout.precision.PrecisionProgramBookMigrator;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
-import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeCatalog;
-import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeIds;
+import org.academy.api.common.ability.program.compile.ProgramBookCodec;
+import org.academy.api.common.ability.program.precision.PrecisionGraph;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -21,6 +18,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.academy.AcademyPresentation.PROGRAM_EDITORS;
+import static org.academy.AcademyServices.PROGRAM_CATALOGS;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PrecisionOperationScreenTest {
@@ -79,9 +78,9 @@ class PrecisionOperationScreenTest {
 
     @Test
     void modularEditorAcceptsDeleteAndBackspaceForNodeDeletion() {
-        assertTrue(ModularProgramScreen.isDeleteKey(InputConstants.KEY_DELETE));
-        assertTrue(ModularProgramScreen.isDeleteKey(InputConstants.KEY_BACKSPACE));
-        assertFalse(ModularProgramScreen.isDeleteKey(InputConstants.KEY_ESCAPE));
+        assertTrue(PROGRAM_EDITORS.isDeleteKey(InputConstants.KEY_DELETE));
+        assertTrue(PROGRAM_EDITORS.isDeleteKey(InputConstants.KEY_BACKSPACE));
+        assertFalse(PROGRAM_EDITORS.isDeleteKey(InputConstants.KEY_ESCAPE));
     }
 
     @Test
@@ -142,14 +141,14 @@ class PrecisionOperationScreenTest {
 
     @Test
     void mixedProgramSyncPreservesNamedPortGraphWithoutLegacyExport() {
-        var document = new ProgramEditorDocument(new AbilityProgram(
+        var document = PROGRAM_CATALOGS.document(new AbilityProgram(
                 AbilityProgram.CURRENT_SCHEMA_VERSION,
                 UUID.fromString("ee896afa-c89e-454c-9192-333bb9bbbc2b"),
                 "Mixed editor",
                 PrecisionProgramNodeCatalog.CONTROL,
                 ProgramGraph.EMPTY,
                 ProgramEditorLayout.EMPTY
-        ), AbilityProgramDefinitions.precision(), Set.of());
+        ), PROGRAM_CATALOGS.precision(), Set.of());
         document = document.addNode(PrecisionProgramNodeIds.ON_CAST, 0, 0).orElseThrow();
         document = document.addNode(CommonProgramNodeIds.BOOLEAN_CONSTANT, 0, 48).orElseThrow();
         document = document.addNode(CommonProgramNodeIds.BRANCH, 112, 0).orElseThrow();

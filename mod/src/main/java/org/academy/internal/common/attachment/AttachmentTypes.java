@@ -1,13 +1,10 @@
 package org.academy.internal.common.attachment;
 
-import java.util.Optional;
-import java.util.Set;
+import org.academy.api.common.ability.WingPose;
 import net.minecraft.core.BlockPos;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.level.levelgen.structure.ImaginaryDistrictFragmentChunk;
 import org.academy.internal.common.ability.teleport.effect.TeleportedItems;
-import java.util.List;
-
 import com.mojang.serialization.Codec;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.neoforged.neoforge.attachment.AttachmentType;
@@ -15,12 +12,14 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.academy.internal.client.renderer.entity.layers.quantum.QuantumData;
-import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileRedirectData;
 import org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeapon;
 import org.academy.internal.common.ability.electromaster.skills.lv4.IronSandArsenal;
 import org.academy.internal.common.ability.electromaster.skills.lv4.Railgun;
 
+import java.util.Optional;
+import java.util.Set;
+import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -137,9 +136,9 @@ public final class AttachmentTypes {
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Boolean>> ACTIVATED_PLATINUM_WING = REGISTER.register("activated_platinum_wing",
             () -> AttachmentType.builder(DEFAULT_FALSE).sync(ByteBufCodecs.BOOL).build()
     );
-    public static final DeferredHolder<AttachmentType<?>, AttachmentType<WingFlightPose.Pose>> WING_FLIGHT_POSE = REGISTER.register("wing_flight_pose",
-            () -> AttachmentType.builder(() -> WingFlightPose.Pose.IDLE)
-                    .sync(WingFlightPose.Pose.STREAM_CODEC)
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<WingPose>> WING_FLIGHT_POSE = REGISTER.register("wing_flight_pose",
+            () -> AttachmentType.builder(() -> WingPose.IDLE)
+                    .sync(WingPose.STREAM_CODEC)
                     .build()
     );
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Boolean>> CROSSING_THE_ABYSS_ACTIVE = REGISTER.register("crossing_the_abyss_active",

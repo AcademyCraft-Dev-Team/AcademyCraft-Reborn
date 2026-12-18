@@ -7,9 +7,9 @@ import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramGraph;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
-import org.academy.internal.common.ability.program.ProgramActionTransaction;
-import org.academy.internal.common.ability.program.ProgramVmResult;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.ProgramActionTransaction;
+import org.academy.api.common.ability.program.ProgramVmResult;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

@@ -38,7 +38,7 @@ import org.academy.internal.common.ability.electromaster.skills.lv3.magneticweap
 import org.academy.internal.common.ability.meltdowner.skills.lv5.AutoCruiseBeamCannon;
 import org.academy.internal.common.ability.program.CommonProgramExecutors;
 import org.academy.internal.common.attachment.AttachmentTypes;
-import org.academy.internal.common.gametest.GameTestData;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
 import org.academy.internal.common.world.damagesource.ReflectedSkillDamageSource;
 import org.academy.internal.server.ability.HostileTargets;

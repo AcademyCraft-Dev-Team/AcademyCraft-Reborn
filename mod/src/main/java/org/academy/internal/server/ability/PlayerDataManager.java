@@ -1,5 +1,6 @@
 package org.academy.internal.server.ability;
 
+import org.academy.api.server.ability.AbilitySubsystem;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -19,7 +20,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-public final class PlayerDataManager implements AbilitySubsystem {
+public final class PlayerDataManager implements AbilitySubsystem, org.academy.api.server.ability.AbilityPlayers {
     private static final Logger LOGGER = AcademyCraft.getLogger();
     private static final StackWalker STATE_STACK_WALKER = StackWalker.getInstance(
             StackWalker.Option.RETAIN_CLASS_REFERENCE

@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.api.common.ability.program.ProgramActionTransaction;
 import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramStructureOperationResult;
 import org.academy.api.common.ability.program.ProgramStructureOrientationRuntime;

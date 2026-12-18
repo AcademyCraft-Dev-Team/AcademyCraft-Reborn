@@ -1,15 +1,19 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.api.common.ability.program.ProgramActionFailure;
+import org.academy.api.common.ability.program.ProgramActionTransaction;
+import org.academy.api.common.ability.program.ProgramBlockEvent;
+import org.academy.api.common.ability.program.ProgramRunTrace;
+import org.academy.api.common.ability.program.ProgramVmDiagnostic;
+import org.academy.api.common.ability.program.ProgramVmResult;
 import org.academy.api.common.ability.data.SkillData;
-
-import org.academy.internal.common.ability.program.compile.CompiledProgram;
-import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
-import org.academy.internal.common.ability.program.compile.ProgramCompileResult;
+import org.academy.api.common.ability.program.compile.CompiledProgram;
+import org.academy.api.common.ability.program.compile.ProgramBookCodec;
+import org.academy.api.common.ability.program.compile.ProgramCompileResult;
 import org.academy.internal.common.ability.program.migrate.ProgramGraphMigrations;
 import org.academy.internal.common.ability.program.migrate.ProgramStoredGraphRecovery;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
-
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
 import io.netty.handler.codec.EncoderException;
@@ -40,7 +44,7 @@ import org.academy.api.common.profiler.AcademyProfiler;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.program.AbilityProgramService;
 import org.academy.internal.client.ability.program.AbilityProgramEditorClient;
-import org.academy.internal.common.ability.AbilityCategoryNames;
+import org.academy.api.common.ability.AbilityCategoryNames;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramExecutionBridge;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeCatalog;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramExecutionBridge;
@@ -51,7 +55,7 @@ import org.academy.internal.common.ability.electromaster.program.ServerElectroma
 import org.academy.internal.common.ability.level0.skills.OutputControl;
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramExecutionBridge;
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeCatalog;
-import org.academy.internal.common.ability.program.precision.PrecisionGraph;
+import org.academy.api.common.ability.program.precision.PrecisionGraph;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramExecutionBridge;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeCatalog;
 import org.academy.internal.common.network.PacketTypes;
@@ -69,7 +73,7 @@ import java.util.*;
 
 @EventBusSubscriber
 public final class AbilityProgramManager {
-    public static final int SLOT_COUNT = 10;
+    public static final int SLOT_COUNT = org.academy.api.common.ability.program.ProgramRuntime.SLOT_COUNT;
     private static final int MAX_AUTOMATIC_RUNS_PER_PLAYER_TICK = 4;
     private static final long FAILED_LOOP_RETRY_TICKS = 100L;
     private static final int MAX_CATEGORY_LENGTH = 128;

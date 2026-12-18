@@ -1,7 +1,7 @@
 package org.academy.internal.server.ability;
 
+import org.academy.api.server.ability.AbilitySubsystem;
 import org.academy.api.common.ability.sovereignty.ControlSovereignty;
-
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;

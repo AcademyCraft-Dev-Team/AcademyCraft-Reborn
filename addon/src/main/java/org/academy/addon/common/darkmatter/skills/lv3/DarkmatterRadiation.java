@@ -1,12 +1,5 @@
 package org.academy.addon.common.darkmatter.skills.lv3;
 
-import org.academy.addon.registry.AddonSkillNames;
-import org.academy.addon.client.AddonResources;
-import org.academy.addon.registry.AddonSkills;
-import org.academy.addon.registry.AddonPacketTypes;
-import org.academy.addon.registry.AddonAbilityCategories;
-import org.academy.addon.registry.AddonEntityTypes;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -16,8 +9,8 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
@@ -29,12 +22,21 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import org.academy.AcademyCraft;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.addon.server.ability.DarkmatterGraphEffects;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
+import org.academy.addon.client.AddonResources;
+import org.academy.addon.common.darkmatter.damage.DarkmatterLawMark;
+import org.academy.addon.common.darkmatter.resource.DarkmatterPhase;
+import org.academy.addon.common.darkmatter.skills.lv2.DarkmatterPhaseTuning;
+import org.academy.addon.common.darkmatter.skills.lv5.DarkmatterSixWings;
+import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
+import org.academy.addon.common.world.entity.projectile.DarkmatterFeatherProjectile;
+import org.academy.addon.registry.AddonAbilityCategories;
+import org.academy.addon.registry.AddonEntityTypes;
+import org.academy.addon.registry.AddonPacketTypes;
+import org.academy.addon.registry.AddonSkillNames;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.server.ability.DarkmatterGraphEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
@@ -42,21 +44,15 @@ import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
-import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.LawDetonationDamageSource;
+import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.util.ViewTargetScanner;
-import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AbilitySoundFeedback;
-import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.addon.common.darkmatter.damage.DarkmatterLawMark;
-import org.academy.addon.common.darkmatter.resource.DarkmatterPhase;
-import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
-import org.academy.addon.common.darkmatter.skills.lv2.DarkmatterPhaseTuning;
-import org.academy.addon.common.darkmatter.skills.lv5.DarkmatterSixWings;
-import org.academy.internal.common.ability.level0.skills.OutputControl;
-import org.academy.addon.common.world.entity.projectile.DarkmatterFeatherProjectile;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -64,11 +60,14 @@ import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
 import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.PacketType;
-import org.jspecify.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+
+import static org.academy.AcademyServices.ABILITIES;
+import static org.academy.AcademyServices.COMBAT;
+import static org.academy.AcademyServices.SKILL_ACTIONS;
 
 public final class DarkmatterRadiation extends Skill {
     static final double RANGE = 32.0;
@@ -400,7 +399,7 @@ public final class DarkmatterRadiation extends Skill {
                 return;
             }
 
-            var system = AbilitySystemServer.getSystem(player);
+            var system = ABILITIES.system(player);
             var power = system.getPlayerAbilityPowerMultiplier(player.getUUID());
             var damageMultiplier = system.getPlayerDamageMultiplier(player.getUUID());
             var gammaMagnitude = DarkmatterSixWings.Server.gammaMagnitudeMultiplier(player);
@@ -452,7 +451,7 @@ public final class DarkmatterRadiation extends Skill {
                 var betaContact = inBeta && phase.beta() > 0.0f && target.isAlive()
                         && !target.isInvulnerableTo(level, lawSource)
                         && !(target instanceof Player victim
-                        && org.academy.internal.common.world.damagesource.DamageTypes.isImmunePlayer(victim));
+                        && COMBAT.isImmunePlayer(victim));
                 if (betaContact) {
                     applyExposureEffects(target, phase.beta());
                     var exposure = Exposure.contact(exposures.get(target.getUUID()), now,
@@ -661,7 +660,7 @@ public final class DarkmatterRadiation extends Skill {
             if (last != null && now >= last && now - last < interval) return;
             LAST_PULSE.put(player, now);
             if (state.direction == null) pulse(level, player, state);
-            else OutputControl.runWithoutOutputAdjustment(() -> pulse(level, player, state));
+            else SKILL_ACTIONS.runWithoutOutputAdjustment(() -> pulse(level, player, state));
             state.nextDamageTick = now + interval;
         }
 

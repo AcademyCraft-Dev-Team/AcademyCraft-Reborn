@@ -1,21 +1,21 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.api.common.ability.program.ProgramActionFailure;
+import org.academy.api.common.ability.program.ProgramVmDiagnostic;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog.ArithmeticOperator;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog.ComparisonOperator;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog.NumericKind;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
-
 import org.academy.internal.common.ability.program.AbilityProgramTriggerRuntime;
-import org.academy.internal.common.ability.program.ProgramActionTransaction;
+import org.academy.api.common.ability.program.ProgramActionTransaction;
 import org.academy.internal.common.ability.program.ProgramDebugFormatter;
 import org.academy.internal.common.ability.program.ProgramEntityDataQuery;
 import org.academy.internal.common.ability.program.ProgramExecutionFrame;
 import org.academy.internal.common.ability.program.ProgramInvocationContext;
 import org.academy.internal.common.ability.program.ProgramVmContext;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;

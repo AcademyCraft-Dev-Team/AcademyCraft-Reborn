@@ -1,20 +1,19 @@
 package org.academy.api.client.ability;
 
+import org.academy.api.common.ability.WingPose;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import java.util.function.BiConsumer;
-import java.util.function.Consumer;
-
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.client.gui.widget.WidgetContainer;
 import org.academy.api.common.util.DirectionalArea;
-import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
 import org.jspecify.annotations.Nullable;
 
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -194,16 +193,16 @@ public final class ClientAddonHooks {
         return false;
     }
 
-    private static final List<Function<Avatar, WingFlightPose.@Nullable Pose>> WING_FLIGHT_POSE_OVERRIDES =
+    private static final List<Function<Avatar, @Nullable WingPose>> WING_FLIGHT_POSE_OVERRIDES =
             new CopyOnWriteArrayList<>();
 
     public static void registerWingFlightPoseOverride(
-            Function<Avatar, WingFlightPose.@Nullable Pose> override
+            Function<Avatar, @Nullable WingPose> override
     ) {
         WING_FLIGHT_POSE_OVERRIDES.add(Objects.requireNonNull(override));
     }
 
-    public static WingFlightPose.@Nullable Pose wingFlightPoseOverride(Avatar avatar) {
+    public static @Nullable WingPose wingFlightPoseOverride(Avatar avatar) {
         for (var override : WING_FLIGHT_POSE_OVERRIDES) {
             var pose = override.apply(avatar);
             if (pose != null) return pose;

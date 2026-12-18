@@ -1,7 +1,5 @@
 package org.academy.addon.client.mentalout;
 
-import org.academy.addon.registry.AddonSkills;
-
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
@@ -10,16 +8,18 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.Vec2;
+import org.academy.addon.common.mentalout.control.PlayerControlSessionManager;
+import org.academy.addon.registry.AddonSkills;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.common.entitycontrol.PlayerControlFrame;
 import org.academy.api.common.entitycontrol.PlayerMovementMode;
-import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
-import org.academy.addon.common.mentalout.control.PlayerControlSessionManager;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 
 import java.util.UUID;
+
+import static org.academy.AcademyServices.ABILITIES;
 
 public final class PlayerControlClientState {
     private static UUID sessionId;
@@ -369,7 +369,7 @@ public final class PlayerControlClientState {
         var offhandDown = raw(options.keySwapOffhand);
         if (AbilitySystemClient.getSkillProficiencyMilestone(
                 AddonSkills.MENTAL_TAKEOVER.get()) >= 3
-                && ProficiencyPolicy.client().allowMentalTakeoverExtendedControls()) {
+                && ABILITIES.clientPolicy().allowMentalTakeoverExtendedControls()) {
             var newlyPressed = hotbarMask & ~previousHotbarMask;
             if (newlyPressed != 0) {
                 var slot = Integer.numberOfTrailingZeros(newlyPressed);

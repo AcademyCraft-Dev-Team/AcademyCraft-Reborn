@@ -1,8 +1,8 @@
 package org.academy.addon.client.animation;
 
-import org.academy.internal.client.animation.MotionCurves;
-import org.academy.internal.client.animation.WingFlightAnimationTimeline;
 import org.academy.addon.common.darkmatter.skills.lv5.SixWingFlightState;
+import org.academy.api.client.animation.MotionCurves;
+import org.academy.api.client.animation.WingFlightAnimationTimeline;
 
 public final class SixWingMotion {
     private static final int UPPER_WING_ROOT = 3;

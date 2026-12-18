@@ -14,7 +14,7 @@ import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import org.academy.api.client.render.vfxgraph.shape.HumanoidSurfacePose;
 import org.academy.internal.client.animation.GeckoPlayerModelAdapter;
-import org.academy.internal.client.animation.WingFlightAnimationTimeline;
+import org.academy.api.client.animation.WingFlightAnimationTimeline;
 import org.academy.internal.common.ability.accelerator.Accelerator;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;

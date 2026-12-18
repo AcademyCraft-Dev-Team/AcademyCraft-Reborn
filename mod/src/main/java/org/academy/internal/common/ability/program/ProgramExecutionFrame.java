@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.api.common.ability.program.ProgramActionTransaction;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.program.ProgramTargetResolver;
 import org.academy.api.server.ability.program.ProgramSpacePolicy;
@@ -11,7 +12,7 @@ import java.util.OptionalLong;
 import java.util.UUID;
 import java.util.function.LongSupplier;
 
-public final class ProgramExecutionFrame {
+public final class ProgramExecutionFrame implements org.academy.api.common.ability.program.ProgramRuntime.Frame {
     private final ProgramActionTransaction transaction;
     private @Nullable UUID executionId;
     private ProgramProjection.@Nullable Handles projections;
@@ -82,7 +83,7 @@ public final class ProgramExecutionFrame {
     }
 
     public void stage(
-            ProgramVmContext context,
+            org.academy.api.common.ability.program.ProgramRuntime.NodeContext context,
             ProgramActionTransaction.ProgramAction action
     ) {
         if (ProgramSpacePolicy.installed() && environment instanceof ProgramTargetResolver resolver

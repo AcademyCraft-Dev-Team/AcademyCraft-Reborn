@@ -15,9 +15,9 @@ import org.academy.api.client.util.ClientUtil
 import org.academy.api.server.ability.accelerator.ExternalStatusFilter
 import org.academy.internal.client.gui.AcademyGuiFont
 import org.academy.internal.client.gui.OperationGuideOverlay
-import org.academy.internal.client.gui.chrome.SkillChromeDraw
-import org.academy.internal.client.gui.chrome.SkillGuiTokens
-import org.academy.internal.client.gui.chrome.SkillTypography
+import org.academy.api.client.gui.chrome.SkillChromeDraw
+import org.academy.api.client.gui.chrome.SkillGuiTokens
+import org.academy.api.client.gui.chrome.SkillTypography
 import org.academy.internal.client.gui.layout.ReflectionFilterLayout
 import org.academy.internal.client.gui.layout.ReflectionFilterLayout.Body
 import org.academy.internal.client.gui.layout.ReflectionFilterLayout.ListBounds

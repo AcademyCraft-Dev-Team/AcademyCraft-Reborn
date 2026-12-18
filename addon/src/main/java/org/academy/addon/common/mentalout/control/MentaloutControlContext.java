@@ -1,11 +1,5 @@
 package org.academy.addon.common.mentalout.control;
 
-import org.academy.addon.registry.AddonSkills;
-
-import org.academy.addon.common.mentalout.config.MentaloutConfig;
-import org.academy.addon.common.mentalout.network.MentaloutRosterPackets;
-import org.academy.addon.common.mentalout.resistance.MentalResistanceManager;
-
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -18,16 +12,22 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
-import org.academy.api.common.ability.SkillProficiencyProfile;
-import org.academy.api.common.entitycontrol.*;
-import org.academy.internal.server.ability.AbilitySystemServer;
-import org.academy.api.server.ability.ServerContext;
+import org.academy.addon.common.mentalout.config.MentaloutConfig;
 import org.academy.addon.common.mentalout.control.MentalControlRuntime;
+import org.academy.addon.common.mentalout.network.MentaloutRosterPackets;
+import org.academy.addon.common.mentalout.resistance.MentalResistanceManager;
 import org.academy.addon.common.mentalout.targeting.MentaloutTargeting;
-import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
-import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.api.common.ability.SkillProficiencyProfile;
+import org.academy.api.common.ability.program.ProgramRuntime.*;
+import org.academy.api.common.entitycontrol.*;
+import org.academy.api.server.ability.ServerContext;
 
 import java.util.*;
+
+import static org.academy.AcademyServices.ABILITIES;
+import static org.academy.AcademyServices.COMBAT;
+import static org.academy.AcademyServices.PROGRAM_RUNTIME;
 
 public final class MentaloutControlContext extends ServerContext {
     public static final int CONTROL_PRIORITY = 100;
@@ -227,7 +227,7 @@ public final class MentaloutControlContext extends ServerContext {
             LivingEntity firstSubject
     ) {
         BY_CONTROLLER.put(player.getUUID(), context);
-        AbilitySystemServer.registerContext(context);
+        ABILITIES.registerContext(context);
         context.sendUpsert(context.entries.get(firstSubject.getUUID()));
     }
 
@@ -371,7 +371,7 @@ public final class MentaloutControlContext extends ServerContext {
         var result = new int[2];
         var attempted = new boolean[1];
         var replacements = new HashMap<Entry, ControlHandle>();
-        var cast = AbilitySystemServer.getSystem(player).castCpIfActionSucceeds(
+        var cast = ABILITIES.system(player).castCpIfActionSucceeds(
                 player,
                 skill,
                 castCost,
@@ -441,7 +441,7 @@ public final class MentaloutControlContext extends ServerContext {
                     PlayerControlSessionManager.grantResistance(subject);
                 }
             }
-            AbilitySystemServer.getSystem(player).releaseMaintenanceOccupation(
+            ABILITIES.system(player).releaseMaintenanceOccupation(
                     player.getUUID(),
                     AddonSkills.MENTAL_STUPOR.get().getKeyString()
             );
@@ -454,7 +454,7 @@ public final class MentaloutControlContext extends ServerContext {
                 .toList();
         if (candidates.isEmpty()) return new BatchResult(0, entries.size(), 0, false, false);
         var expectedCost = candidates.stream().mapToDouble(this::stuporCost).sum();
-        var system = AbilitySystemServer.getSystem(player);
+        var system = ABILITIES.system(player);
         var skill = AddonSkills.MENTAL_STUPOR.get();
         if (!system.canCastWithPermanentOccupations(
                 player,
@@ -539,7 +539,7 @@ public final class MentaloutControlContext extends ServerContext {
         var futureCost = currentStuporCost()
                 + (float) missing.stream().mapToDouble(this::stuporCost).sum();
         var skill = AddonSkills.MENTAL_STUPOR.get();
-        var system = AbilitySystemServer.getSystem(player);
+        var system = ABILITIES.system(player);
         if (!system.canCastWithPermanentOccupations(
                 player, skill, 0.0f, Map.of(skill, futureCost))) {
             return new BatchResult(0, requested.size() - candidates.size(), 0, false, true);
@@ -580,7 +580,7 @@ public final class MentaloutControlContext extends ServerContext {
                 entry.impression = null;
                 entry.removeImpressionBuff();
             }
-            AbilitySystemServer.getSystem(player).releaseMaintenanceOccupation(
+            ABILITIES.system(player).releaseMaintenanceOccupation(
                     player.getUUID(),
                     AddonSkills.IMPRESSION_MANIPULATION.get().getKeyString()
             );
@@ -593,7 +593,7 @@ public final class MentaloutControlContext extends ServerContext {
                 .toList();
         if (candidates.isEmpty()) return new BatchResult(0, entries.size(), 0, false, false);
         var expectedCost = candidates.stream().mapToDouble(this::impressionCost).sum();
-        var system = AbilitySystemServer.getSystem(player);
+        var system = ABILITIES.system(player);
         var skill = AddonSkills.IMPRESSION_MANIPULATION.get();
         if (!system.canCastWithPermanentOccupations(
                 player,
@@ -677,7 +677,7 @@ public final class MentaloutControlContext extends ServerContext {
         var futureCost = currentImpressionCost()
                 + (float) missing.stream().mapToDouble(this::impressionCost).sum();
         var skill = AddonSkills.IMPRESSION_MANIPULATION.get();
-        var system = AbilitySystemServer.getSystem(player);
+        var system = ABILITIES.system(player);
         if (!system.canCastWithPermanentOccupations(
                 player, skill, 0.0f, Map.of(skill, futureCost))) {
             return new BatchResult(0, requested.size() - candidates.size(), 0, false, true);
@@ -796,7 +796,7 @@ public final class MentaloutControlContext extends ServerContext {
     private ToggleResult add(LivingEntity subject) {
         var entry = new Entry(subject, costWeight(subject));
         if (subject.level() != player.level()) {
-            entry.projection = org.academy.internal.common.ability.program.ProgramProjection.target(player,
+            entry.projection = PROGRAM_RUNTIME.target(player,
                     (net.minecraft.server.level.ServerLevel) subject.level(), subject.position(), subject);
             if (entry.projection == null) return ToggleResult.INVALID;
         }
@@ -811,7 +811,7 @@ public final class MentaloutControlContext extends ServerContext {
                 AddonSkills.MENTAL_STUPOR.get(), futureStuporCost,
                 AddonSkills.IMPRESSION_MANIPULATION.get(), futureImpressionCost
         );
-        var system = AbilitySystemServer.getSystem(player);
+        var system = ABILITIES.system(player);
         if (!system.canCastWithPermanentOccupations(
                 player,
                 AddonSkills.MENTAL_INTERVENTION.get(),
@@ -906,7 +906,7 @@ public final class MentaloutControlContext extends ServerContext {
 
     private void replacePermanentOccupations() {
         if (ended) return;
-        AbilitySystemServer.getSystem(player).replacePermanentOccupations(
+        ABILITIES.system(player).replacePermanentOccupations(
                 player.getUUID(),
                 Map.of(
                         AddonSkills.MENTAL_STUPOR.get(), currentStuporCost(),
@@ -965,7 +965,7 @@ public final class MentaloutControlContext extends ServerContext {
         if (misidentificationTargetUuid == null) return false;
         var target = player.level().getEntity(misidentificationTargetUuid);
         return target instanceof LivingEntity living && living.isAlive() && !living.isRemoved()
-                && !PvpSetting.shouldPrevent(player, living);
+                && !COMBAT.preventsPvp(player, living);
     }
 
     private void setMisidentificationTarget(UUID targetUuid) {
@@ -987,7 +987,7 @@ public final class MentaloutControlContext extends ServerContext {
                         candidate -> candidate != player && candidate != previousTarget
                                 && candidate.isAlive() && !candidate.isRemoved()
                                 && !entries.containsKey(candidate.getUUID())
-                                && !FriendlyFireSetting.shouldPrevent(player, candidate))
+                                && !COMBAT.preventsFriendlyFire(player, candidate))
                 .stream()
                 .min(Comparator.comparingDouble(candidate ->
                         candidate.distanceToSqr(previousTarget)))
@@ -1055,7 +1055,7 @@ public final class MentaloutControlContext extends ServerContext {
             if (entry.impression == null || entry.impression.isClosed()
                     || !(entry.subject instanceof Mob mob) || mob.getTarget() == null) continue;
             var target = mob.getTarget();
-            if (!target.isAlive() || FriendlyFireSetting.shouldPrevent(player, target)) continue;
+            if (!target.isAlive() || COMBAT.preventsFriendlyFire(player, target)) continue;
             targetCounts.merge(target.getUUID(), 1, Integer::sum);
         }
         for (var entry : entries.values()) {
@@ -1203,7 +1203,7 @@ public final class MentaloutControlContext extends ServerContext {
             }
         }
         entries.clear();
-        var system = AbilitySystemServer.getSystem(player);
+        var system = ABILITIES.system(player);
         system.releaseMaintenanceOccupation(player.getUUID(), AddonSkills.MENTAL_STUPOR.get().getKeyString());
         system.releaseMaintenanceOccupation(player.getUUID(), AddonSkills.IMPRESSION_MANIPULATION.get().getKeyString());
         MentaloutRosterPackets.sendClear(player, nextRevision(player.getUUID()));
@@ -1222,7 +1222,7 @@ public final class MentaloutControlContext extends ServerContext {
     }
 
     private static final class Entry {
-        private org.academy.internal.common.ability.program.ProgramProjection projection;
+        private Projection projection;
         private final LivingEntity subject;
         private final float costWeight;
         private ControlHandle stupor;
@@ -1283,7 +1283,7 @@ public final class MentaloutControlContext extends ServerContext {
             if (subject instanceof ServerPlayer targetPlayer) {
                 if (!MentaloutConfig.allowPlayerRoster(player)
                         || targetPlayer.isSpectator()
-                        || FriendlyFireSetting.shouldPrevent(player, targetPlayer)) {
+                        || COMBAT.preventsFriendlyFire(player, targetPlayer)) {
                     return false;
                 }
             }
@@ -1292,7 +1292,7 @@ public final class MentaloutControlContext extends ServerContext {
                     && (subject.level() == player.level()
                     || org.academy.addon.server.ability.mentalout.MentaloutEffects.inProgram(player)
                     && subject.level() instanceof net.minecraft.server.level.ServerLevel level
-                    && org.academy.internal.common.ability.program.ProgramProjection.target(player, level, subject.position(), subject) != null);
+                    && PROGRAM_RUNTIME.target(player, level, subject.position(), subject) != null);
         }
 
         private static boolean isValidForcedTarget(ServerPlayer player, LivingEntity target) {
@@ -1301,13 +1301,13 @@ public final class MentaloutControlContext extends ServerContext {
         }
 
         private static boolean isRetained(ServerPlayer player, LivingEntity subject,
-                org.academy.internal.common.ability.program.ProgramProjection projection) {
+                Projection projection) {
             return subject.isAlive()
                     && !subject.isRemoved()
                     && (projection == null ? subject.level() == player.level() : projection.permits(player, subject, true))
                     && (!(subject instanceof ServerPlayer targetPlayer)
                     || MentaloutConfig.allowPlayerRoster(player) && !targetPlayer.isSpectator()
-                    && !PvpSetting.shouldPrevent(player, targetPlayer));
+                    && !COMBAT.preventsPvp(player, targetPlayer));
         }
     }
 

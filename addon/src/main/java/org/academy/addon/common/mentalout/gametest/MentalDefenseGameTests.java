@@ -1,9 +1,5 @@
 package org.academy.addon.common.mentalout.gametest;
 
-import org.academy.addon.registry.AddonSkills;
-
-import org.academy.addon.registry.AddonAbilityCategories;
-
 import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.MapCodec;
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -35,19 +31,22 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
-import org.academy.api.common.entitycontrol.*;
 import org.academy.addon.common.mentalout.control.MentalControlRuntime;
 import org.academy.addon.common.mentalout.control.MentalPerceptionRuntime;
 import org.academy.addon.common.mentalout.control.MentaloutControlContext;
 import org.academy.addon.common.mentalout.resistance.MentalResistanceManager;
-import org.academy.internal.common.gametest.GameTestData;
-import org.academy.internal.server.ability.AbilitySystemServer;
-import org.academy.internal.server.ability.gametest.AbilityGameTestSetup;
+import org.academy.addon.registry.AddonAbilityCategories;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.api.common.entitycontrol.*;
+import org.academy.api.common.gametest.GameTestData;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
+
+import static org.academy.AcademyServices.ABILITIES;
+import static org.academy.AcademyServices.ABILITY_TESTS;
 
 @EventBusSubscriber
 public final class MentalDefenseGameTests {
@@ -111,8 +110,8 @@ public final class MentalDefenseGameTests {
             players.add(controller);
             var playerSubject = player(helper, new ArrayList<>());
             players.add(playerSubject);
-            var system = AbilitySystemServer.getSystem(controller);
-            AbilityGameTestSetup.initialize(helper, controller, AddonAbilityCategories.MENTALOUT.get(), 5, 10000);
+            var system = ABILITIES.system(controller);
+            ABILITY_TESTS.initialize(helper, controller, AddonAbilityCategories.MENTALOUT.get(), 5, 10000);
             system.addPlayerSkill(controller, AddonSkills.MENTAL_INTERVENTION.get().getKeyString());
 
             var cow = helper.spawn(EntityTypes.COW, new BlockPos(2, 2, 2));

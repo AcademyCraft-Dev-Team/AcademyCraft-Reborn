@@ -1,15 +1,12 @@
 package org.academy.addon.common.mentalout.precision;
 
-import org.academy.internal.common.ability.program.precision.PrecisionGraph;
-
-import org.academy.internal.common.ability.program.AbilityProgramManager;
-import org.academy.internal.common.ability.program.editor.PrecisionProgramImporter;
-import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeCatalog;
-
+import org.academy.addon.common.mentalout.skills.lv5.PrecisionOperation;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramBook;
-import org.academy.internal.common.ability.program.precision.PrecisionGraph;
-import org.academy.addon.common.mentalout.skills.lv5.PrecisionOperation;
+import org.academy.api.common.ability.program.ProgramRuntime;
+import org.academy.api.common.ability.program.editor.PrecisionProgramImporter;
+import org.academy.api.common.ability.program.precision.PrecisionGraph;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
 import org.jspecify.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
@@ -25,7 +22,7 @@ public final class PrecisionProgramBookMigrator {
         if (ownerId == null) throw new IllegalArgumentException("Program book owner cannot be null");
         if (source == null) source = new PrecisionOperation.Data();
         PrecisionOperation.normalizeLegacyData(source);
-        var slots = new ArrayList<ProgramBook.Slot>(AbilityProgramManager.SLOT_COUNT);
+        var slots = new ArrayList<ProgramBook.Slot>(ProgramRuntime.SLOT_COUNT);
         var failures = new ArrayList<SlotFailure>();
         for (var slot = 0; slot < 4; slot++) {
             var precisionGraph = source.legacySlot(slot);
@@ -41,7 +38,7 @@ public final class PrecisionProgramBookMigrator {
             }
             slots.add(new ProgramBook.Slot(imported.program));
         }
-        while (slots.size() < AbilityProgramManager.SLOT_COUNT) {
+        while (slots.size() < ProgramRuntime.SLOT_COUNT) {
             slots.add(ProgramBook.Slot.EMPTY);
         }
         return new MigrationResult(

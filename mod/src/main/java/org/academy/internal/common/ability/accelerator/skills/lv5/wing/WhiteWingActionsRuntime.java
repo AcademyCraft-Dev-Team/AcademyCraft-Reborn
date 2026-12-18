@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5.wing;
 
+import org.academy.api.common.ability.WingPose;
 import org.academy.internal.server.ability.AbilitySystemServer;
-
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.server.ability.program.PrecisionTarget;
@@ -354,8 +354,8 @@ public final class WhiteWingActionsRuntime {
             var input = flight.input();
             org.academy.internal.common.ability.accelerator.flight.WingFlightPose.sync(player,
                     isDashing(subject) || input.has(WingControlIntent.BOOST)
-                            ? org.academy.internal.common.ability.accelerator.flight.WingFlightPose.Pose.FAST
-                            : input.buttons() != 0 ? org.academy.internal.common.ability.accelerator.flight.WingFlightPose.Pose.SLOW
+                            ? WingPose.FAST
+                            : input.buttons() != 0 ? WingPose.SLOW
                             : org.academy.internal.common.ability.accelerator.flight.WingFlightPose.coastingPose(player));
         }
         if (isGuarding(subject)) {

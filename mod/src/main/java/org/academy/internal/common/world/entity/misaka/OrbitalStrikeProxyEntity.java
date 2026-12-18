@@ -10,7 +10,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
-import org.academy.internal.common.world.entity.RenderOnlyEntity;
+import org.academy.api.common.world.entity.RenderOnlyEntity;
 import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;

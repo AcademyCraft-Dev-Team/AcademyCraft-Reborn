@@ -2,7 +2,7 @@ package org.academy.internal.common.ability.program;
 
 import com.google.gson.JsonElement;
 import org.academy.api.common.ability.program.ProgramBook;
-import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
+import org.academy.api.common.ability.program.compile.ProgramBookCodec;
 
 import java.util.ArrayDeque;
 import java.util.LinkedHashMap;

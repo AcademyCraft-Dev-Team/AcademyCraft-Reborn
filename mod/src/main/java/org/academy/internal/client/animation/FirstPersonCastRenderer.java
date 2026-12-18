@@ -1,5 +1,6 @@
 package org.academy.internal.client.animation;
 
+import org.academy.api.client.animation.MotionCurves;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;

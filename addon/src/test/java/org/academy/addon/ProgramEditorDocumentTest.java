@@ -1,16 +1,15 @@
 package org.academy.addon;
 
-import org.academy.internal.common.ability.program.ProgramFactorCatalog;
-
-import org.academy.internal.common.ability.program.editor.*;
-
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.academy.api.common.ability.program.AbilityProgram;
+import org.academy.api.common.ability.program.ProgramCatalogs;
 import org.academy.api.common.ability.program.ProgramDiagnosticCode;
 import org.academy.api.common.ability.program.ProgramEditorLayout;
 import org.academy.api.common.ability.program.ProgramGraph;
-import org.academy.internal.common.ability.program.registry.*;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStreamReader;
@@ -20,6 +19,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.academy.AcademyServices.PROGRAM_CATALOGS;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramEditorDocumentTest {
@@ -30,11 +30,11 @@ class ProgramEditorDocumentTest {
 
     @Test
     void everyVisibleMentaloutNodeHasADecodableDefaultAndStableGroup() {
-        var catalog = AbilityProgramDefinitions.precision().editorCatalog();
+        var catalog = PROGRAM_CATALOGS.precision().editorCatalog();
 
-        var expected = new java.util.HashSet<>(CommonProgramNodeCatalog.INSTANCE.types().keySet());
-        expected.addAll(AbilityProgramDefinitions.precision().categoryNodeTypes().keySet());
-        java.util.List.copyOf(expected).stream().map(ProgramFactorCatalog::variant)
+        var expected = new java.util.HashSet<>(PROGRAM_CATALOGS.commonTypes().keySet());
+        expected.addAll(PROGRAM_CATALOGS.precision().categoryNodeTypes().keySet());
+        java.util.List.copyOf(expected).stream().map(PROGRAM_CATALOGS::variant)
                 .filter(java.util.Objects::nonNull).forEach(expected::add);
         assertEquals(expected, catalog.entries().stream()
                 .map(entry -> entry.id()).collect(java.util.stream.Collectors.toSet()));
@@ -50,7 +50,7 @@ class ProgramEditorDocumentTest {
         for (var language : new String[]{"en_us", "zh_cn"}) {
             var translations = loadLanguage(language);
             var missing = new ArrayList<String>();
-            for (var definition : AbilityProgramDefinitions.all()) {
+            for (var definition : PROGRAM_CATALOGS.all()) {
                 for (var entry : definition.editorCatalog().entries()) {
                     collectMissing(translations, entry.translationKey(), missing);
                     collectMissing(translations, entry.descriptionTranslationKey(), missing);
@@ -212,7 +212,7 @@ class ProgramEditorDocumentTest {
 
     @Test
     void editorPreservesTheAbilityDefinitionBudgetAcrossEdits() {
-        var definition = AbilityProgramDefinitions.precision();
+        var definition = PROGRAM_CATALOGS.precision();
         var document = emptyDocument();
         for (var index = 0; index < definition.limits().maxNodes(); index++) {
             document = document.addNode(
@@ -225,15 +225,15 @@ class ProgramEditorDocumentTest {
         assertEquals(ProgramDiagnosticCode.TOO_MANY_NODES, overflow.diagnostic().code());
     }
 
-    private static ProgramEditorDocument emptyDocument() {
-        return new ProgramEditorDocument(new AbilityProgram(
+    private static ProgramCatalogs.Document emptyDocument() {
+        return PROGRAM_CATALOGS.document(new AbilityProgram(
                 AbilityProgram.CURRENT_SCHEMA_VERSION,
                 UUID.fromString("2843c840-2737-403b-8bd2-0f2ac1183d06"),
                 "Editor test",
                 PrecisionProgramNodeCatalog.CONTROL,
                 ProgramGraph.EMPTY,
                 ProgramEditorLayout.EMPTY
-        ), AbilityProgramDefinitions.precision(), Set.of());
+        ), PROGRAM_CATALOGS.precision(), Set.of());
     }
 
     private static ProgramGraph.Endpoint endpoint(int nodeId, String port) {

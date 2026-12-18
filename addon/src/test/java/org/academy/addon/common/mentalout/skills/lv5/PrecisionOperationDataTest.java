@@ -1,6 +1,6 @@
 package org.academy.addon.common.mentalout.skills.lv5;
 
-import org.academy.internal.common.ability.program.precision.PrecisionGraph;
+import org.academy.api.common.ability.program.precision.PrecisionGraph;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

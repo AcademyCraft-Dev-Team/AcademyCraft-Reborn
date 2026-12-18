@@ -1,28 +1,26 @@
 package org.academy.addon.client.gui.screen;
 
-import org.academy.addon.client.AddonResources;
-import org.academy.addon.registry.AddonSkills;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import org.academy.addon.client.AddonResources;
+import org.academy.addon.common.darkmatter.*;
+import org.academy.addon.common.darkmatter.skills.lv1.DarkmatterShaping;
+import org.academy.addon.registry.AddonSkills;
 import org.academy.api.client.ability.AbilitySystemClient;
-import org.academy.api.client.gui.drawable.ColorDrawable;
-import org.academy.api.client.gui.drawable.StateListDrawable;
+import org.academy.api.client.gui.chrome.SkillGuiTokens;
+import org.academy.api.client.gui.chrome.SkillPanelScaffold;
+import org.academy.api.client.gui.chrome.TerminalFrameWidget;
 import org.academy.api.client.gui.layout.Gravity;
 import org.academy.api.client.gui.layout.Orientation;
 import org.academy.api.client.gui.layout.SizeMode;
 import org.academy.api.client.gui.screen.UiScreen;
 import org.academy.api.client.gui.widget.*;
-import org.academy.addon.common.darkmatter.*;
-import org.academy.internal.client.gui.chrome.SkillGuiTokens;
-import org.academy.internal.client.gui.chrome.SkillPanelScaffold;
-import org.academy.internal.client.gui.chrome.TerminalFrameWidget;
-import org.academy.addon.common.darkmatter.skills.lv1.DarkmatterShaping;
-import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 
 import java.util.*;
+
+import static org.academy.AcademyServices.ABILITIES;
 
 public final class DarkmatterShapingScreen extends UiScreen {
     private static final int MODIFIER_TOOLTIP_MAX_WIDTH = 180;
@@ -758,7 +756,7 @@ public final class DarkmatterShapingScreen extends UiScreen {
     }
 
     private static int milestone() {
-        return ProficiencyPolicy.client().enabled()
+        return ABILITIES.clientPolicy().enabled()
                 ? AbilitySystemClient.getSkillProficiencyMilestone(AddonSkills.DARKMATTER_SHAPING.get()) : 0;
     }
 

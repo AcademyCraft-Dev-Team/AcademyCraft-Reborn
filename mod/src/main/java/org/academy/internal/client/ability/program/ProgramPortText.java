@@ -8,7 +8,7 @@ import org.academy.api.common.ability.program.ProgramNodeSchema;
 import org.academy.api.common.ability.program.ProgramNodeType;
 import org.academy.api.common.ability.program.ProgramPortDefinition;
 import org.academy.api.common.ability.program.ProgramValueType;
-import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds;
+import org.academy.api.common.ability.accelerator.program.AcceleratorProgramNodeIds;
 import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 import org.academy.internal.common.ability.program.ProgramPackageNodes;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;

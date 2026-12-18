@@ -9,7 +9,7 @@ import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramGra
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeCatalog;
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramGraphMigrations;
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeCatalog;
-import org.academy.internal.common.ability.program.registry.ProgramNodeLookup;
+import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 import org.academy.AcademyCraft;
 
 import java.util.ArrayList;

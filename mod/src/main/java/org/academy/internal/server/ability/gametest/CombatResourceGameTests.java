@@ -24,7 +24,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.server.ability.PortableAbilityResources;
 import org.academy.api.server.entity.ShieldSuppressionService;
 import org.academy.api.server.entity.VitalSuppressionService;
-import org.academy.internal.common.gametest.GameTestData;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.item.Items;
 import org.academy.internal.server.world.level.storage.TicketListRecovery;

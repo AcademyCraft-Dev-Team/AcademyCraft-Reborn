@@ -1,5 +1,6 @@
 package org.academy.internal.client.animation;
 
+import org.academy.api.client.animation.MotionCurves;
 import net.minecraft.util.Mth;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.joml.Quaternionf;

@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.program;
 
 import org.academy.api.common.profiler.AcademyProfiler;
-import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
+import org.academy.api.common.ability.program.compile.ProgramBookCodec;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeCatalog;
 import org.junit.jupiter.api.Test;
@@ -108,13 +108,13 @@ class ProgramAutomaticMetricsTest {
         var modern = ProgramAutomaticTestGraphs.program(0, 4);
         var nodes = modern.graph().nodes().stream().map(node -> switch (node.id()) {
             case 3, 13 -> new org.academy.api.common.ability.program.ProgramGraph.Node(node.id(),
-                    org.academy.internal.common.ability.program.registry.CommonProgramNodeIds.INTEGER_CONSTANT,
+                    org.academy.api.common.ability.program.registry.CommonProgramNodeIds.INTEGER_CONSTANT,
                     1, com.google.gson.JsonParser.parseString("{\"value\":" + (node.id() == 3 ? 1 : 4) + "}"));
             case 5 -> new org.academy.api.common.ability.program.ProgramGraph.Node(node.id(),
-                    org.academy.internal.common.ability.program.registry.CommonProgramNodeIds.INTEGER_ADD, 1,
+                    org.academy.api.common.ability.program.registry.CommonProgramNodeIds.INTEGER_ADD, 1,
                     com.google.gson.JsonParser.parseString("{}"));
             case 9 -> new org.academy.api.common.ability.program.ProgramGraph.Node(node.id(),
-                    org.academy.internal.common.ability.program.registry.CommonProgramNodeIds.FLOAT_CONSTANT, 1,
+                    org.academy.api.common.ability.program.registry.CommonProgramNodeIds.FLOAT_CONSTANT, 1,
                     com.google.gson.JsonParser.parseString("{\"value\":16.0}"));
             default -> node;
         }).toList();

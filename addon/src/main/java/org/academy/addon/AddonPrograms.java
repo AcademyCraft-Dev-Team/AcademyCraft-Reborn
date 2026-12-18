@@ -1,29 +1,31 @@
 package org.academy.addon;
 
-import org.academy.api.common.ability.program.ProgramBindings;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredRegister;
 import org.academy.AcademyCraft;
+import org.academy.addon.common.darkmatter.program.DarkmatterProgramDefinition;
 import org.academy.addon.common.darkmatter.program.DarkmatterProgramExecutionBridge;
 import org.academy.addon.common.darkmatter.program.DarkmatterProgramNodeCatalog;
+import org.academy.addon.common.mentalout.precision.MentaloutProgramDefinition;
 import org.academy.addon.common.mentalout.precision.PrecisionOperationRuntime;
 import org.academy.addon.common.mentalout.skills.lv5.PrecisionOperation;
-import org.academy.internal.common.ability.program.compile.CompiledProgram;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeCatalog;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
-import org.academy.internal.common.ability.program.registry.AbilityProgramSpatialRanges;
+import org.academy.api.common.ability.program.ProgramBindings;
+import org.academy.api.common.ability.program.ProgramCatalogs;
+import org.academy.api.common.ability.program.ProgramCategoryHooks;
+import org.academy.api.common.ability.program.ProgramNodeType;
+import org.academy.api.common.ability.program.ProgramRuntime.*;
 import org.academy.api.common.ability.program.ProgramSpatialLimits;
+import org.academy.api.common.ability.program.ProgramVmResult;
+import org.academy.api.common.ability.program.compile.CompiledProgram;
+import org.academy.api.common.ability.program.registry.AbilityProgramSpatialRanges;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
+import org.academy.api.common.registries.Registries;
 
 import java.util.*;
 
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.registries.DeferredRegister;
-import org.academy.api.common.ability.program.ProgramNodeType;
-import org.academy.api.common.registries.Registries;
-import org.academy.internal.common.ability.program.*;
-import org.academy.internal.common.ability.program.AbilityProgramManager.ExecutionOutcome;
-import org.academy.addon.common.darkmatter.program.DarkmatterProgramDefinition;
-import org.academy.addon.common.mentalout.precision.MentaloutProgramDefinition;
+import static org.academy.AcademyServices.PROGRAM_CATALOGS;
+import static org.academy.AcademyServices.PROGRAM_RUNTIME;
 
 final class AddonPrograms {
     private AddonPrograms() {
@@ -41,9 +43,9 @@ final class AddonPrograms {
     }
 
     private static final class Definitions {
-        static final List<AbilityProgramDefinition> ALL = definitions();
+        static final List<ProgramCatalogs.Definition> ALL = definitions();
 
-        private static List<AbilityProgramDefinition> definitions() {
+        private static List<ProgramCatalogs.Definition> definitions() {
             AbilityProgramSpatialRanges.register(DarkmatterProgramNodeCatalog.DARKMATTER, ProgramSpatialLimits.uniform(48));
             AbilityProgramSpatialRanges.register(PrecisionProgramNodeCatalog.CONTROL, ProgramSpatialLimits.uniform(64));
             return List.of(DarkmatterProgramDefinition.create(), MentaloutProgramDefinition.create());
@@ -54,11 +56,11 @@ final class AddonPrograms {
         ProgramCategoryHooks.registerAttention(org.academy.addon.server.ability.mentalout.MentaloutEffects::takeAttention);
         ProgramCategoryHooks.registerGeneratedTargets(entity -> entity instanceof org.academy.addon.common.world.entity.ability.DarkmatterBeetle,
                 block -> block instanceof org.academy.addon.common.world.level.block.DarkmatterConfigurableBlock);
-        Definitions.ALL.forEach(AbilityProgramDefinitions::registerDefinition);
-        AbilityProgramManager.registerExecutionAdapter(DarkmatterProgramNodeCatalog.DARKMATTER, AddonPrograms::executeDarkmatter);
-        AbilityProgramManager.registerExecutionAdapter(PrecisionProgramNodeCatalog.CONTROL, AddonPrograms::executeMentalout);
-        AbilityProgramManager.registerBookMigration(PrecisionProgramNodeCatalog.CONTROL,
-                new AbilityProgramManager.BookMigration<>(PrecisionOperation.Data.ID.toString(),
+        Definitions.ALL.forEach(PROGRAM_CATALOGS::registerDefinition);
+        PROGRAM_RUNTIME.registerExecutionAdapter(DarkmatterProgramNodeCatalog.DARKMATTER, AddonPrograms::executeDarkmatter);
+        PROGRAM_RUNTIME.registerExecutionAdapter(PrecisionProgramNodeCatalog.CONTROL, AddonPrograms::executeMentalout);
+        PROGRAM_RUNTIME.registerBookMigration(PrecisionProgramNodeCatalog.CONTROL,
+                new BookMigration<>(PrecisionOperation.Data.ID.toString(),
                         AcademyCraft.academy("wide_area_interference").toString(),
                         PrecisionOperation.Data.class, PrecisionOperation.Data::programBook));
     }
@@ -68,13 +70,13 @@ final class AddonPrograms {
             ServerPlayer player,
             float costMultiplier,
             int slot,
-            ProgramInvocationContext invocation
+            Invocation invocation
     ) {
         var execution = DarkmatterProgramExecutionBridge.executeServer(
                 program, player, costMultiplier, invocation);
         if (execution.successful()) return ExecutionOutcome.success(
                 execution.vmResult().status() != ProgramVmResult.Status.COMPLETED);
-        return AbilityProgramManager.failureOutcome(execution.vmResult(), execution.transactionResult());
+        return PROGRAM_RUNTIME.failureOutcome(execution.vmResult(), execution.transactionResult());
     }
 
     private static ExecutionOutcome executeMentalout(
@@ -82,14 +84,14 @@ final class AddonPrograms {
             ServerPlayer player,
             float costMultiplier,
             int slot,
-            ProgramInvocationContext invocation
+            Invocation invocation
     ) {
         var execution = PrecisionOperationRuntime.execute(
                 player, slot, program, false, costMultiplier, invocation);
         if (execution.state() != PrecisionOperationRuntime.ExecutionState.FAILED) {
-            return ExecutionOutcome.success(ServerProgramScheduler.contains(
+            return ExecutionOutcome.success(PROGRAM_RUNTIME.contains(
                     player.level().getServer(),
-                    new ServerProgramScheduler.SessionKey(
+                    new SessionKey(
                             player.getUUID(),
                             PrecisionProgramNodeCatalog.CONTROL,
                             invocation.programId(),
@@ -106,7 +108,7 @@ final class AddonPrograms {
                 false,
                 false,
                 execution.nodeId(),
-                AbilityProgramManager.precisionDiagnostic(execution.diagnostic()),
+                PROGRAM_RUNTIME.precisionDiagnostic(execution.diagnostic()),
                 null,
                 null
         );

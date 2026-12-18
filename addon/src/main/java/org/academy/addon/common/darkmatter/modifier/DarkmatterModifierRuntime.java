@@ -1,10 +1,5 @@
 package org.academy.addon.common.darkmatter.modifier;
 
-import org.academy.addon.registry.AddonSkills;
-
-import org.academy.addon.common.darkmatter.damage.DarkmatterLawMark;
-import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -63,19 +58,19 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.addon.common.darkmatter.DarkmatterModifiers;
-import org.academy.api.common.damage.SkillDamageSource;
-import org.academy.internal.server.ability.AbilityBlockDrops;
-import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.addon.common.darkmatter.damage.DarkmatterLawMark;
 import org.academy.addon.common.darkmatter.skills.lv1.DarkmatterShaping;
+import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
 import org.academy.addon.common.world.item.DarkmatterItemUtil;
-import org.academy.internal.common.world.item.ItemDataComponents;
-import org.academy.internal.common.world.item.SpatialStorageUnitItem;
-import org.academy.internal.server.storage.SpatialStorageSavedData;
-import org.academy.internal.server.storage.SpatialStorageService;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.api.common.damage.SkillDamageSource;
 
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+
+import static org.academy.AcademyServices.ABILITIES;
+import static org.academy.AcademyServices.WORLD_ACTIONS;
 
 public final class DarkmatterModifierRuntime {
     private static final Identifier GRAVITY_ID = AcademyCraft.academy("shaping_antigravity");
@@ -407,7 +402,7 @@ public final class DarkmatterModifierRuntime {
         if (!shape.isRanged()) return;
         var damage = DarkmatterShaping.Server.phaseDamageBonus(
                 DarkmatterItemUtil.effectAlphaPower(source))
-                * AbilitySystemServer.getSystem(owner)
+                * ABILITIES.system(owner)
                 .getPlayerDamageMultiplier(owner.getUUID());
         if (!(damage > 0.0f)) return;
         var penetration = DarkmatterShaping.Server.penetration(
@@ -480,7 +475,7 @@ public final class DarkmatterModifierRuntime {
                     }
                     var second = bottom.above();
                     if (world.getBlockState(second).is(STACKABLE_HARVESTABLES)) {
-                        changed |= AbilityBlockDrops.run(
+                        changed |= WORLD_ACTIONS.withBlockDrops(
                                 player, () -> player.gameMode.destroyBlock(second));
                     }
                     continue;
@@ -488,7 +483,7 @@ public final class DarkmatterModifierRuntime {
                 var crop = state.getBlock() instanceof CropBlock cropBlock && cropBlock.isMaxAge(state);
                 if (!(crop || state.is(ADDITIONAL_HARVESTABLE_CROPS)
                         || state.is(BlockTags.CROPS))) continue;
-                if (!AbilityBlockDrops.run(player, () -> player.gameMode.destroyBlock(pos))) continue;
+                if (!WORLD_ACTIONS.withBlockDrops(player, () -> player.gameMode.destroyBlock(pos))) continue;
                 changed = true;
                 if (consumeNearbySeed(world, pos, player)) {
                     world.setBlock(pos, crop
@@ -513,11 +508,9 @@ public final class DarkmatterModifierRuntime {
     }
 
     private static boolean consumeNearbySeed(ServerLevel level, BlockPos pos, ServerPlayer player) {
-        for (var unit : SpatialStorageService.carriedUnits(player)) {
-            if (!SpatialStorageUnitItem.isEnabled(unit)) continue;
-            var id = unit.get(ItemDataComponents.SPATIAL_STORAGE_ID.get());
-            if (id != null && SpatialStorageSavedData.get(level.getServer())
-                    .consumeOne(id, resource -> resource.toStack().is(HARVEST_REPLANT_ITEMS))) return true;
+        for (var unit : WORLD_ACTIONS.carriedUnits(player)) {
+            if (!WORLD_ACTIONS.storageEnabled(unit)) continue;
+            if (WORLD_ACTIONS.consumeStoredItem(level.getServer(), unit, stack -> stack.is(HARVEST_REPLANT_ITEMS))) return true;
         }
         for (var item : level.getEntitiesOfClass(ItemEntity.class,
                 new AABB(pos).inflate(1.5), entity ->

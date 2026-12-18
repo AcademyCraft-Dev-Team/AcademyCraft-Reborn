@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.program.registry;
 
+import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.ProgramNodeType;
 import org.academy.api.common.registries.Registries;

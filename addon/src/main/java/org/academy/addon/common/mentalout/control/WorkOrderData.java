@@ -12,8 +12,8 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.entitycontrol.BlockWorkRegion;
 import org.academy.api.common.entitycontrol.WorkSettings;
 
-import java.util.*;
 import java.nio.charset.StandardCharsets;
+import java.util.*;
 
 public final class WorkOrderData extends SavedData {
     public record Entry(String controller, String subject, Identifier source, Identifier dimension,

@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.program.registry;
 
+import org.academy.api.common.ability.program.ProgramCatalogs;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.ProgramNodeExtension;
 import org.academy.api.common.ability.program.ProgramNodeRole;
@@ -54,7 +56,7 @@ public final class AbilityProgramDefinitions {
             var metadata = extension.editorMetadata();
             var editor = ProgramEditorNodeCatalog.builder(category.getKey()).includeCommonNodes()
                     .add(profile.entryNode().identifier(), entry, metadata.defaultConfiguration(),
-                            ProgramEditorNodeCatalog.Group.FLOW, metadata.translationKey(),
+                            ProgramCatalogs.Group.FLOW, metadata.translationKey(),
                             metadata.portTranslationPrefix(), null).build();
             result.put(category.getKey(), new AbilityProgramDefinition(category.getKey(),
                     Map.of(profile.entryNode().identifier(), entry), _ -> null, editor,

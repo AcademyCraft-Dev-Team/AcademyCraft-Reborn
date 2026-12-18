@@ -5,7 +5,7 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
-import org.academy.internal.common.world.entity.RenderOnlyEntity;
+import org.academy.api.common.world.entity.RenderOnlyEntity;
 
 public final class DarkmatterCutSlash extends RenderOnlyEntity {
     private static final EntityDataAccessor<Integer> DURATION = SynchedEntityData.defineId(

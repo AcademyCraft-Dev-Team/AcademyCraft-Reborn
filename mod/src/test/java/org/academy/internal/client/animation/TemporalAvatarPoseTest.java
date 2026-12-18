@@ -2,8 +2,8 @@ package org.academy.internal.client.animation;
 
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.internal.client.animation.TemporalAvatarPose.FirstPersonSnapshot;
-import org.academy.internal.client.animation.WingFlightAnimationTimeline.Phase;
-import org.academy.internal.client.animation.WingFlightAnimationTimeline.Playback;
+import org.academy.api.client.animation.WingFlightAnimationTimeline.Phase;
+import org.academy.api.client.animation.WingFlightAnimationTimeline.Playback;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;

@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.program.registry;
 
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
 import org.academy.internal.common.ability.program.ProgramStructureMovementNodes;
 import org.academy.internal.common.ability.program.ProgramStructureOrientationNodes;
 import com.google.gson.JsonElement;
@@ -12,7 +13,7 @@ import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNod
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeCatalog;
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeCatalog;
 import org.academy.internal.common.ability.program.ProgramSamplingNodes;
-import org.academy.internal.common.ability.program.compile.ProgramCompileResult;
+import org.academy.api.common.ability.program.compile.ProgramCompileResult;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeCatalog;
 
 import java.lang.reflect.Modifier;
@@ -46,7 +47,7 @@ final class ProgramCompilationCache {
             org.academy.internal.common.ability.program.ProgramFactorAlgebra.RandomConfiguration.class,
             org.academy.internal.common.ability.program.ProgramFactorAlgebra.HealthConfiguration.class,
             org.academy.internal.common.ability.program.ProgramFactorSpatialNodes.BoxConfiguration.class,
-            org.academy.internal.common.ability.program.ProgramPowerScale.Configuration.class,
+            org.academy.api.common.ability.program.ProgramPowerScale.Configuration.class,
             org.academy.internal.common.ability.program.ProgramGroupAction.Configuration.class,
             org.academy.internal.common.ability.program.ProgramFactorAbilityNodes.ThrowConfiguration.class,
             org.academy.internal.common.ability.program.ProgramFactorAbilityNodes.SpatialInterferenceConfiguration.class,

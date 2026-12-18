@@ -1,12 +1,10 @@
 package org.academy.addon;
 
-import org.academy.internal.common.ability.program.*;
-
-import org.academy.internal.common.ability.program.precision.PrecisionGraph;
-import org.academy.addon.common.mentalout.skills.lv5.PrecisionOperation;
 import org.academy.addon.common.mentalout.precision.PrecisionProgramBookMigrator;
-import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeCatalog;
-import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeIds;
+import org.academy.addon.common.mentalout.skills.lv5.PrecisionOperation;
+import org.academy.api.common.ability.program.precision.PrecisionGraph;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

@@ -1,5 +1,6 @@
 package org.academy.internal.client.animation;
 
+import org.academy.api.client.animation.MotionCurves;
 import net.minecraft.util.Mth;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;

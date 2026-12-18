@@ -8,13 +8,13 @@ import org.academy.api.common.ability.program.*;
 import org.academy.api.common.structure.LegacyMotionUnits;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.internal.common.ability.electromaster.magnet.MagneticStructureService;
-import org.academy.internal.common.ability.program.ProgramActionTransaction;
-import org.academy.internal.common.ability.program.ProgramPowerScale;
-import org.academy.internal.common.ability.program.ProgramVmDiagnostic;
-import org.academy.internal.common.ability.program.ProgramVmResult;
+import org.academy.api.common.ability.program.ProgramActionTransaction;
+import org.academy.api.common.ability.program.ProgramPowerScale;
+import org.academy.api.common.ability.program.ProgramVmDiagnostic;
+import org.academy.api.common.ability.program.ProgramVmResult;
 import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;
@@ -532,7 +532,7 @@ class ElectromasterProgramStructureNodesTest {
     }
 
     private static ProgramVmResult executeToCompletion(
-            org.academy.internal.common.ability.program.compile.CompiledProgram program, long start,
+            org.academy.api.common.ability.program.compile.CompiledProgram program, long start,
             ElectromasterProgramRuntime runtime, ProgramActionTransaction transaction) {
         var session = new org.academy.internal.common.ability.program.ProgramVm.Session(program);
         var frame = new org.academy.internal.common.ability.program.ProgramExecutionFrame(transaction, runtime);

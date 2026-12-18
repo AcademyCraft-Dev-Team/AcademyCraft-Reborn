@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.program.migrate;
 
+import org.academy.api.common.ability.program.ProgramCatalogs;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
@@ -9,7 +11,7 @@ import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.program.CommonProgramExecutors;
-import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
+import org.academy.api.common.ability.program.compile.ProgramBookCodec;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 import org.academy.internal.common.ability.program.registry.*;
 import org.junit.jupiter.api.Test;
@@ -311,9 +313,9 @@ class ProgramNumericUpgradesTest {
         var extension = new UnrelatedExtension();
         var entryType = DEFINITION.nodeLookup().find(org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition.entryId(org.academy.AcademyCraft.academy("accelerator")));
         var editor = ProgramEditorNodeCatalog.builder(DEFINITION.category()).includeCommonNodes()
-                .add(org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition.entryId(org.academy.AcademyCraft.academy("accelerator")), entryType, new JsonObject(), ProgramEditorNodeCatalog.Group.FLOW,
+                .add(org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition.entryId(org.academy.AcademyCraft.academy("accelerator")), entryType, new JsonObject(), ProgramCatalogs.Group.FLOW,
                         "test.entry", "test.port.", null)
-                .add(CUSTOM, extension, new JsonObject(), ProgramEditorNodeCatalog.Group.VALUE,
+                .add(CUSTOM, extension, new JsonObject(), ProgramCatalogs.Group.VALUE,
                         "test.extension", "test.port.", null).build();
         return new AbilityProgramDefinition(DEFINITION.category(), Map.of(org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition.entryId(org.academy.AcademyCraft.academy("accelerator")), entryType, CUSTOM, extension),
                 id -> id.equals(CUSTOM) || id.equals(override) ? (_, _, _) -> {

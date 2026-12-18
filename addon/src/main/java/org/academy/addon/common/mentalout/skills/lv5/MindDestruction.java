@@ -1,10 +1,5 @@
 package org.academy.addon.common.mentalout.skills.lv5;
 
-import org.academy.addon.registry.AddonSkillNames;
-import org.academy.addon.registry.AddonSkills;
-import org.academy.addon.registry.AddonPacketTypes;
-import org.academy.addon.registry.AddonAbilityCategories;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.chat.Component;
@@ -14,13 +9,21 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
-import org.academy.api.server.ability.AbilitySoundFeedback;
-import org.academy.addon.server.ability.MentaloutVisualEffects;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
+import org.academy.addon.common.mentalout.control.MentalControlRuntime;
+import org.academy.addon.common.mentalout.control.MentaloutControlContext;
+import org.academy.addon.common.mentalout.control.MentaloutRequestGuard;
+import org.academy.addon.common.mentalout.resistance.MentalResistanceManager;
+import org.academy.addon.common.mentalout.skills.lv2.SensoryDistortion;
+import org.academy.addon.common.mentalout.targeting.MentaloutTargeting;
+import org.academy.addon.registry.AddonAbilityCategories;
+import org.academy.addon.registry.AddonPacketTypes;
+import org.academy.addon.registry.AddonSkillNames;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.server.ability.MentaloutVisualEffects;
+import org.academy.addon.server.ability.mentalout.MentaloutEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
@@ -28,25 +31,16 @@ import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.ReactionSlowdown;
 import org.academy.api.common.entitycontrol.ControlDirective;
 import org.academy.api.common.entitycontrol.ControlHandle;
 import org.academy.api.common.entitycontrol.ControlRequest;
 import org.academy.api.common.entitycontrol.MentalControlApi;
 import org.academy.api.common.gson.TypeHandler;
-import org.academy.addon.server.ability.mentalout.MentaloutEffects;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.addon.common.mentalout.resistance.MentalResistanceManager;
-import org.academy.addon.common.mentalout.control.MentaloutControlContext;
-import org.academy.addon.common.mentalout.control.MentaloutRequestGuard;
-import org.academy.addon.common.mentalout.control.MentalControlRuntime;
-import org.academy.addon.common.mentalout.targeting.MentaloutTargeting;
-import org.academy.addon.common.mentalout.skills.lv2.SensoryDistortion;
-import org.academy.internal.common.sounds.SoundEvents;
-import org.academy.internal.common.world.damagesource.DamageTypes;
-import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
-import org.academy.internal.common.world.damagesource.PvpSetting;
-import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -59,6 +53,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+
+import static org.academy.AcademyServices.COMBAT;
 
 public final class MindDestruction extends Skill {
     public static final double RANGE = 64.0;
@@ -139,11 +135,11 @@ public final class MindDestruction extends Skill {
             effect.nextDamageTick += DAMAGE_INTERVAL_TICKS;
             effect.pulsesRemaining--;
             var healthBeforePulse = target.getHealth();
-            java.util.function.Supplier<Boolean> pulse = () -> SkillDamageUtil.apply(
+            java.util.function.Supplier<Boolean> pulse = () -> COMBAT.apply(
                     controller,
                     target,
                     AddonSkills.MIND_DESTRUCTION.get(),
-                    DamageTypes.MENTAL_DAMAGE,
+                    COMBAT.mentalDamage(),
                     damagePerPulse(target.getMaxHealth()),
                     target.getMaxHealth() * MAX_HEALTH_DAMAGE_RATIO
             );
@@ -308,8 +304,8 @@ public final class MindDestruction extends Skill {
                 return;
             }
             var target = MentaloutTargeting.findLookedAtLiving(player, RANGE);
-            if (target != null && PvpSetting.shouldPrevent(player, target)) return;
-            if (target == null || FriendlyFireSetting.shouldPrevent(player, target)) {
+            if (target != null && COMBAT.preventsPvp(player, target)) return;
+            if (target == null || COMBAT.preventsFriendlyFire(player, target)) {
                 feedback(player, "message.academy.mentalout.invalid_target");
                 return;
             }

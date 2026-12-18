@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.api.common.ability.program.ProgramVmDiagnostic;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.ProgramStructureOperationResult;
 import org.academy.api.common.structure.StructureCaptureResult;

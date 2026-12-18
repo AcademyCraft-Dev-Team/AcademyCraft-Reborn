@@ -29,7 +29,7 @@ import org.academy.api.client.ability.ClientAddonHooks
 import org.academy.api.client.resources.R
 import org.academy.api.common.ability.AbilityCategory
 import org.academy.api.common.util.L10n
-import org.academy.internal.client.hud.HudLayout
+import org.academy.api.client.hud.HudLayout
 import org.academy.internal.client.ability.aeromanip.AeromanipChargeHud
 import org.academy.internal.common.ability.AbilityCategories
 import org.joml.Vector3f

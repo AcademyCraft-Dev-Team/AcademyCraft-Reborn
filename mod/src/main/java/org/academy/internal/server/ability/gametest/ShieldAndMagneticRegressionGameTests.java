@@ -43,7 +43,7 @@ import org.academy.internal.common.ability.shared.linear.LinearAttackPayload;
 import org.academy.internal.common.ability.shared.linear.LinearReflectionResolver;
 import org.academy.internal.common.ability.shared.linear.LinearSegment;
 import org.academy.internal.common.attachment.AttachmentTypes;
-import org.academy.internal.common.gametest.GameTestData;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.academy.internal.server.ability.electromaster.MagneticLevitation;
 import org.academy.api.common.ability.sovereignty.ControlSovereignty;

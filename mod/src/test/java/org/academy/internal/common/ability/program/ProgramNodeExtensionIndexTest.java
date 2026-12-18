@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.api.common.ability.program.ProgramCatalogs;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import net.minecraft.resources.Identifier;
@@ -25,7 +26,7 @@ import org.academy.api.common.ability.program.ProgramNodeType;
 import org.academy.internal.common.ability.program.compile.ProgramCompiler;
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
@@ -87,7 +88,7 @@ class ProgramNodeExtensionIndexTest {
         var old = new FixtureExtension("sample", true);
         var metadata = old.editorMetadata();
         var catalog = ProgramEditorNodeCatalog.builder(CATEGORY).includeCommonNodes()
-                .add(FIRST, old, metadata.defaultConfiguration(), ProgramEditorNodeCatalog.Group.TARGET,
+                .add(FIRST, old, metadata.defaultConfiguration(), ProgramCatalogs.Group.TARGET,
                         metadata.translationKey(), metadata.portTranslationPrefix(), metadata).build();
         var trigger = catalog.entry(CommonProgramNodeIds.TRIGGER_LOOP);
         var graph = new ProgramGraph(List.of(
@@ -97,7 +98,7 @@ class ProgramNodeExtensionIndexTest {
                 graph, ProgramEditorLayout.EMPTY), catalog, Set.of());
         assertEquals(graph, document.program().graph());
         assertFalse(catalog.entry(FIRST).visible());
-        assertEquals(ProgramEditorNodeCatalog.PresentationStatus.RETIRED, catalog.entry(FIRST).presentationStatus());
+        assertEquals(ProgramCatalogs.PresentationStatus.RETIRED, catalog.entry(FIRST).presentationStatus());
         assertEquals(ProgramDiagnosticCode.MIGRATION_REQUIRED, document.addNode(FIRST, 0, 0).diagnostic().code());
         var compiled = ProgramCompiler.compile(graph,
                 new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT), catalog);

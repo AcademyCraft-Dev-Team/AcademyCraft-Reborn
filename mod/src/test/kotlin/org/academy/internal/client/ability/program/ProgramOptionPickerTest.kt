@@ -3,9 +3,9 @@ package org.academy.internal.client.ability.program
 import com.google.gson.JsonPrimitive
 import net.minecraft.network.chat.Component
 import org.academy.internal.client.ability.program.ProgramConfigurationOptions
-import org.academy.internal.client.gui.layout.ProgramEditorBounds
+import org.academy.api.client.gui.layout.ProgramEditorBounds
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue

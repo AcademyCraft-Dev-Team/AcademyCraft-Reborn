@@ -9,14 +9,15 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
-import org.academy.internal.client.animation.ArticulatedLimbDeformer;
-import org.academy.internal.client.animation.MotionCurves;
 import org.academy.addon.client.animation.SixWingMotion;
+import org.academy.api.client.animation.MotionCurves;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
+
+import static org.academy.AcademyPresentation.PRESENTATION;
 
 final class SixWingMesh {
     private record Joint(GeoBone bone, int parent, int channel, int side, Vector3f mountOffset,
@@ -89,7 +90,7 @@ final class SixWingMesh {
             var c = v[(start+2)%4];
             var d = v[(start+3)%4];
             var cuts = new java.util.TreeSet<Float>();
-            for (float t : ArticulatedLimbDeformer.RING_T) cuts.add(t);
+            for (float t : PRESENTATION.limbRings()) cuts.add(t);
             float xa = a.posX(), dx = b.posX()-xa;
             for (int adjacent : new int[]{index, index+1}) {
                 if (adjacent >= joints.size()) continue;

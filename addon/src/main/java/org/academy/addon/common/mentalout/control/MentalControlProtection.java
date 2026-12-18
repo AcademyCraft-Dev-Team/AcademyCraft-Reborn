@@ -1,23 +1,21 @@
 package org.academy.addon.common.mentalout.control;
 
-import org.academy.api.common.entitycontrol.MentalControlFeedbackRegistry;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import org.academy.api.common.entitycontrol.MentalControlTags;
-import org.academy.api.common.entitycontrol.ControlRejectionReason;
-import org.academy.addon.server.ability.MentaloutVisualEffects;
-import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
-import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.addon.common.darkmatter.skills.lv5.DarkmatterSixWings;
-import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcEffects;
-import org.academy.internal.common.ability.electromaster.skills.lv4.ElectromagneticShield;
 import org.academy.addon.common.mentalout.resistance.MentalResistanceManager;
 import org.academy.addon.common.world.entity.ability.DarkmatterBeetle;
+import org.academy.addon.server.ability.MentaloutVisualEffects;
+import org.academy.api.common.entitycontrol.ControlRejectionReason;
+import org.academy.api.common.entitycontrol.MentalControlFeedbackRegistry;
+import org.academy.api.common.entitycontrol.MentalControlTags;
 import org.jspecify.annotations.Nullable;
+
+import static org.academy.AcademyServices.SKILL_ACTIONS;
 
 final class MentalControlProtection {
     static final TagKey<EntityType<?>> IMMUNE_ENTITY_TYPES = MentalControlTags.IMMUNE;
@@ -50,7 +48,7 @@ final class MentalControlProtection {
         if (!intervention && MentalResistanceManager.isAutomaticallyResistant(subject)) return Kind.MENTAL_RESISTANCE;
         if (!(subject instanceof ServerPlayer player)) return null;
         if (MentalResistanceManager.isManuallyResistant(player)) return Kind.MENTAL_RESISTANCE;
-        if (VectorReflection.Server.isActive(player) || VectorDeviation.Server.isActive(player)) {
+        if (SKILL_ACTIONS.isActiveVectorReflection(player) || SKILL_ACTIONS.isActiveVectorDeviation(player)) {
             return Kind.VECTOR_FILTER;
         }
         if (DarkmatterSixWings.Server.isActive(player)) return Kind.DARKMATTER_UNKNOWN;
@@ -74,17 +72,17 @@ final class MentalControlProtection {
             direction = player.getLookAngle();
         }
         if (kind == Kind.VECTOR_FILTER) {
-            if (!VectorReflection.Server.tryPlayReflectionSound(player)) return;
+            if (!SKILL_ACTIONS.tryPlayReflectionSound(player)) return;
             var normal = direction.normalize();
             var offset = Math.max(player.getBbWidth() * 0.95, 0.75);
             var center = player.getBoundingBox().getCenter().add(normal.scale(offset));
-            VectorReflection.Server.spawnGlowCircle(player, normal, center);
+            SKILL_ACTIONS.spawnGlowCircle(player, normal, center);
         } else if (kind == Kind.ELECTROMAGNETIC_FIELD
                 && player.level() instanceof ServerLevel level) {
             var normal = direction.normalize();
             var offset = Math.max(player.getBbWidth() * 0.95, 0.75);
             var center = player.getBoundingBox().getCenter().add(normal.scale(offset));
-            ElectromasterArcEffects.spawnShieldInterceptRing(level, center, normal);
+            SKILL_ACTIONS.spawnShieldInterceptRing(level, center, normal);
         }
     }
 

@@ -1,7 +1,5 @@
 package org.academy.addon.common.mentalout.precision;
 
-import org.academy.internal.common.ability.program.precision.PrecisionGraph;
-
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -14,42 +12,41 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
-import org.academy.api.common.ability.Skill;
-import org.academy.api.common.ability.program.*;
-import org.academy.api.common.entitycontrol.*;
-import org.academy.internal.server.ability.AbilitySystemServer;
-import org.academy.internal.server.ability.HostileTargets;
-import org.academy.internal.server.team.TeamRelations;
-import org.academy.addon.registry.AddonSkills;
-import org.academy.addon.common.mentalout.control.MentalIntrusionManager;
 import org.academy.addon.common.mentalout.config.MentaloutConfig;
+import org.academy.addon.common.mentalout.control.MentalControlRuntime;
+import org.academy.addon.common.mentalout.control.MentalIntrusionManager;
+import org.academy.addon.common.mentalout.control.MentalPerceptionRuntime;
 import org.academy.addon.common.mentalout.control.MentaloutControlContext;
 import org.academy.addon.common.mentalout.control.MentaloutControlCost;
-import org.academy.addon.common.mentalout.control.MentalControlRuntime;
-import org.academy.addon.common.mentalout.control.MentalPerceptionRuntime;
 import org.academy.addon.common.mentalout.targeting.MentaloutTargeting;
-import org.academy.internal.common.ability.program.*;
-import org.academy.internal.common.ability.program.compile.CompiledProgram;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-import org.academy.internal.common.ability.program.ProgramReach;
-import org.academy.internal.common.ability.program.ProgramProjection;
-import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeCatalog;
-import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
-import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.ProgramRuntime.*;
+import org.academy.api.common.ability.program.compile.CompiledProgram;
+import org.academy.api.common.ability.program.precision.PrecisionGraph;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
+import org.academy.api.common.entitycontrol.*;
+import org.academy.api.server.ability.ServerAbilities;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+import static org.academy.AcademyServices.ABILITIES;
+import static org.academy.AcademyServices.COMBAT;
+import static org.academy.AcademyServices.PROGRAM_CATALOGS;
+import static org.academy.AcademyServices.PROGRAM_RUNTIME;
+
 public final class PrecisionOperationRuntime {
     public static final int PRIORITY = 200;
     private static final float UNLOCKED_DYNAMIC_COST_MULTIPLIER = 0.9f;
     private static final Identifier CONTROL_SOURCE = AcademyCraft.academy("precision_operation");
-    private static final int SLOT_COUNT = AbilityProgramManager.SLOT_COUNT;
+    private static final int SLOT_COUNT = ProgramRuntime.SLOT_COUNT;
     private static final int AUTOMATIC_FUEL_PER_TICK = 128;
-    private static ProgramReach actionReach(ServerPlayer player) {
-        return ProgramReach.action(player, PrecisionProgramNodeCatalog.CONTROL);
+    private static Reach actionReach(ServerPlayer player) {
+        return PROGRAM_RUNTIME.action(player, PrecisionProgramNodeCatalog.CONTROL);
     }
     private static final Map<UUID, ActiveContext[]> ACTIVE = new HashMap<>();
     private static long nextContextSequence;
@@ -90,7 +87,7 @@ public final class PrecisionOperationRuntime {
             CompiledProgram program,
             boolean feedback,
             float costMultiplier,
-            ProgramInvocationContext invocation
+            Invocation invocation
     ) {
         if (player == null || slot < 0 || slot >= SLOT_COUNT || program == null) {
             return ExecutionResult.failed(PrecisionGraph.Diagnostic.ACTION_FAILED);
@@ -100,7 +97,7 @@ public final class PrecisionOperationRuntime {
         }
         var slots = ACTIVE.computeIfAbsent(player.getUUID(), _ -> new ActiveContext[SLOT_COUNT]);
         var previous = slots[slot];
-        if (AbilitySystemServer.getSystem(player).getPlayerLevel(player.getUUID()) < 5) {
+        if (ABILITIES.system(player).getPlayerLevel(player.getUUID()) < 5) {
             return ExecutionResult.failed(PrecisionGraph.Diagnostic.SKILL_UNAVAILABLE);
         }
         var level = 2;
@@ -127,29 +124,29 @@ public final class PrecisionOperationRuntime {
             if (invocation == null) {
                 return ExecutionResult.failed(PrecisionGraph.Diagnostic.ADAPTER_ERROR);
             }
-            var scheduled = ServerProgramScheduler.resume(
+            var scheduled = PROGRAM_RUNTIME.resume(
                     player.level().getServer(),
-                    new ServerProgramScheduler.SessionKey(
+                    new SessionKey(
                             player.getUUID(),
                             PrecisionProgramNodeCatalog.CONTROL,
                             invocation.programId(),
                             invocation.slot()
                     ),
                     nativeExecution.session(),
-                    AbilityProgramDefinitions.precision().executors(),
+                    PROGRAM_CATALOGS.precision().executors(),
                     nativeExecution.frame(),
                     AUTOMATIC_FUEL_PER_TICK,
                     now + 1L,
-                    ServerProgramExecution.MAX_LIFETIME_TICKS,
+                    ProgramRuntime.MAX_LIFETIME_TICKS,
                     (_, termination) -> {
-                        if (termination.kind() != ProgramSessionScheduler.TerminationKind.COMPLETED) {
+                        if (termination.kind() != TerminationKind.COMPLETED) {
                             var aborted = transaction.abort();
                             var phase = switch (termination.kind()) {
                                 case CANCELLED -> org.academy.api.common.ability.program.ProgramRunStatus.Phase.CANCELLED;
                                 case EXPIRED -> org.academy.api.common.ability.program.ProgramRunStatus.Phase.EXPIRED;
                                 default -> org.academy.api.common.ability.program.ProgramRunStatus.Phase.FAILED;
                             };
-                            org.academy.internal.common.ability.program.ProgramRunObservations.settled(invocation, phase,
+                            PROGRAM_RUNTIME.settled(invocation, phase,
                                     termination.nodeId(), termination.diagnostic(), termination.port(), termination.detail(),
                                     aborted.rollbackFailures() > 0, player.level().getGameTime());
                             return;
@@ -171,7 +168,7 @@ public final class PrecisionOperationRuntime {
             );
             if (!scheduled) {
                 var aborted = transaction.abort();
-                org.academy.internal.common.ability.program.ProgramRunObservations.settled(invocation,
+                PROGRAM_RUNTIME.settled(invocation,
                         org.academy.api.common.ability.program.ProgramRunStatus.Phase.FAILED, vmResult.nodeId(),
                         ProgramVmDiagnostic.ACTION_REJECTED, null, "session_admission_rejected",
                         aborted.rollbackFailures() > 0, player.level().getGameTime());
@@ -193,14 +190,14 @@ public final class PrecisionOperationRuntime {
         );
     }
 
-    private static void observeNativeFailure(ServerPlayer player, ProgramInvocationContext invocation,
+    private static void observeNativeFailure(ServerPlayer player, Invocation invocation,
                                              ProgramActionTransaction transaction, ProgramVmResult failure, boolean priorRollbackIncomplete) {
         boolean rollbackIncomplete = priorRollbackIncomplete || transaction.state() == ProgramActionTransaction.State.RELEASED;
         if (!rollbackIncomplete) {
             var aborted = transaction.abort();
             rollbackIncomplete = aborted.rollbackFailures() > 0;
         }
-        org.academy.internal.common.ability.program.ProgramRunObservations.settled(invocation,
+        PROGRAM_RUNTIME.settled(invocation,
                 ProgramRunStatus.Phase.FAILED, failure.nodeId(), failure.diagnostic(), failure.port(), failure.detail(),
                 rollbackIncomplete, player.level().getGameTime());
     }
@@ -216,19 +213,19 @@ public final class PrecisionOperationRuntime {
             ArrayList<ActiveAction> activeActions,
             NativePlanner planner,
             ProgramVmResult vmResult,
-            ProgramInvocationContext invocation
+            Invocation invocation
     ) {
         var nativeResult = PrecisionProgramExecutionBridge.nativeResult(vmResult);
 
         if (planner.canSettleWithoutControl(nativeResult)) {
             var committed = transaction.commit();
             if (!committed.successful()) {
-                var failure = AbilityProgramManager.settlementFailure(committed);
+                var failure = PROGRAM_RUNTIME.settlementFailure(committed);
                 observeNativeFailure(player, invocation, transaction, failure, committed.rollbackFailures() > 0);
                 return ExecutionResult.failed(PrecisionGraph.Diagnostic.ACTION_FAILED).withVmFailure(failure);
             }
             transaction.release();
-            org.academy.internal.common.ability.program.ProgramRunObservations.settled(invocation,
+            PROGRAM_RUNTIME.settled(invocation,
                     ProgramRunStatus.Phase.COMPLETED, -1, ProgramVmDiagnostic.NONE, null, "committed", false, player.level().getGameTime());
             if (Arrays.stream(slots).allMatch(Objects::isNull)) ACTIVE.remove(player.getUUID(), slots);
             return ExecutionResult.completed();
@@ -237,7 +234,7 @@ public final class PrecisionOperationRuntime {
         if (!evaluated.valid()) {
             var failure = planner.failure == PrecisionGraph.Diagnostic.OK && vmResult.status() == ProgramVmResult.Status.FAILED
                     ? vmResult : new ProgramVmResult(ProgramVmResult.Status.FAILED, evaluated.nodeId,
-                    AbilityProgramManager.precisionDiagnostic(evaluated.diagnostic), null, evaluated.diagnostic.name());
+                    PROGRAM_RUNTIME.precisionDiagnostic(evaluated.diagnostic), null, evaluated.diagnostic.name());
             observeNativeFailure(player, invocation, transaction, failure, false);
             return ExecutionResult.failed(evaluated.diagnostic, evaluated.nodeId, evaluated.port, evaluated.affectedCount)
                     .withVmFailure(failure);
@@ -251,7 +248,7 @@ public final class PrecisionOperationRuntime {
         var now = player.level().getGameTime();
         var occupationPlan = projectedOccupationPlan(
                 player, slots, slot, evaluated, removedSubjects, now, costMultiplier);
-        var system = AbilitySystemServer.getSystem(player);
+        var system = ABILITIES.system(player);
         var skill = AddonSkills.WIDE_AREA_INTERFERENCE.get();
         if (!system.canReplacePermanentOccupationAndAddTimedOccupations(
                 player.getUUID(),
@@ -286,7 +283,7 @@ public final class PrecisionOperationRuntime {
             slots[slot] = activeActions.isEmpty()
                     ? null : new ActiveContext(++nextContextSequence, activeActions, feedback);
             transaction.release();
-            org.academy.internal.common.ability.program.ProgramRunObservations.settled(invocation,
+            PROGRAM_RUNTIME.settled(invocation,
                     org.academy.api.common.ability.program.ProgramRunStatus.Phase.COMPLETED, -1,
                     ProgramVmDiagnostic.NONE, null, "committed", false, player.level().getGameTime());
             if (Arrays.stream(slots).allMatch(Objects::isNull)) {
@@ -302,9 +299,9 @@ public final class PrecisionOperationRuntime {
             system.replacePermanentOccupation(player.getUUID(), permanentCost(player, slots), skill);
             var diagnostic = actionDiagnostic(exception);
             var failure = settlement != null && !settlement.successful()
-                    ? AbilityProgramManager.settlementFailure(settlement)
+                    ? PROGRAM_RUNTIME.settlementFailure(settlement)
                     : new ProgramVmResult(ProgramVmResult.Status.FAILED, applyingNodeId,
-                    AbilityProgramManager.precisionDiagnostic(diagnostic), null, "native_action_failed");
+                    PROGRAM_RUNTIME.precisionDiagnostic(diagnostic), null, "native_action_failed");
             observeNativeFailure(player, invocation, transaction, failure, rollbackIncomplete);
             if (diagnostic == PrecisionGraph.Diagnostic.ACTION_FAILED) {
                 AcademyCraft.LOGGER.error(
@@ -556,7 +553,7 @@ public final class PrecisionOperationRuntime {
         for (var entry : List.copyOf(ACTIVE.entrySet())) {
             var player = server.getPlayerList().getPlayer(entry.getKey());
             if (player == null || !player.isAlive()
-                    || AbilitySystemServer.getSystem(player).getPlayerLevel(player.getUUID()) < 5) {
+                    || ABILITIES.system(player).getPlayerLevel(player.getUUID()) < 5) {
                 releaseController(entry.getKey(), player);
                 continue;
             }
@@ -581,7 +578,7 @@ public final class PrecisionOperationRuntime {
             }
             if (changed) {
                 var remaining = permanentCost(player, entry.getValue());
-                var system = AbilitySystemServer.getSystem(player);
+                var system = ABILITIES.system(player);
                 if (remaining <= 0.0f) {
                     system.releaseMaintenanceOccupation(
                             player.getUUID(), AddonSkills.WIDE_AREA_INTERFERENCE.get().getKeyString());
@@ -617,7 +614,7 @@ public final class PrecisionOperationRuntime {
             }
             if (changed) {
                 var remaining = permanentCost(player, entry.getValue());
-                var system = AbilitySystemServer.getSystem(player);
+                var system = ABILITIES.system(player);
                 if (remaining <= 0.0f) {
                     system.releaseMaintenanceOccupation(
                             player.getUUID(), AddonSkills.WIDE_AREA_INTERFERENCE.get().getKeyString());
@@ -665,7 +662,7 @@ public final class PrecisionOperationRuntime {
 
         @Override
         public ProgramNodeStep execute(
-                ProgramVmContext context,
+                NodeContext context,
                 PrecisionGraph.NodeKind kind,
                 PrecisionProgramNodeCatalog.PrecisionConfiguration configuration,
                 ProgramInputView inputs
@@ -718,7 +715,7 @@ public final class PrecisionOperationRuntime {
                 case SIGHT_POSITION -> {
                     var observer = entityInput(inputs, "observer");
                     var destination = MentaloutTargeting.findPrecisionSightDestination(
-                            player, observer, ProgramReach.query(player).resolve().maximumRadius());
+                            player, observer, PROGRAM_RUNTIME.query(player).resolve().maximumRadius());
                     if (destination == null) {
                         throw new ProgramActionFailure(ProgramVmDiagnostic.MENTAL_SIGHT_NO_HIT, "observer", null);
                     }
@@ -831,7 +828,7 @@ public final class PrecisionOperationRuntime {
         }
 
         private ProgramNodeStep action(
-                ProgramVmContext context,
+                NodeContext context,
                 PrecisionGraph.NodeKind kind,
                 double parameter,
                 ProgramInputView inputs
@@ -947,7 +944,7 @@ public final class PrecisionOperationRuntime {
             var planned = action;
             checkWorlds(player, planned);
             actions.add(planned);
-            context.attachment(ProgramExecutionFrame.class).orElseThrow().stage(context, () -> {
+            context.attachment(Frame.class).orElseThrow().stage(context, () -> {
                 checkWorlds(player, planned);
                 var active = applyPendingAction(player, planned, costMultiplier);
                 if (active == null) return ProgramActionTransaction.Undo.NONE;
@@ -1042,7 +1039,7 @@ public final class PrecisionOperationRuntime {
                 Object value
         ) {
             if (value instanceof LivingEntity living
-                    && PvpSetting.shouldPrevent(player, living)) value = null;
+                    && COMBAT.preventsPvp(player, living)) value = null;
             return value == null ? ProgramNodeStep.data(Map.of()) : output(kind, value);
         }
 
@@ -1096,7 +1093,7 @@ public final class PrecisionOperationRuntime {
                     case SIGHT_POSITION -> {
                         var observer = requireLivingEntity(input(program, values, node, 0));
                         var destination = MentaloutTargeting.findPrecisionSightDestination(
-                                player, observer, ProgramReach.query(player).resolve().maximumRadius());
+                                player, observer, PROGRAM_RUNTIME.query(player).resolve().maximumRadius());
                         if (destination == null) {
                             return Evaluation.error(PrecisionGraph.Diagnostic.NO_SIGHT_TARGET, node.id());
                         }
@@ -1483,7 +1480,7 @@ public final class PrecisionOperationRuntime {
             List<? extends LivingEntity> entities
     ) {
         return livingSet(entities).stream()
-                .filter(entity -> !PvpSetting.shouldPrevent(player, entity))
+                .filter(entity -> !COMBAT.preventsPvp(player, entity))
                 .toList();
     }
 
@@ -1491,7 +1488,7 @@ public final class PrecisionOperationRuntime {
             ServerPlayer player,
             @Nullable T target
     ) {
-        return target == null || PvpSetting.shouldPrevent(player, target) ? null : target;
+        return target == null || COMBAT.preventsPvp(player, target) ? null : target;
     }
 
     private static List<Entity> entitySet(List<? extends Entity> entities) {
@@ -1570,7 +1567,7 @@ public final class PrecisionOperationRuntime {
     }
 
     private static ControlDestination requireDestination(ServerPlayer player, Object value) {
-        if (value instanceof ProgramProjection projection) {
+        if (value instanceof Projection projection) {
             if (projection.isEntityProjection()) {
                 var target = projection.requireEntity(player);
                 return target instanceof LivingEntity living
@@ -1697,7 +1694,7 @@ public final class PrecisionOperationRuntime {
                 && actionReach(player).contains(position.value())) return false;
         if (!org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(player)) return false;
         var p = position.value();
-        ProgramProjection.requirePoint(player, new ProgramWorldPosition(position.dimension(), p.x, p.y, p.z));
+        PROGRAM_RUNTIME.requirePoint(player, new ProgramWorldPosition(position.dimension(), p.x, p.y, p.z));
         return true;
     }
 
@@ -1715,7 +1712,7 @@ public final class PrecisionOperationRuntime {
 
     private static boolean projectedSubject(ServerPlayer player, Entity entity) {
         return entity.level() instanceof net.minecraft.server.level.ServerLevel level
-                && ProgramProjection.targetAny(player, level, entity.position(), entity) != null;
+                && PROGRAM_RUNTIME.targetAny(player, level, entity.position(), entity) != null;
     }
 
     private static void requireActionRange(ServerPlayer player, Entity entity) {
@@ -1745,9 +1742,9 @@ public final class PrecisionOperationRuntime {
     }
 
     private static boolean isAlly(ServerPlayer player, Entity entity) {
-        return entity == player || TeamRelations.areAllied(player, entity)
+        return entity == player || COMBAT.areAllied(player, entity)
                 || entity instanceof LivingEntity living
-                && FriendlyFireSetting.shouldPrevent(player, living);
+                && COMBAT.preventsFriendlyFire(player, living);
     }
 
     private static double controlledCost(ServerPlayer player, LivingEntity entity, float base) {
@@ -1793,7 +1790,7 @@ public final class PrecisionOperationRuntime {
     }
 
     private static void ensureUnprotected(ServerPlayer player, List<LivingEntity> entities) {
-        if (entities.stream().anyMatch(entity -> PvpSetting.shouldPrevent(player, entity))) {
+        if (entities.stream().anyMatch(entity -> COMBAT.preventsPvp(player, entity))) {
             throw new ProtectedTargetException();
         }
         var protectedTarget = entities.stream()
@@ -1838,7 +1835,7 @@ public final class PrecisionOperationRuntime {
         var decision = MentalControlApi.attackDecision(entity, target);
         if (decision == AttackDecision.ALLOW) return true;
         if (decision == AttackDecision.DENY) return false;
-        return HostileTargets.isMarked(target, entity)
+        return COMBAT.isHostile(target, entity)
                 || entity instanceof Mob mob && mob.getTarget() == target
                 || entity.getLastHurtByMob() == target;
     }
@@ -1877,7 +1874,7 @@ public final class PrecisionOperationRuntime {
         }
         if (slots != null) {
             var remaining = permanentCost(player, slots);
-            var system = AbilitySystemServer.getSystem(player);
+            var system = ABILITIES.system(player);
             if (remaining <= 0.0f) {
                 system.releaseMaintenanceOccupation(
                         player.getUUID(),
@@ -2057,12 +2054,12 @@ public final class PrecisionOperationRuntime {
         slots[slot] = null;
         context.close(player);
         if (permanentCost(player, slots) <= 0.0f) {
-            AbilitySystemServer.getSystem(player).releaseMaintenanceOccupation(
+            ABILITIES.system(player).releaseMaintenanceOccupation(
                     player.getUUID(),
                     AddonSkills.WIDE_AREA_INTERFERENCE.get().getKeyString()
             );
         } else {
-            AbilitySystemServer.getSystem(player).replacePermanentOccupation(
+            ABILITIES.system(player).replacePermanentOccupation(
                     player.getUUID(),
                     permanentCost(player, slots),
                     AddonSkills.WIDE_AREA_INTERFERENCE.get()
@@ -2086,7 +2083,7 @@ public final class PrecisionOperationRuntime {
             if (context != null) context.close(knownPlayer);
         }
         if (knownPlayer != null) {
-            AbilitySystemServer.getSystem(knownPlayer).releaseMaintenanceOccupation(
+            ABILITIES.system(knownPlayer).releaseMaintenanceOccupation(
                     controllerId,
                     AddonSkills.WIDE_AREA_INTERFERENCE.get().getKeyString()
             );
@@ -2129,7 +2126,7 @@ public final class PrecisionOperationRuntime {
         var sharedPermanent = new HashSet<SharedCostKey>();
         var sharedTimed = new HashSet<SharedCostKey>();
         var permanentCost = 0.0f;
-        var timedCharges = new ArrayList<AbilitySystemServer.TimedOccupationCharge>();
+        var timedCharges = new ArrayList<ServerAbilities.TimedOccupationCharge>();
         var ordered = IntStream.range(0, slots.length)
                 .filter(slot -> slot != replacedSlot && slots[slot] != null)
                 .mapToObj(slot -> slots[slot])
@@ -2164,7 +2161,7 @@ public final class PrecisionOperationRuntime {
             if (permanent) {
                 permanentCost += cost;
             } else {
-                timedCharges.add(new AbilitySystemServer.TimedOccupationCharge(
+                timedCharges.add(new ServerAbilities.TimedOccupationCharge(
                         cost, durationIterationPoints(now, action.expiresAt)));
             }
         }
@@ -2200,7 +2197,7 @@ public final class PrecisionOperationRuntime {
 
     private record PrecisionOccupationPlan(
             float permanentCost,
-            List<AbilitySystemServer.TimedOccupationCharge> timedCharges
+            List<ServerAbilities.TimedOccupationCharge> timedCharges
     ) {
     }
 

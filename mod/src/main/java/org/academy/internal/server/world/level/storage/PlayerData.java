@@ -19,7 +19,7 @@ import java.net.URL;
 import java.security.ProtectionDomain;
 import java.util.*;
 
-public final class PlayerData {
+public final class PlayerData implements org.academy.api.server.ability.AbilityPlayerData {
     private static final StackWalker STATE_STACK_WALKER = StackWalker.getInstance(
             StackWalker.Option.RETAIN_CLASS_REFERENCE
     );

@@ -3,6 +3,8 @@ package org.academy.addon.common.darkmatter.program;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
+import org.academy.addon.program.AddonProgramFixture;
+import org.academy.api.common.ability.program.ProgramActionTransaction;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramFactor;
@@ -11,13 +13,9 @@ import org.academy.api.common.ability.program.ProgramNodeStep;
 import org.academy.api.common.ability.program.ProgramValue;
 import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.api.common.ability.program.ProgramVector;
+import org.academy.api.common.ability.program.ProgramVmResult;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
-import org.academy.addon.program.AddonProgramFixture;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
-import org.academy.internal.common.ability.program.ProgramActionTransaction;
-import org.academy.internal.common.ability.program.ProgramExecutionFrame;
-import org.academy.internal.common.ability.program.ProgramVm;
-import org.academy.internal.common.ability.program.ProgramVmResult;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -27,6 +25,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.academy.AcademyServices.PROGRAM_RUNTIME;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DarkmatterProgramExecutionBridgeTest {
@@ -136,10 +135,10 @@ class DarkmatterProgramExecutionBridgeTest {
         var runtime = new FakeRuntime();
         var transaction = new ProgramActionTransaction();
 
-        var result = new ProgramVm.Session(compiled.program()).run(100L, 64,
+        var result = PROGRAM_RUNTIME.session(compiled.program()).run(100L, 64,
                 id -> id.equals(collection) ? (_, _, _) -> ProgramNodeStep.data(
                         Map.of("value", new ProgramValue<>(ProgramValueTypes.FACTOR_COLLECTION, targets)))
-                        : definition.executors().find(id), new ProgramExecutionFrame(transaction, runtime));
+                        : definition.executors().find(id), PROGRAM_RUNTIME.frame(transaction, runtime));
 
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
         assertEquals(1, transaction.size());

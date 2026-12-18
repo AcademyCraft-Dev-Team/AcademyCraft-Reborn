@@ -44,7 +44,7 @@ import org.academy.internal.client.render.camera.CameraShakeManager;
 import org.academy.internal.client.render.effect.FrameContext;
 import org.academy.internal.client.render.effect.TickingVfx;
 import org.academy.internal.client.render.effect.VfxContexts;
-import org.academy.internal.common.ability.development.AbilityDevelopmentProfiles;
+import org.academy.api.common.ability.development.AbilityDevelopmentProfiles;
 import org.academy.internal.common.ability.electromaster.skills.lv5.LightningStorm;
 import org.academy.internal.common.ability.electromaster.skills.lv5.Thunderclap;
 import org.academy.internal.common.ability.electromaster.skystrike.SkyStrikeProfile;

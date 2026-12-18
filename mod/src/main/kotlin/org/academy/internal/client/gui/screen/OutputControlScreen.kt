@@ -18,11 +18,11 @@ import org.academy.api.client.gui.widget.LinearLayoutWidget
 import org.academy.api.client.gui.widget.SeekBarWidget
 import org.academy.api.client.gui.widget.TextWidget
 import org.academy.api.client.input.InputSystem
-import org.academy.internal.client.gui.chrome.SkillGuiTokens
-import org.academy.internal.client.gui.chrome.SkillPanelScaffold
-import org.academy.internal.client.gui.chrome.TerminalFrameWidget
+import org.academy.api.client.gui.chrome.SkillGuiTokens
+import org.academy.api.client.gui.chrome.SkillPanelScaffold
+import org.academy.api.client.gui.chrome.TerminalFrameWidget
 import org.academy.internal.common.ability.level0.skills.OutputControl
-import org.academy.internal.common.ability.program.ProgramPowerScale
+import org.academy.api.common.ability.program.ProgramPowerScale
 import java.util.*
 import kotlin.math.abs
 import kotlin.math.sign

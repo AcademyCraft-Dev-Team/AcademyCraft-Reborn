@@ -80,7 +80,7 @@ import org.academy.internal.client.gui.screen.Screens;
 import org.academy.internal.client.gui.text.debug.BitmapAtlasDebugger;
 import org.academy.internal.client.gui.text.debug.BitmapGlyphDebug;
 import org.academy.internal.client.gui.text.debug.MsdfAtlasDebugger;
-import org.academy.internal.client.hud.HudLayoutConfig;
+import org.academy.api.client.hud.HudLayoutConfig;
 import org.academy.internal.client.hud.HudManager;
 import org.academy.internal.client.particle.*;
 import org.academy.internal.client.profiler.ProfilerClientHooks;
@@ -174,7 +174,7 @@ public final class AcademyCraftClient {
         ClientAddonHooks.runClientInits();
         ProficiencyPolicy.initClient();
         org.academy.api.common.ability.AbilityDescriptionFormatter.install(ProficiencyPolicy::client,
-                org.academy.internal.common.ability.program.registry.AbilityProgramSpatialRanges::forCategory);
+                org.academy.api.common.ability.program.registry.AbilityProgramSpatialRanges::forCategory);
         SkillTuning.initClient();
         PvpSetting.initClient();
         ProficiencySkillSettingsClient.init();

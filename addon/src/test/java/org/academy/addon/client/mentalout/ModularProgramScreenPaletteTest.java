@@ -1,15 +1,15 @@
 package org.academy.addon.client.mentalout;
-import org.academy.addon.registry.AddonAbilityProfiles;
-import org.academy.internal.client.ability.program.ModularProgramScreen;
 
 import org.academy.AcademyCraft;
+import org.academy.addon.registry.AddonAbilityProfiles;
+import org.academy.api.common.ability.AbilityCategoryNames;
 import org.academy.api.common.ability.program.ProgramValueTypes;
-import org.academy.internal.common.ability.AbilityCategoryNames;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
 import java.util.List;
 
+import static org.academy.AcademyPresentation.PROGRAM_EDITORS;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ModularProgramScreenPaletteTest {
@@ -26,7 +26,7 @@ class ModularProgramScreenPaletteTest {
         );
         var colors = new HashSet<Integer>();
         for (var category : categories) {
-            colors.add(ModularProgramScreen.categoryAccent(AcademyCraft.academy(category)));
+            colors.add(PROGRAM_EDITORS.categoryAccent(AcademyCraft.academy(category)));
         }
         assertEquals(categories.size(), colors.size());
     }
@@ -34,12 +34,12 @@ class ModularProgramScreenPaletteTest {
     @Test
     void compatibleEntityFamiliesShareColorsAndSemanticTypesRemainDistinct() {
         assertEquals(
-                ModularProgramScreen.portColor(ProgramValueTypes.ENTITY_REFERENCE),
-                ModularProgramScreen.portColor(ProgramValueTypes.LIVING_ENTITY_REFERENCE)
+                PROGRAM_EDITORS.portColor(ProgramValueTypes.ENTITY_REFERENCE),
+                PROGRAM_EDITORS.portColor(ProgramValueTypes.LIVING_ENTITY_REFERENCE)
         );
         assertEquals(
-                ModularProgramScreen.portColor(ProgramValueTypes.ENTITY_SET),
-                ModularProgramScreen.portColor(ProgramValueTypes.LIVING_ENTITY_SET)
+                PROGRAM_EDITORS.portColor(ProgramValueTypes.ENTITY_SET),
+                PROGRAM_EDITORS.portColor(ProgramValueTypes.LIVING_ENTITY_SET)
         );
         var colors = new HashSet<Integer>();
         for (var type : List.of(
@@ -53,19 +53,19 @@ class ModularProgramScreenPaletteTest {
                 ProgramValueTypes.BLOCK_POSITION,
                 ProgramValueTypes.ENTITY_REFERENCE
         )) {
-            colors.add(ModularProgramScreen.portColor(type));
+            colors.add(PROGRAM_EDITORS.portColor(type));
         }
         assertTrue(colors.size() >= 8);
     }
 
     @Test
     void longConfigurationSignaturesRequestAFullValueAndExpandTheInspectorRow() {
-        assertTrue(ModularProgramScreen.configurationOptionNeedsTooltip(180.0f, 60));
-        assertFalse(ModularProgramScreen.configurationOptionNeedsTooltip(40.0f, 200));
-        assertFalse(ModularProgramScreen.configurationOptionNeedsTooltip(0.0f, 60));
-        assertTrue(ModularProgramScreen.expandedConfigurationRowHeight(2)
-                > ModularProgramScreen.expandedConfigurationRowHeight(0));
-        assertTrue(ModularProgramScreen.expandedConfigurationRowHeight(4)
-                > ModularProgramScreen.expandedConfigurationRowHeight(2));
+        assertTrue(PROGRAM_EDITORS.configurationOptionNeedsTooltip(180.0f, 60));
+        assertFalse(PROGRAM_EDITORS.configurationOptionNeedsTooltip(40.0f, 200));
+        assertFalse(PROGRAM_EDITORS.configurationOptionNeedsTooltip(0.0f, 60));
+        assertTrue(PROGRAM_EDITORS.expandedConfigurationRowHeight(2)
+                > PROGRAM_EDITORS.expandedConfigurationRowHeight(0));
+        assertTrue(PROGRAM_EDITORS.expandedConfigurationRowHeight(4)
+                > PROGRAM_EDITORS.expandedConfigurationRowHeight(2));
     }
 }

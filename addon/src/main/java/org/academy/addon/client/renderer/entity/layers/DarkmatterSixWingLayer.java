@@ -1,10 +1,7 @@
 package org.academy.addon.client.renderer.entity.layers;
 
-import org.academy.addon.registry.AddonAttachmentTypes;
-
 import com.geckolib.cache.GeckoLibResources;
 import com.geckolib.cache.model.BakedGeoModel;
-import net.minecraft.util.context.ContextKey;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.player.PlayerModel;
@@ -15,17 +12,20 @@ import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.context.ContextKey;
 import net.minecraft.world.entity.Avatar;
 import org.academy.AcademyCraft;
-import org.academy.api.client.render.vfxgraph.shape.HumanoidSurfacePose;
 import org.academy.addon.client.animation.SixWingMotion;
-import org.academy.internal.client.animation.WingFlightAnimationTimeline;
-import org.academy.internal.client.time.TemporalPresentationClock;
 import org.academy.addon.common.darkmatter.skills.lv5.SixWingFlightState;
+import org.academy.addon.registry.AddonAttachmentTypes;
+import org.academy.api.client.animation.WingFlightAnimationTimeline;
+import org.academy.api.client.render.vfxgraph.shape.HumanoidSurfacePose;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 import java.util.WeakHashMap;
+
+import static org.academy.AcademyPresentation.PRESENTATION;
 
 public final class DarkmatterSixWingLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
     private static final Identifier MODEL = AcademyCraft.academy("entity/darkmatter_six_wings");
@@ -43,7 +43,7 @@ public final class DarkmatterSixWingLayer extends RenderLayer<AvatarRenderState,
         boolean enabled = actor.isAlive() && actor.getData(AddonAttachmentTypes.DARKMATTER_SIX_WINGS.get());
         var motion = MOTIONS.get(actor);
         if (!enabled && motion == null) return null;
-        double now = TemporalPresentationClock.sampleEntityTicks(actor);
+        double now = PRESENTATION.sampleEntityTicks(actor);
         if (motion == null) {
             motion = new SixWingMotion(now);
             MOTIONS.put(actor, motion);
@@ -77,7 +77,7 @@ public final class DarkmatterSixWingLayer extends RenderLayer<AvatarRenderState,
 
     public static void strike(Avatar actor) {
         var motion = MOTIONS.get(actor);
-        if (motion != null) motion.strike(TemporalPresentationClock.sampleEntityTicks(actor));
+        if (motion != null) motion.strike(PRESENTATION.sampleEntityTicks(actor));
     }
 
     @Override

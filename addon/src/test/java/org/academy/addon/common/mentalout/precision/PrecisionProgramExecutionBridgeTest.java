@@ -1,24 +1,21 @@
 package org.academy.addon.common.mentalout.precision;
 
-import org.academy.internal.common.ability.program.precision.PrecisionGraph;
-
-import org.academy.addon.common.mentalout.precision.PrecisionProgramRuntimeView;
-
-import org.academy.addon.common.mentalout.precision.PrecisionProgramExecutionBridge;
-
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
-import org.academy.api.common.ability.program.*;
-import org.academy.internal.common.ability.program.*;
-import org.academy.internal.common.ability.program.compile.PrecisionProgramCompilation;
-import org.academy.internal.common.ability.program.editor.PrecisionProgramImporter;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.addon.common.mentalout.precision.PrecisionProgramExecutionBridge;
+import org.academy.addon.common.mentalout.precision.PrecisionProgramRuntimeView;
 import org.academy.addon.program.AddonProgramFixture;
-import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeIds;
+import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.ProgramRuntime.*;
+import org.academy.api.common.ability.program.editor.PrecisionProgramImporter;
+import org.academy.api.common.ability.program.precision.PrecisionGraph;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;
 
+import static org.academy.AcademyServices.PROGRAM_RUNTIME;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PrecisionProgramExecutionBridgeTest {
@@ -31,7 +28,7 @@ class PrecisionProgramExecutionBridgeTest {
 
     @Test
     void replaysDataDependenciesAndSelectedFlowThroughSharedVm() {
-        var compiled = PrecisionProgramCompilation.compile(branchGraph());
+        var compiled = PROGRAM_RUNTIME.compile(branchGraph());
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
         var transaction = new ProgramActionTransaction();
         var staged = new ArrayList<Integer>();
@@ -60,7 +57,7 @@ class PrecisionProgramExecutionBridgeTest {
 
     @Test
     void rejectsPlannerAndVmFlowDivergence() {
-        var compiled = PrecisionProgramCompilation.compile(branchGraph());
+        var compiled = PROGRAM_RUNTIME.compile(branchGraph());
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
         var transaction = new ProgramActionTransaction();
         var caster = new Object();
@@ -85,7 +82,7 @@ class PrecisionProgramExecutionBridgeTest {
 
     @Test
     void rejectsMissingNativeActionBeforeTransactionCommit() {
-        var compiled = PrecisionProgramCompilation.compile(branchGraph());
+        var compiled = PROGRAM_RUNTIME.compile(branchGraph());
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
         var transaction = new ProgramActionTransaction();
         var caster = new Object();
@@ -142,7 +139,7 @@ class PrecisionProgramExecutionBridgeTest {
 
     @Test
     void computesNativeWorldFiltersSelectionAndBranchWithoutPlannerValues() {
-        var compiled = PrecisionProgramCompilation.compile(worldQueryGraph());
+        var compiled = PROGRAM_RUNTIME.compile(worldQueryGraph());
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
         var transaction = new ProgramActionTransaction();
         var caster = new Object();
@@ -212,7 +209,7 @@ class PrecisionProgramExecutionBridgeTest {
                         genericEdge(7, "true", 8, "flow")
                 )
         );
-        var compiled = PrecisionProgramCompilation.compile(graph);
+        var compiled = PROGRAM_RUNTIME.compile(graph);
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
         var transaction = new ProgramActionTransaction();
         var resolver = new FakeTargetResolver(caster);
@@ -256,7 +253,7 @@ class PrecisionProgramExecutionBridgeTest {
                         genericEdge(7, "true", 8, "flow")
                 )
         );
-        var compiled = PrecisionProgramCompilation.compile(graph);
+        var compiled = PROGRAM_RUNTIME.compile(graph);
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
         var transaction = new ProgramActionTransaction();
         var visited = new ArrayList<Integer>();
@@ -270,7 +267,7 @@ class PrecisionProgramExecutionBridgeTest {
                 (context, kind, _, _) -> {
                     assertEquals(PrecisionGraph.NodeKind.END_INTRUSION, kind);
                     visited.add(context.nodeId());
-                    context.attachment(ProgramExecutionFrame.class).orElseThrow().stage(
+                    context.attachment(Frame.class).orElseThrow().stage(
                             context, () -> ProgramActionTransaction.Undo.NONE);
                     return ProgramNodeStep.next("flow");
                 }
@@ -336,7 +333,7 @@ class PrecisionProgramExecutionBridgeTest {
             PrecisionGraph graph,
             PrecisionProgramRuntimeView view
     ) {
-        var compiled = PrecisionProgramCompilation.compile(graph);
+        var compiled = PROGRAM_RUNTIME.compile(graph);
         assertTrue(compiled.valid(), () -> compiled.diagnostics().toString());
         return PrecisionProgramExecutionBridge.replay(
                 compiled.program(),

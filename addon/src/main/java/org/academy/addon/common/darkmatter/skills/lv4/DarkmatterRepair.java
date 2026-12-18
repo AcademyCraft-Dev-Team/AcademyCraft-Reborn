@@ -1,17 +1,11 @@
 package org.academy.addon.common.darkmatter.skills.lv4;
 
-import org.academy.addon.registry.AddonSkillNames;
-import org.academy.addon.client.AddonResources;
-import org.academy.addon.registry.AddonSkills;
-import org.academy.addon.registry.AddonPacketTypes;
-import org.academy.addon.registry.AddonAbilityCategories;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -22,11 +16,19 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import org.academy.AcademyCraft;
-import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.addon.server.ability.DarkmatterGraphEffects;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
+import org.academy.addon.client.AddonResources;
+import org.academy.addon.common.darkmatter.resource.DarkmatterAbsorption;
+import org.academy.addon.common.darkmatter.resource.DarkmatterPhase;
+import org.academy.addon.common.darkmatter.skills.lv3.DarkmatterRadiation;
+import org.academy.addon.common.darkmatter.skills.lv5.DarkmatterSixWings;
+import org.academy.addon.common.world.item.DarkmatterItemUtil;
+import org.academy.addon.registry.AddonAbilityCategories;
+import org.academy.addon.registry.AddonPacketTypes;
+import org.academy.addon.registry.AddonSkillNames;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.server.ability.DarkmatterGraphEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
@@ -36,16 +38,9 @@ import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
-import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AbilitySoundFeedback;
-import org.academy.internal.common.sounds.SoundEvents;
-import org.academy.internal.server.entity.HealthRecovery;
 import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.addon.common.darkmatter.resource.DarkmatterAbsorption;
-import org.academy.addon.common.darkmatter.resource.DarkmatterPhase;
-import org.academy.addon.common.darkmatter.skills.lv3.DarkmatterRadiation;
-import org.academy.addon.common.darkmatter.skills.lv5.DarkmatterSixWings;
-import org.academy.addon.common.world.item.DarkmatterItemUtil;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -56,6 +51,9 @@ import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+
+import static org.academy.AcademyServices.ABILITIES;
+import static org.academy.AcademyServices.COMBAT;
 
 public final class DarkmatterRepair extends Skill {
     public DarkmatterRepair() {
@@ -217,7 +215,7 @@ public final class DarkmatterRepair extends Skill {
             var hasBetaWork = phase.beta() > 0.0f && harmful != null;
             if (!hasAlphaWork && !hasBetaWork && missingHealth <= 0.0f) return false;
 
-            var system = AbilitySystemServer.getSystem(player);
+            var system = ABILITIES.system(player);
             var cost = matterCost(snapshot.betaRatio(), milestone);
             if (org.academy.addon.common.darkmatter.Darkmatter.resourceService().getView(player).totalMatter() + 1.0e-5f < cost) {
                 return false;
@@ -232,7 +230,7 @@ public final class DarkmatterRepair extends Skill {
                 var changed = false;
                 int visualParts = 0;
                 if (missingHealth > 0.0f) {
-                    boolean healed = HealthRecovery.restore(player, healingAmount(
+                    boolean healed = COMBAT.restoreHealth(player, healingAmount(
                             snapshot.alphaRatio(), milestone, outputMultiplier, player.getMaxHealth())) > 0.0f;
                     changed |= healed;
                     if (healed) visualParts |= org.academy.addon.common.darkmatter.RepairVisualParts.BODY;

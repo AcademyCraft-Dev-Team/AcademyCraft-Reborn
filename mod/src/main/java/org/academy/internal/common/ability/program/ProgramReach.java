@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.api.common.ability.program.ProgramActionFailure;
+import org.academy.api.common.ability.program.ProgramVmDiagnostic;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -18,7 +20,7 @@ import org.academy.api.server.ability.program.PrecisionOperationAreas.Use;
 import java.util.List;
 import java.util.function.Predicate;
 
-public record ProgramReach(ServerPlayer player, Identifier category, Use use) {
+public record ProgramReach(ServerPlayer player, Identifier category, Use use) implements org.academy.api.common.ability.program.ProgramRuntime.Reach {
     public static ProgramReach query(ServerPlayer player, Identifier category) {
         return new ProgramReach(player, category, Use.QUERY);
     }
@@ -85,7 +87,7 @@ public record ProgramReach(ServerPlayer player, Identifier category, Use use) {
         return resolve().permitsStep(from, to);
     }
 
-    public record Area(List<Sphere> spheres) {
+    public record Area(List<Sphere> spheres) implements org.academy.api.common.ability.program.ProgramRuntime.Range {
         public Area {
             spheres = List.copyOf(spheres);
         }

@@ -123,6 +123,26 @@ tasks.register("gameTestServer") {
     dependsOn("runGameTestServer")
 }
 
+val verifyPublicApi by tasks.registering {
+    val sources = fileTree("src") { include("**/*.java", "**/*.kt") }
+    val classes = files(sourceSets.main.get().output.classesDirs, sourceSets.test.get().output.classesDirs)
+        .asFileTree.matching { include("**/*.class") }
+    inputs.files(sources, classes)
+    doLast {
+        val internal = Regex("""org[./]academy[./]internal\b""")
+        val violations = (sources + classes).filter {
+            internal.containsMatchIn(it.readText(Charsets.ISO_8859_1))
+        }
+        check(violations.isEmpty) {
+            "Addon references core internals:\n" + violations.joinToString("\n")
+        }
+    }
+}
+
+tasks.check {
+    dependsOn(verifyPublicApi)
+}
+
 dependencies {
     compileOnly(project(":mod"))
     testImplementation(academyMainSourceSet.get().output)

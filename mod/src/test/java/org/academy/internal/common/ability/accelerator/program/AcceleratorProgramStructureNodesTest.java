@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.program;
 
+import org.academy.api.common.ability.accelerator.program.AcceleratorProgramNodeIds;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
@@ -7,12 +8,12 @@ import org.academy.api.common.ability.accelerator.KineticStructureControl;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.internal.common.ability.accelerator.skills.lv3.KineticThrow;
-import org.academy.internal.common.ability.program.ProgramActionTransaction;
-import org.academy.internal.common.ability.program.ProgramVmDiagnostic;
-import org.academy.internal.common.ability.program.ProgramVmResult;
+import org.academy.api.common.ability.program.ProgramActionTransaction;
+import org.academy.api.common.ability.program.ProgramVmDiagnostic;
+import org.academy.api.common.ability.program.ProgramVmResult;
 import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;
@@ -488,7 +489,7 @@ class AcceleratorProgramStructureNodesTest {
     }
 
     private static ProgramVmResult executeToCompletion(
-            org.academy.internal.common.ability.program.compile.CompiledProgram program, long start,
+            org.academy.api.common.ability.program.compile.CompiledProgram program, long start,
             AcceleratorProgramRuntime runtime, ProgramActionTransaction transaction) {
         var session = new org.academy.internal.common.ability.program.ProgramVm.Session(program);
         var frame = new org.academy.internal.common.ability.program.ProgramExecutionFrame(transaction, runtime);

@@ -6,7 +6,7 @@ import net.minecraft.world.entity.Entity;
 import org.academy.api.server.ability.spatial.SpatialTransferProtection;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.program.*;
-import org.academy.internal.common.ability.program.compile.CompiledProgram;
+import org.academy.api.common.ability.program.compile.CompiledProgram;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;

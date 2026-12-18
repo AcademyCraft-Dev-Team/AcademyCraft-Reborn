@@ -16,13 +16,12 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.world.entity.EntityTypes;
-import org.academy.internal.common.world.entity.RenderOnlyEntity;
+import org.academy.api.common.world.entity.RenderOnlyEntity;
 import org.academy.internal.server.misaka.MisakaRelayOrbits;
 import org.academy.internal.server.world.level.storage.MisakaRelayRegistry;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
-
 import com.geckolib.animatable.GeoEntity;
 import com.geckolib.animatable.instance.AnimatableInstanceCache;
 import com.geckolib.animatable.manager.AnimatableManager;

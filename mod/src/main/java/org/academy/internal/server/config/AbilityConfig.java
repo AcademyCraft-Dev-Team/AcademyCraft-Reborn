@@ -17,7 +17,7 @@ import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.util.*;
 
-public class AbilityConfig {
+public class AbilityConfig implements org.academy.api.server.ability.AbilitySettings {
     public static final String KEY = "ability";
 
     private static final String UNCATEGORIZED = "uncategorized";

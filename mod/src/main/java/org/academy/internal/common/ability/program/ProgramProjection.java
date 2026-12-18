@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.api.common.ability.program.ProgramActionFailure;
+import org.academy.api.common.ability.program.ProgramVmDiagnostic;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -36,7 +38,7 @@ import java.util.UUID;
 import java.util.WeakHashMap;
 
 @EventBusSubscriber
-public final class ProgramProjection {
+public final class ProgramProjection implements org.academy.api.common.ability.program.ProgramRuntime.Projection {
     private static final Map<Object, Object> GENERATIONS = new WeakHashMap<>();
     private final ServerPlayer owner;
     private final ServerLevel level;

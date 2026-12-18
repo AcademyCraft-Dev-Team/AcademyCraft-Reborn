@@ -6,7 +6,7 @@ import org.academy.api.common.ability.program.ProgramBook;
 import org.academy.api.common.ability.program.ProgramEditorLayout;
 import org.academy.api.common.ability.program.ProgramGraph;
 import org.academy.internal.common.ability.program.ProgramPackageNodes;
-import org.academy.internal.common.ability.program.registry.ProgramNodeLookup;
+import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;

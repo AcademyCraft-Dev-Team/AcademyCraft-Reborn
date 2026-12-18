@@ -10,9 +10,9 @@ import org.academy.api.client.gui.screen.UiScreen
 import org.academy.api.client.util.ClientUtil
 import org.academy.internal.client.gui.AcademyGuiFont
 import org.academy.internal.client.gui.OperationGuideOverlay
-import org.academy.internal.client.gui.chrome.SkillChromeDraw
-import org.academy.internal.client.gui.chrome.SkillGuiTokens
-import org.academy.internal.client.gui.chrome.SkillTypography
+import org.academy.api.client.gui.chrome.SkillChromeDraw
+import org.academy.api.client.gui.chrome.SkillGuiTokens
+import org.academy.api.client.gui.chrome.SkillTypography
 import org.academy.internal.client.gui.layout.LocationTeleportDetailLayout
 import org.academy.internal.client.gui.layout.LocationTeleportFormLayout
 import org.academy.internal.client.gui.layout.LocationTeleportHeaderWidths

@@ -1,5 +1,8 @@
 package org.academy.internal.client.ability.program;
 
+import org.academy.api.client.ability.program.ProgramEditors.Kind;
+import org.academy.api.client.ability.program.ProgramEditors.Shape;
+import org.academy.api.common.ability.program.ProgramCatalogs;
 import org.academy.api.common.ability.program.ProgramBindings;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
@@ -10,15 +13,13 @@ import org.academy.api.common.ability.program.ProgramNodeRole;
 import org.academy.api.common.ability.program.ProgramValueType;
 import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.api.common.entitycontrol.ControlCapability;
-import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds;
-import org.academy.internal.common.ability.program.precision.PrecisionGraph;
+import org.academy.api.common.ability.program.precision.PrecisionGraph;
 import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
-import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
-import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeIds;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
 
 import java.util.Arrays;
 import java.util.HashSet;
@@ -42,60 +43,9 @@ public final class ProgramTaskTemplates {
 
     private ProgramTaskTemplates() {}
 
-    public enum Kind {
-        ACCELERATOR_GUIDE_STRUCTURE("accelerator", "accelerator_center_motion", Shape.STRUCTURE_MOVE),
-        ACCELERATOR_ROTATE_STRUCTURE("accelerator", "accelerator_center_motion", Shape.STRUCTURE_SPIN),
-        ELECTROMASTER_GUIDE_STRUCTURE("electromaster", "electromaster_center_motion", Shape.STRUCTURE_MOVE),
-        ELECTROMASTER_ROTATE_STRUCTURE("electromaster", "electromaster_center_motion", Shape.STRUCTURE_SPIN),
-        AEROMANIP_GUIDE_STRUCTURE("aeromanip", "aeromanip_center_motion", Shape.STRUCTURE_MOVE),
-        AEROMANIP_ROTATE_STRUCTURE("aeromanip", "aeromanip_center_motion", Shape.STRUCTURE_SPIN),
-        AEROMANIP_LAMINAR_CUT("aeromanip", "laminar_cut", Shape.LOOK_DIRECTION),
-        TELEPORT_FORWARD("teleport", "self_teleport", Shape.TELEPORT),
-        MELTDOWNER_MINING_BEAM("meltdowner", "mining_beam", Shape.MINING),
-        CONSTRUCTION_DISASSEMBLE_BLOCK(ProgramBindings.CONSTRUCTION, "disassemble", Shape.BLOCK_TARGET),
-        CONSTRUCTION_DISASSEMBLE_ENTITY(ProgramBindings.CONSTRUCTION, "disassemble", Shape.ENTITY_TARGET),
-        CONTROL_MENTAL_STUPOR(ProgramBindings.CONTROL, "mental_stupor", Shape.ENTITY_SET_TARGET),
-        ACCELERATOR_GUIDE_OWNED_NEARBY("accelerator", "structure/move_group", Shape.OWNED_STRUCTURE_SET),
-        ELECTROMASTER_RECHARGE_LOW_BATTERY("electromaster", "factor_current_recharge", Shape.LOW_BATTERY),
-        AEROMANIP_GUIDE_WITH_NOZZLES("aeromanip", "structure/move_group", Shape.NOZZLE_STRUCTURE_SET),
-        TELEPORT_CHECKED_FORWARD("teleport", "self_teleport", Shape.CHECKED_TELEPORT),
-        MELTDOWNER_LOCKED_MINING("meltdowner", "mining_beam", Shape.LOCKED_MINING),
-        CONSTRUCTION_FILTERED_BLOCK(ProgramBindings.CONSTRUCTION, "disassemble", Shape.FILTERED_BLOCK),
-        CONTROL_ROSTER_GUARD(ProgramBindings.CONTROL, "guard_mode", Shape.ROSTER_GUARD),
-        AEROMANIP_VORTEX_COMPRESSION("aeromanip", "adiabatic_compression", Shape.VORTEX_COMPRESSION),
-        CONSTRUCTION_CUT_INTERFERENCE(ProgramBindings.CONSTRUCTION, ProgramBindings.node("field").substring(ProgramBindings.node("field").lastIndexOf('/') + 1), Shape.CUT_INTERFERENCE);
-
-        private final Identifier category;
-        private final Identifier action;
-        private final Shape shape;
-
-        Kind(String category, String action, Shape shape) {
-            this.category = AcademyCraft.academy(category);
-            var domain = switch (shape) {
-                case STRUCTURE_MOVE, STRUCTURE_SPIN, LOW_BATTERY -> "core";
-                default -> category;
-            };
-            this.action = AcademyCraft.academy("program/" + domain + "/action/" + action);
-            this.shape = shape;
-        }
-
-        public Identifier category() { return category; }
-        public boolean advanced() { return shape.ordinal() >= Shape.OWNED_STRUCTURE_SET.ordinal(); }
-        public String translationKey() {
-            return "screen.academy.program.task_template." + ProgramBindings.translation(name().toLowerCase(Locale.ROOT));
-        }
-        public String descriptionTranslationKey() { return translationKey() + ".description"; }
-    }
-
-    private enum Shape {
-        STRUCTURE_MOVE, STRUCTURE_SPIN, TELEPORT, MINING, BLOCK_TARGET, ENTITY_SET_TARGET, LOOK_DIRECTION, ENTITY_TARGET,
-        OWNED_STRUCTURE_SET, LOW_BATTERY, NOZZLE_STRUCTURE_SET, CHECKED_TELEPORT,
-        LOCKED_MINING, FILTERED_BLOCK, ROSTER_GUARD, VORTEX_COMPRESSION, CUT_INTERFERENCE
-    }
-
     public static List<Kind> forCategory(AbilityProgramDefinition definition) {
         Objects.requireNonNull(definition, "definition");
-        return Arrays.stream(Kind.values()).filter(kind -> kind.category.equals(definition.category())).toList();
+        return Arrays.stream(Kind.values()).filter(kind -> kind.category().equals(definition.category())).toList();
     }
 
     public static List<Kind> available(AbilityProgramDefinition definition, Set<Identifier> capabilities) {
@@ -116,7 +66,7 @@ public final class ProgramTaskTemplates {
         }
 
         if (kind == Kind.CONTROL_MENTAL_STUPOR) {
-            var path = kind.action.getPath();
+            var path = kind.action().getPath();
             required.add(AcademyCraft.academy(path.substring(path.lastIndexOf('/') + 1)));
         }
         return Set.copyOf(required);
@@ -138,30 +88,30 @@ public final class ProgramTaskTemplates {
         }
         var builder = new Builder(empty, definition, capabilities);
         int entry = builder.add(manualEntry(definition), 24, 48);
-        switch (kind.shape) {
+        switch (kind.shape()) {
             case STRUCTURE_MOVE, STRUCTURE_SPIN -> centerMotionTask(builder, entry, kind);
             case MINING -> {
-                int action = builder.add(kind.action, 320, 48);
+                int action = builder.add(kind.action(), 320, 48);
                 builder.connect(entry, "flow", action, "flow");
             }
             case BLOCK_TARGET, ENTITY_TARGET -> {
-                int action = builder.add(kind.action, 560, 48);
+                int action = builder.add(kind.action(), 560, 48);
                 int target = builder.add(LOOK_FACTOR, 24, 220,
-                        config -> config.addProperty("kind", kind.shape == Shape.BLOCK_TARGET ? "block" : "entity"));
+                        config -> config.addProperty("kind", kind.shape() == Shape.BLOCK_TARGET ? "block" : "entity"));
                 int singleton = builder.add(SINGLE_FACTOR, 280, 220);
                 builder.connect(entry, "flow", action, "flow");
                 builder.connect(target, "value", singleton, "value");
                 builder.connect(singleton, "result", action, "targets");
             }
             case LOOK_DIRECTION, CUT_INTERFERENCE -> {
-                boolean legacy = kind.shape == Shape.CUT_INTERFERENCE
-                        && ProgramFactorCatalog.adapter(definition.nodeLookup().find(kind.action)) == null;
+                boolean legacy = kind.shape() == Shape.CUT_INTERFERENCE
+                        && ProgramFactorCatalog.adapter(definition.nodeLookup().find(kind.action())) == null;
                 int caster = builder.add(legacy ? CommonProgramNodeIds.CASTER : CASTER, 24, 220);
                 int direction = builder.add(legacy ? CommonProgramNodeIds.ENTITY_LOOK_DIRECTION : LOOK_DIRECTION, 270, 220);
-                int action = builder.add(kind.action, kind.shape == Shape.CUT_INTERFERENCE ? 790 : 530, 48);
+                int action = builder.add(kind.action(), kind.shape() == Shape.CUT_INTERFERENCE ? 790 : 530, 48);
                 builder.connect(caster, "entity", direction, "entity");
                 builder.connect(direction, "direction", action, "direction");
-                if (kind.shape == Shape.CUT_INTERFERENCE) {
+                if (kind.shape() == Shape.CUT_INTERFERENCE) {
                     int cut = builder.add(AcademyCraft.academy(ProgramBindings.path("strike")), 530, 48);
                     builder.connect(entry, "flow", cut, "flow");
                     builder.connect(cut, "flow", action, "flow");
@@ -176,7 +126,7 @@ public final class ProgramTaskTemplates {
                 int position = builder.add(CommonProgramNodeIds.ENTITY_POSITION, 270, 230);
                 int sample = builder.sample(ProgramValueTypes.WORLD_POSITION, 520, 48);
                 int vortex = builder.add(AeromanipProgramNodeIds.VORTEX_PULL, 760, 48);
-                int compression = builder.add(kind.action, 1010, 48);
+                int compression = builder.add(kind.action(), 1010, 48);
                 builder.connect(entry, "flow", sample, "flow");
                 builder.connect(target, "entity", position, "entity");
                 builder.connect(position, "position", sample, "value");
@@ -186,7 +136,7 @@ public final class ProgramTaskTemplates {
                 builder.connect(vortex, "flow", compression, "flow");
             }
             case ENTITY_SET_TARGET -> {
-                int action = builder.add(kind.action, 560, 48);
+                int action = builder.add(kind.action(), 560, 48);
                 int target = builder.add(LOOK_FACTOR, 24, 230, config -> config.addProperty("kind", "entity"));
                 int singleton = builder.add(SINGLE_FACTOR, 280, 230);
                 builder.connect(entry, "flow", action, "flow");
@@ -194,7 +144,7 @@ public final class ProgramTaskTemplates {
                 builder.connect(singleton, "result", action, "subjects");
             }
             case TELEPORT -> {
-                int action = builder.add(kind.action, 1050, 48);
+                int action = builder.add(kind.action(), 1050, 48);
                 int caster = builder.add(CASTER, 24, 230);
                 int position = builder.add(ENTITY_POSITION, 270, 190,
                         config -> config.addProperty("anchor", "feet"));
@@ -227,13 +177,13 @@ public final class ProgramTaskTemplates {
     }
 
     private static void centerMotionTask(Builder b, int entry, Kind kind) {
-        int action = b.add(kind.action, 815, 48);
+        int action = b.add(kind.action(), 815, 48);
         int target = b.add(LOOK_FACTOR, 24, 200, config -> config.addProperty("kind", "structure"));
         b.connect(entry, "flow", action, "flow");
         b.connect(target, "value", action, "structure");
         int direction;
         double speed;
-        if (kind.shape == Shape.STRUCTURE_SPIN) {
+        if (kind.shape() == Shape.STRUCTURE_SPIN) {
             int zero = b.add(CommonProgramNodeIds.FLOAT_CONSTANT, 24, 360, config -> config.addProperty("value", 0.0));
             int one = b.add(CommonProgramNodeIds.FLOAT_CONSTANT, 24, 510, config -> config.addProperty("value", 1.0));
             direction = b.add(CommonProgramNodeIds.VECTOR_CONSTRUCT, 270, 200);
@@ -250,9 +200,9 @@ public final class ProgramTaskTemplates {
         }
         int rate = b.add(CommonProgramNodeIds.FLOAT_CONSTANT, 270, 380, config -> config.addProperty("value", speed));
         int velocity = b.add(VECTOR_OPERATION, 540, 200, config -> config.addProperty("operator", "scale"));
-        b.connect(direction, kind.shape == Shape.STRUCTURE_SPIN ? "vector" : "direction", velocity, "left");
+        b.connect(direction, kind.shape() == Shape.STRUCTURE_SPIN ? "vector" : "direction", velocity, "left");
         b.connect(rate, "value", velocity, "scalar");
-        b.connect(velocity, "result", action, kind.shape == Shape.STRUCTURE_SPIN ? "angular_velocity" : "velocity");
+        b.connect(velocity, "result", action, kind.shape() == Shape.STRUCTURE_SPIN ? "angular_velocity" : "velocity");
     }
 
     private static void structureSetTask(Builder b, int entry, Kind kind) {
@@ -270,7 +220,7 @@ public final class ProgramTaskTemplates {
         b.connect(owned, "structures", sample, "value");
         b.connect(entry, "flow", sample, "flow");
         int condition = b.nonempty(sample, "structure", 1240, 300);
-        if (kind.shape == Shape.NOZZLE_STRUCTURE_SET) {
+        if (kind.shape() == Shape.NOZZLE_STRUCTURE_SET) {
             int nozzles = b.add(AcademyCraft.academy("program/aeromanip/query/owned_jet_nozzle_count"), 500, 520);
             b.connect(position, "position", nozzles, "center");
             b.connect(radius, "value", nozzles, "radius");
@@ -284,7 +234,7 @@ public final class ProgramTaskTemplates {
             condition = both;
         }
         int branch = b.add(CommonProgramNodeIds.BRANCH, 1750, 48);
-        int action = b.add(kind.action, 2000, 48, config -> config.addProperty("duration_seconds", 1.0));
+        int action = b.add(kind.action(), 2000, 48, config -> config.addProperty("duration_seconds", 1.0));
         b.connect(sample, "flow", branch, "flow");
         b.connect(condition, "result", branch, "condition");
         b.connect(sample, "value", action, "structures");
@@ -302,7 +252,7 @@ public final class ProgramTaskTemplates {
         int low = b.compare("float", "less", 820, 300);
         int availableAndLow = b.add(CommonProgramNodeIds.BOOLEAN_AND, 1080, 250);
         int branch = b.add(CommonProgramNodeIds.BRANCH, 1340, 48);
-        int action = b.add(kind.action, 1600, 48, config -> config.addProperty("mode", "energy"));
+        int action = b.add(kind.action(), 1600, 48, config -> config.addProperty("mode", "energy"));
         int coordinate = b.add(TEMPLATE_FACTOR, 1080, 460, config -> config.addProperty("kind", "block"));
         int blocks = b.add(SINGLE_FACTOR, 1340, 460);
         b.connect(entry, "flow", sample, "flow");
@@ -330,7 +280,7 @@ public final class ProgramTaskTemplates {
         int sample = b.sample(ProgramValueTypes.WORLD_POSITION, 800, 48);
         int safety = b.add(AcademyCraft.academy("program/teleport/logic/space_safety"), 1060, 240);
         int branch = b.add(CommonProgramNodeIds.BRANCH, 1320, 48);
-        int action = b.add(kind.action, 1580, 48);
+        int action = b.add(kind.action(), 1580, 48);
         b.connect(caster, "entity", position, "entity");
         b.connect(caster, "entity", direction, "entity");
         b.connect(position, "position", offset, "position");
@@ -358,7 +308,7 @@ public final class ProgramTaskTemplates {
         int limit = b.scalar("float", "16.0", 800, 440);
         int inside = b.compare("float", "less_equal", 1060, 240);
         int branch = b.add(CommonProgramNodeIds.BRANCH, 1320, 48);
-        int action = b.add(kind.action, 1580, 48, config -> config.addProperty("aim_mode", "target"));
+        int action = b.add(kind.action(), 1580, 48, config -> config.addProperty("aim_mode", "target"));
         b.connect(target, "block", center, "block");
         b.connect(center, "position", sample, "value");
         b.connect(entry, "flow", sample, "flow");
@@ -383,7 +333,7 @@ public final class ProgramTaskTemplates {
         int empty = b.add(EMPTY_COLLECTION, 800, 440);
         int nonempty = b.add(COMPARE_SIZE, 1060, 250, config -> config.addProperty("operator", "greater"));
         int branch = b.add(CommonProgramNodeIds.BRANCH, 1320, 48);
-        int action = b.add(kind.action, 1580, 48);
+        int action = b.add(kind.action(), 1580, 48);
         b.connect(target, "value", singleton, "value");
         b.connect(singleton, "result", filter, "blocks");
         b.connect(filter, "blocks", sample, "value");
@@ -405,7 +355,7 @@ public final class ProgramTaskTemplates {
         int condition = b.nonempty(sample, "entity", 1060, 300);
         int caster = b.add(CommonProgramNodeIds.CASTER, 1320, 480);
         int branch = b.add(CommonProgramNodeIds.BRANCH, 1580, 48);
-        int action = b.add(kind.action, 1840, 48, config -> config.addProperty("parameter", 10.0));
+        int action = b.add(kind.action(), 1840, 48, config -> config.addProperty("parameter", 10.0));
         b.connect(roster, "entities", alive, "entities");
         b.connect(alive, "entities", supported, "entities");
         b.connect(supported, "entities", sample, "value");
@@ -422,7 +372,7 @@ public final class ProgramTaskTemplates {
     private static void requireCategory(AbilityProgramDefinition definition, Kind kind) {
         Objects.requireNonNull(definition, "definition");
         Objects.requireNonNull(kind, "kind");
-        if (!kind.category.equals(definition.category())) {
+        if (!kind.category().equals(definition.category())) {
             throw new IllegalArgumentException("Task template belongs to a different ability category");
         }
     }
@@ -431,57 +381,57 @@ public final class ProgramTaskTemplates {
         return nodeTypes(kind).stream().allMatch(type -> {
             var entry = definition.editorCatalog().entry(type);
             return entry != null && entry.visible()
-                    && (entry.presentationStatus() == ProgramEditorNodeCatalog.PresentationStatus.AVAILABLE
-                        || !authoring && entry.presentationStatus() == ProgramEditorNodeCatalog.PresentationStatus.RETIRED)
+                    && (entry.presentationStatus() == ProgramCatalogs.PresentationStatus.AVAILABLE
+                        || !authoring && entry.presentationStatus() == ProgramCatalogs.PresentationStatus.RETIRED)
                     && entry.type().scope().allowsCategory(definition.category());
         });
     }
 
     private static List<Identifier> nodeTypes(Kind kind) {
-        return switch (kind.shape) {
-            case STRUCTURE_MOVE -> List.of(kind.action, LOOK_FACTOR, VECTOR_OPERATION, CommonProgramNodeIds.FLOAT_CONSTANT,
+        return switch (kind.shape()) {
+            case STRUCTURE_MOVE -> List.of(kind.action(), LOOK_FACTOR, VECTOR_OPERATION, CommonProgramNodeIds.FLOAT_CONSTANT,
                     CASTER, LOOK_DIRECTION);
-            case STRUCTURE_SPIN -> List.of(kind.action, LOOK_FACTOR, VECTOR_OPERATION, CommonProgramNodeIds.FLOAT_CONSTANT,
+            case STRUCTURE_SPIN -> List.of(kind.action(), LOOK_FACTOR, VECTOR_OPERATION, CommonProgramNodeIds.FLOAT_CONSTANT,
                     CommonProgramNodeIds.VECTOR_CONSTRUCT);
-            case MINING -> List.of(kind.action);
-            case BLOCK_TARGET, ENTITY_TARGET -> List.of(kind.action, LOOK_FACTOR, SINGLE_FACTOR);
-            case LOOK_DIRECTION -> List.of(kind.action, CASTER, LOOK_DIRECTION);
-            case CUT_INTERFERENCE -> List.of(kind.action, CommonProgramNodeIds.CASTER,
+            case MINING -> List.of(kind.action());
+            case BLOCK_TARGET, ENTITY_TARGET -> List.of(kind.action(), LOOK_FACTOR, SINGLE_FACTOR);
+            case LOOK_DIRECTION -> List.of(kind.action(), CASTER, LOOK_DIRECTION);
+            case CUT_INTERFERENCE -> List.of(kind.action(), CommonProgramNodeIds.CASTER,
                     CommonProgramNodeIds.ENTITY_LOOK_DIRECTION, AcademyCraft.academy(ProgramBindings.path("strike")));
-            case VORTEX_COMPRESSION -> List.of(kind.action, AeromanipProgramNodeIds.VORTEX_PULL,
+            case VORTEX_COMPRESSION -> List.of(kind.action(), AeromanipProgramNodeIds.VORTEX_PULL,
                     CommonProgramNodeIds.LOOK_TARGET, CommonProgramNodeIds.ENTITY_POSITION,
                     CommonProgramNodeIds.SAMPLE_VALUE);
-            case ENTITY_SET_TARGET -> List.of(kind.action, LOOK_FACTOR, SINGLE_FACTOR);
-            case TELEPORT -> List.of(kind.action, CASTER, ENTITY_POSITION, LOOK_DIRECTION,
+            case ENTITY_SET_TARGET -> List.of(kind.action(), LOOK_FACTOR, SINGLE_FACTOR);
+            case TELEPORT -> List.of(kind.action(), CASTER, ENTITY_POSITION, LOOK_DIRECTION,
                     CommonProgramNodeIds.FLOAT_CONSTANT, VECTOR_OPERATION);
             case OWNED_STRUCTURE_SET, NOZZLE_STRUCTURE_SET -> {
-                var types = new java.util.ArrayList<>(List.of(kind.action, CommonProgramNodeIds.CASTER,
+                var types = new java.util.ArrayList<>(List.of(kind.action(), CommonProgramNodeIds.CASTER,
                         CommonProgramNodeIds.ENTITY_POSITION, CommonProgramNodeIds.SCALAR_CONSTANT,
                         CommonProgramNodeIds.STRUCTURES_AROUND, CommonProgramNodeIds.FILTER_STRUCTURE_SOURCE,
                         CommonProgramNodeIds.SAMPLE_VALUE, CommonProgramNodeIds.collection("structure", "size"),
                         CommonProgramNodeIds.NUMERIC_COMPARE, CommonProgramNodeIds.BRANCH, CommonProgramNodeIds.STOP));
-                if (kind.shape == Shape.NOZZLE_STRUCTURE_SET) {
+                if (kind.shape() == Shape.NOZZLE_STRUCTURE_SET) {
                     types.add(AcademyCraft.academy("program/aeromanip/query/owned_jet_nozzle_count"));
                     types.add(CommonProgramNodeIds.BOOLEAN_AND);
                 }
                 yield List.copyOf(types);
             }
-            case LOW_BATTERY -> List.of(kind.action, CommonProgramNodeIds.LOOK_TARGET, CommonProgramNodeIds.SAMPLE_VALUE,
+            case LOW_BATTERY -> List.of(kind.action(), CommonProgramNodeIds.LOOK_TARGET, CommonProgramNodeIds.SAMPLE_VALUE,
                     AcademyCraft.academy("program/electromaster/query/energy_level"), CommonProgramNodeIds.SCALAR_CONSTANT,
                     CommonProgramNodeIds.NUMERIC_COMPARE, CommonProgramNodeIds.BOOLEAN_AND,
                     CommonProgramNodeIds.BRANCH, CommonProgramNodeIds.STOP, SINGLE_FACTOR);
-            case CHECKED_TELEPORT -> List.of(kind.action, CommonProgramNodeIds.CASTER, CommonProgramNodeIds.ENTITY_POSITION,
+            case CHECKED_TELEPORT -> List.of(kind.action(), CommonProgramNodeIds.CASTER, CommonProgramNodeIds.ENTITY_POSITION,
                     CommonProgramNodeIds.ENTITY_LOOK_DIRECTION, CommonProgramNodeIds.SCALAR_CONSTANT,
                     CommonProgramNodeIds.WORLD_POSITION_OFFSET, CommonProgramNodeIds.SAMPLE_VALUE,
                     AcademyCraft.academy("program/teleport/logic/space_safety"), CommonProgramNodeIds.BRANCH, CommonProgramNodeIds.STOP);
-            case LOCKED_MINING -> List.of(kind.action, CommonProgramNodeIds.LOOK_TARGET, CommonProgramNodeIds.BLOCK_TO_CENTER,
+            case LOCKED_MINING -> List.of(kind.action(), CommonProgramNodeIds.LOOK_TARGET, CommonProgramNodeIds.BLOCK_TO_CENTER,
                     CommonProgramNodeIds.CASTER, CommonProgramNodeIds.ENTITY_POSITION, CommonProgramNodeIds.SAMPLE_VALUE,
                     CommonProgramNodeIds.WORLD_POSITION_DISTANCE, CommonProgramNodeIds.SCALAR_CONSTANT,
                     CommonProgramNodeIds.NUMERIC_COMPARE, CommonProgramNodeIds.BRANCH, CommonProgramNodeIds.STOP);
-            case FILTERED_BLOCK -> List.of(kind.action, LOOK_FACTOR, SINGLE_FACTOR,
+            case FILTERED_BLOCK -> List.of(kind.action(), LOOK_FACTOR, SINGLE_FACTOR,
                     ProgramFactorCatalog.variant(CommonProgramNodeIds.FILTER_BLOCK_EXACT),
                     SAMPLE_FACTOR, EMPTY_COLLECTION, COMPARE_SIZE, CommonProgramNodeIds.BRANCH);
-            case ROSTER_GUARD -> List.of(kind.action, PrecisionProgramNodeIds.id(PrecisionGraph.NodeKind.ROSTER),
+            case ROSTER_GUARD -> List.of(kind.action(), PrecisionProgramNodeIds.id(PrecisionGraph.NodeKind.ROSTER),
                     PrecisionProgramNodeIds.id(PrecisionGraph.NodeKind.ABILITY_SUPPORTED), CommonProgramNodeIds.FILTER_ENTITY_ALIVE,
                     CommonProgramNodeIds.SAMPLE_VALUE, CommonProgramNodeIds.collection("entity", "size"),
                     CommonProgramNodeIds.SCALAR_CONSTANT, CommonProgramNodeIds.NUMERIC_COMPARE,

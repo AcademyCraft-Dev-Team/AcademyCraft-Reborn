@@ -1,25 +1,12 @@
 package org.academy.addon.common.mentalout.skills.lv4;
 
-import org.academy.api.common.ability.sovereignty.ControlSovereignty;
-
-import org.academy.addon.registry.AddonSkillNames;
-import org.academy.addon.registry.AddonSkills;
-import org.academy.addon.registry.AddonPacketTypes;
-import org.academy.addon.registry.AddonAbilityCategories;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
-import org.academy.api.server.ability.AbilitySoundFeedback;
-import org.academy.addon.server.ability.MentaloutVisualEffects;
-import org.academy.api.common.attribute.PlayerAttributes;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.internal.common.sounds.SoundEvents;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -30,18 +17,27 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
+import org.academy.addon.common.mentalout.MentaloutDefenseEffects;
+import org.academy.addon.common.mentalout.skills.lv2.SensoryDistortion;
+import org.academy.addon.registry.AddonAbilityCategories;
+import org.academy.addon.registry.AddonPacketTypes;
+import org.academy.addon.registry.AddonSkillNames;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.server.ability.MentaloutVisualEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
-import org.academy.addon.common.mentalout.MentaloutDefenseEffects;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
+import org.academy.api.common.attribute.PlayerAttributes;
 import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.gson.TypeHandler;
-import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.addon.common.mentalout.skills.lv2.SensoryDistortion;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -55,6 +51,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+
+import static org.academy.AcademyServices.ABILITIES;
 
 public final class PainSuppression extends Skill {
     public static final float MAINTENANCE_CP = 40.0f;
@@ -158,7 +156,7 @@ public final class PainSuppression extends Skill {
         public static void sync(LivingEntity entity) {
             if (!(entity instanceof ServerPlayer player)) return;
             var skill = AddonSkills.PAIN_SUPPRESSION.get();
-            var system = AbilitySystemServer.getSystem(player);
+            var system = ABILITIES.system(player);
             var active = player.isAlive() && !player.isRemoved() && !player.hasDisconnected()
                     && system.getPlayerStatus(player.getUUID()) != AbilityData.Status.OVERLOAD
                     && skill.isEnabled(player);
@@ -185,7 +183,7 @@ public final class PainSuppression extends Skill {
                     : Math.max(0.0f, before - player.getHealth());
             var cost = damageCpCost(finalDamage);
             if (cost <= 0.0f) return;
-            var system = AbilitySystemServer.getSystem(player);
+            var system = ABILITIES.system(player);
             if (!system.tryTimedOccupation(player.getUUID(), cost, AddonSkills.PAIN_SUPPRESSION.get())) {
                 setActive(player, false);
             } else {
@@ -221,7 +219,7 @@ public final class PainSuppression extends Skill {
         private static void clear(ServerPlayer player) {
             ControlSovereignty.maintain(player, AddonSkills.PAIN_SUPPRESSION.get().getKey(), false);
             MentaloutDefenseEffects.setTrueResistance(player, RESISTANCE_ID, TRUE_RESISTANCE, false);
-            AbilitySystemServer.getSystem(player).releaseMaintenanceOccupation(
+            ABILITIES.system(player).releaseMaintenanceOccupation(
                     player.getUUID(), AddonSkills.PAIN_SUPPRESSION.get().getKeyString());
         }
     }

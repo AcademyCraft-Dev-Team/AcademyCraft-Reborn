@@ -1,29 +1,31 @@
 package org.academy.addon;
 
-import org.academy.internal.common.ability.program.ProgramFactorCatalog;
-
-import org.academy.internal.common.ability.program.registry.*;
-
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
-import org.academy.internal.common.ability.program.precision.PrecisionGraph;
-import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
-import org.academy.internal.common.ability.program.migration.PrecisionProgramAliases;
+import org.academy.api.common.ability.program.ProgramCatalogs;
+import org.academy.api.common.ability.program.migration.PrecisionProgramAliases;
+import org.academy.api.common.ability.program.precision.PrecisionGraph;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;
 import java.util.stream.Collectors;
 
+import static org.academy.AcademyPresentation.PROGRAM_EDITORS;
+import static org.academy.AcademyServices.PROGRAM_CATALOGS;
+import static org.academy.AcademyServices.PROGRAM_RUNTIME;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AddonAbilityProgramDefinitionTest {
     @Test
     void addonProgramsHaveClientAndServerRoutes() {
         for (var category : List.of(AcademyCraft.academy("darkmatter"), AcademyCraft.academy("mentalout"))) {
-            assertTrue(org.academy.internal.common.ability.program.AbilityProgramManager.isSupportedCategory(category));
-            assertTrue(org.academy.internal.client.ability.program.AbilityProgramEditorClient.isSupportedCategoryId(category));
+            assertTrue(PROGRAM_RUNTIME.isSupportedCategory(category));
+            assertTrue(PROGRAM_EDITORS.isSupportedCategoryId(category));
         }
     }
 
@@ -35,8 +37,8 @@ class AddonAbilityProgramDefinitionTest {
     }
 
     private static int precisionOptions(PrecisionGraph.NodeKind kind) {
-        var catalog = AbilityProgramDefinitions.precision().editorCatalog();
-        return org.academy.internal.client.ability.program.ProgramConfigurationOptions.options(
+        var catalog = PROGRAM_CATALOGS.precision().editorCatalog();
+        return PROGRAM_EDITORS.options(
                 catalog.entry(PrecisionProgramNodeIds.id(kind)),
                 "parameter", new com.google.gson.JsonPrimitive(kind.defaultParameter())).size();
     }
@@ -48,7 +50,7 @@ class AddonAbilityProgramDefinitionTest {
 
     @Test
     void mentaloutDefinitionComposesCategoryAndCommonRuntimeLayers() {
-        var definition = AbilityProgramDefinitions.precision();
+        var definition = PROGRAM_CATALOGS.precision();
 
         assertEquals(PrecisionProgramNodeCatalog.CONTROL, definition.category());
         assertEquals(ProgramLimits.DEFAULT, definition.limits());
@@ -57,15 +59,15 @@ class AddonAbilityProgramDefinitionTest {
                 definition.nodeLookup().find(PrecisionProgramNodeIds.ON_CAST)
         );
         assertSame(
-                CommonProgramNodeCatalog.INSTANCE.find(CommonProgramNodeIds.BOOLEAN_CONSTANT),
+                PROGRAM_CATALOGS.commonNode(CommonProgramNodeIds.BOOLEAN_CONSTANT),
                 definition.nodeLookup().find(CommonProgramNodeIds.BOOLEAN_CONSTANT)
         );
         assertNotNull(definition.executors().find(CommonProgramNodeIds.BOOLEAN_CONSTANT));
         assertNotNull(definition.executors().find(
                 PrecisionProgramNodeIds.id(PrecisionGraph.NodeKind.CASTER)));
-        var expected = new java.util.HashSet<>(CommonProgramNodeCatalog.INSTANCE.types().keySet());
-        expected.addAll(AbilityProgramDefinitions.precision().categoryNodeTypes().keySet());
-        java.util.List.copyOf(expected).stream().map(ProgramFactorCatalog::variant)
+        var expected = new java.util.HashSet<>(PROGRAM_CATALOGS.commonTypes().keySet());
+        expected.addAll(PROGRAM_CATALOGS.precision().categoryNodeTypes().keySet());
+        java.util.List.copyOf(expected).stream().map(PROGRAM_CATALOGS::variant)
                 .filter(java.util.Objects::nonNull).forEach(expected::add);
         assertEquals(expected, definition.editorCatalog().entries().stream()
                 .map(entry -> entry.id()).collect(java.util.stream.Collectors.toSet()));
@@ -82,7 +84,7 @@ class AddonAbilityProgramDefinitionTest {
                 ProgramEditorLayout.EMPTY
         );
 
-        var result = AbilityProgramDefinitions.precision().compile(program, Set.of());
+        var result = PROGRAM_CATALOGS.precision().compile(program, Set.of());
 
         assertFalse(result.valid());
         assertEquals(ProgramDiagnosticCode.CATEGORY_MISMATCH,
@@ -91,7 +93,7 @@ class AddonAbilityProgramDefinitionTest {
 
     @Test
     void definitionAppliesItsOwnStructuralLimits() {
-        var definition = AbilityProgramDefinitions.precision();
+        var definition = PROGRAM_CATALOGS.precision();
         var nodes = new ArrayList<ProgramGraph.Node>();
         for (var id = 0; id <= definition.limits().maxNodes(); id++) {
             var configuration = new JsonObject();
@@ -104,7 +106,7 @@ class AddonAbilityProgramDefinitionTest {
             ));
         }
 
-        var result = AbilityProgramDefinitions.precision().compile(
+        var result = PROGRAM_CATALOGS.precision().compile(
                 new ProgramGraph(nodes, List.of()), Set.of());
 
         assertFalse(result.valid());
@@ -132,13 +134,13 @@ class AddonAbilityProgramDefinitionTest {
                 AcademyCraft.academy("darkmatter"),
                 AcademyCraft.academy("mentalout")
         );
-        assertEquals(expected, AbilityProgramDefinitions.all().stream()
-                .map(AbilityProgramDefinition::category)
+        assertEquals(expected, PROGRAM_CATALOGS.all().stream()
+                .map(ProgramCatalogs.Definition::category)
                 .collect(Collectors.toSet()));
 
         var entryIds = new HashSet<Identifier>();
         for (var category : expected) {
-            var definition = AbilityProgramDefinitions.require(category);
+            var definition = PROGRAM_CATALOGS.require(category);
             var entries = definition.categoryNodeTypes().entrySet().stream()
                     .filter(entry -> entry.getValue().role() == ProgramNodeRole.ENTRY)
                     .toList();
@@ -160,14 +162,14 @@ class AddonAbilityProgramDefinitionTest {
 
     @Test
     void mentaloutEditorMergesSpatialNodesIntoTargetsAndHidesCanonicalAliases() {
-        var catalog = AbilityProgramDefinitions.precision().editorCatalog();
+        var catalog = PROGRAM_CATALOGS.precision().editorCatalog();
         for (var kind : List.of(
                 PrecisionGraph.NodeKind.SIGHT_POSITION,
                 PrecisionGraph.NodeKind.ENTITY_POSITION,
                 PrecisionGraph.NodeKind.DIRECTION_BETWEEN,
                 PrecisionGraph.NodeKind.POSITION_OFFSET
         )) {
-            assertEquals(ProgramEditorNodeCatalog.Group.TARGET,
+            assertEquals(ProgramCatalogs.Group.TARGET,
                     catalog.entry(PrecisionProgramNodeIds.id(kind)).group(), kind.name());
         }
         for (var kind : List.of(

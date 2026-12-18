@@ -1,20 +1,5 @@
 package org.academy.addon.common.darkmatter.gametest;
 
-import org.academy.addon.registry.AddonSkills;
-
-import org.academy.addon.registry.AddonItems;
-
-import org.academy.addon.registry.AddonEntityTypes;
-import org.academy.addon.common.darkmatter.program.ServerDarkmatterProgramRuntime;
-import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
-import org.academy.addon.common.mentalout.precision.PrecisionOperationRuntime;
-import org.academy.internal.common.world.damagesource.DamagePenetrationGameTests;
-import org.academy.internal.common.world.damagesource.PvpSetting;
-import org.academy.internal.server.ability.HostileTargets;
-import org.academy.internal.server.ability.gametest.SkillRepairGameTests;
-
-import org.academy.addon.registry.AddonAbilityCategories;
-
 import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
@@ -61,12 +46,11 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
-import org.academy.api.common.damage.LawDetonationDamageSource;
-import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.addon.common.darkmatter.Darkmatter;
 import org.academy.addon.common.darkmatter.DarkmatterShape;
 import org.academy.addon.common.darkmatter.damage.DarkmatterLawMark;
 import org.academy.addon.common.darkmatter.equipment.DarkmatterEnchantments;
+import org.academy.addon.common.darkmatter.program.ServerDarkmatterProgramRuntime;
 import org.academy.addon.common.darkmatter.skills.lv1.DarkmatterDisassemble;
 import org.academy.addon.common.darkmatter.skills.lv1.DarkmatterShaping;
 import org.academy.addon.common.darkmatter.skills.lv2.DarkmatterCut;
@@ -75,21 +59,26 @@ import org.academy.addon.common.darkmatter.skills.lv3.DarkmatterRadiation;
 import org.academy.addon.common.darkmatter.skills.lv4.DarkmatterRepair;
 import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
 import org.academy.addon.common.mentalout.control.MentalControlRuntime;
-import org.academy.internal.common.entitycontrol.EntityControlApi;
-import org.academy.internal.common.entitycontrol.HealthOffsetAccess;
-import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
-import org.academy.internal.common.gametest.GameTestData;
-import org.academy.internal.common.world.damagesource.DamageTypes;
-import org.academy.internal.common.world.damagesource.SkillDamageUtil;
+import org.academy.addon.common.mentalout.precision.PrecisionOperationRuntime;
 import org.academy.addon.common.world.entity.ability.DarkmatterBeetle;
 import org.academy.addon.common.world.entity.projectile.DarkmatterFeatherProjectile;
 import org.academy.addon.common.world.item.DarkmatterItemUtil;
 import org.academy.addon.common.world.item.DarkmatterNativeItemSupport;
-import org.academy.internal.server.ability.AbilitySystemServer;
-import org.academy.internal.server.entity.HealthRecovery;
+import org.academy.addon.registry.AddonAbilityCategories;
+import org.academy.addon.registry.AddonEntityTypes;
+import org.academy.addon.registry.AddonItems;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.api.common.damage.LawDetonationDamageSource;
+import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.common.gametest.GameTestData;
+import org.academy.api.server.ability.AbilityTests;
 
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.academy.AcademyServices.ABILITIES;
+import static org.academy.AcademyServices.ABILITY_TESTS;
+import static org.academy.AcademyServices.COMBAT;
 
 @EventBusSubscriber
 public final class DarkmatterResourceGameTests {
@@ -166,8 +155,8 @@ public final class DarkmatterResourceGameTests {
         helper.getLevel().setBlockAndUpdate(
                 player.blockPosition().below(), Blocks.STONE.defaultBlockState());
 
-        var system = AbilitySystemServer.getSystem(player);
-        org.academy.internal.server.ability.gametest.AbilityGameTestSetup.initialize(
+        var system = ABILITIES.system(player);
+        ABILITY_TESTS.initialize(
                 helper, player, AddonAbilityCategories.DARKMATTER.get(), level, 500.0f);
         system.addPlayerSkill(player, AddonSkills.DARKMATTER_GENERATION.get().getKeyString());
         Darkmatter.resourceService().reconcile(player);
@@ -194,21 +183,21 @@ public final class DarkmatterResourceGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var owner = createPlayer(helper, 5);
-                var other = org.academy.internal.server.ability.gametest.HostileTargetGameTests.player(helper, 4);
+                var other = ABILITY_TESTS.player(helper, 4);
                 try {
-                    PvpSetting.trySetPvpEnabled(owner, true);
-                    PvpSetting.trySetPvpEnabled(other, true);
-                    SkillRepairGameTests.verifyNormals(helper, owner, List.of(new ServerDarkmatterProgramRuntime(owner)));
+                    COMBAT.trySetPvpEnabled(owner, true);
+                    COMBAT.trySetPvpEnabled(other, true);
+                    ABILITY_TESTS.verifyNormals(helper, owner, List.of(new ServerDarkmatterProgramRuntime(owner)));
                     var automatic = helper.spawn(EntityTypes.PIG, 3, 2, 3);
                     automatic.hurtServer(helper.getLevel(), SkillDamageSource.of(owner, AddonSkills.DARKMATTER_CREATION.get()), 0.1f);
-                    helper.assertTrue(!HostileTargets.isMarked(owner, automatic), "Creation must not mark automatically");
+                    helper.assertTrue(!COMBAT.isHostile(owner, automatic), "Creation must not mark automatically");
                     for (var target : List.of(other, helper.spawn(EntityTypes.PIG, 4, 2, 4))) {
-                        helper.assertTrue(HostileTargets.mark(owner, target), "Explicit hostile action must mark target");
+                        helper.assertTrue(COMBAT.markHostile(owner, target), "Explicit hostile action must mark target");
                         helper.assertTrue(DarkmatterTargeting.isEnemyTarget(owner, target), "Darkmatter must read the mark");
                         helper.assertTrue(PrecisionOperationRuntime.isHostileTo(target, owner), "Mental precision must read the mark");
-                        DamagePenetrationGameTests.verifyPenetration(helper, owner, target, List.of(
-                                new DamagePenetrationGameTests.Hit(DamageTypes.MENTAL_DAMAGE, AddonSkills.MIND_DESTRUCTION.get())));
-                        DamagePenetrationGameTests.reset(target, false, 0);
+                        ABILITY_TESTS.verifyPenetration(helper, owner, target, List.of(
+                                new AbilityTests.Hit(COMBAT.mentalDamage(), AddonSkills.MIND_DESTRUCTION.get())));
+                        ABILITY_TESTS.resetDamage(target, false, 0);
                         target.hurtServer(helper.getLevel(), SkillDamageSource.of(owner, AddonSkills.DARKMATTER_CUT.get()), 20);
                         helper.assertTrue(target.getHealth() > 980 && target.getHealth() < 1000,
                                 "Ordinary darkmatter control must retain armor reduction");
@@ -224,7 +213,7 @@ public final class DarkmatterResourceGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var player = createPlayer(helper, 3);
-                var system = AbilitySystemServer.getSystem(player);
+                var system = ABILITIES.system(player);
                 var manager = Darkmatter.resourceService();
                 helper.assertTrue(manager.debugSetPools(player, 20.0f, 0.0f, 0.0f, 0.0f),
                         "Failed to initialize the resource ledger");
@@ -330,7 +319,7 @@ public final class DarkmatterResourceGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var player = createPlayer(helper, 3);
-                var system = AbilitySystemServer.getSystem(player);
+                var system = ABILITIES.system(player);
                 system.addPlayerSkill(player, AddonSkills.DARKMATTER_SHAPING.get().getKeyString());
                 system.addPlayerSkill(player, AddonSkills.DARKMATTER_PHASE_TUNING.get().getKeyString());
                 var manager = Darkmatter.resourceService();
@@ -379,7 +368,7 @@ public final class DarkmatterResourceGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var player = createPlayer(helper, 1);
-                var system = AbilitySystemServer.getSystem(player);
+                var system = ABILITIES.system(player);
                 var manager = Darkmatter.resourceService();
                 helper.assertTrue(manager.setAlphaPoints(player, 40),
                         "Failed to initialize an 80% alpha allocation");
@@ -398,7 +387,7 @@ public final class DarkmatterResourceGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var player = createPlayer(helper, 1);
-                var system = AbilitySystemServer.getSystem(player);
+                var system = ABILITIES.system(player);
                 system.addPlayerSkill(player, AddonSkills.DARKMATTER_SHAPING.get().getKeyString());
                 var manager = Darkmatter.resourceService();
                 helper.assertTrue(manager.debugSetPools(player, 20.0f, 0.0f, 0.0f, 0.0f),
@@ -471,7 +460,7 @@ public final class DarkmatterResourceGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var player = createPlayer(helper, 3);
-                var system = AbilitySystemServer.getSystem(player);
+                var system = ABILITIES.system(player);
                 system.addPlayerSkill(player, AddonSkills.DARKMATTER_SHAPING.get().getKeyString());
                 var manager = Darkmatter.resourceService();
                 helper.assertTrue(manager.debugSetPools(player, 20.0f, 0.0f, 0.0f, 0.0f),
@@ -537,7 +526,7 @@ public final class DarkmatterResourceGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var player = createPlayer(helper, 5);
-                var system = AbilitySystemServer.getSystem(player);
+                var system = ABILITIES.system(player);
                 system.addPlayerSkill(player, AddonSkills.DARKMATTER_SHAPING.get().getKeyString());
                 system.addPlayerSkill(player, AddonSkills.DARKMATTER_DISASSEMBLE.get().getKeyString());
                 var manager = Darkmatter.resourceService();
@@ -574,7 +563,7 @@ public final class DarkmatterResourceGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var player = createPlayer(helper, 5);
-                var system = AbilitySystemServer.getSystem(player);
+                var system = ABILITIES.system(player);
                 system.addPlayerSkill(player, AddonSkills.DARKMATTER_SHAPING.get().getKeyString());
                 system.addPlayerSkill(player, AddonSkills.DARKMATTER_DISASSEMBLE.get().getKeyString());
                 var manager = Darkmatter.resourceService();
@@ -616,7 +605,7 @@ public final class DarkmatterResourceGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var player = createPlayer(helper, 5);
-                var system = AbilitySystemServer.getSystem(player);
+                var system = ABILITIES.system(player);
                 system.addPlayerSkill(player, AddonSkills.DARKMATTER_SHAPING.get().getKeyString());
                 system.addPlayerSkill(player, AddonSkills.DARKMATTER_DISASSEMBLE.get().getKeyString());
                 var manager = Darkmatter.resourceService();
@@ -640,7 +629,7 @@ public final class DarkmatterResourceGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var player = createPlayer(helper, 5);
-                var system = AbilitySystemServer.getSystem(player);
+                var system = ABILITIES.system(player);
                 system.addPlayerSkill(player, AddonSkills.DARKMATTER_SHAPING.get().getKeyString());
                 system.addPlayerSkill(player, AddonSkills.DARKMATTER_DISASSEMBLE.get().getKeyString());
                 helper.assertTrue(system.setPlayerSkillProficiency(
@@ -683,7 +672,7 @@ public final class DarkmatterResourceGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var player = createPlayer(helper, 3);
-                var system = AbilitySystemServer.getSystem(player);
+                var system = ABILITIES.system(player);
                 system.addPlayerSkill(player, AddonSkills.DARKMATTER_SHAPING.get().getKeyString());
                 system.addPlayerSkill(player, AddonSkills.DARKMATTER_DISASSEMBLE.get().getKeyString());
                 system.addPlayerSkill(player, AddonSkills.DARKMATTER_CUT.get().getKeyString());
@@ -761,7 +750,7 @@ public final class DarkmatterResourceGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var player = createPlayer(helper, 3);
-                var system = AbilitySystemServer.getSystem(player);
+                var system = ABILITIES.system(player);
                 system.addPlayerSkill(player, AddonSkills.DARKMATTER_SHAPING.get().getKeyString());
                 system.addPlayerSkill(player, AddonSkills.DARKMATTER_PHASE_TUNING.get().getKeyString());
                 system.addPlayerSkill(player, AddonSkills.DARKMATTER_RADIATION.get().getKeyString());
@@ -856,7 +845,7 @@ public final class DarkmatterResourceGameTests {
                 var source = SkillDamageSource.of(owner, AddonSkills.DARKMATTER_CUT.get());
                 helper.assertTrue(!beetle.hurtServer(helper.getLevel(), source, 8.0f),
                         "A dark-matter skill damaged a dark-matter network member");
-                helper.assertTrue(!SkillDamageUtil.applyDirect(
+                helper.assertTrue(!COMBAT.applyDirect(
                                 helper.getLevel(), beetle, source, 8.0f),
                         "Direct skill damage bypassed dark-matter network immunity");
                 assertClose(helper, health, beetle.getHealth(),
@@ -913,7 +902,7 @@ public final class DarkmatterResourceGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var player = createPlayer(helper, 4);
-                var system = AbilitySystemServer.getSystem(player);
+                var system = ABILITIES.system(player);
                 for (var skill : List.of(AddonSkills.DARKMATTER_SHAPING.get(),
                         AddonSkills.DARKMATTER_PHASE_TUNING.get(), AddonSkills.DARKMATTER_RADIATION.get(),
                         AddonSkills.DARKMATTER_REPAIR.get())) {
@@ -926,44 +915,38 @@ public final class DarkmatterResourceGameTests {
                 Objects.requireNonNull(player.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(20);
                 player.setHealth(20);
                 var types = player.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE);
-                var cta = new DamageSource(types.getOrThrow(DamageTypes.CTA));
+                var cta = new DamageSource(types.getOrThrow(COMBAT.ctaDamage()));
                 var dm = new LawDetonationDamageSource(
                         SkillDamageSource.from(
-                                new DamageSource(types.getOrThrow(DamageTypes.DM_DAMAGE)),
+                                new DamageSource(types.getOrThrow(COMBAT.darkmatterDamage())),
                                 AddonSkills.DARKMATTER_CUT.get()));
                 try {
-                    helper.assertTrue(SkillDamageUtil
-                            .applyVerifiedTrueHealth(player, cta, 10), "CTA damage failed");
-                    helper.assertTrue(SkillDamageUtil
-                            .applyVerifiedTrueHealth(player, dm, 8), "DM detonation failed");
+                    helper.assertTrue(COMBAT.applyVerifiedTrueHealth(player, cta, 10), "CTA damage failed");
+                    helper.assertTrue(COMBAT.applyVerifiedTrueHealth(player, dm, 8), "DM detonation failed");
                     assertClose(helper, 2, player.getHealth(), "CTA and DM must accumulate");
                     var cow = helper.spawn(EntityTypes.COW, 5, 2, 5);
                     Objects.requireNonNull(cow.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(100);
                     cow.setHealth(100);
-                    helper.assertTrue(SkillDamageUtil.applyVerifiedTrueHealth(cow, cta, 30), "Cow CTA failed");
-                    helper.assertTrue(SkillDamageUtil.applyVerifiedTrueHealth(cow, dm, 20), "Cow DM failed");
-                    var projection = ((HealthOffsetAccess) cow)
-                            .academy$getHealthOffset();
-                    helper.assertTrue(projection != null, "Base-health entity must install projection");
-                    var projectionHit = Objects.requireNonNull(projection).lastHit;
-                    assertClose(helper, 9, HealthRecovery.restore(cow, 9),
+                    helper.assertTrue(COMBAT.applyVerifiedTrueHealth(cow, cta, 30), "Cow CTA failed");
+                    helper.assertTrue(COMBAT.applyVerifiedTrueHealth(cow, dm, 20), "Cow DM failed");
+                    helper.assertTrue(ABILITY_TESTS.hasHealthOffset(cow), "Base-health entity must install projection");
+                    var projectionHit = ABILITY_TESTS.lastHit(cow);
+                    assertClose(helper, 9, COMBAT.restoreHealth(cow, 9),
                             "Accepted non-player recovery must release projection");
                     cow.setHealth(100);
                     assertClose(helper, 59, cow.getHealth(), "Recovery must not whitelist later direct writes");
-                    helper.assertTrue(projection.lastHit == projectionHit, "Recovery refreshed projection timing");
-                    TrueHealthOffsetRuntime.clear(cow);
+                    helper.assertTrue(ABILITY_TESTS.lastHit(cow) == projectionHit, "Recovery refreshed projection timing");
+                    ABILITY_TESTS.clearHealthOffset(cow);
                     cow.setHealth(100);
-                    EntityControlApi.capTrueHealthTemporarily(cow, 50, 2);
-                    assertClose(helper, 9, HealthRecovery.restore(cow, 9),
+                    COMBAT.capTrueHealthTemporarily(cow, 50, 2);
+                    assertClose(helper, 9, COMBAT.restoreHealth(cow, 9),
                             "Accepted recovery must also release a legacy temporary ceiling");
                     cow.setHealth(100);
                     assertClose(helper, 59, cow.getHealth(), "Legacy ceiling must retain the remaining damage");
                     cow.discard();
 
-                    var state = ((HealthOffsetAccess) player)
-                            .academy$getHealthOffset();
-                    helper.assertTrue(state != null, "Player must install a true-health projection");
-                    var hitTime = Objects.requireNonNull(state).lastHit;
+                    helper.assertTrue(ABILITY_TESTS.hasHealthOffset(player), "Player must install a true-health projection");
+                    var hitTime = ABILITY_TESTS.lastHit(player);
                     player.setHealth(20);
                     assertClose(helper, 2, player.getHealth(), "Unaccepted direct writes must remain clamped");
 
@@ -975,35 +958,35 @@ public final class DarkmatterResourceGameTests {
                                 "Every tick must heal 8 alpha health plus 1% maximum health");
                         assertClose(helper, 50 - 4 * tick, manager.getView(player).totalMatter(),
                                 "Alpha recovery must spend 4 MP per tick");
-                        TrueHealthOffsetRuntime.afterEntityTick(
+                        ABILITY_TESTS.afterEntityTick(
                                 new EntityTickEvent.Post(player));
                         assertClose(helper, 2 + 8.2f * tick, player.getHealth(),
                                 "Reconciliation must preserve accepted recovery");
                     }
-                    helper.assertTrue(state.lastHit == hitTime, "Recovery must not refresh damage timing");
+                    helper.assertTrue(ABILITY_TESTS.lastHit(player) == hitTime, "Recovery must not refresh damage timing");
 
                     manager.setAlphaPoints(player, 0);
                     helper.assertTrue(DarkmatterRepair.Server.tryPulse(player), "Pure beta recovery failed");
                     assertClose(helper, 19.6f, player.getHealth(), "Beta must heal 1 plus 1% maximum health");
                     assertClose(helper, 41, manager.getView(player).totalMatter(), "Pure beta must spend 1 MP");
 
-                    var beforeOffset = state.encodedOffset;
-                    EntityControlApi.banHeal(player, 19.6f);
-                    assertClose(helper, 0, HealthRecovery.restore(player, 10),
+                    var beforeOffset = ABILITY_TESTS.healthOffset(player);
+                    COMBAT.banHeal(player, 19.6f);
+                    assertClose(helper, 0, COMBAT.restoreHealth(player, 10),
                             "An explicit healing ban must still block recovery");
-                    helper.assertTrue(state.encodedOffset == beforeOffset, "Rejected recovery released projection");
-                    EntityControlApi.allowHeal(player);
+                    helper.assertTrue(ABILITY_TESTS.healthOffset(player) == beforeOffset, "Rejected recovery released projection");
+                    COMBAT.allowHeal(player);
 
                     manager.debugSetPools(player, 0, 0, 0, 0);
                     helper.assertTrue(!DarkmatterRepair.Server.tryPulse(player), "Empty MP must reject recovery");
                     assertClose(helper, 19.6f, player.getHealth(), "Empty MP changed health");
-                    assertClose(helper, 0.4f, HealthRecovery.restore(player, 1000),
+                    assertClose(helper, 0.4f, COMBAT.restoreHealth(player, 1000),
                             "Recovery must cap at maximum health");
                     manager.debugSetPools(player, 10, 0, 0, 0);
                     helper.assertTrue(!DarkmatterRepair.Server.tryPulse(player), "Full health consumed a pulse");
                     assertClose(helper, 10, manager.getView(player).totalMatter(), "Idle recovery consumed MP");
                 } finally {
-                    EntityControlApi.allowHeal(player);
+                    COMBAT.allowHeal(player);
                     removePlayer(helper, player);
                 }
                 helper.succeed();
@@ -1014,7 +997,7 @@ public final class DarkmatterResourceGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var player = createPlayer(helper, 4);
-                var system = AbilitySystemServer.getSystem(player);
+                var system = ABILITIES.system(player);
                 system.addPlayerSkill(player, AddonSkills.DARKMATTER_SHAPING.get().getKeyString());
                 system.addPlayerSkill(player, AddonSkills.DARKMATTER_PHASE_TUNING.get().getKeyString());
                 system.addPlayerSkill(player, AddonSkills.DARKMATTER_RADIATION.get().getKeyString());

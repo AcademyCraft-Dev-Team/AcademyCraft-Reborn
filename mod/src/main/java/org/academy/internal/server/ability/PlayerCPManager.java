@@ -1,16 +1,11 @@
 package org.academy.internal.server.ability;
 
-import java.util.function.ToIntFunction;
+import org.academy.api.server.ability.AbilitySubsystem;
 import net.minecraft.world.item.Item;
 import org.academy.api.common.ability.AbilityResourceItem;
 import org.academy.api.server.ability.PortableAbilityResources;
-
-import java.util.List;
-import java.util.Map;
-import java.util.HashMap;
 import org.academy.internal.server.misaka.*;
 import org.academy.api.server.ability.AbilityResourceAccount;
-
 import net.minecraft.advancements.AdvancementType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
@@ -38,6 +33,10 @@ import org.academy.internal.server.world.level.storage.PlayerData;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
+import java.util.function.ToIntFunction;
+import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
@@ -45,7 +44,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
-public class PlayerCPManager implements AbilitySubsystem {
+public class PlayerCPManager implements AbilitySubsystem, org.academy.api.server.ability.AbilityCapacity {
     private static final StackWalker STATE_STACK_WALKER = StackWalker.getInstance(
             StackWalker.Option.RETAIN_CLASS_REFERENCE
     );

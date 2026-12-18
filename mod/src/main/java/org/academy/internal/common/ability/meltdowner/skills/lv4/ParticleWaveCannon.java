@@ -1,9 +1,7 @@
 package org.academy.internal.common.ability.meltdowner.skills.lv4;
 
 import org.academy.api.server.ability.AbilityCastPresentation;
-
 import org.academy.api.server.ability.SkillTuning;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -30,7 +28,7 @@ import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.ability.meltdowner.beam.ContinuousBeam;
 import org.academy.internal.common.ability.meltdowner.beam.ContinuousBeamReflection;
 import org.academy.internal.common.ability.meltdowner.beam.ContinuousReflectionSession;

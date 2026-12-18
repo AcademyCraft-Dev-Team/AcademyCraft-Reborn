@@ -1,15 +1,15 @@
 package org.academy.addon.common.darkmatter.skills.lv5;
 
 import net.minecraft.world.phys.Vec3;
-import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
+import org.academy.api.common.ability.WingPose;
 
 public enum SixWingFlightState {
-    GROUND(WingFlightPose.Pose.IDLE), HOVER(WingFlightPose.Pose.IDLE),
-    SLOW(WingFlightPose.Pose.SLOW), FAST(WingFlightPose.Pose.FAST);
+    GROUND(WingPose.IDLE), HOVER(WingPose.IDLE),
+    SLOW(WingPose.SLOW), FAST(WingPose.FAST);
 
-    public final WingFlightPose.Pose playerPose;
+    public final WingPose playerPose;
 
-    SixWingFlightState(WingFlightPose.Pose playerPose) {
+    SixWingFlightState(WingPose playerPose) {
         this.playerPose = playerPose;
     }
 

@@ -1,47 +1,45 @@
 package org.academy.addon.server.ability.mentalout;
 
-import org.academy.addon.registry.AddonSkills;
-
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
-import org.academy.api.common.entitycontrol.*;
-import org.academy.internal.server.ability.AbilitySystemServer;
-import org.academy.addon.server.ability.MentaloutVisualEffects;
-import org.academy.api.server.ability.SkillAvailability;
-import org.academy.api.server.ability.program.ProgramSpacePolicy;
-import org.academy.internal.common.ability.program.ProgramReach;
-import org.academy.internal.server.damage.HealthLossGuards;
-import net.minecraft.network.chat.Component;
+import org.academy.addon.common.mentalout.control.GroupControlRuntime;
 import org.academy.addon.common.mentalout.control.MentalPerceptionRuntime;
 import org.academy.addon.common.mentalout.control.MentaloutControlContext;
-import org.academy.addon.common.mentalout.control.GroupControlRuntime;
 import org.academy.addon.common.mentalout.precision.PrecisionOperationRuntime;
 import org.academy.addon.common.mentalout.skills.lv5.MindDestruction;
 import org.academy.addon.common.mentalout.skills.lv5.WideAreaInterference;
-import org.academy.internal.common.world.damagesource.DamageTypes;
-import org.academy.internal.common.world.damagesource.PvpSetting;
-import org.academy.internal.common.world.damagesource.SkillDamageUtil;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.server.ability.MentaloutVisualEffects;
+import org.academy.api.common.entitycontrol.*;
+import org.academy.api.server.ability.Combat;
+import org.academy.api.server.ability.SkillAvailability;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
 
-import java.util.List;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+
+import static org.academy.AcademyServices.ABILITIES;
+import static org.academy.AcademyServices.COMBAT;
+import static org.academy.AcademyServices.PROGRAM_RUNTIME;
 
 public final class MentaloutEffects {
     private static final double RANGE = 32;
@@ -65,10 +63,8 @@ public final class MentaloutEffects {
     private static boolean reachable(ServerPlayer caster, LivingEntity subject) {
         if (!inProgram(caster))
             return subject.level() == caster.level() && caster.distanceToSqr(subject) <= RANGE * RANGE;
-        if (subject.level() == caster.level() && org.academy.internal.common.ability.program.ProgramReach
-                .action(caster, org.academy.AcademyCraft.academy("mentalout")).contains(subject.position())) return true;
-        return subject.level() instanceof ServerLevel level && org.academy.internal.common.ability.program.ProgramProjection
-                .target(caster, level, subject.position(), subject) != null;
+        if (subject.level() == caster.level() && PROGRAM_RUNTIME.action(caster, org.academy.AcademyCraft.academy("mentalout")).contains(subject.position())) return true;
+        return subject.level() instanceof ServerLevel level && PROGRAM_RUNTIME.target(caster, level, subject.position(), subject) != null;
     }
 
     public static boolean offsetAttention(ServerPlayer caster, LivingEntity subject, LivingEntity replacement) {
@@ -79,7 +75,7 @@ public final class MentaloutEffects {
                 || !mob.canAttack(replacement) || !MentalControlApi.isHostilityAllowed(mob, replacement))) return false;
         var skill = AddonSkills.TARGET_MISIDENTIFICATION.get();
         if (!skill.isEnabled(caster)) return false;
-        return AbilitySystemServer.getSystem(caster).castCpIfPossible(caster, skill,
+        return ABILITIES.system(caster).castCpIfPossible(caster, skill,
                 cost -> skill.getCpCost(caster), (ctx, cost) -> {
                     if (subject instanceof ServerPlayer player) {
                         ATTENTION.put(player, replacement.getUUID());
@@ -108,22 +104,22 @@ public final class MentaloutEffects {
         if (!valid(caster, subject) || !skill.isEnabled(caster)
                 || !Float.isFinite(damageMultiplier) || damageMultiplier <= 0
                 || !Float.isFinite(costMultiplier) || costMultiplier <= 0) return false;
-        return AbilitySystemServer.getSystem(caster).castCpIfPossible(caster, skill,
+        return ABILITIES.system(caster).castCpIfPossible(caster, skill,
                 ctx -> skill.getCpCost(caster) * costMultiplier, (ctx, cost) -> {
                     var result = resolveMentalHit(caster, subject, stripProtectionOnLethalHit,
-                            () -> SkillDamageUtil.apply(caster, subject, skill, DamageTypes.MENTAL_DAMAGE,
+                            () -> COMBAT.apply(caster, subject, skill, COMBAT.mentalDamage(),
                                     MindDestruction.damagePerPulse(subject.getMaxHealth()) * damageMultiplier));
                     if (result.value() && !result.preventedDeath()) MentaloutVisualEffects.mindDestruction(caster, subject, false);
                 });
     }
 
-    public static HealthLossGuards.ProtectedResult<Boolean> resolveMentalHit(
+    public static Combat.ProtectedResult<Boolean> resolveMentalHit(
             ServerPlayer caster, LivingEntity subject, boolean stripProtectionOnLethalHit, Supplier<Boolean> hit
     ) {
         if (!stripProtectionOnLethalHit || !MentalControlApi.hasMentalProtection(subject)) {
-            return new HealthLossGuards.ProtectedResult<>(hit.get(), false);
+            return new Combat.ProtectedResult<>(hit.get(), false);
         }
-        var result = HealthLossGuards.protectDeath(subject, MindDestruction.PROTECTED_HEALTH, hit);
+        var result = COMBAT.protectDeath(subject, MindDestruction.PROTECTED_HEALTH, hit);
         if (result.preventedDeath()) {
             MentalControlApi.suppressMentalProtection(subject);
             MentaloutVisualEffects.mindDestruction(caster, subject, true);
@@ -175,7 +171,7 @@ public final class MentaloutEffects {
         var targets = observers.stream().filter(observer -> observer != hidden && valid(caster, observer)
                 && roster.contains(observer.getUUID()) && !MentalControlApi.hasMentalProtection(observer)).toList();
         if (targets.isEmpty()) return false;
-        return AbilitySystemServer.getSystem(caster).castCpIfPossible(caster, skill,
+        return ABILITIES.system(caster).castCpIfPossible(caster, skill,
                 context -> skill.getCpCost(caster) * targets.size(), (context, cost) -> {
                     var until = caster.level().getGameTime() + ticks;
                     for (var observer : targets) {
@@ -217,7 +213,7 @@ public final class MentaloutEffects {
             List<BlockPos> positions, BlockPos destination, WorkSettings.Mode mode,
             Optional<BlockPos> supply, Optional<String> crop, UUID orderId) {
         var skill = AddonSkills.WIDE_AREA_INTERFERENCE.get();
-        var area = inProgram(caster) ? ProgramReach.action(caster).resolve() : null;
+        var area = inProgram(caster) ? PROGRAM_RUNTIME.action(caster).resolve() : null;
         boolean projected = area != null && (level != caster.level() || !area.contains(Vec3.atCenterOf(destination))
                 || supply.filter(pos -> !area.contains(Vec3.atCenterOf(pos))).isPresent()
                 || positions.stream().anyMatch(pos -> !area.contains(Vec3.atCenterOf(pos)))
@@ -310,7 +306,7 @@ public final class MentaloutEffects {
         var handles = new ArrayList<ControlHandle>();
         var expiry = caster.level().getGameTime() + durationTicks;
         try {
-            var success = AbilitySystemServer.getSystem(caster).castCpIfPossible(caster, skill,
+            var success = ABILITIES.system(caster).castCpIfPossible(caster, skill,
                     _ -> skill.getCpCost(caster) * workers.size(), (_, _) -> {
                         for (var worker : workers) {
                             handles.add(MentalControlApi.apply(new ControlRequest(caster, worker, AREA_SOURCE,
@@ -327,7 +323,7 @@ public final class MentaloutEffects {
     private static boolean validCombatPoint(ServerPlayer caster, ServerLevel level, Vec3 point) {
         var block = BlockPos.containing(point);
         boolean reachable = inProgram(caster)
-                ? level == caster.level() && org.academy.internal.common.ability.program.ProgramReach.action(caster).contains(point)
+                ? level == caster.level() && PROGRAM_RUNTIME.action(caster).contains(point)
                     || org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(caster)
                 : level == caster.level() && caster.position().distanceToSqr(point) <= COMBAT_RANGE * COMBAT_RANGE;
         return reachable && level.getServer() == caster.level().getServer() && level.mayInteract(caster, block)
@@ -345,7 +341,7 @@ public final class MentaloutEffects {
     private static boolean valid(ServerPlayer caster, LivingEntity subject) {
         return caster.isAlive() && !caster.isSpectator() && caster != subject && subject.isAlive()
                 && reachable(caster, subject)
-                && !PvpSetting.shouldPrevent(caster, subject);
+                && !COMBAT.preventsPvp(caster, subject);
     }
 
     private static void feedback(LivingEntity subject) {

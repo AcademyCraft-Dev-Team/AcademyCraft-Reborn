@@ -1,54 +1,53 @@
 package org.academy.addon.common.mentalout.control;
 
-import net.minecraft.world.item.component.SwingAnimation;
-import net.minecraft.tags.ItemTags;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
-import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.item.BlockItem;
-import net.minecraft.tags.BlockTags;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.cow.Cow;
-import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.common.IShearable;
-import org.academy.internal.server.ability.AbilityBlockDrops;
-import org.academy.addon.common.mentalout.control.MentalControlMemory;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.GameMasterBlock;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.IShearable;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
-import org.academy.api.server.ability.program.ProgramSpacePolicy;
+import org.academy.addon.common.mentalout.control.MentalControlMemory;
 import org.academy.api.common.entitycontrol.*;
-import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
-import org.academy.internal.server.storage.SpatialStorageService;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
 
 import java.util.*;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
+
+import static org.academy.AcademyServices.COMBAT;
+import static org.academy.AcademyServices.WORLD_ACTIONS;
 
 public final class GroupControlRuntime {
     public static final Identifier PROJECTED_WORK = AcademyCraft.academy("precision_projected_work");
@@ -855,9 +854,9 @@ public final class GroupControlRuntime {
             if (miningProgressTicks < miningTicks(state, tool, level, currentBlock)) return;
             if (!WorkScheduling.budget(level).spend(WorkBudget.Operation.ACTION)) return;
             if (canBreak(controller, level, currentBlock)) {
-                if (AbilityBlockDrops.harvestBlock(level, currentBlock, controller, subject, tool, drops -> {
+                if (WORLD_ACTIONS.harvestBlock(level, currentBlock, controller, subject, tool, drops -> {
                     drops.stream().filter(stack -> !stack.isEmpty())
-                            .filter(stack -> !SpatialStorageService.collect(controller, stack))
+                            .filter(stack -> !WORLD_ACTIONS.collect(controller, stack))
                             .forEach(this::bufferMiningDrop);
                 })) {
                     if (settings != null) ControlledEquipment.damageRealTool(subject, tool, 1);
@@ -951,9 +950,9 @@ public final class GroupControlRuntime {
             if (miningProgressTicks < miningTicks(state, tool, level, currentBlock)) return;
             if (!WorkScheduling.budget(level).spend(WorkBudget.Operation.ACTION)) return;
             if (!canBreak(controller, level, currentBlock)) { blockMiningTarget("permission", 100); return; }
-            if (!AbilityBlockDrops.harvestBlock(level, currentBlock, controller, subject, tool, drops -> {
+            if (!WORLD_ACTIONS.harvestBlock(level, currentBlock, controller, subject, tool, drops -> {
                 for (var drop : drops) {
-                    if (!drop.isEmpty() && (!settings.positions().isEmpty() || !SpatialStorageService.collect(controller, drop))) {
+                    if (!drop.isEmpty() && (!settings.positions().isEmpty() || !WORLD_ACTIONS.collect(controller, drop))) {
                         bufferMiningDrop(drop);
                     }
                 }
@@ -1217,7 +1216,7 @@ public final class GroupControlRuntime {
                     || settings != null && (!settings.harvest() || !settings.matches(state))
                     || !canBreak(controller, level, pos)) return;
             subject.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
-            AbilityBlockDrops.harvestBlock(level, pos, controller, subject, subject.getMainHandItem(), drops -> {
+            WORLD_ACTIONS.harvestBlock(level, pos, controller, subject, subject.getMainHandItem(), drops -> {
                 if (settings == null) level.setBlock(pos, crop.getStateForAge(0), Block.UPDATE_ALL);
                 else if (settings.replant()) {
                     var seed = drops.stream().filter(stack -> stack.getItem() instanceof BlockItem item
@@ -1229,13 +1228,13 @@ public final class GroupControlRuntime {
                 }
                 drops.stream().filter(stack -> !stack.isEmpty())
                         .filter(stack -> settings != null && !settings.positions().isEmpty()
-                                || !SpatialStorageService.collect(controller, stack))
+                                || !WORLD_ACTIONS.collect(controller, stack))
                         .forEach(this::bufferMiningDrop);
             });
         }
 
         private boolean canBreak(ServerPlayer controller, ServerLevel level, BlockPos pos) {
-            if (!DestroyBlocksSetting.canDestroyBlocks(controller)
+            if (!COMBAT.canDestroyBlocks(controller)
                     || !level.hasChunkAt(pos)
                     || !level.getWorldBorder().isWithinBounds(pos)
                     || pos.getY() < level.getMinY() || pos.getY() >= level.getMaxY()
@@ -1556,7 +1555,7 @@ public final class GroupControlRuntime {
         }
 
         private void plantCrop(ServerPlayer controller, ServerLevel level, BlockPos pos) {
-            if (!level.mayInteract(controller, pos) || !DestroyBlocksSetting.canDestroyBlocks(controller)) return;
+            if (!level.mayInteract(controller, pos) || !COMBAT.canDestroyBlocks(controller)) return;
             if (!level.getBlockState(pos.below()).is(Blocks.FARMLAND)) {
                 var soil = level.getBlockState(pos.below());
                 if (pos.getY() <= workRegion().minimum().getY()

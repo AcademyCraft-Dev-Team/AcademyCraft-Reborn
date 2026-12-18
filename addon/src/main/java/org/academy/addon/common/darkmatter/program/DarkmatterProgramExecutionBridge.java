@@ -3,11 +3,8 @@ package org.academy.addon.common.darkmatter.program;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.program.*;
-import org.academy.internal.common.ability.program.*;
-import org.academy.internal.common.ability.program.compile.CompiledProgram;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
-import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
+import org.academy.api.common.ability.program.ProgramRuntime.*;
+import org.academy.api.common.ability.program.compile.CompiledProgram;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -15,15 +12,18 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.LongSupplier;
 
+import static org.academy.AcademyServices.PROGRAM_CATALOGS;
+import static org.academy.AcademyServices.PROGRAM_RUNTIME;
+
 public final class DarkmatterProgramExecutionBridge {
     private static final int MAX_FUEL = ProgramLimits.DEFAULT.maxNodes()
             * ProgramLimits.DEFAULT.maxNodes() + 1;
-    private static final Map<Identifier, ProgramNodeExecutor<?>> EXECUTORS = createExecutors();
+    private static final Map<Identifier, NodeHandler<?>> EXECUTORS = createExecutors();
 
     private DarkmatterProgramExecutionBridge() {
     }
 
-    public static ProgramExecutorLookup categoryExecutors() {
+    public static Handlers categoryExecutors() {
         return EXECUTORS::get;
     }
 
@@ -46,18 +46,18 @@ public final class DarkmatterProgramExecutionBridge {
             CompiledProgram program,
             ServerPlayer player,
             float costMultiplier,
-            ProgramInvocationContext invocation
+            Invocation invocation
     ) {
         Objects.requireNonNull(player, "player");
         var transaction = ProgramActionTransaction.sequential();
-        var execution = ServerProgramExecution.execute(
+        var execution = PROGRAM_RUNTIME.execute(
                 program,
                 player,
                 DarkmatterProgramNodeCatalog.DARKMATTER,
                 invocation != null && invocation.blockEvent().isPresent() ? 256 : MAX_FUEL,
-                AbilityProgramDefinitions.require(
+                PROGRAM_CATALOGS.require(
                         DarkmatterProgramNodeCatalog.DARKMATTER).executors(),
-                new ProgramExecutionFrame(
+                PROGRAM_RUNTIME.frame(
                         transaction,
                         new ServerDarkmatterProgramRuntime(player, costMultiplier,
                                 invocation == null ? null : invocation.blockEvent().orElse(null)),
@@ -85,23 +85,23 @@ public final class DarkmatterProgramExecutionBridge {
             long gameTime,
             DarkmatterProgramRuntime runtime,
             ProgramActionTransaction transaction,
-            ProgramInvocationContext invocation,
+            Invocation invocation,
             LongSupplier worldGameTime
     ) {
         Objects.requireNonNull(program, "program");
         Objects.requireNonNull(runtime, "runtime");
         Objects.requireNonNull(transaction, "transaction");
-        return new ProgramVm.Session(program).run(
+        return PROGRAM_RUNTIME.session(program).run(
                 gameTime,
                 MAX_FUEL,
-                AbilityProgramDefinitions.require(
+                PROGRAM_CATALOGS.require(
                         DarkmatterProgramNodeCatalog.DARKMATTER).executors(),
-                new ProgramExecutionFrame(transaction, runtime, invocation, worldGameTime)
+                PROGRAM_RUNTIME.frame(transaction, runtime, invocation, worldGameTime)
         );
     }
 
-    private static Map<Identifier, ProgramNodeExecutor<?>> createExecutors() {
-        var result = new HashMap<Identifier, ProgramNodeExecutor<?>>();
+    private static Map<Identifier, NodeHandler<?>> createExecutors() {
+        var result = new HashMap<Identifier, NodeHandler<?>>();
         put(result, DarkmatterProgramNodeIds.CASTER, (context, _, _) -> data(
                 "entity", ProgramValueTypes.ENTITY_REFERENCE, runtime(context).caster()));
         put(result, DarkmatterProgramNodeIds.LOOK_TARGET, (context, _, _) ->
@@ -120,19 +120,19 @@ public final class DarkmatterProgramExecutionBridge {
             ));
         });
         put(result, DarkmatterProgramNodeIds.DISASSEMBLE,
-                (ProgramVmContext context,
+                (NodeContext context,
                  DarkmatterProgramNodeCatalog.PowerConfiguration configuration,
                  ProgramInputView inputs) -> {
                     var targets = (ProgramFactor.Collection) inputs.require("targets", ProgramValueTypes.FACTOR_COLLECTION).value();
                     var runtime = runtime(context);
                     stage(context, runtime instanceof ServerDarkmatterProgramRuntime server
                             ? server.disassemble(targets, configuration.power(),
-                            phase -> org.academy.internal.common.ability.program.ProgramProjection.resolve(context, phase))
+                            phase -> PROGRAM_RUNTIME.resolve(context, phase))
                             : runtime.disassemble(targets, configuration.power()));
                     return ProgramNodeStep.next("flow");
                 });
         put(result, DarkmatterProgramNodeIds.DARKMATTER_CUT,
-                (ProgramVmContext context,
+                (NodeContext context,
                  DarkmatterProgramNodeCatalog.PowerConfiguration configuration,
                  ProgramInputView inputs) -> {
                     stage(context, runtime(context).darkmatterCut(
@@ -140,13 +140,13 @@ public final class DarkmatterProgramExecutionBridge {
                     return ProgramNodeStep.next("flow");
                 });
         put(result, DarkmatterProgramNodeIds.DARKMATTER_INTERFERENCE,
-                (ProgramVmContext context, Integer seconds, ProgramInputView inputs) -> {
+                (NodeContext context, Integer seconds, ProgramInputView inputs) -> {
                     var ticks = seconds * 20;
                     stage(context, runtime(context).darkmatterInterference(direction(inputs, "direction"), ticks));
                     return ProgramNodeStep.yield("flow", ticks);
                 });
         put(result, DarkmatterProgramNodeIds.CREATE_BEETLE,
-                (ProgramVmContext context,
+                (NodeContext context,
                  DarkmatterProgramNodeCatalog.PowerConfiguration configuration,
                  ProgramInputView inputs) -> {
                     stage(context, runtime(context).createBeetle(
@@ -156,18 +156,18 @@ public final class DarkmatterProgramExecutionBridge {
         return Map.copyOf(result);
     }
 
-    private static DarkmatterProgramRuntime runtime(ProgramVmContext context) {
-        return context.attachment(ProgramExecutionFrame.class)
+    private static DarkmatterProgramRuntime runtime(NodeContext context) {
+        return context.attachment(Frame.class)
                 .flatMap(frame -> frame.environment(DarkmatterProgramRuntime.class))
                 .orElseThrow(() -> new IllegalStateException(
                         "Missing Darkmatter program runtime"));
     }
 
     private static void stage(
-            ProgramVmContext context,
+            NodeContext context,
             ProgramActionTransaction.ProgramAction action
     ) {
-        var frame = context.attachment(ProgramExecutionFrame.class).orElseThrow();
+        var frame = context.attachment(Frame.class).orElseThrow();
         frame.stage(context, Objects.requireNonNull(
                 action, "Darkmatter runtime returned a null action"));
     }
@@ -197,9 +197,9 @@ public final class DarkmatterProgramExecutionBridge {
     }
 
     private static <C> void put(
-            Map<Identifier, ProgramNodeExecutor<?>> result,
+            Map<Identifier, NodeHandler<?>> result,
             Identifier id,
-            ProgramNodeExecutor<C> executor
+            NodeHandler<C> executor
     ) {
         if (result.putIfAbsent(id, executor) != null) {
             throw new IllegalStateException("Duplicate Darkmatter program executor " + id);

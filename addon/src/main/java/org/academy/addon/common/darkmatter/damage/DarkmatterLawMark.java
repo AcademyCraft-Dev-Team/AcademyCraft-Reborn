@@ -1,16 +1,15 @@
 package org.academy.addon.common.darkmatter.damage;
 
-import org.academy.addon.registry.AddonSkills;
-
-import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
-
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.LawDetonationDamageSource;
 import org.academy.api.common.damage.SkillDamageSource;
-import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
-import org.academy.internal.common.world.damagesource.SkillDamageUtil;
+
+import static org.academy.AcademyServices.COMBAT;
 
 public final class DarkmatterLawMark {
     private static final String EFFECT = "abnormal_law";
@@ -60,7 +59,7 @@ public final class DarkmatterLawMark {
         if (DarkmatterTargeting.areAllied(source.getEntity(), target)) return false;
         var detonation = new LawDetonationDamageSource(source);
         return DamageComposition.withMaximumHealthPart(target, detonation, maximumHealthPart,
-                () -> SkillDamageUtil.applyVerifiedTrueHealth(target, detonation, amount));
+                () -> COMBAT.applyVerifiedTrueHealth(target, detonation, amount));
     }
 
     public static boolean isMarkedBy(ServerPlayer owner, LivingEntity target) {

@@ -20,7 +20,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-public final class WorldData {
+public final class WorldData implements org.academy.api.server.ability.AbilitySave {
     private static final Logger LOGGER = AcademyCraft.getLogger();
 
     @SerializedName("players")

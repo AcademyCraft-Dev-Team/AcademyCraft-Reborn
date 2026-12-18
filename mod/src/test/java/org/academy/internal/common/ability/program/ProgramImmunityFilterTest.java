@@ -1,8 +1,8 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.api.common.ability.program.ProgramCatalogs;
 import com.google.gson.JsonObject;
 import org.academy.api.common.ability.program.*;
-import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeCatalog;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeIds;
@@ -53,7 +53,7 @@ class ProgramImmunityFilterTest {
             var entry = definition.editorCatalog().entry(id);
             assertNotNull(entry);
             assertTrue(entry.visible());
-            assertEquals(ProgramEditorNodeCatalog.Group.FILTER, entry.group());
+            assertEquals(ProgramCatalogs.Group.FILTER, entry.group());
             assertEquals(Set.of(category), entry.type().scope().allowedCategories());
             assertEquals(ProgramNodePurity.WORLD_QUERY, entry.type().purity());
             assertNotNull(definition.executors().find(id));

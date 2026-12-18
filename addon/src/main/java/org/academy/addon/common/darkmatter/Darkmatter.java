@@ -1,26 +1,19 @@
 package org.academy.addon.common.darkmatter;
 
-import org.academy.addon.registry.AddonAbilityProfiles;
-import org.academy.internal.common.network.SkillVfxState;
-import org.academy.addon.common.world.entity.skill.DarkmatterCutSlash;
-import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
-import net.minecraft.util.Mth;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.animal.cow.Cow;
-import net.minecraft.world.entity.animal.cow.CowVariant;
-import org.academy.api.client.render.vfxgraph.shape.SurfaceDetailSelector;
-import org.academy.api.client.render.vfxgraph.runtime.EffectParameterCache;
-import org.academy.internal.client.time.TemporalEntityPresentation;
-import org.academy.addon.client.AddonResources;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.Mth;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.entity.animal.cow.CowVariant;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
@@ -30,31 +23,38 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.addon.client.AddonResources;
+import org.academy.addon.common.network.DarkmatterVisualPacket.Kind;
+import org.academy.addon.common.network.DarkmatterVisualPacket;
+import org.academy.addon.common.world.entity.projectile.DarkmatterFeatherProjectile;
+import org.academy.addon.common.world.entity.skill.DarkmatterCutSlash;
+import org.academy.addon.registry.AddonAbilityProfiles;
+import org.academy.addon.server.ability.DarkmatterResourceManager;
+import org.academy.api.client.ability.AbilityPresentation;
 import org.academy.api.client.render.graph.type.Value;
 import org.academy.api.client.render.post.DirectionalFieldRenderer;
 import org.academy.api.client.render.post.WorldSurfaceMasks;
 import org.academy.api.client.render.vfxgraph.render.GraphCamera;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
+import org.academy.api.client.render.vfxgraph.runtime.EffectParameterCache;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.api.client.render.vfxgraph.shape.HumanoidSurfacePose;
+import org.academy.api.client.render.vfxgraph.shape.SurfaceDetailSelector;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceSampler;
 import org.academy.api.common.ability.AbilityCategory;
 import org.academy.api.common.ability.AbilityResourceSpec;
 import org.academy.api.common.util.DirectionalArea;
 import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.internal.common.ability.accelerator.Accelerator;
-import org.academy.addon.common.network.DarkmatterVisualPacket;
-import org.academy.addon.common.network.DarkmatterVisualPacket.Kind;
-import org.academy.internal.common.world.damagesource.DamageTypes;
-import org.academy.addon.common.world.entity.projectile.DarkmatterFeatherProjectile;
-import org.academy.internal.server.ability.AbilitySystemServer;
-import org.academy.addon.server.ability.DarkmatterResourceManager;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
+
+import static org.academy.AcademyPresentation.PRESENTATION;
+import static org.academy.AcademyServices.ABILITIES;
+import static org.academy.AcademyServices.COMBAT;
 
 public final class Darkmatter extends AbilityCategory {
     private static @Nullable DarkmatterResourceService resourceService;
@@ -66,7 +66,7 @@ public final class Darkmatter extends AbilityCategory {
 
     @Override
     public Optional<ResourceKey<DamageType>> getDefaultDamageType() {
-        return Optional.of(DamageTypes.DM_DAMAGE);
+        return Optional.of(COMBAT.darkmatterDamage());
     }
 
     @Override
@@ -86,10 +86,10 @@ public final class Darkmatter extends AbilityCategory {
 
     @Override
     public void initServer(MinecraftServerContext context) {
-        var system = context.getAcademyCraftServer().getAbilitySystemServer();
+        var system = ABILITIES.system(context);
         var ledger = new DarkmatterResourceManager(system.getPlayerDataManager(), system.getPlayerCPManager(),
                 system.getSyncManager());
-        AbilitySystemServer.SubsystemRegistry.registerSubsystem(ledger, AddonAbilityProfiles.DARKMATTER_STATE);
+        ABILITIES.registerSubsystem(ledger, AddonAbilityProfiles.DARKMATTER_STATE);
         resourceService = ledger;
     }
 
@@ -106,7 +106,7 @@ public final class Darkmatter extends AbilityCategory {
             private static final Map<DarkmatterCutSlash, ActiveEffect> LEGACY = new IdentityHashMap<>();
             private DarkmatterSlashVfx() { }
 
-            public static ActiveEffect spawn(SkillVfxState.Slash state) {
+            public static ActiveEffect spawn(AbilityPresentation.Slash state) {
                 var level = Minecraft.getInstance().level;
                 var effect = VfxGraphManager.INSTANCE.spawn(AcademyCraft.academy("vfxgraph/darkmatter_cut"), state.position().toVector3f());
                 effect.setGameTimeLifetimeSeconds(state.lifetimeTicks() / 20f);
@@ -129,7 +129,7 @@ public final class Darkmatter extends AbilityCategory {
             @SubscribeEvent public static void entityTick(EntityTickEvent.Post event) {
                 if (!(event.getEntity() instanceof DarkmatterCutSlash slash) || !slash.level().isClientSide()
                         || slash.isRemoved() || LEGACY.containsKey(slash)) return;
-                LEGACY.put(slash, spawn(new SkillVfxState.Slash(slash.position(), slash.getXRot(), slash.getYRot(),
+                LEGACY.put(slash, spawn(new AbilityPresentation.Slash(slash.position(), slash.getXRot(), slash.getYRot(),
                         slash.getScale(), slash.getSwingDirection(), slash.getDuration())));
             }
             @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
@@ -301,7 +301,7 @@ public final class Darkmatter extends AbilityCategory {
                     density = packet.alpha + packet.beta > 0 ? packet.alpha / (packet.alpha + packet.beta) : .5f;
                     updated = level.getGameTime();
                     if (subject != null && maintained()) {
-                        updatedAge = TemporalEntityPresentation.sampleAge(subject, 0);
+                        updatedAge = PRESENTATION.sampleAge(subject, 0);
                         if (!Double.isFinite(startedAge)) startedAge = updatedAge;
                     }
                     for (int i = 0; i < partTicks.length; i++) if ((packet.parts & (1 << i)) != 0) partTicks[i] = updated;
@@ -313,7 +313,7 @@ public final class Darkmatter extends AbilityCategory {
                     if (world != level || effect.isStopped()) return false;
                     if (level.getGameTime() - updated > state.kind.leaseTicks
                             && (subject == null || !maintained()
-                            || TemporalEntityPresentation.sampleAge(subject, 0) - updatedAge > state.kind.leaseTicks)) return false;
+                            || PRESENTATION.sampleAge(subject, 0) - updatedAge > state.kind.leaseTicks)) return false;
                     if (subject == null) return true;
                     if (subject.level() != world) return false;
                     var present = world.getEntity(subject.getId());
@@ -325,9 +325,9 @@ public final class Darkmatter extends AbilityCategory {
                     if (!valid()) return false;
                     var mc = Minecraft.getInstance();
                     firstPerson = subject == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson();
-                    float subjectPhase = subject == null ? partialTick : TemporalEntityPresentation.samplePhase(subject, partialTick);
+                    float subjectPhase = subject == null ? partialTick : PRESENTATION.samplePhase(subject, partialTick);
                     if (subject != null && !subject.isRemoved() && state.kind != Kind.CUT) {
-                        origin = TemporalEntityPresentation.samplePosition(subject, partialTick, subjectPhase);
+                        origin = PRESENTATION.samplePosition(subject, partialTick, subjectPhase);
                     }
                     position.set((float) origin.x, (float) origin.y, (float) origin.z);
                     active.setPosition(position);
@@ -343,7 +343,7 @@ public final class Darkmatter extends AbilityCategory {
                     viewInverse.transformDirection(viewDirection.set(0, 0, -1));
                     inverse.transform(viewDirection).normalize();
                     bones = subject == null ? null : HumanoidSurfacePose.get(subject.getId());
-                    var root = subject == null ? null : Accelerator.Client.WingAvatarRegistry.entries().get(subject.getId());
+                    var root = subject == null ? null : PRESENTATION.wingTransform(subject.getId());
                     posedAvailable = subject instanceof Player && bones != null && root != null;
                     if (posedAvailable) {
                         modelRoot.set(root);
@@ -355,7 +355,7 @@ public final class Darkmatter extends AbilityCategory {
                     float elapsed = (level.getGameTime() - updated + partialTick) / 20f;
                     frameTick = level.getGameTime() + partialTick;
                     visualAge = subject != null && maintained()
-                            ? (float) (Math.max(0, TemporalEntityPresentation.sampleAge(subject, partialTick) - startedAge) / 20.0)
+                            ? (float) (Math.max(0, PRESENTATION.sampleAge(subject, partialTick) - startedAge) / 20.0)
                             : active.gameAgeSeconds();
                     progress = maintained() ? visualAge % .7f / .7f
                             : Math.clamp(elapsed / (state.kind == Kind.CONTACT || state.kind == Kind.CREATURE_CONTACT ? .18f

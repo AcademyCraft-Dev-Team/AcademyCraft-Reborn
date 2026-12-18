@@ -5,7 +5,7 @@ import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramVector;
 import org.academy.api.common.ability.program.ProgramTargetResolver;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
-import org.academy.internal.common.ability.program.ProgramActionTransaction;
+import org.academy.api.common.ability.program.ProgramActionTransaction;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;

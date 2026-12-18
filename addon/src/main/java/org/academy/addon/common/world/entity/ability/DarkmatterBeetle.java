@@ -1,7 +1,5 @@
 package org.academy.addon.common.world.entity.ability;
 
-import org.academy.addon.registry.AddonSkills;
-
 import net.minecraft.core.Holder;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.particles.ParticleTypes;
@@ -44,23 +42,25 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
-import org.academy.addon.server.ability.DarkmatterGraphEffects;
 import org.academy.addon.common.darkmatter.DarkmatterCreaturePartType;
 import org.academy.addon.common.darkmatter.DarkmatterCreatureRegistries;
 import org.academy.addon.common.darkmatter.TargetAssignmentSnapshot;
-import org.academy.addon.server.ability.darkmatter.DarkmatterEntanglement;
-import org.academy.api.common.damage.SkillDamageSource;
-import org.academy.internal.server.ability.AbilityBlockDrops;
-import org.academy.internal.server.ability.AbilitySystemServer;
-import org.academy.internal.server.team.TeamRelations;
-import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
 import org.academy.addon.common.darkmatter.creature.DarkmatterCreatureBlueprint;
 import org.academy.addon.common.darkmatter.skills.lv4.DarkmatterCreation;
-import org.academy.internal.common.ability.level0.skills.OutputControl;
+import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
 import org.academy.addon.common.world.entity.projectile.DarkmatterCreatureProjectile;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.server.ability.DarkmatterGraphEffects;
+import org.academy.addon.server.ability.darkmatter.DarkmatterEntanglement;
+import org.academy.api.common.damage.SkillDamageSource;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
+
+import static org.academy.AcademyServices.ABILITIES;
+import static org.academy.AcademyServices.COMBAT;
+import static org.academy.AcademyServices.SKILL_ACTIONS;
+import static org.academy.AcademyServices.WORLD_ACTIONS;
 
 public final class DarkmatterBeetle extends Monster {
     private static final String HEAD_JAW_KEY = DarkmatterCreatureRegistries.HEAD_JAW.toString();
@@ -182,7 +182,7 @@ public final class DarkmatterBeetle extends Monster {
         additionalAlpha = blueprint.additionalAlpha();
         modules = blueprint.modules();
         averageGammaPower = gammaCatalyzed ? blueprint.averageGammaPower(abilityLevel) : 0.0f;
-        outputAdjustmentBypassed = OutputControl.isOutputAdjustmentBypassed();
+        outputAdjustmentBypassed = SKILL_ACTIONS.isOutputAdjustmentBypassed();
         entityData.set(GAMMA_CATALYZED, gammaCatalyzed);
         syncModels();
         configureNavigation();
@@ -319,7 +319,7 @@ public final class DarkmatterBeetle extends Monster {
     public boolean isOwnerAlly(Entity entity) {
         var owner = getOwnerPlayer();
         if (owner == null || entity == null) return false;
-        if (entity == owner || TeamRelations.areAllied(owner, entity)) return true;
+        if (entity == owner || COMBAT.areAllied(owner, entity)) return true;
         return entity instanceof DarkmatterBeetle beetle
                 && owner.getUUID().equals(beetle.ownerUUID);
     }
@@ -591,7 +591,7 @@ public final class DarkmatterBeetle extends Monster {
                 > Math.pow(8.0 + betaPower(limbsAlpha), 2.0)) return;
         var hardness = level.getBlockState(pos).getDestroySpeed(level, pos);
         if (hardness < 0.0f || hardness > 10.0f + 10.0f * alphaPower(limbsAlpha)) return;
-        if (AbilityBlockDrops.run(owner, () -> owner.gameMode.destroyBlock(pos))) {
+        if (WORLD_ACTIONS.withBlockDrops(owner, () -> owner.gameMode.destroyBlock(pos))) {
             var alpha = alphaPower(limbsAlpha);
             nextExcavationTick = tickCount
                     + Math.max(4, Math.round(20.0f / (1.0f + 0.25f * alpha)));
@@ -661,9 +661,9 @@ public final class DarkmatterBeetle extends Monster {
             base += 0.5 + 0.6 * alphaPower(additionalAlpha);
         }
         if (gammaRepeat) base *= 0.5;
-        var multiplier = AbilitySystemServer.getSystem(owner)
+        var multiplier = ABILITIES.system(owner)
                 .getPlayerAbilityPowerMultiplier(owner.getUUID())
-                * AbilitySystemServer.getSystem(owner).getPlayerDamageMultiplier(owner.getUUID());
+                * ABILITIES.system(owner).getPlayerDamageMultiplier(owner.getUUID());
         var penetration = Math.min(0.5f, 0.08f * beta
                 + (additional.equals(ADDITIONAL_WEAPON_KEY)
                 ? 0.06f * betaPower(additionalAlpha) : 0.0f));
@@ -726,15 +726,15 @@ public final class DarkmatterBeetle extends Monster {
         if (additional.equals(ADDITIONAL_WEAPON_KEY)) {
             base += 0.5 + 0.6 * alphaPower(additionalAlpha);
         }
-        var multiplier = AbilitySystemServer.getSystem(owner)
+        var multiplier = ABILITIES.system(owner)
                 .getPlayerAbilityPowerMultiplier(owner.getUUID())
-                * AbilitySystemServer.getSystem(owner).getPlayerDamageMultiplier(owner.getUUID());
+                * ABILITIES.system(owner).getPlayerDamageMultiplier(owner.getUUID());
         var penetration = Math.min(0.5f, 0.06f * beta
                 + (additional.equals(ADDITIONAL_WEAPON_KEY)
                 ? 0.06f * betaPower(additionalAlpha) : 0.0f));
         var damage = (float) (base * multiplier);
         var hurt = outputAdjustmentBypassed
-                ? OutputControl.callWithoutOutputAdjustment(() -> hurtWithPenetration(
+                ? SKILL_ACTIONS.callWithoutOutputAdjustment(() -> hurtWithPenetration(
                 level,
                 target,
                 SkillDamageSource.of(owner, AddonSkills.DARKMATTER_CREATION.get()),

@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.aeromanip.program;
 
+import org.academy.api.common.ability.program.ProgramCatalogs;
 import com.google.gson.JsonObject;
 import org.academy.api.common.ability.program.ProgramLimits;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
@@ -25,7 +26,7 @@ public final class AeromanipProgramDefinition {
                         entryId,
                         entryType,
                         new JsonObject(),
-                        ProgramEditorNodeCatalog.Group.FLOW,
+                        ProgramCatalogs.Group.FLOW,
                         "screen.academy.program.node.on_cast",
                         "screen.academy.program.port.",
                         null
@@ -80,8 +81,8 @@ public final class AeromanipProgramDefinition {
                     type,
                     configuration,
                     id.getPath().contains("/target/") || id.getPath().contains("/query/")
-                            ? ProgramEditorNodeCatalog.Group.TARGET
-                            : ProgramEditorNodeCatalog.Group.ACTION,
+                            ? ProgramCatalogs.Group.TARGET
+                            : ProgramCatalogs.Group.ACTION,
                     "screen.academy.program.aeromanip.node." + suffix,
                     "screen.academy.program.port.",
                     !id.equals(AeromanipProgramNodeIds.STRUCTURE_EXTRACT_LEGACY),

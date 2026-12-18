@@ -15,14 +15,16 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.event.EventHooks;
 import org.academy.addon.common.darkmatter.DarkmatterBlockProfile;
-import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.addon.common.world.level.block.entity.RealShapingOrigins;
-import org.academy.internal.server.ability.AbilityEffectPolicy;
+import org.academy.api.server.vanilla.MinecraftServerContext;
 
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
+
+import static org.academy.AcademyServices.ABILITIES;
+import static org.academy.AcademyServices.COMBAT;
 
 public final class RealShaping {
 
@@ -40,7 +42,7 @@ public final class RealShaping {
         var block = BuiltInRegistries.BLOCK.getOptional(id).orElse(null);
         if (block == null || !(block.asItem() instanceof BlockItem item) || item.getBlock() != block
                 || !block.isEnabled(player.level().enabledFeatures())) return false;
-        var config = ((MinecraftServerContext) player.level().getServer()).getAcademyCraftServer().getAbilityConfig()
+        var config = ABILITIES.settings((MinecraftServerContext) player.level().getServer())
                 .extension("darkmatter", Settings.class, Settings::new).realShaping;
         return id.getNamespace().equals("minecraft")
                 ? config.allowVanillaSurvivalBlocks && !UNOBTAINABLE.contains(id.getPath()) && !id.getPath().startsWith("infested_")
@@ -66,7 +68,7 @@ public final class RealShaping {
     private static boolean place(net.minecraft.server.level.ServerLevel level, ServerPlayer player, InteractionHand hand,
                                  BlockHitResult hit, DarkmatterBlockProfile profile, BooleanSupplier settle) {
         if (!allowed(player, profile) || !player.mayBuild() || player.isSpectator() || !player.isAlive()
-                || AbilityEffectPolicy.blockDestruction(level) == AbilityEffectPolicy.Decision.DENY) return false;
+                || COMBAT.deniesBlockDestruction(level)) return false;
         var block = BuiltInRegistries.BLOCK.getOptional(profile.behavior().template().orElseThrow()).orElseThrow();
         var prototype = new ItemStack(block);
         var context = new UseOnContext(level, player, hand, prototype, hit);

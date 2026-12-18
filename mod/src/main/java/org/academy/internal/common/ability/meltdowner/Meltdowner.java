@@ -23,7 +23,7 @@ import org.academy.api.common.ability.AbilityCategory;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.internal.client.ability.SkillVfxStates;
 import org.academy.internal.client.renderer.entity.ReflectedBeamVisualGeometry;
-import org.academy.internal.common.ability.development.AbilityDevelopmentProfiles;
+import org.academy.api.common.ability.development.AbilityDevelopmentProfiles;
 import org.academy.internal.common.network.SkillVfxState;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.entity.EntityTypes;

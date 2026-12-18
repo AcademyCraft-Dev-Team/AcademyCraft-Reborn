@@ -1,5 +1,7 @@
 package org.academy.internal.client.animation;
 
+import org.academy.api.client.animation.WingFlightAnimationTimeline;
+import org.academy.api.client.animation.MotionCurves;
 import org.academy.internal.client.animation.TemporalAvatarPose.FirstPersonSnapshot;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;

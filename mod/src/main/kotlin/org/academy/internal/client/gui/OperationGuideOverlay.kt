@@ -4,8 +4,8 @@ import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.network.chat.Component
 import net.minecraft.util.Util
-import org.academy.internal.client.gui.chrome.SkillChromeDraw
-import org.academy.internal.client.gui.chrome.SkillGuiTokens
+import org.academy.api.client.gui.chrome.SkillChromeDraw
+import org.academy.api.client.gui.chrome.SkillGuiTokens
 
 class OperationGuideOverlay {
     private var referenceOpen = false

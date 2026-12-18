@@ -1,10 +1,5 @@
 package org.academy.addon;
 
-import org.academy.addon.registry.AddonAbilityCategories;
-
-import org.academy.internal.server.commands.AcademyCraftCommand;
-import org.academy.internal.server.commands.AcademyCraftCommand.CommandUtils;
-
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -17,10 +12,14 @@ import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import org.academy.api.common.registries.Registries;
 import org.academy.addon.common.darkmatter.Darkmatter;
 import org.academy.addon.common.darkmatter.skills.lv5.DarkmatterSixWings;
+import org.academy.addon.registry.AddonAbilityCategories;
+import org.academy.api.common.registries.Registries;
+
 import java.util.Locale;
+
+import static org.academy.AcademyServices.ABILITIES;
 
 final class DarkmatterDebugCommands {
     static LiteralArgumentBuilder<CommandSourceStack> register() {
@@ -31,7 +30,7 @@ final class DarkmatterDebugCommands {
                                 .executes(ctx -> info(ctx, EntityArgument.getPlayer(ctx, "target")))))
                 .then(Commands.literal("level")
                         .then(Commands.argument("target", EntityArgument.player())
-                                .then(Commands.argument("value", AcademyCraftCommand.abilityLevelArgument())
+                                .then(Commands.argument("value", ABILITIES.abilityLevelArgument())
                                         .executes(ctx -> level(ctx, EntityArgument.getPlayer(ctx, "target"),
                                                 IntegerArgumentType.getInteger(ctx, "value"))))))
                 .then(Commands.literal("phase")
@@ -59,7 +58,7 @@ final class DarkmatterDebugCommands {
                 .then(Commands.literal("proficiency")
                         .then(Commands.argument("target", EntityArgument.player())
                                 .then(Commands.argument("skill", IdentifierArgument.id())
-                                        .suggests(AcademyCraftCommand::suggestLearnedSkills)
+                                        .suggests(ABILITIES::suggestLearnedSkills)
                                         .then(Commands.argument("value", FloatArgumentType.floatArg(0, 3000))
                                                 .executes(DarkmatterDebugCommands::proficiency)))));
     }
@@ -81,7 +80,7 @@ final class DarkmatterDebugCommands {
     }
 
     private static int level(CommandContext<CommandSourceStack> ctx, ServerPlayer player, int value) {
-        CommandUtils.getSystem(ctx).setPlayerLevel(player.getUUID(), value);
+        ABILITIES.system(ctx).setPlayerLevel(player.getUUID(), value);
         Darkmatter.resourceService().requestSync(player);
         return info(ctx, player);
     }
@@ -120,7 +119,7 @@ final class DarkmatterDebugCommands {
         var value = FloatArgumentType.getFloat(ctx, "value");
         var skill = Registries.SKILLS.get(id).map(reference -> reference.value()).orElse(null);
         if (skill == null || skill.getCategory() != AddonAbilityCategories.DARKMATTER.get()
-                || !CommandUtils.getSystem(ctx).setPlayerSkillProficiency(player.getUUID(), skill, value)) {
+                || !ABILITIES.system(ctx).setPlayerSkillProficiency(player.getUUID(), skill, value)) {
             ctx.getSource().sendFailure(Component.literal("Unable to set darkmatter proficiency for " + id));
             return 0;
         }

@@ -1,14 +1,16 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.api.common.ability.program.ProgramCatalogs;
+import org.academy.api.common.ability.program.ProgramActionTransaction;
+import org.academy.api.common.ability.program.ProgramVmDiagnostic;
+import org.academy.api.common.ability.program.ProgramVmResult;
 import org.academy.internal.common.ability.program.compile.ProgramCompiler;
-import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.CommonProgramExecutors;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
-import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeCatalog;
-import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeIds;
-
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
@@ -142,8 +144,8 @@ class CommonProgramNodesTest {
     void editorOffersUnifiedCollectionsInsteadOfPerTypeFamilies() {
         var catalog = AbilityProgramDefinitions.require(org.academy.AcademyCraft.academy("accelerator")).editorCatalog();
         var collectionEntries = catalog.entries().stream()
-                .filter(entry -> entry.visible() && entry.presentationStatus() == ProgramEditorNodeCatalog.PresentationStatus.AVAILABLE)
-                .filter(entry -> entry.group() == ProgramEditorNodeCatalog.Group.COLLECTION)
+                .filter(entry -> entry.visible() && entry.presentationStatus() == ProgramCatalogs.PresentationStatus.AVAILABLE)
+                .filter(entry -> entry.group() == ProgramCatalogs.Group.COLLECTION)
                 .map(entry -> entry.id().getPath()).toList();
         assertFalse(collectionEntries.isEmpty());
         assertTrue(collectionEntries.stream().allMatch(path -> path.startsWith("program/core/collection/factor_")));

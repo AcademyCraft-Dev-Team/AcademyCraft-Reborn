@@ -22,14 +22,14 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.common.entitycontrol.*;
-import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
-import org.academy.internal.server.team.TeamRelations;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Comparator;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+
+import static org.academy.AcademyServices.COMBAT;
 
 final class StandardMobControlBindings {
     private StandardMobControlBindings() {
@@ -509,7 +509,7 @@ final class StandardMobControlBindings {
                     || candidate.level() != mob.level()
                     || candidate.position().distanceToSqr(anchor.position()) > detectionRadiusSqr
                     || isControllerAlly(candidate)
-                    || TeamRelations.areAllied(mob, candidate)
+                    || COMBAT.areAllied(mob, candidate)
                     || MentalPerceptionRuntime.decision(mob, candidate)
                     == PerceptionDecision.HIDDEN) {
                 return false;
@@ -531,7 +531,7 @@ final class StandardMobControlBindings {
         }
 
         private boolean isControllerAlly(LivingEntity entity) {
-            return TeamRelations.areAllied(controller, entity) || FriendlyFireSetting.shouldPrevent(controller, entity);
+            return COMBAT.areAllied(controller, entity) || COMBAT.preventsFriendlyFire(controller, entity);
         }
 
         private void clearThreatTarget() {

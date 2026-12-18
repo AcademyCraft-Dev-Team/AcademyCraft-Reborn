@@ -17,7 +17,7 @@ import org.academy.api.common.entitycontrol.PerceptionDecision;
 import org.academy.api.common.entitycontrol.MentalPerceptionApi;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramDirection;
-import org.academy.api.common.ability.program.ProgramTargetResolver;
+import org.academy.api.common.ability.program.ProgramRuntime.Targets;
 import org.academy.api.common.ability.program.ProgramVector;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
 import org.academy.api.common.ability.program.ProgramStructureReference;
@@ -36,7 +36,7 @@ import java.util.function.Supplier;
 import static org.academy.internal.common.ability.program.ProgramQueryProfiling.Counter.*;
 import static org.academy.internal.common.ability.program.ProgramQueryProfiling.Zone.*;
 
-public final class ServerProgramTargetResolver implements ProgramTargetResolver {
+public final class ServerProgramTargetResolver implements Targets {
     private final ServerPlayer player;
     private final Supplier<ProgramReach.Area> queryArea;
     private final int maximumResults;
@@ -243,7 +243,7 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
         if (!(entityReference instanceof Entity entity) || !sameQueryableEntity(entity)) {
             return Optional.empty();
         }
-        return ProgramTargetResolver.super.motionOf(entity);
+        return Targets.super.motionOf(entity);
     }
 
     @Override
@@ -251,7 +251,7 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
         if (!(entityReference instanceof Entity entity) || !sameQueryableEntity(entity)) {
             return OptionalDouble.empty();
         }
-        return ProgramTargetResolver.super.heightOf(entity);
+        return Targets.super.heightOf(entity);
     }
 
     @Override

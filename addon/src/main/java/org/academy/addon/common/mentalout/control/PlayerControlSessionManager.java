@@ -1,10 +1,5 @@
 package org.academy.addon.common.mentalout.control;
 
-import org.academy.addon.common.mentalout.skills.lv4.MentalTakeover;
-import org.academy.addon.registry.AddonSkills;
-
-import org.academy.addon.registry.AddonPacketTypes;
-
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.HolderLookup;
@@ -34,18 +29,16 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.common.ability.SkillProficiencyProfile;
-import org.academy.api.common.entitycontrol.*;
 import org.academy.addon.client.mentalout.PlayerControlClientState;
 import org.academy.addon.common.mentalout.config.MentaloutConfig;
 import org.academy.addon.common.mentalout.resistance.MentalResistanceManager;
+import org.academy.addon.common.mentalout.skills.lv4.MentalTakeover;
+import org.academy.addon.registry.AddonPacketTypes;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.ability.SkillProficiencyProfile;
+import org.academy.api.common.entitycontrol.*;
 import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
-import org.academy.internal.common.entitycontrol.EntityMotionGuard;
-import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
-import org.academy.internal.common.world.damagesource.PvpSetting;
-import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -57,6 +50,9 @@ import org.misaka.api.common.network.packet.PacketType;
 import org.slf4j.Logger;
 
 import java.util.*;
+
+import static org.academy.AcademyServices.ABILITIES;
+import static org.academy.AcademyServices.COMBAT;
 
 public final class PlayerControlSessionManager {
     private static final Logger LOGGER = AcademyCraft.getLogger();
@@ -120,10 +116,10 @@ public final class PlayerControlSessionManager {
                     ? startMob(controller, mob, roster)
                     : StartResult.INVALID_TARGET;
         }
-        if (PvpSetting.shouldPrevent(controller, subject)) return StartResult.PROTECTED;
+        if (COMBAT.preventsPvp(controller, subject)) return StartResult.PROTECTED;
         if (subject.isSpectator() || !subject.isAlive() || subject.hasDisconnected()
                 || subject.level() != controller.level()
-                || FriendlyFireSetting.shouldPrevent(controller, subject)) {
+                || COMBAT.preventsFriendlyFire(controller, subject)) {
             return StartResult.INVALID_TARGET;
         }
         if (MentalControlRuntime.isProtectedTarget(subject)) {
@@ -137,7 +133,7 @@ public final class PlayerControlSessionManager {
             return StartResult.CONTROL_CYCLE;
         }
         if (subjectSession != null) stop(subjectSession, EndReason.LIFECYCLE, true, false);
-        var system = AbilitySystemServer.getSystem(controller);
+        var system = ABILITIES.system(controller);
         if (!system.replacePermanentOccupation(
                 controller.getUUID(), skill.adjustProficiencyCost(
                         controller, SkillProficiencyProfile.CostKind.MAINTENANCE,
@@ -184,7 +180,7 @@ public final class PlayerControlSessionManager {
     ) {
         if (!roster.contains(subject.getUUID()) || !subject.isAlive() || subject.isRemoved()
                 || subject.level() != controller.level()
-                || FriendlyFireSetting.shouldPrevent(controller, subject)) {
+                || COMBAT.preventsFriendlyFire(controller, subject)) {
             return StartResult.INVALID_TARGET;
         }
         if (MentalControlRuntime.isProtectedTarget(subject)) {
@@ -193,7 +189,7 @@ public final class PlayerControlSessionManager {
         }
         if (MOB_BY_SUBJECT.containsKey(subject.getUUID())) return StartResult.CONTROL_CYCLE;
         var skill = AddonSkills.MENTAL_TAKEOVER.get();
-        var system = AbilitySystemServer.getSystem(controller);
+        var system = ABILITIES.system(controller);
         if (!system.replacePermanentOccupation(
                 controller.getUUID(), skill.adjustProficiencyCost(
                         controller, SkillProficiencyProfile.CostKind.MAINTENANCE,
@@ -515,7 +511,7 @@ public final class PlayerControlSessionManager {
     private static void correct(ServerPlayer player, Anchor anchor, float yaw, float pitch) {
         var safeYaw = Float.isFinite(yaw) ? yaw : anchor.yaw;
         var safePitch = Float.isFinite(pitch) ? pitch : anchor.pitch;
-        EntityMotionGuard.runInternalCorrection(player, () -> {
+        COMBAT.runInternalCorrection(player, () -> {
             player.setDeltaMovement(Vec3.ZERO);
             player.connection.teleport(anchor.position.x, anchor.position.y, anchor.position.z,
                     safeYaw, safePitch);
@@ -534,7 +530,7 @@ public final class PlayerControlSessionManager {
                 && controller.level() == subject.level()
                 && (session.kind == Kind.PATH || AddonSkills.MENTAL_TAKEOVER.get().isEnabled(controller))
                 && (session.handle == null || !session.handle.isClosed())
-                && (controller == subject || !PvpSetting.shouldPrevent(controller, subject))
+                && (controller == subject || !COMBAT.preventsPvp(controller, subject))
                 && (controller == subject || !MentalControlRuntime.isProtectedTarget(subject))
                 && (session.kind == Kind.PATH
                 || controller.distanceToSqr(subject) <= maxDistance * maxDistance);
@@ -647,7 +643,7 @@ public final class PlayerControlSessionManager {
                 || session.state != State.ACTIVE || session.kind != Kind.DIRECT
                 || packet.sequence <= session.lastInventoryActionSequence
                 || !AddonSkills.MENTAL_TAKEOVER.get().hasProficiencyMilestone(sender, 3)
-                || !ProficiencyPolicy.server(sender).allowMentalTakeoverExtendedControls()) {
+                || !ABILITIES.serverPolicy(sender).allowMentalTakeoverExtendedControls()) {
             return;
         }
         session.lastInventoryActionSequence = packet.sequence;
@@ -778,7 +774,7 @@ public final class PlayerControlSessionManager {
                 case CLIMB, SWIM, FLY -> frame.jump() ? 1.0 : frame.sneak() ? -1.0 : 0.0;
                 default -> 0.0;
             };
-            EntityMotionGuard.runWithMotionSource(session.controller, () -> {
+            COMBAT.runWithMotionSource(session.controller, () -> {
                 if (frame.jump() && subject.onGround()
                         && frame.mode() != PlayerMovementMode.SWIM
                         && frame.mode() != PlayerMovementMode.FLY) {
@@ -794,7 +790,7 @@ public final class PlayerControlSessionManager {
                     || Math.abs(Mth.wrapDegrees(oldYaw - frame.yaw())) > 0.01f
                     || Math.abs(oldPitch - frame.pitch()) > 0.01f) {
                 var position = subject.position();
-                EntityMotionGuard.runInternalCorrection(subject, () -> subject.connection.teleport(
+                COMBAT.runInternalCorrection(subject, () -> subject.connection.teleport(
                         position.x, position.y, position.z, frame.yaw(), frame.pitch()
                 ));
             }
@@ -830,7 +826,7 @@ public final class PlayerControlSessionManager {
             feedbackAction(session, "message.academy.mentalout.control.attack_no_target");
             return;
         }
-        if (PvpSetting.shouldPrevent(session.controller, target)) return;
+        if (COMBAT.preventsPvp(session.controller, target)) return;
         if (MentalControlRuntime.attackDecision(subject, target) == AttackDecision.DENY) {
             feedbackAction(session, "message.academy.mentalout.control.attack_blocked");
             return;
@@ -858,7 +854,7 @@ public final class PlayerControlSessionManager {
         var entity = raycastEntity(subject, range, frame.yaw(), frame.pitch());
         if (entity != null) {
             if (entity instanceof LivingEntity living
-                    && PvpSetting.shouldPrevent(session.controller, living)) return;
+                    && COMBAT.preventsPvp(session.controller, living)) return;
             subject.interactOn(
                     entity,
                     hand,
@@ -925,7 +921,7 @@ public final class PlayerControlSessionManager {
         BY_SUBJECT.remove(session.subject.getUUID(), session);
         if (session.handle != null) session.handle.close();
         if (session.kind == Kind.DIRECT) {
-            AbilitySystemServer.getSystem(session.controller).releaseMaintenanceOccupation(
+            ABILITIES.system(session.controller).releaseMaintenanceOccupation(
                     session.controller.getUUID(), AddonSkills.MENTAL_TAKEOVER.get().getKeyString());
         }
         if (wasActive && applyResistance) grantResistance(session.subject);
@@ -946,7 +942,7 @@ public final class PlayerControlSessionManager {
         if (wasActive) setTakeoverPose(session.controller, false);
         MOB_BY_SUBJECT.remove(session.subject.getUUID(), session);
         session.handle.close();
-        AbilitySystemServer.getSystem(session.controller).releaseMaintenanceOccupation(
+        ABILITIES.system(session.controller).releaseMaintenanceOccupation(
                 session.controller.getUUID(), AddonSkills.MENTAL_TAKEOVER.get().getKeyString());
         if (notify) {
             MisakaNetworkServer.send(session.controller,
@@ -976,7 +972,7 @@ public final class PlayerControlSessionManager {
     }
 
     private static void sendStatus(Session session) {
-        var system = AbilitySystemServer.getSystem(session.controller);
+        var system = ABILITIES.system(session.controller);
         var status = new StatusPacket(
                 session.id, session.revision,
                 Math.round(100.0f * MentalResistanceManager.progress(session.subject)
@@ -989,7 +985,7 @@ public final class PlayerControlSessionManager {
     }
 
     private static void sendStatus(MobSession session) {
-        var system = AbilitySystemServer.getSystem(session.controller);
+        var system = ABILITIES.system(session.controller);
         MisakaNetworkServer.send(session.controller, new StatusPacket(
                 session.id,
                 session.revision,

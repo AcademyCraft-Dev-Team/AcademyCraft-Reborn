@@ -24,11 +24,11 @@ import org.academy.api.common.structure.upgrade.StructurePathDamage;
 import org.academy.internal.common.network.SkillVfxState;
 import org.academy.internal.server.ability.SkillVfxService;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
-import org.academy.internal.common.world.entity.RenderOnlyEntity;
+import org.academy.api.common.world.entity.RenderOnlyEntity;
 import org.academy.internal.server.time.TemporalEntityTracking;
 import org.jspecify.annotations.Nullable;
 

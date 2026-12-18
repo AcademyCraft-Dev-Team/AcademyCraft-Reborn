@@ -14,14 +14,14 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.entitycontrol.*;
-import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
-import org.academy.internal.server.team.TeamRelations;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Comparator;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+
+import static org.academy.AcademyServices.COMBAT;
 
 public final class EnderDragonMentalControlAdapter implements MentalControlAdapter {
     private static void strafeTarget(EnderDragon dragon, LivingEntity target) {
@@ -408,9 +408,9 @@ public final class EnderDragonMentalControlAdapter implements MentalControlAdapt
                     || !candidate.isAlive() || candidate.isRemoved()
                     || candidate.level() != dragon.level()
                     || candidate.position().distanceToSqr(anchor.position()) > detectionRadiusSqr
-                    || TeamRelations.areAllied(controller, candidate)
-                    || FriendlyFireSetting.shouldPrevent(controller, candidate)
-                    || TeamRelations.areAllied(dragon, candidate)
+                    || COMBAT.areAllied(controller, candidate)
+                    || COMBAT.preventsFriendlyFire(controller, candidate)
+                    || COMBAT.areAllied(dragon, candidate)
                     || MentalPerceptionRuntime.decision(dragon, candidate)
                     == PerceptionDecision.HIDDEN) return false;
 
@@ -424,8 +424,8 @@ public final class EnderDragonMentalControlAdapter implements MentalControlAdapt
 
         private boolean isProtected(@Nullable LivingEntity entity, @Nullable LivingEntity anchorEntity) {
             return entity != null && (entity == anchorEntity || entity == controller
-                    || TeamRelations.areAllied(controller, entity)
-                    || FriendlyFireSetting.shouldPrevent(controller, entity));
+                    || COMBAT.areAllied(controller, entity)
+                    || COMBAT.preventsFriendlyFire(controller, entity));
         }
 
         private void clearThreat() {

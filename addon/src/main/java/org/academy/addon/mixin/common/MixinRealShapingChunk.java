@@ -9,13 +9,15 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import static org.academy.AcademyServices.WORLD_ACTIONS;
+
 @Mixin(LevelChunk.class)
 abstract class MixinRealShapingChunk {
     @Inject(method = "setBlockState", at = @At("RETURN"))
     private void academy$removeShapingOrigin(BlockPos pos, BlockState state, int flags, CallbackInfoReturnable<BlockState> callback) {
         var previous = callback.getReturnValue();
         if (previous != null && previous != state)
-            org.academy.internal.common.erosion.ErodedBlocks.changed((LevelChunk)(Object)this, pos, state);
+            WORLD_ACTIONS.blockChanged((LevelChunk)(Object)this, pos, state);
         if (previous != null) RealShapingOrigins.changed((LevelChunk)(Object)this, pos, previous, state);
     }
 }

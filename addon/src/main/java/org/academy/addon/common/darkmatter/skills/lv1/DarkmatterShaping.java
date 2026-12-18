@@ -1,12 +1,5 @@
 package org.academy.addon.common.darkmatter.skills.lv1;
 
-import org.academy.addon.registry.AddonSkillNames;
-import org.academy.addon.client.AddonResources;
-import org.academy.addon.registry.AddonSkills;
-import org.academy.addon.registry.AddonPacketTypes;
-import org.academy.addon.registry.AddonAbilityCategories;
-import org.academy.addon.registry.AddonItems;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -18,31 +11,35 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantments;
 import org.academy.AcademyCraftClient;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.AcademyCraftConfig;
+import org.academy.addon.client.AddonResources;
+import org.academy.addon.client.gui.screen.DarkmatterShapingScreen;
+import org.academy.addon.common.darkmatter.*;
+import org.academy.addon.common.world.item.DarkmatterBlockItem;
+import org.academy.addon.common.world.item.DarkmatterItemUtil;
+import org.academy.addon.registry.AddonAbilityCategories;
+import org.academy.addon.registry.AddonItems;
+import org.academy.addon.registry.AddonPacketTypes;
+import org.academy.addon.registry.AddonSkillNames;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.server.ability.DarkmatterGraphEffects;
+import org.academy.addon.server.ability.darkmatter.DarkmatterBlocks;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
-import org.academy.addon.common.darkmatter.*;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
-import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AbilitySoundFeedback;
-import org.academy.internal.common.sounds.SoundEvents;
-import org.academy.addon.server.ability.DarkmatterGraphEffects;
-import org.academy.addon.server.ability.darkmatter.DarkmatterBlocks;
 import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.addon.client.gui.screen.DarkmatterShapingScreen;
-import org.academy.addon.common.world.item.DarkmatterBlockItem;
-import org.academy.addon.common.world.item.DarkmatterItemUtil;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -55,6 +52,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+
+import static org.academy.AcademyServices.ABILITIES;
 
 public final class DarkmatterShaping extends Skill {
     public static final int MAX_BATCHES = 64;
@@ -217,7 +216,7 @@ public final class DarkmatterShaping extends Skill {
                 net.minecraft.core.BlockPos position, DarkmatterBlockProfile profile, float costMultiplier, net.minecraft.core.Direction face) {
             var skill = AddonSkills.DARKMATTER_SHAPING.get();
             if (!skill.isEnabled(player) || !Float.isFinite(costMultiplier) || costMultiplier <= 0) return false;
-            var system = AbilitySystemServer.getSystem(player);
+            var system = ABILITIES.system(player);
             var shape = DarkmatterShape.BLOCK;
             if (!shape.isUnlockedAt(system.getPlayerLevel(player.getUUID()))) return false;
             var cost = shapingCost(shape.baseMatterCost(), skill.getEffectiveProficiencyMilestone(player))
@@ -242,7 +241,7 @@ public final class DarkmatterShaping extends Skill {
         public static DarkmatterBlocks.LiquidPlacement constructLiquid(net.minecraft.server.level.ServerLevel level,
                 ServerPlayer player, net.minecraft.core.BlockPos position, DarkmatterLiquid liquid, float multiplier) {
             var skill = AddonSkills.DARKMATTER_SHAPING.get();
-            var system = AbilitySystemServer.getSystem(player);
+            var system = ABILITIES.system(player);
             if (!skill.isEnabled(player) || !DarkmatterShape.BLOCK.isUnlockedAt(system.getPlayerLevel(player.getUUID()))
                     || !Float.isFinite(multiplier) || multiplier <= 0) {
                 return DarkmatterBlocks.LiquidPlacement.UNAVAILABLE;
@@ -265,7 +264,7 @@ public final class DarkmatterShaping extends Skill {
         public static Result fillBucket(ServerPlayer player, DarkmatterLiquid liquid, int batches) {
             if (batches < 1 || batches > MAX_BATCHES) return Result.INVALID_BATCHES;
             var skill = AddonSkills.DARKMATTER_SHAPING.get();
-            var system = AbilitySystemServer.getSystem(player);
+            var system = ABILITIES.system(player);
             if (!player.isAlive() || player.isSpectator() || !skill.isEnabled(player)) return Result.UNAVAILABLE;
             if (!DarkmatterShape.BLOCK.isUnlockedAt(system.getPlayerLevel(player.getUUID()))) return Result.LOCKED_LEVEL;
             var cost = batchCost(liquid.baseMatterCost(), 0, skill.getEffectiveProficiencyMilestone(player), batches);
@@ -286,7 +285,7 @@ public final class DarkmatterShaping extends Skill {
                     && !org.academy.addon.server.ability.darkmatter.RealShaping.allowed(player, blockProfile))) {
                 return Result.INVALID_PROFILE;
             }
-            var system = AbilitySystemServer.getSystem(player);
+            var system = ABILITIES.system(player);
             var level = Math.clamp(system.getPlayerLevel(player.getUUID()), 1, 5);
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var validation = validateModifiers(shape, requestedModifiers, level, milestone);

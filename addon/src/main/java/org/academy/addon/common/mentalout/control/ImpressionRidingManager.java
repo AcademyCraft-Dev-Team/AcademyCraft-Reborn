@@ -18,10 +18,11 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.entitycontrol.*;
-import org.academy.internal.common.entitycontrol.EntityMotionGuard;
-import org.academy.internal.common.entitycontrol.MultipartTargets;
+import org.academy.api.common.entitycontrol.MultipartTargets;
 
 import java.util.*;
+
+import static org.academy.AcademyServices.COMBAT;
 
 @EventBusSubscriber
 public final class ImpressionRidingManager {
@@ -130,7 +131,7 @@ public final class ImpressionRidingManager {
         }
         var frame = controlFrame(session);
         var position = session.lastGoodPosition;
-        EntityMotionGuard.runInternalCorrection(player, () -> player.connection.teleport(
+        COMBAT.runInternalCorrection(player, () -> player.connection.teleport(
                 position.x, position.y, position.z, frame.yaw(), frame.pitch()
         ));
         player.syncVelocity = true;
@@ -269,7 +270,7 @@ public final class ImpressionRidingManager {
                     && (Math.abs(frame.forward()) > 0.01f || Math.abs(frame.strafe()) > 0.01f));
 
             var verticalInput = verticalInput(frame);
-            EntityMotionGuard.runWithMotionSource(session.rider, () -> {
+            COMBAT.runWithMotionSource(session.rider, () -> {
                 if (frame.jump() && player.onGround()
                         && frame.mode() != PlayerMovementMode.SWIM
                         && frame.mode() != PlayerMovementMode.FLY) {
@@ -285,7 +286,7 @@ public final class ImpressionRidingManager {
                     || Math.abs(Mth.wrapDegrees(oldYaw - frame.yaw())) > 0.01f
                     || Math.abs(oldPitch - frame.pitch()) > 0.01f) {
                 var position = player.position();
-                EntityMotionGuard.runInternalCorrection(player, () -> player.connection.teleport(
+                COMBAT.runInternalCorrection(player, () -> player.connection.teleport(
                         position.x, position.y, position.z, frame.yaw(), frame.pitch()
                 ));
             }

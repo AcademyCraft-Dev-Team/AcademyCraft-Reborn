@@ -1,7 +1,7 @@
 package org.academy.addon.client.animation;
 
 import org.academy.addon.common.darkmatter.skills.lv5.SixWingFlightState;
-import org.academy.internal.client.animation.WingFlightAnimationTimeline;
+import org.academy.api.client.animation.WingFlightAnimationTimeline;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;

@@ -6,8 +6,8 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
-import org.academy.internal.common.ability.AbilityCategoryNames;
-import org.academy.internal.common.ability.program.registry.ProgramNodeLookup;
+import org.academy.api.common.ability.AbilityCategoryNames;
+import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 
 import java.util.HashMap;
 import java.util.List;

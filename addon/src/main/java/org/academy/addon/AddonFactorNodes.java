@@ -1,11 +1,5 @@
 package org.academy.addon;
 
-import org.academy.addon.common.mentalout.control.MentaloutControlContext;
-
-import org.academy.internal.common.ability.program.*;
-import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
-import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
-
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
@@ -22,14 +16,16 @@ import org.academy.AcademyCraft;
 import org.academy.addon.common.darkmatter.DarkmatterBlockBehavior;
 import org.academy.addon.common.darkmatter.DarkmatterBlockProfile;
 import org.academy.addon.common.darkmatter.DarkmatterLiquid;
-import org.academy.api.common.ability.program.*;
-import org.academy.api.common.entitycontrol.GroupControlHandle;
-import org.academy.api.common.entitycontrol.MentalRosterRole;
-import org.academy.api.common.entitycontrol.WorkSettings;
+import org.academy.addon.common.mentalout.control.MentaloutControlContext;
 import org.academy.addon.server.ability.darkmatter.DarkmatterBlocks;
 import org.academy.addon.server.ability.darkmatter.DarkmatterEntanglement;
 import org.academy.addon.server.ability.mentalout.MentaloutEffects;
-import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
+import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.ProgramCatalogs;
+import org.academy.api.common.ability.program.ProgramRuntime.*;
+import org.academy.api.common.entitycontrol.GroupControlHandle;
+import org.academy.api.common.entitycontrol.MentalRosterRole;
+import org.academy.api.common.entitycontrol.WorkSettings;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -39,20 +35,20 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
+import static org.academy.AcademyServices.PROGRAM_RUNTIME;
 import static org.academy.api.common.ability.program.ProgramPortDefinition.optionalInput;
 import static org.academy.api.common.ability.program.ProgramPortDefinition.requiredInput;
 import static org.academy.api.common.ability.program.ProgramValueTypes.*;
-import static org.academy.internal.common.ability.program.ProgramFactorNodes.BridgeKind;
 
 public final class AddonFactorNodes {
     private static final Codec<Boolean> UNIT = MapCodec.unit(false).codec();
-    private static final List<ProgramFactorNodes.Entry<?>> ENTRIES = List.of(
+    private static final List<FactorNode<?>> ENTRIES = List.of(
             action("darkmatter_contact_thrust", "darkmatter", "darkmatter_shaping", UNIT, false,
                     ignored -> List.of(requiredInput("entity", FACTOR), requiredInput("position", VECTOR)),
                     (context, ignored, inputs) -> stage(context, () -> {
                         var actor = caster(context);
-                        var address = (ProgramBlockPosition) BridgeKind.BLOCK.unpack(context, factor(inputs, "position"));
-                        var handle = ProgramReach.action(actor, AcademyCraft.academy("darkmatter")).projection(address.center());
+                        var address = (ProgramBlockPosition) PROGRAM_RUNTIME.block(context, factor(inputs, "position"));
+                        var handle = PROGRAM_RUNTIME.action(actor, AcademyCraft.academy("darkmatter")).projection(address.center());
                         var pos = handle == null ? new BlockPos(address.x(), address.y(), address.z()) : handle.requireBlock(actor);
                         var undo = DarkmatterBlocks.thrustFromOwnedBlock(actor, pos, living(context, inputs, "entity"), true, handle);
                         if (undo.isEmpty()) throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_REJECTED, "entity");
@@ -71,7 +67,7 @@ public final class AddonFactorNodes {
                             optionalInput("disguise_name", BOOLEAN), optionalInput("real_shaping", BOOLEAN),
                             optionalInput("placement_face", TEXT)),
                     (context, config, inputs) -> {
-                        var position = (ProgramBlockPosition) BridgeKind.BLOCK.unpack(context, factor(inputs, "position"));
+                        var position = (ProgramBlockPosition) PROGRAM_RUNTIME.block(context, factor(inputs, "position"));
                         var runtime = frame(context).environment(org.academy.addon.common.darkmatter.program.DarkmatterProgramRuntime.class)
                                 .orElseThrow();
                         if (config.mode().equals("liquid")) {
@@ -139,7 +135,7 @@ public final class AddonFactorNodes {
                         var cp = number(inputs, "cp", 0);
                         var mp = number(inputs, "mp", 0);
                         return stage(context, () -> {
-                            var local = frame(context).invocation().flatMap(ProgramInvocationContext::blockEvent)
+                            var local = frame(context).invocation().flatMap(Invocation::blockEvent)
                                     .map(ProgramBlockEvent::endpoint).orElse(null);
                             if (!DarkmatterEntanglement.settleNetwork(player, local, cp, mp)) {
                                 throw new ProgramActionFailure(ProgramVmDiagnostic.ENTANGLEMENT_BALANCE_INSUFFICIENT, null);
@@ -147,7 +143,7 @@ public final class AddonFactorNodes {
                             return ProgramActionTransaction.Undo.NONE;
                         });
                     }),
-            new ProgramFactorNodes.Entry<>("query/darkmatter_entanglement", UNIT, false,
+            new FactorNode<>("query/darkmatter_entanglement", UNIT, false,
                     ignored -> new ProgramNodeSchema(List.of(), List.of(
                             ProgramPortDefinition.output("cp", FLOAT), ProgramPortDefinition.output("mp", FLOAT),
                             ProgramPortDefinition.output("life", FLOAT))),
@@ -189,7 +185,7 @@ public final class AddonFactorNodes {
             mentalWork("mental_farming", WorkSettings.Mode.FARMING),
             mentalSupplyOrder("mental_equip", false),
             mentalSupplyOrder("mental_build", true),
-            new ProgramFactorNodes.Entry<>("query/mental_role_rosters", UNIT, false,
+            new FactorNode<>("query/mental_role_rosters", UNIT, false,
                     ignored -> new ProgramNodeSchema(List.of(), List.of(
                             ProgramPortDefinition.output("work_members", FACTOR_COLLECTION),
                             ProgramPortDefinition.output("combat_members", FACTOR_COLLECTION),
@@ -207,7 +203,7 @@ public final class AddonFactorNodes {
                         var player = caster(context);
                         var start = (ProgramVector) inputs.require("region_start", VECTOR).value();
                         var address = start.position(player.level().dimension().identifier());
-                        var projection = ProgramReach.action(player).projection(address);
+                        var projection = PROGRAM_RUNTIME.action(player).projection(address);
                         var world = projection == null ? player.level() : projection.level();
                         var bounds = new AABB(new Vec3(start.x(), start.y(), start.z()),
                                 combatPoint(inputs, "region_end", address.dimension())).inflate(0.51);
@@ -217,9 +213,9 @@ public final class AddonFactorNodes {
                         var ticks = integer(inputs, "ticks", 400, 1, 1200);
                         var members = subjects(context, inputs);
                         return stage(context, () -> {
-                            if (projection != null && !projection.validOrigin(player) || !ProgramProjection.loadedArea(world, bounds)
+                            if (projection != null && !projection.validOrigin(player) || !PROGRAM_RUNTIME.loadedArea(world, bounds)
                                     || members.stream().anyMatch(member -> member.level() != world))
-                                throw ProgramProjection.unavailable();
+                                throw PROGRAM_RUNTIME.unavailable();
                             var handles = new java.util.ArrayList<org.academy.api.common.entitycontrol.ControlHandle>();
                             if (!MentaloutEffects.precision(player, () -> handles.addAll(MentaloutEffects.orderAreaAttack(
                                     player, world, members, bounds, rally, spread, ticks))))
@@ -227,7 +223,7 @@ public final class AddonFactorNodes {
                             return () -> handles.forEach(org.academy.api.common.entitycontrol.ControlHandle::close);
                         });
                     }),
-            new ProgramFactorNodes.Entry<>("query/mental_work_order", UNIT, false,
+            new FactorNode<>("query/mental_work_order", UNIT, false,
                     ignored -> new ProgramNodeSchema(List.of(requiredInput("work_order", TEXT)), List.of(
                             ProgramPortDefinition.output("work_status", TEXT),
                             ProgramPortDefinition.output("work_statuses", FACTOR_COLLECTION))),
@@ -251,7 +247,7 @@ public final class AddonFactorNodes {
                         var members = (ProgramFactor.Collection) inputs.require("entities", FACTOR_COLLECTION).value();
                         var ids = members.values().stream().map(member -> switch (member) {
                                     case ProgramFactor.Entity entity -> entity.id();
-                                    case ProgramFactor.Projection phase -> ProgramProjection.resolve(context, phase)
+                                    case ProgramFactor.Projection phase -> PROGRAM_RUNTIME.resolve(context, phase)
                                             .requireLiving(caster(context)).getUUID();
                                     default -> throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_TYPE_UNSUPPORTED, "entities");
                                 })
@@ -264,16 +260,16 @@ public final class AddonFactorNodes {
     private AddonFactorNodes() {
     }
 
-    public static ProgramExecutorLookup include(Identifier category, Map<Identifier, ProgramNodeType<?>> types,
-            ProgramEditorNodeCatalog.Builder editor, ProgramExecutorLookup fallback) {
-        var executors = new java.util.HashMap<Identifier, ProgramNodeExecutor<?>>();
+    public static Handlers include(Identifier category, Map<Identifier, ProgramNodeType<?>> types,
+            ProgramCatalogs.Builder editor, Handlers fallback) {
+        var executors = new java.util.HashMap<Identifier, NodeHandler<?>>();
         for (var entry : ENTRIES) {
             if (!entry.scope().allowsCategory(category)) continue;
             types.put(entry.id(), entry);
             executors.put(entry.id(), entry.executor());
             editor.addCoreNode(entry.id(), entry, defaultConfiguration(entry.id()));
         }
-        return ProgramExecutorLookup.firstOf(executors::get, fallback);
+        return Handlers.firstOf(executors::get, fallback);
     }
     public static JsonObject defaultConfiguration(Identifier id) {
         for (var entry : ENTRIES) {
@@ -321,10 +317,10 @@ public final class AddonFactorNodes {
         ).apply(instance, Construction::new));
     }
 
-    private static <C> ProgramFactorNodes.Entry<C> action(String path, String category, String skill,
+    private static <C> FactorNode<C> action(String path, String category, String skill,
             Codec<C> codec, C defaults, Function<C, List<ProgramPortDefinition>> required,
-            ProgramNodeExecutor<C> executor) {
-        return new ProgramFactorNodes.Entry<>("action/" + path, codec, defaults, config -> {
+            NodeHandler<C> executor) {
+        return new FactorNode<>("action/" + path, codec, defaults, config -> {
             var ports = new ArrayList<ProgramPortDefinition>();
             ports.add(new ProgramPortDefinition("flow", FLOW, true, Integer.MAX_VALUE));
             ports.addAll(required.apply(config));
@@ -333,23 +329,23 @@ public final class AddonFactorNodes {
                 new ProgramNodeScope(Set.of(AcademyCraft.academy(category)), Set.of(AcademyCraft.academy(skill))));
     }
 
-    private static ProgramExecutionFrame frame(ProgramVmContext context) {
-        return context.attachment(ProgramExecutionFrame.class).orElseThrow();
+    private static Frame frame(NodeContext context) {
+        return context.attachment(Frame.class).orElseThrow();
     }
 
-    private static ServerPlayer caster(ProgramVmContext context) {
+    private static ServerPlayer caster(NodeContext context) {
         if (context.targetResolver().orElseThrow().caster() instanceof ServerPlayer player) return player;
         throw new IllegalStateException("A server player is required");
     }
 
-    private static ProgramFactorNodes.Entry<Boolean> mentalBatch(String name, String skill,
+    private static FactorNode<Boolean> mentalBatch(String name, String skill,
             java.util.function.BiPredicate<ServerPlayer, List<LivingEntity>> action) {
         return action(name, "mentalout", skill, UNIT, false,
                 ignored -> List.of(requiredInput("entities", FACTOR_COLLECTION)),
                 (context, ignored, inputs) -> mental(context, () -> action.test(caster(context), subjects(context, inputs))));
     }
 
-    private static ProgramNodeStep mental(ProgramVmContext context, java.util.function.BooleanSupplier operation) {
+    private static ProgramNodeStep mental(NodeContext context, java.util.function.BooleanSupplier operation) {
         return stage(context, () -> {
             if (!MentaloutEffects.precision(caster(context), operation))
                 throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_REJECTED, "entity", null);
@@ -357,7 +353,7 @@ public final class AddonFactorNodes {
         });
     }
 
-    private static ProgramFactorNodes.Entry<Boolean> mentalWork(String name, WorkSettings.Mode mode) {
+    private static FactorNode<Boolean> mentalWork(String name, WorkSettings.Mode mode) {
         var ports = new ArrayList<>(List.of(new ProgramPortDefinition("flow", FLOW, true, Integer.MAX_VALUE),
                 requiredInput("entities", FACTOR_COLLECTION), requiredInput("work_positions", FACTOR_COLLECTION),
                 requiredInput("work_destination", VECTOR)));
@@ -365,7 +361,7 @@ public final class AddonFactorNodes {
             ports.add(optionalInput("work_supply", VECTOR));
             ports.add(optionalInput("work_crop", TEXT));
         }
-        return new ProgramFactorNodes.Entry<>("action/" + name, UNIT, false,
+        return new FactorNode<>("action/" + name, UNIT, false,
                 ignored -> new ProgramNodeSchema(ports, List.of(ProgramPortDefinition.output("flow", FLOW),
                         ProgramPortDefinition.output("work_order", TEXT))), ProgramNodeRole.ACTION, ProgramNodePurity.ACTION,
                 (context, ignored, inputs) -> {
@@ -406,12 +402,12 @@ public final class AddonFactorNodes {
                 .optionalFieldOf("work_item", "").xmap(WorkItemConfiguration::new, WorkItemConfiguration::selector).codec();
     }
 
-    private static ProgramFactorNodes.Entry<WorkItemConfiguration> mentalSupplyOrder(String name, boolean construction) {
+    private static FactorNode<WorkItemConfiguration> mentalSupplyOrder(String name, boolean construction) {
         var ports = new ArrayList<>(List.of(new ProgramPortDefinition("flow", FLOW, true, Integer.MAX_VALUE),
                 requiredInput("entities", FACTOR_COLLECTION), requiredInput("material_source", VECTOR),
                 optionalInput("work_item", TEXT)));
         if (construction) ports.add(requiredInput("work_positions", FACTOR_COLLECTION));
-        return new ProgramFactorNodes.Entry<>("action/" + name, WorkItemConfiguration.CODEC, new WorkItemConfiguration(""),
+        return new FactorNode<>("action/" + name, WorkItemConfiguration.CODEC, new WorkItemConfiguration(""),
                 ignored -> new ProgramNodeSchema(ports, List.of(ProgramPortDefinition.output("flow", FLOW),
                         ProgramPortDefinition.output("work_order", TEXT))), ProgramNodeRole.ACTION, ProgramNodePurity.ACTION,
                 (context, config, inputs) -> {
@@ -443,23 +439,23 @@ public final class AddonFactorNodes {
                         Set.of(AcademyCraft.academy("wide_area_interference"))));
     }
 
-    private static ServerLevel workWorld(ProgramVmContext context, ProgramFactor value) {
-        var position = (ProgramBlockPosition) BridgeKind.BLOCK.unpack(context, value);
-        var projection = ProgramReach.action(caster(context)).projection(position.center());
+    private static ServerLevel workWorld(NodeContext context, ProgramFactor value) {
+        var position = (ProgramBlockPosition) PROGRAM_RUNTIME.block(context, value);
+        var projection = PROGRAM_RUNTIME.action(caster(context)).projection(position.center());
         return projection == null ? caster(context).level() : projection.level();
     }
 
-    private static BlockPos workPosition(ProgramVmContext context, ServerLevel world, ProgramFactor value) {
-        var position = (ProgramBlockPosition) BridgeKind.BLOCK.unpack(context, value);
+    private static BlockPos workPosition(NodeContext context, ServerLevel world, ProgramFactor value) {
+        var position = (ProgramBlockPosition) PROGRAM_RUNTIME.block(context, value);
         if (!position.dimension().equals(world.dimension().identifier()))
             throw new ProgramActionFailure(ProgramVmDiagnostic.VOLUME_CROSS_DIMENSION, "work_positions", null);
         return new BlockPos(position.x(), position.y(), position.z());
     }
 
-    private static Vec3 point(ProgramVmContext context, ProgramInputView inputs, String port) {
+    private static Vec3 point(NodeContext context, ProgramInputView inputs, String port) {
         var position = (ProgramVector) inputs.requireCompatible(port, VECTOR).value();
         if (position.dimension() != null && !position.dimension().equals(caster(context).level().dimension().identifier())) {
-            throw ProgramProjection.unavailable();
+            throw PROGRAM_RUNTIME.unavailable();
         }
         return new Vec3(position.x(), position.y(), position.z());
     }
@@ -471,22 +467,22 @@ public final class AddonFactorNodes {
         return new Vec3(p.x(), p.y(), p.z());
     }
 
-    private static ProgramValue<?> roster(ProgramVmContext context, MentalRosterRole role) {
+    private static ProgramValue<?> roster(NodeContext context, MentalRosterRole role) {
         var player = caster(context);
         return new ProgramValue<>(FACTOR_COLLECTION, new ProgramFactor.Collection(
                 MentaloutControlContext.subjects(player, role).stream().limit(ProgramFactor.Collection.MAX_MEMBERS)
-                        .map(subject -> BridgeKind.LIVING.pack(context, subject))
+                        .map(subject -> PROGRAM_RUNTIME.livingFactor(context, subject))
                         .filter(factor -> factor != ProgramFactor.Empty.INSTANCE).toList()));
     }
 
-    private static LivingEntity living(ProgramVmContext context, ProgramInputView inputs, String port) {
+    private static LivingEntity living(NodeContext context, ProgramInputView inputs, String port) {
         var target = factor(inputs, port);
         return target instanceof ProgramFactor.Projection phase
-                ? ProgramProjection.resolve(context, phase).requireLiving(caster(context))
-                : (LivingEntity) BridgeKind.LIVING.unpack(context, target);
+                ? PROGRAM_RUNTIME.resolve(context, phase).requireLiving(caster(context))
+                : (LivingEntity) PROGRAM_RUNTIME.living(context, target);
     }
 
-    private static List<LivingEntity> subjects(ProgramVmContext context, ProgramInputView inputs) {
+    private static List<LivingEntity> subjects(NodeContext context, ProgramInputView inputs) {
         var collection = (ProgramFactor.Collection) inputs.require("entities", FACTOR_COLLECTION).value();
         var player = caster(context);
         var level = player.level();
@@ -503,22 +499,22 @@ public final class AddonFactorNodes {
                         }
                         yield found;
                     }
-                    case ProgramFactor.Projection phase -> ProgramProjection.resolve(context, phase).requireLiving(player);
+                    case ProgramFactor.Projection phase -> PROGRAM_RUNTIME.resolve(context, phase).requireLiving(player);
                     default -> null;
                 })
                 .filter(LivingEntity.class::isInstance).map(LivingEntity.class::cast).toList();
     }
 
-    private static Object entanglementTarget(ProgramVmContext context, ProgramInputView inputs) {
+    private static Object entanglementTarget(NodeContext context, ProgramInputView inputs) {
         var target = factor(inputs, "target");
         if (target instanceof ProgramFactor.Projection phase) {
-            var handle = ProgramProjection.resolve(context, phase);
+            var handle = PROGRAM_RUNTIME.resolve(context, phase);
             if (phase.entity().isPresent()) return handle.requireLiving(caster(context)).getUUID();
             handle.requireBlock(caster(context));
             return ProgramBlockPosition.containing(phase.address());
         }
         if (target instanceof ProgramFactor.Vector) {
-            var position = (ProgramBlockPosition) BridgeKind.BLOCK.unpack(context, target);
+            var position = (ProgramBlockPosition) PROGRAM_RUNTIME.block(context, target);
             return text(inputs, "dimension").map(Identifier::parse)
                     .map(dimension -> new ProgramBlockPosition(dimension, position.x(), position.y(), position.z()))
                     .orElse(position);
@@ -527,7 +523,7 @@ public final class AddonFactorNodes {
         throw new IllegalArgumentException("Entanglement requires an entity or a block position");
     }
 
-    private static ProgramNodeStep stage(ProgramVmContext context, ProgramActionTransaction.ProgramAction action) {
+    private static ProgramNodeStep stage(NodeContext context, ProgramActionTransaction.ProgramAction action) {
         frame(context).stage(context, action);
         return ProgramNodeStep.next("flow");
     }

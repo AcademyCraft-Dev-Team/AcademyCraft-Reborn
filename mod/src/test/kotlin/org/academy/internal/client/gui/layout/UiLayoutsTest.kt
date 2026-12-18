@@ -1,5 +1,7 @@
 package org.academy.internal.client.gui.layout
 
+import org.academy.api.client.gui.layout.ProgramEditorVariant
+import org.academy.api.client.gui.layout.buildProgramEditorLayout
 import org.academy.api.client.gui.layout.MeasureSpec
 import org.academy.api.client.gui.widget.FillWidget
 import org.academy.api.client.gui.widget.Widget

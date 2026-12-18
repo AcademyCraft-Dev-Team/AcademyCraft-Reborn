@@ -7,15 +7,16 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
+import org.academy.addon.common.mentalout.control.MentalControlRuntime;
 import org.academy.api.common.entitycontrol.AttackDecision;
 import org.academy.api.common.entitycontrol.MentalPerceptionApi;
-import org.academy.addon.common.mentalout.control.MentalControlRuntime;
-import org.academy.internal.common.world.damagesource.*;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+import static org.academy.AcademyServices.COMBAT;
 
 @Mixin(value = LivingEntity.class, priority = 1100)
 public abstract class MixinAddonLivingEntity {
@@ -31,7 +32,7 @@ public abstract class MixinAddonLivingEntity {
             CallbackInfoReturnable<Boolean> cir
     ) {
         var victim = (LivingEntity) (Object) this;
-        if (!TrueDamageCompatibility.isHurtProbe(victim, source)
+        if (!COMBAT.isHurtProbe(victim, source)
                 && source.getEntity() instanceof LivingEntity attacker
                 && attacker != victim
                 && MentalControlRuntime.damageDecision(attacker, victim) == AttackDecision.DENY) {

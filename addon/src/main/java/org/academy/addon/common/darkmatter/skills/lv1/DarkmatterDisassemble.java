@@ -1,12 +1,5 @@
 package org.academy.addon.common.darkmatter.skills.lv1;
 
-import org.academy.addon.registry.AddonSkillNames;
-import org.academy.addon.client.AddonResources;
-import org.academy.addon.registry.AddonSkills;
-import org.academy.addon.registry.AddonPacketTypes;
-import org.academy.addon.registry.AddonAbilityCategories;
-import org.academy.addon.registry.AddonItems;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
@@ -18,10 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
-import org.academy.internal.common.sounds.SoundEvents;
 import net.minecraft.util.RandomSource;
-import org.academy.addon.common.darkmatter.skills.lv2.DarkmatterCut;
-import org.academy.api.server.ability.AbilityCastPresentation;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -41,9 +31,20 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import org.academy.AcademyCraft;
-import org.academy.addon.server.ability.DarkmatterGraphEffects;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
+import org.academy.addon.client.AddonResources;
+import org.academy.addon.common.darkmatter.damage.DarkmatterLawMark;
+import org.academy.addon.common.darkmatter.resource.DarkmatterPhase;
+import org.academy.addon.common.darkmatter.skills.lv2.DarkmatterCut;
+import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
+import org.academy.addon.common.world.item.DarkmatterItemUtil;
+import org.academy.addon.registry.AddonAbilityCategories;
+import org.academy.addon.registry.AddonItems;
+import org.academy.addon.registry.AddonPacketTypes;
+import org.academy.addon.registry.AddonSkillNames;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.server.ability.DarkmatterGraphEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
@@ -52,22 +53,12 @@ import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillProficiencyProfile;
+import org.academy.api.common.ability.program.ProgramRuntime.*;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.util.ViewTargetScanner;
-import org.academy.internal.server.ability.AbilityBlockDrops;
-import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.internal.common.ability.program.ProgramProjection;
-import org.academy.internal.common.ability.program.ProgramDamage;
 import org.jspecify.annotations.Nullable;
-import org.academy.addon.common.darkmatter.damage.DarkmatterLawMark;
-import org.academy.addon.common.darkmatter.resource.DarkmatterPhase;
-import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
-import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
-import org.academy.internal.common.world.damagesource.SkillDamageUtil;
-import org.academy.addon.common.world.item.DarkmatterItemUtil;
-import org.academy.internal.server.storage.SpatialStorageService;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -78,6 +69,11 @@ import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.*;
 import java.util.function.Predicate;
+
+import static org.academy.AcademyServices.ABILITIES;
+import static org.academy.AcademyServices.COMBAT;
+import static org.academy.AcademyServices.PROGRAM_RUNTIME;
+import static org.academy.AcademyServices.WORLD_ACTIONS;
 
 public final class DarkmatterDisassemble extends Skill {
     static final double RANGE = 32.0;
@@ -199,7 +195,7 @@ public final class DarkmatterDisassemble extends Skill {
             var reach = AddonSkills.DARKMATTER_DISASSEMBLE.get().scaledRange(player, maximumRange(player));
             if (Vec3.atCenterOf(position).distanceToSqr(player.getEyePosition())
                     > reach * reach
-                    || !DestroyBlocksSetting.canDestroyBlocks(
+                    || !COMBAT.canDestroyBlocks(
                     player, AddonSkills.DARKMATTER_DISASSEMBLE.get())
                     || !isStructurallyBreakable(level, player, position,
                     DarkmatterPhase.alpha(player),
@@ -238,7 +234,7 @@ public final class DarkmatterDisassemble extends Skill {
         }
 
         public static ProgramBlockDestroyStatus programBlockDestroyStatus(ServerPlayer player, BlockPos position,
-                java.util.function.Predicate<Vec3> reachable, @Nullable ProgramProjection projection) {
+                java.util.function.Predicate<Vec3> reachable, @Nullable Projection projection) {
             if (player == null || position == null) {
                 return ProgramBlockDestroyStatus.INVALID_TARGET;
             }
@@ -247,8 +243,7 @@ public final class DarkmatterDisassemble extends Skill {
                     : !projection.blockAvailable(player, true) || !position.equals(BlockPos.containing(projection.origin()))) {
                 return ProgramBlockDestroyStatus.OUT_OF_RANGE;
             }
-            if (org.academy.internal.server.ability.AbilityEffectPolicy.blockDestruction(level)
-                    == org.academy.internal.server.ability.AbilityEffectPolicy.Decision.DENY || !DestroyBlocksSetting.canDestroyBlocks(
+            if (COMBAT.deniesBlockDestruction(level) || !COMBAT.canDestroyBlocks(
                     player, AddonSkills.DARKMATTER_DISASSEMBLE.get())) {
                 return ProgramBlockDestroyStatus.DESTRUCTION_DISABLED;
             }
@@ -271,7 +266,7 @@ public final class DarkmatterDisassemble extends Skill {
         }
 
         public static boolean tryProgramDestroyBlock(ServerPlayer player, BlockPos position,
-                java.util.function.Predicate<Vec3> reachable, float baseCost, @Nullable ProgramProjection projection) {
+                java.util.function.Predicate<Vec3> reachable, float baseCost, @Nullable Projection projection) {
             if (!Float.isFinite(baseCost)
                     || baseCost < 0.0f
                     || programBlockDestroyStatus(player, position, reachable, projection) != ProgramBlockDestroyStatus.ALLOWED) {
@@ -374,7 +369,7 @@ public final class DarkmatterDisassemble extends Skill {
         }
 
         public static boolean tryProgramAttack(ServerPlayer player, LivingEntity target,
-                java.util.function.Predicate<Vec3> reachable, float damageScale, float baseCost, @Nullable ProgramProjection projection) {
+                java.util.function.Predicate<Vec3> reachable, float damageScale, float baseCost, @Nullable Projection projection) {
             if (!Float.isFinite(damageScale)
                     || damageScale < 0.0f
                     || damageScale > 2.0f
@@ -389,7 +384,7 @@ public final class DarkmatterDisassemble extends Skill {
             return skill.executeActive(player, _ -> baseCost, (context, actualCost) -> {
                 if (!canProgramAttack(player, target, reachable, projection)) return;
                 attacked[0] = true;
-                var system = AbilitySystemServer.getSystem(player);
+                var system = ABILITIES.system(player);
                 var phase = DarkmatterPhase.weights(player);
                 var damage = (4.0f + 2.0f * phase.alpha())
                         * system.getPlayerAbilityPowerMultiplier(player.getUUID())
@@ -399,7 +394,7 @@ public final class DarkmatterDisassemble extends Skill {
                 java.util.function.BooleanSupplier hit = () -> hurtWithArmorPenetration(
                         target, level, source, damage, penetration(phase.beta(), context.milestone()));
                 var hurt = projection == null ? hit.getAsBoolean()
-                        : ProgramDamage.hurt(ProgramDamage.capture(), target, source, damage, 0, projection, hit);
+                        : PROGRAM_RUNTIME.hurt(target, source, damage, 0, projection, hit);
                 if (hurt) {
                     org.academy.addon.common.darkmatter.skills.lv3.DarkmatterRadiation.Server
                             .addDisassemblyExposure(player, target, phase.beta());
@@ -431,7 +426,7 @@ public final class DarkmatterDisassemble extends Skill {
         }
 
         public static boolean canProgramAttack(ServerPlayer player, LivingEntity target,
-                java.util.function.Predicate<Vec3> reachable, @Nullable ProgramProjection projection) {
+                java.util.function.Predicate<Vec3> reachable, @Nullable Projection projection) {
             if (projection != null) return projection.permits(player, target, true) && validTarget(player, target);
             return player != null
                     && target != null
@@ -558,7 +553,7 @@ public final class DarkmatterDisassemble extends Skill {
                                 && target.getBoundingBox().distanceToSqr(impact)
                                 <= damageRadius * damageRadius
                 );
-                var system = AbilitySystemServer.getSystem(player);
+                var system = ABILITIES.system(player);
                 var multiplier = system.getPlayerAbilityPowerMultiplier(player.getUUID())
                         * system.getPlayerDamageMultiplier(player.getUUID());
                 var damage = damage(phase.alpha()) * multiplier;
@@ -593,7 +588,7 @@ public final class DarkmatterDisassemble extends Skill {
                     }
                 }
 
-                if (DestroyBlocksSetting.canDestroyBlocks(player, skill)) {
+                if (COMBAT.canDestroyBlocks(player, skill)) {
                     var seed = requestedSeed != null
                             ? requestedSeed.immutable()
                             : nearestBreakableSeed(level, player, impact, phase.alpha(),
@@ -791,11 +786,11 @@ public final class DarkmatterDisassemble extends Skill {
                 boolean directToInventory
         ) {
             var tool = createLootTool(level.registryAccess(), fortune);
-            return AbilityBlockDrops.harvestBlock(level, pos, player, player, tool, drops -> {
+            return WORLD_ACTIONS.harvestBlock(level, pos, player, player, tool, drops -> {
                 DarkmatterGraphEffects.disassembleBlock(level, pos, player);
                 for (var drop : drops) {
                     if (drop.isEmpty()) continue;
-                    if (SpatialStorageService.collect(player, drop)) continue;
+                    if (WORLD_ACTIONS.collect(player, drop)) continue;
                     if (directToInventory) player.getInventory().add(drop);
                     if (!drop.isEmpty()) Block.popResource(level, pos, drop);
                 }

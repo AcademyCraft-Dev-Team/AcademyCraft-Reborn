@@ -1,9 +1,8 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.internal.common.ability.program.compile.CompiledProgram;
+import org.academy.api.common.ability.program.compile.CompiledProgram;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
-
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;

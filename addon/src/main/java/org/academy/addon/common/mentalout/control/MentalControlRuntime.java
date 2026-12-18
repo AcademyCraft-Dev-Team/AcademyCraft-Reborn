@@ -1,23 +1,18 @@
 package org.academy.addon.common.mentalout.control;
 
-import org.academy.addon.registry.AddonSkills;
-
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import org.academy.internal.common.ability.program.ProgramProjection;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import org.academy.AcademyCraft;
-import org.academy.internal.server.terminal.ControlTerminal;
-import org.academy.api.common.entitycontrol.*;
-import org.academy.internal.server.team.TeamRelations;
 import org.academy.addon.common.mentalout.control.MentalControlMemory;
-import org.academy.addon.common.mentalout.resistance.MentalResistanceManager;
 import org.academy.addon.common.mentalout.control.MentaloutControlContext;
-import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
-import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.academy.addon.common.mentalout.resistance.MentalResistanceManager;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.api.common.ability.program.ProgramRuntime.*;
+import org.academy.api.common.entitycontrol.*;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
@@ -25,6 +20,9 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
+
+import static org.academy.AcademyServices.COMBAT;
+import static org.academy.AcademyServices.PROGRAM_RUNTIME;
 
 public final class MentalControlRuntime {
     static final Identifier IMPRESSION_GUARD_SOURCE = AcademyCraft.academy("impression_guard_target");
@@ -47,7 +45,7 @@ public final class MentalControlRuntime {
         var projection = controller.level() != subject.level() && subject.level() instanceof net.minecraft.server.level.ServerLevel level
                 && (request.source().equals(org.academy.AcademyCraft.academy("precision_operation"))
                 || org.academy.addon.server.ability.mentalout.MentaloutEffects.inProgram(controller))
-                ? ProgramProjection.target(controller, level, subject.position(), subject) : null;
+                ? PROGRAM_RUNTIME.target(controller, level, subject.position(), subject) : null;
         if (server == null || subject.level().getServer() != server || controller.level() != subject.level() && projection == null
                 && !GroupControlRuntime.ownsWorkScope(controller.getUUID(), subject.getUUID(), request.scopeId())) {
             throw new IllegalArgumentException("Controller and subject must be in the same server level");
@@ -62,7 +60,7 @@ public final class MentalControlRuntime {
 
         var directives = indexDirectives(request.directives());
         var selections = new EnumMap<ControlCapability, AdapterSelection>(ControlCapability.class);
-        var bypassProtection = ControlTerminal.bypassesMentalProtection(controller, request.source());
+        var bypassProtection = COMBAT.bypassesMentalProtection(controller, request.source());
         for (var directive : request.directives()) {
             validateDirective(server, subject, directive);
             var selfMovementOrView = controller == subject
@@ -281,7 +279,7 @@ public final class MentalControlRuntime {
 
     public static boolean isFrozen(LivingEntity subject) {
 
-        if (org.academy.internal.common.damage.AbilityHitEffects.electricalInterruptionTicks(subject) > 0) return true;
+        if (COMBAT.electricalInterruptionTicks(subject) > 0) return true;
         var state = stateIfPresent(subject.level().getServer());
         return state != null && state.leases.isFrozen(subject.getUUID(), subject.level().getGameTime());
     }
@@ -436,7 +434,7 @@ public final class MentalControlRuntime {
             if (controlled == null) continue;
             var controller = attacker.level().getServer().getPlayerList()
                     .getPlayer(controlled.controllerId());
-            if (controller != null && PvpSetting.shouldPrevent(controller, target)) {
+            if (controller != null && COMBAT.preventsPvp(controller, target)) {
                 return AttackDecision.DENY;
             }
         }
@@ -450,8 +448,8 @@ public final class MentalControlRuntime {
             var protectsDestination = guardDirective.destination() instanceof ControlDestination.Entity(var uuid)
                     && uuid.equals(target.getUUID());
             var protectsController = controller != null && (target == controller
-                    || TeamRelations.areAllied(controller, target)
-                    || FriendlyFireSetting.shouldPrevent(controller, target)
+                    || COMBAT.areAllied(controller, target)
+                    || COMBAT.preventsFriendlyFire(controller, target)
                     || MentaloutControlContext.containsSubject(controller, target.getUUID()));
             if (protectsDestination || protectsController) return AttackDecision.DENY;
             if (guardDirective.attackArea().filter(area -> !area.bounds().contains(target.position())).isPresent()) {
@@ -481,7 +479,7 @@ public final class MentalControlRuntime {
         var decision = attackDecision(attacker, target);
         if (!(attacker instanceof ServerPlayer controller)
                 || !isControlledBy(controller, target)) return decision;
-        if (!FriendlyFireSetting.isFriendlyFireEnabled(controller)) return AttackDecision.DENY;
+        if (!COMBAT.isFriendlyFireEnabled(controller)) return AttackDecision.DENY;
         return allianceDecision(attacker, target) == AttackDecision.DENY
                 ? AttackDecision.PASS
                 : decision;
@@ -840,7 +838,7 @@ public final class MentalControlRuntime {
             for (var lease : state.leases.snapshot()) {
                 var controller = server.getPlayerList().getPlayer(lease.controllerId());
                 var subject = findLivingEntity(server, lease.subjectId());
-                var bypassProtection = controller != null && ControlTerminal.bypassesMentalProtection(controller, lease.source());
+                var bypassProtection = controller != null && COMBAT.bypassesMentalProtection(controller, lease.source());
                 if (controller == null || !controller.isAlive()
                         || !controller.level().dimension().identifier().equals(lease.controllerDimension())
                         || subject == null || !subject.isAlive() || subject.isRemoved()
@@ -1069,7 +1067,7 @@ public final class MentalControlRuntime {
             var removal = preserveDebugControl
                     ? state.leases.removeBySubject(subjectId, lease -> {
                         var controller = server.getPlayerList().getPlayer(lease.input().controllerId());
-                        return controller == null || !ControlTerminal.bypassesMentalProtection(controller, lease.input().source());
+                        return controller == null || !COMBAT.bypassesMentalProtection(controller, lease.input().source());
                     })
                     : state.leases.removeBySubject(subjectId);
             recordTerminalStates(state, removal.leaseIds(), ControlState.CANCELLED);
@@ -1616,7 +1614,7 @@ public final class MentalControlRuntime {
     }
 
     private static final class ServerState {
-        private final Map<UUID, ProgramProjection> projections = new HashMap<>();
+        private final Map<UUID, Projection> projections = new HashMap<>();
         private final LeaseTable leases = new LeaseTable();
         private final SubjectBindingIndex<ActiveBinding> activeBindings = new SubjectBindingIndex<>();
         private final TargetWhitelist targetWhitelist = new TargetWhitelist();

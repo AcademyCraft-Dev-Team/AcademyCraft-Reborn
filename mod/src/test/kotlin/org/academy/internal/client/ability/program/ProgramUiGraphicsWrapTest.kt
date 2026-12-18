@@ -1,5 +1,6 @@
 package org.academy.internal.client.ability.program
 
+import org.academy.api.client.ability.program.ProgramUiGraphics
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test

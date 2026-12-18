@@ -1,8 +1,5 @@
 package org.academy.addon.server.ability.darkmatter;
 
-import org.academy.addon.registry.AddonSkills;
-import org.academy.addon.registry.AddonBlocks;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -13,27 +10,27 @@ import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.event.level.BlockEvent;
-import net.minecraft.world.phys.Vec3;
 import org.academy.addon.common.darkmatter.DarkmatterBlockBehavior;
 import org.academy.addon.common.darkmatter.DarkmatterBlockProfile;
 import org.academy.addon.common.darkmatter.DarkmatterLiquid;
-import org.academy.internal.server.ability.AbilityEffectPolicy;
-import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.addon.common.darkmatter.skills.lv4.DarkmatterCreation;
-import org.academy.internal.common.ability.program.AbilityProgramManager;
-import org.academy.internal.common.entitycontrol.EntityMotionGuard;
-import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
-import org.academy.internal.common.world.level.block.Blocks;
 import org.academy.addon.common.world.level.block.DarkmatterConfigurableBlock;
 import org.academy.addon.common.world.level.block.entity.DarkmatterBlockEntity;
+import org.academy.addon.registry.AddonBlocks;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.api.common.ability.program.ProgramRuntime.*;
 import org.jspecify.annotations.Nullable;
 
-import java.util.UUID;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.BooleanSupplier;
+
+import static org.academy.AcademyServices.COMBAT;
+import static org.academy.AcademyServices.PROGRAM_RUNTIME;
 
 public final class DarkmatterBlocks {
     private DarkmatterBlocks() {
@@ -60,7 +57,7 @@ public final class DarkmatterBlocks {
     }
 
     public static Optional<Runnable> thrustFromOwnedBlock(ServerPlayer caster, BlockPos origin, Entity target, boolean precision,
-            org.academy.internal.common.ability.program.@Nullable ProgramProjection projection) {
+            @Nullable Projection projection) {
         var level = projection == null ? caster.level() : projection.level();
         var center = Vec3.atCenterOf(origin);
         var displacement = target.getBoundingBox().getCenter().subtract(center);
@@ -68,19 +65,19 @@ public final class DarkmatterBlocks {
         if (!level.getServer().isSameThread() || target.level() != level || !target.isAlive() || target.isSpectator()
                 || !skill.isEnabled(caster) || !level.hasChunkAt(origin)
                 || (projection != null ? !projection.requireBlock(caster).equals(origin)
-                        || !org.academy.internal.common.ability.program.ProgramProjection.loadedArea(level, target.getBoundingBox().inflate(2))
+                        || !PROGRAM_RUNTIME.loadedArea(level, target.getBoundingBox().inflate(2))
                         : precision ? (org.academy.api.server.ability.program.ProgramSpacePolicy.canProject(caster)
-                                ? org.academy.internal.common.ability.program.ProgramProjection.loaded(level, origin) == null
+                                ? PROGRAM_RUNTIME.loaded(level, origin) == null
                                         || !level.mayInteract(caster, origin)
-                                        || !org.academy.internal.common.ability.program.ProgramProjection.loadedArea(level, target.getBoundingBox().inflate(2))
-                                : !org.academy.internal.common.ability.program.ProgramReach.action(caster,
+                                        || !PROGRAM_RUNTIME.loadedArea(level, target.getBoundingBox().inflate(2))
+                                : !PROGRAM_RUNTIME.action(caster,
                                         org.academy.AcademyCraft.academy("darkmatter")).permitsStep(center, target.position()))
                         : caster.distanceToSqr(center) > 24 * 24)
                 || displacement.lengthSqr() < 1.0e-6 || displacement.lengthSqr() > 9
                 || !(level.getBlockEntity(origin) instanceof DarkmatterBlockEntity block)
                 || !caster.getUUID().equals(block.owner())
-                || target instanceof LivingEntity living && FriendlyFireSetting.shouldPrevent(caster, living)
-                || !EntityMotionGuard.canApplyMotionFrom(caster, target)
+                || target instanceof LivingEntity living && COMBAT.preventsFriendlyFire(caster, living)
+                || !COMBAT.canApplyMotionFrom(caster, target)
                 || !payEffect(caster, block.endpoint(), block.profile().behavior().funding(), 2)) {
             return Optional.empty();
         }
@@ -92,7 +89,7 @@ public final class DarkmatterBlocks {
     }
 
     private static void setThrustVelocity(ServerPlayer caster, Entity target, Vec3 velocity) {
-        EntityMotionGuard.runWithMotionSource(caster, () -> target.setDeltaMovement(velocity));
+        COMBAT.runWithMotionSource(caster, () -> target.setDeltaMovement(velocity));
         target.syncVelocity = true;
     }
 
@@ -112,7 +109,7 @@ public final class DarkmatterBlocks {
             return LiquidPlacement.UNAVAILABLE;
         }
         if (!owner.mayBuild() || !owner.mayInteract(level, pos) || !level.mayInteract(owner, pos)
-                || AbilityEffectPolicy.blockDestruction(level) == AbilityEffectPolicy.Decision.DENY) {
+                || COMBAT.deniesBlockDestruction(level)) {
             return LiquidPlacement.PROTECTED;
         }
         var previous = level.getBlockState(pos);
@@ -170,7 +167,7 @@ public final class DarkmatterBlocks {
                                 BooleanSupplier settle) {
         if (profile.behavior().realShaping()) return RealShaping.placeAt(level, owner, pos, net.minecraft.core.Direction.UP, profile, settle);
         if (!canPlace(level, owner, pos, profile)
-                || AbilityEffectPolicy.blockDestruction(level) == AbilityEffectPolicy.Decision.DENY) return false;
+                || COMBAT.deniesBlockDestruction(level)) return false;
         var snapshot = BlockSnapshot.create(level.dimension(), level, pos);
         var state = AddonBlocks.DARKMATTER_BLOCK.get().stateForProfile(profile, level, pos);
         if (!level.setBlock(pos, state, Block.UPDATE_CLIENTS)) return false;
@@ -219,10 +216,10 @@ public final class DarkmatterBlocks {
                 || !level.mayInteract(caster, pos) || !caster.mayInteract(level, pos)) return;
         var snapshot = new Event(level.dimension().identifier(), pos.immutable(), behavior.range(), trigger,
                 actor == null ? null : actor.getUUID(), hit == null ? null : hit.getUUID(), endpoint);
-        behavior.packageName().ifPresent(name -> AbilityProgramManager.executeBlockEvent(caster, org.academy.AcademyCraft.academy("darkmatter"), name, snapshot));
+        behavior.packageName().ifPresent(name -> PROGRAM_RUNTIME.executeBlockEvent(caster, org.academy.AcademyCraft.academy("darkmatter"), name, snapshot));
         if (behavior.effect() != DarkmatterBlockBehavior.Effect.NONE && caster.mayBuild()
                 && AddonSkills.DARKMATTER_SHAPING.get().isEnabled(caster)
-                && AbilityProgramManager.admitBlockEffect(caster, org.academy.AcademyCraft.academy("darkmatter"), level.getGameTime())) {
+                && PROGRAM_RUNTIME.admitBlockEffect(caster, org.academy.AcademyCraft.academy("darkmatter"), level.getGameTime())) {
             applyEffect(level, caster, pos, endpoint, behavior);
         }
     }
@@ -245,7 +242,7 @@ public final class DarkmatterBlocks {
         var center = Vec3.atBottomCenterOf(position);
         switch (effect) {
             case TNT -> {
-                if (org.academy.internal.common.world.damagesource.DestroyBlocksSetting.canDestroyBlocks(owner)
+                if (COMBAT.canDestroyBlocks(owner)
                         && payEffect(owner, endpoint, behavior.funding(), 8)) {
                     level.addFreshEntity(new PrimedTnt(level, center.x, center.y, center.z, owner));
                 }
@@ -281,7 +278,7 @@ public final class DarkmatterBlocks {
 
     public record Event(net.minecraft.resources.Identifier dimension, BlockPos position, int range,
                         DarkmatterBlockBehavior.Trigger trigger, @Nullable UUID actor, @Nullable UUID hit,
-                        @Nullable UUID endpoint) implements org.academy.internal.common.ability.program.ProgramBlockEvent {
+                        @Nullable UUID endpoint) implements org.academy.api.common.ability.program.ProgramBlockEvent {
         public boolean contains(Entity entity) {
             return entity.level().dimension().identifier().equals(dimension)
                     && position.closerToCenterThan(entity.position(), range + 1.0e-6);

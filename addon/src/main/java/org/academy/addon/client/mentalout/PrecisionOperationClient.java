@@ -1,6 +1,4 @@
 package org.academy.addon.client.mentalout;
-import org.academy.internal.client.ability.program.ModularProgramScreen;
-import org.academy.internal.client.ability.program.ModularProgramEditorSession;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -9,20 +7,20 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import org.academy.addon.common.mentalout.control.MentaloutRequestGuard;
+import org.academy.addon.common.mentalout.precision.PrecisionOperationManager;
 import org.academy.api.client.ability.AbilitySystemClient;
+import org.academy.api.client.ability.program.ModularProgramEditorSession;
+import org.academy.api.client.ability.program.ProgramWindow;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramEditorLayout;
+import org.academy.api.common.ability.program.ProgramExecutionFeedbackType;
 import org.academy.api.common.ability.program.ProgramGraph;
-import org.academy.addon.common.mentalout.control.MentaloutRequestGuard;
-import org.academy.internal.common.ability.program.precision.PrecisionGraph;
-import org.academy.addon.common.mentalout.precision.PrecisionOperationManager;
-import org.academy.internal.common.ability.program.AbilityProgramManager;
-import org.academy.internal.common.ability.program.ProgramExecutionFeedbackType;
-import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
-import org.academy.internal.common.ability.program.editor.PrecisionProgramExporter;
-import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
-import org.academy.internal.common.ability.program.migration.PrecisionProgramAliases;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
+import org.academy.api.common.ability.program.ProgramRuntime;
+import org.academy.api.common.ability.program.compile.ProgramBookCodec;
+import org.academy.api.common.ability.program.editor.PrecisionProgramExporter;
+import org.academy.api.common.ability.program.migration.PrecisionProgramAliases;
+import org.academy.api.common.ability.program.precision.PrecisionGraph;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 
@@ -31,8 +29,11 @@ import java.util.Arrays;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.academy.AcademyPresentation.PROGRAM_EDITORS;
+import static org.academy.AcademyServices.PROGRAM_CATALOGS;
+
 public final class PrecisionOperationClient {
-    private static final int SLOT_COUNT = AbilityProgramManager.SLOT_COUNT;
+    private static final int SLOT_COUNT = ProgramRuntime.SLOT_COUNT;
     private static final @Nullable AbilityProgram[] PROGRAMS = new AbilityProgram[SLOT_COUNT];
     private static final @Nullable AbilityProgram[] SERVER_PROGRAMS = new AbilityProgram[SLOT_COUNT];
     private static final PrecisionGraph[] GRAPHS = emptyGraphs();
@@ -45,9 +46,9 @@ public final class PrecisionOperationClient {
     private static long revision;
     private static int selectedSlot;
     @Nullable
-    private static ModularProgramScreen screen;
-    private static final ModularProgramEditorSession EDITOR_SESSION =
-            new ModularProgramEditorSession() {
+    private static ProgramWindow screen;
+    private static final ModularProgramEditorSession<ProgramWindow> EDITOR_SESSION =
+            new ModularProgramEditorSession<>() {
                 @Override
                 public Component title() {
                     return Component.translatable("screen.academy.precision_operation.title");
@@ -108,7 +109,7 @@ public final class PrecisionOperationClient {
                 }
 
                 @Override
-                public void closed(ModularProgramScreen screen) {
+                public void closed(ProgramWindow screen) {
                     PrecisionOperationClient.closed(screen);
                 }
 
@@ -158,9 +159,9 @@ public final class PrecisionOperationClient {
         var minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.gui.screen() != null
                 || !AbilitySystemClient.category.getKey().equals(
-                AbilityProgramDefinitions.precision().category())
+                PROGRAM_CATALOGS.precision().category())
                 || AbilitySystemClient.getLevel().getLevelCode() < 5) return;
-        screen = new ModularProgramScreen(EDITOR_SESSION);
+        screen = PROGRAM_EDITORS.open(EDITOR_SESSION);
         if (LAST_DIAGNOSTICS[selectedSlot] != PrecisionGraph.Diagnostic.OK) {
             screen.applyResult(
                     selectedSlot,
@@ -181,7 +182,7 @@ public final class PrecisionOperationClient {
     public static void execute(int slot) {
         if (Minecraft.getInstance().gui.screen() != null
                 || !AbilitySystemClient.category.getKey().equals(
-                AbilityProgramDefinitions.precision().category())
+                PROGRAM_CATALOGS.precision().category())
                 || AbilitySystemClient.getLevel().getLevelCode() < 5) return;
         selectedSlot = Mth.clamp(slot, 0, SLOT_COUNT - 1);
         MisakaNetworkClient.send(new PrecisionOperationManager.ExecutePacket(
@@ -308,7 +309,7 @@ public final class PrecisionOperationClient {
 
     static void saveProgram(int slot, @Nullable AbilityProgram program, long expectedRevision) {
         slot = Mth.clamp(slot, 0, SLOT_COUNT - 1);
-        var definition = AbilityProgramDefinitions.precision();
+        var definition = PROGRAM_CATALOGS.precision();
         if (program != null && !program.category().equals(definition.category())) {
             handleResult(
                     slot,
@@ -322,7 +323,7 @@ public final class PrecisionOperationClient {
             return;
         }
         if (program != null) {
-            var validation = new ProgramEditorDocument(
+            var validation = PROGRAM_CATALOGS.document(
                     program,
                     definition,
                     Set.of()
@@ -382,7 +383,7 @@ public final class PrecisionOperationClient {
                 AbilityProgram.CURRENT_SCHEMA_VERSION,
                 programId,
                 "Precision " + (slot + 1),
-                AbilityProgramDefinitions.precision().category(),
+                PROGRAM_CATALOGS.precision().category(),
                 ProgramGraph.EMPTY,
                 ProgramEditorLayout.EMPTY
         );
@@ -435,7 +436,7 @@ public final class PrecisionOperationClient {
                     : stored.graph().nodes().stream()
                     .filter(candidate -> candidate.id() == nodeId).findFirst().orElse(null);
             var entry = programNode == null ? null
-                    : AbilityProgramDefinitions.precision().editorCatalog().entry(programNode.type());
+                    : PROGRAM_CATALOGS.precision().editorCatalog().entry(programNode.type());
             var label = entry == null ? Component.literal("#" + nodeId)
                     : Component.translatable(entry.translationKey());
             message.append(Component.translatable(

@@ -1,10 +1,5 @@
 package org.academy.addon.common.mentalout.control;
 
-import org.academy.addon.common.mentalout.skills.lv2.SensoryDistortion;
-import org.academy.addon.registry.AddonSkills;
-
-import org.academy.addon.registry.AddonPacketTypes;
-
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.chat.Component;
@@ -18,19 +13,19 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.Vec3;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.common.ability.SkillProficiencyProfile;
-import org.academy.api.common.entitycontrol.*;
 import org.academy.addon.client.mentalout.MentalIntrusionClientState;
 import org.academy.addon.common.mentalout.config.MentaloutConfig;
 import org.academy.addon.common.mentalout.resistance.MentalResistanceManager;
 import org.academy.addon.common.mentalout.skills.lv1.MentalIntervention;
+import org.academy.addon.common.mentalout.skills.lv2.SensoryDistortion;
 import org.academy.addon.common.mentalout.targeting.MentaloutTargeting;
+import org.academy.addon.registry.AddonPacketTypes;
+import org.academy.addon.registry.AddonSkills;
 import org.academy.addon.registry.AddonSoundEvents;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.ability.SkillProficiencyProfile;
+import org.academy.api.common.entitycontrol.*;
 import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
-import org.academy.internal.common.world.damagesource.PvpSetting;
-import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
@@ -44,6 +39,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+
+import static org.academy.AcademyServices.ABILITIES;
+import static org.academy.AcademyServices.COMBAT;
 
 public final class MentalIntrusionManager {
     private static final int READY_TIMEOUT_TICKS = 20;
@@ -84,13 +82,13 @@ public final class MentalIntrusionManager {
                 MentaloutConfig.mentalIntrusionRange(player, level)
         );
         if (target == null) return StartResult.INVALID_TARGET;
-        if (PvpSetting.shouldPrevent(player, target)) return StartResult.PVP_NOTIFIED;
+        if (COMBAT.preventsPvp(player, target)) return StartResult.PVP_NOTIFIED;
         if (MentalControlRuntime.isProtectedTarget(target)) {
             MentalControlRuntime.notifyProtectionBlocked(player, target);
             return StartResult.PROTECTED_NOTIFIED;
         }
         if (target instanceof ServerPlayer targetPlayer && targetPlayer.isSpectator()
-                || target instanceof ServerPlayer && FriendlyFireSetting.shouldPrevent(player, target)) {
+                || target instanceof ServerPlayer && COMBAT.preventsFriendlyFire(player, target)) {
             return StartResult.PROTECTED;
         }
         var now = player.level().getGameTime();
@@ -99,7 +97,7 @@ public final class MentalIntrusionManager {
                 && PLAYER_COOLDOWNS.getOrDefault(cooldownKey, Long.MIN_VALUE) > now) {
             return StartResult.COOLDOWN;
         }
-        if (!AbilitySystemServer.getSystem(player).replacePermanentOccupation(
+        if (!ABILITIES.system(player).replacePermanentOccupation(
                 player.getUUID(),
                 skill.adjustProficiencyCost(player, SkillProficiencyProfile.CostKind.MAINTENANCE,
                         MentaloutConfig.mentalIntrusionCost(player, level)),
@@ -143,14 +141,14 @@ public final class MentalIntrusionManager {
         if (!intrusion.isEnabled(player)) return null;
         var level = Mth.clamp(intrusion.getLevel(player), 0, 2);
         var range = MentaloutConfig.mentalIntrusionRange(player, level);
-        if (PvpSetting.shouldPrevent(player, target)) return null;
+        if (COMBAT.preventsPvp(player, target)) return null;
         if (MentalControlRuntime.isProtectedTarget(target)) {
             MentalControlRuntime.notifyProtectionBlocked(player, target);
             return null;
         }
         if (!MentaloutTargeting.isValidTarget(player, target, range)
                 || target instanceof ServerPlayer targetPlayer && targetPlayer.isSpectator()
-                || target instanceof ServerPlayer && FriendlyFireSetting.shouldPrevent(player, target)) {
+                || target instanceof ServerPlayer && COMBAT.preventsFriendlyFire(player, target)) {
             return null;
         }
         var now = player.level().getGameTime();
@@ -215,8 +213,8 @@ public final class MentalIntrusionManager {
                 MentalIntervention.selectionRange(player)
         );
         if (target == null) return DistortionResult.INVALID_TARGET;
-        if (PvpSetting.shouldPrevent(player, target)) return DistortionResult.PVP_NOTIFIED;
-        if (FriendlyFireSetting.shouldPrevent(player, target)) return DistortionResult.PROTECTED;
+        if (COMBAT.preventsPvp(player, target)) return DistortionResult.PVP_NOTIFIED;
+        if (COMBAT.preventsFriendlyFire(player, target)) return DistortionResult.PROTECTED;
         if (MentalControlRuntime.isProtectedTarget(target)) {
             MentalControlRuntime.notifyProtectionBlocked(player, target);
             return DistortionResult.PROTECTED_NOTIFIED;
@@ -228,7 +226,7 @@ public final class MentalIntrusionManager {
                 MentaloutConfig.sensoryDistortionCost(player, level)
         );
         cost *= MentaloutControlCost.multiplier(player, target);
-        if (!AbilitySystemServer.getSystem(player).replacePermanentOccupation(
+        if (!ABILITIES.system(player).replacePermanentOccupation(
                 player.getUUID(),
                 cost,
                 skill
@@ -259,7 +257,7 @@ public final class MentalIntrusionManager {
                     SensoryDistortion.class, true);
             return DistortionResult.STARTED;
         } catch (RuntimeException exception) {
-            AbilitySystemServer.getSystem(player).releaseMaintenanceOccupation(
+            ABILITIES.system(player).releaseMaintenanceOccupation(
                     player.getUUID(),
                     skill.getKeyString()
             );
@@ -286,7 +284,7 @@ public final class MentalIntrusionManager {
                     ? Math.max(128.0, MentaloutConfig.intrusionMaximumDistance(player))
                     : MentaloutConfig.intrusionMaximumDistance(player);
             var protectedTarget = MentalControlRuntime.isProtectedTarget(target);
-            var pvpProtected = PvpSetting.shouldPrevent(player, target);
+            var pvpProtected = COMBAT.preventsPvp(player, target);
             if (!player.isAlive()
                     || !AddonSkills.MENTAL_INTRUSION.get().isEnabled(player)
                     || target.isRemoved()
@@ -313,7 +311,7 @@ public final class MentalIntrusionManager {
                     ? Math.max(128.0, MentaloutConfig.intrusionMaximumDistance(player))
                     : MentaloutConfig.intrusionMaximumDistance(player);
             var protectedTarget = MentalControlRuntime.isProtectedTarget(target);
-            var pvpProtected = PvpSetting.shouldPrevent(player, target);
+            var pvpProtected = COMBAT.preventsPvp(player, target);
             if (!player.isAlive()
                     || !AddonSkills.SENSORY_DISTORTION.get().isEnabled(player)
                     || target.isRemoved()
@@ -440,7 +438,7 @@ public final class MentalIntrusionManager {
         var session = SESSIONS.remove(controllerId);
         if (session == null) return;
         AbilityCastPresentation.clearPose(session.player, SkillCastPoseId.MENTAL_TEMPLE_FOCUS, MentalIntrusionManager.class);
-        var system = AbilitySystemServer.getSystem(session.player);
+        var system = ABILITIES.system(session.player);
         if (session.ownsOccupation) {
             system.releaseMaintenanceOccupation(controllerId, AddonSkills.MENTAL_INTRUSION.get().getKeyString());
         }
@@ -457,7 +455,7 @@ public final class MentalIntrusionManager {
                 SensoryDistortion.class, false);
         session.closeAfterimageMovement();
         session.handle.close();
-        AbilitySystemServer.getSystem(session.player).releaseMaintenanceOccupation(
+        ABILITIES.system(session.player).releaseMaintenanceOccupation(
                 controllerId,
                 AddonSkills.SENSORY_DISTORTION.get().getKeyString()
         );

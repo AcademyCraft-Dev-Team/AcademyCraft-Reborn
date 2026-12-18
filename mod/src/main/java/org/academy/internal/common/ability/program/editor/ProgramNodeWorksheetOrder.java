@@ -2,7 +2,7 @@ package org.academy.internal.common.ability.program.editor;
 
 import org.academy.api.common.ability.program.ProgramBindings;
 import net.minecraft.resources.Identifier;
-import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog.Group;
+import org.academy.api.common.ability.program.ProgramCatalogs.Group;
 
 import java.util.HashMap;
 import java.util.Map;

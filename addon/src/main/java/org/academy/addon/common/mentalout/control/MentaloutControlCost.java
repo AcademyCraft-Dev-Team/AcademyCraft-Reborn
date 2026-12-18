@@ -2,7 +2,8 @@ package org.academy.addon.common.mentalout.control;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
-import org.academy.internal.server.ability.AbilitySystemServer;
+
+import static org.academy.AcademyServices.ABILITIES;
 
 public final class MentaloutControlCost {
     private static final double BASE_MAX_HEALTH_THRESHOLD = 10.0;
@@ -14,7 +15,7 @@ public final class MentaloutControlCost {
     }
 
     public static float multiplier(ServerPlayer controller, LivingEntity subject) {
-        var abilityStrength = AbilitySystemServer.getSystem(controller)
+        var abilityStrength = ABILITIES.system(controller)
                 .getPlayerAbilityPowerMultiplier(controller.getUUID());
         return multiplierFor(subject.getMaxHealth(), abilityStrength);
     }

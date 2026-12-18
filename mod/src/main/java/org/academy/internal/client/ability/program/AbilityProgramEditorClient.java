@@ -20,11 +20,11 @@ import org.academy.api.common.ability.AbilityCategory;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.gson.TypeHandler;
-import org.academy.internal.client.ability.program.ModularProgramEditorSession;
+import org.academy.api.client.ability.program.ModularProgramEditorSession;
 import org.academy.internal.client.ability.program.ModularProgramScreen;
-import org.academy.internal.common.ability.AbilityCategoryNames;
+import org.academy.api.common.ability.AbilityCategoryNames;
 import org.academy.internal.common.ability.program.*;
-import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
+import org.academy.api.common.ability.program.compile.ProgramBookCodec;
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
 import org.academy.internal.common.ability.program.migrate.ProgramGraphMigrations;
 import org.academy.internal.common.ability.program.migrate.ProgramStoredGraphRecovery;
@@ -737,7 +737,7 @@ public final class AbilityProgramEditorClient {
         executionSequence = 0L;
     }
 
-    private static final class Session implements ModularProgramEditorSession {
+    private static final class Session implements ModularProgramEditorSession<ModularProgramScreen> {
         private final AbilityCategory category;
         private final State state;
         private final UUID playerId;

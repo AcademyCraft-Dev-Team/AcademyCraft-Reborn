@@ -1,31 +1,32 @@
 package org.academy.addon.common.darkmatter.program;
 
 import com.google.gson.JsonObject;
+import org.academy.api.common.ability.program.ProgramCatalogs;
 import org.academy.api.common.ability.program.ProgramLimits;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
-import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
-import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 
 import java.util.HashMap;
+
+import static org.academy.AcademyServices.PROGRAM_CATALOGS;
+import static org.academy.AcademyServices.PROGRAM_RUNTIME;
 
 public final class DarkmatterProgramDefinition {
     private DarkmatterProgramDefinition() {
     }
 
-    public static AbilityProgramDefinition create() {
+    public static ProgramCatalogs.Definition create() {
         var category = DarkmatterProgramNodeCatalog.DARKMATTER;
-        var entryId = BaseAbilityProgramDefinition.entryId(category);
-        var entryType = BaseAbilityProgramDefinition.entryType(category);
+        var entryId = PROGRAM_RUNTIME.entryId(category);
+        var entryType = PROGRAM_RUNTIME.entryType(category);
         var types = new HashMap<>(DarkmatterProgramNodeCatalog.INSTANCE.types());
         types.put(entryId, entryType);
 
-        var editor = ProgramEditorNodeCatalog.builder(category)
+        var editor = PROGRAM_CATALOGS.builder(category)
                 .includeCommonNodes()
                 .add(
                         entryId,
                         entryType,
                         new JsonObject(),
-                        ProgramEditorNodeCatalog.Group.FLOW,
+                        ProgramCatalogs.Group.FLOW,
                         "screen.academy.program.node.on_cast",
                         "screen.academy.program.port.",
                         null
@@ -45,14 +46,14 @@ public final class DarkmatterProgramDefinition {
                     type,
                     configuration,
                     id.getPath().contains("/target/") || id.getPath().contains("/query/")
-                            ? ProgramEditorNodeCatalog.Group.TARGET
-                            : ProgramEditorNodeCatalog.Group.ACTION,
+                            ? ProgramCatalogs.Group.TARGET
+                            : ProgramCatalogs.Group.ACTION,
                     "screen.academy.program.darkmatter.node." + suffix,
                     "screen.academy.program.port.",
                     null
             );
         });
-        return new AbilityProgramDefinition(
+        return PROGRAM_CATALOGS.define(
                 category,
                 types,
                 org.academy.addon.AddonFactorNodes.include(category, types, editor, DarkmatterProgramExecutionBridge.categoryExecutors()),

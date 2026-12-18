@@ -1,18 +1,19 @@
 package org.academy.internal.client.ability.program;
 
+import org.academy.api.client.ability.program.ProgramEditors;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
 import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
 import org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds;
 import org.academy.internal.common.ability.program.ProgramVm;
-import org.academy.internal.common.ability.program.ProgramVmResult;
+import org.academy.api.common.ability.program.ProgramVmResult;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -26,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProgramTaskPreviewTest {
     @Test
     void readsCurrentConfigurationsAndKnownDefaultsWithoutEvaluatingTargetsOrPrices() {
-        var kind = ProgramTaskTemplates.Kind.ACCELERATOR_GUIDE_STRUCTURE;
+        var kind = ProgramEditors.Kind.ACCELERATOR_GUIDE_STRUCTURE;
         var definition = AbilityProgramDefinitions.require(kind.category());
         var program = ProgramTaskTemplates.create(empty(kind.category()), definition,
                 ProgramTaskTemplates.requiredCapabilities(definition, kind), kind);
@@ -44,7 +45,7 @@ class ProgramTaskPreviewTest {
 
     @Test
     void sampledInputsRemainConnectionsAndDoNotPretendToBeLiveValues() {
-        var kind = ProgramTaskTemplates.Kind.TELEPORT_CHECKED_FORWARD;
+        var kind = ProgramEditors.Kind.TELEPORT_CHECKED_FORWARD;
         var definition = DeclaredProgramDefinitionFixture.require(kind.category());
         var program = ProgramTaskTemplates.create(empty(kind.category()), definition,
                 ProgramTaskTemplates.requiredCapabilities(definition, kind), kind);

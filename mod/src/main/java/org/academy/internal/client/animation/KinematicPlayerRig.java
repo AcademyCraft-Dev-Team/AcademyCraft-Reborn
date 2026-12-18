@@ -1,5 +1,6 @@
 package org.academy.internal.client.animation;
 
+import org.academy.api.client.animation.MotionCurves;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.util.Mth;

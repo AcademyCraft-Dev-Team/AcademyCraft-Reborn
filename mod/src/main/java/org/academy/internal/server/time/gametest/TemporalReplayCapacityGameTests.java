@@ -32,7 +32,7 @@ public final class TemporalReplayCapacityGameTests {
 
     @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
-        event.registerTest(AcademyCraft.academy("time_replay_capacity"), new Instance(org.academy.internal.common.gametest.GameTestData.of(
+        event.registerTest(AcademyCraft.academy("time_replay_capacity"), new Instance(org.academy.api.common.gametest.GameTestData.of(
                 environment, Identifier.withDefaultNamespace("empty"), 40, 0, true,
                 Rotation.NONE, false, 1, 1, false, 16)));
     }

@@ -17,7 +17,7 @@ import org.academy.api.common.ability.LearningHelper
 import org.academy.api.common.ability.Skill
 import org.academy.api.common.registries.Registries
 import org.academy.api.common.util.L10n
-import org.academy.internal.client.hud.HudLayout
+import org.academy.api.client.hud.HudLayout
 import java.util.concurrent.ConcurrentHashMap
 import java.util.function.BooleanSupplier
 import java.util.function.Supplier

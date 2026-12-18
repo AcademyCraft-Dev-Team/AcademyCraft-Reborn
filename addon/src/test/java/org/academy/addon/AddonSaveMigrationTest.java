@@ -1,8 +1,6 @@
 package org.academy.addon;
 
 import org.academy.addon.registry.DarkmatterStateStore;
-import org.academy.internal.server.world.level.storage.PlayerData;
-import org.academy.internal.server.world.level.storage.WorldData;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -12,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
 
+import static org.academy.AcademyServices.ABILITIES;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AddonSaveMigrationTest {
@@ -31,16 +30,16 @@ class AddonSaveMigrationTest {
                   "academy:precision_operation":{"proficiency":2345.0}
                 }}}}
                 """.formatted(PLAYER_ID));
-        var skills = WorldData.getWorldData(file.toFile()).getPlayers().get(PLAYER_ID).getSkillDataMap();
+        var skills = ABILITIES.getWorldData(file.toFile()).getPlayers().get(PLAYER_ID).getSkillDataMap();
         assertEquals(1234f, skills.get("academy:darkmatter_interference").getProficiency());
         assertEquals(2345f, skills.get("academy:wide_area_interference").getProficiency());
     }
 
     @Test
     void migratesLegacyStateOnce() {
-        var player = WorldData.createGson().fromJson("""
+        var player = ABILITIES.readPlayer("""
                 {"darkmatterState":{}}
-                """, PlayerData.class);
+                """);
         assertNotNull(player.getLegacyState("darkmatterState"));
         assertSame(DarkmatterStateStore.get(player), DarkmatterStateStore.get(player));
         assertNull(player.getLegacyState("darkmatterState"));
@@ -72,7 +71,7 @@ class AddonSaveMigrationTest {
 
         var file = folder.resolve("world.json");
         Files.writeString(file, json);
-        var worldData = WorldData.getWorldData(file.toFile());
+        var worldData = ABILITIES.getWorldData(file.toFile());
 
         var player = worldData.getPlayers().get(PLAYER_ID);
         var generation = player.getSkillDataMap().get("academy:darkmatter_generation");

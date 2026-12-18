@@ -1,14 +1,15 @@
 package org.academy.internal.client.ability.program;
 
+import org.academy.api.client.ability.program.ProgramEditors.Layer;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.ProgramNodeExtension;
 import org.academy.api.common.ability.program.ProgramNodeRole;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog.Entry;
-import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog.Group;
-import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog.PresentationStatus;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.ProgramCatalogs.Group;
+import org.academy.api.common.ability.program.ProgramCatalogs.PresentationStatus;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -43,15 +44,6 @@ public final class ProgramPaletteCatalog {
     private static final Set<Identifier> COMMON_ACTIONS = Set.of(core("action/cast_skill"), core("action/chat_text"));
 
     private ProgramPaletteCatalog() {
-    }
-
-    public enum Layer {
-        COMMON,
-        ADVANCED;
-
-        public String translationKey() {
-            return "screen.academy.program.palette.layer." + name().toLowerCase(Locale.ROOT);
-        }
     }
 
     public record Card(

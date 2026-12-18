@@ -197,7 +197,7 @@ public final class ProgramFactorAbilityNodes {
         for (var entry : ENTRIES) {
             if (entry.id().equals(id)) {
                 var config = entry.encodeDefault();
-                if (id.equals(org.academy.internal.common.ability.program.registry.CommonProgramNodeIds.FACTOR_VECTOR_PUSH)) {
+                if (id.equals(org.academy.api.common.ability.program.registry.CommonProgramNodeIds.FACTOR_VECTOR_PUSH)) {
                     config.addProperty("kind", "entity");
                 } else if (id.getPath().equals("program/core/action/factor_magnetic_push")) {
                     config.addProperty("force_magnetize", false);

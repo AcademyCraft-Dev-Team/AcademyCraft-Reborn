@@ -1,7 +1,11 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.api.common.ability.program.ProgramBlockEvent;
+import org.academy.api.common.ability.program.ProgramCategoryHooks;
+import org.academy.api.common.ability.program.ProgramRunTrace;
+import org.academy.api.common.ability.program.ProgramVmDiagnostic;
+import org.academy.api.common.ability.program.ProgramVmResult;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
-
 import org.jspecify.annotations.Nullable;
 import net.minecraft.resources.Identifier;
 
@@ -13,7 +17,7 @@ import java.util.OptionalDouble;
 import java.util.UUID;
 import java.util.function.Consumer;
 
-public final class ProgramInvocationContext {
+public final class ProgramInvocationContext implements org.academy.api.common.ability.program.ProgramRuntime.Invocation {
     private final UUID programId;
     private final int slot;
     private final ProgramTriggers.Type trigger;

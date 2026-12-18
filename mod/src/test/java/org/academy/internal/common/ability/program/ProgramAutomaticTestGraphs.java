@@ -1,8 +1,10 @@
 package org.academy.internal.common.ability.program;
+
 import com.google.gson.JsonParser;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.*;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+
 import java.util.*;
 import java.nio.charset.StandardCharsets;
 

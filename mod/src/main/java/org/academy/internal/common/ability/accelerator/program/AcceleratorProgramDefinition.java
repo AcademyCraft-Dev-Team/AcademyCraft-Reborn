@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.accelerator.program;
 
+import org.academy.api.common.ability.program.ProgramCatalogs;
+import org.academy.api.common.ability.accelerator.program.AcceleratorProgramNodeIds;
 import com.google.gson.JsonObject;
 import org.academy.api.common.ability.program.ProgramLimits;
 import org.academy.internal.common.ability.accelerator.skills.lv2.KineticEnergyApplied;
@@ -26,7 +28,7 @@ public final class AcceleratorProgramDefinition {
                         entryId,
                         entryType,
                         new JsonObject(),
-                        ProgramEditorNodeCatalog.Group.FLOW,
+                        ProgramCatalogs.Group.FLOW,
                         "screen.academy.program.node.on_cast",
                         "screen.academy.program.port.",
                         null
@@ -64,10 +66,10 @@ public final class AcceleratorProgramDefinition {
                     type,
                     configuration,
                     id.getPath().contains("/target/")
-                            ? ProgramEditorNodeCatalog.Group.TARGET
+                            ? ProgramCatalogs.Group.TARGET
                             : id.getPath().contains("/logic/")
-                            ? ProgramEditorNodeCatalog.Group.LOGIC
-                            : ProgramEditorNodeCatalog.Group.ACTION,
+                            ? ProgramCatalogs.Group.LOGIC
+                            : ProgramCatalogs.Group.ACTION,
                     "screen.academy.program.accelerator.node." + suffix,
                     "screen.academy.program.port.",
                     null

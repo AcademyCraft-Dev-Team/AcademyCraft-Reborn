@@ -11,13 +11,13 @@ import org.academy.addon.common.darkmatter.creature.DarkmatterCreatureBlueprint;
 import org.academy.addon.common.darkmatter.skills.lv4.DarkmatterCreation;
 import org.academy.addon.common.world.entity.ability.DarkmatterBeetle;
 import org.academy.addon.registry.AddonEntityTypes;
+import org.academy.api.client.gui.chrome.SkillGuiTokens;
+import org.academy.api.client.gui.chrome.SkillPanelScaffold;
+import org.academy.api.client.gui.chrome.TerminalFrameWidget;
 import org.academy.api.client.gui.layout.Gravity;
 import org.academy.api.client.gui.layout.SizeMode;
 import org.academy.api.client.gui.screen.UiScreen;
 import org.academy.api.client.gui.widget.*;
-import org.academy.internal.client.gui.chrome.SkillGuiTokens;
-import org.academy.internal.client.gui.chrome.SkillPanelScaffold;
-import org.academy.internal.client.gui.chrome.TerminalFrameWidget;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 

@@ -1,15 +1,16 @@
 package org.academy.internal.common.ability.program.editor;
 
+import org.academy.api.common.ability.program.ProgramCatalogs;
+import org.academy.api.common.ability.program.ProgramCatalogs.Group;
+import org.academy.api.common.ability.program.ProgramCatalogs.PresentationStatus;
 import org.academy.internal.common.ability.program.ProgramTriggers;
 import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.ProgramNodeExtensionIndex;
-import org.academy.internal.common.ability.program.registry.ProgramNodeLookup;
-import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds;
+import org.academy.api.common.ability.accelerator.program.AcceleratorProgramNodeIds;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds;
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeIds;
-
 import com.google.gson.JsonElement;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
@@ -23,7 +24,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
-public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
+public final class ProgramEditorNodeCatalog implements ProgramCatalogs.Catalog {
     private static final Comparator<Entry> PRESENTATION_ORDER = Comparator.comparing(Entry::group)
             .thenComparing(entry -> entry.group() == Group.ACTION && entry.categoryRestricted())
             .thenComparingInt(entry -> ProgramNodeWorksheetOrder.index(entry.id()))
@@ -410,38 +411,6 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
         }
     }
 
-    public enum Group {
-        TARGET,
-        COLLECTION,
-        FILTER,
-        LOGIC,
-        FLOW,
-        ACTION,
-        VALUE
-    }
-
-    public enum PresentationStatus {
-        AVAILABLE(null, null),
-        INTERNAL(null, null),
-        RETIRED("screen.academy.program.presentation.retired",
-                "screen.academy.program.presentation.retired.description"),
-        COMPATIBILITY("screen.academy.program.presentation.compatibility",
-                "screen.academy.program.presentation.compatibility.description"),
-        UNRELEASED("screen.academy.program.presentation.unreleased",
-                "screen.academy.program.presentation.unreleased.description");
-
-        private final @Nullable String titleTranslationKey;
-        private final @Nullable String descriptionTranslationKey;
-
-        PresentationStatus(@Nullable String titleTranslationKey, @Nullable String descriptionTranslationKey) {
-            this.titleTranslationKey = titleTranslationKey;
-            this.descriptionTranslationKey = descriptionTranslationKey;
-        }
-
-        public @Nullable String titleTranslationKey() { return titleTranslationKey; }
-        public @Nullable String descriptionTranslationKey() { return descriptionTranslationKey; }
-    }
-
     public record Entry(
             Identifier id,
             ProgramNodeType<?> type,
@@ -453,7 +422,7 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
             String portTranslationPrefix,
             boolean visible,
             @Nullable Object metadata
-    ) {
+    ) implements ProgramCatalogs.Entry {
         public Entry {
             defaultConfiguration = defaultConfiguration.deepCopy();
             if (translationKey == null || translationKey.isBlank()) {
@@ -532,7 +501,7 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
         }
     }
 
-    public static final class Builder {
+    public static final class Builder implements ProgramCatalogs.Builder {
         public Builder addCoreNode(Identifier id, ProgramNodeType<?> type, JsonElement config) {
             return add(id, type, config, commonGroup(id, type.role()),
                     "screen.academy.program.node." + id.getPath().replaceFirst("^program/core/", "").replace('/', '.'),

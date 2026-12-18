@@ -1,26 +1,19 @@
 package org.academy.addon;
 
-import org.academy.internal.common.ability.program.precision.PrecisionGraph;
-
-import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
-
-import org.academy.internal.common.ability.program.editor.PrecisionProgramExporter;
-
-import org.academy.internal.common.ability.program.editor.PrecisionProgramImporter;
-
-import org.academy.internal.common.ability.program.compile.ProgramGraphValidator;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeIds;
-import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeCatalog;
-import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeIds;
-
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
-import org.academy.internal.common.ability.program.precision.PrecisionGraph;
+import org.academy.api.common.ability.program.editor.PrecisionProgramExporter;
+import org.academy.api.common.ability.program.editor.PrecisionProgramImporter;
+import org.academy.api.common.ability.program.precision.PrecisionGraph;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;
 
+import static org.academy.AcademyServices.PROGRAM_CATALOGS;
+import static org.academy.AcademyServices.PROGRAM_RUNTIME;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PrecisionProgramImporterTest {
@@ -64,7 +57,7 @@ class PrecisionProgramImporterTest {
         );
         var imported = PrecisionProgramImporter.importGraph(source);
 
-        var mentalout = ProgramGraphValidator.validate(
+        var mentalout = PROGRAM_RUNTIME.validate(
                 imported.graph(),
                 new ProgramCompileContext(
                         PrecisionProgramNodeCatalog.CONTROL,
@@ -73,7 +66,7 @@ class PrecisionProgramImporterTest {
                 ),
                 PrecisionProgramNodeCatalog.INSTANCE
         );
-        var meltdowner = ProgramGraphValidator.validate(
+        var meltdowner = PROGRAM_RUNTIME.validate(
                 imported.graph(),
                 new ProgramCompileContext(
                         AcademyCraft.academy("meltdowner"),
@@ -189,9 +182,9 @@ class PrecisionProgramImporterTest {
                 imported.graph(),
                 imported.editorLayout()
         );
-        var document = new ProgramEditorDocument(
+        var document = PROGRAM_CATALOGS.document(
                 program,
-                AbilityProgramDefinitions.precision(),
+                PROGRAM_CATALOGS.precision(),
                 Set.of()
         );
 

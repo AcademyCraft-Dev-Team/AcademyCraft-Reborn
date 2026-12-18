@@ -1,7 +1,6 @@
 package org.academy.internal.common.ability.aeromanip.skills.lv4;
 
 import org.academy.api.server.ability.ServerAddonHooks;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -32,7 +31,7 @@ import org.academy.internal.common.ability.aeromanip.Aeromanip;
 import org.academy.internal.common.ability.aeromanip.config.AeromanipConfig;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.ability.AbilitySystemServer;
-import org.academy.internal.server.ability.SkillFlightController;
+import org.academy.api.server.ability.SkillFlightController;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;

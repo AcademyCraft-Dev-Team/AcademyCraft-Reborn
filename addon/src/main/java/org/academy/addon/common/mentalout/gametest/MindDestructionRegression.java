@@ -1,7 +1,5 @@
 package org.academy.addon.common.mentalout.gametest;
 
-import org.academy.addon.registry.AddonAbilityCategories;
-
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -15,24 +13,24 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.storage.ServerLevelData;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import org.academy.AcademyCraft;
-import org.academy.api.common.entitycontrol.*;
-import org.academy.api.server.ability.AbilityResourceAccount;
-import org.academy.api.server.time.TemporalApi;
-import org.academy.api.server.time.TemporalChannel;
-import org.academy.internal.common.ability.Skills;
 import org.academy.addon.common.mentalout.control.MentalControlEvents;
 import org.academy.addon.common.mentalout.resistance.MentalResistanceManager;
 import org.academy.addon.common.mentalout.skills.lv5.MindDestruction;
-import org.academy.internal.common.skilldata.OutputControlData;
-import org.academy.internal.common.world.damagesource.PvpSetting;
-import org.academy.internal.server.ability.AbilitySystemServer;
-import org.academy.internal.server.ability.gametest.AbilityGameTestSetup;
-import org.academy.internal.server.ability.electromaster.MagneticFieldEffects;
-import org.academy.internal.server.damage.HealthLossGuards;
+import org.academy.addon.registry.AddonAbilityCategories;
+import org.academy.api.common.entitycontrol.*;
+import org.academy.api.common.skilldata.OutputControlData;
+import org.academy.api.server.ability.AbilityResourceAccount;
+import org.academy.api.server.time.TemporalApi;
+import org.academy.api.server.time.TemporalChannel;
 
 import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Map;
+
+import static org.academy.AcademyServices.ABILITIES;
+import static org.academy.AcademyServices.ABILITY_TESTS;
+import static org.academy.AcademyServices.COMBAT;
+import static org.academy.AcademyServices.SKILL_ACTIONS;
 
 final class MindDestructionRegression {
     private static final Identifier SOURCE = AcademyCraft.academy("test_mind_destruction");
@@ -49,7 +47,7 @@ final class MindDestructionRegression {
         } finally {
             MindDestruction.releaseEntity(controller.getUUID());
             for (var entity : List.of(immune, resistant, plain, player)) {
-                MagneticFieldEffects.setPassives(entity, false);
+                SKILL_ACTIONS.setPassives(entity, false);
                 MentalResistanceManager.releaseEntity(entity.getUUID());
                 MentalImmunity.set(entity, SOURCE, Component.empty(), false);
             }
@@ -77,9 +75,9 @@ final class MindDestructionRegression {
                 "Stripping must release the cast's reaction slowdown");
         MentalControlApi.apply(ControlRequest.permanent(controller, immune, SOURCE, 100,
                 new ControlDirective.FreezeAi())).close();
-        for (var i = 0; i < 25; i++) MagneticFieldEffects.setPassives(immune, true);
+        for (var i = 0; i < 25; i++) SKILL_ACTIONS.setPassives(immune, true);
         helper.assertTrue(!MentalImmunity.isImmune(immune), "Passive registration cannot restore stripped immunity");
-        MagneticFieldEffects.setPassives(immune, false);
+        SKILL_ACTIONS.setPassives(immune, false);
         MindDestruction.tick(server);
         helper.assertValueEqual(immune.getHealth(), 1.0f, "A terminated cast must not pulse again");
 
@@ -91,10 +89,10 @@ final class MindDestructionRegression {
 
         MentalControlApi.restoreMentalProtection(immune);
         immune.setHealth(20);
-        var system = AbilitySystemServer.getSystem(controller);
-        system.addPlayerSkill(controller, Skills.OUTPUT_CONTROL.get().getKeyString());
+        var system = ABILITIES.system(controller);
+        system.addPlayerSkill(controller, SKILL_ACTIONS.outputControl().getKeyString());
         var output = (OutputControlData) system.getPlayerData(controller.getUUID()).getSkillDataMap()
-                .get(Skills.OUTPUT_CONTROL.get().getKeyString());
+                .get(SKILL_ACTIONS.outputControl().getKeyString());
         output.setAbilityOutput(3);
         try {
             pulse(server, start(controller, immune, false));
@@ -118,13 +116,13 @@ final class MindDestructionRegression {
         }
 
         var budget = new Budget();
-        HealthLossGuards.set(immune, SOURCE, budget, 1, true);
+        COMBAT.setLossGuard(immune, SOURCE, budget, 1, true);
         try {
             pulse(server, start(controller, immune, false));
             helper.assertValueEqual(immune.getHealth(), 5.0f, "Resource protection must absorb before lethal protection");
             helper.assertTrue(!MentalImmunity.isSuppressed(immune), "Fully absorbed damage must not strip defenses");
         } finally {
-            HealthLossGuards.set(immune, SOURCE, budget, 1, false);
+            COMBAT.setLossGuard(immune, SOURCE, budget, 1, false);
             MindDestruction.releaseTarget(immune.getUUID());
         }
 
@@ -169,7 +167,7 @@ final class MindDestructionRegression {
         helper.assertValueEqual(MentalControlApi.resistanceRemainingTicks(resistant), 0L,
                 "Suppressed tagged entities must not accumulate hidden resistance");
 
-        AbilityGameTestSetup.initialize(helper, player, AddonAbilityCategories.MENTALOUT.get(), 5, 10000);
+        ABILITY_TESTS.initialize(helper, player, AddonAbilityCategories.MENTALOUT.get(), 5, 10000);
         MentalResistanceManager.markAffected(controller, player, true);
         input(player, 1, 1);
         helper.assertTrue(MentalResistanceManager.progress(player) > 0, "Player must have real break-free progress");
@@ -192,8 +190,8 @@ final class MindDestructionRegression {
         helper.assertTrue(MentalResistanceManager.isManuallyResistant(player), "Manual resistance setup must break free");
         player.connection.markClientLoaded();
         player.setGameMode(GameType.SURVIVAL);
-        PvpSetting.trySetPvpEnabled(controller, true);
-        PvpSetting.trySetPvpEnabled(player, true);
+        COMBAT.trySetPvpEnabled(controller, true);
+        COMBAT.trySetPvpEnabled(player, true);
         player.setHealth(5);
         pulse(server, start(controller, player, false));
         helper.assertTrue(player.isAlive() && player.getHealth() == 1 && MentalImmunity.isSuppressed(player),
@@ -208,19 +206,19 @@ final class MindDestructionRegression {
 
     private static void verifyHealthGuard(GameTestHelper helper, LivingEntity target) {
         target.setHealth(10);
-        var preview = HealthLossGuards.protectDeath(target, 1, () -> HealthLossGuards.preview(target, 10, 0));
+        var preview = COMBAT.protectDeath(target, 1, () -> COMBAT.previewHealth(target, 10, 0));
         helper.assertTrue(preview.value() == 1 && !preview.preventedDeath(), "Preview must not commit protection");
-        var rejected = HealthLossGuards.protectDeath(target, 1, () ->
-                HealthLossGuards.commit(target, 10, 0, _ -> false));
+        var rejected = COMBAT.protectDeath(target, 1, () ->
+                COMBAT.commitHealth(target, 10, 0, _ -> false));
         helper.assertTrue(!rejected.preventedDeath(), "A rejected health submission must not report a prevented death");
-        var nested = HealthLossGuards.protectDeath(target, 1, () -> HealthLossGuards.protectDeath(target, 2, () -> {
+        var nested = COMBAT.protectDeath(target, 1, () -> COMBAT.protectDeath(target, 2, () -> {
             target.setHealth(0);
             return target.getHealth();
         }));
         helper.assertTrue(nested.preventedDeath() && nested.value().preventedDeath()
                 && target.getHealth() == 2, "Nested scopes must preserve the strongest floor and report settlement");
         try {
-            HealthLossGuards.protectDeath(target, 1, () -> {
+            COMBAT.protectDeath(target, 1, () -> {
                 throw new IllegalStateException("expected");
             });
         } catch (IllegalStateException expected) {

@@ -1,12 +1,13 @@
 package org.academy.internal.common.ability.program.registry;
 
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.ProgramLimits;
-import org.academy.internal.common.ability.program.ProgramActionTransaction;
+import org.academy.api.common.ability.program.ProgramActionTransaction;
 import org.academy.internal.common.ability.program.ProgramExecutionFrame;
 import org.academy.internal.common.ability.program.ProgramVm;
-import org.academy.internal.common.ability.program.ProgramVmResult;
-import org.academy.internal.common.ability.program.compile.CompiledProgram;
+import org.academy.api.common.ability.program.ProgramVmResult;
+import org.academy.api.common.ability.program.compile.CompiledProgram;
 import org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture;
 
 import java.util.Map;

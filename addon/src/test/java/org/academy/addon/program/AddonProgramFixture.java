@@ -1,63 +1,55 @@
 package org.academy.addon.program;
 
-import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
+import net.minecraft.resources.Identifier;
+import org.academy.api.common.ability.program.ProgramActionTransaction;
+import org.academy.api.common.ability.program.ProgramCatalogs;
+import org.academy.api.common.ability.program.ProgramLimits;
 import org.academy.api.common.ability.program.ProgramNodeType;
-import org.academy.internal.common.ability.program.ProgramGroupAction;
-import org.academy.internal.common.ability.program.ProgramFactorCatalog;
+import org.academy.api.common.ability.program.ProgramVmResult;
+import org.academy.api.common.ability.program.compile.CompiledProgram;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
+
 import java.util.LinkedHashMap;
 
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeCatalog;
-
-import net.minecraft.resources.Identifier;
-import org.academy.api.common.ability.program.ProgramLimits;
-import org.academy.internal.common.ability.program.ProgramActionTransaction;
-import org.academy.internal.common.ability.program.ProgramExecutionFrame;
-import org.academy.internal.common.ability.program.ProgramVm;
-import org.academy.internal.common.ability.program.ProgramVmResult;
-import org.academy.internal.common.ability.program.compile.CompiledProgram;
+import static org.academy.AcademyServices.PROGRAM_CATALOGS;
+import static org.academy.AcademyServices.PROGRAM_RUNTIME;
 
 public final class AddonProgramFixture {
     private AddonProgramFixture() {}
 
-    public static AbilityProgramDefinition require(Identifier category) {
-        var live = AbilityProgramDefinitions.require(category);
-        return new AbilityProgramDefinition(category, live.categoryNodeTypes(), live.categoryExecutors(),
+    public static ProgramCatalogs.Definition require(Identifier category) {
+        var live = PROGRAM_CATALOGS.require(category);
+        return PROGRAM_CATALOGS.define(category, live.categoryNodeTypes(), live.categoryExecutors(),
                 from(live.editorCatalog()), live.limits(), live.spatialLimits());
     }
 
-    public static AbilityProgramDefinition mentalout() {
+    public static ProgramCatalogs.Definition mentalout() {
         return require(PrecisionProgramNodeCatalog.CONTROL);
     }
 
     public static ProgramVmResult execute(Identifier category, CompiledProgram program, long gameTime, Object runtime,
                                           ProgramActionTransaction transaction) {
         int maxNodes = ProgramLimits.DEFAULT.maxNodes();
-        return new ProgramVm.Session(program).run(gameTime, maxNodes * maxNodes + 1, require(category).executors(),
-                new ProgramExecutionFrame(transaction, runtime));
+        return PROGRAM_RUNTIME.session(program).run(gameTime, maxNodes * maxNodes + 1, require(category).executors(),
+                PROGRAM_RUNTIME.frame(transaction, runtime));
     }
 
-    public static ProgramEditorNodeCatalog from(ProgramEditorNodeCatalog live) {
-        var entries = new LinkedHashMap<net.minecraft.resources.Identifier, ProgramEditorNodeCatalog.Entry>();
+    public static ProgramCatalogs.Catalog from(ProgramCatalogs.Catalog live) {
+        var entries = new LinkedHashMap<net.minecraft.resources.Identifier, ProgramCatalogs.Entry>();
         for (var entry : live.entries()) {
-            var group = entry.type() instanceof ProgramGroupAction<?> grouped ? grouped : null;
-            var type = group == null ? entry.type() : group.original();
-            if (type instanceof ProgramFactorCatalog.Adapter<?> adapter && adapter.source().equals(entry.id())) {
-                type = adapter.original();
-            }
+            var type = PROGRAM_CATALOGS.originalType(entry);
             if (type != entry.type()) entry = original(entry, type);
             entries.put(entry.id(), entry);
         }
-        return new ProgramEditorNodeCatalog(live.category(), entries);
+        return PROGRAM_CATALOGS.catalog(live.category(), entries);
     }
 
-    private static <C> ProgramEditorNodeCatalog.Entry original(
-            ProgramEditorNodeCatalog.Entry entry, ProgramNodeType<C> type) {
+    private static <C> ProgramCatalogs.Entry original(
+            ProgramCatalogs.Entry entry, ProgramNodeType<C> type) {
         var configuration = entry.defaultConfiguration();
-        configuration.getAsJsonObject().remove(ProgramGroupAction.MODE);
+        configuration.getAsJsonObject().remove(PROGRAM_CATALOGS.groupMode());
         var decoded = type.configurationCodec().parse(com.mojang.serialization.JsonOps.INSTANCE, configuration).getOrThrow();
-        return new ProgramEditorNodeCatalog.Entry(entry.id(), type, configuration, type.resolvedSchema(decoded),
+        return PROGRAM_CATALOGS.entry(entry.id(), type, configuration, type.resolvedSchema(decoded),
                 entry.group(), entry.displayName(), entry.translationKey(), entry.portTranslationPrefix(),
                 entry.visible(), entry.metadata());
     }

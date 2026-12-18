@@ -1,8 +1,5 @@
 package org.academy.addon.server.ability.darkmatter;
 
-import org.academy.addon.registry.AddonAbilityProfiles;
-import org.academy.addon.registry.AddonSkills;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -11,17 +8,20 @@ import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyCraft;
 import org.academy.addon.common.darkmatter.DarkmatterBlockBehavior;
 import org.academy.addon.common.darkmatter.DarkmatterShape;
-import org.academy.api.common.ability.program.ProgramBlockPosition;
-import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.addon.common.darkmatter.skills.lv1.DarkmatterGeneration;
 import org.academy.addon.common.darkmatter.skills.lv5.DarkmatterSixWings;
 import org.academy.addon.common.world.entity.ability.DarkmatterBeetle;
 import org.academy.addon.common.world.level.block.entity.DarkmatterBlockEntity;
+import org.academy.addon.registry.AddonAbilityProfiles;
+import org.academy.addon.registry.AddonSkills;
 import org.academy.addon.server.ability.DarkmatterEntanglementData;
+import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
 import java.util.function.Predicate;
+
+import static org.academy.AcademyServices.ABILITIES;
 
 public final class DarkmatterEntanglement {
     public static final int PRODUCTION_INTERVAL_TICKS = 20;
@@ -50,7 +50,7 @@ public final class DarkmatterEntanglement {
         if (!enabled(owner)) return false;
         var id = endpoint(owner, target);
         if (id == null) return false;
-        var system = AbilitySystemServer.getSystem(owner);
+        var system = ABILITIES.system(owner);
         var player = owner.getUUID();
         var cp = system.getPlayerAvailableCP(player);
         var resources = org.academy.addon.common.darkmatter.Darkmatter.resourceService();
@@ -133,7 +133,7 @@ public final class DarkmatterEntanglement {
     }
 
     private static boolean enabled(ServerPlayer owner) {
-        var category = AbilitySystemServer.getSystem(owner).getPlayerAbilityCategory(owner.getUUID());
+        var category = ABILITIES.system(owner).getPlayerAbilityCategory(owner.getUUID());
         return owner.isAlive() && !owner.isSpectator() && category != null
                 && category.getKey().equals(AcademyCraft.academy(AddonAbilityProfiles.DARKMATTER));
     }

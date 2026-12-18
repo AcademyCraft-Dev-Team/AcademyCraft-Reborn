@@ -4,7 +4,7 @@ import net.minecraft.network.chat.Component;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramDiagnostic;
 import org.academy.api.common.ability.program.ProgramGraph;
-import org.academy.internal.common.ability.program.ProgramVmDiagnostic;
+import org.academy.api.common.ability.program.ProgramVmDiagnostic;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 import org.jspecify.annotations.Nullable;
 

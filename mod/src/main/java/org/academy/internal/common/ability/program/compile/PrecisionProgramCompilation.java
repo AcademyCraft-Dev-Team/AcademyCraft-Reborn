@@ -1,13 +1,13 @@
 package org.academy.internal.common.ability.program.compile;
 
-import org.academy.internal.common.ability.program.editor.PrecisionProgramImporter;
+import org.academy.api.common.ability.program.compile.ProgramCompileResult;
+import org.academy.api.common.ability.program.editor.PrecisionProgramImporter;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramDiagnostic;
 import org.academy.api.common.ability.program.ProgramDiagnosticCode;
 import org.academy.api.common.ability.program.ProgramGraph;
-import org.academy.internal.common.ability.program.precision.PrecisionGraph;
+import org.academy.api.common.ability.program.precision.PrecisionGraph;
 
 import java.util.List;
 import java.util.Set;

@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.program.registry;
 
+import org.academy.api.common.ability.program.ProgramCatalogs;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
-
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
@@ -26,7 +26,7 @@ public final class BaseAbilityProgramDefinition {
                         entryId,
                         entryType,
                         new JsonObject(),
-                        ProgramEditorNodeCatalog.Group.FLOW,
+                        ProgramCatalogs.Group.FLOW,
                         "screen.academy.program.node.on_cast",
                         "screen.academy.program.port.",
                         null

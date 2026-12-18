@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.flight;
 
+import org.academy.api.common.ability.WingPose;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -36,18 +37,18 @@ public final class WingFlightPose {
                 || verticalSpeed >= COASTING_MIN_VERTICAL_SPEED);
     }
 
-    public static Pose coastingPose(Avatar avatar) {
-        return isCoasting(avatar.getDeltaMovement()) ? Pose.SLOW : Pose.IDLE;
+    public static WingPose coastingPose(Avatar avatar) {
+        return isCoasting(avatar.getDeltaMovement()) ? WingPose.SLOW : WingPose.IDLE;
     }
 
     public static boolean usesCompactCollision(Avatar avatar) {
         return hasActiveWing(avatar)
-                && avatar.getData(AttachmentTypes.WING_FLIGHT_POSE.get()) == Pose.FAST;
+                && avatar.getData(AttachmentTypes.WING_FLIGHT_POSE.get()) == WingPose.FAST;
     }
 
     public static boolean hasActiveFlightPose(Avatar avatar) {
         return hasActiveWing(avatar)
-                && avatar.getData(AttachmentTypes.WING_FLIGHT_POSE.get()) != Pose.IDLE;
+                && avatar.getData(AttachmentTypes.WING_FLIGHT_POSE.get()) != WingPose.IDLE;
     }
 
     public static boolean hasActiveWing(Avatar avatar) {
@@ -57,19 +58,10 @@ public final class WingFlightPose {
                 || avatar.getData(AttachmentTypes.ACTIVATED_PLATINUM_WING.get());
     }
 
-    public static void sync(ServerPlayer player, Pose pose) {
+    public static void sync(ServerPlayer player, WingPose pose) {
         var type = AttachmentTypes.WING_FLIGHT_POSE.get();
         if (player.getData(type) == pose) return;
         player.setData(type, pose);
         player.syncData(type);
-    }
-
-    public enum Pose {
-        IDLE,
-        SLOW,
-        FAST;
-
-        public static final StreamCodec<ByteBuf, Pose> STREAM_CODEC =
-                ByteBufCodecs.idMapper(index -> values()[index], Enum::ordinal);
     }
 }

@@ -30,7 +30,7 @@ import org.academy.internal.client.render.effect.TickingVfx;
 import org.academy.internal.client.render.effect.VfxContexts;
 import org.academy.internal.client.render.vfxgraph.wind.VortexRenderBudget;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.VortexAttackPattern;
-import org.academy.internal.common.ability.development.AbilityDevelopmentProfiles;
+import org.academy.api.common.ability.development.AbilityDevelopmentProfiles;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.joml.FrustumIntersection;
 import org.joml.Matrix4f;

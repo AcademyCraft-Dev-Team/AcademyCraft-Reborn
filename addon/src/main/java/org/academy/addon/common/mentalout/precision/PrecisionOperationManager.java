@@ -1,7 +1,5 @@
 package org.academy.addon.common.mentalout.precision;
 
-import org.academy.internal.common.ability.program.precision.PrecisionGraph;
-
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
 import io.netty.handler.codec.EncoderException;
@@ -12,19 +10,17 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
-import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.addon.client.mentalout.PrecisionOperationClient;
 import org.academy.addon.common.mentalout.control.MentaloutRequestGuard;
 import org.academy.addon.common.mentalout.skills.lv5.PrecisionOperation;
-import org.academy.internal.common.ability.program.*;
-import org.academy.internal.common.ability.program.compile.CompiledProgram;
-import org.academy.internal.common.ability.program.compile.PrecisionProgramCompilation;
-import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
-import org.academy.internal.common.ability.program.registry.PrecisionProgramNodeIds;
 import org.academy.addon.registry.AddonPacketTypes;
 import org.academy.api.common.ability.data.SkillData;
+import org.academy.api.common.ability.program.ProgramRuntime.*;
+import org.academy.api.common.ability.program.ProgramRuntime;
+import org.academy.api.common.ability.program.compile.CompiledProgram;
+import org.academy.api.common.ability.program.compile.ProgramBookCodec;
+import org.academy.api.common.ability.program.precision.PrecisionGraph;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
 import org.misaka.api.common.network.annotation.PacketTarget;
@@ -37,9 +33,13 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.academy.AcademyServices.ABILITIES;
+import static org.academy.AcademyServices.PROGRAM_CATALOGS;
+import static org.academy.AcademyServices.PROGRAM_RUNTIME;
+
 public final class PrecisionOperationManager {
     private static final String LEGACY_SKILL_KEY = "academy:precision_operation";
-    private static final int SLOT_COUNT = AbilityProgramManager.SLOT_COUNT;
+    private static final int SLOT_COUNT = ProgramRuntime.SLOT_COUNT;
     private static final Map<UUID, CachedPrograms> COMPILED = new HashMap<>();
     private static boolean serverInitialized;
 
@@ -53,7 +53,7 @@ public final class PrecisionOperationManager {
     }
 
     public static PrecisionOperation.Data getOrCreateData(ServerPlayer player) {
-        var system = AbilitySystemServer.getSystem(player);
+        var system = ABILITIES.system(player);
         var playerData = system.getPlayerData(player.getUUID());
         if (playerData == null) return new PrecisionOperation.Data();
         var map = playerData.getMutableSkillDataMap();
@@ -112,11 +112,11 @@ public final class PrecisionOperationManager {
         if (abilityProgram == null || abilityProgram.graph().nodes().isEmpty()) {
             return CompiledSlotResult.failure(PrecisionGraph.Diagnostic.EMPTY_PROGRAM, -1);
         }
-        var definition = AbilityProgramDefinitions.precision();
+        var definition = PROGRAM_CATALOGS.precision();
         if (!abilityProgram.category().equals(definition.category())) {
             return CompiledSlotResult.failure(PrecisionGraph.Diagnostic.MALFORMED, -1);
         }
-        var generic = PrecisionProgramCompilation.compile(abilityProgram);
+        var generic = PROGRAM_RUNTIME.compile(abilityProgram);
         if (!generic.valid()) {
             var diagnostic = generic.diagnostics().getFirst();
             return CompiledSlotResult.failure(
@@ -128,8 +128,8 @@ public final class PrecisionOperationManager {
 
     public static void executeTriggered(
             ServerPlayer player,
-            ProgramTriggers.Type trigger,
-            CommonProgramNodeCatalog.MovementCondition movement
+            Trigger trigger,
+            Movement movement
     ) {
         if (!unlocked(player)) return;
         var data = getOrCreateData(player);
@@ -137,25 +137,25 @@ public final class PrecisionOperationManager {
         for (var slot = 0; slot < SLOT_COUNT; slot++) {
             var abilityProgram = data.program(player.getUUID(), slot);
             if (abilityProgram == null) continue;
-            var matches = trigger == ProgramTriggers.Type.HEALTH
-                    ? ProgramTriggers.matchesHealth(
+            var matches = trigger == Trigger.HEALTH
+                    ? PROGRAM_RUNTIME.matchesHealth(
                     abilityProgram, player,
-                    AbilityProgramDefinitions.precision().category(), slot)
-                    : ProgramTriggers.matches(abilityProgram, trigger, movement, gameTime);
+                    PROGRAM_CATALOGS.precision().category(), slot)
+                    : PROGRAM_RUNTIME.matches(abilityProgram, trigger, movement, gameTime);
             if (!matches) continue;
             var compiled = compiled(player, slot);
             if (!compiled.valid()) continue;
             PrecisionOperationRuntime.execute(
                     player, slot, compiled.program(), false,
-                    ProgramTriggers.costMultiplier(abilityProgram));
+                    PROGRAM_RUNTIME.costMultiplier(abilityProgram));
         }
     }
 
     private static boolean unlocked(ServerPlayer player) {
-        var system = AbilitySystemServer.getSystem(player);
+        var system = ABILITIES.system(player);
         var category = system.getPlayerAbilityCategory(player.getUUID());
         return category != null
-                && category.getKey().equals(AbilityProgramDefinitions.precision().category())
+                && category.getKey().equals(PROGRAM_CATALOGS.precision().category())
                 && system.getPlayerLevel(player.getUUID()) >= 5;
     }
 
@@ -254,13 +254,13 @@ public final class PrecisionOperationManager {
                 markSaved(player, data, packet.slot);
                 return;
             }
-            var definition = AbilityProgramDefinitions.precision();
+            var definition = PROGRAM_CATALOGS.precision();
             if (!abilityProgram.category().equals(definition.category())) {
                 result(player, packet.slot, FeedbackType.ERROR, data.revision(),
                         PrecisionGraph.Diagnostic.MALFORMED, -1, -1, 0);
                 return;
             }
-            var generic = PrecisionProgramCompilation.compile(abilityProgram);
+            var generic = PROGRAM_RUNTIME.compile(abilityProgram);
             if (!generic.valid()) {
                 var diagnostic = generic.diagnostics().getFirst();
                 result(player, packet.slot, FeedbackType.ERROR, data.revision(),
@@ -288,7 +288,7 @@ public final class PrecisionOperationManager {
                 PrecisionOperation.Data data,
                 int slot
         ) {
-            var playerData = AbilitySystemServer.getSystem(player).getPlayerData(player.getUUID());
+            var playerData = ABILITIES.system(player).getPlayerData(player.getUUID());
             if (playerData != null) playerData.markDirty();
             COMPILED.remove(player.getUUID());
             result(player, slot, FeedbackType.SAVE, data.revision(),
@@ -320,7 +320,7 @@ public final class PrecisionOperationManager {
                 );
                 return;
             }
-            if (!ProgramTriggers.acceptsManualExecution(compiled.program())) return;
+            if (!PROGRAM_RUNTIME.acceptsManualExecution(compiled.program())) return;
             var execution = PrecisionOperationRuntime.execute(
                     player,
                     packet.slot,

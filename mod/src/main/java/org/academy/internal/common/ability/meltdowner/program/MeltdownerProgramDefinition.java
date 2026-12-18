@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.meltdowner.program;
 
+import org.academy.api.common.ability.program.ProgramCatalogs;
 import com.google.gson.JsonObject;
 import org.academy.api.common.ability.program.ProgramLimits;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
@@ -25,7 +26,7 @@ public final class MeltdownerProgramDefinition {
                         entryId,
                         entryType,
                         new JsonObject(),
-                        ProgramEditorNodeCatalog.Group.FLOW,
+                        ProgramCatalogs.Group.FLOW,
                         "screen.academy.program.node.on_cast",
                         "screen.academy.program.port.",
                         null
@@ -70,8 +71,8 @@ public final class MeltdownerProgramDefinition {
                     type,
                     configuration,
                     id.getPath().contains("/target/")
-                            ? ProgramEditorNodeCatalog.Group.TARGET
-                            : ProgramEditorNodeCatalog.Group.ACTION,
+                            ? ProgramCatalogs.Group.TARGET
+                            : ProgramCatalogs.Group.ACTION,
                     "screen.academy.program.meltdowner.node." + suffix,
                     "screen.academy.program.port.",
                     null

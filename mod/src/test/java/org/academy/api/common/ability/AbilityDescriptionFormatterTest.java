@@ -3,7 +3,7 @@ package org.academy.api.common.ability;
 import com.google.gson.JsonParser;
 import org.academy.AcademyCraft;
 import org.academy.api.server.ability.SkillTuning;
-import org.academy.internal.common.ability.AbilityCategoryNames;
+import org.academy.api.common.ability.AbilityCategoryNames;
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.server.config.AbilityConfig;
 import org.junit.jupiter.api.Test;

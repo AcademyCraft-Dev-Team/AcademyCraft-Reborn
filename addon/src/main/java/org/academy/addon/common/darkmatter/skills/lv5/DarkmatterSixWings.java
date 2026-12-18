@@ -1,22 +1,13 @@
 package org.academy.addon.common.darkmatter.skills.lv5;
 
-import org.academy.api.common.ability.sovereignty.ControlSovereignty;
-
-import org.academy.addon.registry.AddonSkillNames;
-import org.academy.addon.client.AddonResources;
-import org.academy.addon.registry.AddonSkills;
-import org.academy.addon.registry.AddonPacketTypes;
-import org.academy.addon.registry.AddonAbilityCategories;
-import org.academy.addon.registry.AddonAttachmentTypes;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -26,10 +17,19 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraft;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
+import org.academy.addon.client.AddonResources;
+import org.academy.addon.common.darkmatter.damage.DarkmatterSlashDamageSource;
+import org.academy.addon.common.darkmatter.resource.DarkmatterPhase;
+import org.academy.addon.common.darkmatter.skills.lv4.DarkmatterCreation;
+import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
+import org.academy.addon.registry.AddonAbilityCategories;
+import org.academy.addon.registry.AddonAttachmentTypes;
+import org.academy.addon.registry.AddonPacketTypes;
+import org.academy.addon.registry.AddonSkillNames;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.server.ability.DarkmatterGraphEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
@@ -37,21 +37,16 @@ import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.effect.CutPlane;
 import org.academy.api.common.gson.TypeHandler;
-import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.AbilitySoundFeedback;
-import org.academy.internal.common.sounds.SoundEvents;
-import org.academy.addon.server.ability.DarkmatterGraphEffects;
+import org.academy.api.server.ability.SkillFlightController;
 import org.academy.api.server.effect.EntityCutEffects;
 import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.addon.common.darkmatter.damage.DarkmatterSlashDamageSource;
-import org.academy.addon.common.darkmatter.resource.DarkmatterPhase;
-import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
-import org.academy.addon.common.darkmatter.skills.lv4.DarkmatterCreation;
-import org.academy.internal.common.attribute.PlayerAttributeRuntime;
-import org.academy.internal.server.ability.SkillFlightController;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -64,6 +59,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+
+import static org.academy.AcademyServices.ABILITIES;
+import static org.academy.AcademyServices.COMBAT;
 
 public final class DarkmatterSixWings extends Skill {
     private static final Map<WingStrikePair, Long> NEXT_WING_STRIKE_TICK =
@@ -99,7 +97,7 @@ public final class DarkmatterSixWings extends Skill {
 
     @Override
     public float getMaintenanceCost(ServerPlayer player) {
-        var maximum = AbilitySystemServer.getSystem(player).getPlayerMaxCP(player.getUUID());
+        var maximum = ABILITIES.system(player).getPlayerMaxCP(player.getUUID());
         var ratio = maintenanceRatio(getEffectiveProficiencyMilestone(player));
         return Math.max(MIN_RESERVED_CP, maximum * ratio);
     }
@@ -184,7 +182,7 @@ public final class DarkmatterSixWings extends Skill {
             var skill = AddonSkills.DARKMATTER_SIX_WINGS.get();
             var wasEnabled = skill.isEnabled(player);
             if (!wasEnabled) {
-                var system = AbilitySystemServer.getSystem(player);
+                var system = ABILITIES.system(player);
                 var required = skill.getMaintenanceCost(player)
                         * system.getPlayerCalculationIntensity(player.getUUID());
                 var activationCost = activationMatterCost(
@@ -231,7 +229,7 @@ public final class DarkmatterSixWings extends Skill {
             var skill = AddonSkills.DARKMATTER_SIX_WINGS.get();
             if (skill.getRuntimeData(player).isEmpty()) return false;
             if (skill.isEnabled(player) != active) skill.toggle(player);
-            var system = AbilitySystemServer.getSystem(player);
+            var system = ABILITIES.system(player);
             if (!active) system.releaseMaintenanceOccupation(player.getUUID(), skill.getKeyString());
             sync(player);
             org.academy.addon.common.darkmatter.Darkmatter.resourceService().requestSync(player);
@@ -302,7 +300,7 @@ public final class DarkmatterSixWings extends Skill {
                 player.setData(flightState, pose);
                 player.syncData(flightState);
             }
-            PlayerAttributeRuntime.syncTrueResistanceModifier(
+            COMBAT.syncTrueResistanceModifier(
                     player, TRUE_RESISTANCE_MODIFIER_ID, 0.0, false);
         }
 
@@ -310,12 +308,12 @@ public final class DarkmatterSixWings extends Skill {
             var skill = AddonSkills.DARKMATTER_SIX_WINGS.get();
             if (skill.isEnabled(player) && (!player.isAlive() || player.hasDisconnected())) {
                 skill.toggle(player);
-                AbilitySystemServer.getSystem(player).releaseMaintenanceOccupation(
+                ABILITIES.system(player).releaseMaintenanceOccupation(
                         player.getUUID(), skill.getKeyString());
             }
             var active = skill.isEnabled(player) && player.isAlive() && !player.hasDisconnected();
             if (active) {
-                active = AbilitySystemServer.getSystem(player).ensurePermanentOccupation(
+                active = ABILITIES.system(player).ensurePermanentOccupation(
                         player.getUUID(), skill.getMaintenanceCost(player), skill);
                 if (!active && skill.isEnabled(player)) skill.toggle(player);
             }

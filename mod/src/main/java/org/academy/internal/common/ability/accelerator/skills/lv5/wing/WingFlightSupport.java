@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5.wing;
 
+import org.academy.api.common.ability.WingPose;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import org.academy.api.server.ability.AbilitySoundFeedback;
@@ -16,7 +17,7 @@ import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.util.ViewTargetScanner;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileRedirects;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileStateAdapter;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorRedirectKind;
@@ -97,7 +98,7 @@ public final class WingFlightSupport {
                     : attachment == AttachmentTypes.ACTIVATED_WHITE_WING.get() ? Skills.WHITE_WING.get()
                     : Skills.PLATINUM_WING.get();
             WingFlightRuntime.clear(player, skill);
-            if (wasActive) WingFlightPose.sync(player, WingFlightPose.Pose.IDLE);
+            if (wasActive) WingFlightPose.sync(player, WingPose.IDLE);
         }
     }
 

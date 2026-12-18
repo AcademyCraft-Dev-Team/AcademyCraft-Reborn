@@ -1,12 +1,9 @@
 package org.academy.addon.common.mentalout.skills.lv5;
 
-import org.academy.addon.registry.AddonSkillNames;
-import org.academy.addon.client.AddonResources;
-import org.academy.addon.registry.AddonSkills;
-import org.academy.addon.registry.AddonPacketTypes;
-import org.academy.addon.registry.AddonAbilityCategories;
-
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.serialization.JsonOps;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.client.Minecraft;
@@ -16,13 +13,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
-import org.academy.api.server.ability.AbilitySoundFeedback;
-import org.academy.addon.server.ability.MentaloutVisualEffects;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.internal.common.sounds.SoundEvents;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -30,35 +22,39 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import org.academy.AcademyCraft;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
+import org.academy.addon.client.AddonResources;
+import org.academy.addon.client.mentalout.WideAreaInterferenceScreen;
+import org.academy.addon.client.mentalout.WorkOrderClientState;
+import org.academy.addon.common.mentalout.control.GroupControlRuntime;
+import org.academy.addon.common.mentalout.control.MentalControlRuntime;
+import org.academy.addon.common.mentalout.control.MentaloutControlContext;
+import org.academy.addon.common.mentalout.control.MentaloutRequestGuard;
+import org.academy.addon.common.mentalout.control.WorkOrderData;
+import org.academy.addon.common.mentalout.skills.lv1.TargetMisidentification;
+import org.academy.addon.common.mentalout.skills.lv2.MentalStupor;
+import org.academy.addon.common.mentalout.skills.lv3.CommandPositioning;
+import org.academy.addon.common.mentalout.skills.lv3.ImpressionManipulation;
+import org.academy.addon.common.mentalout.targeting.MentaloutTargeting;
+import org.academy.addon.registry.AddonAbilityCategories;
+import org.academy.addon.registry.AddonPacketTypes;
+import org.academy.addon.registry.AddonSkillNames;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.server.ability.MentaloutVisualEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.ability.data.SkillDataSerializer;
 import org.academy.api.common.entitycontrol.*;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.addon.client.mentalout.WideAreaInterferenceScreen;
-import org.academy.addon.client.mentalout.WorkOrderClientState;
-import org.academy.addon.common.mentalout.control.MentaloutControlContext;
-import org.academy.addon.common.mentalout.control.MentaloutRequestGuard;
-import org.academy.addon.common.mentalout.control.MentalControlRuntime;
-import org.academy.addon.common.mentalout.control.GroupControlRuntime;
-import org.academy.addon.common.mentalout.control.WorkOrderData;
-import com.google.gson.JsonParser;
-import com.google.gson.JsonObject;
-import com.mojang.serialization.JsonOps;
-import org.academy.addon.common.mentalout.targeting.MentaloutTargeting;
-import org.academy.addon.common.mentalout.skills.lv1.TargetMisidentification;
-import org.academy.addon.common.mentalout.skills.lv2.MentalStupor;
-import org.academy.addon.common.mentalout.skills.lv3.CommandPositioning;
-import org.academy.addon.common.mentalout.skills.lv3.ImpressionManipulation;
-import org.academy.api.common.ability.data.SkillDataSerializer;
-import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.ThreadType;
@@ -69,6 +65,8 @@ import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.*;
 import java.util.stream.Collectors;
+
+import static org.academy.AcademyServices.COMBAT;
 
 public final class WideAreaInterference extends Skill {
     public static final int MAX_TARGETS = 64;
@@ -191,7 +189,7 @@ public final class WideAreaInterference extends Skill {
                 if (!(entity instanceof LivingEntity living) || living == controller
                         || !living.isAlive() || living.isRemoved()
                         || controller.distanceToSqr(living) > MAX_COMMAND_RANGE * MAX_COMMAND_RANGE
-                        || PvpSetting.shouldPrevent(controller, living)) continue;
+                        || COMBAT.preventsPvp(controller, living)) continue;
                 candidates.add(living);
             }
             var prefiltered = packet.targets.size() - candidates.size();
@@ -321,7 +319,7 @@ public final class WideAreaInterference extends Skill {
                         ? MentaloutTargeting.PROFICIENCY_MAX_SIGHT_RANGE
                         : MentaloutTargeting.MAX_SIGHT_RANGE;
                 if (!(forced instanceof LivingEntity living)
-                        || PvpSetting.shouldPrevent(controller, living)
+                        || COMBAT.preventsPvp(controller, living)
                         || !MentaloutTargeting.isValidExtendedTarget(
                         controller, living, targetRange)) {
                     feedback(controller, FeedbackCode.INVALID_TARGET, 0, 0, 0);

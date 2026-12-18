@@ -1,14 +1,13 @@
 package org.academy.addon.common.darkmatter.program;
 
-import org.academy.addon.registry.AddonSkillNames;
-import org.academy.addon.registry.AddonAbilityProfiles;
-
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
+import org.academy.addon.registry.AddonAbilityProfiles;
+import org.academy.addon.registry.AddonSkillNames;
 import org.academy.api.common.ability.program.*;
-import org.academy.internal.common.ability.program.registry.ProgramNodeLookup;
+import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 
 import java.util.HashMap;
 import java.util.List;

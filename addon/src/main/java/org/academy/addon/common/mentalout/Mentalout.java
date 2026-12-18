@@ -1,23 +1,23 @@
 package org.academy.addon.common.mentalout;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.AcademyCraft;
+import org.academy.addon.client.AddonResources;
 import org.academy.addon.client.mentalout.MentaloutRosterClientState;
+import org.academy.addon.registry.AddonAbilityProfiles;
 import org.academy.api.client.ability.ClientAddonHooks;
 import org.academy.api.client.render.vfxgraph.render.GraphCamera;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.api.client.render.vfxgraph.sim.ParticleBuffer;
-import org.academy.internal.client.time.TemporalEntityPresentation;
-import org.academy.internal.client.time.TemporalPresentationClock;
+import org.academy.api.common.ability.AbilityCategory;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
-import org.academy.addon.registry.AddonAbilityProfiles;
-import org.academy.addon.client.AddonResources;
-import net.minecraft.resources.Identifier;
-import org.academy.api.common.ability.AbilityCategory;
+
+import static org.academy.AcademyPresentation.PRESENTATION;
 
 public final class Mentalout extends AbilityCategory {
     public Mentalout() {
@@ -77,8 +77,8 @@ public final class Mentalout extends AbilityCategory {
                     if (!(level.getEntity(entry.entityId()) instanceof LivingEntity living)
                             || !living.isAlive() || !living.getUUID().equals(entry.targetUuid())) continue;
                     if (living == client.getCameraEntity() && client.options.getCameraType().isFirstPerson()) continue;
-                    var position = TemporalEntityPresentation.samplePosition(living, partialTick).toVector3f();
-                    float time = (float) (TemporalPresentationClock.sampleEntityTicks(living) / 20.0);
+                    var position = PRESENTATION.samplePosition(living, partialTick).toVector3f();
+                    float time = (float) (PRESENTATION.sampleEntityTicks(living) / 20.0);
                     float phase = (entry.entityId() & 31) * 0.45f;
                     boolean stupor = entry.hasFlag(MentaloutRosterClientState.FLAG_STUPOR);
                     float bob = stupor ? 0 : Mth.sin(time * 2.6f + phase) * 0.045f;

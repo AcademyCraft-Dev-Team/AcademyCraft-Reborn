@@ -1,5 +1,7 @@
 package org.academy.internal.client.animation;
 
+import org.academy.api.common.ability.WingPose;
+import org.academy.api.client.animation.WingFlightAnimationTimeline;
 import com.geckolib.animation.state.BoneSnapshot;
 import com.geckolib.renderer.base.GeoRenderState;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -78,7 +80,7 @@ public final class WingFlightAnimationClient {
             tracked.lastRequested = requested;
         }
         var playback = tracked.timeline.update(requested, TemporalPresentationClock.sampleEntityTicks(avatar));
-        if (requested == WingFlightPose.Pose.IDLE
+        if (requested == WingPose.IDLE
                 && playback.phase() == WingFlightAnimationTimeline.Phase.IDLE) {
             TIMELINES.remove(avatar);
             PLAYBACKS.remove(avatar.getId());
@@ -126,9 +128,9 @@ public final class WingFlightAnimationClient {
 
     private static final class TrackedTimeline {
         final WingFlightAnimationTimeline timeline = new WingFlightAnimationTimeline();
-        WingFlightPose.Pose lastRequested;
+        WingPose lastRequested;
 
-        TrackedTimeline(WingFlightPose.Pose initial) {
+        TrackedTimeline(WingPose initial) {
             this.lastRequested = initial;
         }
     }
@@ -136,19 +138,19 @@ public final class WingFlightAnimationClient {
     private record BonePose(Map<String, BoneSnapshot> bones) {
     }
 
-    private static WingFlightPose.Pose requestedPose(Avatar avatar) {
+    private static WingPose requestedPose(Avatar avatar) {
         var override = ClientAddonHooks.wingFlightPoseOverride(avatar);
         if (override != null) return override;
         var minecraft = Minecraft.getInstance();
         if (avatar == minecraft.player && WingFlightPose.hasActiveWing(avatar)) {
-            if (minecraft.gui.screen() != null) return WingFlightPose.Pose.IDLE;
-            if (down(InputConstants.KEY_SPACE)) return WingFlightPose.Pose.FAST;
+            if (minecraft.gui.screen() != null) return WingPose.IDLE;
+            if (down(InputConstants.KEY_SPACE)) return WingPose.FAST;
             var forward = down(InputConstants.KEY_W);
             var backward = down(InputConstants.KEY_S);
             var left = down(InputConstants.KEY_A);
             var right = down(InputConstants.KEY_D);
             return forward != backward || left != right
-                    ? WingFlightPose.Pose.SLOW : WingFlightPose.coastingPose(avatar);
+                    ? WingPose.SLOW : WingFlightPose.coastingPose(avatar);
         }
         return avatar.getData(AttachmentTypes.WING_FLIGHT_POSE.get());
     }

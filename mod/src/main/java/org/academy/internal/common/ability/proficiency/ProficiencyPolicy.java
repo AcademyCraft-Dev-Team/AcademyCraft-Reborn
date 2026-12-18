@@ -89,7 +89,7 @@ public final class ProficiencyPolicy {
             int maxAreaTeleportAxis,
             int maxCapturedProjectiles,
             int maxBonusEntitiesPerTick
-    ) implements org.academy.api.common.ability.AbilityDescriptionFormatter.Policy {
+    ) implements org.academy.api.server.ability.Abilities.Policy {
         public static final Snapshot DEFAULT = new Snapshot(
                 true, true, true, true, true,
                 HARD_MAX_AREA_TELEPORT_AXIS,

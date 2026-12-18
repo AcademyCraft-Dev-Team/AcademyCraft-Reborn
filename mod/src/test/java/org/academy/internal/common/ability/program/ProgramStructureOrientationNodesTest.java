@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
@@ -9,7 +10,7 @@ import org.academy.api.common.structure.upgrade.StructureOrientation;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramCapabilities;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramCapabilities;
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramCapabilities;
-import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
+import org.academy.api.common.ability.program.compile.ProgramBookCodec;
 import org.academy.internal.common.ability.program.registry.*;
 import org.junit.jupiter.api.Test;
 

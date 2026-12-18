@@ -1,13 +1,11 @@
 package org.academy.addon;
 
-import org.academy.internal.server.world.level.storage.*;
-
 import org.academy.addon.registry.DarkmatterStateStore;
-
 import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
 
+import static org.academy.AcademyServices.ABILITIES;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AddonWorldDataMigrationTest {
@@ -37,7 +35,7 @@ class AddonWorldDataMigrationTest {
                 }
                 """;
 
-        var worldData = WorldData.createGson().fromJson(json, WorldData.class);
+        var worldData = ABILITIES.readSave(json);
         var player = worldData.getPlayers().get(PLAYER_ID);
         assertEquals(20.0f, player.getCpData().getCurrMP());
         assertEquals(100.0f, player.getCpData().getMaxMP());

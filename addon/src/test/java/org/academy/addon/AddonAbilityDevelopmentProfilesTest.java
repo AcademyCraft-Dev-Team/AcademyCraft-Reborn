@@ -1,33 +1,24 @@
 package org.academy.addon;
 
-import org.academy.addon.registry.AddonAbilityProfiles;
-import org.academy.internal.common.ability.development.*;
-
-import org.academy.internal.common.ability.accelerator.Accelerator;
-import org.academy.internal.common.ability.aeromanip.Aeromanip;
 import org.academy.addon.common.darkmatter.Darkmatter;
-import org.academy.internal.common.ability.electromaster.Electromaster;
-import org.academy.internal.common.ability.meltdowner.Meltdowner;
 import org.academy.addon.common.mentalout.Mentalout;
-import org.academy.internal.common.ability.teleport.Teleport;
+import org.academy.addon.registry.AddonAbilityProfiles;
+import org.academy.api.common.ability.development.AbilityDevelopmentProfiles;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
+import static org.academy.AcademyServices.ABILITY_TESTS;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AddonAbilityDevelopmentProfilesTest {
     @Test
     void activeCategoriesUseOnlyActiveProfiles() {
-        var attached = List.of(
-                new Accelerator().getDevelopmentProfile().orElseThrow(),
-                new Electromaster().getDevelopmentProfile().orElseThrow(),
-                new Teleport().getDevelopmentProfile().orElseThrow(),
-                new Meltdowner().getDevelopmentProfile().orElseThrow(),
-                new Aeromanip().getDevelopmentProfile().orElseThrow(),
+        var attached = new java.util.ArrayList<>(ABILITY_TESTS.builtinProfiles());
+        attached.addAll(List.of(
                 new Darkmatter().getDevelopmentProfile().orElseThrow(),
                 new Mentalout().getDevelopmentProfile().orElseThrow()
-        );
+        ));
 
         var expected = new java.util.ArrayList<>(AbilityDevelopmentProfiles.activeProfiles());
         expected.add(AddonAbilityProfiles.MATTER_PROFILE);

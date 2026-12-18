@@ -1,15 +1,12 @@
 package org.academy.addon.common.world.entity.projectile;
 
-import org.academy.addon.registry.AddonSkills;
-import org.academy.addon.registry.AddonItems;
-
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.ItemSupplier;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
@@ -20,12 +17,14 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
-import org.academy.internal.common.damage.AbilityHitEffects;
-import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
-import org.academy.internal.common.ability.level0.skills.OutputControl;
+import org.academy.addon.registry.AddonItems;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.api.common.damage.SkillDamageSource;
 
 import java.util.UUID;
+
+import static org.academy.AcademyServices.SKILL_ACTIONS;
 
 public final class DarkmatterFeatherProjectile extends AbstractArrow implements ItemSupplier {
     private static final EntityDataAccessor<Boolean> PASSED_TARGET = SynchedEntityData.defineId(
@@ -148,7 +147,7 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
                 ? AddonSkills.DARKMATTER_RADIATION.get() : AddonSkills.DARKMATTER_SHAPING.get());
         target.setInvulnerableTime(0);
         var hit = outputAdjustmentBypassed
-                ? OutputControl.callWithoutOutputAdjustment(() -> hurtTarget(
+                ? SKILL_ACTIONS.callWithoutOutputAdjustment(() -> hurtTarget(
                 level, target, source, damage, exposureBurstDamage))
                 : hurtTarget(level, target, source, damage, exposureBurstDamage);
         if (hit && owner instanceof ServerPlayer player) {

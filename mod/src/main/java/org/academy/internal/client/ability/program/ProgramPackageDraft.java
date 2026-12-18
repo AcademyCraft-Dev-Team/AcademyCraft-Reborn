@@ -2,7 +2,7 @@ package org.academy.internal.client.ability.program;
 
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.ProgramPackage;
-import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
+import org.academy.api.common.ability.program.compile.ProgramBookCodec;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Base64;

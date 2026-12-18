@@ -2,9 +2,10 @@ package org.academy.addon.registry;
 
 import org.academy.AcademyCraft;
 import org.academy.addon.common.darkmatter.DarkmatterStateData;
+import org.academy.api.server.ability.AbilityPlayerData;
 import org.academy.api.server.ability.PlayerExtensionData;
-import org.academy.internal.server.world.level.storage.PlayerData;
-import org.academy.internal.server.world.level.storage.WorldData;
+
+import static org.academy.AcademyServices.ABILITIES;
 
 public final class DarkmatterStateStore {
     public static final PlayerExtensionData.Key<DarkmatterStateData> KEY = PlayerExtensionData.register(
@@ -24,12 +25,12 @@ public final class DarkmatterStateStore {
                 AcademyCraft.academy(AddonSkillNames.DARKMATTER_GENERATION));
     }
 
-    public static DarkmatterStateData get(PlayerData data) {
+    public static DarkmatterStateData get(AbilityPlayerData data) {
         var legacy = data.getLegacyState("darkmatterState");
         if (legacy != null && !legacy.isJsonNull()) {
             DarkmatterStateData migrated = null;
             try {
-                migrated = WorldData.createGson().fromJson(legacy, DarkmatterStateData.class);
+                migrated = ABILITIES.createGson().fromJson(legacy, DarkmatterStateData.class);
             } catch (RuntimeException ignored) {
                 migrated = null;
             }

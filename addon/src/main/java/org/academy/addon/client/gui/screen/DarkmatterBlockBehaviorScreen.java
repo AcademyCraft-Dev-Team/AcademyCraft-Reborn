@@ -1,11 +1,14 @@
 package org.academy.addon.client.gui.screen;
 
-import org.academy.addon.client.AddonResources;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.academy.api.client.gui.drawable.ColorDrawable;
+import org.academy.addon.client.AddonResources;
+import org.academy.addon.common.darkmatter.DarkmatterBlockBehavior;
+import org.academy.addon.common.world.level.block.DarkmatterConfigurableBlock;
+import org.academy.api.client.gui.chrome.SkillGuiTokens;
+import org.academy.api.client.gui.chrome.TerminalFrameWidget;
 import org.academy.api.client.gui.layout.Gravity;
 import org.academy.api.client.gui.layout.Orientation;
 import org.academy.api.client.gui.layout.SizeMode;
@@ -18,14 +21,10 @@ import org.academy.api.client.gui.widget.TextInputWidget;
 import org.academy.api.client.gui.widget.TextWidget;
 import org.academy.api.client.gui.widget.ToggleButtonWidget;
 import org.academy.api.client.gui.widget.WidgetContainer;
-import org.academy.addon.common.darkmatter.DarkmatterBlockBehavior;
-import org.academy.internal.client.gui.chrome.SkillGuiTokens;
-import org.academy.internal.client.gui.chrome.TerminalFrameWidget;
-import org.academy.addon.common.world.level.block.DarkmatterConfigurableBlock;
 
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.Arrays;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;

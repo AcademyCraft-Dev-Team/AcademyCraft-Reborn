@@ -1,7 +1,5 @@
 package org.academy.addon;
 
-import org.academy.internal.common.ability.*;
-
 import org.academy.addon.common.mentalout.precision.PrecisionOperationManager;
 import org.junit.jupiter.api.Test;
 
@@ -19,7 +17,7 @@ class AddonDedicatedServerInitializerIsolationTest {
     private static final List<String> CLIENT_CLASS_PREFIXES = List.of(
             "net/minecraft/client/",
             "org/academy/api/client/",
-            "org/academy/internal/client/",
+            "org/academy/AcademyPresentation",
             "org/academy/addon/client/",
             "org/misaka/MisakaNetworkClient"
     );

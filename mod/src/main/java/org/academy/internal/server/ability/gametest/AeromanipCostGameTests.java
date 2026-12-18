@@ -33,9 +33,9 @@ import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNod
 import org.academy.internal.common.ability.aeromanip.program.ServerAeromanipProgramRuntime;
 import org.academy.internal.common.ability.aeromanip.skills.lv3.LaminarCutter;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
-import org.academy.internal.common.ability.program.ProgramPowerScale;
-import org.academy.internal.common.gametest.GameTestData;
-import org.academy.internal.common.skilldata.OutputControlData;
+import org.academy.api.common.ability.program.ProgramPowerScale;
+import org.academy.api.common.gametest.GameTestData;
+import org.academy.api.common.skilldata.OutputControlData;
 import org.academy.internal.server.ability.AbilitySystemServer;
 
 import java.util.List;

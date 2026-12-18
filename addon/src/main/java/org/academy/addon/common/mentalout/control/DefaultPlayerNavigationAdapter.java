@@ -15,12 +15,12 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.entitycontrol.*;
-import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.aeromanip.skills.lv4.Flight;
-import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
+
+import static org.academy.AcademyServices.COMBAT;
+import static org.academy.AcademyServices.SKILL_ACTIONS;
 
 public final class DefaultPlayerNavigationAdapter implements PlayerNavigationAdapter {
     private static final int[][] DIAGONAL_OFFSETS = {
@@ -71,11 +71,11 @@ public final class DefaultPlayerNavigationAdapter implements PlayerNavigationAda
 
     private static List<Skill> flightCandidates() {
         return List.of(
-                Skills.FLIGHT.get(),
-                Skills.STORM_WING.get(),
-                Skills.BLACK_WING.get(),
-                Skills.WHITE_WING.get(),
-                Skills.PLATINUM_WING.get()
+                SKILL_ACTIONS.flight(),
+                SKILL_ACTIONS.stormWing(),
+                SKILL_ACTIONS.blackWing(),
+                SKILL_ACTIONS.whiteWing(),
+                SKILL_ACTIONS.platinumWing()
         );
     }
 
@@ -440,8 +440,8 @@ public final class DefaultPlayerNavigationAdapter implements PlayerNavigationAda
                 if (!alreadyEnabled) skill.toggle(subject);
                 if (skill.isEnabled(subject)) {
                     if (!alreadyEnabled) autoEnabledFlight = skill;
-                    if (skill == Skills.FLIGHT.get()) {
-                        Flight.Server.refreshFlightPermission(subject);
+                    if (skill == SKILL_ACTIONS.flight()) {
+                        SKILL_ACTIONS.refreshFlightPermission(subject);
                         if (subject.mayFly() && !subject.getAbilities().flying) {
                             subject.getAbilities().flying = true;
                             subject.onUpdateAbilities();
@@ -454,17 +454,17 @@ public final class DefaultPlayerNavigationAdapter implements PlayerNavigationAda
         }
 
         private boolean anyWingEnabled() {
-            return Skills.STORM_WING.get().isEnabled(subject)
-                    || Skills.BLACK_WING.get().isEnabled(subject)
-                    || Skills.WHITE_WING.get().isEnabled(subject)
-                    || Skills.PLATINUM_WING.get().isEnabled(subject);
+            return SKILL_ACTIONS.stormWing().isEnabled(subject)
+                    || SKILL_ACTIONS.blackWing().isEnabled(subject)
+                    || SKILL_ACTIONS.whiteWing().isEnabled(subject)
+                    || SKILL_ACTIONS.platinumWing().isEnabled(subject);
         }
 
         private boolean driveWing(Vec3 delta) {
-            if (!anyWingEnabled() || Skills.FLIGHT.get().isEnabled(subject)) return false;
+            if (!anyWingEnabled() || SKILL_ACTIONS.flight().isEnabled(subject)) return false;
             if (delta.lengthSqr() <= 1.0e-6) return true;
             var velocity = delta.normalize().scale(0.32);
-            EntityMotionGuard.runWithMotionSource(subject, () -> subject.setDeltaMovement(velocity));
+            COMBAT.runWithMotionSource(subject, () -> subject.setDeltaMovement(velocity));
             subject.resetFallDistance();
             subject.syncVelocity = true;
             subject.connection.send(new ClientboundSetEntityMotionPacket(subject));
@@ -522,8 +522,8 @@ public final class DefaultPlayerNavigationAdapter implements PlayerNavigationAda
             if (!retainAutoFlight) {
                 if (autoEnabledFlight != null && autoEnabledFlight.isEnabled(subject)) {
                     autoEnabledFlight.toggle(subject);
-                    if (autoEnabledFlight == Skills.FLIGHT.get()) {
-                        Flight.Server.refreshFlightPermission(subject);
+                    if (autoEnabledFlight == SKILL_ACTIONS.flight()) {
+                        SKILL_ACTIONS.refreshFlightPermission(subject);
                     }
                 }
                 if (autoEnabledVanillaFlight && subject.getAbilities().flying) {

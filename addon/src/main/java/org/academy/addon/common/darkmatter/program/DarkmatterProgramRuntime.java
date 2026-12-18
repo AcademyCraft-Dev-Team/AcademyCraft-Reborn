@@ -1,12 +1,12 @@
 package org.academy.addon.common.darkmatter.program;
 
 import org.academy.addon.common.darkmatter.DarkmatterLiquid;
+import org.academy.api.common.ability.program.ProgramActionTransaction;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.ability.program.ProgramTargetResolver;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
-import org.academy.internal.common.ability.program.ProgramActionTransaction;
 
 import java.util.Optional;
 
