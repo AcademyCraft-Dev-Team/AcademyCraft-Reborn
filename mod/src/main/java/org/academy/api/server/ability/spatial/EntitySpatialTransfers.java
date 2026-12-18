@@ -1,11 +1,12 @@
 package org.academy.api.server.ability.spatial;
 
+import org.academy.AcademySpatialServices;
+
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import org.academy.internal.common.ability.spatial.SingleEntityTransfer;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
@@ -54,6 +55,6 @@ public final class EntitySpatialTransfers {
     }
 
     public static Result transfer(LivingEntity caster, Target target, Address destination, Admission admission) {
-        return SingleEntityTransfer.transfer(caster, target, destination, admission);
+        return AcademySpatialServices.transfer(caster, target, destination, admission);
     }
 }

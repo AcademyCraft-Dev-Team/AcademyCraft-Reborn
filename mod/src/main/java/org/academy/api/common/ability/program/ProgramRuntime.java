@@ -46,6 +46,7 @@ public interface ProgramRuntime {
         boolean permits(ServerPlayer actor, LivingEntity entity, boolean requireAlive);
         boolean isEntityProjection();
         Entity requireEntity(ServerPlayer player);
+        boolean permitsMovement(ServerPlayer actor, Entity entity, Vec3 destination, boolean continuous);
         LivingEntity requireLiving(ServerPlayer player);
         LivingEntity requireHostileLiving(ServerPlayer player);
         boolean blockAvailable(ServerPlayer player, boolean write);

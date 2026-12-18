@@ -1,12 +1,13 @@
 package org.academy.api.server.ability.spatial;
 
+import org.academy.AcademySpatialServices;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.Rotation;
 import org.academy.api.server.ability.AbilityResourceAccount;
-import org.academy.internal.common.ability.spatial.SpatialTransferRuntime;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -99,8 +100,10 @@ public final class SpatialTransferOperations {
     }
 
     public static @Nullable Handle prepare(LivingEntity caster, Request request, Authority authority) {
-        return SpatialTransferRuntime.prepare(caster, request, authority);
+        return AcademySpatialServices.prepare(caster, request, authority);
     }
 
-    public static @Nullable Handle current(LivingEntity caster) { return SpatialTransferRuntime.current(caster); }
+    public static @Nullable Handle current(LivingEntity caster) {
+        return AcademySpatialServices.current(caster);
+    }
 }

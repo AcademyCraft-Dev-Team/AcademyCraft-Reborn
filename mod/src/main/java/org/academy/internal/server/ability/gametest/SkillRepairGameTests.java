@@ -34,23 +34,25 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.program.ProgramActionFailure;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramDirection;
 import org.academy.api.common.ability.program.ProgramTargetResolver;
+import org.academy.api.common.ability.program.ProgramVmDiagnostic;
 import org.academy.api.common.ability.program.ProgramWorldPosition;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.program.ServerAcceleratorProgramRuntime;
 import org.academy.internal.common.ability.aeromanip.program.ServerAeromanipProgramRuntime;
 import org.academy.internal.common.ability.electromaster.program.ServerElectromasterProgramRuntime;
 import org.academy.internal.common.ability.meltdowner.program.ServerMeltdownerProgramRuntime;
+import org.academy.internal.common.ability.meltdowner.skills.lv1.SingleHighSpeedElectronBeam;
 import org.academy.internal.common.ability.meltdowner.skills.lv2.MiningBeam;
 import org.academy.internal.common.ability.shared.linear.LinearSegment;
 import org.academy.internal.common.ability.teleport.program.ServerTeleportProgramRuntime;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeCatalog;
 import org.academy.internal.common.ability.teleport.targeting.TeleportTargeting;
-import org.academy.api.common.gametest.GameTestData;
-import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.academy.internal.server.ability.AbilitySystemServer;
 
 import java.util.List;
@@ -72,7 +74,7 @@ public final class SkillRepairGameTests {
             var environment = event.registerEnvironment(AcademyCraft.academy("skill_repair/" + scenario),
                     new TestEnvironmentDefinition.AllOf(List.of()));
             event.registerTest(AcademyCraft.academy("skill_repair_" + scenario), new Instance(GameTestData.of(
-                    environment, Identifier.withDefaultNamespace("empty"), 80, 0, true,
+                    environment, Identifier.withDefaultNamespace("empty"), scenario.equals("mining_program") ? 1220 : 80, 0, true,
                     Rotation.NONE, false, 1, 1, false, 16), scenario));
         }
     }
@@ -85,7 +87,9 @@ public final class SkillRepairGameTests {
         var connection = new Connection(PacketFlow.SERVERBOUND);
         new EmbeddedChannel(connection);
         level.getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
+        player.connection.markClientLoaded();
         player.setGameMode(GameType.SURVIVAL);
+        var pending = false;
         try {
             var system = AbilitySystemServer.getSystem(player);
             var category = AbilityCategories.MELTDOWNER.get();
@@ -123,34 +127,44 @@ public final class SkillRepairGameTests {
                             new ProgramDirection(1, 0, 0), null, null, 1.0f);
                     action.validate();
                     action.apply();
-                    for (var beam : level.getEntitiesOfClass(HighSpeedElectronBeam.class,
-                            player.getBoundingBox().inflate(16))) {
-                        beam.setAttackDelayTicks(0);
-                        beam.tick();
-                        beam.discard();
-                    }
+                    helper.assertTrue(level.getBlockState(pos).is(Blocks.OBSIDIAN),
+                            "Queued mining must not fire synchronously");
+                    helper.runAfterDelay(Math.max(1, SingleHighSpeedElectronBeam.getConfiguredAttackDelayTicks(player)) + 1L, () -> {
+                        try {
+                            verifyMining(helper, pos);
+                            helper.succeed();
+                        } finally {
+                            level.getServer().getPlayerList().remove(player);
+                        }
+                    });
+                    pending = true;
+                    return;
                 } else {
                     MiningBeam.executeMiningSegment(
                             level, new LinearSegment(origin, origin.add(10, 0, 0)),
                             0.25f, false, player, player);
                 }
-                helper.assertTrue(level.getBlockState(pos).isAir(), "Obsidian hardness must not block mining");
-                helper.assertTrue(level.getBlockState(pos.east()).isAir(), "Ore must be harvested");
-                helper.assertTrue(level.getBlockState(pos.east(2)).is(Blocks.BEDROCK), "Bedrock must remain unbreakable");
-                helper.assertTrue(level.getBlockState(pos.east(3)).is(Blocks.STONE), "Bedrock must stop the mining beam");
-                var drops = level.getEntitiesOfClass(ItemEntity.class,
-                        new AABB(pos).inflate(4));
-                helper.assertTrue(drops.stream().anyMatch(item -> item.getItem().is(Items.OBSIDIAN)),
-                        "Mining must drop obsidian");
-                helper.assertTrue(drops.stream().anyMatch(item -> item.getItem().is(Items.DIAMOND)),
-                        "Mining must drop diamonds");
+                verifyMining(helper, pos);
             }
         } catch (Exception exception) {
             throw new RuntimeException(exception);
         } finally {
-            level.getServer().getPlayerList().remove(player);
+            if (!pending) level.getServer().getPlayerList().remove(player);
         }
         helper.succeed();
+    }
+
+    private static void verifyMining(GameTestHelper helper, BlockPos pos) {
+        var level = helper.getLevel();
+        helper.assertTrue(level.getBlockState(pos).isAir(), "Obsidian hardness must not block mining");
+        helper.assertTrue(level.getBlockState(pos.east()).isAir(), "Ore must be harvested");
+        helper.assertTrue(level.getBlockState(pos.east(2)).is(Blocks.BEDROCK), "Bedrock must remain unbreakable");
+        helper.assertTrue(level.getBlockState(pos.east(3)).is(Blocks.STONE), "Bedrock must stop the mining beam");
+        var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(4));
+        helper.assertTrue(drops.stream().anyMatch(item -> item.getItem().is(Items.OBSIDIAN)),
+                "Mining must drop obsidian");
+        helper.assertTrue(drops.stream().anyMatch(item -> item.getItem().is(Items.DIAMOND)),
+                "Mining must drop diamonds");
     }
 
     private static void verifyContainer(GameTestHelper helper, ServerPlayer player, boolean full) throws Exception {
@@ -181,8 +195,8 @@ public final class SkillRepairGameTests {
                 var rejected = false;
                 try {
                     action.apply();
-                } catch (IllegalStateException exception) {
-                    if (!exception.getMessage().contains("inventory")) throw exception;
+                } catch (ProgramActionFailure exception) {
+                    if (exception.diagnostic() != ProgramVmDiagnostic.INVENTORY_FULL) throw exception;
                     rejected = true;
                 }
                 helper.assertTrue(rejected, "Full inventory must reject collection");
@@ -203,6 +217,17 @@ public final class SkillRepairGameTests {
                 if (stack.is(Items.CHEST)) chests += stack.getCount();
             }
             helper.assertTrue(diamonds == 17 && chests == 1, "Successful collection must include chest contents exactly once");
+            inventory.setItem(8, new ItemStack(Items.EMERALD));
+            var rejected = false;
+            try {
+                undo.close();
+            } catch (IllegalStateException expected) {
+                rejected = true;
+            }
+            helper.assertTrue(rejected && inventory.getItem(8).is(Items.EMERALD) && level.getBlockState(pos).isAir(),
+                    "Rollback must not overwrite later inventory changes or duplicate the chest");
+            inventory.setItem(8, ItemStack.EMPTY);
+            undo.close();
             undo.close();
             helper.assertTrue(inventory.isEmpty(), "Undo must restore empty inventory");
             var restored = (ChestBlockEntity) level.getBlockEntity(pos);

@@ -1,11 +1,12 @@
 package org.academy.api.server.ability;
 
+import org.academy.AcademyAbilityEffects;
+
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.internal.server.ability.SkillCastPoseRuntime;
 
 public final class AbilityCastPresentation {
     private AbilityCastPresentation() {
@@ -37,7 +38,7 @@ public final class AbilityCastPresentation {
 
     public static void triggerPose(LivingEntity actor, SkillCastPoseId pose, int durationTicks,
                                    float rollRadians, boolean mirrorHand) {
-        SkillCastPoseRuntime.trigger(actor, pose, durationTicks, rollRadians, mirrorHand);
+        AcademyAbilityEffects.triggerPose(actor, pose, durationTicks, rollRadians, mirrorHand);
     }
 
     public static void setLoopPose(LivingEntity actor, SkillCastPoseId pose, boolean active) {
@@ -45,20 +46,20 @@ public final class AbilityCastPresentation {
     }
 
     public static void setLoopPose(LivingEntity actor, SkillCastPoseId pose, Class<?> source, boolean active) {
-        SkillCastPoseRuntime.setLoop(actor, pose, source, active);
+        AcademyAbilityEffects.setLoopPose(actor, pose, source, active);
     }
 
     public static void beginChargePose(LivingEntity actor, SkillCastPoseId pose, Class<?> source,
                                        float initialProgress) {
-        SkillCastPoseRuntime.beginCharge(actor, pose, source, initialProgress);
+        AcademyAbilityEffects.beginChargePose(actor, pose, source, initialProgress);
     }
 
     public static void updateChargePose(LivingEntity actor, SkillCastPoseId pose, Class<?> source, float progress) {
-        SkillCastPoseRuntime.updateCharge(actor, pose, source, progress);
+        AcademyAbilityEffects.updateChargePose(actor, pose, source, progress);
     }
 
     public static void endChargePose(LivingEntity actor, SkillCastPoseId pose, Class<?> source) {
-        SkillCastPoseRuntime.endCharge(actor, pose, source);
+        AcademyAbilityEffects.endChargePose(actor, pose, source);
     }
 
     public static void releaseChargePose(LivingEntity actor, SkillCastPoseId chargePose, Class<?> source,
@@ -69,12 +70,11 @@ public final class AbilityCastPresentation {
     public static void releaseChargePose(LivingEntity actor, SkillCastPoseId chargePose, Class<?> source,
                                          SkillCastPoseId releasePose, int durationTicks, float rollRadians,
                                          boolean mirrorHand) {
-        SkillCastPoseRuntime.releaseFromCharge(actor, chargePose, source, releasePose, durationTicks,
-                rollRadians, mirrorHand);
+        AcademyAbilityEffects.releaseChargePose(actor, chargePose, source, releasePose, durationTicks, rollRadians, mirrorHand);
     }
 
     public static void clearPose(LivingEntity actor) {
-        SkillCastPoseRuntime.clear(actor);
+        AcademyAbilityEffects.clearPose(actor);
     }
 
     public static void clearPose(LivingEntity actor, SkillCastPoseId pose, Class<?> source) {

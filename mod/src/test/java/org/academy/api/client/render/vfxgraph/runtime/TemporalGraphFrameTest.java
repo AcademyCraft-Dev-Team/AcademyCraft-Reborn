@@ -4,7 +4,7 @@ import org.academy.api.client.render.vfxgraph.model.VfxSystem;
 import org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistry;
 import org.academy.api.client.render.vfxgraph.nodes.VfxNodeRegistry;
 import org.academy.api.client.render.vfxgraph.operator.VfxOperatorRegistry;
-import org.academy.internal.client.render.vfx.TemporalGraphFrame;
+import org.academy.api.client.render.vfxgraph.runtime.TemporalGraphFrame;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 

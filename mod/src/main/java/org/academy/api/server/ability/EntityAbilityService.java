@@ -12,10 +12,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import org.academy.api.common.ability.AbilityActorProfile;
 import org.academy.api.common.ability.AbilityActorState;
-import org.academy.internal.server.team.TeamRelations;
-import org.academy.internal.common.attachment.AttachmentTypes;
-import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
-import org.academy.internal.server.config.AbilityConfig;
+import org.academy.AcademyServices;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import java.util.*;
 
@@ -26,11 +23,11 @@ public final class EntityAbilityService {
     private record Running(AbilityExecutionHandle handle, String reservation, AbilityActorState state, boolean permanent) {}
     private static final AbilityActorProvider ATTACHED = new AbilityActorProvider() {
         public AbilityActorState state(LivingEntity actor) {
-            return actor.hasData(AttachmentTypes.ABILITY_ACTOR)
-                    ? actor.getData(AttachmentTypes.ABILITY_ACTOR).orElse(null) : null;
+            return actor.hasData(AcademyServices.ABILITY_ACTOR)
+                    ? actor.getData(AcademyServices.ABILITY_ACTOR).orElse(null) : null;
         }
         public void setState(LivingEntity actor, AbilityActorState state) {
-            actor.setData(AttachmentTypes.ABILITY_ACTOR, Optional.of(state));
+            actor.setData(AcademyServices.ABILITY_ACTOR, Optional.of(state));
         }
     };
     private EntityAbilityService() {}
@@ -60,7 +57,7 @@ public final class EntityAbilityService {
                 new AbilityActorSnapshot.SkillStatus(id, state.enabled(id),
                         Math.max(state.cooldown(id), state.globalCooldown()), isRunning(actor, id))).toList());
     }
-    public static AbilityConfig config(LivingEntity actor) {
+    public static AbilitySettings config(LivingEntity actor) {
         return ((MinecraftServerContext) ((ServerLevel) actor.level()).getServer()).getAcademyCraftServer().getAbilityConfig();
     }
     public static boolean canAct(LivingEntity actor) { return !actor.isRemoved() && provider(actor).canAct(actor); }
@@ -68,7 +65,7 @@ public final class EntityAbilityService {
     public static boolean mayEngage(LivingEntity actor, LivingEntity target) {
         return actor != target && target.isAlive() && !target.isSpectator() && actor.level() == target.level()
                 && !(target instanceof Player player && player.isCreative())
-                && !TeamRelations.areAllied(actor, target) && !TeamRelations.areAllied(target, actor);
+                && !AcademyServices.COMBAT.areAllied(actor, target) && !AcademyServices.COMBAT.areAllied(target, actor);
     }
     public static boolean mayTarget(LivingEntity actor, LivingEntity target) {
         return mayEngage(actor, target) && provider(actor).mayTarget(actor, target);
@@ -112,7 +109,7 @@ public final class EntityAbilityService {
     private static boolean permitted(LivingEntity actor, LivingEntity target, AbilityCastRequest request) {
         return mayTarget(actor, target) && (request.controller() == null
                 || request.controller().isAlive() && request.controller().level() == actor.level()
-                && !FriendlyFireSetting.shouldPrevent(request.controller(), target));
+                && !AcademyServices.COMBAT.preventsFriendlyFire(request.controller(), target));
     }
     public static boolean isRunning(LivingEntity actor, Identifier skill) {
         return RUNNING.getOrDefault(actor, Map.of()).containsKey(skill);

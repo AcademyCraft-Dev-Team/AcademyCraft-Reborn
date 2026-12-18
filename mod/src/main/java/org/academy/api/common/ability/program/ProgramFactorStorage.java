@@ -1,19 +1,16 @@
-package org.academy.internal.common.ability.program;
+package org.academy.api.common.ability.program;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import net.minecraft.resources.Identifier;
-import org.academy.api.common.ability.program.ProgramFactor;
-import org.academy.api.common.ability.program.ProgramStructureReference;
-import org.academy.api.common.ability.program.ProgramVector;
 import org.academy.api.common.structure.StructureRef;
 
 import java.util.ArrayList;
 import java.util.UUID;
 
 public final class ProgramFactorStorage {
-    static final int MAX_LENGTH = 16_384;
+    public static final int MAX_LENGTH = 16_384;
     private static final String VERSION = "1:";
 
     private ProgramFactorStorage() {

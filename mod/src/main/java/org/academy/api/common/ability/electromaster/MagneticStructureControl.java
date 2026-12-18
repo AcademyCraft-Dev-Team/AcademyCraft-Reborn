@@ -37,7 +37,7 @@ public final class MagneticStructureControl {
                                  Vec3 fallbackDirection, double maxSpeedPerTick, double stopDistance,
                                  double mass, double participation) {
         requireMass(mass);
-        var desiredPerTick = org.academy.internal.common.ability.electromaster.MagneticMovement.calculatePullVelocity(
+        var desiredPerTick = calculatePullVelocity(
                 LegacyMotionUnits.velocityPerTick(currentVelocityPerSecond),
                 origin, target, fallbackDirection, maxSpeedPerTick, stopDistance);
         var force = LegacyMotionUnits.velocityPerSecond(desiredPerTick)
@@ -65,6 +65,30 @@ public final class MagneticStructureControl {
                 motion.linearVelocity(), motion.angularVelocity());
         return pullForce(velocity, motion.pose().localToWorldPoint(localPoint), target, fallbackDirection,
                 maxSpeedPerTick, stopDistance, motion.mass(), participation);
+    }
+
+    public static Vec3 calculatePullVelocity(Vec3 currentVelocity, Vec3 origin, Vec3 target,
+                                             Vec3 fallbackDirection, double maxSpeed, double stopDistance) {
+        if (!finite(currentVelocity) || !finite(origin) || !finite(target) || !finite(fallbackDirection)) {
+            return Vec3.ZERO;
+        }
+        var direction = target.subtract(origin);
+        var distance = direction.length();
+        if (!Double.isFinite(distance)) return Vec3.ZERO;
+        if (distance <= stopDistance) return currentVelocity.scale(0.25);
+        if (distance <= 1.0e-6) direction = fallbackDirection;
+        if (direction.lengthSqr() <= 1.0e-6) return Vec3.ZERO;
+        var speed = Math.clamp((distance - stopDistance) * 0.22, 0.12, maxSpeed);
+        var desired = direction.normalize().scale(speed);
+        var velocity = currentVelocity.scale(0.2).add(desired.scale(0.8));
+        var length = velocity.length();
+        return length > maxSpeed ? velocity.scale(maxSpeed / length) : velocity;
+    }
+
+
+    private static boolean finite(Vec3 value) {
+        return Double.isFinite(value.x)
+                && Double.isFinite(value.y) && Double.isFinite(value.z);
     }
 
     private static void requireMass(double value) {

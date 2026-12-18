@@ -204,7 +204,8 @@ public final class AcademyCraftCommand {
         var categoryKey = Registries.ABILITY_CATEGORIES.getKey(currentCategory);
         var categoryName = categoryKey != null ? categoryKey.toString() : "Unknown";
 
-        var availableSkills = LearningHelper.getAvailableSkillsForCategory(currentCategory);
+        var availableSkills = LearningHelper.getAvailableSkillsForCategory(currentCategory).stream()
+                .filter(skill -> skill.isAccessible(player)).toList();
         if (availableSkills.isEmpty()) {
             context.getSource().sendSuccess(() -> Component.literal("Current ability category " + categoryName + " has no skills to learn."), false);
             return value;
@@ -250,6 +251,10 @@ public final class AcademyCraftCommand {
         var serverContext = player.level().getServer();
         var abilitySystemServer = serverContext.getAcademyCraftServer().getAbilitySystemServer();
 
+        if (!skillToLearn.get().value().isAccessible(player)) {
+            context.getSource().sendFailure(Component.literal("Skill unavailable: " + skillIdentifier));
+            return 0;
+        }
         var playerCategory = abilitySystemServer.getPlayerAbilityCategory(playerUuid);
         if (!LearningHelper.isSkillAvailableForCategory(playerCategory, skillToLearn.get().value())) {
             var playerCategoryKey = Registries.ABILITY_CATEGORIES.getKey(playerCategory);

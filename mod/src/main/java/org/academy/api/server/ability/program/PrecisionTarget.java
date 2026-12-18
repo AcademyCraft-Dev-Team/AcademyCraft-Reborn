@@ -19,6 +19,6 @@ public interface PrecisionTarget {
     <T> T within(Supplier<T> operation);
 
     static @Nullable PrecisionTarget current(Entity actor) {
-        return org.academy.internal.common.ability.program.CheckedProgramTarget.current(actor);
+        return org.academy.AcademySpatialServices.target(actor);
     }
 }

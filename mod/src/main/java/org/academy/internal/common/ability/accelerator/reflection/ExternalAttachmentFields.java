@@ -80,12 +80,11 @@ public final class ExternalAttachmentFields {
 
     public static void markBytecodeHookActive() {
         bytecodeHookActive = true;
-        SNAPSHOTS.clear();
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void afterPlayerTick(PlayerTickEvent.Post event) {
-        if (!bytecodeHookActive && event.getEntity() instanceof ServerPlayer player) tickFallbackGuard(player);
+        if (event.getEntity() instanceof ServerPlayer player) tickFallbackGuard(player);
     }
 
     @SubscribeEvent
@@ -98,7 +97,6 @@ public final class ExternalAttachmentFields {
     }
 
     public static void tickFallbackGuard(ServerPlayer player) {
-        if (bytecodeHookActive) return;
         try {
             tickFallbackGuard(player, VectorDefenseProtection.externalFieldRules(player),
                     NeoForgeRegistries.ATTACHMENT_TYPES::getValue);
@@ -108,8 +106,14 @@ public final class ExternalAttachmentFields {
 
     static void tickFallbackGuard(IAttachmentHolder player, List<String> rules,
                                   Function<Identifier, @Nullable AttachmentType<?>> resolve) {
-        if (bytecodeHookActive || isBypassedFor(player)) return;
+        if (isBypassedFor(player)) return;
         SNAPSHOTS.tick(player, rules, resolve);
+    }
+
+    static boolean hasGuard(IAttachmentHolder owner, AttachmentType<?> type, Object value, String id) {
+        return bytecodeHookActive && value instanceof Storage storage
+                && storage.academy$getExternalBinding() instanceof Binding binding
+                && binding.owner.get() == owner && binding.type == type && binding.keys.containsValue(id);
     }
 
     public interface Storage {
@@ -389,7 +393,7 @@ public final class ExternalAttachmentFields {
         if (fieldName == null) return RestoreOutcome.UNAVAILABLE;
         var defaults = resolveDefaults(player, type, value.getClass(), FIELDS.get(value.getClass()));
         var outcome = restoreFieldDirect(player, value, fieldName, defaults);
-        if (outcome != RestoreOutcome.UNAVAILABLE && !bytecodeHookActive) {
+        if (outcome != RestoreOutcome.UNAVAILABLE) {
             SNAPSHOTS.reset(player, normalizedId, defaults.get(fieldName));
         }
         if (outcome == RestoreOutcome.RESTORED) sync(player, type);

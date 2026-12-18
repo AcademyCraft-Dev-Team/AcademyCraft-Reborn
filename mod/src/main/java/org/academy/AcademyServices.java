@@ -93,6 +93,9 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 public final class AcademyServices {
+    public static final java.util.function.Supplier<net.neoforged.neoforge.attachment.AttachmentType<java.util.Optional<org.academy.api.common.ability.AbilityActorState>>> ABILITY_ACTOR =
+            () -> org.academy.internal.common.attachment.AttachmentTypes.ABILITY_ACTOR.get();
+
     public static final org.academy.api.common.ability.program.ProgramCatalogs PROGRAM_CATALOGS =
             new org.academy.internal.common.ability.program.AddonProgramCatalogs();
 
@@ -212,6 +215,16 @@ public final class AcademyServices {
         @Override
         public boolean canApplyMotionFrom(Entity source, Entity target) {
             return EntityMotionGuard.canApplyMotionFrom(source, target);
+        }
+
+        @Override
+        public boolean blocksTeleport(Entity source, Entity target) {
+            return EntityMotionGuard.wouldBlockTeleportFrom(source, target);
+        }
+
+        @Override
+        public boolean isHostileTarget(LivingEntity actor, LivingEntity target) {
+            return HostileTargets.isHostile(actor, target);
         }
 
         @Override

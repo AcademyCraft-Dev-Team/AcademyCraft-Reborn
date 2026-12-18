@@ -9,7 +9,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.attribute.PlayerAttributes;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
+import org.academy.AcademyServices;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -70,7 +70,7 @@ public final class PrecisionOperationAreas {
     }
 
     public static double playerRadius(@Nullable LivingEntity entity, Identifier category, Use use) {
-        var limits = AbilityProgramDefinitions.require(category).spatialLimits();
+        var limits = AcademyServices.PROGRAM_CATALOGS.require(category).spatialLimits();
         var attribute = entity == null ? null : entity.getAttribute(PlayerAttributes.PRECISION_OPERATION_RANGE_MULTIPLIER);
         var multiplier = attribute == null ? 1.0 : attribute.getValue();
         if (!Double.isFinite(multiplier)) multiplier = 1.0;

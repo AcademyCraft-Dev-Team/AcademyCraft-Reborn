@@ -1,9 +1,10 @@
 package org.academy.api.server.ability.aeromanip;
 
+import org.academy.AcademyAbilityEffects;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
-import org.academy.internal.common.ability.aeromanip.skills.lv1.LaminarBuffer;
 
 public final class CompressedAirPlatforms {
     public static final int PLACE_RANGE = 24;
@@ -11,10 +12,10 @@ public final class CompressedAirPlatforms {
     private CompressedAirPlatforms() {}
 
     public static boolean place(ServerPlayer caster, BlockPos position) {
-        return LaminarBuffer.Server.tryPlacePlatform(caster, position);
+        return AcademyAbilityEffects.place(caster, position);
     }
 
     public static boolean placePrecision(ServerPlayer caster, ProgramBlockPosition position) {
-        return LaminarBuffer.Server.tryPlacePrecisionPlatform(caster, position);
+        return AcademyAbilityEffects.placePrecision(caster, position);
     }
 }

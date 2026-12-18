@@ -1,4 +1,4 @@
-package org.academy.internal.client.render.vfx;
+package org.academy.api.client.render.vfxgraph.runtime;
 
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import org.academy.api.client.render.vfxgraph.GraphEffect;

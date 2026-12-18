@@ -4,7 +4,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import org.academy.api.common.ability.WingControlIntent;
 import org.academy.api.common.ability.WingFlightMotion;
-import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.academy.AcademyServices;
 
 import java.util.Objects;
 
@@ -59,7 +59,7 @@ public final class WingFlightService {
             if (lastTick == level.getGameTime()) return true;
             lastTick = level.getGameTime();
             var input = input();
-            EntityMotionGuard.runWithMotionSource(subject, () -> subject.setDeltaMovement(WingFlightMotion.step(
+            AcademyServices.COMBAT.runWithMotionSource(subject, () -> subject.setDeltaMovement(WingFlightMotion.step(
                     WingFlightMotion.afterMove(subject.getDeltaMovement(), previousButtons), input,
                     previousButtons, input.remainingMomentum(), scale)));
             previousButtons = input.buttons();

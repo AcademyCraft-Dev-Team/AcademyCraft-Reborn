@@ -14,6 +14,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.block.Rotation;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -31,7 +33,6 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.UUID;
 
 /**
  * End-to-end validation for NeoForge tick-event interoperability.
@@ -80,7 +81,8 @@ public final class TemporalTickEventCompatibilityGameTests {
     }
 
     private static void runCompatibilityTest(GameTestHelper helper) {
-        var target = helper.spawn(EntityTypes.ARMOR_STAND, 1, 2, 1);
+        var target = new ArmorStand(EntityTypes.ARMOR_STAND, helper.getLevel());
+        target.setPos(helper.absoluteVec(new Vec3(1, 2, 1)));
         new CompatibilitySession(helper, target).start();
     }
 
@@ -226,7 +228,7 @@ public final class TemporalTickEventCompatibilityGameTests {
     }
 
     private static final class TickEventProbe {
-        private final UUID targetId;
+        private final Entity target;
         private final ServerLevel targetLevel;
         private int serverPreTicks;
         private int levelPreTicks;
@@ -235,7 +237,7 @@ public final class TemporalTickEventCompatibilityGameTests {
         private boolean cancelEntityTicks;
 
         private TickEventProbe(Entity target) {
-            targetId = target.getUUID();
+            this.target = target;
             targetLevel = (ServerLevel) target.level();
         }
 
@@ -246,19 +248,21 @@ public final class TemporalTickEventCompatibilityGameTests {
 
         @SubscribeEvent
         public void onLevelTick(LevelTickEvent.Pre event) {
-            if (event.getLevel() == targetLevel) levelPreTicks++;
+            if (event.getLevel() != targetLevel) return;
+            levelPreTicks++;
+            targetLevel.tickNonPassenger(target);
         }
 
         @SubscribeEvent
         public void onEntityTickPre(EntityTickEvent.Pre event) {
-            if (!event.getEntity().getUUID().equals(targetId)) return;
+            if (event.getEntity() != target) return;
             entityPreTicks++;
             if (cancelEntityTicks) event.setCanceled(true);
         }
 
         @SubscribeEvent
         public void onEntityTickPost(EntityTickEvent.Post event) {
-            if (event.getEntity().getUUID().equals(targetId)) entityPostTicks++;
+            if (event.getEntity() == target) entityPostTicks++;
         }
     }
 

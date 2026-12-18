@@ -87,8 +87,8 @@ public final class PvpSetting {
                 player.getUUID(), SWITCH_COOLDOWN_TICKS);
     }
 
-    public static void recordSkillDamage(ServerPlayer attacker, LivingEntity target, float inflictedDamage) {
-        if (!shouldStartCooldown(
+    public static void recordSkillDamage(@Nullable ServerPlayer attacker, LivingEntity target, float inflictedDamage) {
+        if (attacker == null || !shouldStartCooldown(
                 target instanceof Player, target == attacker, inflictedDamage)) return;
         startSwitchCooldown(attacker);
     }

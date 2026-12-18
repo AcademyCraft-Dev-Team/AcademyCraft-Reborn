@@ -190,7 +190,7 @@ public final class ActiveEffect {
         replaySubject = entity;
     }
 
-    @Nullable Entity replaySubject() {
+    public @Nullable Entity replaySubject() {
         return replaySubject != null ? replaySubject : followEntity;
     }
     private boolean stopped;

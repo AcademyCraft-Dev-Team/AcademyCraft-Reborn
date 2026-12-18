@@ -16,7 +16,8 @@ import java.util.List;
 import java.util.UUID;
 
 public record VectorDeliveryBody(ServerLevel level, CaptureTarget backend, StructureRef reference,
-                                 OrientationBackendAccess motion, UUID epoch, long revision, StructureBlockData payload) {
+                                 OrientationBackendAccess motion, UUID epoch, long revision, StructureBlockData payload)
+        implements org.academy.api.server.ability.accelerator.VectorBlockThrow.Body {
     public static VectorDeliveryBody spawn(ServerLevel level, Vec3 center, BlockState state) {
         var seed = BlockPos.containing(center);
         var backend = StructureBackendRouter.captureTarget(level, true)

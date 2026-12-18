@@ -8,6 +8,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Objects;
@@ -17,8 +19,25 @@ import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.function.ToLongBiFunction;
 
 public final class ServerAddonHooks {
+    private static volatile @Nullable SpatialDestination spatialDestination;
+
+    public interface SpatialDestination {
+        @Nullable ToLongBiFunction<ItemResource, Long> resolve(ServerPlayer player);
+    }
+
+    public static synchronized void registerSpatialDestination(SpatialDestination destination) {
+        if (spatialDestination != null) throw new IllegalStateException("Spatial destination already registered");
+        spatialDestination = Objects.requireNonNull(destination);
+    }
+
+    public static @Nullable ToLongBiFunction<ItemResource, Long> spatialDestination(ServerPlayer player) {
+        var destination = spatialDestination;
+        return destination == null ? null : destination.resolve(player);
+    }
+
     private static final List<BiPredicate<ServerLevel, BlockPos>> TEMPORAL_PROTECTIONS = new CopyOnWriteArrayList<>();
 
     public static void registerTemporalProtection(BiPredicate<ServerLevel, BlockPos> protection) {

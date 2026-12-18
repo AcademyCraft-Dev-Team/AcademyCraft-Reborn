@@ -26,13 +26,14 @@ public class SyncSkillDataPacket extends Packet<ClientPacketListener, SyncSkillD
             .create();
     private static final Type MAP_TYPE = new TypeToken<Map<String, SkillData>>() {
     }.getType();
+    private static final StreamCodec<ByteBuf, String> PAYLOAD = ByteBufCodecs.stringUtf8(262_144);
     public static final StreamCodec<ByteBuf, SyncSkillDataPacket> CODEC = StreamCodec.of(
             (buf, packet) -> {
                 var json = GSON.toJson(packet.skillDataMap, MAP_TYPE);
-                ByteBufCodecs.STRING_UTF8.encode(buf, json);
+                PAYLOAD.encode(buf, json);
             },
             (buf) -> {
-                var json = ByteBufCodecs.STRING_UTF8.decode(buf);
+                var json = PAYLOAD.decode(buf);
                 Map<String, SkillData> map = GSON.fromJson(json, MAP_TYPE);
                 return new SyncSkillDataPacket(map);
             }

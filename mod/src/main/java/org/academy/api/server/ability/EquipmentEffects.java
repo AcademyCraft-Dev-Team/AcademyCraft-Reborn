@@ -6,7 +6,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import org.academy.api.common.attribute.PlayerAttributes;
-import org.academy.internal.common.attribute.PlayerAttributeRuntime;
+import org.academy.AcademyAbilityEffects;
 
 import java.util.Map;
 
@@ -27,7 +27,7 @@ public final class EquipmentEffects {
     public static void setPhysicalBoost(LivingEntity subject, Identifier source, double muscle, double dexterity) {
         setModifier(subject.getAttribute(PlayerAttributes.MUSCLE_STRENGTH), source, muscle);
         setModifier(subject.getAttribute(PlayerAttributes.DEXTERITY), source, dexterity);
-        if (subject instanceof net.minecraft.server.level.ServerPlayer player) PlayerAttributeRuntime.syncPlayer(player);
+        if (subject instanceof ServerPlayer player) AcademyAbilityEffects.syncAttributes(player);
     }
 
     private static void setModifier(AttributeInstance attribute, Identifier source, double amount) {

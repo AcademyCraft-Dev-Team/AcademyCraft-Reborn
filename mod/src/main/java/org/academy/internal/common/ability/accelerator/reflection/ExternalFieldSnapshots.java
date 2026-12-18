@@ -17,10 +17,6 @@ import java.util.function.Function;
 final class ExternalFieldSnapshots {
     private final Map<IAttachmentHolder, Map<String, Snapshot>> players = new WeakHashMap<>();
 
-    void clear() {
-        players.clear();
-    }
-
     void forget(IAttachmentHolder player) {
         players.remove(player);
     }
@@ -48,7 +44,7 @@ final class ExternalFieldSnapshots {
                     if (snapshot == null) continue;
                     if (snapshots == null) players.put(player, snapshots = new HashMap<>());
                     snapshots.put(id, snapshot);
-                } else if (snapshot.restoreMutation(player)) {
+                } else if (snapshot.restoreMutation(player, id)) {
                     if (changed == null) changed = new HashSet<>();
                     changed.add(snapshot.type);
                 }
@@ -69,7 +65,7 @@ final class ExternalFieldSnapshots {
         var type = resolve.apply(attachment);
         if (type == null) return null;
         var value = player.getExistingDataOrNull(type);
-        if (value == null) return null;
+        if (value == null || ExternalAttachmentFields.hasGuard(player, type, value, id)) return null;
         for (var entry : ExternalAttachmentFields.fieldKeys(attachment, value).entrySet()) {
             if (!id.equals(entry.getValue())) continue;
             var field = ExternalAttachmentFields.declaredNumericFields(value.getClass()).get(entry.getKey());
@@ -79,9 +75,10 @@ final class ExternalFieldSnapshots {
     }
 
     private record Snapshot(AttachmentType<?> type, Field field, Number baseline) {
-        boolean restoreMutation(IAttachmentHolder player) throws IllegalAccessException {
+        boolean restoreMutation(IAttachmentHolder player, String id) throws IllegalAccessException {
             var target = player.getExistingDataOrNull(type);
             if (!field.getDeclaringClass().isInstance(target)
+                    || ExternalAttachmentFields.hasGuard(player, type, target, id)
                     || ExternalAttachmentFields.numericEquals(field, field.get(target), baseline)) return false;
             ExternalAttachmentFields.writeNumericField(target, field, baseline);
             return true;

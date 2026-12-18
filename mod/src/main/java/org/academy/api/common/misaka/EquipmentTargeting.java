@@ -3,7 +3,7 @@ package org.academy.api.common.misaka;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
-import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.academy.AcademyServices;
 
 import java.util.Comparator;
 import java.util.List;
@@ -23,7 +23,7 @@ public final class EquipmentTargeting {
                 || subject.distanceToSqr(target) > range * range || !subject.hasLineOfSight(target)) return false;
         if (subject instanceof Player player && target instanceof Player other) {
             return !other.isCreative() && player.canHarmPlayer(other)
-                    && PvpSetting.protectionReason(player, other) == PvpSetting.ProtectionReason.NONE;
+                    && AcademyServices.COMBAT.allowsPvp(player, other);
         }
         return target.isAttackable();
     }

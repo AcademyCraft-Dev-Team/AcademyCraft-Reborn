@@ -49,12 +49,21 @@ public final class PlayerDataManager implements AbilitySubsystem, org.academy.ap
     }
 
     public AbilityCategory getPlayerAbilityCategory(UUID uuid) {
+        return registeredCategory(uuid).orElse(AbilityCategories.LEVEL0.get());
+    }
+
+    boolean hasMissingCategory(UUID uuid) {
+        var player = getData(uuid);
+        var key = player == null ? null : player.getAbilityCategory();
+        return key != null && !key.isBlank() && registeredCategory(uuid).isEmpty();
+    }
+
+    private Optional<AbilityCategory> registeredCategory(UUID uuid) {
         return Optional.ofNullable(getData(uuid))
                 .map(PlayerData::getAbilityCategory)
                 .map(Identifier::tryParse)
                 .flatMap(Registries.ABILITY_CATEGORIES::get)
-                .map(Holder::value)
-                .orElse(AbilityCategories.LEVEL0.get());
+                .map(Holder::value);
     }
 
     public void setPlayerAbilityCategory(UUID uuid, AbilityCategory abilityCategory) {
@@ -74,7 +83,7 @@ public final class PlayerDataManager implements AbilitySubsystem, org.academy.ap
                     ? null : academyDomain.getCodeSource().getLocation();
             allowed = callerLocation != null && callerLocation.equals(academyLocation);
         }
-        if (!allowed) return;
+        if (!allowed || hasMissingCategory(uuid)) return;
 
         var key = Registries.ABILITY_CATEGORIES.getKey(abilityCategory);
         if (key == null) {

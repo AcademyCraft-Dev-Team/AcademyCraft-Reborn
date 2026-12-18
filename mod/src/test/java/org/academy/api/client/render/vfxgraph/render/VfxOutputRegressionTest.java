@@ -9,7 +9,7 @@ import org.academy.api.client.render.vfxgraph.block.BlockGeometryFrame;
 import org.academy.api.client.render.vfxgraph.curve.CurveBuffer;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.api.client.render.vfxgraph.runtime.EffectBudget;
-import org.academy.internal.client.render.vfx.TemporalGraphFrame;
+import org.academy.api.client.render.vfxgraph.runtime.TemporalGraphFrame;
 import org.academy.internal.common.ability.accelerator.skills.lv2.dirstrike.DirStrike;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.AfterEach;

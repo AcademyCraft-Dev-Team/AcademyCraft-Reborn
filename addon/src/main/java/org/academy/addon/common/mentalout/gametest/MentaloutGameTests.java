@@ -11,7 +11,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.gametest.framework.GameTestInstance;
+import net.minecraft.gametest.framework.GameTestListener;
+import net.minecraft.gametest.framework.GameTestRunner;
 import net.minecraft.gametest.framework.TestData;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.Connection;
@@ -31,6 +34,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
@@ -49,6 +53,8 @@ import org.academy.api.common.gametest.GameTestData;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
+
+import static org.academy.AcademyServices.COMBAT;
 
 @EventBusSubscriber
 public final class MentaloutGameTests {
@@ -183,6 +189,10 @@ public final class MentaloutGameTests {
     }
 
     private static ServerPlayer createController(GameTestHelper helper) {
+        return createController(helper, GameType.CREATIVE);
+    }
+
+    private static ServerPlayer createController(GameTestHelper helper, GameType mode) {
         var profile = new GameProfile(
                 UUID.randomUUID(),
                 "ac-test-" + NEXT_CONTROLLER_ID.incrementAndGet()
@@ -205,11 +215,17 @@ public final class MentaloutGameTests {
         };
         new EmbeddedChannel(connection);
         NetworkRegistry.configureMockConnection(connection);
+        COMBAT.runInternalCorrection(player, () -> player.snapTo(position.x, position.y, position.z, 0.0F, 0.0F));
         helper.getLevel().getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
+        onFinish(helper, () -> {
+            var players = helper.getLevel().getServer().getPlayerList();
+            if (players.getPlayer(player.getUUID()) == player) players.remove(player);
+        });
         player.connection.markClientLoaded();
+        helper.assertTrue(player.position().distanceToSqr(position) < 1.0e-6,
+                "Controller must join in the test arena");
         player.setGameMode(GameType.SURVIVAL);
-        player.connection.teleport(position.x, position.y, position.z, 0.0F, 0.0F);
-        player.setGameMode(GameType.CREATIVE);
+        if (mode != GameType.SURVIVAL) player.setGameMode(mode);
         return player;
     }
 
@@ -223,10 +239,49 @@ public final class MentaloutGameTests {
         helper.succeed();
     }
 
+    private static void rideUpward(GameTestHelper helper, ServerPlayer controller) {
+        controller.setYRot(0.0f);
+        controller.setXRot(-30.0f);
+        helper.assertTrue(controller.getXRot() == -30, "Pitch rejected");
+        controller.setLastClientInput(new Input(true, false, false, false, false, false, true));
+    }
+
     private static void prepareArena(GameTestHelper helper) {
         for (var x = -2; x <= 16; x++) {
             for (var z = -2; z <= 4; z++) {
                 helper.setBlock(x, 1, z, Blocks.STONE);
+            }
+        }
+    }
+
+    private static void onFinish(GameTestHelper helper, Runnable cleanup) {
+        helper.testInfo.addListener(new GameTestListener() {
+            @Override
+            public void testStructureLoaded(GameTestInfo info) {}
+
+            @Override
+            public void testPassed(GameTestInfo info, GameTestRunner runner) { cleanup.run(); }
+
+            @Override
+            public void testFailed(GameTestInfo info, GameTestRunner runner) { cleanup.run(); }
+
+            @Override
+            public void testAddedForRerun(GameTestInfo original, GameTestInfo copy, GameTestRunner runner) { cleanup.run(); }
+        });
+    }
+
+    private static void loadArena(GameTestHelper helper) {
+        var forced = new ArrayList<ChunkPos>();
+        var level = helper.getLevel();
+        onFinish(helper, () -> {
+            for (var chunk : forced) level.setChunkForced(chunk.x(), chunk.z(), false);
+            forced.clear();
+        });
+        var min = ChunkPos.containing(helper.absolutePos(new BlockPos(-2, 0, -2)));
+        var max = ChunkPos.containing(helper.absolutePos(new BlockPos(16, 0, 16)));
+        for (var x = min.x(); x <= max.x(); x++) {
+            for (var z = min.z(); z <= max.z(); z++) {
+                if (level.setChunkForced(x, z, true)) forced.add(new ChunkPos(x, z));
             }
         }
     }
@@ -604,7 +659,7 @@ public final class MentaloutGameTests {
         IMPRESSION_RIDING_FLIGHT("impression_riding_flight", 45) {
             @Override
             void run(GameTestHelper helper) {
-                var controller = createController(helper);
+                var controller = createController(helper, GameType.SURVIVAL);
                 var allay = helper.spawn(EntityTypes.ALLAY, 3, 2, 1);
                 allay.setPersistenceRequired();
                 var relation = impression(controller, allay);
@@ -619,11 +674,7 @@ public final class MentaloutGameTests {
                 helper.runAtTickTime(3L, () -> {
                     helper.assertTrue(controller.getVehicle() == allay,
                             "Controller did not mount the impression target after releasing Shift");
-                    controller.setYRot(0.0f);
-                    controller.setXRot(-30.0f);
-                    controller.setLastClientInput(new Input(
-                            true, false, false, false, false, false, true
-                    ));
+                    rideUpward(helper, controller);
                 });
                 helper.runAtTickTime(25L, () -> {
                     helper.assertTrue(allay.position().distanceToSqr(initialPosition) > 1.0,
@@ -634,7 +685,10 @@ public final class MentaloutGameTests {
                                     + ", direct=" + MentalControlApi.inspect(
                                     allay, ControlCapability.DIRECT_CONTROL).orElse(null));
                     helper.assertTrue(allay.getY() > initialPosition.y + 0.25,
-                            "Flying impression target did not follow upward rider view input");
+                            "Flying impression target did not follow upward rider view input: initial="
+                                    + initialPosition + ", current=" + allay.position()
+                                    + ", velocity=" + allay.getDeltaMovement() + ", pitch=" + controller.getXRot()
+                                    + ", targetY=" + allay.getMoveControl().getWantedY());
                     relation.close();
                 });
                 helper.runAtTickTime(30L, () -> {
@@ -650,8 +704,9 @@ public final class MentaloutGameTests {
         IMPRESSION_RIDING_PLAYER("impression_riding_player", 45) {
             @Override
             void run(GameTestHelper helper) {
-                var controller = createController(helper);
-                var subject = createController(helper);
+                var controller = createController(helper, GameType.SURVIVAL);
+                var subject = createController(helper, GameType.SURVIVAL);
+                subject.getAbilities().mayfly = true;
                 var subjectPosition = helper.absoluteVec(Vec3.atBottomCenterOf(
                         new BlockPos(4, 2, 1)
                 ));
@@ -676,15 +731,14 @@ public final class MentaloutGameTests {
                 helper.runAtTickTime(3L, () -> {
                     helper.assertTrue(controller.getVehicle() == subject,
                             "Controller did not mount the impressed player");
-                    controller.setYRot(0.0f);
-                    controller.setXRot(-30.0f);
-                    controller.setLastClientInput(new Input(
-                            true, false, false, false, false, false, true
-                    ));
+                    rideUpward(helper, controller);
                 });
                 helper.runAtTickTime(25L, () -> {
                     helper.assertTrue(subject.position().distanceToSqr(initialPosition) > 1.0,
-                            "Rider input did not move the impressed player");
+                            "Rider input did not move the impressed player: initial=" + initialPosition
+                                    + ", current=" + subject.position() + ", velocity=" + subject.getDeltaMovement()
+                                    + ", pitch=" + controller.getXRot() + ", flying=" + subject.getAbilities().flying
+                                    + ", mounted=" + (controller.getVehicle() == subject));
                     helper.assertTrue(subject.getY() > initialPosition.y + 0.25,
                             "Rider input did not control the impressed player's flight");
                     helper.assertTrue(
@@ -708,11 +762,13 @@ public final class MentaloutGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var controller = createController(helper);
-                var subject = createController(helper);
+                var subject = createController(helper, GameType.SURVIVAL);
                 var subjectPosition = helper.absoluteVec(Vec3.atBottomCenterOf(
                         new BlockPos(3, 2, 1)
                 ));
                 subject.snapTo(subjectPosition.x, subjectPosition.y, subjectPosition.z, 0.0f, 0.0f);
+                helper.assertTrue(subject.position().distanceToSqr(subjectPosition) < 1.0e-6,
+                        "Server path must start at the requested position");
                 var destination = helper.absoluteVec(Vec3.atBottomCenterOf(
                         new BlockPos(8, 2, 1)
                 ));
@@ -1081,10 +1137,11 @@ public final class MentaloutGameTests {
             @Override
             void run(GameTestHelper helper) {
                 var controller = createController(helper);
-                var zombie = helper.spawn(EntityTypes.ZOMBIE, 1, 2, 1);
+                var zombie = helper.spawn(EntityTypes.ZOMBIE, 3, 2, 1);
                 var villager = helper.spawn(EntityTypes.VILLAGER, 8, 2, 1);
                 zombie.setPersistenceRequired();
                 villager.setPersistenceRequired();
+                villager.setNoAi(true);
                 var handle = freeze(controller, zombie, 8L);
                 var recoveryStart = new double[2];
 
@@ -1782,6 +1839,7 @@ public final class MentaloutGameTests {
 
         @Override
         public void run(GameTestHelper helper) {
+            loadArena(helper);
             prepareArena(helper);
             scenario.run(helper);
         }

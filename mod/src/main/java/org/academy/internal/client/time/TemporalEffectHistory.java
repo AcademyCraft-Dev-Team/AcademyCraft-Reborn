@@ -6,7 +6,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
 import org.academy.api.client.render.vfxgraph.runtime.EffectBudget;
 import org.academy.api.server.time.TemporalTimeline;
-import org.academy.internal.client.render.vfx.TemporalGraphFrame;
+import org.academy.api.client.render.vfxgraph.runtime.TemporalGraphFrame;
 import org.academy.internal.client.time.TemporalReplayClient.Track;
 import org.jspecify.annotations.Nullable;
 

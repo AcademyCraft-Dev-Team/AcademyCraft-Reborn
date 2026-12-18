@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SkillDataManagerTest {
     @Test
-    void categoryChangePreservesCommonSkillsAndRemovesOtherEntries() {
+    void categoryChangePreservesCommonAndUnavailableSkills() {
         var skillData = new HashMap<String, SkillData>();
         skillData.put("academy:category_skill", new CommonSkillData());
         skillData.put("academy:common_skill", new CommonSkillData());
@@ -25,9 +25,9 @@ class SkillDataManagerTest {
             default -> null;
         });
 
-        assertEquals(2, removed);
+        assertEquals(1, removed);
         assertFalse(skillData.containsKey("academy:category_skill"));
-        assertFalse(skillData.containsKey("academy:unknown_skill"));
+        assertTrue(skillData.containsKey("academy:unknown_skill"));
         assertTrue(skillData.containsKey("academy:common_skill"));
     }
 

@@ -150,7 +150,13 @@ public final class TemporalReplayClient {
         }
     }
 
-    public static final class Track {
+    public static final class Track implements org.academy.AcademyVisualServices.Replay {
+        @Override
+        public void capture(org.academy.api.client.render.vfxgraph.runtime.ActiveEffect effect,
+                            org.academy.api.client.render.vfxgraph.runtime.EffectBudget budget) {
+            TemporalEffectHistory.captureGraph(this, effect.replaySubject(), effect, budget);
+        }
+
         private final Map<Entity, Anchor> previous = new IdentityHashMap<>();
         private TemporalReplayState state;
         private double start;

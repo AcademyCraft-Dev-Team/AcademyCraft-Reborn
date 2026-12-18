@@ -47,7 +47,7 @@ public final class NativeCpRecoveryGameTests {
 
     @SubscribeEvent
     private static void registerTests(RegisterGameTestsEvent event) {
-        for (var scenario : List.of("category_return", "occupation_recovery", "overload_recovery")) {
+        for (var scenario : List.of("category_return", "occupation_recovery", "overload_recovery", "missing_category")) {
             var environment = event.registerEnvironment(AcademyCraft.academy("native_cp/" + scenario),
                     new TestEnvironmentDefinition.AllOf(List.of()));
             event.registerTest(AcademyCraft.academy("native_cp_" + scenario), new Instance(GameTestData.of(
@@ -74,7 +74,6 @@ public final class NativeCpRecoveryGameTests {
 
     private static void runScenario(GameTestHelper helper, String scenario) {
         var player = createPlayer(helper);
-        Class<?> exhaustion = null;
         try {
             var system = AbilitySystemServer.getSystem(player);
             var uuid = player.getUUID();
@@ -85,11 +84,23 @@ public final class NativeCpRecoveryGameTests {
             data.setAppliedCommonSkillMaxCpBonus(500);
             data.getCpData().setMaxCP(600);
             data.getCpData().setAvailableCP(600);
-            if (scenario.equals("category_return")) {
-                var shadow = org.academy.api.common.registries.Registries.ABILITY_CATEGORIES.stream()
-                        .filter(category -> category.getKey().getNamespace().equals("shadowmaster"))
-                        .findFirst().orElse(AbilityCategories.TELEPORT.get());
-                system.setPlayerAbilityCategory(uuid, shadow);
+            if (scenario.equals("missing_category")) {
+                system.onPlayerLogout(player);
+                data.setAbilityCategory("removed_addon:category");
+                data.getCpData().setAbilityExp(31.5f);
+                data.getMutableCpOccupations().add(new AbilityData.CpOccupationData(
+                        50, 999, "removed_addon:skill", true));
+                system.onPlayerLogin(player);
+                manager().tick(player);
+                system.replacePlayerAbilityCategory(uuid, AbilityCategories.TELEPORT.get());
+                system.setPlayerLevel(uuid, 0);
+                helper.assertTrue("removed_addon:category".equals(data.getAbilityCategory())
+                                && system.getPlayerLevel(uuid) == 5 && system.getPlayerAbilityExp(uuid) == 31.5f,
+                        "Missing category must preserve level and progress across login and replacement");
+                helper.assertTrue(data.getCpData().getMaxCP() == 600 && data.getCpOccupations().size() == 1,
+                        "Missing category must preserve resource capacity and debt");
+            } else if (scenario.equals("category_return")) {
+                system.setPlayerAbilityCategory(uuid, AbilityCategories.TELEPORT.get());
                 data.getCpData().setMaxCP(400);
                 data.getCpData().setAvailableCP(350);
                 data.getMutableCpOccupations().add(new AbilityData.CpOccupationData(
@@ -100,13 +111,6 @@ public final class NativeCpRecoveryGameTests {
                 helper.assertTrue(system.getPlayerAvailableCP(uuid) == 600 && data.getCpOccupations().isEmpty(),
                         "Category switching must release old occupations and refill the repaired maximum");
             } else {
-                try {
-                    exhaustion = Class.forName("cn.academy.alice.ability.codeunknown.StarMapExhaustion");
-                    exhaustion.getMethod("triggerFromManualClose", ServerPlayer.class).invoke(null, player);
-                    helper.assertTrue((boolean) exhaustion.getMethod("isExhausted", UUID.class).invoke(null, uuid),
-                            "The installed addon must actually veto the legacy recovery entry point");
-                } catch (ClassNotFoundException ignored) {
-                }
                 var cp = data.getCpData();
                 cp.setStatus(AbilityData.Status.NORMAL);
                 cp.setAvailableCP(500);
@@ -141,16 +145,8 @@ public final class NativeCpRecoveryGameTests {
                 }
             }
             helper.succeed();
-        } catch (ReflectiveOperationException exception) {
-            throw new IllegalStateException("Cannot exercise installed addon recovery state", exception);
         } finally {
-            try {
-                if (exhaustion != null) exhaustion.getMethod("clear", ServerPlayer.class).invoke(null, player);
-            } catch (ReflectiveOperationException exception) {
-                throw new IllegalStateException("Cannot clear test addon recovery state", exception);
-            } finally {
-                helper.getLevel().getServer().getPlayerList().remove(player);
-            }
+            helper.getLevel().getServer().getPlayerList().remove(player);
         }
     }
 

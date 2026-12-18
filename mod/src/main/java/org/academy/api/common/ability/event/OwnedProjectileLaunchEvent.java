@@ -3,7 +3,7 @@ package org.academy.api.common.ability.event;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.neoforged.bus.api.Event;
-import org.academy.internal.common.ability.program.OwnedProjectileLaunches;
+import org.academy.AcademySpatialServices;
 
 public final class OwnedProjectileLaunchEvent extends Event {
     private final ServerPlayer player;
@@ -18,6 +18,6 @@ public final class OwnedProjectileLaunchEvent extends Event {
     public Projectile projectile() { return projectile; }
 
     public boolean isCurrent() {
-        return OwnedProjectileLaunches.isCurrent(this);
+        return AcademySpatialServices.isCurrent(this);
     }
 }

@@ -11,6 +11,24 @@ plugins {
 
 apply(from = rootProject.file("gradle/native-physics.gradle.kts"))
 
+val verifyApiBoundary = tasks.register("verifyApiBoundary") {
+    val sources = fileTree("src/main") {
+        include("java/org/academy/api/**/*.java", "kotlin/org/academy/api/**/*.kt")
+    }
+    inputs.files(sources)
+    doLast {
+        val internal = Regex("""org[./]academy[./]internal\b""")
+        val violations = sources.filter { internal.containsMatchIn(it.readText()) }
+        check(violations.isEmpty) {
+            "Public API references core internals:\n" + violations.joinToString("\n")
+        }
+    }
+}
+
+tasks.check {
+    dependsOn(verifyApiBoundary)
+}
+
 val minecraftVersion = libs.versions.minecraft.get()
 val misakaVersion = libs.versions.misaka.get()
 val neoVersion = libs.versions.neoforge.get()

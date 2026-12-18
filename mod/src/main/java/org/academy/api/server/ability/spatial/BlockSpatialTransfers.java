@@ -1,5 +1,7 @@
 package org.academy.api.server.ability.spatial;
 
+import org.academy.AcademySpatialServices;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -8,7 +10,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Rotation;
 import org.academy.api.server.ability.spatial.TransferBlockData;
-import org.academy.internal.common.ability.spatial.BlockTransferRuntime;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -57,24 +58,28 @@ public final class BlockSpatialTransfers {
                                      BlockPos to, Rotation rotation, TransferBlockData payload);
     }
 
-    public static void registerAdapter(Identifier id, Adapter adapter) { BlockTransferRuntime.register(id, adapter); }
+    public static void registerAdapter(Identifier id, Adapter adapter) {
+        AcademySpatialServices.registerAdapter(id, adapter);
+    }
 
     public static Result prepare(LivingEntity actor, Request request, BiPredicate<ServerLevel, BlockPos> permission) {
-        return BlockTransferRuntime.prepare(actor, request, permission);
+        return AcademySpatialServices.prepare(actor, request, permission);
     }
 
     public static Result prepareTranslation(LivingEntity actor, BlockPos source, BlockPos offset,
                                             BiPredicate<ServerLevel, BlockPos> permission) {
-        return BlockTransferRuntime.prepareTranslation(actor, source, offset, permission);
+        return AcademySpatialServices.prepareTranslation(actor, source, offset, permission);
     }
 
     public static Result commit(LivingEntity actor, UUID plan, BiPredicate<ServerLevel, BlockPos> permission) {
-        return BlockTransferRuntime.commit(actor, plan, permission);
+        return AcademySpatialServices.commit(actor, plan, permission);
     }
 
     public static Result relocate(LivingEntity actor, UUID plan, BlockPos anchor, BiPredicate<ServerLevel, BlockPos> permission) {
-        return BlockTransferRuntime.relocate(actor, plan, anchor, permission);
+        return AcademySpatialServices.relocate(actor, plan, anchor, permission);
     }
 
-    public static void cancel(LivingEntity actor, UUID plan) { BlockTransferRuntime.cancel(actor, plan); }
+    public static void cancel(LivingEntity actor, UUID plan) {
+        AcademySpatialServices.cancel(actor, plan);
+    }
 }

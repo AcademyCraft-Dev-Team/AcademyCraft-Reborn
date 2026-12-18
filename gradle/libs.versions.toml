@@ -15,6 +15,7 @@ iris = "1.11.7+26.3-neoforge"
 vitrail = "0.13.0-beta+mc26.3"
 jei = "31.17.0.109"
 curios = "17.0.0-beta.2+26.3"
+jade = "26.3.5+neoforge"
 misaka = "26.3.0.0"
 jmsdfgen = "0.0.2"
 
@@ -37,6 +38,7 @@ vitrail = { group = "maven.modrinth", name = "vitrail-shaders", version.ref = "v
 jei = { group = "mezz.jei", name = "jei-26.3-neoforge", version.ref = "jei" }
 jei-api = { group = "mezz.jei", name = "jei-26.3-neoforge-api", version.ref = "jei" }
 curios = { group = "top.theillusivec4.curios", name = "curios-neoforge", version.ref = "curios" }
+jade = { group = "maven.modrinth", name = "jade", version.ref = "jade" }
 misaka = { group = "org.academy", name = "misaka-network", version.ref = "misaka" }
 jmsdfgen-core = { group = "lovely.cane.jmsdfgen", name = "jmsdfgen-core", version.ref = "jmsdfgen" }
 jmsdfgen-ext = { group = "lovely.cane.jmsdfgen", name = "jmsdfgen-ext", version.ref = "jmsdfgen" }

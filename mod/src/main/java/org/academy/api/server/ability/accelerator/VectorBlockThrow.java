@@ -16,17 +16,12 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.CommonHooks;
-import org.academy.internal.common.util.LevelUtil;
+import org.academy.AcademyVectorDelivery;
+import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.upgrade.StructureDamage;
 import org.academy.api.common.structure.upgrade.StructureDamages;
 import org.academy.api.common.structure.upgrade.StructureOperation;
 import org.academy.api.common.structure.upgrade.StructurePathDamage;
-import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.accelerator.movement.VectorDeliveryBody;
-import org.academy.internal.common.structure.StructureBackendRouter;
-import org.academy.internal.common.world.damagesource.DamageTypes;
-import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
-import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 
 import java.util.HashSet;
 import java.util.List;
@@ -35,6 +30,13 @@ import java.util.Set;
 import java.util.UUID;
 
 public final class VectorBlockThrow implements AutoCloseable {
+    public interface Body {
+        Optional<Vec3> center();
+        boolean steer(Vec3 displacement);
+        StructureRef reference();
+        boolean retire();
+    }
+
     public static final double RANGE = 24;
     private static final double SPEED = 1.25;
     private static final double HALF_BLOCK = 0.499;
@@ -43,7 +45,7 @@ public final class VectorBlockThrow implements AutoCloseable {
     public static final double MAX_PROJECTED_RANGE = (MAX_PROJECTED_FLIGHT_TICKS - 40) * SPEED;
     private final ServerPlayer player;
     private final ServerLevel level;
-    private final VectorDeliveryBody body;
+    private final Body body;
     private final ItemStack reserved;
     private final boolean consumed;
     private final Vec3 aim;
@@ -58,7 +60,7 @@ public final class VectorBlockThrow implements AutoCloseable {
     private boolean retired;
     private State state = State.FLYING;
 
-    private VectorBlockThrow(ServerPlayer player, VectorDeliveryBody body, ItemStack reserved, boolean consumed,
+    private VectorBlockThrow(ServerPlayer player, Body body, ItemStack reserved, boolean consumed,
                              Vec3 origin, Vec3 aim, boolean directional, boolean damage, boolean breakBlocks,
                              int maxFlightTicks) {
         this.player = player;
@@ -124,7 +126,7 @@ public final class VectorBlockThrow implements AutoCloseable {
         var reserved = slot.copyWithCount(1);
         var block = reserved.getOrDefault(DataComponents.BLOCK_STATE, BlockItemStateProperties.EMPTY)
                 .apply(item.getBlock().defaultBlockState());
-        var body = VectorDeliveryBody.spawn(player.level(), origin, block);
+        var body = AcademyVectorDelivery.spawn(player.level(), origin, block);
         var consumed = !player.isCreative();
         if (consumed) {
             slot.shrink(1);
@@ -187,7 +189,7 @@ public final class VectorBlockThrow implements AutoCloseable {
     private StructurePathDamage.Result sweep(Vec3 to, boolean destroy) {
         var authority = new StructureDamage.ActiveActor(new StructureOperation.ActorContext(level, player));
         var box = new AABB(0, 0, 0, 1, 1, 1).deflate(0.001);
-        var sweep = new StructurePathDamage.Sweep(List.of(box), VectorDeliveryBody.pose(center), VectorDeliveryBody.pose(to));
+        var sweep = new StructurePathDamage.Sweep(List.of(box), AcademyVectorDelivery.pose(center), AcademyVectorDelivery.pose(to));
         var request = new StructurePathDamage.Request(center, to, (float) HALF_BLOCK, Integer.MAX_VALUE,
                 StructureDamage.DropPolicy.EXISTING_SKILL_RULES, true, true, !destroy, false, false, null,
                 StructureDamage.Targets.excluding(body.reference()), Optional.of(sweep));
@@ -198,7 +200,7 @@ public final class VectorBlockThrow implements AutoCloseable {
 
     private static boolean available(ServerLevel level, BlockPos pos) {
         return level.isInWorldBounds(pos) && level.hasChunkAt(pos) && level.getWorldBorder().isWithinBounds(pos)
-                && !StructureBackendRouter.privateBlockPosition(level, pos);
+                && !AcademyVectorDelivery.privateBlockPosition(level, pos);
     }
 
     private static boolean canModify(ServerPlayer player, BlockPos pos) {
@@ -208,7 +210,7 @@ public final class VectorBlockThrow implements AutoCloseable {
     }
 
     private static boolean mayBreak(ServerPlayer player) {
-        return DestroyBlocksSetting.canDestroyBlocks(player, Skills.KINETIC_ENERGY_APPLIED.get());
+        return AcademyVectorDelivery.canDestroyBlocks(player);
     }
 
     private static boolean canBreak(ServerPlayer player, BlockPos pos) {
@@ -227,7 +229,7 @@ public final class VectorBlockThrow implements AutoCloseable {
         retired = true;
         var existing = level.getBlockState(pos);
         if (!existing.isAir() && (!replace || !canBreak(player, pos)
-                || !LevelUtil.canAbilityBreak(level, pos, existing, player)
+                || !AcademyVectorDelivery.canAbilityBreak(level, pos, existing, player)
                 || level.getBlockState(pos) != existing || !level.destroyBlock(pos, true, player))) {
             close();
             return;
@@ -251,7 +253,7 @@ public final class VectorBlockThrow implements AutoCloseable {
         for (var entity : candidates) {
             var bounds = entity.getBoundingBox().inflate(HALF_BLOCK);
             if ((bounds.contains(from) || bounds.clip(from, to).isPresent()) && hitEntities.add(entity.getUUID())) {
-                SkillDamageUtil.apply(player, entity, Skills.KINETIC_ENERGY_APPLIED.get(), DamageTypes.VEC, 4);
+                AcademyVectorDelivery.hit(player, entity);
             }
         }
     }

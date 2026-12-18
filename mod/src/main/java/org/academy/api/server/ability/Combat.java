@@ -30,6 +30,10 @@ public interface Combat {
 
     boolean canApplyMotionFrom(Entity source, Entity target);
 
+    boolean blocksTeleport(Entity source, Entity target);
+
+    boolean isHostileTarget(LivingEntity actor, LivingEntity target);
+
     void runInternalCorrection(Entity entity, Runnable action);
 
     void runWithMotionSource(Entity source, Runnable action);

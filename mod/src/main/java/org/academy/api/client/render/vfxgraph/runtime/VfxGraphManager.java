@@ -31,11 +31,7 @@ import org.academy.api.client.render.vfxgraph.render.RenderSpec;
 import org.academy.api.client.render.vfxgraph.render.VfxGraphRenderer;
 import org.academy.api.client.render.vfxgraph.serialize.JsonVfxGraphCodec;
 import org.academy.api.client.render.vfxgraph.serialize.VfxGraphSchemaVersion;
-import org.academy.internal.client.render.vfx.TemporalGraphFrame;
-import org.academy.internal.client.time.TemporalEffectHistory;
-import org.academy.internal.client.time.TemporalPresentationClock;
-import org.academy.internal.client.time.TemporalReplayClient;
-import org.academy.internal.common.network.TemporalVisualFields;
+import org.academy.AcademyVisualServices;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -98,7 +94,7 @@ public final class VfxGraphManager {
         stopFileWatcher();
         effects.clear();
         replayFrames.clear();
-        TemporalEffectHistory.clearGraphs();
+        AcademyVisualServices.clearGraphs();
         for (var renderer : rendererPool.values()) {
             renderer.close();
         }
@@ -147,25 +143,6 @@ public final class VfxGraphManager {
     private final Map<Float, GraphCamera> frameCameras = new HashMap<>();
     private final List<TemporalGraphFrame> replayFrames = new java.util.ArrayList<>();
 
-    private static TemporalReplayClient.@Nullable Track replayTrack(ActiveEffect effect) {
-        var actor = effect.replaySubject();
-        if (actor != null) return TemporalReplayClient.track(actor);
-        var position = effect.position();
-        var track = TemporalReplayClient.track(position.x, position.y, position.z);
-        var center = effect.cullingCenter();
-        return track != null || center == position ? track : TemporalReplayClient.track(center.x, center.y, center.z);
-    }
-
-    private static float rate(ActiveEffect effect) {
-        var actor = effect.replaySubject();
-        if (actor != null) return (float) TemporalPresentationClock.effectiveEntityRate(actor);
-        var level = Minecraft.getInstance().level;
-        if (level == null) return 1;
-        var center = effect.cullingCenter();
-        return (float) TemporalPresentationClock.effectiveSpatialRate(level, TemporalVisualFields.PARTICLE,
-                center.x, center.y, center.z);
-    }
-
     public FrameStatistics frameStatistics() {
         return frameStatistics;
     }
@@ -175,8 +152,7 @@ public final class VfxGraphManager {
         lastCamera = camera;
         frameCameras.clear();
         replayFrames.clear();
-        boolean temporal = TemporalReplayClient.active();
-        if (temporal) TemporalEffectHistory.beginGraphs();
+        boolean temporal = AcademyVisualServices.beginGraphs();
         var paused = Minecraft.getInstance().isPaused();
         var now = System.nanoTime();
         var elapsed = paused ? 0f : lastRenderNanos <= 0 ? 1f / 60f
@@ -189,15 +165,15 @@ public final class VfxGraphManager {
         while (iterator.hasNext()) {
             var effect = iterator.next();
             effect.setRenderVisible(false);
-            var track = temporal ? replayTrack(effect) : null;
+            var track = temporal ? AcademyVisualServices.replay(effect) : null;
             if (track != null && track.playing()) continue;
-            float rate = rate(effect);
+            float rate = AcademyVisualServices.rate(effect);
             if (effect.updateFrame(elapsed * rate, camera, partialTick)) {
                 iterator.remove();
                 continue;
             }
             if (temporal) {
-                track = replayTrack(effect);
+                track = AcademyVisualServices.replay(effect);
                 if (track != null && track.playing()) continue;
             }
             var effectCamera = frameCameras.computeIfAbsent(effect.minimumFarPlane(),
@@ -218,7 +194,7 @@ public final class VfxGraphManager {
                 }
             }
             if (track != null && effect.frameVisible()) {
-                TemporalEffectHistory.captureGraph(track, effect.replaySubject(), effect, budget);
+                track.capture(effect, budget);
             }
             if (!draw) {
                 culled++;
@@ -229,7 +205,7 @@ public final class VfxGraphManager {
             effect.render(target, depth, effectCamera, renderer, false, false);
         }
         if (temporal) {
-            TemporalEffectHistory.replayGraphs(partialTick, frame -> {
+            AcademyVisualServices.replayGraphs(partialTick, frame -> {
                 var view = frameCameras.computeIfAbsent(frame.farPlane(), camera::withMinimumFarPlane);
                 if (!frame.visible(view, budget)) return;
                 var renderer = rendererPool.computeIfAbsent(frame.specs(), _ -> new VfxGraphRenderer());
@@ -512,7 +488,7 @@ public final class VfxGraphManager {
     public void clearEffects() {
         effects.clear();
         replayFrames.clear();
-        TemporalEffectHistory.clearGraphs();
+        AcademyVisualServices.clearGraphs();
     }
 
     public int effectCount() {

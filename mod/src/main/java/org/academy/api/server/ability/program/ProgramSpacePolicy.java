@@ -1,8 +1,9 @@
 package org.academy.api.server.ability.program;
 
+import org.academy.AcademySpatialServices;
+
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import org.academy.internal.common.ability.program.ProgramDamage;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -117,11 +118,11 @@ public final class ProgramSpacePolicy {
     }
 
     public static int suppressedTargets(ServerPlayer player) {
-        return ProgramDamage.suppressedTargets(player);
+        return AcademySpatialServices.suppressedTargets(player);
     }
 
     public static void release(ServerPlayer player) {
-        ProgramDamage.release(player);
+        AcademySpatialServices.release(player);
     }
 
     public record Mode(Identifier source, boolean enabled, long epoch) {

@@ -2,6 +2,7 @@ package org.academy.api.server.ability;
 
 import com.google.gson.JsonElement;
 import org.academy.api.common.ability.data.SkillData;
+import org.academy.api.common.ability.program.ProgramSharedVariables;
 import org.academy.api.common.data.AbilityData;
 import org.jspecify.annotations.Nullable;
 
@@ -24,6 +25,14 @@ public interface AbilityPlayerData {
     <T> T getExtension(PlayerExtensionData.Key<T> key);
 
     boolean isSkillLearned(String skillId);
+
+    Map<String, ProgramSharedVariables.SavedValue> getProgramSharedVariables(String category);
+
+    void setProgramSharedVariable(String category, String name, ProgramSharedVariables.SavedValue value);
+
+    void removeProgramSharedVariable(String category, String name);
+
+    void clearProgramSharedVariables(String category);
 
     AbilityData getCpData();
 

@@ -1,5 +1,7 @@
 package org.academy.api.server.ability.accelerator;
 
+import org.academy.AcademySpatialServices;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -8,9 +10,6 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.server.ability.AbilityActorContext;
 import org.academy.api.server.ability.AbilityExecutionHandle;
 import org.academy.api.server.ability.program.PrecisionOperationAreas;
-import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeCatalog;
-import org.academy.internal.common.ability.accelerator.space.VectorSpaceRuntime;
-import org.academy.internal.common.ability.program.OwnedProjectileLaunches;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
@@ -28,7 +27,7 @@ public final class VectorSpaceEffects {
         @Override public boolean test(Vec3 point) {
             var binding = org.academy.api.server.ability.program.PrecisionTarget.current(caster);
             if (binding != null) return binding.permits(point) && additional.test(point);
-            var category = AcceleratorProgramNodeCatalog.ACCELERATOR;
+            var category = org.academy.AcademyCraft.academy(org.academy.api.common.ability.AbilityCategoryNames.ACCELERATOR);
             return PrecisionOperationAreas.permits(caster, category, PrecisionOperationAreas.Use.ACTION, point)
                     && (!preview || PrecisionOperationAreas.permits(caster, category, PrecisionOperationAreas.Use.QUERY, point))
                     && additional.test(point);
@@ -41,22 +40,22 @@ public final class VectorSpaceEffects {
 
     public static Translation previewTranslation(AbilityActorContext actor, LivingEntity target, Vec3 offset,
                                                  Predicate<Vec3> allowed) {
-        return VectorSpaceRuntime.translation(actor, target, offset, allowed, false);
+        return AcademySpatialServices.previewTranslation(actor, target, offset, allowed);
     }
 
     public static Translation translate(AbilityActorContext actor, LivingEntity target, Vec3 offset,
                                         Predicate<Vec3> allowed) {
-        return VectorSpaceRuntime.translation(actor, target, offset, allowed, true);
+        return AcademySpatialServices.translate(actor, target, offset, allowed);
     }
 
     public static Translation previewTranslation(AbilityActorContext actor, BlockPos source, Vec3 offset,
                                                  Predicate<Vec3> allowed) {
-        return VectorSpaceRuntime.translation(actor, source, offset, allowed, false);
+        return AcademySpatialServices.previewTranslation(actor, source, offset, allowed);
     }
 
     public static Translation translate(AbilityActorContext actor, BlockPos source, Vec3 offset,
                                         Predicate<Vec3> allowed) {
-        return VectorSpaceRuntime.translation(actor, source, offset, allowed, true);
+        return AcademySpatialServices.translate(actor, source, offset, allowed);
     }
 
     public record Displacement(Vec3 from, Vec3 to, String source, @Nullable UUID projectile) {
@@ -106,50 +105,50 @@ public final class VectorSpaceEffects {
     }
 
     public static AutoCloseable watch(LivingEntity observer, LivingEntity subject, Consumer<Displacement> listener) {
-        return VectorSpaceRuntime.watch(observer, subject, listener);
+        return AcademySpatialServices.watch(observer, subject, listener);
     }
 
     public static AutoCloseable watchBlock(LivingEntity observer, BlockPos source, Consumer<Displacement> listener) {
-        return VectorSpaceRuntime.watchBlock(observer, source, listener);
+        return AcademySpatialServices.watchBlock(observer, source, listener);
     }
 
     public static boolean copy(AbilityActorContext actor, Displacement sample) {
-        return VectorSpaceRuntime.copy(actor, sample);
+        return AcademySpatialServices.copy(actor, sample);
     }
 
     public static boolean copyBlock(AbilityActorContext actor, Displacement sample, BlockPos source,
                                     Predicate<BlockPos> allowed) {
-        return VectorSpaceRuntime.copyBlock(actor, sample, source, allowed);
+        return AcademySpatialServices.copyBlock(actor, sample, source, allowed);
     }
 
     public record ProjectileMove(boolean success, String reason, Vec3 position, Vec3 velocity) {}
 
     public static boolean ownedProjectile(LivingEntity owner, Projectile shot) {
-        return VectorSpaceRuntime.ownedProjectile(owner, shot);
+        return AcademySpatialServices.ownedProjectile(owner, shot);
     }
 
     public static Optional<Projectile> latestOwnedProjectile(LivingEntity owner) {
-        return OwnedProjectileLaunches.latest(owner);
+        return AcademySpatialServices.latestOwnedProjectile(owner);
     }
 
     public static ProjectileMove previewProjectile(AbilityActorContext actor, Projectile shot,
                                                   @Nullable Vec3 exit, @Nullable Vec3 direction) {
-        return VectorSpaceRuntime.projectile(actor, shot, exit, direction, false);
+        return AcademySpatialServices.previewProjectile(actor, shot, exit, direction);
     }
 
     public static ProjectileMove moveProjectile(AbilityActorContext actor, Projectile shot,
                                                @Nullable Vec3 exit, @Nullable Vec3 direction) {
-        return VectorSpaceRuntime.projectile(actor, shot, exit, direction, true);
+        return AcademySpatialServices.moveProjectile(actor, shot, exit, direction);
     }
 
     public static AbilityExecutionHandle bend(AbilityActorContext actor, Vec3 point, Vec3 direction,
                                                 Consumer<Projectile> onSuccess) {
-        return VectorSpaceRuntime.bend(actor, point, unit(direction), onSuccess);
+        return AcademySpatialServices.bend(actor, point, direction, onSuccess);
     }
 
     public static AbilityExecutionHandle relay(AbilityActorContext actor, Vec3 entry, Vec3 incoming,
                                                  Vec3 exit, Vec3 outgoing, Consumer<Projectile> onSuccess) {
-        return VectorSpaceRuntime.relay(actor, entry, unit(incoming), exit, unit(outgoing), onSuccess);
+        return AcademySpatialServices.relay(actor, entry, incoming, exit, outgoing, onSuccess);
     }
 
     public record Path(Vec3 position, Vec3 velocity) {}
@@ -183,7 +182,7 @@ public final class VectorSpaceEffects {
         return v.scale(cosine).add(axis.cross(v).scale(sine)).add(axis.scale(axis.dot(v) * (1 - cosine)));
     }
 
-    private static Vec3 unit(Vec3 vector) {
+    public static Vec3 unit(Vec3 vector) {
         requireFinite(vector);
         if (vector.lengthSqr() < 1.0e-12) throw new IllegalArgumentException("Missing flight direction");
         return vector.scale(1 / vector.length());

@@ -12,6 +12,8 @@
 | 客户端表现、程序编辑器与模板 | `AcademyPresentation.PRESENTATION` 和 `PROGRAM_EDITORS`，仅在客户端加载 |
 | 服务端 GameTest 夹具 | `AcademyServices.ABILITY_TESTS` |
 
-`org.academy.AcademyServices` 和 `org.academy.AcademyPresentation` 负责绑定核心实现。接口、共享数据类型与通用算法位于 `org.academy.api`。目录、定义和编辑文档由同一套目录服务创建；通过构建器和工厂取得这些视图，不自行实现或向下转型。
+`org.academy` 下的服务类负责绑定核心实现。接口、共享数据类型与通用算法位于 `org.academy.api`。目录、定义和编辑文档由同一套目录服务创建；通过构建器和工厂取得这些视图，不自行实现或向下转型。
+
+`:mod:verifyApiBoundary` 在主模组 `check` 时检查公共 API 源码，禁止反向引用实现包。
 
 运行 `.\gradlew.bat :addon:verifyPublicApi` 检查主源码、测试源码和对应的 Java/Kotlin 字节码。该任务已接入 `:addon:check`，即使源代码没有显式导入内部类，也会检查编译后方法签名等位置的内部包引用。

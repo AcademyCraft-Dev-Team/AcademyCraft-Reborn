@@ -93,9 +93,9 @@ public final class AeromanipCostGameTests {
 
             for (var tier : AeromanipChargeTier.values()) {
                 var baseAir = switch (tier) {
-                    case INSTANT -> 10.0f;
-                    case HALF -> 18.0f;
-                    case FULL -> 28.0f;
+                    case INSTANT -> 8.0f;
+                    case HALF -> 16.0f;
+                    case FULL -> 32.0f;
                 };
                 for (var power : List.of(0.01f, 0.5f, 1.0f, 2.0f)) {
                     resetResources(player, capacity);
@@ -105,7 +105,7 @@ public final class AeromanipCostGameTests {
                             "Shared manual/default cast must succeed: " + tier + " power=" + power);
                     closeTo(helper, capacity - Aeromanip.resourceService().getCurrent(player),
                             baseAir * ProgramPowerScale.costMultiplier(power),
-                            "Shared cast uses halved air cost and global output: " + tier);
+                            "Shared cast uses tier air cost and global output: " + tier);
                 }
 
                 // Real program execution bypasses global output and prices each node's own power.
@@ -151,8 +151,8 @@ public final class AeromanipCostGameTests {
             helper.assertTrue(LaminarCutter.Server.tryProgramCast(
                             player, new Vec3(0, 1, 0), -1, 1, -1, AeromanipChargeTier.INSTANT),
                     "Cast without output control must succeed");
-            closeTo(helper, capacity - Aeromanip.resourceService().getCurrent(player), 10,
-                    "Disabled output control retains the halved base air cost");
+            closeTo(helper, capacity - Aeromanip.resourceService().getCurrent(player), 8,
+                    "Disabled output control retains the instant base air cost");
 
             output.setEnabled(true);
             output.setAbilityOutput(0.01f);

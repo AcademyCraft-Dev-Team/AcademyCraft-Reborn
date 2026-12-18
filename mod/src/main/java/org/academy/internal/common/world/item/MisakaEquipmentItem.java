@@ -21,7 +21,7 @@ import java.util.function.Consumer;
 public final class MisakaEquipmentItem extends Item implements AcademyEnergyItem {
     public static final int ENERGY_CAPACITY = 120_000;
 
-    public enum Kind {
+    public enum Kind implements org.academy.api.common.misaka.MisakaEquipmentSlots.Kind {
         ELECTRODE("calculation_assist_electrode", EquipmentSlot.HEAD, "necklace", 20, 1_000),
         GOGGLES("electromagnetic_locking_goggles", EquipmentSlot.HEAD, "head", 15, 50),
         BANDAGE("clockwork_bandage", EquipmentSlot.LEGS, "body", 30, 1_000);
@@ -42,6 +42,21 @@ public final class MisakaEquipmentItem extends Item implements AcademyEnergyItem
 
         public String descriptionId() {
             return "item.academy." + id.getPath();
+        }
+
+        @Override
+        public EquipmentSlot armorSlot() {
+            return armorSlot;
+        }
+
+        @Override
+        public String curioSlot() {
+            return curioSlot;
+        }
+
+        @Override
+        public boolean matches(ItemStack stack) {
+            return stack.getItem() instanceof MisakaEquipmentItem item && item.kind() == this;
         }
     }
 

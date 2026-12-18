@@ -900,7 +900,29 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                 }
                 nearby.forEach(Entity::discard);
                 player.getInventory().setChanged();
-                return ProgramActionTransaction.Undo.NONE;
+                var collectedAt = target;
+                var originalState = state;
+                var originalTag = blockEntityTag;
+                var after = snapshotInventory();
+                return new ProgramActionTransaction.Undo() {
+                    private boolean restored;
+
+                    @Override
+                    public void close() {
+                        if (restored) return;
+                        if (!level.getBlockState(collectedAt).isAir()
+                                || !ItemStack.listMatches(after, snapshotInventory())) {
+                            throw new IllegalStateException("Collection changed before rollback");
+                        }
+                        restored = true;
+                        if (!originalState.isAir()) {
+                            level.setBlock(collectedAt, originalState, Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
+                            restoreBlockEntity(level, collectedAt, originalState, originalTag);
+                        }
+                        restoreInventory(inventory);
+                        removed.forEach(item -> respawn(item));
+                    }
+                };
             }
 
             private void respawn(RemovedItem item) {

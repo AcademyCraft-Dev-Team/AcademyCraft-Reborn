@@ -5,7 +5,50 @@ on:
   workflow_dispatch:
 
 jobs:
+  native:
+    strategy:
+      matrix:
+        include:
+          - runner: macos-latest
+            platform: macos-aarch64
+            target: aarch64-apple-darwin
+          - runner: macos-latest
+            platform: macos-x86_64
+            target: x86_64-apple-darwin
+          - runner: ubuntu-latest
+            platform: android-aarch64
+            target: aarch64-linux-android
+          - runner: ubuntu-latest
+            platform: android-x86_64
+            target: x86_64-linux-android
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Prepare Rust target
+        working-directory: native/academy_physics
+        run: |
+          rustup target add "${{ matrix.target }}"
+          cargo fetch --locked
+      - name: Configure Android linker
+        if: startsWith(matrix.platform, 'android-')
+        run: |
+          bin="${ANDROID_NDK_HOME:?}/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$bin/aarch64-linux-android24-clang" >> "$GITHUB_ENV"
+          echo "CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER=$bin/x86_64-linux-android24-clang" >> "$GITHUB_ENV"
+      - name: Package JNI library
+        run: bash gradlew :mod:prepareNativePhysics -PacademyNativePlatform=${{ matrix.platform }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: native-${{ matrix.platform }}
+          path: mod/src/main/resources/academy/native_physics/${{ matrix.platform }}/*
+          if-no-files-found: error
+
   build:
+    needs: native
     runs-on: ubuntu-latest
 
     steps:
@@ -37,15 +80,54 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
+      - name: Fetch locked physics dependencies
+        working-directory: native/academy_physics
+        run: cargo fetch --locked
+
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: native-*
+          path: native-bundles
+
+      - name: Include cross-platform JNI libraries
+        run: |
+          for dir in native-bundles/native-*; do
+            platform="${dir##*/native-}"
+            test -f "$dir/academy_physics.properties"
+            cp -R "$dir" "mod/src/main/resources/academy/native_physics/$platform"
+          done
+
+      - name: Prepare and verify Linux JNI
+        shell: bash
+        run: |
+          ./gradlew :mod:prepareNativePhysics
+          cd mod/src/main/resources/academy/native_physics/linux-x86_64
+          expected=$(sed -n 's/^sha256=//p' academy_physics.properties)
+          base64 -d libacademy_physics.so.b64 | sha256sum | grep -Fx "$expected  -"
+
       - name: Build Dev and Release
         run: |
-          ./gradlew :mod:build -DisDev=true
-          ./gradlew :mod:build -DisDev=false
-          ./gradlew :editor:build -DisDev=true
-          ./gradlew :hack:build -DisDev=true
+          ./gradlew :mod:build :addon:build :editor:build :hack:build -DisDev=true
+          ./gradlew :mod:build :addon:build :editor:build :hack:build -DisDev=false
+
+      - name: Verify packaged JNI resources
+        shell: bash
+        run: |
+          for jar in mod/build/libs/academy-*-{dev,release}.jar; do
+            for platform in windows-x86_64 linux-x86_64 macos-{aarch64,x86_64} android-{aarch64,x86_64}; do
+              dir="academy/native_physics/$platform"
+              for file in mod/src/main/resources/"$dir"/{academy_physics.properties,*.b64}; do
+                unzip -p "$jar" "$dir/${file##*/}" | cmp - "$file"
+              done
+            done
+          done
 
       - name: Upload
         uses: actions/upload-artifact@v7
         with:
           name: AcademyCraft
-          path: 'mod/build/libs/*.jar'
+          path: |
+            mod/build/libs/*.jar
+            addon/build/libs/*.jar
+            hack/build/libs/*.jar
+            editor/build/libs/*.jar

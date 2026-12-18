@@ -145,6 +145,7 @@ tasks.check {
 
 dependencies {
     compileOnly(project(":mod"))
+    compileOnly(libs.jade)
     testImplementation(academyMainSourceSet.get().output)
     implementation(libs.kotlinforforge)
     implementation(libs.misaka)
@@ -167,6 +168,7 @@ dependencies {
         runtimeOnly(libs.sodium)
         runtimeOnly(libs.vitrail)
         runtimeOnly(libs.jei)
+        runtimeOnly(libs.jade)
     }
 
     testImplementation(platform(libs.junit.bom))

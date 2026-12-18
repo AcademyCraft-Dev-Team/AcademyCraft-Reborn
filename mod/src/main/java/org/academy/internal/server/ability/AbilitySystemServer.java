@@ -161,7 +161,7 @@ public final class AbilitySystemServer implements SkillSystem, org.academy.api.s
             return new StartSkillDevPacket.Response(false, "Unknown skill");
         }
         var skill = skillRef.get().value();
-        if (skill.isHidden()) {
+        if (skill.isHidden() || !skill.isAccessible(player)) {
             return new StartSkillDevPacket.Response(false, "Skill is not available yet");
         }
         var recommendedLevel = skill.getRecommendedLevel().getLevelCode();
@@ -173,6 +173,9 @@ public final class AbilitySystemServer implements SkillSystem, org.academy.api.s
         }
         var server = level.getServer();
         var instance = server.getAcademyCraftServer().getAbilitySystemServer();
+        if (instance.playerDataManager.hasMissingCategory(player.getUUID())) {
+            return new StartSkillDevPacket.Response(false, "Ability category unavailable");
+        }
         var playerData = instance.getPlayerData(player.getUUID());
         var developData = getDevelopData(player.getUUID());
         if (developData.isDeveloping()) {
@@ -256,6 +259,9 @@ public final class AbilitySystemServer implements SkillSystem, org.academy.api.s
         var server = level.getServer();
         var instance = server.getAcademyCraftServer().getAbilitySystemServer();
         var currentCategory = instance.getPlayerAbilityCategory(player.getUUID());
+        if (instance.playerDataManager.hasMissingCategory(player.getUUID())) {
+            return new StartLevelDevPacket.Response(false, "Ability category unavailable");
+        }
         var initialDevelopment = currentCategory == Registries.ABILITY_CATEGORIES.get(AcademyKeys.LEVEL0).orElseThrow().value();
         var mode = payload.getMode();
         if (!initialDevelopment && mode != StartLevelDevPacket.Mode.DIRECT) {
@@ -404,7 +410,7 @@ public final class AbilitySystemServer implements SkillSystem, org.academy.api.s
             DevelopmentSource source
     ) {
         if (!isPlayerReadyForDevelopment(player)) return false;
-        if (skill.isHidden()) return false;
+        if (skill.isHidden() || !skill.isAccessible(player)) return false;
         if (!AbilityDevelopmentAccess.canLearnSkill(
                 source, skill.getRecommendedLevel().getLevelCode())) return false;
         var instance = getSystem(player);
@@ -548,6 +554,7 @@ public final class AbilitySystemServer implements SkillSystem, org.academy.api.s
         for (var sub : SubsystemRegistry.getSubsystems()) {
             sub.onPlayerLogin(player);
         }
+        if (playerDataManager.hasMissingCategory(player.getUUID())) return;
         normalizePlayerLevelForCategory(
                 player.getUUID(),
                 playerDataManager.getPlayerAbilityCategory(player.getUUID())
@@ -716,6 +723,7 @@ public final class AbilitySystemServer implements SkillSystem, org.academy.api.s
             boolean clearCategorySkills
     ) {
         if (!isStateMutationCallerAllowed("changePlayerAbilityCategory", AcademyCraft.class)) return;
+        if (playerDataManager.hasMissingCategory(uuid)) return;
         initialAbilityRecommendations.clear(uuid);
         var previousCategory = playerDataManager.getPlayerAbilityCategory(uuid);
         var categoryChanged = previousCategory != abilityCategory;
@@ -1447,6 +1455,7 @@ public final class AbilitySystemServer implements SkillSystem, org.academy.api.s
     }
 
     private boolean allowCurrentCategoryMutation(UUID uuid, String entryMethod) {
+        if (playerDataManager.hasMissingCategory(uuid)) return false;
         var category = playerDataManager.getPlayerAbilityCategory(uuid);
         return isStateMutationCallerAllowed(entryMethod, category.getClass());
     }

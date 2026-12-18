@@ -1,8 +1,9 @@
 package org.academy.api.server.effect;
 
+import org.academy.AcademyAbilityEffects;
+
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.common.effect.CutPlane;
-import org.academy.internal.server.effect.EntityCutEffectRuntime;
 
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
@@ -12,7 +13,7 @@ public final class EntityCutEffects {
     }
 
     public static PreparedCut prepare(LivingEntity target, CutPlane plane) {
-        return EntityCutEffectRuntime.prepare(target, plane);
+        return AcademyAbilityEffects.prepare(target, plane);
     }
 
     public static boolean apply(LivingEntity target, CutPlane plane, BooleanSupplier damage) {

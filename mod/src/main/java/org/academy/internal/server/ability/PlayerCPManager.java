@@ -230,7 +230,7 @@ public class PlayerCPManager implements AbilitySubsystem, org.academy.api.server
 
     @Override
     public void tick(ServerPlayer player) {
-
+        if (playerDataManager.hasMissingCategory(player.getUUID())) return;
         var playerData = playerDataManager.getData(player.getUUID());
         if (playerData == null) return;
 
@@ -1203,6 +1203,7 @@ public class PlayerCPManager implements AbilitySubsystem, org.academy.api.server
     }
 
     public void refreshCommonSkillBonuses(UUID uuid) {
+        if (playerDataManager.hasMissingCategory(uuid)) return;
         var playerData = playerDataManager.getData(uuid);
         if (playerData == null) return;
 
@@ -1396,6 +1397,7 @@ public class PlayerCPManager implements AbilitySubsystem, org.academy.api.server
     }
 
     public void setEquipmentMaxCpBonuses(UUID uuid, Map<Identifier, Float> requested) {
+        if (playerDataManager.hasMissingCategory(uuid)) return;
         var playerData = playerDataManager.getData(uuid);
         if (playerData == null) return;
         var previous = equipmentMaxCpBonuses.getOrDefault(uuid, Map.of());

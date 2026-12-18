@@ -153,7 +153,7 @@ public final class WhiteWingActionsRuntime {
         if (!(subject instanceof ServerPlayer player) || player.hasDisconnected() || !player.isAlive()
                 || player.isSpectator() || player.isRemoved()) return false;
         var skill = Skills.WHITE_WING.get();
-        return SkillTuning.isSkillEnabled(player, skill) && skill.getRuntimeData(player).isPresent()
+        return skill.isAccessible(player) && SkillTuning.isSkillEnabled(player, skill) && skill.getRuntimeData(player).isPresent()
                 && AbilitySystemServer.getSystem(player).getPlayerStatus(player.getUUID()) != AbilityData.Status.OVERLOAD
                 && org.academy.internal.common.world.damagesource.CategoryDamageRuntime.electricalInterruptionTicks(player) == 0;
     }

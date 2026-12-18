@@ -1,6 +1,6 @@
 package org.academy.api.common.ability.program;
 
-import org.academy.internal.common.ability.program.ProgramFactorStorage;
+import org.academy.AcademyServices;
 
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -9,8 +9,7 @@ import org.academy.api.common.ability.program.ProgramValue;
 import org.academy.api.common.ability.program.ProgramValueType;
 import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.api.common.ability.program.ProgramVector;
-import org.academy.internal.server.ability.AbilitySystemServer;
-import org.academy.internal.server.world.level.storage.PlayerData;
+import org.academy.api.server.ability.AbilityPlayerData;
 
 import java.math.BigInteger;
 import java.util.Map;
@@ -24,7 +23,7 @@ public final class ProgramSharedVariables {
     }
 
     public static Identifier category(ServerPlayer player) {
-        var category = AbilitySystemServer.getSystem(player)
+        var category = AcademyServices.ABILITIES.system(player)
                 .getPlayerAbilityCategory(player.getUUID());
         if (category == null) throw new IllegalStateException("Program owner has no ability category");
         return category.getKey();
@@ -133,8 +132,8 @@ public final class ProgramSharedVariables {
         }
     }
 
-    private static PlayerData data(ServerPlayer player) {
-        var data = AbilitySystemServer.getSystem(player).getPlayerData(player.getUUID());
+    private static AbilityPlayerData data(ServerPlayer player) {
+        var data = AcademyServices.ABILITIES.system(player).getPlayerData(player.getUUID());
         if (data == null) throw new IllegalStateException("Program owner data is unavailable");
         return data;
     }

@@ -6,6 +6,7 @@ import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.*;
 import org.academy.api.common.ability.data.SkillData;
+import org.academy.api.common.ability.data.UnknownSkillData;
 import org.academy.api.common.ability.packet.SyncSkillDataPacket;
 import org.academy.api.common.data.AbilityData;
 import org.academy.api.common.registries.Registries;
@@ -64,7 +65,7 @@ public class SkillDataManager implements AbilitySubsystem {
             Function<String, @Nullable SkillScope> scopeResolver
     ) {
         var previousSize = skillDataMap.size();
-        skillDataMap.keySet().removeIf(skillId -> scopeResolver.apply(skillId) != SkillScope.COMMON);
+        skillDataMap.keySet().removeIf(skillId -> scopeResolver.apply(skillId) == SkillScope.CATEGORY);
         return previousSize - skillDataMap.size();
     }
 
@@ -79,7 +80,9 @@ public class SkillDataManager implements AbilitySubsystem {
     @Override
     public void onPlayerLogin(ServerPlayer player) {
         var playerData = playerDataManager.getData(player.getUUID());
-        if (playerData != null) maintainSkillActivationStates(playerData);
+        if (playerData != null && !playerDataManager.hasMissingCategory(player.getUUID())) {
+            maintainSkillActivationStates(playerData);
+        }
         syncManager.schedulePlayerSync(player.getUUID(), SyncTypes.SKILL_DATA);
     }
 
@@ -91,6 +94,7 @@ public class SkillDataManager implements AbilitySubsystem {
     @Override
     public void tick(ServerPlayer player) {
         var uuid = player.getUUID();
+        if (playerDataManager.hasMissingCategory(uuid)) return;
         var playerData = playerDataManager.getData(uuid);
         if (playerData == null) return;
 
@@ -134,7 +138,13 @@ public class SkillDataManager implements AbilitySubsystem {
     public void processSync(ServerPlayer player) {
         var playerData = playerDataManager.getData(player.getUUID());
         if (playerData == null) return;
-        MisakaNetworkServer.send(player, new SyncSkillDataPacket(playerData.getSkillDataMap()));
+        var visible = new java.util.HashMap<String, SkillData>();
+        if (!playerDataManager.hasMissingCategory(player.getUUID())) {
+            playerData.getSkillDataMap().forEach((key, data) -> {
+                if (!(data instanceof UnknownSkillData) && resolveSkillScope(key) != null) visible.put(key, data);
+            });
+        }
+        MisakaNetworkServer.send(player, new SyncSkillDataPacket(visible));
     }
 
     public <T extends SkillData> boolean mutate(
@@ -238,9 +248,10 @@ public class SkillDataManager implements AbilitySubsystem {
     public void addSkill(ServerPlayer serverPlayer, String skillKey) {
         var uuid = serverPlayer.getUUID();
         var playerData = playerDataManager.getData(uuid);
-        if (playerData == null) return;
+        if (playerData == null || playerDataManager.hasMissingCategory(uuid)) return;
 
         Registries.SKILLS.get(Identifier.parse(skillKey)).ifPresent(skillReference -> {
+            if (!skillReference.value().isAccessible(serverPlayer)) return;
             var skillData = playerData.getMutableSkillDataMap().putIfAbsent(
                     skillKey,
                     skillReference.value().createData()
@@ -320,10 +331,10 @@ public class SkillDataManager implements AbilitySubsystem {
         var playerData = playerDataManager.getData(uuid);
         if (playerData == null) return;
         var removedSkillIds = playerData.getSkillDataMap().keySet().stream()
-                .filter(skillId -> resolveSkillScope(skillId) != SkillScope.COMMON)
+                .filter(skillId -> resolveSkillScope(skillId) == SkillScope.CATEGORY)
                 .toList();
         playerData.getSkillDataMap().forEach((skillId, data) -> {
-            if (resolveSkillScope(skillId) != SkillScope.COMMON) {
+            if (resolveSkillScope(skillId) == SkillScope.CATEGORY) {
                 playerData.retainSkillProficiency(skillId, data);
             }
         });
@@ -339,6 +350,7 @@ public class SkillDataManager implements AbilitySubsystem {
     }
 
     public void toggleSkill(UUID uuid, String skillId) {
+        if (playerDataManager.hasMissingCategory(uuid)) return;
         var id = Identifier.tryParse(skillId);
         var skill = id == null ? null : Registries.SKILLS.get(id)
                 .map(reference -> reference.value())

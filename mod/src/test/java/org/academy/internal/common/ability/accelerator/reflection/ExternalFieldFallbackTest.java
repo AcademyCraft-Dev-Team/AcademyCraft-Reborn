@@ -106,7 +106,18 @@ class ExternalFieldFallbackTest {
     }
 
     @Test
-    void enhancedHookSkipsLookupsButStillMasksReadsWritesAndAllowsRestore() {
+    void hookActivationStillProtectsUntransformedAttachments() {
+        ExternalAttachmentFields.markBytecodeHookActive();
+        holder.value.stamina = 55;
+        holder.tick(STAMINA);
+        holder.value.stamina = 11;
+        holder.tick(STAMINA);
+        assertEquals(55, holder.value.stamina);
+        assertEquals(1, holder.syncs);
+    }
+
+    @Test
+    void enhancedHookSkipsSnapshotWritesButStillMasksReadsWritesAndAllowsRestore() {
         holder.tick(STAMINA);
         ExternalAttachmentFields.markBytecodeHookActive();
         var enhanced = new Enhanced();
@@ -114,9 +125,8 @@ class ExternalFieldFallbackTest {
         enhanced.stamina = 35;
         enhanced.academy$setExternalBinding(new ExternalAttachmentFields.Binding(new WeakReference<>(holder),
                 holder.type, Map.of("stamina", STAMINA), Map.of("stamina", 100), (owner, id) -> id.equals(STAMINA)));
-        var lookups = holder.lookups;
         holder.tick(STAMINA);
-        assertEquals(lookups, holder.lookups);
+        assertEquals(0, holder.syncs);
         assertEquals(35, enhanced.stamina);
         assertEquals(100, ExternalAttachmentFields.guardRead(enhanced, "stamina", enhanced.stamina));
         assertEquals(35, ExternalAttachmentFields.guardWrite(enhanced, "stamina", enhanced.stamina, 9));

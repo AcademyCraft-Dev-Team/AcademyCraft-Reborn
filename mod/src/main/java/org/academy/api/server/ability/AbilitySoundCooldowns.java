@@ -1,4 +1,4 @@
-package org.academy.internal.server.ability;
+package org.academy.api.server.ability;
 
 import java.util.Comparator;
 import java.util.HashSet;
