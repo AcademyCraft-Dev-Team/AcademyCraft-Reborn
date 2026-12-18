@@ -358,7 +358,7 @@ public class VectorReflection extends Skill {
                 return false;
             }
             applyReflection(player, player.level(), source, damage);
-            player.setInvulnerableTime(0);
+            player.damageCooldownTime = 0;
             VectorDefenseFeedbackTickets.commitFull(player, source);
             return true;
         }
@@ -416,7 +416,7 @@ public class VectorReflection extends Skill {
             }, true);
             if (!executed) return false;
             deactivateAfterVectorChargeIfNeeded(player);
-            player.setInvulnerableTime(0);
+            player.damageCooldownTime = 0;
             maintainProtection(player);
             return true;
         }
@@ -476,7 +476,7 @@ public class VectorReflection extends Skill {
             }
 
             if (executed) deactivateAfterVectorChargeIfNeeded(serverPlayer);
-            serverPlayer.setInvulnerableTime(0);
+            serverPlayer.damageCooldownTime = 0;
             maintainProtection(serverPlayer);
             var remaining = executed ? result.remainingDamage() : originalDamage;
             if (executed && !(remaining > 0.0f)) {
@@ -659,7 +659,7 @@ public class VectorReflection extends Skill {
             player.hurtDuration = 0;
             player.syncVelocity = false;
             player.deathTime = 0;
-            player.setInvulnerableTime(0);
+            player.damageCooldownTime = 0;
             player.clearFire();
             player.setTicksFrozen(0);
             if (player.getAirSupply() < player.getMaxAirSupply()) {

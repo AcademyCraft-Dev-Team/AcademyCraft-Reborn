@@ -73,7 +73,12 @@ public final class VectorHealthProtectionGameTests {
         skill.toggle(player);
         check(helper, VectorReflection.Server.usesFullInstanceProtection(player),
                 "Vector Reflection did not activate");
+        player.damageCooldownTime = 20;
+        player.setInvulnerableTime(12);
         VectorReflection.Server.maintainProtection(player);
+        check(helper, player.damageCooldownTime == 0 && player.getInvulnerableTime() == 12,
+                "Vector maintenance must clear hurt cooldown without removing temporary invulnerability");
+        player.setInvulnerableTime(0);
         near(helper, 20, player.getHealth(), "initial guarded health");
 
         player.setHealth(5);

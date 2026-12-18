@@ -178,6 +178,16 @@ public final class DarkmatterResourceGameTests {
         target.setDeltaMovement(Vec3.ZERO);
     }
 
+    private static DarkmatterFeatherProjectile launchFeather(GameTestHelper helper, ServerPlayer player, LivingEntity target) {
+        var feather = new DarkmatterFeatherProjectile(
+                AddonEntityTypes.DARKMATTER_FEATHER_PROJECTILE.get(), helper.getLevel());
+        feather.configure(player, target, new Vec3(1, 0, 0), 1, 0, true);
+        feather.setPos(target.getBoundingBox().getCenter().add(-3, 0, 0));
+        feather.setDeltaMovement(new Vec3(1.65, 0, 0));
+        helper.getLevel().addFreshEntity(feather);
+        return feather;
+    }
+
     private enum Scenario {
         ADDON_INTERACTIONS("addon_interactions", 100) {
             @Override
@@ -279,7 +289,7 @@ public final class DarkmatterResourceGameTests {
                             "Failed to initialize natural MP");
                     player.setHealth(20.0f);
                     player.setPermanentlyInvulnerable(false);
-                    player.setInvulnerableTime(0);
+                    player.damageCooldownTime = 0;
                     var attacker = helper.spawn(EntityTypes.ZOMBIE, 2, 2, 1);
                     var source = helper.getLevel().damageSources().mobAttack(attacker);
                     helper.assertTrue(!player.isInvulnerableTo(helper.getLevel(), source),
@@ -699,7 +709,7 @@ public final class DarkmatterResourceGameTests {
                 helper.assertTrue(DarkmatterLawMark.isMarkedBy(player, betaTarget),
                         "Beta cut did not apply the shared abnormal-law mark");
 
-                betaTarget.setInvulnerableTime(0);
+                betaTarget.damageCooldownTime = 0;
                 helper.assertTrue(DarkmatterDisassemble.Server.tryAutomatedAttack(
                                 player, betaTarget),
                         "Disassemble could not consume the cut law mark");
@@ -723,13 +733,11 @@ public final class DarkmatterResourceGameTests {
                 target.setNoGravity(true);
                 behind.setNoAi(true);
                 behind.setNoGravity(true);
+                helper.assertTrue(target.hurtServer(helper.getLevel(), target.damageSources().generic(), 2)
+                                && target.damageCooldownTime > 10,
+                        "Feather regression requires an active damage cooldown");
                 float before = target.getHealth(), behindBefore = behind.getHealth();
-                var feather = new DarkmatterFeatherProjectile(
-                        AddonEntityTypes.DARKMATTER_FEATHER_PROJECTILE.get(), helper.getLevel());
-                feather.configure(player, target, new Vec3(1, 0, 0), 1, 0, true);
-                feather.setPos(target.getBoundingBox().getCenter().add(-3, 0, 0));
-                feather.setDeltaMovement(new Vec3(1.65, 0, 0));
-                helper.getLevel().addFreshEntity(feather);
+                var feather = launchFeather(helper, player, target);
 
                 var observedExit = false;
                 for (var tick = 0; tick < 20 && !feather.isRemoved(); tick++) {
@@ -741,6 +749,13 @@ public final class DarkmatterResourceGameTests {
                 helper.assertTrue(feather.isRemoved(), "Exit effect did not expire");
                 assertClose(helper, before - 1, target.getHealth(), "Feather changed its single-hit damage");
                 assertClose(helper, behindBefore, behind.getHealth(), "Visual exit damaged a second target");
+                target.setInvulnerableTime(12);
+                var protectedHealth = target.getHealth();
+                var second = launchFeather(helper, player, target);
+                for (var tick = 0; tick < 20 && !second.isRemoved(); tick++) second.tick();
+                helper.assertTrue(second.isRemoved() && target.getInvulnerableTime() == 12,
+                        "Feather must not clear temporary invulnerability");
+                assertClose(helper, protectedHealth, target.getHealth(), "Protected target took feather damage");
                 removePlayer(helper, player);
                 helper.succeed();
             }
@@ -868,7 +883,7 @@ public final class DarkmatterResourceGameTests {
 
                 helper.runAfterDelay(65, () -> {
                     target.setPermanentlyInvulnerable(false);
-                    target.setInvulnerableTime(0);
+                    target.damageCooldownTime = 0;
                     target.setHealth(20.0f);
                     var source = SkillDamageSource.of(
                             attacker, AddonSkills.DARKMATTER_RADIATION.get());

@@ -210,7 +210,7 @@ public final class SkillDamageUtil {
     public static void completeDamageFeedback(LivingEntity target, DamageSource source, boolean lethal) {
         if (!(target.level() instanceof ServerLevel level)
                 || !org.academy.api.server.damage.HealthDamageObservations.claimDamageFeedback(target, source)) return;
-        target.setInvulnerableTime(0);
+        target.damageCooldownTime = 0;
         target.needsSync = true;
         if (!org.academy.api.server.ability.VectorGuardActions.suppressesHurtFeedback(target)) {
             target.hurtDuration = 10;

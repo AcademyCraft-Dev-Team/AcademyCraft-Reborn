@@ -198,13 +198,13 @@ public final class DamagePolicyGameTests {
         electric.setHealth(1000);
         var arc = SkillDamageSource.of(player, Skills.ARC_GENERATE.get());
         for (var hit = 0; hit < 4; hit++) {
-            electric.setInvulnerableTime(0);
+            electric.damageCooldownTime = 0;
             electric.hurtServer(level, arc, 1);
         }
         helper.assertTrue(AbilityCategories.ELECTROMASTER.get().electricalCharge(electric) == 4,
                 "Four ordinary arc hits must accumulate four points");
         var originalSpeed = electric.getAttributeValue(Attributes.MOVEMENT_SPEED);
-        electric.setInvulnerableTime(0);
+        electric.damageCooldownTime = 0;
         electric.hurtServer(level, arc, 1);
         helper.assertTrue(AbilityCategories.ELECTROMASTER.get().isParalyzed(electric),
                 "Fifth charge point must trigger paralysis");
@@ -228,7 +228,7 @@ public final class DamagePolicyGameTests {
                 .lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(DamageTypes.CTA), electric);
         helper.assertTrue(!SkillDamageUtil.applyVerifiedTrueHealth(receiver, cta, 10),
                 "Direct true health damage from an interrupted mob must be canceled");
-        electric.setInvulnerableTime(0);
+        electric.damageCooldownTime = 0;
         var electricHealthBefore = electric.getHealth();
         helper.assertTrue(electric.hurtServer(level, player.damageSources().playerAttack(player), 1)
                         && electric.getHealth() < electricHealthBefore,
@@ -274,10 +274,9 @@ public final class DamagePolicyGameTests {
         lawTarget.setAbsorptionAmount(1000);
         lawTarget.addEffect(new MobEffectInstance(
                 MobEffects.RESISTANCE, 400, 4));
-        var law = new LawDetonationDamageSource(
-                SkillDamageSource.from(new DamageSource(level.registryAccess().lookupOrThrow(
-                        net.minecraft.core.registries.Registries.DAMAGE_TYPE).getOrThrow(DamageTypes.DM_DAMAGE)), Skills.ARC_GENERATE.get()));
-        SkillDamageUtil.applyDirect(level, lawTarget, law, 10);
+        var law = new LawDetonationDamageSource(SkillDamageSource.of(player, Skills.ARC_GENERATE.get(), DamageTypes.DM_DAMAGE));
+        helper.assertTrue(SkillDamageUtil.applyDirect(level, lawTarget, law, 10),
+                "Law detonation must accept an attributed skill hit");
         helper.assertTrue(Math.abs(lawTarget.getHealth() - 990) < 0.01,
                 "Law detonation must subtract health through armor, resistance and absorption");
         helper.assertTrue(lawTarget.getLastDamageSource().is(DamageTypes.DM_DAMAGE),

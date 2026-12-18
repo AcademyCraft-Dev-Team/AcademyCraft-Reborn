@@ -478,7 +478,7 @@ public class VectorDeviation extends Skill {
             );
             if (!executed) return VectorIncomingDamageResult.passThrough(incomingDamage);
             VectorReflection.Server.deactivateAfterVectorChargeIfNeeded(player);
-            player.setInvulnerableTime(0);
+            player.damageCooldownTime = 0;
             if (result.isFull()) {
                 VectorDefenseFeedbackTickets.commitFull(player, source);
                 return VectorIncomingDamageResult.fullRedirect();
@@ -515,7 +515,7 @@ public class VectorDeviation extends Skill {
                     direction,
                     player.getBoundingBox().getCenter()
             );
-            player.setInvulnerableTime(0);
+            player.damageCooldownTime = 0;
             VectorDefenseFeedbackTickets.commitFull(player, source);
             return true;
         }

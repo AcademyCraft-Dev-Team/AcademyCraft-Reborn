@@ -115,7 +115,7 @@ public final class DarkmatterModifierRuntime {
 
         var extraDamage = attacker instanceof ServerPlayer ? creatureBonus(target, weapon) : 0.0f;
         if (extraDamage > 0.0f && target.level() instanceof ServerLevel level) {
-            target.setInvulnerableTime(0);
+            target.damageCooldownTime = 0;
             DarkmatterTargeting.hurt(level, target, SkillDamageSource.of(attacker,
                     AddonSkills.DARKMATTER_SHAPING.get()), extraDamage);
         }
@@ -179,7 +179,7 @@ public final class DarkmatterModifierRuntime {
                     target.getBoundingBox().inflate(3.0), candidate -> candidate != attacker
                             && candidate != target && candidate.isAlive()
                             && DarkmatterTargeting.isAttackableBy(attacker, candidate))) {
-                nearby.setInvulnerableTime(0);
+                nearby.damageCooldownTime = 0;
                 DarkmatterTargeting.hurt(level, nearby, source, damage);
             }
         }

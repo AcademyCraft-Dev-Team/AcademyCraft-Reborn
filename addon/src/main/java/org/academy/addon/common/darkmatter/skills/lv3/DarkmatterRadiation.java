@@ -418,7 +418,7 @@ public final class DarkmatterRadiation extends Skill {
                 var inBeta = ViewTargetScanner.matches(
                         eye, look, queryRange, betaArea, targetBounds);
                 if (!inAlpha && !inBeta) continue;
-                target.setInvulnerableTime(0);
+                target.damageCooldownTime = 0;
                 var hit = false;
                 if (inAlpha) {
                     hit = DarkmatterTargeting.hurt(level, target, darkmatterSource,
@@ -430,7 +430,7 @@ public final class DarkmatterRadiation extends Skill {
                     }
                 }
                 if (inBeta && target.isAlive()) {
-                    target.setInvulnerableTime(0);
+                    target.damageCooldownTime = 0;
                     hit |= DarkmatterTargeting.hurt(
                             level,
                             target,
@@ -442,9 +442,9 @@ public final class DarkmatterRadiation extends Skill {
                     if (inAlpha) alphaTargets.add(target);
                     var detonation = DarkmatterLawMark.detonate(player, target);
                     if (detonation > 0.0f) {
-                        target.setInvulnerableTime(0);
+                        target.damageCooldownTime = 0;
                         DarkmatterLawMark.damageDetonation(target, darkmatterSource, detonation);
-                        target.setInvulnerableTime(0);
+                        target.damageCooldownTime = 0;
                         target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0));
                     }
                 }
@@ -458,7 +458,7 @@ public final class DarkmatterRadiation extends Skill {
                             pulseInterval(state.milestone));
                     if (exposure.ticks() >= exposurePulseTicks(state.milestone)) {
                         exposure = new Exposure(0, now);
-                        target.setInvulnerableTime(0);
+                        target.damageCooldownTime = 0;
                         var bonus = claimExposureBonus(target, phase.beta() / phaseTotal);
                         DarkmatterLawMark.damageDetonation(target, darkmatterSource,
                                 exposureBurstDamage(phase.beta()) + bonus, bonus);

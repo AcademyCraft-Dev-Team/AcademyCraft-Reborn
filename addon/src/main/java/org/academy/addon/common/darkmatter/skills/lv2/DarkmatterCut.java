@@ -353,7 +353,7 @@ public final class DarkmatterCut extends Skill {
                                         for (var targetId : mirroredTargets) {
                                             if (!(level.getEntity(targetId) instanceof LivingEntity target)
                                                     || !DarkmatterTargeting.isAttackableBy(player, target)) continue;
-                                            target.setInvulnerableTime(0);
+                                            target.damageCooldownTime = 0;
                                             slash.hit(target, reverseNormal, damage * delayedDamageMultiplier);
                                         }
                                     });
@@ -369,10 +369,10 @@ public final class DarkmatterCut extends Skill {
                 return EntityCutEffects.apply(target, plane, () -> {
                     var detonation = DarkmatterLawMark.detonate(player, target);
                     if (detonation > 0.0f) {
-                        target.setInvulnerableTime(0);
+                        target.damageCooldownTime = 0;
                         var applied = DarkmatterLawMark.damageDetonation(target, source, detonation);
                         if (!target.isAlive()) return applied;
-                        target.setInvulnerableTime(0);
+                        target.damageCooldownTime = 0;
                         target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0));
                     }
                     return hurtWithPhase(level, target, source, damage, beta);

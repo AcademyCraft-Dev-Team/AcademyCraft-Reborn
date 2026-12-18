@@ -187,13 +187,13 @@ public final class ShieldAndMagneticRegressionGameTests {
         var source = SkillDamageSource.of(attacker, Skills.ARC_GENERATE.get());
         for (var points : new double[]{2, 6, 8}) {
             resistance.setBaseValue(points);
-            defender.setInvulnerableTime(0);
+            defender.damageCooldownTime = 0;
             var before = defender.getHealth();
             defender.hurtServer(helper.getLevel(), source, 2);
             check(helper, Math.abs(defender.getHealth() - (before - 2 * (1 - points * 0.1))) < 0.01,
                     "Server damage must apply true resistance exactly once: resistance=" + points + ", before=" + before + ", after=" + defender.getHealth());
         }
-        defender.setInvulnerableTime(0);
+        defender.damageCooldownTime = 0;
         defender.hurtServer(helper.getLevel(), source, 1000);
         check(helper, defender.getHealth() == 0 && defender.isDeadOrDying(),
                 "Lethal damage must leave zero health and complete the death flow");

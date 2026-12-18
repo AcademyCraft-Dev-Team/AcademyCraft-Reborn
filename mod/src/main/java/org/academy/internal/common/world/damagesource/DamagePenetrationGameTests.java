@@ -104,7 +104,7 @@ public final class DamagePenetrationGameTests {
         EntityControlApi.clearTemporaryTrueHealthCap(target);
         target.removeAllEffects();
         target.stopUsingItem();
-        target.setInvulnerableTime(0);
+        target.damageCooldownTime = 0;
         target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
         target.getAttribute(Attributes.MAX_ABSORPTION).setBaseValue(1000);
         target.getAttribute(Attributes.ARMOR).setBaseValue(30);
@@ -186,11 +186,13 @@ public final class DamagePenetrationGameTests {
                 new Hit(DamageTypes.ADIABATIC_COMPRESSION, Skills.ADIABATIC_COMPRESSION.get()))) {
             var label = target.getType() + " " + hit.type;
             reset(target, false, 0);
-            target.setInvulnerableTime(20);
+            target.damageCooldownTime = 20;
+            target.lastHurt = 20;
             var source = SkillDamageSource.of(attacker, hit.skill, hit.type);
             for (var index = 0; index < 2; index++) {
                 helper.assertTrue(DamageComposition.hurt(target, helper.getLevel(), source, 20, 20),
                         label + " must bypass hurt cooldown on consecutive hits");
+                helper.assertTrue(target.damageCooldownTime == 0, label + " must clear the hurt cooldown");
             }
             closeTo(helper, target.getHealth(), 960, label + " retains armor bypass");
             helper.assertTrue(target.getLastDamageSource().is(hit.type), label + " retains type");
@@ -223,13 +225,16 @@ public final class DamagePenetrationGameTests {
         try {
             var arc = SkillDamageSource.of(attacker, Skills.ARC_GENERATE.get());
             for (var index = 0; index < 5; index++) {
-                target.setInvulnerableTime(0);
+                target.damageCooldownTime = 0;
                 target.hurtServer(helper.getLevel(), arc, 1);
             }
             closeTo(helper, target.getHealth(), 985, "Five one-damage hits add one percent discharge damage");
             helper.assertTrue(AbilityCategories.ELECTROMASTER.get().electricalCharge(target) == 0,
                     "Discharge must not award itself another charge");
             helper.assertTrue(AbilityCategories.ELECTROMASTER.get().isParalyzed(target), "Discharge retains paralysis");
+            helper.assertTrue(CategoryDamageRuntime.electricalInterruptionTicks(target)
+                            == AbilityCategories.ELECTROMASTER.get().electricalInterruptionTicks(target),
+                    "Damage and skill handlers must observe the same interruption");
             helper.assertTrue(target.getLastDamageSource().is(DamageTypes.ELECTRO_DAMAGE)
                             && target.getLastDamageSource().getEntity() == attacker,
                     "Discharge retains electrical type and attacker");
@@ -244,7 +249,7 @@ public final class DamagePenetrationGameTests {
 
             var heavy = arc.withElectricalChargePoints(3);
             for (var index = 0; index < 2; index++) {
-                target.setInvulnerableTime(0);
+                target.damageCooldownTime = 0;
                 target.hurtServer(helper.getLevel(), heavy, 1);
             }
             closeTo(helper, target.getHealth(), 973, "Six more points trigger one percent discharge damage");
@@ -304,7 +309,7 @@ public final class DamagePenetrationGameTests {
                 settings.paralysisMaxHealthFraction = previousFraction;
             }
             reset(target, false, 0);
-            target.setInvulnerableTime(20);
+            target.damageCooldownTime = 20;
             AbilityCategories.ELECTROMASTER.get().addCharge(target, 5);
             closeTo(helper, target.getHealth(), 990,
                     "Unattributed public charge API also uses VEC-grade settlement");
@@ -387,13 +392,18 @@ public final class DamagePenetrationGameTests {
         }
     }
 
-    private static void verifyDirectEntryValidation(GameTestHelper helper, ServerPlayer attacker) {
-        var level = helper.getLevel();
-        var target = new CountingCow(level);
+    private static CountingCow countingCow(GameTestHelper helper) {
+        var target = new CountingCow(helper.getLevel());
         target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(20);
         target.setNoAi(true);
         target.setPos(helper.absoluteVec(new Vec3(4, 2, 5)));
-        level.addFreshEntity(target);
+        helper.getLevel().addFreshEntity(target);
+        return target;
+    }
+
+    private static void verifyDirectEntryValidation(GameTestHelper helper, ServerPlayer attacker) {
+        var level = helper.getLevel();
+        var target = countingCow(helper);
         var skill = Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get();
         var source = SkillDamageSource.of(attacker, skill, DamageTypes.MELT_DAMAGE);
         try {
@@ -415,8 +425,12 @@ public final class DamagePenetrationGameTests {
                     "Airflow must stop selecting a dead target before it is removed");
             helper.assertTrue(target.damageContainers.isEmpty(),
                     "Rejected hits must leave the damage-container stack empty");
+        } finally {
+            target.discard();
+        }
 
-            target.dead = false;
+        target = countingCow(helper);
+        try {
             target.setHealth(20);
             for (var amount : new float[]{0, -1, Float.NaN, Float.POSITIVE_INFINITY}) {
                 helper.assertTrue(!SkillDamageUtil.applyDirect(level, target, source, amount),
@@ -424,11 +438,19 @@ public final class DamagePenetrationGameTests {
                 helper.assertTrue(!target.hurtServer(level, source, amount),
                         "Invalid forwarded damage must be rejected: " + amount);
             }
-            helper.assertTrue(target.damageCalls == 1 && target.getHealth() == 20,
+            helper.assertTrue(target.damageCalls == 0 && target.getHealth() == 20,
                     "Invalid amounts must not enter the mutable damage pipeline");
             helper.assertTrue(SkillDamageUtil.applyDirect(level, target, source, 2),
                     "A living target must still accept a valid hit after rejected calls");
             closeTo(helper, target.getHealth(), 18, "Valid damage after rejected calls");
+            target.setInvulnerableTime(12);
+            target.damageCooldownTime = 20;
+            SkillDamageUtil.completeDamageFeedback(target, source, false);
+            helper.assertTrue(target.damageCooldownTime == 0 && target.getInvulnerableTime() == 12,
+                    "Damage feedback must reset only the damage cooldown");
+            helper.assertTrue(!target.hurtServer(level, target.damageSources().generic(), 2),
+                    "Temporary invulnerability must still block ordinary damage after feedback");
+            closeTo(helper, target.getHealth(), 18, "Temporary invulnerability preserves health");
         } finally {
             target.discard();
         }

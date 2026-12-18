@@ -563,9 +563,9 @@ public final class DarkmatterDisassemble extends Skill {
                     float healthBefore = target.getHealth();
                     var detonation = DarkmatterLawMark.detonate(player, target);
                     if (detonation > 0.0f) {
-                        target.setInvulnerableTime(0);
+                        target.damageCooldownTime = 0;
                         DarkmatterLawMark.damageDetonation(target, source, detonation);
-                        target.setInvulnerableTime(0);
+                        target.damageCooldownTime = 0;
                         target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0));
                     }
                     if (target.isAlive()) {

@@ -101,7 +101,7 @@ public final class TrueHealthOffsetGameTests {
         close(helper, 70, ordinary.getHealth(), "Successful write is not subtracted twice");
         ordinary.heal(10);
         close(helper, 80, ordinary.getHealth(), "Vanilla healing writes through");
-        ordinary.setInvulnerableTime(0);
+        ordinary.damageCooldownTime = 0;
         ordinary.hurtServer(level, ordinary.damageSources().generic(), 10);
         close(helper, 70, ordinary.getHealth(), "Ordinary damage uses effective health");
         ordinary.setHealth(100);

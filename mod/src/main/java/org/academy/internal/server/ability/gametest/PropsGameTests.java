@@ -347,7 +347,7 @@ public final class PropsGameTests {
         target.hurtServer(helper.getLevel(), player.damageSources().playerAttack(player), 18.0f);
         close(helper, data.total(), 3.6, "Damage above ten is not capped");
         var before = data.total();
-        target.setInvulnerableTime(0);
+        target.damageCooldownTime = 0;
         var source = new DamageSource(helper.getLevel().registryAccess()
                 .lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(DamageTypes.ELECTRO_DAMAGE), player);
         target.hurtServer(helper.getLevel(), source, 4.0f);

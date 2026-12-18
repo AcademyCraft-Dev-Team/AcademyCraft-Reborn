@@ -135,7 +135,7 @@ public final class VectorReflectionClientRuntime {
         clearHurtState(player);
         player.deathTime = 0;
         if (player.getPose() == Pose.DYING) player.setPose(Pose.STANDING);
-        player.setInvulnerableTime(0);
+        player.damageCooldownTime = 0;
         player.setTicksFrozen(0);
         player.setInvisible(player.hasEffect(MobEffects.INVISIBILITY)
                 && !shouldPreventInvisibility(player));

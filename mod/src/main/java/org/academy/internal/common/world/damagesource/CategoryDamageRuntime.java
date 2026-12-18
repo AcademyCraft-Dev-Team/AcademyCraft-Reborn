@@ -1,23 +1,15 @@
 package org.academy.internal.common.world.damagesource;
 
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.ai.Brain;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ResolvableProfile;
@@ -26,50 +18,24 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
-import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import org.academy.AcademyCraft;
-import org.academy.api.common.ability.event.SkillExecutionPreEvent;
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
-import org.academy.api.common.damage.TrueHealthDamageSource;
-import org.academy.api.server.time.TemporalApi;
-import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
-import org.academy.api.common.entitycontrol.MobGoalAccess;
-import org.academy.internal.common.entitycontrol.EntityControlApi;
-import org.academy.internal.server.ability.AbilitySystemServer;
-import org.academy.internal.server.entity.SurvivalDefense;
-import org.academy.internal.server.time.TemporalRuntime;
 import org.jspecify.annotations.Nullable;
 
-import java.lang.ref.WeakReference;
 import java.util.*;
 
 @EventBusSubscriber
 public final class CategoryDamageRuntime {
-    public static final int PARALYSIS_TICKS = 10;
-    public static final int INTERRUPTION_MIN_TICKS = 10;
-    public static final int INTERRUPTION_MAX_TICKS = 20;
-    public static final int CHARGE_TIMEOUT_TICKS = 100;
     public static final int RADIATION_TICKS = 200;
-    private static final Identifier PARALYSIS_SPEED = AcademyCraft.academy("electrical_paralysis");
     private static final EquipmentSlot[] ARMOR = {
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
     };
-    private static final Map<UUID, ChargeState> CHARGES = new HashMap<>();
     private static final Map<UUID, WearState> WEAR = new HashMap<>();
-    private static final Map<DamageContainer, Float> BEFORE =
-            new WeakHashMap<>();
-    private static final Set<DamageContainer> COMPLETED =
-            Collections.newSetFromMap(new WeakHashMap<>());
-
-    public static void track(LivingEntity target, DamageContainer hit) {
-        BEFORE.put(hit, target.getHealth());
-    }
 
     private CategoryDamageRuntime() {
     }
@@ -78,180 +44,37 @@ public final class CategoryDamageRuntime {
         return target.level().getServer().getTickCount();
     }
 
-    public static int chargePoints(String skill) {
-        return switch (skill) {
-            case "lightning_nova", "thunder_lance" -> 2;
-            case "railgun", "thunderclap", "ball_lightning" -> 3;
-            default -> 1;
-        };
-    }
-
     public static int equipmentWear(float fixedDamage) {
         return fixedDamage > 0.0f && Float.isFinite(fixedDamage)
                 ? Math.min(20, (int) Math.ceil(4.0f + fixedDamage * 0.5f)) : 0;
     }
 
     public static int electricalCharge(LivingEntity target) {
-        if (!(target.level() instanceof ServerLevel)) return 0;
-        var state = CHARGES.get(target.getUUID());
-        return state != null && state.target.get() == target && now(target) < state.chargeExpires ? state.points : 0;
+        return AbilityCategories.ELECTROMASTER.get().electricalCharge(target);
     }
 
     public static boolean isParalyzed(LivingEntity target) {
-        if (!(target.level() instanceof ServerLevel)) return false;
-        var state = CHARGES.get(target.getUUID());
-        return state != null && state.target.get() == target && now(target) < state.paralyzedUntil;
+        return AbilityCategories.ELECTROMASTER.get().isParalyzed(target);
     }
 
     public static int electricalInterruptionTicks(LivingEntity target) {
-        if (!(target.level() instanceof ServerLevel)) return 0;
-        var state = CHARGES.get(target.getUUID());
-        return state != null && state.target.get() == target
-                ? (int) Math.max(0L, state.interruptedUntil - now(target)) : 0;
-    }
-
-    public static boolean blocksMobAttack(LivingEntity attacker) {
-        return attacker instanceof Mob && electricalInterruptionTicks(attacker) > 0;
+        return AbilityCategories.ELECTROMASTER.get().electricalInterruptionTicks(target);
     }
 
     public static boolean blocksOutgoingDamage(DamageSource source) {
-        var owner = source.getEntity();
-        if (owner == null && source.getDirectEntity() instanceof Projectile projectile) {
-            owner = projectile.getOwner();
-        }
-        if (owner == null) owner = source.getDirectEntity();
-        return owner instanceof LivingEntity attacker && blocksMobAttack(attacker);
+        return AbilityCategories.ELECTROMASTER.get().blocksOutgoingDamage(source);
     }
 
     public static float outgoingDamage(DamageSource source, float damage) {
-        if (blocksOutgoingDamage(source)) return 0.0f;
-        return source.getEntity() instanceof LivingEntity attacker && isParalyzed(attacker)
-                ? damage * 0.8f : damage;
+        return AbilityCategories.ELECTROMASTER.get().outgoingDamage(source, damage);
     }
 
     public static int addCharge(LivingEntity target, int points) {
-        return addCharge(target, points, null);
+        return AbilityCategories.ELECTROMASTER.get().addCharge(target, points);
     }
 
-    public static int addCharge(LivingEntity target, int points,
-                                @Nullable DamageSource cause) {
-        if (!(target.level() instanceof ServerLevel) || !target.isAlive() || points <= 0
-                || target instanceof Player player && DamageTypes.isImmunePlayer(player)) return 0;
-        var state = CHARGES.computeIfAbsent(target.getUUID(), _ -> new ChargeState(target));
-        var now = now(target);
-        if (now >= state.chargeExpires) state.points = 0;
-        var sum = (long) state.points + points;
-        var discharges = (int) Math.min(Integer.MAX_VALUE, sum / 5L);
-        state.points = (int) (sum % 5L);
-        state.chargeExpires = now + CHARGE_TIMEOUT_TICKS;
-        if (discharges > 0) {
-
-            var duration = INTERRUPTION_MIN_TICKS + target.getRandom().nextInt(
-                    INTERRUPTION_MAX_TICKS - INTERRUPTION_MIN_TICKS + 1);
-
-            if (!discharge(target, cause, discharges)) return 0;
-            if (!target.isAlive()) return discharges;
-            state.paralyzedUntil = now + PARALYSIS_TICKS;
-            state.interruptedUntil = Math.max(state.interruptedUntil, now + duration);
-            interrupt(target);
-            syncParalysis(target, state);
-            syncItemCooldowns(target, state);
-        }
-        return discharges;
-    }
-
-    private static boolean discharge(LivingEntity target,
-                                     @Nullable DamageSource cause, int count) {
-        var level = (ServerLevel) target.level();
-        DamageSource source;
-        if (cause instanceof SkillDamageSource skillSource && cause.getEntity() instanceof ServerPlayer owner) {
-            source = SkillDamageSource.of(owner, skillSource.getSkill(), DamageTypes.ELECTRO_DAMAGE)
-                    .withElectricalChargePoints(0).withoutHostilityMark();
-        } else {
-            source = new DamageSource(level.registryAccess()
-                    .lookupOrThrow(Registries.DAMAGE_TYPE)
-                    .getOrThrow(DamageTypes.ELECTRO_DAMAGE),
-                    cause == null ? null : cause.getDirectEntity(),
-                    cause == null ? null : cause.getEntity());
-        }
-        var before = CTAEntityActuallyHurt.readTrueHealth(target);
-        if (target.isInvulnerableTo(level, source)
-                || SurvivalDefense.applyHealthReadGuard(target, 0.0f) >= before
-                || EntityControlApi.clampHealthWrite(target, 0.0f) >= before) {
-            return false;
-        }
-
-        var settings = ((MinecraftServerContext) level.getServer())
-                .getAcademyCraftServer().getAbilityConfig().electromaster;
-        var damage = settings.paralysisDamage(target.getMaxHealth());
-
-        if (damage <= 0.0f) return true;
-        var total = (float) Math.min(Float.MAX_VALUE, (double) damage * count);
-        var dischargeSource = TrueHealthDamageSource.of(source);
-
-        var maximumHealthPart = damage > settings.paralysisDamage(0.0f) ? total : 0.0f;
-        var accepted = DamageComposition.withMaximumHealthPart(target, dischargeSource, maximumHealthPart,
-                () -> SkillDamageUtil.applyVerifiedTrueHealth(target, dischargeSource, total));
-        return accepted && CTAEntityActuallyHurt.readTrueHealth(target) < before;
-    }
-
-    @SuppressWarnings("unchecked")
-    private static void interrupt(LivingEntity target) {
-        target.stopUsingItem();
-        if (target instanceof ServerPlayer player) {
-            AbilitySystemServer.getSystem(player).interruptActiveSkills(player);
-        }
-        if (target instanceof Mob mob) {
-            if (mob instanceof MobGoalAccess access) access.academy$stopAutonomousGoals();
-            ((Brain<LivingEntity>) mob.getBrain())
-                    .stopAll((ServerLevel) mob.level(), mob);
-            mob.getNavigation().stop();
-        }
-    }
-
-    private static void syncParalysis(LivingEntity target, ChargeState state) {
-        var speed = target.getAttribute(Attributes.MOVEMENT_SPEED);
-        if (speed != null && !speed.hasModifier(PARALYSIS_SPEED)) {
-            speed.addTransientModifier(new AttributeModifier(PARALYSIS_SPEED, -0.8,
-                    AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
-        }
-    }
-
-    private static void syncItemCooldowns(LivingEntity target, ChargeState state) {
-        if (target instanceof ServerPlayer player) {
-            for (var index = 0; index < player.getInventory().getContainerSize(); index++) {
-                var stack = player.getInventory().getItem(index);
-                if (stack.isEmpty()) continue;
-                var cooldowns = player.getCooldowns();
-                var group = cooldowns.getCooldownGroup(stack);
-                var current = cooldowns.cooldowns.get(group);
-                var end = current == null ? cooldowns.tickCount : current.endTime();
-                var remaining = (int) Math.max(0L, state.interruptedUntil - now(target));
-                if (end - cooldowns.tickCount >= remaining) continue;
-                cooldowns.addCooldown(group, remaining);
-                state.cooldownEnds.put(group, cooldowns.tickCount + remaining);
-            }
-        }
-    }
-
-    private static void clearParalysis(LivingEntity target, ChargeState state) {
-        var speed = target.getAttribute(Attributes.MOVEMENT_SPEED);
-        if (speed != null) speed.removeModifier(PARALYSIS_SPEED);
-        state.paralyzedUntil = 0;
-    }
-
-    private static void clearInterruption(LivingEntity target, ChargeState state) {
-        if (target instanceof ServerPlayer player) {
-            var cooldowns = player.getCooldowns();
-            state.cooldownEnds.forEach((group, ownEnd) -> {
-                var current = cooldowns.cooldowns.get(group);
-                if (current != null && current.endTime() == ownEnd) {
-                    cooldowns.removeCooldown(group);
-                }
-            });
-        }
-        state.cooldownEnds.clear();
-        state.interruptedUntil = 0;
+    public static int addCharge(LivingEntity target, int points, @Nullable DamageSource cause) {
+        return AbilityCategories.ELECTROMASTER.get().addCharge(target, points, cause);
     }
 
     public static void applyRadiation(LivingEntity target) {
@@ -290,15 +113,11 @@ public final class CategoryDamageRuntime {
 
     public static void completed(LivingEntity target,
                                  DamageContainer hit) {
-        if (!COMPLETED.add(hit)) return;
-        var before = BEFORE.remove(hit);
-        var healthDamage = before == null ? hit.getNewDamage() : Math.max(0.0f, before - target.getHealth());
+        var healthDamage = DamageCompletionTracker.of(target).complete(target, hit);
         if (!(healthDamage > 0.0f) || !(hit.getSource() instanceof SkillDamageSource source)) return;
-        if (source instanceof ReflectedSkillDamageSource reflected && !reflected.shouldTriggerSkillCallbacks()) return;
         var category = source.getSkill().getCategory();
         if (category == AbilityCategories.ELECTROMASTER.get()) {
-            addCharge(target, source.electricalChargePoints() >= 0 ? source.electricalChargePoints()
-                    : chargePoints(source.getSkill().getKey().getPath()), source);
+            AbilityCategories.ELECTROMASTER.get().onDamageCompleted(target, hit, healthDamage);
         } else if (category == AbilityCategories.MELTDOWNER.get()) {
             applyRadiation(target);
         } else if (category == AbilityCategories.AEROMANIP.get()) {
@@ -311,20 +130,6 @@ public final class CategoryDamageRuntime {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {
         if (blocksOutgoingDamage(event.getSource())) event.setCanceled(true);
-    }
-
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void onOrdinaryDamagePre(LivingDamageEvent.Pre event) {
-        event.setNewDamage(outgoingDamage(event.getSource(), event.getNewDamage()));
-    }
-
-    @SubscribeEvent(priority = EventPriority.HIGHEST)
-    public static void onSkillUse(SkillExecutionPreEvent event) {
-        var player = event.player();
-        var time = (TemporalRuntime)
-                TemporalApi.get(player);
-        if (electricalInterruptionTicks(player) > 0 || !event.continuous() && !time.isPlayerActionTick(player))
-            event.setCanceled(true);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -358,73 +163,18 @@ public final class CategoryDamageRuntime {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void tick(ServerTickEvent.Pre event) {
         var server = event.getServer();
-        for (var entry : List.copyOf(CHARGES.entrySet())) {
-            var state = entry.getValue();
-            var target = state.target.get();
-            if (target == null) {
-                CHARGES.remove(entry.getKey());
-                continue;
-            }
-            if (target.level().getServer() != server) continue;
-            if (!target.isAlive() || target.isRemoved()) {
-                clearParalysis(target, state);
-                clearInterruption(target, state);
-                CHARGES.remove(entry.getKey());
-                continue;
-            }
-            if (state.paralyzedUntil > 0 && now(target) >= state.paralyzedUntil) clearParalysis(target, state);
-            else if (state.paralyzedUntil > 0) syncParalysis(target, state);
-            if (state.interruptedUntil > 0 && now(target) >= state.interruptedUntil) clearInterruption(target, state);
-            else if (state.interruptedUntil > 0) {
-                interrupt(target);
-                target.setJumping(false);
-                target.setDeltaMovement(0.0, Math.min(0.0, target.getDeltaMovement().y), 0.0);
-                syncItemCooldowns(target, state);
-            }
-            if (now(target) >= state.chargeExpires && state.paralyzedUntil == 0 && state.interruptedUntil == 0) {
-                CHARGES.remove(entry.getKey());
-            }
-        }
         WEAR.values().removeIf(state -> server.getTickCount() >= state.expires);
     }
 
     @SubscribeEvent
     public static void leave(EntityLeaveLevelEvent event) {
         if (!(event.getEntity() instanceof LivingEntity target) || !(event.getLevel() instanceof ServerLevel)) return;
-        var state = CHARGES.remove(target.getUUID());
-        if (state != null) {
-            clearParalysis(target, state);
-            clearInterruption(target, state);
-        }
         WEAR.remove(target.getUUID());
     }
 
     @SubscribeEvent
     public static void stop(ServerStoppedEvent event) {
-        CHARGES.values().forEach(state -> {
-            var target = state.target.get();
-            if (target != null) {
-                clearParalysis(target, state);
-                clearInterruption(target, state);
-            }
-        });
-        CHARGES.clear();
         WEAR.clear();
-        BEFORE.clear();
-        COMPLETED.clear();
-    }
-
-    private static final class ChargeState {
-        final WeakReference<LivingEntity> target;
-        final Map<Identifier, Integer> cooldownEnds = new HashMap<>();
-        int points;
-        long chargeExpires;
-        long paralyzedUntil;
-        long interruptedUntil;
-
-        ChargeState(LivingEntity target) {
-            this.target = new WeakReference<>(target);
-        }
     }
 
     private static final class WearState {
