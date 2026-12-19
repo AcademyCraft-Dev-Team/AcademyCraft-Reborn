@@ -254,7 +254,7 @@ public final class SkillDamageUtil {
         invoker.lastDamageStamp = level.getGameTime();
         if (confirmedLethal) {
             var protectedFromDeath = checkDeathProtection && invoker.checkTotemDeathProtection(source);
-            if (protectedFromDeath) {
+            if (protectedFromDeath && !DamageTypes.usesVerifiedTrueHealth(source)) {
                 confirmedLethal = false;
             } else {
                 TrueDamageCompatibility.completeLethalDamage(level, target, source);

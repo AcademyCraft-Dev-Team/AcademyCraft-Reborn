@@ -149,14 +149,12 @@ public final class TrueHealthOffsetGameTests {
         NeoForge.EVENT_BUS.addListener(cancelNotification);
         try {
             helper.assertTrue(SkillDamageUtil.applyVerifiedTrueHealth(protectedCow, cta, 100), "Totem hit must commit");
-            helper.assertTrue(protectedCow.getHealth() > 0 && !protectedCow.isDeadOrDying(), "Totem must restore life");
-            helper.assertTrue(((HealthOffsetAccess) protectedCow).academy$getHealthOffset() == null,
-                    "Totem must clear zero projection");
+            helper.assertTrue(protectedCow.getHealth() == 0 && protectedCow.isDeadOrDying(),
+                    "Confirmed true-health death must remain committed after the totem callback");
+            var protectedState = ((HealthOffsetAccess) protectedCow).academy$getHealthOffset();
+            helper.assertTrue(protectedState == null || protectedState.dead,
+                    "Completed true-health death freezes any retained offset");
             helper.assertTrue(protectedCow.getMainHandItem().isEmpty(), "Totem must be consumed");
-            helper.assertTrue(notifications.isEmpty(), "Totem must prevent death notification");
-            helper.assertTrue(SkillDamageUtil.applyVerifiedTrueHealth(protectedCow, cta, 100),
-                    "Follow-up lethal hit must commit");
-            helper.assertTrue(protectedCow.isDeadOrDying(), "Consumed totem cannot protect twice");
             helper.assertTrue(notifications.size() == 1 && notifications.getFirst() instanceof SimulatedLivingDeathEvent
                             && !notifications.getFirst().isCanceled(),
                     "Committed death must send one non-cancellable notification");
