@@ -159,6 +159,7 @@
     "client.MixinMisakaCarryArms",
     "client.MixinMisakaClientLevel",
     "client.MixinMisakaClientPacketListener",
+    "client.MixinVectorClientPacketListener",
     "client.MixinMisakaClientTick",
     "client.MixinMisakaPacketBundleIngress",
     "client.MixinMisakaS2CPacket",

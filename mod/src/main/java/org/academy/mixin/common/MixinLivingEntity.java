@@ -42,6 +42,7 @@ import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
 import org.academy.internal.server.entity.EntityDeathRuntime;
 import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -80,15 +81,15 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
     }
 
     @org.spongepowered.asm.mixin.Unique
-    private volatile VectorHealthLedger.Entry academy$vectorHealth;
+    private volatile VectorHealthLedger.@Nullable Entry academy$vectorHealth;
 
     @Override
-    public VectorHealthLedger.Entry academy$getVectorHealth() {
+    public VectorHealthLedger.@Nullable Entry academy$getVectorHealth() {
         return academy$vectorHealth;
     }
 
     @Override
-    public void academy$setVectorHealth(VectorHealthLedger.Entry entry) {
+    public void academy$setVectorHealth(VectorHealthLedger.@Nullable Entry entry) {
         academy$vectorHealth = entry;
     }
     @WrapMethod(method = "hurtServer")

@@ -32,6 +32,7 @@ final class StartupClassIndexes {
 
     static Indexes scan(Consumer<JarResourceVisitor> visitContent) {
         var vitality = new VectorHealthFieldIndex();
+        var flows = new ExternalVitalFlowIndex();
         var deathCallbacks = new HashSet<String>();
         var attachments = new ExternalAttachmentFieldIndex();
         var inputMutations = InputMutationIndex.initialTargets();
@@ -53,6 +54,11 @@ final class StartupClassIndexes {
 
             var constants = new String(bytes, StandardCharsets.ISO_8859_1);
             try {
+                flows.inspect(bytes, constants);
+            } catch (RuntimeException | LinkageError error) {
+                LOGGER.debug("Could not inspect external vitality flow in {}", path, error);
+            }
+            try {
                 DeathCallbackDispatcherTransformer.indexTarget(bytes, constants, deathCallbacks);
             } catch (RuntimeException | LinkageError error) {
                 LOGGER.debug("Could not index callback dispatch in {}", path, error);
@@ -72,9 +78,10 @@ final class StartupClassIndexes {
         });
         LOGGER.info("Built Academy startup indexes in {} ms ({} death callbacks, {} input targets)",
                 (System.nanoTime() - started) / 1_000_000L, deathCallbacks.size(), inputMutations.size());
-        return new Indexes(vitality, Set.copyOf(deathCallbacks), attachments, Set.copyOf(inputMutations));
+        flows.finish();
+        return new Indexes(vitality, flows, Set.copyOf(deathCallbacks), attachments, Set.copyOf(inputMutations));
     }
 
-    record Indexes(VectorHealthFieldIndex vitality, Set<String> deathCallbacks,
+    record Indexes(VectorHealthFieldIndex vitality, ExternalVitalFlowIndex flows, Set<String> deathCallbacks,
                    ExternalAttachmentFieldIndex attachments, Set<String> inputMutations) {}
 }

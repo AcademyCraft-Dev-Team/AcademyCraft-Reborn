@@ -59,6 +59,7 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
     private static final class AuxiliaryHealthProcessor implements ClassProcessor {
         private final StartupClassIndexes startupIndexes;
         private VectorHealthFieldIndex index;
+        private ExternalVitalFlowIndex flows;
         private Set<String> targets = Set.of();
 
         private AuxiliaryHealthProcessor(StartupClassIndexes startupIndexes) {
@@ -67,6 +68,7 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
 
         @Override public void link(LinkContext context) {
             index = startupIndexes.get().vitality();
+            flows = startupIndexes.get().flows();
             index.finishStartup();
             targets = index.targets();
         }
@@ -79,12 +81,16 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
                     ClassProcessorIds.COMPUTING_FRAMES, VectorMixinIntegrity.RESTORE);
         }
         @Override public boolean handlesClass(SelectionContext context) {
-            return !context.empty() && targets.contains(context.type().getInternalName());
+            return !context.empty() && (targets.contains(context.type().getInternalName())
+                    || ExternalVitalQueryTransformer.target(context.type().getInternalName()));
         }
         @Override public ComputeFlags processClass(TransformationContext context) {
-            int changed = VectorHealthFieldTransformer.apply(context.node(), index::protects, index::direction);
+            int changed = targets.contains(context.node().name)
+                    ? VectorHealthFieldTransformer.apply(context.node(), index::protects, index::direction) : 0;
             if (changed > 0) context.audit("auxiliary-health-fields", Integer.toString(changed));
-            return changed == 0 ? ComputeFlags.NO_REWRITE : ComputeFlags.COMPUTE_FRAMES;
+            int guarded = ExternalVitalQueryTransformer.apply(context.node(), flows);
+            if (guarded > 0) context.audit("external-vital-queries", Integer.toString(guarded));
+            return changed + guarded == 0 ? ComputeFlags.NO_REWRITE : ComputeFlags.COMPUTE_FRAMES;
         }
     }
 

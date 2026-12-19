@@ -12,6 +12,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.academy.internal.client.renderer.entity.layers.quantum.QuantumData;
+import org.academy.internal.common.ability.accelerator.reflection.VectorHealthSnapshot;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileRedirectData;
 import org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeapon;
 import org.academy.internal.common.ability.electromaster.skills.lv4.IronSandArsenal;
@@ -32,6 +33,9 @@ public final class AttachmentTypes {
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Float>> VECTOR_PROTECTED_HEALTH = REGISTER.register(
             "vector_protected_health", () -> AttachmentType.builder(() -> -1.0f)
                     .sync((holder, observer) -> holder != observer, ByteBufCodecs.FLOAT).build());
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<VectorHealthSnapshot>> VECTOR_OWNER_HEALTH = REGISTER.register(
+            "vector_owner_health", () -> AttachmentType.builder(() -> VectorHealthSnapshot.EMPTY)
+                    .sync(VectorHealthSnapshot.SYNC).build());
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<List<TeleportedItems.Deposit>>> TELEPORTED_ITEMS =
             REGISTER.register("teleported_items", () -> AttachmentType.<List<TeleportedItems.Deposit>>builder(() -> List.of())
                     .serialize(TeleportedItems.Deposit.CODEC.listOf(0, TeleportedItems.MAX_STACKS).fieldOf("items")).build());
