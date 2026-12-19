@@ -78,9 +78,18 @@ public final class ProgramNodeExtensionIndex {
         var frozen = frozenSnapshots;
         if (frozen != null) {
             var snapshot = frozen.get(category);
-            return snapshot != null ? snapshot : Snapshot.empty(category);
+            if (snapshot != null) return snapshot;
+            if (AbilityProgramDefinitions.find(category) == null) return Snapshot.empty(category);
+            return includeLateCategory(category);
         }
         return build(category, registryCandidates());
+    }
+
+    private static synchronized Snapshot includeLateCategory(Identifier category) {
+        var snapshots = new LinkedHashMap<>(Objects.requireNonNull(frozenSnapshots));
+        var snapshot = snapshots.computeIfAbsent(category, id -> build(id, registryCandidates()));
+        frozenSnapshots = Map.copyOf(snapshots);
+        return snapshot;
     }
 
     static Snapshot build(
