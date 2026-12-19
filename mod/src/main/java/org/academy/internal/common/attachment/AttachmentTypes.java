@@ -67,6 +67,11 @@ public final class AttachmentTypes {
             REGISTER.register("imaginary_district_template_blocks", () -> AttachmentType.<Set<BlockPos>>builder(() -> Set.of())
                     .serialize(BlockPos.CODEC.listOf().xmap(Set::copyOf,
                             blocks -> blocks.stream().sorted().toList()).fieldOf("blocks")).build());
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<List<String>>> REMOVED_PLAYER_TAGS =
+            REGISTER.register("removed_player_tags", () -> AttachmentType.builder(() -> List.<String>of())
+                    .serialize(Codec.STRING.listOf(0, net.minecraft.world.entity.Entity.MAX_ENTITY_TAG_COUNT).fieldOf("tags"))
+                    .copyOnDeath().build());
+
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Boolean>> IMAGINARY_DISTRICT_PERCEPTION =
             REGISTER.register("imaginary_district_perception", () -> AttachmentType.builder(DEFAULT_FALSE)
                     .serialize(Codec.BOOL.fieldOf("perception")).copyOnDeath()
