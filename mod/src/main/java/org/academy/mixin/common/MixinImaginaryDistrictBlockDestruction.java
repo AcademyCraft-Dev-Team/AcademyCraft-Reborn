@@ -15,6 +15,6 @@ abstract class MixinImaginaryDistrictBlockDestruction {
     @Inject(method = "destroyBlock", at = @At("HEAD"), cancellable = true)
     private void academy$protectBeforeDrops(BlockPos pos, boolean drops, @Nullable Entity breaker, int updateLimit,
                                           CallbackInfoReturnable<Boolean> result) {
-        if (ImaginaryDistrictPhase.isProtected((Level) (Object) this, pos)) result.setReturnValue(false);
+        if (ImaginaryDistrictPhase.blocksChange((Level) (Object) this, pos)) result.setReturnValue(false);
     }
 }
