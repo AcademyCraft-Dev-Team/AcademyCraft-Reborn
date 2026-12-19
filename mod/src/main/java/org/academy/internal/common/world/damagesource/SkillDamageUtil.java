@@ -14,6 +14,7 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.internal.common.ability.aeromanip.skills.lv3.AtmosphereShield;
+import org.academy.api.server.ability.EntityAbilityService;
 import org.academy.api.server.ability.ServerAddonHooks;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.jspecify.annotations.Nullable;
@@ -112,12 +113,18 @@ public final class SkillDamageUtil {
     ) {
         if (!canApplyDirectDamage(level, target, source, amount)) return false;
         if (ServerAddonHooks.blocksFriendlySkillDamage(target, source)) return false;
-        if (!(source.getEntity() instanceof ServerPlayer attacker)) return false;
+        if (!(source.getEntity() instanceof LivingEntity actor)) return false;
+        boolean verified = DamageTypes.usesVerifiedTrueHealth(source);
+        if (!(actor instanceof ServerPlayer) && (!verified || actor != source.getDirectEntity()
+                || !actor.isAlive() || !EntityAbilityService.mayEngage(actor, target))) {
+            return false;
+        }
+        var attacker = PvpSetting.resolveAttacker(source);
         if (FriendlyFireSetting.shouldPrevent(attacker, target)) return false;
         if (DamageTypes.isImmunePlayer(target instanceof Player p ? p : null)) {
             return false;
         }
-        if (DamageTypes.usesVerifiedTrueHealth(source)) {
+        if (verified) {
             var handler = new CTAEntityActuallyHurt(target);
             return notifyCustomHurt
                     ? handler.actuallyHurt(source, amount, true)
