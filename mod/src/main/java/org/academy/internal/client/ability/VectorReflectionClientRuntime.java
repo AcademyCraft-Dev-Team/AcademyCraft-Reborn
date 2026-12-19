@@ -80,6 +80,14 @@ public final class VectorReflectionClientRuntime {
         return !FORCED_DEACTIVATIONS.contains(uuid);
     }
 
+    public static int visibleExternalRestriction(int value) {
+        if (value <= 0) return value;
+        var game = Minecraft.getInstance();
+        var player = game.player;
+        return player != null && game.getCameraEntity() == player && VectorHealthSnapshot.current(player).active()
+                && isReflectionProtected(player) ? 0 : value;
+    }
+
     public static boolean isReflectionProtected(LocalPlayer player) {
         return isProtected(player)
                 && AbilitySystemClient.isSkillLearned(Skills.VECTOR_REFLECTION.get())

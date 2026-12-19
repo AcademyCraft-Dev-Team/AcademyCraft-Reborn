@@ -43,6 +43,18 @@ public final class VectorAttackScope {
                 && VectorReflection.Server.shouldReflection(victim, source);
     }
 
+    public static boolean blockExternalIncrease(ServerPlayer victim, int previous, int increment, int requested) {
+        if (increment <= 0 || previous < 0 || requested <= 0 || requested < previous
+                || !victim.level().getServer().isSameThread()) return false;
+        if (ACTIVE.isBound() && ACTIVE.get().victim == victim) {
+            var frame = ACTIVE.get();
+            if ((frame.result != null && frame.result.getRight() > 0)
+                    || VectorRedirectedDamageSourceInfo.isRedirected(frame.source)
+                    || !VectorReflection.Server.canReflectSource(victim, frame.source)) return false;
+        }
+        return VectorReflection.Server.isActive(victim);
+    }
+
     public static boolean readOnly(ServerPlayer victim, DamageSource source) {
         return TrueDamageCompatibility.isHurtProbe(victim, source)
                 || matches(victim, source) && (ACTIVE.get().query || ACTIVE.get().resolving);

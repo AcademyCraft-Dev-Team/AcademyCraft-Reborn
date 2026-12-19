@@ -125,6 +125,7 @@ public final class VectorHealthProtectionGameTests {
 
         skill.toggle(player);
         VectorReflection.Server.clearProtection(player);
+        check(helper, !VectorAttackScope.blockExternalIncrease(player, 0, 1, 1), "restriction stayed guarded after deactivation");
         var released = player.getData(AttachmentTypes.VECTOR_OWNER_HEALTH);
         check(helper, !released.active() && released.newerThan(atLimit, true), "owner state not released");
         near(helper, 32, player.getHealth(), "health rebound after deactivation");
@@ -138,6 +139,13 @@ public final class VectorHealthProtectionGameTests {
             var source = attacker.damageSources().playerAttack(attacker);
             var system = AbilitySystemServer.getSystem(victim);
             var cp = system.getPlayerAvailableCP(victim.getUUID());
+            check(helper, VectorAttackScope.blockExternalIncrease(victim, 0, 1, 1)
+                            && VectorAttackScope.blockExternalIncrease(victim, 39, 1, 39)
+                            && !VectorAttackScope.blockExternalIncrease(victim, 3, 0, 3)
+                            && !VectorAttackScope.blockExternalIncrease(victim, 3, -1, 2)
+                            && !VectorAttackScope.blockExternalIncrease(victim, 3, 1, 2)
+                            && !VectorAttackScope.blockExternalIncrease(attacker, 0, 1, 1),
+                    "external restriction did not distinguish new limits, capped pulses, repayment or other players");
             check(helper, VectorAttackScope.query(victim, source, () ->
                     VectorAttackScope.blockRejectedHit(victim, attacker, source)
                             && !VectorAttackScope.blockRejectedHit(attacker, victim, source)
@@ -158,6 +166,7 @@ public final class VectorHealthProtectionGameTests {
             java.util.function.Supplier<Pair<Boolean, Float>> settle = () -> Pair.of(true, (float) ++calls[0]);
             VectorAttackScope.attack(victim, source, () -> {
                 var first = VectorAttackScope.resolve(victim, source, 20, settle);
+                check(helper, !VectorAttackScope.blockExternalIncrease(victim, 0, 1, 1), "partial admission was lost");
                 VectorAttackScope.attack(victim, source, () -> VectorAttackScope.resolve(victim, source, 20, settle).getLeft());
                 check(helper, first == VectorAttackScope.resolve(victim, source, 1, settle), "lost outer admission");
                 return false;

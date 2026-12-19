@@ -18,6 +18,8 @@ import static org.objectweb.asm.Opcodes.*;
 final class ExternalVitalFlowIndex {
     private static final Logger LOGGER = LoggerFactory.getLogger(ExternalVitalFlowIndex.class);
     private static final String PLAYER = "Lnet/minecraft/server/level/ServerPlayer;";
+    private static final String READ_INT = "(" + PLAYER + ")I";
+    private static final String SEND = "(" + PLAYER + "Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;)V";
     private static final String HIT = "(" + PLAYER + PLAYER + "Lnet/minecraft/world/damagesource/DamageSource;)V";
     private static final Set<String> SUBJECTS = Set.of(PLAYER, "Lnet/minecraft/world/entity/player/Player;",
             "Lnet/minecraft/world/entity/LivingEntity;", "Lnet/minecraft/world/entity/Entity;");
@@ -33,38 +35,47 @@ final class ExternalVitalFlowIndex {
     private final Map<Key, MethodNode> candidates = new HashMap<>();
     private final Set<String> owners = new HashSet<>();
     private final Set<String> ambiguous = new HashSet<>();
+    private final ExternalVitalHudIndex hud = new ExternalVitalHudIndex();
     private volatile Set<Key> matches = Set.of();
+    private Set<Key> increases = Set.of();
+    private Set<String> targets = Set.of();
     private boolean exhausted;
     private int analyzed;
 
-    private record Key(String owner, String name, String desc) {
+    record Key(String owner, String name, String desc) {
         Key(MethodInsnNode call) { this(call.owner, call.name, call.desc); }
     }
 
     private record Write(String prefix, int value) {}
 
+    record Increase(AbstractInsnNode sum, boolean reversed, AbstractInsnNode value, MethodInsnNode writer) {}
+
     void inspect(byte[] bytes, String constants) {
-        if (exhausted || !constants.contains(HIT) && !constants.contains("entityTags") && !constants.contains("setHealth")) return;
+        if (exhausted) return;
+        boolean registration = ExternalVitalHudIndex.candidate(constants);
+        if (!registration && !constants.contains(HIT) && !constants.contains(READ_INT)
+                && !constants.contains("entityTags") && !constants.contains("setHealth")) return;
         var node = new ClassNode();
         new ClassReader(bytes).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
         if (!owners.add(node.name)) {
             ambiguous.add(node.name);
             return;
         }
+        if (registration) hud.inspect(node);
         for (var method : node.methods) {
             if ((method.access & (ACC_STATIC | ACC_SYNCHRONIZED | ACC_ABSTRACT | ACC_NATIVE)) != ACC_STATIC) continue;
             var arguments = Type.getArgumentTypes(method.desc);
             if (arguments.length == 0 || !SUBJECTS.contains(arguments[0].getDescriptor())) continue;
             if (method.instructions.size() > 2048 || ((long) method.maxStack + method.maxLocals) * method.instructions.size() > 131072) continue;
-            boolean hit = HIT.equals(method.desc);
-            if (!hit && !helper(method)) continue;
+            boolean candidate = HIT.equals(method.desc) || standalone(method);
+            if (!candidate && !helper(method)) continue;
             if (++analyzed > MAX_METHODS) {
                 exhausted = true;
                 LOGGER.warn("External vitality analysis budget exceeded; skipping unverified hit sites");
                 return;
             }
             var key = new Key(node.name, method.name, method.desc);
-            if (hit) {
+            if (candidate) {
                 if (method.tryCatchBlocks.isEmpty()) candidates.put(key, method);
             } else {
                 try {
@@ -78,26 +89,66 @@ final class ExternalVitalFlowIndex {
 
     void finish() {
         var verified = new HashSet<Key>();
+        var standalone = new HashSet<Key>();
+        var classes = new HashSet<String>();
+        var writers = new HashSet<Key>();
         if (!exhausted) candidates.forEach((key, method) -> {
             if (ambiguous.contains(key.owner)) return;
             try {
-                if (attack(new Flow(key.owner, method))) verified.add(key);
+                var flow = new Flow(key.owner, method);
+                if (HIT.equals(method.desc)) {
+                    if (attack(flow)) verified.add(key);
+                } else {
+                    increase(flow).ifPresent(site -> {
+                        standalone.add(key);
+                        classes.add(key.owner);
+                        writers.add(new Key(site.writer));
+                    });
+                }
             } catch (AnalyzerException | RuntimeException failure) {
-                LOGGER.debug("Skipping ambiguous vitality hit {}", key, failure);
+                LOGGER.debug("Skipping ambiguous vitality operation {}", key, failure);
             }
         });
         matches = Set.copyOf(verified);
+        increases = Set.copyOf(standalone);
+        writes.keySet().retainAll(writers);
+        classes.addAll(hud.finish(writers, ambiguous));
+        targets = Set.copyOf(classes);
         candidates.clear();
-        reads.clear();
-        writes.clear();
-        clamps.clear();
         owners.clear();
-        ambiguous.clear();
-        LOGGER.info("Indexed {} external vitality hit operations", matches.size());
+        LOGGER.info("Indexed {} external vitality hit operations, {} standalone increases, {} HUD bindings",
+                matches.size(), increases.size(), hud.size());
     }
 
     boolean matches(String owner, String name, String desc) {
         return HIT.equals(desc) && matches.contains(new Key(owner, name, desc));
+    }
+
+    boolean target(String owner) { return targets.contains(owner); }
+
+    ExternalVitalHudIndex hud() { return hud; }
+
+    Optional<Increase> increase(String owner, MethodNode method) throws AnalyzerException {
+        if (!increases.contains(new Key(owner, method.name, method.desc)) || !standalone(method)
+                || method.instructions.size() > 2048 || ((long) method.maxStack + method.maxLocals) * method.instructions.size() > 131072)
+            return Optional.empty();
+        return increase(new Flow(owner, method));
+    }
+
+    private static boolean standalone(MethodNode method) {
+        if ((method.access & (ACC_STATIC | ACC_SYNCHRONIZED | ACC_ABSTRACT | ACC_NATIVE)) != ACC_STATIC
+                || !method.tryCatchBlocks.isEmpty() || !method.desc.startsWith("(" + PLAYER) || !method.desc.endsWith(")V")) return false;
+        var args = Type.getArgumentTypes(method.desc);
+        for (int i = 1; i < args.length; i++) {
+            if (args[i].getSort() != Type.INT && !args[i].getDescriptor().equals("Ljava/lang/String;")) return false;
+        }
+        boolean read = false;
+        boolean add = false;
+        for (var node : method.instructions) {
+            if (node instanceof MethodInsnNode call && call.getOpcode() == INVOKESTATIC && call.desc.equals(READ_INT)) read = true;
+            if (node.getOpcode() == IADD) add = true;
+        }
+        return read && add;
     }
 
     private static boolean helper(MethodNode method) {
@@ -139,7 +190,35 @@ final class ExternalVitalFlowIndex {
             } else if (!flow.permittedEffect(call, -1, replacement.value)) return;
         }
         if (clamp > 0 && removal.isEmpty()) clamps.put(key, clamp);
-        if (replacement.value > 0 && clamp < 0) writes.put(key, replacement);
+        if (replacement.value > 0 && clamp < 0) {
+            writes.put(key, replacement);
+            for (var call : flow.calls) {
+                if (call.desc.equals(SEND) && flow.argument(flow.input(call, 0)) == 0
+                        && flow.input(call, 1) instanceof TypeInsnNode payload) {
+                    bindPayload(key, flow, payload, replacement.value);
+                }
+            }
+        }
+    }
+
+    private void bindPayload(Key writer, Flow flow, TypeInsnNode payload, int value) {
+        for (var ctor : flow.calls) {
+            if (!ctor.name.equals("<init>") || flow.input(ctor, -1) != payload || !ctor.owner.equals(payload.desc)
+                    || !(flow.input(ctor, 0) instanceof FieldInsnNode field) || field.getOpcode() != GETSTATIC) continue;
+            var types = Type.getArgumentTypes(ctor.desc);
+            for (int i = 1; i < types.length; i++) {
+                if (!types[i].getDescriptor().equals("Lnet/minecraft/world/phys/Vec3;")) continue;
+                var vector = flow.input(ctor, i);
+                if (vector.getOpcode() != NEW) continue;
+                for (var init : flow.calls) {
+                    if (!init.owner.equals("net/minecraft/world/phys/Vec3") || !init.name.equals("<init>")
+                            || !init.desc.equals("(DDD)V") || flow.input(init, -1) != vector) continue;
+                    for (int axis = 0; axis < 3; axis++) {
+                        if (flow.argument(flow.input(init, axis)) == value) hud.bind(writer, field, ctor, i, axis);
+                    }
+                }
+            }
+        }
     }
 
     private boolean attack(Flow flow) {
@@ -163,6 +242,45 @@ final class ExternalVitalFlowIndex {
             } else if (!reads.containsKey(key) && !flow.permittedEffect(call, clamped, -1)) return false;
         }
         return clamped > written && flow.linear(written, clamped);
+    }
+
+    private Optional<Increase> increase(Flow flow) {
+        var write = flow.calls.stream().filter(call -> writes.containsKey(new Key(call))).toList();
+        if (write.size() != 1) return Optional.empty();
+        var writer = write.getFirst();
+        var state = writes.get(new Key(writer));
+        if (writer.getOpcode() != INVOKESTATIC || !flow.target(writer)
+                || Type.getArgumentTypes(writer.desc)[state.value].getSort() != Type.INT) return Optional.empty();
+        var updated = flow.input(writer, state.value);
+        var sum = updated;
+        if (updated instanceof MethodInsnNode cap && math(cap, "min") && cap.desc.equals("(II)I")) {
+            var first = flow.stack(cap, 1);
+            var second = flow.stack(cap, 0);
+            sum = addition(first) ? first : second;
+            if (!flow.positiveLimit(sum == first ? second : first)) return Optional.empty();
+        }
+        if (sum.getOpcode() != IADD || flow.index(sum) > flow.index(updated)
+                || flow.frames[flow.index(updated)].getStackSize() != 2) return Optional.empty();
+        boolean reversed = flow.stack(sum, 0) instanceof MethodInsnNode read && read.desc.equals(READ_INT);
+        if (!(flow.stack(sum, reversed ? 0 : 1) instanceof MethodInsnNode read)
+                || read.getOpcode() != INVOKESTATIC || !read.desc.equals(READ_INT) || !flow.target(read)
+                || !state.prefix.equals(reads.get(new Key(read))) || !flow.delta(sum, reversed)) return Optional.empty();
+        int written = flow.index(writer);
+        int clamped = -1;
+        for (var call : flow.calls) {
+            var key = new Key(call);
+            if (ambiguous.contains(key.owner)) return Optional.empty();
+            if (call == writer || call == read) continue;
+            var clamp = clamps.get(key);
+            if (clamp != null) {
+                if (clamped >= 0 || call.getOpcode() != INVOKESTATIC || !flow.target(call)
+                        || flow.input(call, clamp) != updated) return Optional.empty();
+                clamped = flow.index(call);
+            } else if (!flow.standaloneCall(call, clamped, updated)) return Optional.empty();
+        }
+        if (clamped <= written || written <= flow.index(updated) || !flow.linear(flow.index(sum), clamped)
+                || !flow.standaloneBody(flow.index(sum), clamped)) return Optional.empty();
+        return Optional.of(new Increase(sum, reversed, updated, writer));
     }
 
     private boolean increase(Flow flow, AbstractInsnNode value, String prefix) {
@@ -278,6 +396,59 @@ final class ExternalVitalFlowIndex {
                 if (source > start && source < end || target > start && target <= end) return false;
             }
             return true;
+        }
+
+        boolean delta(AbstractInsnNode sum, boolean reversed) {
+            var frame = frames[index(sum)];
+            var sources = frame.getStack(frame.getStackSize() - (reversed ? 2 : 1)).insns;
+            for (var value : sources) {
+                if (argument(value) > 0 || Double.isFinite(number(value)) || increment(value)) continue;
+                return false;
+            }
+            return !sources.isEmpty();
+        }
+
+        boolean standaloneBody(int sum, int clamped) {
+            for (var node : method.instructions) {
+                if (node instanceof VarInsnNode var && var.var == 0 && var.getOpcode() != ALOAD) return false;
+                if (index(node) > sum && node.getOpcode() >= I2L && node.getOpcode() <= I2S) return false;
+                if (node instanceof JumpInsnNode jump && (index(jump.label) <= index(jump) || index(jump) > clamped)) return false;
+                if (node.getOpcode() >= IASTORE && node.getOpcode() <= SASTORE
+                        && (node.getOpcode() != AASTORE || index(node) < clamped || stack(node, 2).getOpcode() != ANEWARRAY)) return false;
+                if (node instanceof InvokeDynamicInsnNode || node.getOpcode() == ATHROW) return false;
+            }
+            return true;
+        }
+
+        boolean standaloneCall(MethodInsnNode call, int clamped, AbstractInsnNode updated) {
+            if (clamped < 0) {
+                if (index(call) > index(updated)) return false;
+                if (call.getOpcode() == INVOKESTATIC && call.desc.equals("(" + PLAYER + ")Z") && target(call)) {
+                    return branches.stream().anyMatch(branch -> (branch.getOpcode() == IFEQ || branch.getOpcode() == IFNE)
+                            && stack(branch, 0) == call);
+                }
+                return invoke(call, "getMaxHealth", "()F") && target(call)
+                        || math(call, "min") || math(call, "max") || math(call, "floor")
+                        || call.owner.equals("java/lang/Integer") && call.name.equals("intValue")
+                        || call.name.equals("get") && observation(call);
+            }
+            if (call.owner.equals("java/lang/Integer") && call.name.equals("valueOf")) return stack(call, 0) == updated;
+            if (call.name.equals("sendSystemMessage") && target(call)) {
+                var message = input(call, 0);
+                if (message instanceof MethodInsnNode style && style.owner.startsWith("net/minecraft/network/chat/")
+                        && style.name.equals("withStyle")) message = input(style, -1);
+                if (!(message instanceof MethodInsnNode text) || !text.name.equals("translatable")
+                        || !text.owner.equals("net/minecraft/network/chat/Component")
+                        || !text.desc.startsWith("(Ljava/lang/String;[Ljava/lang/Object;)")) return false;
+                for (var node : method.instructions) {
+                    if (node.getOpcode() == AASTORE && stack(node, 2) == input(text, 1)
+                            && stack(node, 0) instanceof MethodInsnNode box && box.owner.equals("java/lang/Integer")
+                            && box.name.equals("valueOf") && stack(box, 0) == updated) return true;
+                }
+                return false;
+            }
+            return call.owner.startsWith("net/minecraft/network/chat/")
+                    && (call.name.equals("translatable") || call.name.equals("withStyle"));
         }
 
         String readPrefix() {
@@ -397,7 +568,7 @@ final class ExternalVitalFlowIndex {
                         && stack(box, 0) instanceof MethodInsnNode time && time.name.equals("getGameTime");
             }
             if (observation(call) || hitVector(call)) return true;
-            if (call.desc.equals("(" + PLAYER + "Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;)V")) {
+            if (call.desc.equals(SEND)) {
                 return relevantPayload(input(call, 1), replacement, false);
             }
             if (clamped < 0) return false;
