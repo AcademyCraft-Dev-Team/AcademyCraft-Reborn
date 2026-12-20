@@ -31,6 +31,25 @@ import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import org.academy.api.common.ability.program.ProgramBlockPosition;
+import org.academy.api.common.data.AbilityData;
+import org.academy.internal.server.ability.AbilitySystemServer;
+import org.academy.internal.common.ability.AbilityCategories;
+import org.academy.internal.common.ability.program.ServerProgramTargetResolver;
+import org.academy.internal.common.ability.teleport.program.ServerTeleportProgramRuntime;
+import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeCatalog;
+import org.academy.internal.common.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import org.academy.api.common.geometry.MaterialGrid;
+import org.academy.api.common.structure.upgrade.StructureCutDamage;
+import org.academy.api.common.structure.upgrade.StructureDamage;
+import org.academy.api.common.structure.upgrade.StructureDamages;
+import org.academy.api.common.structure.upgrade.StructureOperation;
+import org.academy.internal.common.ability.meltdowner.beam.MeltdownerBeamActions;
+import org.academy.internal.common.ability.shared.linear.LinearSegment;
+import org.academy.internal.common.erosion.LivingErosion;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeapon;
@@ -58,7 +77,7 @@ public final class HostileTargetGameTests {
     @SubscribeEvent
     private static void registerTests(RegisterGameTestsEvent event) {
         for (var scenario : List.of(
-                "routes", "selectors", "automatic", "expiry", "protection", "cta_friendly_fire", "cleanup"
+                "routes", "selectors", "precision", "terrain", "automatic", "expiry", "protection", "cta_friendly_fire", "cleanup"
         )) {
             var environment = event.registerEnvironment(AcademyCraft.academy("hostile_target/" + scenario),
                     new TestEnvironmentDefinition.AllOf(List.of()));
@@ -153,6 +172,83 @@ public final class HostileTargetGameTests {
             check(helper, selector(CommonProgramExecutors.class, "isHostileTo", candidate, owner),
                     "Common programs must read the mark in reference-to-candidate direction");
         }
+    }
+
+    private static void terrain(GameTestHelper helper, ServerPlayer owner) {
+        var level = owner.level();
+        var pos = owner.blockPosition().east(3).south(2);
+        var leaves = pos.east();
+        level.setBlockAndUpdate(pos, Blocks.CHEST.defaultBlockState());
+        level.setBlockAndUpdate(leaves, Blocks.OAK_LEAVES.defaultBlockState());
+        var inventory = (net.minecraft.world.Container) level.getBlockEntity(pos);
+        inventory.setItem(0, new ItemStack(Items.NEEDLE.get(), 3));
+        var pulse = new MeltdownerBeamActions.Pulse(Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get(),
+                1, 0, 1, 1, false, false, true, false, 0, null);
+        owner.setData(AttachmentTypes.DESTROY_BLOCKS_ENABLED.get(), false);
+        var path = new LinearSegment(Vec3.atCenterOf(pos.west(2)), Vec3.atCenterOf(leaves.east(2)));
+        MeltdownerBeamActions.firePulse(level, owner, path, pulse);
+        check(helper, level.getBlockEntity(pos) == inventory && inventory.getItem(0).getCount() == 3
+                && level.getBlockState(leaves).is(Blocks.OAK_LEAVES), "Stale destruction permission damaged terrain");
+
+        owner.setData(AttachmentTypes.DESTROY_BLOCKS_ENABLED.get(), true);
+        var actor = new StructureDamage.ActiveActor(new StructureOperation.ActorContext(level, owner));
+        for (int i = 0; i < 8; i++) {
+            var cell = pos.above(i + 1);
+            level.setBlockAndUpdate(cell, Blocks.DIRT.defaultBlockState());
+            var request = new StructureCutDamage.Request(Vec3.atCenterOf(cell.west(4)), Vec3.atCenterOf(cell.east(8)),
+                    new Vec3(0, 0, 1), 4, .1, (state, view, at) -> state.is(Blocks.DIRT),
+                    StructureDamage.DropPolicy.NO_DROPS, false);
+            var result = StructureDamages.service().cut(actor, request);
+            check(helper, level.isEmptyBlock(cell), "Cut " + (i + 1) + " failed: " + result.detail());
+        }
+
+        var target = helper.spawn(EntityTypes.SKELETON, 5, 3, 5);
+        target.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST,
+                new ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE));
+        target.setData(AttachmentTypes.LIVING_EROSION, MaterialGrid.box(0, 0, 0, 16, 4, 16));
+        var aim = LivingErosion.aimPoint(target);
+        check(helper, LivingErosion.contacts(target, aim.add(-1, 0, 0), aim.add(1, 0, 0), .125f),
+                "Cruise beam did not intersect the remaining material");
+    }
+
+    private static void precision(GameTestHelper helper, ServerPlayer owner) {
+        var system = AbilitySystemServer.getSystem(owner);
+        var id = owner.getUUID();
+        system.setPlayerAbilityCategory(id, AbilityCategories.TELEPORT.get());
+        system.setPlayerLevel(id, 5);
+        system.setPlayerStatus(id, AbilityData.Status.NORMAL);
+        system.setPlayerBaseMaxCP(id, 10_000);
+        system.setPlayerAvailableCP(id, 10_000);
+        var skill = Skills.SELF_TELEPORT.get();
+        system.addPlayerSkill(owner, skill.getKeyString());
+        if (!skill.isEnabled(owner)) system.toggleSkill(id, skill.getKeyString());
+
+        var pos = owner.blockPosition().east(3);
+        var point = new ProgramBlockPosition(owner.level().dimension().identifier(), pos.getX(), pos.getY(), pos.getZ());
+        var runtime = new ServerTeleportProgramRuntime(owner);
+        owner.getInventory().setItem(8, new ItemStack(Items.NEEDLE.get(), 6));
+        try {
+            for (int i = 0; i < 6; i++) {
+                runtime.teleportBlockOrItem(point, 9, TeleportProgramNodeCatalog.BlockItemTeleportMode.PLACE, true, 1).apply();
+            }
+        } catch (Exception failure) {
+            throw new IllegalStateException("Repeated needle transfer failed", failure);
+        }
+        var drops = owner.level().getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(pos));
+        int count = drops.stream().map(ItemEntity::getItem).filter(stack -> stack.is(Items.NEEDLE.get()))
+                .mapToInt(ItemStack::getCount).sum();
+        check(helper, owner.getInventory().getItem(8).isEmpty() && count == 6, "Expected six needles, found " + count);
+
+        var fragment = helper.spawn(org.academy.internal.common.world.entity.EntityTypes.EROSION_FRAGMENT.get(), 5, 3, 5);
+        var orb = helper.spawn(EntityTypes.EXPERIENCE_ORB, 5, 3, 5);
+        var query = new ServerProgramTargetResolver(owner, 16, 16);
+        var all = query.entitiesAround(point.center(), 2);
+        check(helper, all.contains(orb) && all.containsAll(drops) && !all.contains(fragment),
+                "Precision queries must retain drops and XP but skip erosion fragments");
+        var last = all.getLast();
+        var single = new ServerProgramTargetResolver(owner, 16, 1);
+        check(helper, single.entitiesAround(point.center(), 2, entity -> entity == last).equals(List.of(last)),
+                "Entity filter must run before truncation");
     }
 
     private static void automatic(GameTestHelper helper, ServerPlayer attacker, ServerPlayer other) {
@@ -316,6 +412,8 @@ public final class HostileTargetGameTests {
                 switch (scenario) {
                     case "routes" -> routes(helper, attacker, other);
                     case "selectors" -> selectors(helper, attacker, other);
+                    case "precision" -> precision(helper, attacker);
+                    case "terrain" -> terrain(helper, attacker);
                     case "automatic" -> automatic(helper, attacker, other);
                     case "protection" -> protection(helper, attacker, other);
                     case "cta_friendly_fire" -> ctaFriendlyFire(helper, attacker, other);

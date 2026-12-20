@@ -6,6 +6,12 @@ import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.renderpearl.api.textures.FilterMode
 import com.mojang.renderpearl.api.textures.GpuTextureView
 import net.minecraft.client.Minecraft
+import net.neoforged.bus.api.EventPriority
+import net.neoforged.bus.api.SubscribeEvent
+import net.neoforged.neoforge.common.NeoForge
+import org.academy.api.client.hud.terminal.TerminalHud
+import org.academy.api.client.input.MouseScrollEvent
+import org.academy.api.client.util.ClientUtil
 import org.academy.AcademyCraftClient
 import org.academy.api.client.ability.AbilitySystemClient
 import org.academy.api.client.ability.AbilitySystemClient.SkillInfo
@@ -66,6 +72,9 @@ private const val CATEGORY_BADGE_WIDTH = 92f
 private const val CATEGORY_BADGE_HEIGHT = 8f
 private const val CATEGORY_BADGE_OFFSET_Y = 100f
 
+private fun isAltDown() = InputConstants.isKeyDown(InputConstants.KEY_LALT)
+        || InputConstants.isKeyDown(InputConstants.KEY_RALT)
+
 internal fun shouldShowAbilityResource(category: AbilityCategory, maximum: Float): Boolean {
     return category.resourceSpec.isPresent && maximum.isFinite() && maximum > 0f
 }
@@ -119,6 +128,15 @@ class AbilityInfoHud private constructor() {
                 context.get().alpha, if (AbilitySystemClient.isActiveHUD()) 1f else 0f
             ).setDuration(200L).setInterpolator(EasingFunctions.EASE_IN_OUT_CUBIC)
         )
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    fun onMouseScroll(event: MouseScrollEvent) {
+        if (event.yOffset == 0.0 || !AbilitySystemClient.isActiveHUD() || selectedSkill == null
+            || !ClientUtil.hasNoScreen() || TerminalHud.isActive || !isAltDown()
+        ) return
+        event.setCanceled(true)
+        if (event.isCanceled) scrollWheel(if (event.yOffset > 0) -1 else 1)
     }
 
     fun scrollWheel(direction: Int) {
@@ -339,6 +357,34 @@ class AbilityInfoHud private constructor() {
 
                 add("cp", CpBarWidget { root.alpha })
                 add("sp", SpBarWidget { root.alpha })
+                frame("cp_readout") {
+                    lp {
+                        size(110f, 7f)
+                        gravity(Gravity.BOTTOM_LEFT)
+                        marginLeft(30f)
+                        marginBottom(8f)
+                    }
+                    setFrameUpdate {
+                        visibility = if (isAltDown()) Widget.Visibility.VISIBLE else Widget.Visibility.GONE
+                        true
+                    }
+                    for (shadow in listOf(true, false)) {
+                        text("") {
+                            lp { sizeMode(SizeMode.MATCH_PARENT) }
+                            translationX = if (shadow) 0.5f else 0f
+                            translationY = if (shadow) 0.5f else 0f
+                            gravity = Gravity.BOTTOM_LEFT
+                            textSize = 6f
+                            if (shadow) textColor = 0xE0000000.toInt()
+                            setFrameUpdate {
+                                val current = AbilitySystemClient.getAvailableCP().roundToInt()
+                                val maximum = AbilitySystemClient.getMaxCP().roundToInt()
+                                text = "$current/$maximum"
+                                true
+                            }
+                        }
+                    }
+                }
                 image(null) {
                     lp {
                         size(10f, 10f)
@@ -595,6 +641,7 @@ class AbilityInfoHud private constructor() {
 
         fun initMain() {
             INSTANCE = AbilityInfoHud()
+            NeoForge.EVENT_BUS.register(INSTANCE)
             AbilitySystemClient.registerHudToggle { instance.toggleActive() }
             val config = AcademyCraftClient.Config.INSTANCE
                 .getConfig<AbilitySystemClient.Config>(AbilitySystemClient.CONFIG_KEY_ABILITY_SYSTEM)

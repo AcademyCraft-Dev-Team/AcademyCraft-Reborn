@@ -51,6 +51,22 @@ class DamagePathRegionTest {
         }
     }
 
+    @Test void thinCutsPruneEmptyBranchesBeforeChargingTheSharedScanBudget() {
+        var blade = new AABB(.1, .4, -4.2, 48.1, .6, 4.2);
+        var cursor = new DamagePathRegion.Cursor(new Vec3(.1,.5,0), new Vec3(48.1,.5,0), 5.2,
+                new AABB(-10,-10,-10,60,10,10), blade::intersects);
+        var selected = new HashSet<BlockPos>();
+        int scans = 0;
+        while (cursor.hasNext()) {
+            scans++;
+            var cell = cursor.step();
+            if (cell != null) assertTrue(selected.add(cell.position()));
+        }
+        assertEquals(49 * 10, selected.size());
+        assertTrue(selected.stream().allMatch(pos -> blade.intersects(new AABB(pos))));
+        assertTrue(8 * scans < 65536);
+    }
+
     @Test void longDiagonalDoesNotScanItsBoundingCube() {
         var cursor=new DamagePathRegion.Cursor(new Vec3(.2,.3,.4),new Vec3(500.2,500.3,500.4),.35,
                 new AABB(-1,-1,-1,502,502,502));

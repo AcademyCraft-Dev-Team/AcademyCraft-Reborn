@@ -5,6 +5,7 @@ import com.geckolib.renderer.GeoBlockRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import org.academy.internal.client.render.overlay.WorldLineOverlayPass;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -102,7 +103,7 @@ public final class EnergyLaserTowerRenderer
             super.submit(renderState, poseStack, nodeCollector, cameraRenderState);
         }
         if (renderState.beamActive) {
-            submitBeam(renderState, poseStack, nodeCollector);
+            submitBeam(renderState, poseStack, WorldLineOverlayPass.blockEffects(nodeCollector));
         }
     }
 

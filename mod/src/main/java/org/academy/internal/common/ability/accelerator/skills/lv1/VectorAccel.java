@@ -53,6 +53,7 @@ import org.academy.internal.server.team.TeamRelations;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.PacketTypes;
@@ -398,7 +399,9 @@ public final class VectorAccel extends Skill {
 
                 var partialTick = event.getPartialTick();
                 var phase = TemporalEntityPresentation.samplePhase(player, partialTick);
-                chargeRatio = Server.getChargeRatio(chargeStartTick, player.tickCount + phase);
+                var milestone = ProficiencyPolicy.client().enabled()
+                        ? AbilitySystemClient.getSkillProficiencyMilestone(Skills.VECTOR_ACCEL.get()) : 0;
+                chargeRatio = Server.getChargeRatio(chargeStartTick, player.tickCount + phase, Server.chargeTicks(milestone));
 
                 lastCalculatedDirection = calculateDashDirection(phase);
                 simulatePath(TemporalEntityPresentation.samplePosition(player, partialTick, phase));
@@ -428,6 +431,10 @@ public final class VectorAccel extends Skill {
     public static final class Server {
         public static final double MAX_VELOCITY_SCALAR = 7.0;
         private static final Map<ServerPlayer, Charge> CHARGES = new WeakHashMap<>();
+
+        static long chargeTicks(int milestone) {
+            return milestone >= 2 ? 30L : MAX_CHARGE_TICKS;
+        }
 
         public static float getChargeRatio(double startTick, double releaseTick) {
             return getChargeRatio(startTick, releaseTick, MAX_CHARGE_TICKS);
@@ -477,7 +484,7 @@ public final class VectorAccel extends Skill {
                 return;
             }
             var skill = Skills.VECTOR_ACCEL.get();
-            var maxChargeTicks = skill.hasProficiencyMilestone(player, 2) ? 30L : MAX_CHARGE_TICKS;
+            var maxChargeTicks = chargeTicks(skill.getEffectiveProficiencyMilestone(player));
             var chargeRatio = getChargeRatio(0, charge.ticks, maxChargeTicks);
             var launchPose = player.onGround()
                     ? SkillCastPoseId.VECTOR_GROUND_STOMP : SkillCastPoseId.VECTOR_PALM_SNAP;
@@ -524,7 +531,7 @@ public final class VectorAccel extends Skill {
                 return;
             }
             if (charge.poseActive) {
-                var maxTicks = skill.hasProficiencyMilestone(player, 2) ? 30L : MAX_CHARGE_TICKS;
+                var maxTicks = chargeTicks(skill.getEffectiveProficiencyMilestone(player));
                 AbilityCastPresentation.showCharge(player, skill, charge.ticks, maxTicks);
                 AbilityCastPresentation.updateChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE,
                         VectorAccel.class, getChargeRatio(0, charge.ticks, maxTicks));

@@ -3,6 +3,7 @@ package org.academy.mixin.common;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -36,6 +37,7 @@ import org.academy.internal.common.ability.teleport.skills.lv3.FleshRipping;
 import org.academy.internal.common.ability.teleport.skills.lv5.Flashing;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
+import org.academy.internal.common.world.level.block.AbilityDeveloperSleep;
 import org.academy.internal.common.world.damagesource.CategoryDamageRuntime;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
@@ -53,6 +55,27 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(LivingEntity.class)
 public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
     @org.spongepowered.asm.mixin.Unique private int academy$previousHurtTime;
+
+    @Inject(method = "startSleeping", at = @At("HEAD"), cancellable = true)
+    private void academy$enterDeveloper(BlockPos position, CallbackInfoReturnable<Boolean> cir) {
+        if (!((Object) this instanceof Player player)
+                || AbilityDeveloperSleep.getDeveloperAt(player.level(), position) == null) return;
+        if (player.isPassenger()) player.stopRiding();
+        player.setPos(Vec3.upFromBottomCenterOf(position, 0.6875));
+        player.setPose(net.minecraft.world.entity.Pose.SLEEPING);
+        player.setSleepingPos(position);
+        player.setDeltaMovement(Vec3.ZERO);
+        player.needsSync = true;
+        cir.setReturnValue(true);
+    }
+
+    @Inject(method = "setPosToBed(Lnet/minecraft/core/BlockPos;)Z", at = @At("HEAD"), cancellable = true)
+    private void academy$restoreDeveloperPosition(BlockPos position, CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Player player && AbilityDeveloperSleep.getDeveloperAt(player.level(), position) != null) {
+            player.setPos(Vec3.upFromBottomCenterOf(position, 0.6875));
+            cir.setReturnValue(true);
+        }
+    }
 
     @Inject(method = "tick", at = @At("HEAD"))
     private void academy$sampleHurtTime(CallbackInfo ci) {

@@ -31,10 +31,10 @@ public final class MisakaEquipmentClient {
     }
 
     public static void init() {
-        InputSystem.addKeyBinding("equipment.lock_target",
+        InputSystem.addConfiguredKeyBinding("equipment.lock_target",
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_GRAVE, InputConstants.PRESS, 0),
                 context -> sendLockAction(false));
-        InputSystem.addKeyBinding("equipment.clear_target",
+        InputSystem.addConfiguredKeyBinding("equipment.clear_target",
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_GRAVE,
                         InputConstants.PRESS, InputConstants.MOD_SHIFT), context -> sendLockAction(true));
     }

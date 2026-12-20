@@ -54,7 +54,8 @@ public abstract class MultiBlockEntity extends BlockEntity {
         } else {
             main = level.getBlockEntity(mainPos);
         }
-        return main instanceof MultiBlockEntity multiBlockEntity ? multiBlockEntity : null;
+        return main instanceof MultiBlockEntity part && part.isMain()
+                && part.getBlockState().is(getBlockState().getBlock()) ? part : null;
     }
 
     @Override
@@ -68,7 +69,7 @@ public abstract class MultiBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
-        mainPos = BlockPos.of(input.getLong("main_pos").orElseThrow());
+        mainPos = isMain() ? getBlockPos() : input.getLong("main_pos").map(BlockPos::of).orElse(null);
     }
 
     @Override

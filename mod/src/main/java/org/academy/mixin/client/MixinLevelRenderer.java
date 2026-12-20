@@ -17,6 +17,7 @@ import org.academy.internal.client.ability.aeromanip.HighSpeedJetHighlightClient
 import org.academy.internal.client.render.effect.VfxContexts;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
+import org.academy.internal.client.render.overlay.WorldLineOverlayPass;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -50,6 +51,21 @@ public abstract class MixinLevelRenderer {
     ) {
     }
 
+    @Inject(method = "submitEntities", at = @At("HEAD"))
+    private void academy$beginWorldEntities(CallbackInfo ci) {
+        WorldLineOverlayPass.beginEntities();
+    }
+
+    @Inject(method = "submitBlockEntities", at = @At("HEAD"))
+    private void academy$beginBlockEntities(PoseStack poses, LevelRenderState state, SubmitNodeCollector output, CallbackInfo ci) {
+        WorldLineOverlayPass.beginBlockEntities(output);
+    }
+
+    @Inject(method = "submitBlockEntities", at = @At("RETURN"))
+    private void academy$endBlockEntities(CallbackInfo ci) {
+        WorldLineOverlayPass.endBlockEntities();
+    }
+
     @Inject(method = "submitEntities", at = @At("RETURN"))
     private void submitEntities(
             PoseStack poseStack,
@@ -57,6 +73,7 @@ public abstract class MixinLevelRenderer {
             SubmitNodeCollector output,
             CallbackInfo ci
     ) {
+        if (!WorldLineOverlayPass.endEntities()) return;
         if (ClientAddonHooks.hasOutlinedTargets()
                 || HighSpeedJetHighlightClient.hasEntityHighlights()) {
             levelRenderState.shouldShowEntityOutlines = true;

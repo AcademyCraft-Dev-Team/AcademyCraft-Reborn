@@ -53,6 +53,13 @@ public class LevelUtil {
     private static final int EROSION_MIN_BLOCKS_PER_CALL = 16;
     private static final Map<MinecraftServer, ErosionBudget> EROSION_BUDGETS = new WeakHashMap<>();
 
+    public static boolean hasErosionBudget(MinecraftServer server) {
+        synchronized (EROSION_BUDGETS) {
+            var budget = EROSION_BUDGETS.get(server);
+            return budget == null || budget.remaining(server.getTickCount(), System.nanoTime()) > 0;
+        }
+    }
+
     private static final class ErosionBudget {
         int tick = Integer.MIN_VALUE;
         long spent;

@@ -43,7 +43,7 @@ public final class WindGenBaseRenderer implements BlockEntityRenderer<WindGenBas
     public void submit(WindGenBaseRenderState state, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, CameraRenderState camera) {
         if (state.isMain) {
             poseStack.pushPose();
-            var yRot = state.facing.getOpposite().toYRot();
+            var yRot = state.facing.toYRot();
             poseStack.pushPose();
             poseStack.translate(0, 1 / 16f, 0);
             poseStack.scale(1, 15 / 16f, 1);
