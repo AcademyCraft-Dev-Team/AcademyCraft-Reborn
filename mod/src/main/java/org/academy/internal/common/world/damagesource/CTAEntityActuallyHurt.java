@@ -66,7 +66,7 @@ public final class CTAEntityActuallyHurt {
 
         var reducedAmount = PlayerAttributeRuntime.reduceDamage(entity, amount, 0.08);
         var adjustedAmount = OutputControl.adjustDamage(source, reducedAmount);
-        if (adjustedAmount > reducedAmount) {
+        if (adjustedAmount != reducedAmount) {
             var percentage = Math.min(amount,
                     DamageComposition.maximumHealthPart(entity, source));
             adjustedAmount = reducedAmount + (adjustedAmount - reducedAmount) * (1.0f - percentage / amount);

@@ -32,9 +32,8 @@ public final class TeleportDamage {
             return 0.0f;
         }
         var damage = Math.max(0.0f, baseDamage) * Math.max(0.0f, abilityPower)
-                * Math.max(0.0f, playerMultiplier)
+                * Math.max(0.0f, playerMultiplier) * Math.max(0.0f, spaceFoldingMultiplier)
                 + Math.max(0.0f, maxHealth) * 0.05f;
-        damage *= Math.max(0.0f, spaceFoldingMultiplier);
         return Float.isFinite(damage) ? damage : 0.0f;
     }
 

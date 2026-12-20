@@ -291,15 +291,16 @@ public final class SkillTuning {
                 : skillSource.getDirectEntity() == null ? null : skillSource.getDirectEntity().level();
         var server = serverOf(level);
 
+        var percentagePart = clampedMaxHealthPart(damage, maxHealthPart);
+        var ordinaryMultiplier = damageMultiplier(server, path(skill));
         if (attacker instanceof SkillDamagePower powered) {
             var power = powered.skillDamagePower();
-            if (Float.isFinite(power) && power >= 0) damage = Math.max(0, damage - maxHealthPart) * power + maxHealthPart;
+            if (Float.isFinite(power) && power >= 0) ordinaryMultiplier *= power;
         }
-        var percentagePart = clampedMaxHealthPart(damage, maxHealthPart);
         return applyDamageParts(
                 damage,
                 percentagePart,
-                damageMultiplier(server, path(skill)),
+                ordinaryMultiplier,
                 scaleMaxHealthDamage(server, path(skill), percentagePart)
         );
     }

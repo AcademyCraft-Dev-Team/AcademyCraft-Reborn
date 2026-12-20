@@ -381,7 +381,7 @@ public class BallLightning extends Skill {
                         var hurt = DamageComposition.hurt(entity, level, damageSource,
                                 calculateImpactDamage(
                                         entity.getMaxHealth(),
-                                        system.getPlayerAbilityPowerMultiplier(player.getUUID()),
+                                        1.0f,
                                         system.getPlayerDamageMultiplier(player.getUUID())
                                 ), entity.getMaxHealth() * IMPACT_DAMAGE.maxHealthRatio());
                         if (hurt) {
@@ -441,7 +441,7 @@ public class BallLightning extends Skill {
                                 level(), position, miniImpactRadius, entity -> isValidTarget(player, entity))) {
                             DamageComposition.hurt(
                                     target, level(), source, calculateImpactDamage(target.getMaxHealth(),
-                                            system.getPlayerAbilityPowerMultiplier(player.getUUID()),
+                                        1.0f,
                                             system.getPlayerDamageMultiplier(player.getUUID())) * 0.3f,
                                     target.getMaxHealth() * IMPACT_DAMAGE.maxHealthRatio() * 0.3f);
                         }

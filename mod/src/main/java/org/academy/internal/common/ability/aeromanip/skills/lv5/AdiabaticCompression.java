@@ -412,7 +412,6 @@ public final class AdiabaticCompression extends Skill {
                 var system = AbilitySystemServer.getSystem(player);
 
                 var damage = damageForStacks(stacks, baseDamage, milestone)
-                        * system.getPlayerAbilityPowerMultiplier(player.getUUID())
                         * system.getPlayerDamageMultiplier(player.getUUID());
                 var healthPart = 0.0f;
                 if (damage > 0.0f && !(target instanceof Player)

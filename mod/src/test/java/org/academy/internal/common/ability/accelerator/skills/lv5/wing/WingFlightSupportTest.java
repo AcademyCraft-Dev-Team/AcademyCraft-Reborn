@@ -7,11 +7,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class WingFlightSupportTest {
     @Test
-    void fanOnlyScalesBaseDamageExceptForUnchangedPlatinumWing() {
-        assertEquals(46.0f, WingFlightSupport.calculateFanDamage(2.0f, 1000.0f, 3.0f, false));
-        assertEquals(10.0f, WingFlightSupport.calculateFanDamage(2.0f, 1000.0f, 0.0f, false));
-        assertEquals(66.0f, WingFlightSupport.calculateFanDamage(2.0f, 1000.0f, 3.0f, true));
-        assertEquals(0.0f, WingFlightSupport.calculateFanDamage(2.0f, 1000.0f, 0.0f, true));
+    void fanOnlyScalesBaseDamageForBothWings() {
+        assertEquals(46.0f, WingFlightSupport.calculateFanDamage(2.0f, 1000.0f, 3.0f));
+        assertEquals(10.0f, WingFlightSupport.calculateFanDamage(2.0f, 1000.0f, 0.0f));
     }
 
     @Test
