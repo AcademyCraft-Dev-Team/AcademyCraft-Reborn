@@ -13,6 +13,7 @@ import net.minecraft.gametest.framework.TestData;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.network.Connection;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.VarInt;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.PacketFlow;
@@ -22,6 +23,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
@@ -31,11 +34,20 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.data.AbilityData;
+import org.academy.api.common.vanilla.OpenScreenPacket;
+import org.academy.internal.common.ability.AbilityCategories;
+import org.academy.internal.common.ability.Skills;
+import org.academy.internal.server.ability.AbilitySystemServer;
+import org.misaka.api.common.network.NetworkSystem;
+import org.misaka.api.common.network.packet.S2CPacket;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.api.common.gametest.GameTestData;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -76,6 +88,8 @@ public final class ChunkSwapGameTests {
                 new TestEnvironmentDefinition.AllOf(List.of()));
         event.registerTest(AcademyCraft.academy("chunk_swap_restores_world"),
                 new SwapTest(data(environment), SwapScenario.ROUND_TRIP));
+        event.registerTest(AcademyCraft.academy("chunk_leap_developer"),
+                new SwapTest(data(environment), SwapScenario.DEVELOPER));
         event.registerTest(AcademyCraft.academy("chunk_swap_section_byte_round_trip"),
                 new SwapTest(data(environment), SwapScenario.SECTION_BYTES));
         event.registerTest(AcademyCraft.academy("chunk_swap_cross_dimension_relights_empty_section"),
@@ -110,6 +124,7 @@ public final class ChunkSwapGameTests {
          * light storage without a DataLayer and killed a light worker.
          */
         CROSS_DIMENSION_LIGHT,
+        DEVELOPER,
         END_PLAYER_PRELOAD
     }
 
@@ -129,6 +144,10 @@ public final class ChunkSwapGameTests {
         @Override
         public void run(GameTestHelper helper) {
             var level = helper.getLevel();
+            if (scenario == SwapScenario.DEVELOPER) {
+                developerLeap(helper, level);
+                return;
+            }
             if (scenario == SwapScenario.END_PLAYER_PRELOAD) {
                 endPlayerPreload(helper, level);
                 return;
@@ -167,6 +186,95 @@ public final class ChunkSwapGameTests {
                     release(level, chunkAX, chunkBX);
                 }
             });
+        }
+
+        private void developerLeap(GameTestHelper helper, ServerLevel level) {
+            var start = helper.absolutePos(new BlockPos(2, 4, 2));
+            var from = new ChunkPos(start.getX() >> 4, start.getZ() >> 4);
+            var to = new ChunkPos(from.x() + 24, from.z());
+            var selection = ChunkLeapSelection.rectangle(level.dimension(), from, new ChunkPos(from.x(), from.z() + 1));
+            var source = new BlockPos(from.getMinBlockX() + 8, level.getMaxY() - 10, from.getMinBlockZ() + 8);
+            var player = (ServerPlayer) helper.makeMockServerPlayer(GameType.SURVIVAL);
+            var cookie = CommonListenerCookie.createInitial(player.getGameProfile(), false);
+            var server = level.getServer();
+            var connection = new Connection(PacketFlow.SERVERBOUND);
+            var channel = new EmbeddedChannel(connection);
+            NetworkRegistry.configureMockConnection(connection);
+            server.getPlayerList().placeNewPlayer(connection, player, cookie);
+            var op = UUID.randomUUID();
+            var result = new ChunkLeapPackets.SwapResultPacket[1];
+            Runnable cleanup = () -> {
+                if (server.getPlayerList().getPlayer(player.getUUID()) != player) return;
+                level.setChunkForced(to.x(), to.z(), false);
+                level.setChunkForced(to.x(), to.z() + 1, false);
+                server.getPlayerList().remove(player);
+                channel.finishAndReleaseAll();
+            };
+            helper.runAtTickTime(390, cleanup);
+            try {
+                player.connection.markClientLoaded();
+                player.setNoGravity(true);
+                player.snapTo(start.getX(), start.getY(), start.getZ(), 0, 0);
+                var system = AbilitySystemServer.getSystem(player);
+                var skill = Skills.CHUNK_LEAP.get();
+                system.setPlayerAbilityCategory(player.getUUID(), AbilityCategories.TELEPORT.get());
+                system.setPlayerLevel(player.getUUID(), 5);
+                system.setPlayerBaseMaxCP(player.getUUID(), 100_000);
+                system.setPlayerAvailableCP(player.getUUID(), 100_000);
+                system.setPlayerStatus(player.getUUID(), AbilityData.Status.NORMAL);
+                system.addPlayerSkill(player, skill.getKeyString());
+                if (!skill.isEnabled(player)) system.toggleSkill(player.getUUID(), skill.getKeyString());
+                DeveloperChunkLeap.place(player, source.north(5));
+                DeveloperChunkLeap.place(player, source.south(7));
+                DeveloperChunkLeap.checkPartialSelection(helper, source.south(7), source.south(7).east(24 * 16));
+                ChunkSwapService.onSwapRequest(player, new ChunkLeapPackets.SwapRequestPacket(
+                        op, selection, level.dimension(), to.x(), to.z(), false));
+                helper.startSequence().thenWaitUntil(() -> {
+                    for (var reply : drain(connection, channel, ChunkLeapPackets.SwapResultPacket.class)) {
+                        if (op.equals(reply.opId())) result[0] = reply;
+                    }
+                    helper.assertTrue(result[0] != null, "Waiting for chunk leap result");
+                }).thenExecute(() -> {
+                    if (!result[0].success()) cleanup.run();
+                    helper.assertTrue(result[0].success(), "Leap refused: " + result[0].reasonKey());
+                    level.setChunkForced(to.x(), to.z(), true);
+                    level.setChunkForced(to.x(), to.z() + 1, true);
+                }).thenWaitUntil(() -> {
+                    var arrival = source.east(24 * 16);
+                    helper.assertTrue(level.isPositionEntityTicking(arrival) && level.isPositionEntityTicking(arrival.south(16)),
+                            "Waiting for both destination chunks to tick entities");
+                }).thenExecute(() -> {
+                    try {
+                        for (var pos : List.of(source.north(5), source.south(7))) {
+                            DeveloperChunkLeap.verify(helper, player, pos, pos.east(24 * 16),
+                                    () -> drain(connection, channel, OpenScreenPacket.class));
+                        }
+                    } finally {
+                        cleanup.run();
+                    }
+                }).thenSucceed();
+            } catch (RuntimeException | Error failure) {
+                cleanup.run();
+                throw failure;
+            }
+        }
+
+        private static <T> List<T> drain(Connection connection, EmbeddedChannel channel, Class<T> type) {
+            connection.flushChannel();
+            channel.runPendingTasks();
+            var packets = new ArrayList<T>();
+            for (Object message; (message = channel.readOutbound()) != null;) {
+                if (!(message instanceof S2CPacket wrapper)) continue;
+                var buffer = Unpooled.buffer();
+                try {
+                    wrapper.write(buffer);
+                    var packetType = NetworkSystem.getPacketTypeById(VarInt.read(buffer));
+                    if (packetType.packetClass() == type) packets.add(type.cast(packetType.codec().decode(buffer)));
+                } finally {
+                    buffer.release();
+                }
+            }
+            return packets;
         }
 
         private void endPlayerPreload(GameTestHelper helper, ServerLevel overworld) {

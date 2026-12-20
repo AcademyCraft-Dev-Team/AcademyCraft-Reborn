@@ -18,9 +18,12 @@ import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -40,6 +43,7 @@ import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.program.ServerProgramTargetResolver;
 import org.academy.internal.common.ability.teleport.program.ServerTeleportProgramRuntime;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeCatalog;
+import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import org.academy.api.common.geometry.MaterialGrid;
@@ -77,7 +81,7 @@ public final class HostileTargetGameTests {
     @SubscribeEvent
     private static void registerTests(RegisterGameTestsEvent event) {
         for (var scenario : List.of(
-                "routes", "selectors", "precision", "terrain", "automatic", "expiry", "protection", "cta_friendly_fire", "cleanup"
+                "routes", "selectors", "precision", "end_precision", "terrain", "automatic", "expiry", "protection", "cta_friendly_fire", "cleanup"
         )) {
             var environment = event.registerEnvironment(AcademyCraft.academy("hostile_target/" + scenario),
                     new TestEnvironmentDefinition.AllOf(List.of()));
@@ -211,7 +215,7 @@ public final class HostileTargetGameTests {
                 "Cruise beam did not intersect the remaining material");
     }
 
-    private static void precision(GameTestHelper helper, ServerPlayer owner) {
+    private static void enableTeleport(ServerPlayer owner) {
         var system = AbilitySystemServer.getSystem(owner);
         var id = owner.getUUID();
         system.setPlayerAbilityCategory(id, AbilityCategories.TELEPORT.get());
@@ -219,10 +223,14 @@ public final class HostileTargetGameTests {
         system.setPlayerStatus(id, AbilityData.Status.NORMAL);
         system.setPlayerBaseMaxCP(id, 10_000);
         system.setPlayerAvailableCP(id, 10_000);
-        var skill = Skills.SELF_TELEPORT.get();
-        system.addPlayerSkill(owner, skill.getKeyString());
-        if (!skill.isEnabled(owner)) system.toggleSkill(id, skill.getKeyString());
+        for (var skill : List.of(Skills.SELF_TELEPORT.get(), Skills.QUICK_LOCATION_TELEPORT.get())) {
+            system.addPlayerSkill(owner, skill.getKeyString());
+            if (!skill.isEnabled(owner)) system.toggleSkill(id, skill.getKeyString());
+        }
+    }
 
+    private static void precision(GameTestHelper helper, ServerPlayer owner) {
+        enableTeleport(owner);
         var pos = owner.blockPosition().east(3);
         var point = new ProgramBlockPosition(owner.level().dimension().identifier(), pos.getX(), pos.getY(), pos.getZ());
         var runtime = new ServerTeleportProgramRuntime(owner);
@@ -249,6 +257,63 @@ public final class HostileTargetGameTests {
         var single = new ServerProgramTargetResolver(owner, 16, 1);
         check(helper, single.entitiesAround(point.center(), 2, entity -> entity == last).equals(List.of(last)),
                 "Entity filter must run before truncation");
+    }
+
+    private static void endPrecision(GameTestHelper helper, ServerPlayer owner, Runnable finish) {
+        var end = java.util.Objects.requireNonNull(owner.level().getServer().getLevel(Level.END));
+        end.setChunkForced(2, 2, true);
+        helper.startSequence().thenWaitUntil(() -> check(helper,
+                end.isPositionEntityTicking(new net.minecraft.core.BlockPos(40, 160, 40))
+                        && end.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.pack(2, 2)),
+                "Waiting for End entities")).thenExecute(() -> {
+            var spawned = new java.util.ArrayList<Entity>();
+            try {
+                check(helper, TeleportSync.teleportInstantly(owner, end, new Vec3(36.5, 160, 40.5)),
+                        "Cannot reach the End");
+                owner.connection.markClientLoaded();
+                enableTeleport(owner);
+                var origin = new ProgramBlockPosition(end.dimension().identifier(), 40, 160, 40);
+                var destination = new ProgramBlockPosition(end.dimension().identifier(), 39, 160, 43);
+                var fragment = org.academy.internal.common.world.entity.EntityTypes.EROSION_FRAGMENT.get()
+                        .create(end, EntitySpawnReason.COMMAND);
+                var orb = EntityTypes.EXPERIENCE_ORB.create(end, EntitySpawnReason.COMMAND);
+                var drop = new ItemEntity(end, 40.5, 160, 40.5, new ItemStack(Items.NEEDLE.get(), 3));
+                for (var entity : List.of(fragment, orb, drop)) {
+                    entity.setPos(40.5, 160, 40.5);
+                    check(helper, end.addFreshEntity(entity), "Could not spawn mixed End targets");
+                    spawned.add(entity);
+                }
+                var query = new ServerProgramTargetResolver(owner, 16, 64);
+                var targets = query.entitiesAround(origin.center(), 2);
+                check(helper, targets.size() == 2 && targets.contains(orb) && targets.contains(drop),
+                        "Expected drops and XP at " + origin + ", got " + targets + " for " + owner.position());
+                var runtime = new ServerTeleportProgramRuntime(owner);
+                for (var target : targets) {
+                    var action = runtime.teleportEntity(target, destination, null, 1, TeleportProgramNodeCatalog.TargetType.ENTITY);
+                    action.validate();
+                    action.apply();
+                }
+                check(helper, drop.blockPosition().equals(orb.blockPosition()) && drop.getBlockZ() == 43
+                                && drop.getBlockX() == 39 && drop.getItem().getCount() == 3 && fragment.getBlockZ() == 40,
+                        "Mixed End transfer failed or moved the fragment");
+                for (int i = 0; i < 72; i++) {
+                    var entity = i < 64 ? EntityTypes.EXPERIENCE_ORB.create(end, EntitySpawnReason.COMMAND)
+                            : EntityTypes.ENDERMAN.create(end, EntitySpawnReason.COMMAND);
+                    entity.setPos(40.5, 160, 40.5);
+                    check(helper, end.addFreshEntity(entity), "Could not fill query");
+                    spawned.add(entity);
+                }
+                check(helper, query.entitiesAround(origin.center(), 2).size() == 64
+                                && query.entitiesAround(origin.center(), 2, e -> e.getType() == EntityTypes.ENDERMAN).size() == 8,
+                        "XP consumed filtered Enderman slots");
+            } catch (Exception failure) {
+                throw new IllegalStateException("End precision: " + failure, failure);
+            } finally {
+                spawned.forEach(Entity::discard);
+                end.setChunkForced(2, 2, false);
+                finish.run();
+            }
+        }).thenSucceed();
     }
 
     private static void automatic(GameTestHelper helper, ServerPlayer attacker, ServerPlayer other) {
@@ -406,6 +471,10 @@ public final class HostileTargetGameTests {
             };
             if (scenario.equals("expiry")) {
                 expiry(helper, attacker, other, finish);
+                return;
+            }
+            if (scenario.equals("end_precision")) {
+                endPrecision(helper, attacker, finish);
                 return;
             }
             try {
