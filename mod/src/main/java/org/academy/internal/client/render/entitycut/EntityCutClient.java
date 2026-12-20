@@ -185,7 +185,15 @@ public final class EntityCutClient {
 
     public static boolean hides(Entity entity) {
         if (entity.isAlive() || entity.level() != scene) return false;
-        return hasRenderedReplacement(entity.getUUID());
+        var targetId = entity.getUUID();
+        return hasRenderedReplacement(targetId)
+                || hasActiveFrozenSnapshot(targetId)
+                || FrozenExecutionClient.hasFrozenVisual(targetId);
+    }
+
+    public static boolean hasActiveFrozenSnapshot(UUID targetId) {
+        return ACTIVE.values().stream().anyMatch(effect -> effect.request.targetId().equals(targetId)
+                && !effect.presentation.failed() && !effect.frozen.failed());
     }
 
     public static boolean hasRenderedReplacement(UUID targetId) {

@@ -6,6 +6,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
@@ -29,8 +30,10 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import org.academy.api.common.geometry.MaterialGrid;
 import org.academy.api.common.util.ViewTargetScanner;
 import org.academy.internal.common.erosion.BeamErosion;
+import org.academy.internal.common.erosion.ErodedBlocks;
 import org.academy.internal.server.ability.AbilityBlockDrops;
 import org.academy.internal.server.ability.AbilityEffectPolicy;
 import org.academy.internal.server.storage.SpatialStorageService;
@@ -39,9 +42,34 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 public class LevelUtil {
+    private static final long EROSION_SLICE_NS = 3_000_000L;
+    private static final long MAX_EROSION_PER_TICK_NS = EROSION_SLICE_NS * 3L;
+    private static final int EROSION_MIN_BLOCKS_PER_CALL = 16;
+    private static final Map<MinecraftServer, ErosionBudget> EROSION_BUDGETS = new WeakHashMap<>();
+
+    private static final class ErosionBudget {
+        int tick = Integer.MIN_VALUE;
+        long spent;
+
+        long remaining(int now, long nanos) {
+            if (tick != now) {
+                tick = now;
+                spent = 0;
+            }
+            return Math.min(EROSION_SLICE_NS, MAX_EROSION_PER_TICK_NS - spent);
+        }
+
+        void spend(long nanos) {
+            spent += Math.max(0L, nanos);
+        }
+    }
+
     static final int SILENT_BLOCK_UPDATE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
     private static final Identifier HIGH_SPEED_ELECTRON_BEAM =
             Identifier.fromNamespaceAndPath("academy", "high_speed_electron_beam");
@@ -314,11 +342,11 @@ public class LevelUtil {
         var distance = calculateMinBlockedDistance(level, candidates.getRight(), start, end, radius, length, canBlock);
         if (simulate) return new MeltResult(distance, List.of(), java.util.Optional.empty());
         var opened = new ArrayList<BlockPos>();
-        var obstruction = candidates.getRight().stream().min(java.util.Comparator.comparingDouble(pos ->
+        var obstruction = candidates.getRight().stream().min(Comparator.comparingDouble(pos ->
                 getIntersectionT(start, end, new AABB(pos).inflate(radius))));
-        destroyBreakableBlocks(level, candidates.getLeft(), start, end, radius, length, distance, drops,
+        var reached = destroyBreakableBlocks(level, candidates.getLeft(), start, end, radius, length, distance, drops,
                 particles, breaker, loot, false, opened);
-        return new MeltResult(distance, opened, obstruction);
+        return new MeltResult(reached, opened, obstruction);
     }
 
     private static Pair<List<BlockPos>, List<BlockPos>> collectBlocksOptimized(
@@ -437,7 +465,7 @@ public class LevelUtil {
         return minT * pathLength;
     }
 
-    private static void destroyBreakableBlocks(
+    private static double destroyBreakableBlocks(
             Level level,
             List<BlockPos> breakableBlocks,
             Vec3 start,
@@ -453,21 +481,68 @@ public class LevelUtil {
             @Nullable List<BlockPos> melted
     ) {
         var air = Blocks.AIR.defaultBlockState();
-        for (var pos : breakableBlocks) {
-            var shape = getAbilityInteractionShape(level.getBlockState(pos), level, pos);
-            if (shape.isEmpty()) continue;
+        boolean extensive = melted != null && level instanceof ServerLevel
+                && (radius >= 0.5f || start.distanceToSqr(end) >= 64.0)
+                && breakableBlocks.size() > EROSION_MIN_BLOCKS_PER_CALL;
+        List<BlockPos> ordered = breakableBlocks;
+        if (extensive) {
+            ordered = new ArrayList<>(breakableBlocks);
+            ordered.sort(Comparator.comparingDouble(pos -> getIntersectionT(start, end, new AABB(pos).inflate(radius))));
+        }
+        ServerLevel serverLevelForErosion = melted != null && level instanceof ServerLevel s ? s : null;
+        ErodedBlocks.Reheated reheated = serverLevelForErosion != null ? new ErodedBlocks.Reheated() : null;
+        ErosionBudget budget = null;
+        long started = 0L;
+        long deadline = Long.MAX_VALUE;
+        if (extensive && serverLevelForErosion != null) {
+            var server = serverLevelForErosion.getServer();
+            synchronized (EROSION_BUDGETS) {
+                budget = EROSION_BUDGETS.computeIfAbsent(server, ignored -> new ErosionBudget());
+            }
+            started = System.nanoTime();
+            long slice = budget.remaining(server.getTickCount(), started);
+            deadline = slice <= 0L ? started : started + slice;
+        }
+        double reachedDist = minBlockedDist;
+        int erodedCount = 0;
+        try {
+            for (var pos : ordered) {
+                var shape = getAbilityInteractionShape(level.getBlockState(pos), level, pos);
+                if (shape.isEmpty()) continue;
 
-            var t = getIntersectionT(start, end, shape.bounds().move(pos).inflate(radius));
-            var dist = t * pathLength;
+                var t = getIntersectionT(start, end, shape.bounds().move(pos).inflate(radius));
+                var dist = t * pathLength;
 
-            if (dist < minBlockedDist) {
+                if (dist >= minBlockedDist) {
+                    if (extensive) break;
+                    continue;
+                }
+                if (extensive && erodedCount >= EROSION_MIN_BLOCKS_PER_CALL && (erodedCount & 7) == 0
+                        && System.nanoTime() >= deadline) {
+                    reachedDist = Math.min(minBlockedDist, dist);
+                    break;
+                }
                 var blockState = level.getBlockState(pos);
                 if (!canAbilityBreak(level, pos, blockState, breaker)) continue;
-                if (melted != null && level instanceof ServerLevel server && BeamErosion.supports(server, pos, blockState)) {
-                    var edit = BeamErosion.plan(server, pos, blockState, start, end, radius);
+                if (serverLevelForErosion != null && BeamErosion.supports(serverLevelForErosion, pos, blockState)) {
+                    var origin = Vec3.atLowerCornerOf(pos);
+                    var localStart = start.subtract(origin);
+                    var localEnd = end.subtract(origin);
+                    var original = BeamErosion.original(blockState);
+                    if (!original.touchesBeam(localStart, localEnd, radius, MaterialGrid.UNIT)) continue;
+                    var previous = ErodedBlocks.at(serverLevelForErosion, pos);
+                    if (previous != null
+                            && !previous.solid().touchesBeam(localStart, localEnd, radius, MaterialGrid.UNIT)
+                            && !previous.solid().repeatsBore(localStart, localEnd, radius, MaterialGrid.UNIT, original)) {
+                        continue;
+                    }
+                    var edit = BeamErosion.plan(serverLevelForErosion, pos, blockState, start, end, radius);
                     if (edit == null) continue;
+                    erodedCount++;
                     if (!edit.collapses()) {
-                        BeamErosion.apply(server, pos, edit);
+                        if (reheated == null || !reheated.collect(serverLevelForErosion, pos, edit)) {
+                            BeamErosion.apply(serverLevelForErosion, pos, edit);
+                        }
                         continue;
                     }
                 }
@@ -493,7 +568,15 @@ public class LevelUtil {
                     }
                 }
             }
+        } finally {
+            if (reheated != null && serverLevelForErosion != null) {
+                reheated.flush(serverLevelForErosion);
+            }
+            if (budget != null) {
+                budget.spend(System.nanoTime() - started);
+            }
         }
+        return reachedDist;
     }
 
     private static void removeBlockAndUnsupportedNeighbors(
