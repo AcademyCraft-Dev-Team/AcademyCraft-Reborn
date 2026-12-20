@@ -5,6 +5,31 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.channel.embedded.EmbeddedChannel;
+import io.netty.buffer.Unpooled;
+import io.netty.util.ReferenceCountUtil;
+import net.minecraft.network.VarInt;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.phys.AABB;
+import org.academy.internal.common.ability.meltdowner.beam.ProgramBeamRuntime;
+import org.academy.internal.common.ability.meltdowner.program.ServerMeltdownerProgramRuntime;
+import org.academy.api.common.ability.program.ProgramDirection;
+import org.academy.api.common.ability.program.ProgramWorldPosition;
+import org.academy.internal.common.erosion.BeamErosion;
+import org.academy.internal.common.erosion.ErodedBlocks;
+import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import org.academy.api.common.ability.Skill;
+import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferData.State;
+import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.Action;
+import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.Command;
+import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.Request;
+import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferPackets.Response;
+import org.academy.internal.common.ability.meltdowner.spatial.ZeroDimensionTransferServer;
+import org.misaka.api.common.network.packet.S2CPacket;
+import org.misaka.api.common.network.NetworkSystem;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -81,21 +106,31 @@ public final class HostileTargetGameTests {
     @SubscribeEvent
     private static void registerTests(RegisterGameTestsEvent event) {
         for (var scenario : List.of(
-                "routes", "selectors", "precision", "end_precision", "terrain", "automatic", "expiry", "protection", "cta_friendly_fire", "cleanup"
+                "routes", "selectors", "precision", "end_precision", "terrain", "automatic", "expiry", "protection",
+                "cta_friendly_fire", "cleanup", "cruise", "zero_dimension", "beam_reload", "beam_burst",
+                "cut_manual_open", "cut_manual_reflection", "cut_manual_deviation",
+                "cut_program_open", "cut_program_reflection", "cut_program_deviation", "cuts_burst", "cuts_staggered"
         )) {
             var environment = event.registerEnvironment(AcademyCraft.academy("hostile_target/" + scenario),
                     new TestEnvironmentDefinition.AllOf(List.of()));
             event.registerTest(AcademyCraft.academy("hostile_target_" + scenario), new Instance(GameTestData.of(
-                    environment, Identifier.withDefaultNamespace("empty"), 360, 0, true,
+                    environment, Identifier.withDefaultNamespace("empty"), scenario.equals("beam_reload") ? 1200 : 360, 0, true,
                     Rotation.NONE, false, 1, 1, false, 16), scenario));
         }
     }
 
     public static ServerPlayer player(GameTestHelper helper, int x) {
-        var profile = new GameProfile(UUID.randomUUID(), "hostile-" + UUID.randomUUID().toString().substring(0, 8));
+        return player(helper, x, new GameProfile(UUID.randomUUID(), "hostile-" + UUID.randomUUID().toString().substring(0, 8)));
+    }
+
+    private static ServerPlayer player(GameTestHelper helper, int x, GameProfile profile) {
         var cookie = CommonListenerCookie.createInitial(profile, false);
         var player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(),
                 profile, cookie.clientInformation());
+        var server = helper.getLevel().getServer();
+        server.getPlayerList().loadPlayerData(player.nameAndId()).ifPresent(tag ->
+                player.load(net.minecraft.world.level.storage.TagValueInput.create(
+                        net.minecraft.util.ProblemReporter.DISCARDING, server.registryAccess(), tag)));
         var connection = new Connection(PacketFlow.SERVERBOUND) {
             @Override
             public boolean isMemoryConnection() {
@@ -213,6 +248,215 @@ public final class HostileTargetGameTests {
         var aim = LivingErosion.aimPoint(target);
         check(helper, LivingErosion.contacts(target, aim.add(-1, 0, 0), aim.add(1, 0, 0), .125f),
                 "Cruise beam did not intersect the remaining material");
+    }
+
+    private static void enableMeltdowner(ServerPlayer owner, Skill... skills) {
+        var system = AbilitySystemServer.getSystem(owner);
+        var id = owner.getUUID();
+        system.setPlayerAbilityCategory(id, AbilityCategories.MELTDOWNER.get());
+        system.setPlayerLevel(id, 5);
+        system.setPlayerStatus(id, AbilityData.Status.NORMAL);
+        system.setPlayerBaseMaxCP(id, 10_000);
+        system.setPlayerAvailableCP(id, 10_000);
+        for (var skill : skills) {
+            system.addPlayerSkill(owner, skill.getKeyString());
+            if (!skill.isEnabled(owner)) system.toggleSkill(id, skill.getKeyString());
+        }
+    }
+
+    private static void beamBurst(GameTestHelper helper, ServerPlayer first, ServerPlayer second, Runnable finish) {
+        var level = first.level();
+        var expected = new java.util.LinkedHashMap<BlockPos, Integer>();
+        for (var owner : List.of(first, second)) {
+            enableMeltdowner(owner, Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get());
+            DestroyBlocksSetting.setDestroyBlocksEnabled(owner, true);
+            var runtime = new ServerMeltdownerProgramRuntime(owner);
+            for (int i = 0; i < 16; i++) {
+                var base = owner.blockPosition().offset(i % 4, 4, i / 4);
+                var start = Vec3.atCenterOf(base);
+                var origin = new ProgramWorldPosition(level.dimension().identifier(), start.x, start.y, start.z);
+                var block = base.above(3);
+                level.setBlockAndUpdate(block, Blocks.DIRT.defaultBlockState());
+                var edit = BeamErosion.plan(level, block, level.getBlockState(block), start, start.add(0, 50, 0), .125);
+                if (edit == null) throw new IllegalStateException("Missing erosion control");
+                expected.put(block, edit.next().solid().count());
+                try {
+                    var action = runtime.fireElectronBeam(origin, new ProgramDirection(0, 1, 0), null, 1, true, false);
+                    action.validate();
+                    action.apply();
+                } catch (Exception failure) {
+                    throw new IllegalStateException("Beam " + i + " failed: " + failure, failure);
+                }
+            }
+        }
+        Runnable verify = () -> {
+            for (var entry : expected.entrySet()) {
+                var cell = ErodedBlocks.at(level, entry.getKey());
+                check(helper, cell != null && cell.solid().count() == entry.getValue(),
+                        "Missed or duplicate beam at " + entry.getKey() + ": expected " + entry.getValue()
+                                + " remaining, got " + (cell == null ? "none" : cell.solid().count()));
+            }
+        };
+        helper.startSequence().thenWaitUntil(verify).thenExecuteAfter(20, verify).thenExecute(finish).thenSucceed();
+    }
+
+    private static void beamReload(GameTestHelper helper, ServerPlayer owner, Runnable finish) {
+        var level = owner.level();
+        var chunk = 2123;
+        var base = new BlockPos(chunk * 16 + 6, 90, chunk * 16 + 3);
+        var skills = new Skill[]{Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get(), Skills.PARTICLE_WAVE_CANNON.get(),
+                Skills.SCATTER_BOMB.get(), Skills.MINING_BEAM.get()};
+        enableMeltdowner(owner, skills);
+        var profile = owner.getGameProfile();
+        Runnable ready = () -> check(helper, level.isPositionEntityTicking(base)
+                && level.areEntitiesLoaded(ChunkPos.pack(chunk, chunk)), "Waiting for protected terrain: "
+                + level.isPositionEntityTicking(base) + "/" + level.areEntitiesLoaded(ChunkPos.pack(chunk, chunk))
+                + ", reloading=" + owner.isRemoved());
+        Runnable verify = () -> {
+            for (int i = 0; i < skills.length; i++) {
+                var pos = base.south(3 * i);
+                var leaves = pos.east(2);
+                check(helper, level.getBlockEntity(pos) instanceof net.minecraft.world.Container inventory
+                                && inventory.getItem(0).is(Items.NEEDLE.get()) && inventory.getItem(0).getCount() == 3
+                                && ErodedBlocks.at(level, pos) == null,
+                        "Protected chest changed: " + skills[i].getKey());
+                check(helper, level.getBlockState(leaves).is(Blocks.OAK_LEAVES)
+                                && level.getBlockState(leaves).getValue(LeavesBlock.DISTANCE) == 1
+                                && ErodedBlocks.at(level, leaves) == null,
+                        "Supported leaves changed: " + skills[i].getKey());
+            }
+            check(helper, level.getEntitiesOfClass(ItemEntity.class, new AABB(base).inflate(12)).isEmpty(),
+                    "Protected beam generated drops");
+        };
+        level.setChunkForced(chunk, chunk, true);
+        helper.startSequence().thenWaitUntil(ready).thenExecute(() -> {
+            DestroyBlocksSetting.setDestroyBlocksEnabled(owner, true);
+            for (int i = 0; i < skills.length; i++) {
+                var pos = base.south(3 * i);
+                var leaves = pos.east(2);
+                level.setBlockAndUpdate(pos, Blocks.CHEST.defaultBlockState());
+                var inventory = (net.minecraft.world.Container) level.getBlockEntity(pos);
+                inventory.setItem(0, new ItemStack(Items.NEEDLE.get(), 3));
+                level.setBlockAndUpdate(leaves.below(), Blocks.OAK_LOG.defaultBlockState());
+                level.setBlockAndUpdate(leaves, Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1));
+                var skill = skills[i];
+                check(helper, skill.isEnabled(owner) && DestroyBlocksSetting.canDestroyBlocks(owner, skill),
+                        "Beam initially unavailable: " + skill.getKey());
+                var pulse = new MeltdownerBeamActions.Pulse(skill, 1, 0, 1, 1, false, false, true, false, 0, null);
+                var path = new LinearSegment(Vec3.atCenterOf(pos.west(2)), Vec3.atCenterOf(leaves.east(2)));
+                ProgramBeamRuntime.schedule(level, owner, path, pulse, 1, 2);
+            }
+            DestroyBlocksSetting.setDestroyBlocksEnabled(owner, false);
+            DestroyBlocksSetting.setSkillDestroyBlocksEnabled(owner, Skills.MINING_BEAM.get(), false);
+        }).thenExecuteAfter(12, verify).thenExecute(() -> {
+            finish.run();
+            level.setChunkForced(chunk, chunk, false);
+        }).thenWaitUntil(() -> check(helper, level.getChunkSource().getChunkNow(chunk, chunk) == null,
+                "Protected terrain did not unload")).thenExecuteAfter(40, () -> level.setChunkForced(chunk, chunk, true))
+                .thenWaitUntil(ready).thenExecuteAfter(30, () -> {
+                    var rejoined = player(helper, 2, profile);
+                    try {
+                        check(helper, !DestroyBlocksSetting.isDestroyBlocksEnabled(rejoined)
+                                        && !DestroyBlocksSetting.isSkillDestroyBlocksEnabled(rejoined, Skills.MINING_BEAM.get()),
+                                "Beam permissions reset after rejoining");
+                        verify.run();
+                    } finally {
+                        level.getServer().getPlayerList().remove(rejoined);
+                        level.setChunkForced(chunk, chunk, false);
+                    }
+                }).thenSucceed();
+    }
+
+    private static State request(ServerPlayer player, Command command) {
+        var packet = new Request(command);
+        packet.setPacketListener(player.connection);
+        ZeroDimensionTransferServer.handle(packet);
+        var connection = player.connection.getConnection();
+        var channel = (EmbeddedChannel) connection.channel();
+        connection.flushChannel();
+        channel.runPendingTasks();
+        var replies = new java.util.ArrayList<State>();
+        for (Object message; (message = channel.readOutbound()) != null;) {
+            try {
+                if (!(message instanceof S2CPacket wrapper)) continue;
+                var buffer = Unpooled.buffer();
+                try {
+                    wrapper.write(buffer);
+                    if (NetworkSystem.getPacketTypeById(VarInt.read(buffer)).packetClass() == Response.class) {
+                        replies.add(Response.CODEC.decode(buffer).state);
+                    }
+                } finally {
+                    buffer.release();
+                }
+            } finally {
+                ReferenceCountUtil.release(message);
+            }
+        }
+        if (replies.size() != 1) throw new IllegalStateException("Expected one transfer response, got " + replies.size());
+        return replies.getFirst();
+    }
+
+    private static void zeroDimension(GameTestHelper helper, ServerPlayer owner, ServerPlayer guest) {
+        var open = Command.action(Action.OPEN);
+        enableTeleport(guest);
+        var denied = request(guest, open);
+        check(helper, !denied.enabled() && !denied.open() && denied.message().equals("skill_unavailable"),
+                "Teleport user could open zero dimension");
+        enableMeltdowner(owner, Skills.ZERO_DIMENSION_POINT.get());
+        var allowed = request(owner, open);
+        check(helper, allowed.enabled() && allowed.open(), "Zero dimension user could not open the screen");
+        var consent = new Command(Action.CONSENT, null, owner.getGameProfile().name(), -1, null, null);
+        var granted = request(guest, consent);
+        check(helper, !granted.open() && granted.message().equals("consent_updated")
+                && ZeroDimensionTransferServer.cooperative(owner, guest), "Guest could not grant consent independently");
+        request(guest, consent);
+        check(helper, !ZeroDimensionTransferServer.cooperative(owner, guest), "Consent was not revoked");
+        enableTeleport(owner);
+        var switched = request(owner, open);
+        check(helper, !switched.enabled() && !switched.open() && switched.message().equals("skill_unavailable"),
+                "Category switch left zero dimension available");
+        var prepare = request(owner, Command.action(Action.PREPARE));
+        check(helper, prepare.session() == null && prepare.message().equals("skill_unavailable"),
+                "Category switch allowed a transfer");
+    }
+
+    private static LivingEntity cruiseTarget(GameTestHelper helper, int z, boolean armored) {
+        var target = helper.spawn(EntityTypes.SKELETON, 8, 3, z);
+        target.setNoAi(true);
+        target.setNoGravity(true);
+        target.setPersistenceRequired();
+        target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100);
+        target.setHealth(100);
+        if (armored) {
+            target.setItemSlot(EquipmentSlot.CHEST, new ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE));
+        }
+        target.setData(AttachmentTypes.LIVING_EROSION, MaterialGrid.box(0, 0, 0, 16, 4, 16));
+        helper.getLevel().setBlockAndUpdate(target.blockPosition().above(3), Blocks.STONE.defaultBlockState());
+        return target;
+    }
+
+    private static void cruise(GameTestHelper helper, ServerPlayer owner, Runnable finish) {
+        var targets = List.of(cruiseTarget(helper, 3, true), cruiseTarget(helper, 7, false));
+        var health = new float[]{100, 100};
+        var hits = new int[2];
+        enableMeltdowner(owner, Skills.AUTO_CRUISE_BEAM_CANNON.get());
+        helper.startSequence().thenWaitUntil(() -> {
+            owner.doTick();
+            for (int i = 0; i < targets.size(); i++) {
+                var target = targets.get(i);
+                if (target.getHealth() >= health[i]) continue;
+                if (target.getLastDamageSource() instanceof SkillDamageSource source
+                        && source.getSkill() == Skills.AUTO_CRUISE_BEAM_CANNON.get() && source.getEntity() == owner) {
+                    hits[i]++;
+                }
+                health[i] = target.getHealth();
+            }
+            check(helper, hits[0] >= 2 && hits[1] >= 2,
+                    "Cruise hits: armored=" + hits[0] + ", bare=" + hits[1] + ", health=" + java.util.Arrays.toString(health));
+        }).thenExecute(() -> {
+            targets.forEach(Entity::discard);
+            finish.run();
+        }).thenSucceed();
     }
 
     private static void enableTeleport(ServerPlayer owner) {
@@ -473,6 +717,26 @@ public final class HostileTargetGameTests {
                 expiry(helper, attacker, other, finish);
                 return;
             }
+            if (scenario.startsWith("cut_")) {
+                LaminarCombatScenarios.attack(helper, attacker, other, scenario, finish);
+                return;
+            }
+            if (scenario.startsWith("cuts_")) {
+                LaminarCombatScenarios.terrain(helper, attacker, scenario.equals("cuts_staggered"), finish);
+                return;
+            }
+            if (scenario.equals("beam_burst")) {
+                beamBurst(helper, attacker, other, finish);
+                return;
+            }
+            if (scenario.equals("beam_reload")) {
+                beamReload(helper, attacker, finish);
+                return;
+            }
+            if (scenario.equals("cruise")) {
+                cruise(helper, attacker, finish);
+                return;
+            }
             if (scenario.equals("end_precision")) {
                 endPrecision(helper, attacker, finish);
                 return;
@@ -482,6 +746,7 @@ public final class HostileTargetGameTests {
                     case "routes" -> routes(helper, attacker, other);
                     case "selectors" -> selectors(helper, attacker, other);
                     case "precision" -> precision(helper, attacker);
+                    case "zero_dimension" -> zeroDimension(helper, attacker, other);
                     case "terrain" -> terrain(helper, attacker);
                     case "automatic" -> automatic(helper, attacker, other);
                     case "protection" -> protection(helper, attacker, other);
