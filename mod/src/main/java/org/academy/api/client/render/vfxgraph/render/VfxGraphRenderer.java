@@ -887,7 +887,7 @@ public final class VfxGraphRenderer {
                 instancedTexInstanceStaging, Math.toIntExact(instanceBytes));
         var staging = instancedTexInstanceStaging;
         transformInstanceMatrices(Objects.requireNonNull(geometry.instances()), staging, instanceCount,
-                camera.position(), transform);
+                camera.relativeTo(geometry.origin()), transform);
         staging.flip();
         var sourceVertices = Objects.requireNonNull(geometry.vertices());
         var vertices = sourceVertices.duplicate().order(sourceVertices.order());

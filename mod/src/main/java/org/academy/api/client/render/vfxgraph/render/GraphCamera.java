@@ -1,16 +1,29 @@
 package org.academy.api.client.render.vfxgraph.render;
 
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 /**
  * 自持渲染相机：位置、纯旋转视图矩阵、投影矩阵（与现有 VFX 相机无关）。
  */
-public record GraphCamera(Vector3f position, Matrix4f viewRotation, Matrix4f projection) {
+public record GraphCamera(Vector3f position, Matrix4f viewRotation, Matrix4f projection, Vec3 worldPosition) {
+    public GraphCamera {
+        position = new Vector3f(position);
+        viewRotation = new Matrix4f(viewRotation);
+        projection = new Matrix4f(projection);
+    }
+
     public GraphCamera(Vector3f position, Matrix4f viewRotation, Matrix4f projection) {
-        this.position = new Vector3f(position);
-        this.viewRotation = new Matrix4f(viewRotation);
-        this.projection = new Matrix4f(projection);
+        this(position, viewRotation, projection, new Vec3(position));
+    }
+
+    public Vector3f relativeTo(Vec3 origin) {
+        return worldPosition.subtract(origin).toVector3f();
+    }
+
+    public static GraphCamera fromGameCamera(Vec3 position, Matrix4f viewRotation, Matrix4f projection) {
+        return new GraphCamera(position.toVector3f(), viewRotation, projection, position);
     }
 
     /**
@@ -54,7 +67,7 @@ public record GraphCamera(Vector3f position, Matrix4f viewRotation, Matrix4f pro
         var extendedProjection = reversedZ
                 ? new Matrix4f().setPerspective(fov, aspect, minimumFarPlane, nearPlane)
                 : new Matrix4f().setPerspective(fov, aspect, nearPlane, minimumFarPlane);
-        return new GraphCamera(position, viewRotation, extendedProjection);
+        return new GraphCamera(position, viewRotation, extendedProjection, worldPosition);
     }
 
     public static GraphCamera perspective(Vector3f position, float fovYRadians, float aspect, float zNear, float zFar) {

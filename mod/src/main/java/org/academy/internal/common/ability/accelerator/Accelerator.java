@@ -1093,7 +1093,7 @@ public final class Accelerator extends AbilityCategory {
             public static void sync(FrameContext ctx, Map<Integer, Matrix4f> roots) {
                 var level = Minecraft.getInstance().level;
                 if (level == null || !VfxGraphManager.INSTANCE.isInitialized()) return;
-                var cameraPos = ctx.cameraPos();
+                var cameraPos = ctx.cameraPosition();
                 var currentTick = ctx.gameTime();
                 for (var kind : WingKind.values()) {
                     if (kind == WingKind.BLACK || kind == WingKind.WHITE) continue;
@@ -1156,7 +1156,7 @@ public final class Accelerator extends AbilityCategory {
             private static final class TornadoGeometry implements EffectInstanceGeometrySource {
                 private final WingKind kind;
                 private final boolean ascension;
-                private final Vector3f cameraPos = new Vector3f();
+                private Vec3 cameraPos = Vec3.ZERO;
                 private final ByteBuffer vertices;
                 private ByteBuffer instances;
 
@@ -1167,8 +1167,8 @@ public final class Accelerator extends AbilityCategory {
                     this.instances = BufferUtils.createByteBuffer(512 * MATRIX_STRIDE);
                 }
 
-                void setCamera(Vector3f position) {
-                    cameraPos.set(position);
+                void setCamera(Vec3 position) {
+                    cameraPos = position;
                 }
 
                 @Override
@@ -1199,15 +1199,13 @@ public final class Accelerator extends AbilityCategory {
                         instances = BufferUtils.createByteBuffer((int) requiredBytes);
                     }
                     instances.clear();
-                    var worldRoot = new Matrix4f();
                     for (var root : roots.entrySet()) {
                         if (!(level.getEntity(root.getKey()) instanceof LivingEntity player) || !player.isAlive()) continue;
                         var effectTime = player.tickCount + partialTick;
                         if (ascension) {
                             var transition = WingVfx.transitionProjection(player.getId(), currentTick);
                             if (transition == null || !transition.ascension().visible()) continue;
-                            worldRoot.translation(cameraPos.x, cameraPos.y, cameraPos.z).mul(root.getValue());
-                            WingVfx.buildTransitionWings(instances, worldRoot, kind, effectTime,
+                            WingVfx.buildTransitionWings(instances, root.getValue(), kind, effectTime,
                                     transition.ascension());
                             continue;
                         }
@@ -1215,22 +1213,22 @@ public final class Accelerator extends AbilityCategory {
                         var active = WingVfx.isActive(player, kind);
                         var transition = WingVfx.transitionProjection(player.getId(), currentTick);
                         if (!active && !WingVfx.isTransitionWing(kind, transition)) continue;
-                        worldRoot.translation(cameraPos.x, cameraPos.y, cameraPos.z).mul(root.getValue());
+                        var modelRoot = root.getValue();
                         if (WingVfx.isTransitionWing(kind, transition)) {
-                            WingVfx.buildTransitionWings(instances, worldRoot, kind, effectTime,
+                            WingVfx.buildTransitionWings(instances, modelRoot, kind, effectTime,
                                     transition.whiteWing());
                         } else {
-                            WingVfx.buildPersistentWings(instances, worldRoot, kind, effectTime);
+                            WingVfx.buildPersistentWings(instances, modelRoot, kind, effectTime);
                         }
                         if (active) {
-                            WingVfx.buildSweepAnimations(instances, worldRoot, kind, player.getId(),
+                            WingVfx.buildSweepAnimations(instances, modelRoot, kind, player.getId(),
                                     currentTick, effectTime);
                         }
                     }
                     if (instances.position() == 0) return null;
                     instances.flip();
                     return new InstanceGeometryFrame(vertices, RING_SEGMENTS * 4,
-                            instances, instances.limit() / MATRIX_STRIDE);
+                            instances, instances.limit() / MATRIX_STRIDE, cameraPos);
                 }
             }
 

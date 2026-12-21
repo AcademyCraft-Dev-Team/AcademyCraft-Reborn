@@ -193,9 +193,6 @@ public final class Meltdowner extends AbilityCategory {
             private @Nullable ActiveEffect shaftEffect;
             private @Nullable ActiveEffect muzzleEffect;
             private float peakAge = -1.0f;
-            private @Nullable Vec3 attachedOrigin;
-            private float attachedXRot;
-            private float attachedYRot;
             private boolean expired;
 
             public ElectronBeamGraphVfx(HighSpeedElectronBeam beam) {
@@ -240,8 +237,7 @@ public final class Meltdowner extends AbilityCategory {
                 if (peakAge < 0.0f) {
                     return Mth.clamp(ageTicks / charge, 0.0f, 1.0f);
                 }
-                var peak = Mth.clamp(peakAge / charge, 0.0f, 1.0f);
-                return Mth.clamp(peak - (ageTicks - peakAge) / RAY_DECAY_TICKS, 0.0f, 1.0f);
+                return Mth.clamp(1.0f - (ageTicks - peakAge) / RAY_DECAY_TICKS, 0.0f, 1.0f);
             }
 
             public static Quaternionf beamRotation(float xRot, float yRot) {
@@ -263,26 +259,17 @@ public final class Meltdowner extends AbilityCategory {
                 var isCharging = !beam.isContinuous() && !beam.hasFired();
                 var progress = beamProgress(age, chargeTicks, peakAge, beam.isContinuous());
 
+                var origin = beam.position();
+                var xRot = beam.getXRot();
+                var yRot = beam.getYRot();
                 var attachment = beam.getAttachment();
                 if (attachment != null && !beam.hasFired()) {
                     var owner = beam.level().getEntity(attachment.ownerEntityId());
                     if (owner != null) {
-                        attachedOrigin = attachment.origin(owner, partialTick);
-                        attachedXRot = attachment.xRot(owner, partialTick);
-                        attachedYRot = attachment.yRot(owner, partialTick);
+                        origin = attachment.origin(owner, partialTick);
+                        xRot = attachment.xRot(owner, partialTick);
+                        yRot = attachment.yRot(owner, partialTick);
                     }
-                }
-                Vec3 origin;
-                float xRot;
-                float yRot;
-                if (attachedOrigin != null) {
-                    origin = attachedOrigin;
-                    xRot = attachedXRot;
-                    yRot = attachedYRot;
-                } else {
-                    origin = beam.position();
-                    xRot = beam.getXRot();
-                    yRot = beam.getYRot();
                 }
                 var logicalDirection = Vec3.directionFromRotation(xRot, yRot);
                 var visualStart = origin;
@@ -388,6 +375,7 @@ public final class Meltdowner extends AbilityCategory {
                         .createByteBuffer(MAX_INSTANCES * INSTANCE_STRIDE)
                         .order(ByteOrder.nativeOrder());
                 private int instanceCount;
+                private Vec3 origin = Vec3.ZERO;
 
                 public BeamInstanceGeometry(Kind kind) {
                     this.kind = kind;
@@ -399,7 +387,8 @@ public final class Meltdowner extends AbilityCategory {
 
                 public void add(Quaternionf rotation, Vec3 position, float x, float y, float z) {
                     if (instanceCount >= MAX_INSTANCES) return;
-                    MATRIX.translation((float) position.x, (float) position.y, (float) position.z)
+                    if (instanceCount == 0) origin = position;
+                    MATRIX.translation(position.subtract(origin).toVector3f())
                             .rotate(rotation)
                             .scale(x, y, z)
                             .get(SCRATCH, 0);
@@ -416,7 +405,7 @@ public final class Meltdowner extends AbilityCategory {
                     var vertexCount = kind == Kind.SHAFT ? SHAFT_VERTEX_COUNT : BALL_VERTEX_COUNT;
                     instances.position(0);
                     instances.limit(instanceCount * INSTANCE_STRIDE);
-                    return new InstanceGeometryFrame(vertices, vertexCount, instances, instanceCount);
+                    return new InstanceGeometryFrame(vertices, vertexCount, instances, instanceCount, origin);
                 }
 
                 private static ByteBuffer buildShaftVertices() {
