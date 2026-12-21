@@ -101,11 +101,33 @@ public final class EntityExecutionRuntime {
         }
     }
 
+    public static final int ABYSS_DEATH_GRACE_TICKS = 20;
+
     public static void completeAbyss(ServerPlayer actor, LivingEntity target, DamageSource source,
                                      Identifier reason, BooleanSupplier stillValid) {
         if (!org.academy.internal.common.authority.CallerAuthority.after(EntityExecutionRuntime.class, "completeAbyss")
                 .isOriginalClass(org.academy.internal.common.ability.program.ProgramDamage.class)) return;
-        completeLethal(actor, target, source, reason, stillValid, false);
+        scheduleAbyssExecution(actor, target, source, reason, stillValid, ABYSS_DEATH_GRACE_TICKS);
+    }
+
+    /** Reserves a grace period so the entity's own death flow can finish; only executes if it refuses to die. */
+    public static @Nullable EntityExecutionHandle scheduleAbyssExecution(ServerPlayer actor, LivingEntity target,
+            DamageSource source, Identifier reason, BooleanSupplier stillValid, int graceTicks) {
+        if (!(target.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) return null;
+        if (actor == target || isTerminal(target)) return null;
+        if (target.isRemoved() || ((LivingEntityDamageInvoker) target).academy$isDead()
+                || EntityDeathRuntime.hasCompletedDeath(target)) return null;
+        var pending = PREPARING.get(target);
+        if (pending != null) return pending;
+        var context = new EntityExecutionContext(UUID.randomUUID(), actor, target, source, reason,
+                GENERATIONS.incrementAndGet());
+        var session = new Session(context, level, level.getServer().getTickCount() + Math.max(1, graceTicks),
+                stillValid, false, true);
+        if (!session.authorized()) return null;
+        PREPARING.put(target, session);
+        SESSIONS.put(context.executionId(), session);
+        prepareProviders(session);
+        return session;
     }
 
     private static @Nullable EntityExecutionHandle completeLethal(LivingEntity actor, LivingEntity target,
@@ -294,6 +316,7 @@ public final class EntityExecutionRuntime {
         private final long commitTick;
         private final BooleanSupplier authorizationStillValid;
         private final boolean lethalCompletion;
+        private final boolean abyssGrace;
         private @Nullable UUID indexedId;
         private boolean skipDeathProcedure;
         private final List<EntityExecutionProvider> providers = new ArrayList<>();
@@ -320,6 +343,11 @@ public final class EntityExecutionRuntime {
 
         private Session(EntityExecutionContext context, ServerLevel level, long commitTick,
                         BooleanSupplier authorizationStillValid, boolean lethalCompletion) {
+            this(context, level, commitTick, authorizationStillValid, lethalCompletion, false);
+        }
+
+        private Session(EntityExecutionContext context, ServerLevel level, long commitTick,
+                        BooleanSupplier authorizationStillValid, boolean lethalCompletion, boolean abyssGrace) {
             this.context = context;
             binding = org.academy.api.server.ability.program.PrecisionTarget.current(context.actor());
             this.level = level;
@@ -328,8 +356,9 @@ public final class EntityExecutionRuntime {
             this.commitTick = commitTick;
             this.authorizationStillValid = authorizationStillValid;
             this.lethalCompletion = lethalCompletion;
+            this.abyssGrace = abyssGrace;
             receipt = new EntityExecutionReceipt(context.executionId(), context.target().getUUID(),
-                    false, true, List.of("Awaiting death commit"));
+                    false, true, List.of(abyssGrace ? "Awaiting natural death completion" : "Awaiting death commit"));
         }
 
         private boolean authorized() {
@@ -341,7 +370,8 @@ public final class EntityExecutionRuntime {
                             || lethalCompletion && org.academy.internal.common.ability.program.ProgramDamage
                             .permitsLethal(context.source(), actor, target))
                     && target.level() == level && actor.isAlive()
-                    && (lethalCompletion ? org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime.effectiveHealth(target) <= 0
+                    && (lethalCompletion || abyssGrace
+                            ? org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime.effectiveHealth(target) <= 0
                             : target.isAlive())
                     && !actor.isSpectator()
                     && !(target instanceof Player player && (player.isCreative() || player.isSpectator()))
@@ -356,7 +386,12 @@ public final class EntityExecutionRuntime {
         private void advance() {
             long tick = level.getServer().getTickCount();
             if (state == EntityExecutionState.PREPARING) {
-                if (!authorized()) {
+                var target = context.target();
+                if (abyssGrace && (target.isRemoved() || ((LivingEntityDamageInvoker) target).academy$isDead()
+                        || EntityDeathRuntime.hasCompletedDeath(target))) {
+                    deathSettled = true;
+                    cancel();
+                } else if (!authorized()) {
                     cancel();
                 } else if (tick >= commitTick) {
                     commit();

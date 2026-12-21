@@ -16,16 +16,24 @@ import java.util.function.BiPredicate;
 
 /** Bounded nearest-neighbor search over loaded, nonempty sections. */
 record NearbyBlockQuery(Vec3 center, double radius, ProgramReach.Area area, int limit) {
+    static final int SCAN_LIMIT = 65_536;
     private static final Comparator<Hit> ORDER = Comparator.comparingDouble(Hit::distanceSquared)
             .thenComparingInt(Hit::z).thenComparingInt(Hit::y).thenComparingInt(Hit::x);
 
     List<ProgramFactor> find(ServerLevel level, BiPredicate<BlockPos, BlockState> accepts) {
+        return find(level, accepts, new SpatialSelection(-1));
+    }
+
+    List<ProgramFactor> find(ServerLevel level, BiPredicate<BlockPos, BlockState> accepts, SpatialSelection selection) {
+        int remaining = selection.filtersBlocks() ? SCAN_LIMIT : Integer.MAX_VALUE;
         var hits = new PriorityQueue<>(ORDER.reversed());
         var pos = new BlockPos.MutableBlockPos();
         for (var section : sections(level)) {
             // Keep ties eligible: their position, not chunk traversal order, breaks the tie.
             if (hits.size() == limit && section.nearestSquared() > hits.element().distanceSquared()) break;
-            scan(section, accepts, pos, hits);
+            if (!selection.mayMatch(section.blocks())) continue;
+            remaining = scan(section, accepts, pos, hits, remaining);
+            if (remaining <= 0) break;
         }
         return hits.stream().sorted(ORDER).<ProgramFactor>map(hit -> new ProgramFactor.Vector(
                 new ProgramVector(hit.x() + .5, hit.y() + .5, hit.z() + .5))).toList();
@@ -60,14 +68,15 @@ record NearbyBlockQuery(Vec3 center, double radius, ProgramReach.Area area, int 
         return sections;
     }
 
-    private void scan(Section section, BiPredicate<BlockPos, BlockState> accepts, BlockPos.MutableBlockPos pos,
-                      PriorityQueue<Hit> hits) {
+    private int scan(Section section, BiPredicate<BlockPos, BlockState> accepts, BlockPos.MutableBlockPos pos,
+                     PriorityQueue<Hit> hits, int remaining) {
         double cutoff = hits.size() == limit ? hits.element().distanceSquared() : radius * radius;
         for (int y = section.minY(); y <= section.maxY(); y++) {
             for (int z = section.minZ(); z <= section.maxZ(); z++) {
                 for (int x = section.minX(); x <= section.maxX(); x++) {
                     double distance = center.distanceToSqr(x + .5, y + .5, z + .5);
                     if (distance > cutoff) continue;
+                    if (remaining-- <= 0) return 0;
                     var state = section.blocks().getBlockState(x & 15, y & 15, z & 15);
                     if (state.isAir() || !area.contains(new Vec3(x + .5, y + .5, z + .5))
                             || !accepts.test(pos.set(x, y, z), state)) continue;
@@ -81,6 +90,7 @@ record NearbyBlockQuery(Vec3 center, double radius, ProgramReach.Area area, int 
                 }
             }
         }
+        return remaining;
     }
 
     private record Section(LevelChunkSection blocks, double nearestSquared, int minX, int minY, int minZ,

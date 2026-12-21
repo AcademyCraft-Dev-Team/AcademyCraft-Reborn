@@ -12,6 +12,7 @@ import org.misaka.MisakaNetworkServer;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalDouble;
 
 public final class BeamMeltEffects {
     private BeamMeltEffects() {}
@@ -23,6 +24,12 @@ public final class BeamMeltEffects {
     public static double breakPath(ServerLevel level, ServerPlayer breaker, Vec3 start, Vec3 end, float radius,
                                    int tier, boolean drops, boolean particles, boolean canBlock, boolean simulate,
                                    LevelUtil.BlockDropHandler loot) {
+        return tryBreakPath(level, breaker, start, end, radius, tier, drops, particles, canBlock, simulate, loot).orElse(0);
+    }
+
+    public static OptionalDouble tryBreakPath(ServerLevel level, ServerPlayer breaker, Vec3 start, Vec3 end, float radius,
+                                              int tier, boolean drops, boolean particles, boolean canBlock, boolean simulate,
+                                              LevelUtil.BlockDropHandler loot) {
         var policy = drops ? StructureDamage.DropPolicy.EXISTING_SKILL_RULES : StructureDamage.DropPolicy.NO_DROPS;
         StructurePathDamage.Result result;
         try {
@@ -31,9 +38,12 @@ public final class BeamMeltEffects {
             result = StructureDamages.service().path(new StructureDamage.ActiveActor(
                     new StructureOperation.ActorContext(level, breaker)), request);
         } catch (IllegalArgumentException invalidPath) {
-            return 0;
+            return OptionalDouble.of(0);
         }
-        if (simulate) return result.distance();
+        if (result.status() == StructureOperation.Status.BLOCKED && "erosion_tick_budget".equals(result.detail())) {
+            return OptionalDouble.empty();
+        }
+        if (simulate) return OptionalDouble.of(result.distance());
         if (!result.removedWorldCells().isEmpty()) {
             var packet = new BeamMeltPacket(level.dimension().identifier(), BeamMeltPacket.OPENED_CELLS,
                     start, end.subtract(start).normalize(), result.removedWorldCells());
@@ -56,7 +66,7 @@ public final class BeamMeltEffects {
                 if (observer.distanceToSqr(point) < 64 * 64) MisakaNetworkServer.send(observer, packet);
             }
         });
-        return result.distance();
+        return OptionalDouble.of(result.distance());
     }
 
     /** Apply the thermal cut only after the damage pipeline has accepted this segment. */

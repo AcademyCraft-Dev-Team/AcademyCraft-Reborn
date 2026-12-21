@@ -76,10 +76,15 @@ public final class ProgramSpaceGameTest {
 
     private ProgramSpaceGameTest() {}
 
+    static boolean installed() {
+        return fixture;
+    }
+
     @SubscribeEvent
     public static void registerType(RegisterEvent event) {
         if (ServerModLoader.isGameTestServer() && !ProgramSpacePolicy.installed()) {
-            ProgramSpacePolicy.register(AcademyCraft.academy("current_recharge"), player -> player == owner,
+            ProgramSpacePolicy.register(AcademyCraft.academy("current_recharge"),
+                    player -> player == owner || SpatialSelectionGameTests.authorized(player.getUUID()),
                     player -> enabled, player -> epoch, player -> player == crossed);
             fixture = true;
         }

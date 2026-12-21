@@ -41,8 +41,6 @@ public final class HealthDamageObservations {
 
     /** Observes an owned call site even when a target override never enters the base hurt method. */
     public static boolean dispatch(LivingEntity subject, DamageSource source, float intendedDamage, BooleanSupplier action) {
-        var abyss = org.academy.internal.common.ability.program.ProgramDamage.reduceSkill(subject, source, intendedDamage);
-        if (abyss.isPresent()) return abyss.get();
         float before = healthBefore(subject);
         try (var ignored = begin(subject, source, intendedDamage)) {
             boolean applied = org.academy.api.server.entity.ShieldSuppressionService.observeDamage(

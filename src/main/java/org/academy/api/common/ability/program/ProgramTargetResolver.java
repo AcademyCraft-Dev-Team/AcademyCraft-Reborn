@@ -33,6 +33,11 @@ public interface ProgramTargetResolver {
         return List.of();
     }
 
+    default List<ProgramStructureReference> structuresAround(ProgramWorldPosition center, double radius,
+                                                            java.util.function.Predicate<ProgramStructureReference> accepts) {
+        return structuresAround(center, radius).stream().filter(accepts).toList();
+    }
+
     /** Fresh distance to collision geometry; unloaded, stale and out-of-range targets are absent. */
     default OptionalDouble structureDistanceTo(ProgramStructureReference reference, ProgramWorldPosition point) {
         return OptionalDouble.empty();

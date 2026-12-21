@@ -30,6 +30,24 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramFactorTargetNodesTest {
     @Test
+    void spatialSelectionsKeepLegacyDefaultsAndDecodeTheEntityPicker() {
+        var types = new HashMap<Identifier, org.academy.api.common.ability.program.ProgramNodeType<?>>();
+        ProgramFactorSpatialNodes.registerTypes(types);
+        for (var path : List.of("factor_nearby", "factor_box_targets", "crosshair_region")) {
+            var id = Identifier.parse("academy:program/core/query/" + path);
+            var codec = types.get(id).configurationCodec();
+            var input = new JsonObject();
+            input.addProperty("kind", "entity");
+            assertEquals(new ProgramFactorSpatialNodes.BoxConfiguration("entity", false),
+                    codec.parse(JsonOps.INSTANCE, input).getOrThrow());
+            input.addProperty("type", "player");
+            assertEquals(new ProgramFactorSpatialNodes.BoxConfiguration("entity", false, CommonProgramNodeCatalog.EntityKind.PLAYER),
+                    codec.parse(JsonOps.INSTANCE, input).getOrThrow());
+            assertEquals("any", ProgramFactorSpatialNodes.defaultConfiguration(id).get("type").getAsString());
+        }
+    }
+
+    @Test
     void queryRadiusDefaultsToTheFullCategoryLimitAndCapsLargerInputs() {
         for (var definition : AbilityProgramDefinitions.all()) {
             double limit = definition.spatialLimits().queryRange();

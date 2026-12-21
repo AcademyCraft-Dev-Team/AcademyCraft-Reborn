@@ -695,9 +695,9 @@ public class KineticEnergyApplied extends Skill {
                 TimedSkillEffectRuntime.schedule(player, 6, () -> {
                     if (!target.isAlive() || target.level() != level || !permitted.test(target)) return;
                     float echo = damage * 0.3f;
-                    ProgramDamage.hurt(origin, target, source, echo, 0, projection,
-                            () -> ProgramDamage.reduceSkill(target, source, echo)
-                                    .orElseGet(() -> target.hurtServer(level, source, echo)));
+                    if (projection == null && origin == null) target.hurtServer(level, source, echo);
+                    else ProgramDamage.hurt(origin, target, source, echo, 0, projection,
+                            () -> target.hurtServer(level, source, echo));
                 });
             }
         }

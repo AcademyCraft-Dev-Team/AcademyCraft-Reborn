@@ -13,6 +13,16 @@ import static org.junit.jupiter.api.Assertions.*;
 class VfxVisibilityTest {
     private static final Vec3 CAMERA = new Vec3(20000, 80, -20000);
 
+    @Test
+    void beamCoreAndGlowPreserveSubBlockOffsetsAtLargeCoordinates() {
+        var eye = new Vec3(-10443988.5, 221.62, 9888640.5);
+        var origin = eye.add(-1, 0.35, 1);
+        var core = new BeamCoreData(origin, 0, 0, 50, 1, false, 1, 1);
+        var glow = new BeamGlowData(origin, 0, 0, 50, 1, false, 1, 1);
+        assertEquals(new Vector3f(-1, 0.35f, 1), core.relativeTo(eye));
+        assertEquals(core.relativeTo(eye), glow.relativeTo(eye));
+    }
+
     private static VfxCamera camera(float yaw) {
         return new VfxCamera(CAMERA.toVector3f(), new Quaternionf(),
                 new Matrix4f().setPerspective((float) Math.toRadians(70), 16f / 9f, 0.1f, 512),

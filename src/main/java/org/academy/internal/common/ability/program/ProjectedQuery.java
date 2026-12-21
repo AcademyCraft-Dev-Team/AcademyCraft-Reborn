@@ -53,30 +53,48 @@ final class ProjectedQuery {
         var point = ProgramProjection.requirePoint(actor, center);
         var origin = point.origin();
         var level = point.level();
+        var type = filter instanceof SpatialSelection selection ? selection.entityClass() : Entity.class;
+        if (type == net.minecraft.world.entity.player.Player.class) {
+            return players(context, actor, level, area, e -> origin.distanceToSqr(e.position()) <= radius * radius && filter.test(e));
+        }
         var localRadius = Math.min(radius, Math.max(SEARCH_LIMIT, area.maximumRadius()));
-        var results = entities(context, actor, level, new AABB(origin, origin).inflate(localRadius), area,
+        var results = entities(context, actor, level, new AABB(origin, origin).inflate(localRadius), area, type,
                 e -> origin.distanceToSqr(e.position()) <= localRadius * localRadius && filter.test(e));
-        if (radius > localRadius && results.size() < ProgramProjectionIndex.PAGE) {
-            ProgramProjectionIndex.distant(actor, level, origin, localRadius, radius, candidate -> {
+        if (radius > localRadius && results.size() < ProgramProjectionIndex.RESULT_LIMIT) {
+            ProgramProjectionIndex.distant(actor, level, origin, localRadius, radius, type, candidate -> {
                 if (filter.test(candidate)) {
                     var factor = entity(context, actor, level, candidate, area);
                     if (factor != ProgramFactor.Empty.INSTANCE) results.add(factor);
                 }
-                return results.size() < ProgramProjectionIndex.PAGE;
+                return results.size() < ProgramProjectionIndex.RESULT_LIMIT;
             });
         }
         return results;
     }
 
-    static List<ProgramFactor> entities(ProgramVmContext context, ServerPlayer actor, ServerLevel level, AABB box,
-                                        ProgramReach.Area area, Predicate<Entity> filter) {
+    private static List<ProgramFactor> players(ProgramVmContext context, ServerPlayer actor, ServerLevel level,
+                                                ProgramReach.Area area, Predicate<Entity> filter) {
         var results = new ArrayList<ProgramFactor>();
-        level.getEntities().get(EntityTypeTest.forClass(Entity.class), box.inflate(1e-7), entity -> {
+        for (var player : level.players()) {
+            if (!ProgramProjectionIndex.take(actor)) break;
+            if (!filter.test(player)) continue;
+            var value = entity(context, actor, level, player, area);
+            if (value != ProgramFactor.Empty.INSTANCE) results.add(value);
+            if (results.size() == ProgramProjectionIndex.RESULT_LIMIT) break;
+        }
+        return results;
+    }
+
+    static List<ProgramFactor> entities(ProgramVmContext context, ServerPlayer actor, ServerLevel level, AABB box,
+                                        ProgramReach.Area area, Class<? extends Entity> type, Predicate<Entity> filter) {
+        if (type == net.minecraft.world.entity.player.Player.class) return players(context, actor, level, area, filter);
+        var results = new ArrayList<ProgramFactor>();
+        level.getEntities().get(EntityTypeTest.forClass(type), box.inflate(1e-7), entity -> {
             if (!ProgramProjectionIndex.take(actor)) return ABORT;
             if (!filter.test(entity)) return CONTINUE;
             var value = entity(context, actor, level, entity, area);
             if (value != ProgramFactor.Empty.INSTANCE) results.add(value);
-            return results.size() == ProgramProjectionIndex.PAGE ? ABORT : CONTINUE;
+            return results.size() == ProgramProjectionIndex.RESULT_LIMIT ? ABORT : CONTINUE;
         });
         return results;
     }

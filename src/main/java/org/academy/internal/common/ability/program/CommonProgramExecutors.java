@@ -788,13 +788,13 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         put(result, CommonProgramNodeIds.STRUCTURE_VALID, (context, _, inputs) -> data("result", ProgramValueTypes.BOOLEAN,
                 resolver(context).isStructureValid((ProgramStructureReference) raw(inputs, "structure", ProgramValueTypes.STRUCTURE_REFERENCE))));
         put(result, CommonProgramNodeIds.FILTER_STRUCTURE_VALID, (context, _, inputs) ->
-                filterStructures(inputs, resolver(context)::isStructureValid));
+                filterStructures(context, inputs, resolver(context)::isStructureValid));
         put(result, CommonProgramNodeIds.FILTER_STRUCTURE_BLOCKS,
                 (ProgramVmContext context, org.academy.api.common.ability.program.ProgramStructureFilters.Blocks configuration, ProgramInputView inputs) ->
-                        filterStructures(inputs, reference -> resolver(context).structureContents(reference).filter(configuration::matches).isPresent()));
+                        filterStructures(context, inputs, reference -> resolver(context).structureContents(reference).filter(configuration::matches).isPresent()));
         put(result, CommonProgramNodeIds.FILTER_STRUCTURE_SOURCE,
                 (ProgramVmContext context, org.academy.api.common.ability.program.ProgramStructureFilters.Source configuration, ProgramInputView inputs) ->
-                        filterStructures(inputs, reference -> resolver(context).structureSource(reference).filter(configuration::matches).isPresent()));
+                        filterStructures(context, inputs, reference -> resolver(context).structureSource(reference).filter(configuration::matches).isPresent()));
         for (var id : List.of(CommonProgramNodeIds.STRUCTURES_AROUND, CommonProgramNodeIds.NEAREST_STRUCTURE)) {
             put(result, id, (context, _, inputs) -> {
                 var radius = nonNegative(floatValue(inputs, "radius"), "radius");
@@ -906,7 +906,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
     }
 
     private static void registerFilters(Map<Identifier, ProgramNodeExecutor<?>> result) {
-        put(result, CommonProgramNodeIds.FILTER_ENTITY_ALIVE, (_, _, inputs) -> filterEntities(
+        put(result, CommonProgramNodeIds.FILTER_ENTITY_ALIVE, (context, _, inputs) -> filterEntities(context,
                 inputs,
                 entity -> !(entity instanceof Entity value)
                         || value.isAlive() && !value.isRemoved()
@@ -919,9 +919,9 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                     .map(position -> position.distanceTo(center) <= radius)
                     .orElse(false));
         });
-        put(result, CommonProgramNodeIds.FILTER_ENTITY_ALLIED_TO, (_, _, inputs) -> {
+        put(result, CommonProgramNodeIds.FILTER_ENTITY_ALLIED_TO, (context, _, inputs) -> {
             var reference = raw(inputs, "reference", ProgramValueTypes.ENTITY_REFERENCE);
-            return filterEntities(inputs, entity -> entity instanceof Entity value
+            return filterEntities(context, inputs, entity -> entity instanceof Entity value
                     && reference instanceof Entity target
                     && DarkmatterTargeting.areAllied(value, target));
         });
@@ -929,7 +929,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
             var reference = raw(inputs, "reference", ProgramValueTypes.ENTITY_REFERENCE);
             var damageAttacker = AbilityProgramTriggerRuntime
                     .currentDamageAttacker(reference).orElse(null);
-            return filterEntities(inputs, entity -> entity instanceof LivingEntity value
+            return filterEntities(context, inputs, entity -> entity instanceof LivingEntity value
                     && reference instanceof LivingEntity target
                     && isHostileTo(value, target, damageAttacker));
         });
@@ -938,9 +938,9 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
             return filterEntities(inputs, entity -> entity instanceof Mob mob
                     && mob.getTarget() == target);
         });
-        put(result, CommonProgramNodeIds.FILTER_ENTITY_LAST_DAMAGED_BY, (_, _, inputs) -> {
+        put(result, CommonProgramNodeIds.FILTER_ENTITY_LAST_DAMAGED_BY, (context, _, inputs) -> {
             var attacker = raw(inputs, "attacker", ProgramValueTypes.ENTITY_REFERENCE);
-            return filterEntities(inputs, entity -> entity instanceof LivingEntity living
+            return filterEntities(context, inputs, entity -> entity instanceof LivingEntity living
                     && living.getLastHurtByMob() == attacker);
         });
         put(result, CommonProgramNodeIds.FILTER_ENTITY_TYPE,
@@ -950,10 +950,10 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                         entity -> matchesEntityKind(entity, configuration.type())
                 ));
         put(result, CommonProgramNodeIds.FILTER_ENTITY_EXACT,
-                (ProgramVmContext _, CommonProgramNodeCatalog.ExactFilterConfiguration configuration,
+                (ProgramVmContext context, CommonProgramNodeCatalog.ExactFilterConfiguration configuration,
                  ProgramInputView inputs) -> {
                     var selectors = configuration.values();
-                    return filterEntities(inputs, entity -> matchesEntitySelector(entity, selectors));
+                    return filterEntities(context, inputs, entity -> matchesEntitySelector(entity, selectors));
                 });
         put(result, CommonProgramNodeIds.FILTER_ENTITY_HEALTH_AT_LEAST, (_, _, inputs) -> {
             var percent = healthPercentThreshold(inputs);
@@ -989,6 +989,11 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                  ProgramInputView inputs) -> exactBlockFilter(context, inputs, configuration));
     }
 
+    private static ProgramNodeStep filterEntities(ProgramVmContext context, ProgramInputView inputs, Predicate<Object> predicate) {
+        if (context.selection != null) context.selection.entity(predicate::test);
+        return filterEntities(inputs, predicate);
+    }
+
     private static ProgramNodeStep filterEntities(
             ProgramInputView inputs,
             Predicate<Object> predicate
@@ -1004,7 +1009,8 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         );
     }
 
-    private static ProgramNodeStep filterStructures(ProgramInputView inputs, Predicate<ProgramStructureReference> predicate) {
+    private static ProgramNodeStep filterStructures(ProgramVmContext context, ProgramInputView inputs, Predicate<ProgramStructureReference> predicate) {
+        if (context.selection != null) context.selection.structure(predicate);
         return data("structures", ProgramValueTypes.STRUCTURE_SET,
                 collection(inputs, "structures", CommonProgramNodeCatalog.CollectionDomain.STRUCTURE).stream()
                         .map(ProgramStructureReference.class::cast).filter(predicate).toList());
@@ -1157,6 +1163,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
             throw new IllegalStateException("Exact block filtering requires a server player");
         }
         var selectors = configuration.values();
+        if (context.selection != null) context.selection.state(state -> matchesBlockState(state, selectors));
         var blocks = collection(inputs, "blocks",
                 CommonProgramNodeCatalog.CollectionDomain.BLOCK_POSITION).stream()
                 .map(ProgramBlockPosition.class::cast)
@@ -1346,7 +1353,10 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         var blockPosition = new BlockPos(position.x(), position.y(), position.z());
         var chunk = ProgramProjection.loaded(level, blockPosition);
         if (chunk == null) return false;
-        var state = chunk.getBlockState(blockPosition);
+        return matchesBlockState(chunk.getBlockState(blockPosition), selectors);
+    }
+
+    private static boolean matchesBlockState(net.minecraft.world.level.block.state.BlockState state, List<String> selectors) {
         var blockId = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         for (var selector : selectors) {
             if (selector.startsWith("#")) {

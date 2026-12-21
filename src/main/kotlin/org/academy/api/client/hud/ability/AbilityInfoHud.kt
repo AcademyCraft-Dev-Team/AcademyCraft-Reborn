@@ -141,7 +141,7 @@ class AbilityInfoHud private constructor() {
     private fun triggerSelectedSkill(binding: InputSystem.BindingContext) {
         val info = when (binding.action()) {
             InputConstants.PRESS -> selectedSkill.also { activeSelectedSkill = it }
-            InputConstants.RELEASE -> (activeSelectedSkill ?: selectedSkill).also { activeSelectedSkill = null }
+            InputConstants.RELEASE -> activeSelectedSkill.also { activeSelectedSkill = null }
             else -> null
         } ?: return
         InputSystem.triggerPrimaryBindingForSkill(info.skill, binding)

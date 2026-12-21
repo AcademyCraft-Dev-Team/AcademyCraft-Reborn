@@ -25,6 +25,7 @@ import java.util.UUID;
 public class HighSpeedElectronBeam extends RenderOnlyEntity {
     public static final int MAX_CHARGE_TICKS = 40;
     public static final int MAX_RAY_LIFE_TICKS = 15;
+    private static final int MAX_DEFERRED_TICKS = 40;
     private static final EntityDataAccessor<Float> BEAM_LENGTH = SynchedEntityData.defineId(
             HighSpeedElectronBeam.class,
             EntityDataSerializers.FLOAT
@@ -86,6 +87,7 @@ public class HighSpeedElectronBeam extends RenderOnlyEntity {
     public boolean shouldStopRay = true;
     public float length = 50f;
     public boolean fired = false;
+    private int deferredTicks;
     private UUID ownerId;
     private UUID ignoredTargetId;
     private Skill sourceSkill;
@@ -241,7 +243,12 @@ public class HighSpeedElectronBeam extends RenderOnlyEntity {
             return;
         }
 
-        if (!level().isClientSide()) {
+        if (deferredTicks > 0 && level() instanceof ServerLevel serverLevel) {
+            tryFire(serverLevel);
+            return;
+        }
+
+        if (!fired && !level().isClientSide()) {
             var frequency = 0.25f;
             var amplitude = 0.00075f;
 
@@ -271,33 +278,41 @@ public class HighSpeedElectronBeam extends RenderOnlyEntity {
             }
         }
 
-        move(MoverType.SELF, getDeltaMovement());
+        if (!fired) move(MoverType.SELF, getDeltaMovement());
 
-        if (!isCharging() && !fired) {
-            if (level() instanceof ServerLevel serverLevel) {
-                var owner = resolveOwner(serverLevel);
-                if (owner == null) {
-                    fired = true;
-                    kill(serverLevel);
-                    return;
-                }
-                if (outputAdjustmentBypassed) {
-                    OutputControl.runWithoutOutputAdjustment(() -> fire(serverLevel, owner));
-                } else {
-                    fire(serverLevel, owner);
-                }
-                markFired();
-            }
+        if (!isCharging() && !fired && level() instanceof ServerLevel serverLevel) {
+            tryFire(serverLevel);
         }
     }
 
-    private void fire(ServerLevel level, ServerPlayer owner) {
+    private void tryFire(ServerLevel serverLevel) {
+        var owner = resolveOwner(serverLevel);
+        if (owner == null || sourceSkill == null) {
+            fired = true;
+            kill(serverLevel);
+            return;
+        }
+        var settled = outputAdjustmentBypassed
+                ? OutputControl.callWithoutOutputAdjustment(() -> fire(serverLevel, owner))
+                : fire(serverLevel, owner);
+        if (!settled) {
+            setDeltaMovement(Vec3.ZERO);
+            if (++deferredTicks > MAX_DEFERRED_TICKS) discard();
+            return;
+        }
+        deferredTicks = 0;
+        markFired();
+    }
+
+    private boolean fire(ServerLevel level, ServerPlayer owner) {
         var start = position();
-        var attack = MeltdownerBeamActions.firePulse(level, owner,
+        var result = MeltdownerBeamActions.firePulse(level, owner,
                 new LinearSegment(start, start.add(getLookAngle().scale(length))),
                 new MeltdownerBeamActions.Pulse(sourceSkill, baseDamage, targetMaxHealthDamageRatio,
                         abilityPower, playerDamageMultiplier, powerScaledBase, radiationEnabled, destroysBlocks(),
                         destroysProjectiles, proficiencyMilestone, ignoredTargetId));
+        if (result.isEmpty()) return false;
+        var attack = result.orElseThrow();
         setBeamLength((float) attack.original().length());
         if (attack.isRedirected()) {
             setReflection(
@@ -310,6 +325,7 @@ public class HighSpeedElectronBeam extends RenderOnlyEntity {
             spawnBetaTrail(level, attack);
             betaTrailOnFire = false;
         }
+        return true;
     }
 
     private ServerPlayer resolveOwner(ServerLevel level) {
@@ -479,6 +495,7 @@ public class HighSpeedElectronBeam extends RenderOnlyEntity {
     }
 
     private void markFired() {
+        setDeltaMovement(Vec3.ZERO);
         fired = true;
         entityData.set(RAY_FIRED, true);
     }

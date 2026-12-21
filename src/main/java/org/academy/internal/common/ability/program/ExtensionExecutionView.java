@@ -47,6 +47,10 @@ final class ExtensionExecutionView implements ProgramExecutionContext {
         return Optional.ofNullable(target);
     }
 
+    SpatialSelection selection() {
+        return SpatialSelection.forQuery(vm);
+    }
+
     ProgramProjection.Handles projections() {
         if (!active || !(extension instanceof ProgramProjectionNodes.Node)) {
             throw new IllegalStateException("No active projection node");

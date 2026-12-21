@@ -3430,7 +3430,7 @@
   "screen.academy.program.node.query.factor_magnetic_nearby": "磁性目标扫描",
   "screen.academy.program.node.query.factor_magnetic_nearby.description": "收集附近具备磁性的方块【坐标】、【实体】与【结构】集合。",
   "screen.academy.program.node.query.factor_nearby": "坐标附近目标",
-  "screen.academy.program.node.query.factor_nearby.description": "以【坐标】为中心收集已加载目标，常规最多返回 16384 个方块或 1024 个【实体】与【结构】；人造之树可接入【相位坐标】远程检索，每批最多 64 个。",
+  "screen.academy.program.node.query.factor_nearby.description": "从【坐标】或【相位坐标】附近的已加载目标中筛选，预算内最多返回 1024 个，常规方块最多 16384 个。连线的分类或注册名优先。",
   "screen.academy.program.node.query.factor_raycast": "射线检测",
   "screen.academy.program.node.query.factor_raycast.description": "沿射线检测命中的首个所选类型目标【因子】。",
   "screen.academy.program.node.query.factor_shared_variable": "读取共享变量",

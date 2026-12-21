@@ -1,9 +1,9 @@
 package org.academy.internal.client.render.vfx;
 
-import org.joml.Vector3f;
+import net.minecraft.world.phys.Vec3;
 
 public record BeamGlowData(
-        Vector3f pos,
+        Vec3 pos,
         float yRot,
         float xRot,
         float length,

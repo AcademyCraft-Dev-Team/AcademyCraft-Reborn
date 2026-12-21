@@ -165,6 +165,12 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
 
     @Override
     public List<ProgramStructureReference> structuresAround(ProgramWorldPosition center, double radius) {
+        return structuresAround(center, radius, _ -> true);
+    }
+
+    @Override
+    public List<ProgramStructureReference> structuresAround(ProgramWorldPosition center, double radius,
+                                                           java.util.function.Predicate<ProgramStructureReference> accepts) {
         try (var profile = ProgramQueryProfiling.begin(STRUCTURES_AROUND)) {
             var area = queryArea.get();
             var projected = canProject();
@@ -182,8 +188,8 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
                     .filter(hit -> projected
                             ? structurePermittedProjected(hit.closestPoint())
                             : structureInArea(new ProgramStructureReference(hit.reference(), hit.runtimeId()), area))
-                    .limit(maximumResults)
-                    .map(hit -> new ProgramStructureReference(hit.reference(), hit.runtimeId())).toList();
+                    .map(hit -> new ProgramStructureReference(hit.reference(), hit.runtimeId()))
+                    .filter(accepts).limit(maximumResults).toList();
             profile.count(RESULTS, result.size());
             return result;
         }
@@ -271,16 +277,16 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
             var boundedRadius = projected ? requireNonNegativeFinite(radius) : requireRange(radius, area);
             var localRadius = projected ? Math.min(boundedRadius, Math.max(ProjectedQuery.SEARCH_LIMIT, area.maximumRadius())) : boundedRadius;
             int[] counts = profile.enabled() ? new int[2] : null;
-            var candidates = new java.util.ArrayList<Entity>(level().getEntities(
+            var candidates = new java.util.ArrayList<Entity>(SpatialSelection.local(
                             player,
                             new AABB(origin, origin).inflate(localRadius),
+                            accepts,
                             entity -> {
                                 if (counts != null) counts[0]++;
                                 var accepted = entity.isAlive()
                                     && !entity.isRemoved()
                                     && !entity.isSpectator()
                                     && !(entity instanceof org.academy.internal.common.erosion.ErosionFragment)
-                                    && accepts.test(entity)
                                     && perceives(entity)
                                     && !PvpSetting.shouldPrevent(player, entity)
                                     && isWithinRadius(origin, entity.position(), localRadius)
@@ -290,7 +296,7 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
                             }
                     ));
             if (projected && boundedRadius > localRadius) {
-                int cap = Math.max(maximumResults * 4, ProgramProjectionIndex.PAGE);
+                int cap = Math.max(maximumResults * 4, ProgramProjectionIndex.DISTANT_VISITS);
                 ProgramProjectionIndex.distant(player, level(), origin, localRadius, boundedRadius, entity -> {
                     if (counts != null) counts[0]++;
                     var accepted = entity != player

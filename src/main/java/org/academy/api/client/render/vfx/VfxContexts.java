@@ -30,7 +30,7 @@ public final class VfxContexts {
         var level = Minecraft.getInstance().level;
         var gameTime = level == null ? 0.0f : level.getGameTime() + partialTick;
         VfxManager.INSTANCE.sampleFrame(new VfxFrameContext(
-                camera, deltaTracker.getGameTimeDeltaTicks(), gameTime, partialTick
+                camera, deltaTracker.getGameTimeDeltaTicks(), gameTime, partialTick, cameraState.pos
         ));
     }
 

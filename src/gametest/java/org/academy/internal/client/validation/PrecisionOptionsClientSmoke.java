@@ -42,6 +42,8 @@ public final class PrecisionOptionsClientSmoke {
     private static final String ORIGINAL = "academy:program_type/world_position_set";
     private static final boolean ENABLED = Boolean.getBoolean("academy.precisionOptionsSmoke");
     private static final boolean TELEPORT = Boolean.getBoolean("academy.relativeTeleportSmoke");
+    private static final boolean SPATIAL = Boolean.getBoolean("academy.spatialSelectionSmoke");
+    private static final Identifier NEARBY = AcademyCraft.academy("program/core/query/factor_nearby");
     private static ModularProgramScreen screen;
     private static Session session;
     private static CompletableFuture<Void> capture = CompletableFuture.completedFuture(null);
@@ -62,7 +64,7 @@ public final class PrecisionOptionsClientSmoke {
                         || !(client.gui.screen() instanceof TitleScreen)) return;
                 check(client.gameDirectory.toPath().toRealPath().getFileName().toString().startsWith("precision-options-"),
                         "Expected an isolated game directory");
-                session = new Session(TELEPORT ? Session.legacyTeleport() : Session.fixture());
+                session = new Session(SPATIAL ? Session.legacySelection() : TELEPORT ? Session.legacyTeleport() : Session.fixture());
                 screen = new ModularProgramScreen(session);
                 client.gui.setScreen(screen);
                 inspect(0);
@@ -72,6 +74,27 @@ public final class PrecisionOptionsClientSmoke {
             if (ticks % 12 != 0 || !capture.isDone()) return;
             capture.join();
             check(client.gui.screen() == screen, "Editor closed unexpectedly");
+            if (SPATIAL) {
+                switch (step++) {
+                    case 0 -> clickOption(NEARBY, 1);
+                    case 1 -> {
+                        check(popup() != null, "Missing entity type dropdown");
+                        screenshot("entity-types");
+                    }
+                    case 2 -> {
+                        typeQuery(Component.translatable("screen.academy.program.configuration.entity_type.player").getString());
+                        key(InputConstants.KEY_RETURN);
+                        check(popup() == null && type(0).equals("player"), "Player filter not persisted");
+                    }
+                    case 3 -> screenshot("player-selection");
+                    case 4 -> {
+                        done = true;
+                        AcademyCraft.LOGGER.info("SPATIAL_SELECTION_SMOKE_PASSED");
+                        client.stop();
+                    }
+                }
+                return;
+            }
             if (TELEPORT) {
                 verifyRelativeMode(client);
                 return;
@@ -183,6 +206,10 @@ public final class PrecisionOptionsClientSmoke {
     }
 
     private static void stepRelativeMode() throws ReflectiveOperationException {
+        clickOption(CommonProgramNodeIds.RELATIVE_TELEPORT, 0);
+    }
+
+    private static void clickOption(Identifier node, int row) throws ReflectiveOperationException {
         var x = ModularProgramScreen.class.getDeclaredMethod("inspectorX");
         var width = ModularProgramScreen.class.getDeclaredMethod("inspectorWidth");
         var y = ModularProgramScreen.class.getDeclaredMethod("inspectorConfigY", int.class);
@@ -190,10 +217,10 @@ public final class PrecisionOptionsClientSmoke {
         width.setAccessible(true);
         y.setAccessible(true);
         var entry = AbilityProgramDefinitions.require(TeleportProgramNodeCatalog.TELEPORT).editorCatalog()
-                .entry(CommonProgramNodeIds.RELATIVE_TELEPORT);
+                .entry(node);
         int height = ProgramUiGraphics.wrappedHeight(Component.translatable(entry.descriptionTranslationKey()).getString(),
                 (int) width.invoke(screen) - 10, ProgramUiGraphics.BODY_FONT_SIZE, 9);
-        click((int) x.invoke(screen) + 10, (int) y.invoke(screen, height) + 16);
+        click((int) x.invoke(screen) + 10, (int) y.invoke(screen, height) + 16 + row * 27);
     }
 
     private static void inspect(int node) throws ReflectiveOperationException {
@@ -269,6 +296,15 @@ public final class PrecisionOptionsClientSmoke {
         private Session(AbilityProgram initial) {
             this.initial = initial;
             this.program = initial;
+        }
+
+        private static AbilityProgram legacySelection() {
+            var config = new com.google.gson.JsonObject();
+            config.addProperty("kind", "entity");
+            var node = new ProgramGraph.Node(0, NEARBY, 1, config);
+            return new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION, UUID.randomUUID(), "Selection",
+                    TeleportProgramNodeCatalog.TELEPORT, new ProgramGraph(List.of(node), List.of()),
+                    new ProgramEditorLayout(Map.of(0, new ProgramEditorLayout.NodePosition(0, 0))));
         }
 
         private static AbilityProgram legacyTeleport() {

@@ -3430,7 +3430,7 @@
   "screen.academy.program.node.query.factor_magnetic_nearby": "Magnetic scan",
   "screen.academy.program.node.query.factor_magnetic_nearby.description": "Collects nearby magnetic block [Coord], [Entity], and [Structure] targets.",
   "screen.academy.program.node.query.factor_nearby": "Nearby targets",
-  "screen.academy.program.node.query.factor_nearby.description": "Collects loaded targets around [Coord], up to 16384 blocks or 1024 [Entity] and [Structure] targets; Artificial Tree accepts [Phase Coord] for remote batches of up to 64.",
+  "screen.academy.program.node.query.factor_nearby.description": "Near [Coord] or [Phase Coord]: up to 1024 matches within budget (16384 local blocks). Wired type or registry ID takes priority.",
   "screen.academy.program.node.query.factor_raycast": "Raycast target",
   "screen.academy.program.node.query.factor_raycast.description": "Returns the first target [Factor] of the chosen type hit along the ray.",
   "screen.academy.program.node.query.factor_shared_variable": "Read shared variable",

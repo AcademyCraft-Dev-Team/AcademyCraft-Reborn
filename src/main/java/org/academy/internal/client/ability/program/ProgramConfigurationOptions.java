@@ -304,7 +304,9 @@ public final class ProgramConfigurationOptions {
                 );
             }
         }
-        if ((id.equals(CommonProgramNodeIds.FILTER_ENTITY_TYPE) || id.equals(CommonProgramNodeIds.FACTOR_ENTITY_TYPE))
+        if ((id.equals(CommonProgramNodeIds.FILTER_ENTITY_TYPE) || id.equals(CommonProgramNodeIds.FACTOR_ENTITY_TYPE)
+                || id.equals(CommonProgramNodeIds.FACTOR_BOX_TARGETS) || id.getPath().equals("program/core/query/factor_nearby")
+                || id.getPath().equals("program/core/query/crosshair_region"))
                 && field.equals("type")) {
             return Arrays.stream(EntityKind.values()).map(EntityKind::wireName)
                     .map(kind -> option(kind, "screen.academy.program.configuration.entity_type." + kind)).toList();

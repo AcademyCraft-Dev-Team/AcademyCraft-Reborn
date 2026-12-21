@@ -18,6 +18,7 @@ public final class ProgramVmContext implements ProgramExecutionContext {
     private final Map<String, Object> executorState;
     private final @Nullable Object attachment;
     private int nodeId = -1;
+    @Nullable SpatialSelection selection;
     private String flowInput = "flow";
     private @Nullable Identifier nodeType;
     private @Nullable PackageRunner packageRunner;

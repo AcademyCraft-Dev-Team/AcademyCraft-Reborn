@@ -509,6 +509,8 @@ public final class ProgramEditorNodeCatalog implements ProgramNodeLookup {
         }
 
         public String portTranslationKey(String port) {
+            if ("type".equals(port) && id.getPath().equals("program/core/query/factor_nearby"))
+                return "screen.academy.program.port.entity_kind";
             if ("group_destinations".equals(port)) return "screen.academy.program.port.group_destinations";
             if (id.equals(AcceleratorProgramNodeIds.DISPLACE_TARGET) && "target".equals(port)) {
                 return "screen.academy.program.accelerator.node.displace_target.port.target";

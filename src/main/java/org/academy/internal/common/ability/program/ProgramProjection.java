@@ -321,7 +321,7 @@ public final class ProgramProjection {
             var point = target.origin;
             var address = new ProgramWorldPosition(target.level.dimension().identifier(), point.x, point.y, point.z);
             var handle = new ProgramFactor.Projection(UUID.randomUUID(), address, Optional.ofNullable(target.entityId));
-            if (values.size() == ProgramFactor.Collection.MAX_MEMBERS) values.pollFirstEntry();
+            if (values.size() == 4 * ProgramProjectionIndex.RESULT_LIMIT) values.pollFirstEntry();
             values.put(handle, target);
             return handle;
         }

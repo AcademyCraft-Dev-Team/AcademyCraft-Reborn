@@ -146,7 +146,7 @@ public final class ProgramProjectionNodes {
             return new Vec3(vector.x(), vector.y(), vector.z());
         }).orElse(null);
         var targets = point == null ? List.<ProgramFactor>of()
-                : ProgramProjectionIndex.near(actor, handles, point, radius, direction);
+                : ProgramProjectionIndex.near(actor, handles, point, radius, direction, ((ExtensionExecutionView) context).selection());
         return ProgramNodeStep.data(Map.of("targets", new ProgramValue<>(FACTOR_COLLECTION,
                 new ProgramFactor.Collection(targets))));
     }

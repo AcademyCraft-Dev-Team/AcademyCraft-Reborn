@@ -14,7 +14,6 @@ import org.academy.api.common.arc.property.Knot;
 import org.academy.internal.client.time.TemporalEffectHistory;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorRedirectKind;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorVisualStyle;
-import org.joml.Vector3f;
 
 import java.util.List;
 
@@ -80,12 +79,11 @@ public final class VectorRedirectVfx implements Vfx {
         var progress = (float) (1.0 - age);
         var kindScale = kind == VectorRedirectKind.REFRACTION ? 0.65f : 1.0f;
         var widthScale = Math.max(0.15f, radius * 2.0f) * kindScale;
-        var position = new Vector3f((float) start.x, (float) start.y, (float) start.z);
         sink.push(new BeamCoreData(
-                position, yRot, xRot, (float) direction.length(), progress, false, widthScale, kindScale
+                start, yRot, xRot, (float) direction.length(), progress, false, widthScale, kindScale
         ));
         sink.push(new BeamGlowData(
-                position, yRot, xRot, (float) direction.length(), progress, false, widthScale, kindScale
+                start, yRot, xRot, (float) direction.length(), progress, false, widthScale, kindScale
         ));
     }
 

@@ -7,6 +7,7 @@ import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.render.post.PostEffect;
 import org.academy.api.client.render.vfx.lightning.ArcExecutor;
@@ -134,6 +135,7 @@ public final class VfxManager {
 
     private static final class MainRenderContext implements VfxRenderContext {
         private final Vector3f cameraPos = new Vector3f();
+        private Vec3 cameraPosition = Vec3.ZERO;
         private final Quaternionf cameraOrientation = new Quaternionf();
         private final Matrix4f projectionMatrix = new Matrix4f();
         private final Matrix4f viewRotationMatrix = new Matrix4f();
@@ -145,6 +147,7 @@ public final class VfxManager {
         void update(VfxFrameContext frame) {
             gameTime = frame.gameTime();
             cameraPos.set(frame.camera().pos());
+            cameraPosition = frame.cameraPosition();
             cameraOrientation.set(frame.camera().orientation());
             projectionMatrix.set(frame.camera().projectionMatrix());
             viewRotationMatrix.set(frame.camera().viewRotationMatrix());
@@ -164,6 +167,11 @@ public final class VfxManager {
         @Override
         public float gameTime() {
             return gameTime;
+        }
+
+        @Override
+        public Vec3 cameraPosition() {
+            return cameraPosition;
         }
 
         @Override

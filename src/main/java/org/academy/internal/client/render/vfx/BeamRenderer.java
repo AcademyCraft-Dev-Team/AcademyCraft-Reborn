@@ -16,7 +16,7 @@ import org.academy.api.client.render.vfx.VfxRenderContext;
 import org.academy.api.client.render.vfx.VfxRenderer;
 import org.academy.api.client.util.VertexUtil;
 import org.joml.Matrix4f;
-import org.joml.Vector3f;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector4f;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.BufferUtils;
@@ -103,7 +103,7 @@ public final class BeamRenderer implements VfxRenderer<BeamData> {
             instanceData = BufferUtils.createByteBuffer(Math.toIntExact((long) capacityInstances * INSTANCE_STRIDE));
         }
 
-        var cameraPos = ctx.cameraPos();
+        var cameraPos = ctx.cameraPosition();
         var writeEncoder = ctx.device().createCommandEncoder();
         writeBallInstances(data, cameraPos, instanceData);
         writeEncoder.writeToBuffer(ballInstanceBuffer.slice(0, neededBytes), instanceData);
@@ -124,13 +124,13 @@ public final class BeamRenderer implements VfxRenderer<BeamData> {
         }
     }
 
-    private void writeBallInstances(List<? extends BeamData> data, Vector3f cameraPos, ByteBuffer instanceData) {
+    private void writeBallInstances(List<? extends BeamData> data, Vec3 cameraPos, ByteBuffer instanceData) {
         instanceData.clear();
         var builder = Std140Builder.intoBuffer(instanceData);
         for (var beam : data) {
             var ballRadius = beam.progress() * 0.185f * beam.ballScale();
             builder.putMat4f(instanceTransform.identity()
-                    .translate(beam.pos().x - cameraPos.x, beam.pos().y - cameraPos.y, beam.pos().z - cameraPos.z)
+                    .translate(beam.relativeTo(cameraPos))
                     .rotateY((90 - beam.yRot()) * Mth.DEG_TO_RAD)
                     .rotateZ((90 + beam.xRot()) * Mth.DEG_TO_RAD)
                     .scale(ballRadius * ballFactor));
@@ -138,14 +138,14 @@ public final class BeamRenderer implements VfxRenderer<BeamData> {
         instanceData.flip();
     }
 
-    private void writeBoxInstances(List<? extends BeamData> data, Vector3f cameraPos, ByteBuffer instanceData) {
+    private void writeBoxInstances(List<? extends BeamData> data, Vec3 cameraPos, ByteBuffer instanceData) {
         instanceData.clear();
         var builder = Std140Builder.intoBuffer(instanceData);
         for (var beam : data) {
             var rayVisualProgress = beam.isCharging() ? 0.0f : beam.progress();
             var width = rayVisualProgress * 0.25f * boxFactorXZ * beam.widthScale();
             builder.putMat4f(instanceTransform.identity()
-                    .translate(beam.pos().x - cameraPos.x, beam.pos().y - cameraPos.y, beam.pos().z - cameraPos.z)
+                    .translate(beam.relativeTo(cameraPos))
                     .rotateY((90 - beam.yRot()) * Mth.DEG_TO_RAD)
                     .rotateZ((90 + beam.xRot()) * Mth.DEG_TO_RAD)
                     .scale(width, beam.length(), width));

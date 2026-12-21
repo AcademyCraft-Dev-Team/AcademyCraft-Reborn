@@ -106,12 +106,15 @@ public final class ProgramBeamRuntime {
             }
             if (!PENDING.remove(shot)) continue;
             try {
-                if (shot.available()) shot.fire();
+                if (shot.available() && !shot.fire()) {
+                    shot.deferred = true;
+                    PENDING.add(shot);
+                    continue;
+                }
             } catch (RuntimeException failure) {
                 AcademyCraft.LOGGER.warn("Program beam failed during settlement", failure);
-            } finally {
-                shot.visual.finish(shot.path.start());
             }
+            shot.visual.finish(shot.path.start());
         }
     }
 
@@ -156,14 +159,16 @@ public final class ProgramBeamRuntime {
                     && pulse.skill().isEnabled(owner) && level.hasChunkAt(BlockPos.containing(path.start()));
         }
 
-        void fire() {
+        boolean fire() {
             var attack = bypassOutput
                     ? OutputControl.callWithoutOutputAdjustment(() -> MeltdownerBeamActions.firePulse(level, owner, path, pulse))
                     : MeltdownerBeamActions.firePulse(level, owner, path, pulse);
-            visual.update(snapshot(delay, attack));
+            if (attack.isEmpty()) return false;
+            visual.update(snapshot(delay, attack.orElseThrow()));
             if (pulse.skill() == Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get()) {
                 AbilityCastPresentation.triggerPose(owner, SkillCastPoseId.MELT_PALM_BEAM, 10);
             }
+            return true;
         }
 
         SkillVfxState.Beam snapshot(int charge, ResolvedLinearAttack attack) {

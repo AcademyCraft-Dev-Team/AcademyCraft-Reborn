@@ -23,6 +23,7 @@ import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.program.PrecisionOperationAreas;
 import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.academy.AcademyCraft;
+import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog.EntityKind;
 import org.academy.api.common.ability.electromaster.MagneticTargets;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.structure.StructureQueries;
@@ -44,10 +45,11 @@ import static org.academy.api.common.ability.program.ProgramValueTypes.*;
 
 public final class ProgramFactorSpatialNodes {
     private static final Codec<Boolean> UNIT = MapCodec.unit(false).codec();
-    private static final Codec<String> KIND = Codec.STRING.validate(kind -> switch (kind) {
+    private static final MapCodec<String> KIND_FIELD = Codec.STRING.validate(kind -> switch (kind) {
         case "entity", "block", "structure" -> DataResult.success(kind);
         default -> DataResult.error(() -> "Unknown spatial target kind");
-    }).fieldOf("kind").codec();
+    }).fieldOf("kind");
+    private static final Codec<String> KIND = KIND_FIELD.codec();
     private static final Codec<String> DATA = Codec.STRING.fieldOf("data").codec();
     private static final ProgramNodeScope DARKMATTER = new ProgramNodeScope(Set.of(AcademyCraft.academy("darkmatter")), Set.of());
     private static final ProgramNodeScope ELECTROMASTER = new ProgramNodeScope(Set.of(AcademyCraft.academy("electromaster")), Set.of());
@@ -75,28 +77,34 @@ public final class ProgramFactorSpatialNodes {
                 }
                 return value(raycast(context, kind, position(context, inputs), vector(inputs, "direction").direction(), inputs));
             }),
-            query("query/factor_nearby", KIND, "entity", List.of(requiredInput("position", VECTOR), optionalInput("radius", FLOAT),
+            query("query/factor_nearby", BoxConfiguration.NEARBY, new BoxConfiguration("entity", false), List.of(requiredInput("position", VECTOR), optionalInput("radius", FLOAT),
                             optionalInput("type", TEXT)),
                     output("value", FACTOR_COLLECTION), ProgramNodeScope.COMMON,
-                    (context, kind, inputs) -> {
+                    (context, config, inputs) -> {
+                        var kind = config.kind();
+                        var selection = SpatialSelection.forQuery(context);
                         var center = position(context, inputs);
                         var player = caster(context);
                         var canProject = ProgramSpacePolicy.canProject(player);
                         var radius = (kind.equals("entity") || kind.equals("structure")) && canProject
                                 ? requestedRadius(inputs, Double.MAX_VALUE) : queryRadius(inputs, queryLimit(player));
                         return collection(switch (kind) {
-                            case "entity" -> nearbyEntities(context, center, radius, inputs.first("type")
-                                    .map(value -> entityFilter(((String) value.value()).strip())).orElse(entity -> true));
+                            case "entity" -> {
+                                selection.type(inputs.first("type").map(value -> ((String) value.value()).strip())
+                                        .orElse(config.type().wireName()));
+                                yield nearbyEntities(context, center, radius, selection);
+                            }
                             case "structure" -> resolver(context).structuresAround(center,
-                                            canProject ? radius : Math.min(radius, ProgramReach.query(player).resolve().maximumRadius())).stream()
-                                    .limit(ProgramFactor.Collection.MAX_MEMBERS).map(ref -> (ProgramFactor) new ProgramFactor.Structure(ref)).toList();
-                            default -> nearbyBlocks(context, center, radius, ProgramFactor.Collection.MAX_BLOCK_POSITIONS, _ -> true);
+                                            canProject ? radius : Math.min(radius, ProgramReach.query(player).resolve().maximumRadius()),
+                                            selection::accepts).stream().limit(ProgramFactor.Collection.MAX_MEMBERS)
+                                    .map(ref -> (ProgramFactor) new ProgramFactor.Structure(ref)).toList();
+                            default -> nearbyBlocks(context, center, radius, ProgramFactor.Collection.MAX_BLOCK_POSITIONS, selection::accepts);
                         });
                     }),
             query("query/factor_box_targets", BoxConfiguration.CODEC, new BoxConfiguration("entity", false),
                     List.of(requiredInput("from", VECTOR), requiredInput("to", VECTOR)),
                     output("value", FACTOR_COLLECTION), ProgramNodeScope.COMMON,
-                    (context, config, inputs) -> collection(ProgramFactorBoxQuery.run(context, caster(context), config.kind(), config.includeAir(),
+                    (context, config, inputs) -> collection(ProgramFactorBoxQuery.run(context, caster(context), config,
                             vector(inputs, "from"), vector(inputs, "to")))),
             query("query/crosshair_region", BoxConfiguration.CODEC, new BoxConfiguration("block", false),
                     List.of(optionalInput("region_min_offset", VECTOR), requiredInput("region_max_offset", VECTOR),
@@ -121,13 +129,18 @@ public final class ProgramFactorSpatialNodes {
                             filterBlocks(context, inputs, target -> target.state().getBlock() instanceof DarkmatterConfigurableBlock,
                                     factor -> entity(context, factor) instanceof DarkmatterBeetle)),
             query("filter/hostile_factor", UNIT, false, List.of(requiredInput("collection", FACTOR_COLLECTION)),
-                    output("value", FACTOR_COLLECTION), ProgramNodeScope.COMMON, (context, config, inputs) -> collection(factors(inputs).stream()
-                            .filter(factor -> entity(context, factor) instanceof Enemy).toList())),
+                    output("value", FACTOR_COLLECTION), ProgramNodeScope.COMMON, (context, config, inputs) -> {
+                        if (context.selection != null) context.selection.entity(target -> target instanceof Enemy);
+                        return collection(factors(inputs).stream().filter(factor -> entity(context, factor) instanceof Enemy).toList());
+                    }),
             query("filter/factor_spatial_immunity", Codec.BOOL.fieldOf("immune").codec(), false,
                     List.of(requiredInput("collection", FACTOR_COLLECTION)), output("value", FACTOR_COLLECTION),
                     new ProgramNodeScope(Set.of(AcademyCraft.academy("teleport"), AcademyCraft.academy("meltdowner")), Set.of()),
                     (context, immune, inputs) -> {
                         var player = caster(context);
+                        if (context.selection != null) context.selection.entity(target ->
+                                resolver(context).positionOf(target).isPresent() && org.academy.api.server.ability.spatial.SpatialTransferProtection
+                                        .isTeleportBlocked(player, target) == immune);
                         return collection(factors(inputs).stream().filter(factor -> {
                             var target = entity(context, factor);
                             return target != null && target.isAlive() && resolver(context).positionOf(target).isPresent()
@@ -217,6 +230,14 @@ public final class ProgramFactorSpatialNodes {
                         var radius = requestedRadius(inputs, ProgramSpacePolicy.canProject(caster(context))
                                 ? Double.MAX_VALUE : queryLimit(caster(context)));
                         var vector = ProgramVector.of(center);
+                        if (context.selection != null) {
+                            var targets = resolver(context);
+                            context.selection.entity(entity -> targets.positionOf(entity)
+                                    .filter(p -> center.dimension().equals(p.dimension()) && center.distanceTo(p) <= radius).isPresent());
+                            context.selection.structure(ref -> targets.structureDistanceTo(ref, center).orElse(Double.POSITIVE_INFINITY) <= radius);
+                            context.selection.block(target -> target.level().dimension().identifier().equals(center.dimension())
+                                    && target.pos().distToCenterSqr(center.x(), center.y(), center.z()) <= radius * radius);
+                        }
                         return collection(factors(inputs).stream().filter(factor -> switch (factor) {
                             case ProgramFactor.Vector point -> position(context, point.value()).dimension().equals(center.dimension())
                                     && point.value().subtract(vector).lengthSquared() <= radius * radius;
@@ -418,7 +439,7 @@ public final class ProgramFactorSpatialNodes {
         };
         var start = inputs.first("region_min_offset").isPresent() ? anchor.add(vector(inputs, "region_min_offset")) : anchor;
         var end = anchor.add(vector(inputs, "region_max_offset"));
-        var targets = ProgramFactorBoxQuery.run(context, player, configuration.kind(), configuration.includeAir(), start, end);
+        var targets = ProgramFactorBoxQuery.run(context, player, configuration, start, end);
         return ProgramNodeStep.data(Map.of("region_anchor", new ProgramValue<>(VECTOR, anchor),
                 "region_start", new ProgramValue<>(VECTOR, start), "region_end", new ProgramValue<>(VECTOR, end),
                 "region_targets", new ProgramValue<>(FACTOR_COLLECTION, new ProgramFactor.Collection(targets))));
@@ -427,16 +448,6 @@ public final class ProgramFactorSpatialNodes {
     static double queryLimit(ServerPlayer player) {
         var limit = ProgramReach.query(player).resolve().maximumRadius();
         return ProgramSpacePolicy.canProject(player) ? Math.max(limit, ProjectedQuery.SEARCH_LIMIT) : limit;
-    }
-
-    static Predicate<Entity> entityFilter(String type) {
-        if (type.isEmpty()) return entity -> true;
-        if (type.contains(":")) {
-            var id = Identifier.parse(type);
-            return entity -> id.equals(BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()));
-        }
-        var kind = org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog.EntityKind.byName(type);
-        return entity -> CommonProgramExecutors.matchesEntityKind(entity, kind);
     }
 
     private static List<ProgramFactor> nearbyEntities(ProgramVmContext context, ProgramWorldPosition center, double radius, boolean generatedOnly) {
@@ -457,6 +468,7 @@ public final class ProgramFactorSpatialNodes {
 
     private static List<ProgramFactor> nearbyBlocks(ProgramVmContext context, ProgramWorldPosition position, double radius,
                                                     int limit, Predicate<BlockTarget> accepts) {
+        var selection = SpatialSelection.forQuery(context);
         var player = caster(context);
         var level = player.level();
         var center = new Vec3(position.x(), position.y(), position.z());
@@ -465,13 +477,13 @@ public final class ProgramFactorSpatialNodes {
             var point = ProgramProjection.requirePoint(player, position);
             var world = point.level();
             var scan = new ProgramReach.Area(List.of(new PrecisionOperationAreas.Sphere(center, Math.max(1, radius))));
-            return new NearbyBlockQuery(center, radius, scan, Math.min(limit, ProgramProjectionIndex.PAGE))
-                    .find(world, (pos, state) -> world.mayInteract(player, pos) && accepts.test(new BlockTarget(world, pos, state)))
+            return new NearbyBlockQuery(center, radius, scan, Math.min(limit, ProgramProjectionIndex.RESULT_LIMIT))
+                    .find(world, (pos, state) -> accepts.test(new BlockTarget(world, pos, state)) && world.mayInteract(player, pos), selection)
                     .stream().map(f -> ProjectedQuery.block(context, player, world,
                             ((ProgramFactor.Vector) f).value(), area)).filter(f -> f != ProgramFactor.Empty.INSTANCE).toList();
         }
         return new NearbyBlockQuery(center, radius, area, limit)
-                .find(level, (pos, state) -> accepts.test(new BlockTarget(level, pos, state)));
+                .find(level, (pos, state) -> accepts.test(new BlockTarget(level, pos, state)), selection);
     }
 
     private static boolean magneticEntityOrStructure(ProgramVmContext context, ProgramFactor value) {
@@ -635,6 +647,7 @@ public final class ProgramFactorSpatialNodes {
     static ProgramNodeStep filterBlocks(ProgramVmContext context, ProgramInputView inputs,
                                                 Predicate<BlockTarget> blocks, Predicate<ProgramFactor> others) {
         // Resolve providers once for this synchronous filter, never across nodes or deferred actions.
+        if (context.selection != null) context.selection.block(blocks);
         var player = caster(context);
         var area = ProgramReach.query(player).resolve();
         return collection(factors(inputs).stream().filter(factor -> {
@@ -737,13 +750,25 @@ public final class ProgramFactorSpatialNodes {
     }
 
     record BlockTarget(ServerLevel level, BlockPos pos, BlockState state) {}
-    public record BoxConfiguration(String kind, boolean includeAir) {
+    public record BoxConfiguration(String kind, boolean includeAir, EntityKind type) {
+        public BoxConfiguration(String kind, boolean includeAir) {
+            this(kind, includeAir, EntityKind.ANY);
+        }
+
+        private static final MapCodec<EntityKind> TYPE = EntityKind.CODEC.optionalFieldOf("type")
+                .xmap(value -> value.orElse(EntityKind.ANY), Optional::of);
+        private static final Codec<BoxConfiguration> NEARBY = RecordCodecBuilder.create(instance -> instance.group(
+                KIND_FIELD.forGetter(BoxConfiguration::kind),
+                TYPE.forGetter(BoxConfiguration::type)
+        ).apply(instance, (kind, type) -> new BoxConfiguration(kind, false, type)));
+
         private static final Codec<BoxConfiguration> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.STRING.validate(kind -> switch (kind) {
                     case "entity", "block", "air", "structure" -> DataResult.success(kind);
                     default -> DataResult.error(() -> "Unknown box target kind");
                 }).fieldOf("kind").forGetter(BoxConfiguration::kind),
-                Codec.BOOL.optionalFieldOf("include_air", false).forGetter(BoxConfiguration::includeAir)
+                Codec.BOOL.optionalFieldOf("include_air", false).forGetter(BoxConfiguration::includeAir),
+                TYPE.forGetter(BoxConfiguration::type)
         ).apply(instance, BoxConfiguration::new));
 
         public BoxConfiguration {

@@ -8,7 +8,6 @@ import org.academy.api.client.render.vfx.VfxSink;
 import org.academy.internal.client.renderer.entity.ReflectedBeamVisualGeometry;
 import org.academy.internal.client.time.TemporalEffectHistory;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
-import org.joml.Vector3f;
 
 public final class BeamVfx implements Vfx {
     private static final Vec3 WORLD_UP = new Vec3(0.0, 1.0, 0.0);
@@ -48,13 +47,12 @@ public final class BeamVfx implements Vfx {
             length = 0.0;
         }
 
-        var pos = new Vector3f((float) start.x, (float) start.y, (float) start.z);
         var safeLength = (float) Math.max(0.0, length);
         sink.push(new BeamCoreData(
-                pos, yRot, xRot, safeLength, progress, isCharging, widthScale, ballScale
+                start, yRot, xRot, safeLength, progress, isCharging, widthScale, ballScale
         ));
         sink.push(new BeamGlowData(
-                pos, yRot, xRot, safeLength, progress, isCharging, widthScale, ballScale
+                start, yRot, xRot, safeLength, progress, isCharging, widthScale, ballScale
         ));
     }
 

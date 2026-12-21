@@ -26,6 +26,8 @@ import org.academy.api.server.ability.AbilityEffectPolicy;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
@@ -50,7 +52,7 @@ public final class MeltdownerBeamActions {
                         @Nullable UUID ignoredTarget) {}
 
     /** Settles one fixed beam path, including mining and any reflected or refracted return. */
-    public static ResolvedLinearAttack firePulse(ServerLevel level, ServerPlayer owner, LinearSegment path, Pulse pulse) {
+    public static Optional<ResolvedLinearAttack> firePulse(ServerLevel level, ServerPlayer owner, LinearSegment path, Pulse pulse) {
         if (pulse.skill() == Skills.MINING_BEAM.get()) {
             var length = MiningBeam.executeMiningSegment(level, path, 0.25f, true, owner, owner);
             path = path.limitedTo(length);
@@ -96,7 +98,9 @@ public final class MeltdownerBeamActions {
         var destroysBlocks = pulse.destroysBlocks() && DestroyBlocksSetting.canDestroyBlocks(owner, skill)
                 && AbilityEffectPolicy.blockDestruction(level) != AbilityEffectPolicy.Decision.DENY;
         if (destroysBlocks) {
-            attack = attack.limitOutboundLength(destroyPulseBlocks(level, owner, owner, attack.outbound(), pulse));
+            var length = destroyPulseBlocks(level, owner, owner, attack.outbound(), pulse);
+            if (length.isEmpty()) return Optional.empty();
+            attack = attack.limitOutboundLength(length.getAsDouble());
         }
         if (pulse.destroysProjectiles()) destroyProjectiles(level, owner, attack.outbound());
         var outbound = LinearAttackExecutor.executeOutbound(level, attack, payload);
@@ -104,28 +108,28 @@ public final class MeltdownerBeamActions {
             var reflector = attack.reflectionCandidate().orElseThrow().reflector();
             if (destroysBlocks) {
                 attack = attack.limitReturnLength(destroyPulseBlocks(level, attack.reflectionCandidate().orElseThrow().terrainActor(owner), owner,
-                        attack.returnSegment().orElseThrow(), pulse));
+                        attack.returnSegment().orElseThrow(), pulse).orElse(0));
             }
             if (pulse.destroysProjectiles()) destroyProjectiles(level, reflector, attack.returnSegment().orElseThrow());
         }
         LinearAttackExecutor.executeReturn(level, attack, payload, outbound);
-        return attack;
+        return Optional.of(attack);
     }
 
-    private static double destroyPulseBlocks(ServerLevel level, ServerPlayer breaker, ServerPlayer owner,
-                                             LinearSegment segment, Pulse pulse) {
+    private static OptionalDouble destroyPulseBlocks(ServerLevel level, ServerPlayer breaker, ServerPlayer owner,
+                                                      LinearSegment segment, Pulse pulse) {
         var skill = pulse.skill();
         if (skill == Skills.MINING_BEAM.get()) {
-            return MiningBeam.executeMiningSegment(level, segment, 0.25f, false, breaker, owner);
+            return OptionalDouble.of(MiningBeam.executeMiningSegment(level, segment, 0.25f, false, breaker, owner));
         }
         int miningLevel = SkillTuning.miningLevel(level, skill);
         if (hasMeltingSurface(skill)) {
             float radius = skill == Skills.PARTICLE_WAVE_CANNON.get() ? ParticleWaveCannon.terrainRadius(pulse.proficiencyMilestone()) : coreRadius(skill);
-            return BeamMeltEffects.breakPath(level, breaker, segment.start(), segment.end(), radius,
+            return BeamMeltEffects.tryBreakPath(level, breaker, segment.start(), segment.end(), radius,
                     miningLevel, false, true, true, false, null);
         }
-        return LevelUtil.destroyBlocksAlongPath(level, segment.start(), segment.end(), 0.25f,
-                miningLevel, false, true, true, false, breaker).getRight();
+        return OptionalDouble.of(LevelUtil.destroyBlocksAlongPath(level, segment.start(), segment.end(), 0.25f,
+                miningLevel, false, true, true, false, breaker).getRight());
     }
 
     private static float coreRadius(Skill skill) {

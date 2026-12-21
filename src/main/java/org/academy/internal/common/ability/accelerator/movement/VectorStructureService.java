@@ -1817,8 +1817,7 @@ public final class VectorStructureService {
             var before = living.getHealth();
             var source = direct == null ? SkillDamageSource.of(player, skill)
                     : SkillDamageSource.ofDirect(player, skill, direct);
-            var accepted = org.academy.internal.common.ability.program.ProgramDamage.reduceSkill(living, source, damage)
-                    .orElseGet(() -> living.hurtServer(level, source, damage));
+            var accepted = living.hurtServer(level, source, damage);
             AcademyCraft.LOGGER.info(
                     "NATIVE_STRUCTURE_KINETIC_IMPACT tick={} target={} damage={} before={} after={} accepted={}",
                     level.getGameTime(), target.getStringUUID(), damage, before, living.getHealth(), accepted);

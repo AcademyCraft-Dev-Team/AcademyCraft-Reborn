@@ -130,6 +130,10 @@ public final class ProgramFactorAlgebra {
                             throw new ProgramActionFailure(ProgramVmDiagnostic.INVALID_BLOCK_TAG, "selectors", null);
                         }
                         var tag = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BLOCK, id);
+                        if (context.selection != null) {
+                            context.selection.state(state -> state.is(tag));
+                            return collection(List.of());
+                        }
                         return ProgramFactorSpatialNodes.filterBlocks(context, inputs, target -> target.state().is(tag), _ -> false);
                     })
     );
@@ -216,6 +220,16 @@ public final class ProgramFactorAlgebra {
                 ignored -> schema(ports, "value", FACTOR_COLLECTION), ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY,
                 (context, config, inputs) -> {
                     var test = predicate.apply(config, inputs);
+                    if (context.selection != null) {
+                        if (config instanceof EntityKind kind) {
+                            context.selection.type(text(inputs, "type", kind.wireName()).strip());
+                        } else {
+                            context.selection.narrow(LivingEntity.class);
+                            context.selection.entity(test);
+                        }
+                        var resolver = context.targetResolver().orElseThrow();
+                        context.selection.entity(entity -> resolver.positionOf(entity).isPresent());
+                    }
                     Predicate<ProgramFactor> matches = factor -> {
                         var entity = ProgramFactorSpatialNodes.entity(context, factor);
                         return entity != null && context.targetResolver().orElseThrow().positionOf(entity).isPresent() && test.test(entity);

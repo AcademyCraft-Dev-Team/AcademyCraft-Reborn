@@ -4,6 +4,7 @@ import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTextureView;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -17,6 +18,10 @@ public interface VfxRenderContext {
     float gameTime();
 
     Vector3f cameraPos();
+
+    default Vec3 cameraPosition() {
+        return new Vec3(cameraPos());
+    }
 
     Quaternionf cameraOrientation();
 

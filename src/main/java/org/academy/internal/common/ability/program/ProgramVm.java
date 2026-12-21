@@ -27,6 +27,8 @@ import java.util.regex.Pattern;
  */
 public final class ProgramVm {
     private static final ProgramInputView NO_INPUTS = new ProgramInputView(Map.of());
+    private static final ProgramValue<?> EMPTY_COLLECTION = new ProgramValue<>(ProgramValueTypes.FACTOR_COLLECTION,
+            new ProgramFactor.Collection(List.of()));
     private static final long FAILURE_LOG_INTERVAL_TICKS = 1_200L;
     private static final int MAX_FAILURE_LOG_KEYS = 256;
     private static final int MAX_FAILURE_REASON_LENGTH = 160;
@@ -462,6 +464,14 @@ public final class ProgramVm {
                 HashSet<Integer> evaluated,
                 Fuel fuel
         ) {
+            return resolveInputs(node, context, executors, dataCache, evaluated, fuel, false);
+        }
+
+        private ProgramInputView resolveInputs(
+                CompiledProgram.CompiledNode node, ProgramVmContext context, ProgramExecutorLookup executors,
+                Map<CompiledProgram.OutputKey, ProgramValue<?>> dataCache, HashSet<Integer> evaluated, Fuel fuel,
+                boolean planningFilter
+        ) {
             // Foreach retains its selection until done, break or jump, including across ticks.
             if (node.role() == ProgramNodeRole.CONTROL && !executorState.isEmpty()
                     && executorState.containsKey(ProgramVmContext.structuredLoopStateKey(node.id()))) {
@@ -470,6 +480,10 @@ public final class ProgramVm {
             var values = new HashMap<String, List<ProgramValue<?>>>();
             for (var input : node.schema().inputs()) {
                 if (input.type().equals(ProgramValueTypes.FLOW)) continue;
+                if (planningFilter && input.type().equals(ProgramValueTypes.FACTOR_COLLECTION)) {
+                    values.put(input.name(), List.of(EMPTY_COLLECTION));
+                    continue;
+                }
                 // A flow package can capture a value from a branch that did not run.
                 boolean deferMissing = input.required() && node.typeId().equals(ProgramPackageNodes.CALL);
                 var resolved = new ArrayList<ProgramValue<?>>();
@@ -554,6 +568,15 @@ public final class ProgramVm {
                         ProgramVmDiagnostic.MISSING_INPUT_VALUE, -1, output.port(), null);
             }
             if (!evaluated.contains(source.id())) {
+                if (source.typeId().getPath().contains("/filter/")) {
+                    var chain = SpatialSelection.chain(program, source);
+                    if (chain.isPresent()) {
+                        var value = select(chain.get(), context, executors, dataCache, evaluated, fuel);
+                        dataCache.put(output, value);
+                        evaluated.add(source.id());
+                        return value;
+                    }
+                }
                 if (!fuel.tryConsume()) throw new FuelExhausted();
                 var executor = executors.find(source.typeId());
                 if (executor == null) {
@@ -577,6 +600,37 @@ public final class ProgramVm {
                         ProgramVmDiagnostic.MISSING_INPUT_VALUE, output.nodeId(), output.port(), null);
             }
             return result;
+        }
+
+        private ProgramValue<?> select(SpatialSelection.Chain chain, ProgramVmContext context,
+                                       ProgramExecutorLookup executors, Map<CompiledProgram.OutputKey, ProgramValue<?>> dataCache,
+                                       HashSet<Integer> evaluated, Fuel fuel) {
+            var selection = new SpatialSelection(chain.filters().getLast().id());
+            var query = chain.query();
+            if (!fuel.tryConsume()) throw new FuelExhausted();
+            var inputs = resolveInputs(query, context, executors, dataCache, evaluated, fuel);
+            for (var filter : chain.filters()) {
+                if (!fuel.tryConsume()) throw new FuelExhausted();
+                var options = resolveInputs(filter, context, executors, dataCache, evaluated, fuel, true);
+                selectionStep(filter, options, context, executors, selection);
+            }
+            return selectionStep(query, inputs, context, executors, selection).outputs().get(chain.output());
+        }
+
+        private ProgramNodeStep selectionStep(CompiledProgram.CompiledNode node, ProgramInputView inputs,
+                                              ProgramVmContext context, ProgramExecutorLookup executors,
+                                              SpatialSelection selection) {
+            var executor = executors.find(node.typeId());
+            if (executor == null) throw new ExecutionFailure(ProgramVmDiagnostic.MISSING_EXECUTOR, node.id());
+            context.enterNode(node.id(), node.typeId());
+            context.selection = selection;
+            try {
+                var step = execute(executor, node, context, inputs);
+                validateStep(node, step);
+                return step;
+            } finally {
+                context.selection = null;
+            }
         }
 
         private @Nullable ProgramNodeStep redirectedQuery(CompiledProgram.CompiledNode source,

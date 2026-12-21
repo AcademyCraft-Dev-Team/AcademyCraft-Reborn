@@ -28,7 +28,7 @@ final class ProgramFactorBoxQuery {
     private static final Pager<BlockPos> BLOCKS = new Pager<>(pages -> pages.blocks);
     private static final Pager<String> IDENTITIES = new Pager<>(pages -> pages.identities);
 
-    private record Selection(UUID program, int slot, List<String> path, int node, Identifier dimension,
+    private record Selection(UUID program, int slot, List<String> path, int node, int branch, Identifier dimension,
                              AABB bounds, double radius, String kind, boolean includeAir) {}
 
     static final class Pages {
@@ -40,11 +40,15 @@ final class ProgramFactorBoxQuery {
     }
 
     static List<ProgramFactor> run(ServerPlayer player, String kind, boolean includeAir, ProgramVector first, ProgramVector second) {
-        return run(null, player, kind, includeAir, first, second);
+        return run(null, player, new ProgramFactorSpatialNodes.BoxConfiguration(kind, includeAir), first, second);
     }
 
-    static List<ProgramFactor> run(@Nullable ProgramVmContext context, ServerPlayer player, String kind, boolean includeAir,
+    static List<ProgramFactor> run(@Nullable ProgramVmContext context, ServerPlayer player, ProgramFactorSpatialNodes.BoxConfiguration config,
                                    ProgramVector first, ProgramVector second) {
+        var kind = config.kind();
+        var includeAir = config.includeAir();
+        var selection = context == null ? new SpatialSelection(-1) : SpatialSelection.forQuery(context);
+        if (kind.equals("entity")) selection.type(config.type().wireName());
         var from = new Vec3(first.x(), first.y(), first.z());
         var to = new Vec3(second.x(), second.y(), second.z());
         var area = ProgramReach.query(player).resolve();
@@ -67,7 +71,8 @@ final class ProgramFactorBoxQuery {
                 throw new ProgramActionFailure(ProgramVmDiagnostic.VOLUME_TOO_LARGE, "to", null);
             }
             if (kind.equals("entity")) {
-                return ProjectedQuery.entities(context, player, level, box, area, e -> contains(box, e.position()));
+                return ProjectedQuery.entities(context, player, level, box, area, selection.entityClass(),
+                        e -> contains(box, e.position()) && selection.test(e));
             }
             if (kind.equals("structure") && local.equals(startAddress.dimension())) {
                 var center = box.getCenter();
@@ -80,20 +85,22 @@ final class ProgramFactorBoxQuery {
                         .map(hit -> new Target(hit.reference().backend() + "/" + hit.reference().id(),
                                 new ProgramFactor.Structure(new ProgramStructureReference(hit.reference(), hit.runtimeId())),
                                 hit.distance()))
+                        .filter(target -> selection.accepts(((ProgramFactor.Structure) target.value()).value()))
                         .sorted(Comparator.comparing(Target::key))
                         .toList();
                 return IDENTITIES.read(context, player, level, kind, box, halfDiagonal, false,
                         (start, result) -> select(targets, start, result));
             }
             if (!kind.equals("block")) throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_TYPE_UNSUPPORTED, "from", null);
-            return blockPage(context, player, level, box, null, includeAir);
+            return blockPage(context, player, level, box, null, includeAir, selection);
         }
         var origin = sphere.center();
         var radius = sphere.radius();
         return switch (kind) {
             case "entity", "structure" -> {
-                var targets = kind.equals("entity") ? entities(player, box, sphere)
+                var targets = kind.equals("entity") ? entities(player, box, sphere, selection)
                         : LoadedStructureProximity.intersecting(player.level(), box, origin, radius).stream()
+                        .filter(hit -> selection.accepts(new ProgramStructureReference(hit.reference(), hit.runtimeId())))
                         .map(hit -> new Target(hit.reference().backend() + "/" + hit.reference().id(),
                                 new ProgramFactor.Structure(new ProgramStructureReference(hit.reference(), hit.runtimeId())),
                                 hit.distance())).toList();
@@ -101,7 +108,7 @@ final class ProgramFactorBoxQuery {
                 yield IDENTITIES.read(context, player, player.level(), kind, box, radius, false,
                         (start, result) -> select(ordered, start, result));
             }
-            case "block" -> blockPage(context, player, player.level(), box, sphere, includeAir);
+            case "block" -> blockPage(context, player, player.level(), box, sphere, includeAir, selection);
             default -> throw new IllegalArgumentException("Unknown spatial target kind");
         };
     }
@@ -135,8 +142,8 @@ final class ProgramFactorBoxQuery {
     }
 
     private static List<Target> entities(ServerPlayer player, AABB box,
-                                        org.academy.api.server.ability.program.PrecisionOperationAreas.Sphere sphere) {
-        var candidates = player.level().getEntities(player, box.inflate(1.0E-7),
+                                        Sphere sphere, SpatialSelection selection) {
+        var candidates = SpatialSelection.local(player, box.inflate(1.0E-7), selection,
                 entity -> entity.isAlive() && !entity.isRemoved() && !entity.isSpectator()
                         && contains(box, entity.position())
                         && sphere.contains(entity.position())
@@ -147,12 +154,12 @@ final class ProgramFactorBoxQuery {
 
     private static List<ProgramFactor> blockPage(@Nullable ProgramVmContext context, ServerPlayer player, ServerLevel level, AABB box,
                                                 @Nullable Sphere sphere,
-                                                boolean includeAir) {
+                                                boolean includeAir, SpatialSelection selection) {
         var minimum = BlockPos.containing(box.minX, box.minY, box.minZ);
         var maximum = BlockPos.containing(box.maxX, box.maxY, box.maxZ);
         var cells = new AABB(minimum.getX(), minimum.getY(), minimum.getZ(), maximum.getX(), maximum.getY(), maximum.getZ());
         return BLOCKS.read(context, player, level, "block", cells, sphere == null ? 0 : sphere.radius(), includeAir,
-                (start, result) -> scan(context, player, level, minimum, maximum, sphere, includeAir, start, result));
+                (start, result) -> scan(context, player, level, minimum, maximum, sphere, includeAir, start, result, selection));
     }
 
     private interface Scan<K> {
@@ -177,6 +184,7 @@ final class ProgramFactorBoxQuery {
                 return result;
             }
             var key = new Selection(invocation.programId(), invocation.slot(), context.packagePath(), context.nodeId(),
+                    context.selection == null ? context.nodeId() : context.selection.branch,
                     level.dimension().identifier(), bounds, radius, kind, includeAir);
             var starts = startsFor.apply(invocation.boxPages());
             var saved = starts.getIfPresent(key);
@@ -200,8 +208,9 @@ final class ProgramFactorBoxQuery {
 
     private static @Nullable BlockPos scan(@Nullable ProgramVmContext context, ServerPlayer player, ServerLevel level,
                                           BlockPos minimum, BlockPos maximum, @Nullable Sphere sphere,
-                                          boolean includeAir, @Nullable BlockPos start, List<ProgramFactor> result) {
-        int limit = sphere == null ? ProgramProjectionIndex.PAGE : RESULT_LIMIT;
+                                          boolean includeAir, @Nullable BlockPos start, List<ProgramFactor> result, SpatialSelection selection) {
+        int limit = RESULT_LIMIT;
+        int remaining = NearbyBlockQuery.SCAN_LIMIT;
         var air = new ArrayList<ProgramFactor>();
         var minimumY = Math.max(minimum.getY(), level.getMinY());
         var maximumY = Math.min(maximum.getY(), level.getMaxY() - 1);
@@ -221,13 +230,21 @@ final class ProgramFactorBoxQuery {
                 for (int baseY = firstY & ~15; baseY <= maximumY; baseY += 16) {
                     var section = sections[(baseY - level.getMinY()) >> 4];
                     boolean onlyAir = section.hasOnlyAir();
-                    if (onlyAir && !includeAir) continue;
+                    if (onlyAir && !includeAir || !selection.mayMatch(section)) continue;
                     for (int y = Math.max(baseY, firstY); y <= Math.min(baseY + 15, maximumY); y++) {
                         boolean firstRow = resume && y == firstY;
                         for (int z = firstRow ? start.getZ() : startZ; z <= endZ; z++) {
                             for (int x = firstRow && z == start.getZ() ? start.getX() : startX; x <= endX; x++) {
-                                boolean empty = onlyAir || section.getBlockState(x & 15, y & 15, z & 15).isAir();
+                                var state = section.getBlockState(x & 15, y & 15, z & 15);
+                                boolean empty = state.isAir();
                                 if (empty && !includeAir) continue;
+                                if (selection.filtersBlocks()) {
+                                    if (remaining-- <= 0) {
+                                        result.addAll(air);
+                                        return new BlockPos(x, y, z);
+                                    }
+                                    if (!selection.accepts(new ProgramFactorSpatialNodes.BlockTarget(level, new BlockPos(x, y, z), state))) continue;
+                                }
                                 var point = new Vec3(x + .5, y + .5, z + .5);
                                 if (sphere != null && !sphere.contains(point)) continue;
                                 if (result.size() + air.size() == limit) {

@@ -69,8 +69,29 @@ public final class CTAEntityActuallyHurt {
         if (entity instanceof Player player && DamageTypes.isImmunePlayer(player)) return false;
         if (shouldPreventFriendlyFire(source)) return false;
 
-        var abyss = ProgramDamage.reduceSkill(entity, source, amount);
-        if (abyss.isPresent()) return abyss.get();
+        var abyssMode = ProgramDamage.activeMode(source);
+        if (abyssMode != null) {
+            float amplified = OutputControl.adjustDamage(source, amount);
+            amplified = KineticEnergyApplied.Events.augmentActorTrueDamage(entity, source, amplified);
+            if (!(amplified > 0.0f) || !Float.isFinite(amplified)) return false;
+            if (notifyCustomHurt) {
+                TrueDamageCompatibility.notifyCustomHurt(entity, level, source, amplified);
+            }
+            if (notifyCustomHurt && org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.active(entity)) {
+                amplified = org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.intercept(entity, source, amplified);
+            }
+            if (notifyCustomHurt && entity instanceof net.minecraft.server.level.ServerPlayer player
+                    && org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection.Server
+                    .usesFullInstanceProtection(player)) {
+                org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection.Server
+                        .hurtServer(player, level, source, amplified);
+            }
+            if (!(amplified > 0.0f) || !Float.isFinite(amplified)) return false;
+            float before = readTrueHealth(entity);
+            if (before == Float.POSITIVE_INFINITY) before = entity.getMaxHealth();
+            if (!Float.isFinite(before) || before <= 0.0f) return false;
+            return ProgramDamage.applyAbyssAfterAmplification(entity, source, amplified, before, abyssMode);
+        }
         var reducedAmount = PlayerAttributeRuntime.reduceDamage(entity, amount, 0.08);
         var adjustedAmount = OutputControl.adjustDamage(source, reducedAmount);
         if (adjustedAmount != reducedAmount) {
