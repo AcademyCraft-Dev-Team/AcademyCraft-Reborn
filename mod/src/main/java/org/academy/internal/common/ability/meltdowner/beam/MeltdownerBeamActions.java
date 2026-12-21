@@ -56,6 +56,13 @@ public final class MeltdownerBeamActions {
         }
         var hitIndex = new AtomicInteger();
         var skill = pulse.skill();
+        boolean coordinated = org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(owner);
+        boolean coordinatedBeamSkill = coordinated
+                && (skill == Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get()
+                || skill == Skills.PARTICLE_WAVE_CANNON.get());
+        if (coordinatedBeamSkill && path.length() < 128.0) {
+            path = new LinearSegment(path.start(), path.start().add(path.direction().scale(128.0)));
+        }
         var payload = LinearAttackPayload.builder(owner, skill, SkillDamageSource.of(owner, skill), 0.125f)
                 .maximumHealthDamage(target -> hitIndex.get() == 0 && target instanceof LivingEntity living
                         ? living.getMaxHealth() * pulse.maxHealthRatio() : 0.0f)
@@ -64,6 +71,8 @@ public final class MeltdownerBeamActions {
                 .segmentContact((target, segment) -> !hasMeltingSurface(skill) || BeamMeltEffects.contacts(target,
                         segment.start(), segment.end(), coreRadius(skill)))
                 .outboundTargetFilter(target -> !target.getUUID().equals(pulse.ignoredTarget())
+                        && (!coordinatedBeamSkill || !(target instanceof LivingEntity living)
+                        || !org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinatedAlly(owner, living))
                         && MeltdownerTargeting.canAffectNegatively(owner, target))
                 .damage(target -> {
                     var living = target instanceof LivingEntity entity ? entity : null;
@@ -108,6 +117,19 @@ public final class MeltdownerBeamActions {
             if (pulse.destroysProjectiles()) destroyProjectiles(level, reflector, attack.returnSegment().orElseThrow());
         }
         LinearAttackExecutor.executeReturn(level, attack, payload, outbound);
+        if (coordinatedBeamSkill) {
+            var hostiles = org.academy.api.server.ability.CoordinatedEmpowermentQuery
+                    .hostileTargetsForCoordinatedPair(owner, 128.0, 8);
+            var start = path.start();
+            for (var hostile : hostiles) {
+                if (!hostile.isAlive() || hostile.isRemoved()) continue;
+                var targetCenter = hostile.getBoundingBox().getCenter();
+                if (targetCenter.distanceToSqr(start) <= 1.0e-4) continue;
+                var homingPath = new LinearSegment(start, targetCenter);
+                var homingAttack = LinearReflectionResolver.resolve(level, homingPath, payload);
+                LinearAttackExecutor.executeOutbound(level, homingAttack, payload);
+            }
+        }
         return attack;
     }
 

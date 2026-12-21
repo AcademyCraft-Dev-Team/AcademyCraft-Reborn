@@ -117,6 +117,7 @@ public final class WideAreaInterference extends Skill {
 
     @Override
     public void initServer(MinecraftServerContext context) {
+        org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime.installHooks();
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
@@ -211,6 +212,50 @@ public final class WideAreaInterference extends Skill {
             )) return;
             var controller = listener.getPlayer();
             if (!available(controller)) return;
+            if (packet.action == Action.COORDINATED_EMPOWER) {
+                LivingEntity target = null;
+                if (!packet.targets.isEmpty()) {
+                    var entity = controller.level().getEntity(packet.targets.getFirst());
+                    if (entity instanceof LivingEntity living) target = living;
+                }
+                if (target == null) {
+                    target = MentaloutTargeting.findLookedAtLiving(controller, MAX_COMMAND_RANGE);
+                }
+                if (target == null) {
+                    feedback(controller, FeedbackCode.INVALID_TARGET, 0, 0, 0);
+                    return;
+                }
+                var current = org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime
+                        .coordinatedTargetOf(controller);
+                if (target.getUUID().equals(current)) {
+                    org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime.stop(controller);
+                    feedback(controller, FeedbackCode.TARGET_CLEARED, 0, 0, 0);
+                } else if (org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime
+                        .startCoordinated(controller, target)) {
+                    feedback(controller, FeedbackCode.COMMAND, 1, 0, 0);
+                } else {
+                    feedback(controller, FeedbackCode.INVALID_TARGET, 0, 0, 0);
+                }
+                return;
+            }
+            if (packet.action == Action.WIDE_AREA_EMPOWER) {
+                if (org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime
+                        .modeOf(controller) == org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime.Mode.WIDE_AREA) {
+                    org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime.stop(controller);
+                    feedback(controller, FeedbackCode.TARGET_CLEARED, 0, 0, 0);
+                } else if (org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime
+                        .startWideArea(controller, null)) {
+                    feedback(controller, FeedbackCode.COMMAND, MentaloutControlContext.subjects(controller).size(), 0, 0);
+                } else {
+                    feedback(controller, FeedbackCode.NO_TARGETS, 0, 0, 0);
+                }
+                return;
+            }
+            if (packet.action == Action.CLEAR_EMPOWER) {
+                org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime.stop(controller);
+                feedback(controller, FeedbackCode.TARGET_CLEARED, 0, 0, 0);
+                return;
+            }
             var assignment = switch (packet.action) {
                 case ROLE_GENERAL -> MentalRosterRole.GENERAL;
                 case ROLE_WORK -> MentalRosterRole.WORK;
@@ -537,7 +582,10 @@ public final class WideAreaInterference extends Skill {
         ROLE_GENERAL,
         ROLE_WORK,
         ROLE_COMBAT,
-        ROLE_GUARD
+        ROLE_GUARD,
+        COORDINATED_EMPOWER,
+        WIDE_AREA_EMPOWER,
+        CLEAR_EMPOWER
     }
 
     public enum FeedbackCode {

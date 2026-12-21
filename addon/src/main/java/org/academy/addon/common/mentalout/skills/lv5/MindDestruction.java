@@ -58,6 +58,9 @@ import static org.academy.AcademyServices.COMBAT;
 
 public final class MindDestruction extends Skill {
     public static final double RANGE = 64.0;
+    public static final double AREA_FALLBACK_DISTANCE = 12.0;
+    public static final double AREA_RADIUS = 16.0;
+    public static final int MAX_AREA_TARGETS = 32;
     public static final int DURATION_TICKS = 200;
     public static final int DAMAGE_INTERVAL_TICKS = 20;
     private static final int VISUAL_INTERVAL_TICKS = 10;
@@ -97,6 +100,15 @@ public final class MindDestruction extends Skill {
                         0
                 )
         ), _ -> Client.use());
+        InputSystem.addKeyBinding(Client.KEY_NAME_AREA_TOGGLE, Client.CONFIG.getKeyBinding(
+                Client.KEY_NAME_AREA_TOGGLE,
+                InputSystem.combo(
+                        InputSystem.InputType.KEYBOARD,
+                        InputConstants.KEY_G,
+                        InputConstants.PRESS,
+                        InputConstants.MOD_ALT
+                )
+        ), _ -> Client.toggleAreaMode());
     }
 
     @Override
@@ -135,12 +147,17 @@ public final class MindDestruction extends Skill {
             effect.nextDamageTick += DAMAGE_INTERVAL_TICKS;
             effect.pulsesRemaining--;
             var healthBeforePulse = target.getHealth();
+            float pulseDamage = damagePerPulse(target.getMaxHealth());
+            if (org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(controller)) {
+                pulseDamage *= 1.35f;
+            }
+            float finalPulseDamage = pulseDamage;
             java.util.function.Supplier<Boolean> pulse = () -> COMBAT.apply(
                     controller,
                     target,
                     AddonSkills.MIND_DESTRUCTION.get(),
                     COMBAT.mentalDamage(),
-                    damagePerPulse(target.getMaxHealth()),
+                    finalPulseDamage,
                     target.getMaxHealth() * MAX_HEALTH_DAMAGE_RATIO
             );
             var result = MentaloutEffects.resolveMentalHit(controller, target, true, pulse);
@@ -255,15 +272,31 @@ public final class MindDestruction extends Skill {
                 )
         );
         public static final String KEY_NAME_USE = AddonSkillNames.MIND_DESTRUCTION + "_use";
+        public static final String KEY_NAME_AREA_TOGGLE = AddonSkillNames.MIND_DESTRUCTION + "_area_toggle";
         public static Config CONFIG = new Config();
+        private static boolean areaMode;
 
         private Client() {
+        }
+
+        public static boolean isAreaMode() {
+            return areaMode;
+        }
+
+        private static void toggleAreaMode() {
+            if (ClientUtil.hasScreen()) return;
+            areaMode = !areaMode;
+            var player = net.minecraft.client.Minecraft.getInstance().player;
+            if (player != null) {
+                player.sendOverlayMessage(Component.literal(
+                        areaMode ? "心智破坏：范围模式 (16格敌意目标)" : "心智破坏：单体模式"));
+            }
         }
 
         private static void use() {
             if (ClientUtil.hasScreen()
                     || !AbilitySystemClient.canUseSkill(AddonSkills.MIND_DESTRUCTION.get())) return;
-            MisakaNetworkClient.send(new UsePacket(MentaloutRequestGuard.nextClientSequence()));
+            MisakaNetworkClient.send(new UsePacket(MentaloutRequestGuard.nextClientSequence(), areaMode));
         }
 
         public static final class Config extends KeyBindingConfig {
@@ -303,6 +336,24 @@ public final class MindDestruction extends Skill {
                 feedback(player, "message.academy.mentalout.skill_unavailable");
                 return;
             }
+            if (packet.areaMode) {
+                var center = resolveAreaCenter(player);
+                var targets = collectHostileAreaTargets(player, center, AREA_RADIUS);
+                if (targets.isEmpty()) {
+                    feedback(player, "message.academy.mentalout.invalid_target");
+                    return;
+                }
+                var roster = MentaloutControlContext.get(player);
+                if (!skill.executeActive(player, (_, _) -> {
+                    for (var victim : targets) {
+                        var applyStupor = shouldApplyStupor(roster != null && roster.contains(victim.getUUID()));
+                        start(player, victim, applyStupor);
+                    }
+                })) {
+                    feedback(player, "message.academy.mentalout.insufficient_cp");
+                }
+                return;
+            }
             var target = MentaloutTargeting.findLookedAtLiving(player, RANGE);
             if (target != null && COMBAT.preventsPvp(player, target)) return;
             if (target == null || COMBAT.preventsFriendlyFire(player, target)) {
@@ -321,6 +372,56 @@ public final class MindDestruction extends Skill {
             }
         }
 
+        private static net.minecraft.world.phys.Vec3 resolveAreaCenter(ServerPlayer player) {
+            var lookedEntity = MentaloutTargeting.findLookedAtLiving(player, RANGE);
+            if (lookedEntity != null) return lookedEntity.getBoundingBox().getCenter();
+            var eye = player.getEyePosition();
+            var look = player.getLookAngle();
+            var end = eye.add(look.scale(RANGE));
+            var hit = player.level().clip(new net.minecraft.world.level.ClipContext(
+                    eye, end,
+                    net.minecraft.world.level.ClipContext.Block.OUTLINE,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE,
+                    player
+            ));
+            if (hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
+                return hit.getLocation();
+            }
+            return eye.add(look.scale(AREA_FALLBACK_DISTANCE));
+        }
+
+        private static List<LivingEntity> collectHostileAreaTargets(ServerPlayer player,
+                                                                    net.minecraft.world.phys.Vec3 center,
+                                                                    double radius) {
+            var box = net.minecraft.world.phys.AABB.ofSize(center, radius * 2.0, radius * 2.0, radius * 2.0);
+            var radiusSq = radius * radius;
+            var roster = MentaloutControlContext.get(player);
+            var candidates = player.level().getEntitiesOfClass(LivingEntity.class, box, entity ->
+                    entity != player && entity.isAlive() && !entity.isRemoved()
+                            && entity.getBoundingBox().getCenter().distanceToSqr(center) <= radiusSq
+                            && !COMBAT.preventsPvp(player, entity)
+                            && !COMBAT.preventsFriendlyFire(player, entity)
+                            && !MentalResistanceManager.isAutomaticallyResistant(entity)
+                            && (roster == null || !roster.contains(entity.getUUID()))
+                            && isHostileTarget(player, entity)
+            );
+            candidates.sort(java.util.Comparator.comparingDouble(
+                    e -> e.getBoundingBox().getCenter().distanceToSqr(center)));
+            return candidates.size() > MAX_AREA_TARGETS ? candidates.subList(0, MAX_AREA_TARGETS) : candidates;
+        }
+
+        public static boolean isHostileTarget(ServerPlayer player, LivingEntity candidate) {
+            if (candidate == null || candidate == player || !candidate.isAlive()) return false;
+            if (candidate instanceof net.minecraft.world.entity.Mob mob) {
+                var target = mob.getTarget();
+                if (target == player) return true;
+                var roster = MentaloutControlContext.get(player);
+                if (target != null && roster != null && roster.contains(target.getUUID())) return true;
+            }
+            if (candidate.getLastHurtByMob() == player || player.getLastHurtByMob() == candidate) return true;
+            return candidate instanceof net.minecraft.world.entity.monster.Enemy;
+        }
+
         private static void feedback(ServerPlayer player, String key) {
             player.sendOverlayMessage(Component.translatable(key));
         }
@@ -328,18 +429,29 @@ public final class MindDestruction extends Skill {
 
     @PacketTarget(ThreadType.SERVER)
     public static final class UsePacket extends Packet<ServerGamePacketListenerImpl, UsePacket> {
-        public static final StreamCodec<ByteBuf, UsePacket> CODEC = ByteBufCodecs.LONG.map(
-                UsePacket::new,
-                packet -> packet.sequence
+        public static final StreamCodec<ByteBuf, UsePacket> CODEC = StreamCodec.composite(
+                ByteBufCodecs.LONG, packet -> packet.sequence,
+                ByteBufCodecs.BOOL, packet -> packet.areaMode,
+                UsePacket::new
         );
         private final long sequence;
+        private final boolean areaMode;
 
         public UsePacket(long sequence) {
+            this(sequence, false);
+        }
+
+        public UsePacket(long sequence, boolean areaMode) {
             this.sequence = sequence;
+            this.areaMode = areaMode;
         }
 
         public long sequence() {
             return sequence;
+        }
+
+        public boolean areaMode() {
+            return areaMode;
         }
 
         @Override

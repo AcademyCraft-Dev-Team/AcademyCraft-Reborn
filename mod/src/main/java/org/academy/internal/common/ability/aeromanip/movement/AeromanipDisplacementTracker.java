@@ -17,6 +17,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.aeromanip.AeromanipSuffocationRuntime;
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
 import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
@@ -80,6 +81,7 @@ public final class AeromanipDisplacementTracker {
         var lastHit = INITIAL_HITS.get(living);
         if (lastHit == null || now - lastHit >= INITIAL_HIT_INTERVAL_TICKS || now < lastHit) {
             INITIAL_HITS.put(living, now);
+            AeromanipSuffocationRuntime.apply(owner, living, AeromanipSuffocationRuntime.CAVITATION_INITIAL_DELTA);
             applyHit(owner, living, INITIAL_DAMAGE, false);
         }
     }
@@ -159,6 +161,10 @@ public final class AeromanipDisplacementTracker {
 
         var accumulatedDistance = ticket.accumulatedDistance;
         var baseDamage = settlementDamage(accumulatedDistance, ticket.collisionSpeed);
+        if (baseDamage > 0.0f) {
+            AeromanipSuffocationRuntime.apply(owner, target,
+                    AeromanipSuffocationRuntime.cavitationSettlementDelta(baseDamage));
+        }
         if (applyHit(owner, target, baseDamage, ticket.collisionSpeed > 0.0)) {
             damageArmor(target, armorWearForDistance(
                     accumulatedDistance - distanceRemainder(accumulatedDistance),
