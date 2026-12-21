@@ -61,6 +61,7 @@ public final class MindDestruction extends Skill {
     public static final double AREA_FALLBACK_DISTANCE = 12.0;
     public static final double AREA_RADIUS = 16.0;
     public static final int MAX_AREA_TARGETS = 32;
+    public static final int MAX_DOT_STACKS = 3;
     public static final int DURATION_TICKS = 200;
     public static final int DAMAGE_INTERVAL_TICKS = 20;
     private static final int VISUAL_INTERVAL_TICKS = 10;
@@ -147,18 +148,19 @@ public final class MindDestruction extends Skill {
             effect.nextDamageTick += DAMAGE_INTERVAL_TICKS;
             effect.pulsesRemaining--;
             var healthBeforePulse = target.getHealth();
-            float pulseDamage = damagePerPulse(target.getMaxHealth());
+            float pulseDamage = damagePerPulse(target.getMaxHealth()) * effect.stacks;
             if (org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(controller)) {
                 pulseDamage *= 1.35f;
             }
             float finalPulseDamage = pulseDamage;
+            float maxHealthPart = target.getMaxHealth() * MAX_HEALTH_DAMAGE_RATIO * effect.stacks;
             java.util.function.Supplier<Boolean> pulse = () -> COMBAT.apply(
                     controller,
                     target,
                     AddonSkills.MIND_DESTRUCTION.get(),
                     COMBAT.mentalDamage(),
                     finalPulseDamage,
-                    target.getMaxHealth() * MAX_HEALTH_DAMAGE_RATIO
+                    maxHealthPart
             );
             var result = MentaloutEffects.resolveMentalHit(controller, target, true, pulse);
             if (result.preventedDeath()) {
@@ -211,7 +213,13 @@ public final class MindDestruction extends Skill {
         var now = (long) controller.level().getServer().getTickCount();
         var key = new EffectKey(controller.getUUID(), target.getUUID());
         var previous = ACTIVE.remove(key);
-        if (previous != null) close(previous);
+        int stacks = 1;
+        if (previous != null) {
+            if (now <= previous.expiresAt) {
+                stacks = Math.min(MAX_DOT_STACKS, previous.stacks + 1);
+            }
+            close(previous);
+        }
         ControlHandle stupor = null;
         if (applyStupor && !MentalControlRuntime.isProtectedTarget(target)) {
             try {
@@ -235,7 +243,8 @@ public final class MindDestruction extends Skill {
                 now + DURATION_TICKS,
                 now + DAMAGE_INTERVAL_TICKS,
                 DURATION_TICKS / DAMAGE_INTERVAL_TICKS,
-                stupor
+                stupor,
+                stacks
         );
         ACTIVE.put(key, effect);
         effect.nextVisualTick = now + VISUAL_INTERVAL_TICKS;
@@ -470,6 +479,7 @@ public final class MindDestruction extends Skill {
         private long nextDamageTick;
         private long nextVisualTick;
         private int pulsesRemaining;
+        private final int stacks;
         private final ControlHandle stupor;
         private ReactionSlowdown reaction;
 
@@ -479,7 +489,8 @@ public final class MindDestruction extends Skill {
                 long expiresAt,
                 long nextDamageTick,
                 int pulsesRemaining,
-                ControlHandle stupor
+                ControlHandle stupor,
+                int stacks
         ) {
             this.key = key;
             this.controller = controller;
@@ -487,6 +498,7 @@ public final class MindDestruction extends Skill {
             this.nextDamageTick = nextDamageTick;
             this.pulsesRemaining = pulsesRemaining;
             this.stupor = stupor;
+            this.stacks = Math.max(1, Math.min(MAX_DOT_STACKS, stacks));
         }
     }
 }

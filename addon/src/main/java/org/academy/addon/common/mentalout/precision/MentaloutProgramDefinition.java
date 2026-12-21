@@ -56,6 +56,8 @@ public final class MentaloutProgramDefinition {
     ) {
         if (id.equals(PrecisionProgramNodeIds.ON_CAST)) return ProgramCatalogs.Group.FLOW;
         if (id.equals(PrecisionProgramNodeIds.FILTER_MENTAL_IMMUNITY)) return ProgramCatalogs.Group.FILTER;
+        if (id.equals(PrecisionProgramNodeIds.COORDINATED_EMPOWER)
+                || id.equals(PrecisionProgramNodeIds.WIDE_AREA_EMPOWER)) return ProgramCatalogs.Group.ACTION;
         if (kind == null) return ProgramCatalogs.Group.VALUE;
         if (kind == PrecisionGraph.NodeKind.SIGHT_POSITION
                 || kind == PrecisionGraph.NodeKind.ENTITY_POSITION
