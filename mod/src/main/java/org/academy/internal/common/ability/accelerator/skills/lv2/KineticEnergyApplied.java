@@ -707,7 +707,7 @@ public class KineticEnergyApplied extends Skill {
                 SkillDamageSource source, float damage, boolean reverberation,
                 java.util.function.Predicate<LivingEntity> permitted, @Nullable ProgramProjection projection) {
             var origin = ProgramDamage.capture();
-            if (projection == null) CTADamageUtil.applyCompositeDamage(target, player, source, damage);
+            if (projection == null && origin == null) CTADamageUtil.applyCompositeDamage(target, player, source, damage);
             else ProgramDamage.hurt(origin, target, source, damage, 0, projection, () -> {
                 CTADamageUtil.applyCompositeDamage(target, player, source, damage);
                 return true;
@@ -722,9 +722,10 @@ public class KineticEnergyApplied extends Skill {
                     owner, target.getUUID(), skill, "reverberation_cd", 20, 0.0f)) {
                 TimedSkillEffectRuntime.schedule(owner, 6, () -> {
                     if (!target.isAlive() || target.level() != level || !permitted.test(target)) return;
-                    if (projection == null) target.hurtServer(level, source, damage * 0.3f);
-                    else ProgramDamage.hurt(origin, target, source, damage * 0.3f, 0, projection,
-                            () -> target.hurtServer(level, source, damage * 0.3f));
+                    float echo = damage * 0.3f;
+                    ProgramDamage.hurt(origin, target, source, echo, 0, projection,
+                            () -> ProgramDamage.reduceSkill(target, source, echo)
+                                    .orElseGet(() -> target.hurtServer(level, source, echo)));
                 });
             }
         }

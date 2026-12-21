@@ -483,6 +483,7 @@ public final class DamagePenetrationGameTests {
             verifyDischarge(helper, attacker);
             verifyParalysisImmunity(helper, attacker);
             verifyDirectEntryValidation(helper, attacker);
+            org.academy.internal.common.ability.program.ProgramDamageGameTests.verify(helper, attacker, cow, defender);
         } finally {
             cow.discard();
             helper.getLevel().getServer().getPlayerList().remove(defender);

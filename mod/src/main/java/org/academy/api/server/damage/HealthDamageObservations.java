@@ -8,6 +8,7 @@ import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import net.neoforged.neoforge.common.NeoForge;
 
 import java.util.ArrayDeque;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
@@ -30,6 +31,8 @@ public final class HealthDamageObservations {
     }
 
     public static boolean dispatch(LivingEntity subject, DamageSource source, float intendedDamage, BooleanSupplier action) {
+        var abyss = provider.reduceSkill(subject, source, intendedDamage);
+        if (abyss.isPresent()) return abyss.get();
         float before = healthBefore(subject);
         try (var ignored = begin(subject, source, intendedDamage)) {
             boolean applied = org.academy.api.server.entity.ShieldSuppressionService.observeDamage(
@@ -441,6 +444,10 @@ public final class HealthDamageObservations {
     }
 
     public interface Provider {
+        default Optional<Boolean> reduceSkill(LivingEntity subject, DamageSource source, float amount) {
+            return Optional.empty();
+        }
+
         boolean bypassesAbsorption(DamageSource source);
         boolean isAcademyDamage(DamageSource source);
         void post(LivingEntity target, DamageSource source);

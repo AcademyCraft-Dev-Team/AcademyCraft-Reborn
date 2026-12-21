@@ -424,7 +424,7 @@ public final class AdiabaticCompression extends Skill {
                 }
                 var source = SkillDamageSource.of(player, skill, DamageTypes.ADIABATIC_COMPRESSION);
                 float bonus = healthPart;
-                if (handle == null) AbilityDamageService.applySource(level, target, source, damage + bonus, bonus);
+                if (handle == null && origin == null) AbilityDamageService.applySource(level, target, source, damage + bonus, bonus);
                 else ProgramDamage.hurt(origin, target, source, damage + bonus, bonus, handle, () -> {
                     AbilityDamageService.applySource(level, target, source, damage + bonus, bonus);
                     return true;
