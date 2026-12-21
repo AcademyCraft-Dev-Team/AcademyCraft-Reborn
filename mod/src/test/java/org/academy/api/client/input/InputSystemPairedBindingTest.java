@@ -26,9 +26,9 @@ class InputSystemPairedBindingTest {
         var stops = new AtomicInteger();
         register(starts, stops);
 
-        InputSystem.dispatchPairedForTesting(START, context(InputConstants.PRESS));
+        InputSystem.dispatchPairedBinding(START, context(InputConstants.PRESS));
         InputSystem.cancelMaintainedKeyBindings();
-        InputSystem.dispatchPairedForTesting(STOP, context(InputConstants.RELEASE));
+        InputSystem.dispatchPairedBinding(STOP, context(InputConstants.RELEASE));
 
         assertEquals(1, starts.get());
         assertEquals(1, stops.get());
@@ -40,8 +40,8 @@ class InputSystemPairedBindingTest {
         var stops = new AtomicInteger();
         register(starts, stops);
 
-        InputSystem.dispatchPairedForTesting(START, context(InputConstants.PRESS));
-        InputSystem.dispatchPairedForTesting(STOP, context(InputConstants.RELEASE));
+        InputSystem.dispatchPairedBinding(START, context(InputConstants.PRESS));
+        InputSystem.dispatchPairedBinding(STOP, context(InputConstants.RELEASE));
 
         assertEquals(1, starts.get());
         assertEquals(1, stops.get());
@@ -55,10 +55,33 @@ class InputSystemPairedBindingTest {
         InputSystem.addKeyBinding(UNRELATED, combo(InputConstants.RELEASE),
                 _ -> stops.incrementAndGet());
 
-        InputSystem.dispatchPairedForTesting(START, context(InputConstants.PRESS));
+        InputSystem.dispatchPairedBinding(START, context(InputConstants.PRESS));
         InputSystem.cancelMaintainedKeyBindings();
 
         assertEquals(0, stops.get());
+    }
+
+    @Test
+    void skillShortcutForwardsPressAndReleaseBeforeSecondaryActions() {
+        var id = net.minecraft.resources.Identifier.parse("academy:paired_input_test");
+        var starts = new AtomicInteger();
+        var stops = new AtomicInteger();
+        var press = id.getPath() + "_press";
+        var release = id.getPath() + "_release";
+        var secondary = id.getPath() + "_mode";
+        try {
+            InputSystem.addKeyBinding(secondary, combo(InputConstants.PRESS), _ -> starts.addAndGet(10));
+            InputSystem.addKeyBinding(press, combo(InputConstants.PRESS), _ -> starts.incrementAndGet());
+            InputSystem.addKeyBinding(release, combo(InputConstants.RELEASE), _ -> stops.incrementAndGet());
+            InputSystem.triggerPrimaryBindingForSkill(id, context(InputConstants.PRESS));
+            InputSystem.triggerPrimaryBindingForSkill(id, context(InputConstants.RELEASE));
+            assertEquals(1, starts.get());
+            assertEquals(1, stops.get());
+        } finally {
+            InputSystem.removeKeyBinding(press);
+            InputSystem.removeKeyBinding(release);
+            InputSystem.removeKeyBinding(secondary);
+        }
     }
 
     private static void register(AtomicInteger starts, AtomicInteger stops) {

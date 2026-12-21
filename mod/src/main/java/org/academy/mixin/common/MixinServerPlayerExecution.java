@@ -8,6 +8,7 @@ import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.internal.server.entity.EntityDeathRuntime;
 import org.academy.internal.common.ability.accelerator.reflection.VectorReflectionRuntime;
+import org.academy.internal.common.ability.accelerator.reflection.VectorHealthSnapshot;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -26,6 +27,11 @@ public abstract class MixinServerPlayerExecution {
             ci.cancel();
             return;
         }
+    }
+
+    @Inject(method = "die", at = @At(value = "NEW", target = "net/minecraft/network/protocol/game/ClientboundPlayerCombatKillPacket"))
+    private void academy$endVectorMirror(DamageSource source, CallbackInfo ci) {
+        VectorHealthSnapshot.endForDeath((ServerPlayer) (Object) this);
     }
 
     @Inject(method = "die", at = @At("TAIL"))

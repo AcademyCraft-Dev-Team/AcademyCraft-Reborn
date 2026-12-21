@@ -179,7 +179,8 @@ public abstract class MixinGameRenderer {
                     target = "Lnet/minecraft/client/renderer/GameRenderer;render3dHud(Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lnet/minecraft/client/renderer/state/level/PlayerRenderState;Lnet/minecraft/client/renderer/state/OptionsRenderState;Z)V"
             )
     )
-    private void renderLevelAfter(CallbackInfo ci, @Local(name = "cameraState") CameraRenderState cameraState) {
+    private void renderLevelAfter(CallbackInfo ci, @Local(name = "cameraState") CameraRenderState cameraState,
+                                  @Local(name = "projectionMatrix") Matrix4f projectionMatrix) {
         ClientAddonHooks.captureCamera(cameraState);
         var mainTarget = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         var target = mainTarget.getColorTextureView();
@@ -187,13 +188,19 @@ public abstract class MixinGameRenderer {
             var graphCamera = GraphCamera.fromGameCamera(
                     new Vector3f((float) cameraState.pos.x, (float) cameraState.pos.y, (float) cameraState.pos.z),
                     new Matrix4f(cameraState.viewRotationMatrix),
-                    new Matrix4f(cameraState.projectionMatrix)
+                    new Matrix4f(projectionMatrix)
             );
             VfxGraphManager.INSTANCE.renderFrame(target, mainTarget.getDepthTextureView(), graphCamera);
             VfxGraphManager.INSTANCE.renderScreenFlashFrame(target);
         }
         SpacialExcision.Client.Vfx.prepareSourceValidation();
-        PostEffect.pre();
+        var worldView = RenderSystem.getModelViewStack();
+        worldView.pushMatrix().set(cameraState.viewRotationMatrix);
+        try {
+            PostEffect.pre();
+        } finally {
+            worldView.popMatrix();
+        }
         if (target != null) {
             VfxGraphManager.INSTANCE.renderDistortionFrame(target);
         }

@@ -65,7 +65,7 @@ public final class ZeroDimensionTransferServer {
     @SubscribePacket public static void handle(Request packet) {
         var player = packet.getPacketListener().getPlayer();
         var command = packet.command;
-        if (command.action() == Action.OPEN || command.action() == Action.SYNC) { send(player, command.action() == Action.OPEN, "", null); return; }
+        if (command.action() == Action.SYNC) { send(player, false, "", null); return; }
         if (command.action() == Action.CONSENT) {
             try { consent(player, command.argument()); send(player, false, "consent_updated", null); }
             catch (IllegalArgumentException invalid) { send(player, false, "player_unavailable", null); }
@@ -73,6 +73,7 @@ public final class ZeroDimensionTransferServer {
         }
         if (command.action() == Action.RELEASE) { release(player); return; }
         if (!Skills.ZERO_DIMENSION_POINT.get().isEnabled(player)) { send(player, false, "skill_unavailable", null); return; }
+        if (command.action() == Action.OPEN) { send(player, true, "", null); return; }
         try {
             var profile = profile(player);
             var settings = command.settings() == null ? profile.settings()

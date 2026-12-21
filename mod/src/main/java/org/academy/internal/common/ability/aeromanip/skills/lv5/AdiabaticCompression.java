@@ -412,7 +412,6 @@ public final class AdiabaticCompression extends Skill {
                 var system = AbilitySystemServer.getSystem(player);
 
                 var damage = damageForStacks(stacks, baseDamage, milestone)
-                        * system.getPlayerAbilityPowerMultiplier(player.getUUID())
                         * system.getPlayerDamageMultiplier(player.getUUID());
                 var healthPart = 0.0f;
                 if (damage > 0.0f && !(target instanceof Player)
@@ -425,7 +424,7 @@ public final class AdiabaticCompression extends Skill {
                 }
                 var source = SkillDamageSource.of(player, skill, DamageTypes.ADIABATIC_COMPRESSION);
                 float bonus = healthPart;
-                if (handle == null) AbilityDamageService.applySource(level, target, source, damage + bonus, bonus);
+                if (handle == null && origin == null) AbilityDamageService.applySource(level, target, source, damage + bonus, bonus);
                 else ProgramDamage.hurt(origin, target, source, damage + bonus, bonus, handle, () -> {
                     AbilityDamageService.applySource(level, target, source, damage + bonus, bonus);
                     return true;

@@ -64,9 +64,11 @@ public final class CTAEntityActuallyHurt {
         if (entity instanceof Player player && DamageTypes.isImmunePlayer(player)) return false;
         if (shouldPreventFriendlyFire(source)) return false;
 
+        var abyss = ProgramDamage.reduceSkill(entity, source, amount);
+        if (abyss.isPresent()) return abyss.get();
         var reducedAmount = PlayerAttributeRuntime.reduceDamage(entity, amount, 0.08);
         var adjustedAmount = OutputControl.adjustDamage(source, reducedAmount);
-        if (adjustedAmount > reducedAmount) {
+        if (adjustedAmount != reducedAmount) {
             var percentage = Math.min(amount,
                     DamageComposition.maximumHealthPart(entity, source));
             adjustedAmount = reducedAmount + (adjustedAmount - reducedAmount) * (1.0f - percentage / amount);
@@ -132,8 +134,7 @@ public final class CTAEntityActuallyHurt {
                         var physical = wrote && Math.abs(readTrueHealth(entity) - resolved) <= EPSILON;
                         return HealthDamageObservations.projectTrueHealthIntent(entity, source, resolved) || physical;
                     }
-                    var projected = resolved < before && !ProgramDamage.ownsCeiling(source, entity)
-                            && TrueHealthOffsetRuntime.install(entity, resolved);
+                    var projected = resolved < before && TrueHealthOffsetRuntime.install(entity, resolved);
                     var observedHealth = readTrueHealth(entity);
                     return (wrote || projected) && Float.isFinite(observedHealth)
                             && Math.abs(observedHealth - resolved) <= EPSILON;
@@ -150,7 +151,7 @@ public final class CTAEntityActuallyHurt {
             if (expected >= before) return false;
             var observed = readTrueHealth(entity);
 
-            if (!ProgramDamage.ownsCeiling(source, entity) && !MisakaVitalState.protects(entity)
+            if (!MisakaVitalState.protects(entity)
                     && !TrueHealthOffsetRuntime.overridesHealth(entity)
                     && !TrueHealthOffsetRuntime.supports(entity) && expected > 0) {
                 EntityControlApi.capTrueHealthTemporarily(entity, expected, 2L);

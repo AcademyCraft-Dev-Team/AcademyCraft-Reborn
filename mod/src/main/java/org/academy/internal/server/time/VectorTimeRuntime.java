@@ -21,6 +21,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.api.server.ability.AbilityActorContext;
 import org.academy.api.server.ability.AbilityExecutionHandle;
 import org.academy.api.server.ability.accelerator.VectorTimeEffects;
+import org.academy.api.server.ability.program.PrecisionTarget;
 import org.academy.api.server.time.*;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorAttackAttributionResolver;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileRedirects;
@@ -32,6 +33,7 @@ import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.server.ability.HostileProjectiles;
 import org.academy.internal.server.ability.HostileTargets;
 import org.academy.internal.server.team.TeamRelations;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.BooleanSupplier;
@@ -101,7 +103,7 @@ public final class VectorTimeRuntime {
         }
         var session = new Rate(actor, target, scale,
                 duration(ticks, target instanceof Player && target != actor, scale == 0), preview);
-        if (actor.distanceToSqr(target) > 24 * 24 || !session.allowed()) {
+        if (!inRange(actor, target, session.binding) || !session.allowed()) {
             throw new IllegalArgumentException("Target cannot receive this rate");
         }
         return session;
@@ -127,13 +129,16 @@ public final class VectorTimeRuntime {
 
     private static Stasis prepareStasis(AbilityActorContext context, Vec3 center, int ticks, boolean preview) {
         var actor = actor(context);
-        var level = context.level();
-        var eye = actor.getEyePosition();
+        var binding = PrecisionTarget.current(actor);
+        var level = binding == null ? context.level() : binding.level();
+        var eye = binding == null ? actor.getEyePosition() : center;
         if (!validCenter(eye, center, ticks)
+                || binding != null && (!binding.valid() || !binding.permits(center))
                 || !VectorTimeRuntime.loadedArea(level, new AABB(eye, center).inflate(.01))
                 || !permitted(level, actor, BlockPos.containing(center))) {
             throw new IllegalArgumentException("Invalid stasis volume");
         }
+        if (binding != null) return new Stasis(actor, center, ticks, preview);
         var hit = level.clipIncludingBorder(new ClipContext(eye, center, ClipContext.Block.COLLIDER,
                 ClipContext.Fluid.NONE, actor));
         if (hit.getType() != HitResult.Type.MISS && hit.getLocation().distanceToSqr(center) > 1.0e-6) {
@@ -196,12 +201,17 @@ public final class VectorTimeRuntime {
 
     public static VectorTimeEffects.Recording record(AbilityActorContext context, LivingEntity target, boolean redirect) {
         var actor = actor(context);
-        if (target == null || actor.distanceToSqr(target) > 24 * 24) {
+        if (target == null || !inRange(actor, target, PrecisionTarget.current(actor))) {
             throw new IllegalArgumentException("Out of recording range");
         }
         var session = new VectorMotionRecording(actor, target, redirect);
         session.start();
         return session;
+    }
+
+    private static boolean inRange(LivingEntity actor, Entity target, @Nullable PrecisionTarget binding) {
+        return binding == null ? actor.level() == target.level() && actor.distanceToSqr(target) <= 24 * 24
+                : binding.entity() == target && binding.valid();
     }
 
     private static LivingEntity actor(AbilityActorContext context) {
@@ -243,6 +253,7 @@ public final class VectorTimeRuntime {
 
     abstract static class Session implements AbilityExecutionHandle {
         final LivingEntity actor;
+        final @Nullable PrecisionTarget binding;
         final ServerLevel home;
         final ServerLevel level;
         final MinecraftServer server;
@@ -260,7 +271,8 @@ public final class VectorTimeRuntime {
         Session(LivingEntity actor, boolean preview) {
             this.actor = actor;
             home = (ServerLevel) actor.level();
-            level = home;
+            binding = PrecisionTarget.current(actor);
+            level = binding == null ? home : binding.level();
             server = level.getServer();
             time = TemporalApi.get(server);
             var existing = SERVERS.get(server);
@@ -284,7 +296,8 @@ public final class VectorTimeRuntime {
         }
 
         final boolean current() {
-            return !stopped && server.getLevel(level.dimension()) == level && present(home, actor);
+            return !stopped && server.getLevel(level.dimension()) == level && present(home, actor)
+                    && (binding == null || binding.valid());
         }
 
         final boolean eligible(Entity target, boolean hard) {

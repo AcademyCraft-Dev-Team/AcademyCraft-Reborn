@@ -265,7 +265,6 @@ public class Thunderclap extends Skill {
             VanillaLightningEffects.trigger(level, targetPos, player, ignite);
 
             var system = AbilitySystemServer.getSystem(player);
-            var abilityPower = system.getPlayerAbilityPowerMultiplier(player.getUUID());
             var damageMultiplier = system.getPlayerDamageMultiplier(player.getUUID());
             var source = SkillDamageSource.of(player, Skills.THUNDERCLAP.get());
             var targets = AreaEffectTargets.inSphere(level, targetPos,
@@ -276,7 +275,7 @@ public class Thunderclap extends Skill {
                 if (PvpSetting.shouldPrevent(player, target)) continue;
                 AbilityDamageService.applySource(
                         level, target, source,
-                        calculateDamage(target.getMaxHealth(), abilityPower, damageMultiplier),
+                        calculateDamage(target.getMaxHealth(), 1.0f, damageMultiplier),
                         target.getMaxHealth() * DAMAGE.maxHealthRatio()
                 );
                 if (milestone >= 3) {

@@ -4,6 +4,8 @@ import net.minecraft.world.entity.projectile.Projectile;
 import org.academy.api.common.util.ViewTargetScanner;
 import org.academy.api.server.ability.SkillTuning;
 import org.academy.internal.common.ability.meltdowner.skills.lv2.MiningBeam;
+import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
+import org.academy.internal.server.ability.AbilityEffectPolicy;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.jspecify.annotations.Nullable;
 import java.util.UUID;
@@ -90,14 +92,16 @@ public final class MeltdownerBeamActions {
                         BeamMeltEffects.meltHit(level, target, segment.start(), segment.end(), coreRadius(skill));
                 }).build();
         var attack = LinearReflectionResolver.resolve(level, path, payload);
-        if (pulse.destroysBlocks()) {
+        var destroysBlocks = pulse.destroysBlocks() && DestroyBlocksSetting.canDestroyBlocks(owner, skill)
+                && AbilityEffectPolicy.blockDestruction(level) != AbilityEffectPolicy.Decision.DENY;
+        if (destroysBlocks) {
             attack = attack.limitOutboundLength(destroyPulseBlocks(level, owner, owner, attack.outbound(), pulse));
         }
         if (pulse.destroysProjectiles()) destroyProjectiles(level, owner, attack.outbound());
         var outbound = LinearAttackExecutor.executeOutbound(level, attack, payload);
         if (attack.isRedirected()) {
             var reflector = attack.reflectionCandidate().orElseThrow().reflector();
-            if (pulse.destroysBlocks()) {
+            if (destroysBlocks) {
                 attack = attack.limitReturnLength(destroyPulseBlocks(level, reflector instanceof ServerPlayer player ? player : owner, owner,
                         attack.returnSegment().orElseThrow(), pulse));
             }

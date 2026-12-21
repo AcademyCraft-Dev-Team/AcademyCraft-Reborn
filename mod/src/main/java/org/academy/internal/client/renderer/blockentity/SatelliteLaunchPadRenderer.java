@@ -6,6 +6,7 @@ import com.geckolib.renderer.base.GeoRenderState;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import org.academy.internal.client.render.overlay.WorldLineOverlayPass;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
@@ -100,7 +101,7 @@ public final class SatelliteLaunchPadRenderer
         float y0 = 0.01f;
         float y1 = height;
 
-        var effects = renderTasks;
+        var effects = WorldLineOverlayPass.blockEffects(renderTasks);
         effects.submitCustomGeometry(poseStack, Render.RenderTypes.POS_COLOR_QUADS_NO_DEPTH_WRITE, (pose, consumer) -> {
             Matrix4f matrix = pose.pose();
             quad(consumer, matrix, r, g, b, x0, y1, z0, x1, y1, z0, x1, y1, z1, x0, y1, z1);

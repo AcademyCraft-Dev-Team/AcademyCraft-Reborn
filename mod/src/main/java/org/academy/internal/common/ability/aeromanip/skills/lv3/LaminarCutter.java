@@ -503,14 +503,15 @@ public final class LaminarCutter extends Skill {
             var bladeNormal = direction.cross(bladeRight).normalize();
             var halfWidth = bladeHalfWidth(tier);
             var bladeArea = new BladeArea(bladeRight, bladeNormal, halfWidth);
-            var source = SkillDamageSource.of(player, Skills.LAMINAR_CUTTER.get(), DamageTypes.LAMINAR_CUT);
+            var source = tier == AeromanipChargeTier.FULL
+                    ? new DamageTypes.FullLaminarCut(player, Skills.LAMINAR_CUTTER.get())
+                    : SkillDamageSource.of(player, Skills.LAMINAR_CUTTER.get(), DamageTypes.LAMINAR_CUT);
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_BREEZE_FLICK, 9);
             level.playSound(null, BlockPos.containing(origin),
                     SoundEvents.AIRFLOW_IMPACT.get(),
                     SoundSource.PLAYERS, 0.65f, 1.15f);
 
             var flatDamage = baseDamage(tier)
-                    * context.system().getPlayerAbilityPowerMultiplier(player.getUUID())
                     * context.system().getPlayerDamageMultiplier(player.getUUID())
                     * damageScale;
             if (tier != AeromanipChargeTier.INSTANT) {
@@ -538,6 +539,7 @@ public final class LaminarCutter extends Skill {
                 var maximumHealthPart = maximumHealthDamage(tier, target.getMaxHealth()) * damageScale;
                 var damage = flatDamage + maximumHealthPart;
                 var hurt = EntityCutEffects.apply(target, cutPlane, () -> tier == AeromanipChargeTier.FULL
+                        && !(target instanceof ServerPlayer)
                         ? DamageComposition.withMaximumHealthPart(target, source, maximumHealthPart,
                                 () -> SkillDamageUtil.applyDirect(level, target, source, damage))
                         : DamageComposition.hurt(target, level, source, damage, maximumHealthPart));

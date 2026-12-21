@@ -1,5 +1,7 @@
 package org.academy.mixin.common;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -9,9 +11,11 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.portal.TeleportTransition;
 import org.academy.api.server.damage.DamageRuleExtensions;
+import org.academy.internal.common.ability.accelerator.reflection.VectorAttackScope;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.entitycontrol.ImagineBreakerHealthAccess;
+import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
 import org.academy.internal.server.damage.DefenseFeedbackSuppression;
 import org.academy.internal.server.effect.EntityCutEffectRuntime;
 import org.spongepowered.asm.mixin.Mixin;
@@ -94,6 +98,16 @@ public abstract class MixinServerPlayer extends Player implements ImagineBreaker
         if (DefenseFeedbackSuppression.isSuppressed((ServerPlayer) (Object) this)) ci.cancel();
     }
 
+    @WrapMethod(method = "hurtServer")
+    private boolean academy$vectorAttack(ServerLevel level, DamageSource source, float damage, Operation<Boolean> original) {
+        return VectorAttackScope.attack((ServerPlayer) (Object) this, source, () -> original.call(level, source, damage));
+    }
+
+    @WrapMethod(method = "isInvulnerableTo")
+    private boolean academy$vectorQuery(ServerLevel level, DamageSource source, Operation<Boolean> original) {
+        return VectorAttackScope.query((ServerPlayer) (Object) this, source, () -> original.call(level, source));
+    }
+
     @SuppressWarnings("UnnecessarySuperQualifier")
     @Redirect(
             method = "hurtServer",
@@ -103,6 +117,7 @@ public abstract class MixinServerPlayer extends Player implements ImagineBreaker
             )
     )
     public boolean redirectHurtServer(Player instance, ServerLevel level, DamageSource source, float damage) {
+        if (TrueDamageCompatibility.isHurtProbe(instance, source)) return super.hurtServer(level, source, damage);
         var pair = VectorReflection.Server.hurtServer(instance, level, source, damage);
         if (!pair.getLeft()) {
             if (VectorReflection.Server.usesFullInstanceProtection((ServerPlayer) (Object) this)) return false;

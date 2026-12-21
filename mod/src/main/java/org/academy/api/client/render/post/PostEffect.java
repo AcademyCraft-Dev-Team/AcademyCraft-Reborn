@@ -66,5 +66,6 @@ public final class PostEffect {
     public static void close() {
         PRE_PHASE.close();
         POST_PHASE.close();
+        MAIN_SCENE.destroyBuffers();
     }
 }

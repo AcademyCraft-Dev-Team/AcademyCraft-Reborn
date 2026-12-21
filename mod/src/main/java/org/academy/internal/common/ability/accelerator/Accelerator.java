@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
@@ -322,12 +323,10 @@ public final class Accelerator extends AbilityCategory {
                 BLACK_ATTACKS.entrySet().removeIf(entry -> {
                     var playback = entry.getValue();
                     playback.timeline.advance(now);
-                    if (!(minecraft.level.getEntity(entry.getKey()) instanceof Player player))
+                    if (!(minecraft.level.getEntity(entry.getKey()) instanceof LivingEntity actor))
                         return playback.entitySeen || now - playback.receivedAt > 0.5;
                     playback.entitySeen = true;
-                    if (!player.isAlive()) return true;
-
-                    return false;
+                    return !actor.isAlive();
                 });
                 var level = minecraft.level;
                 for (var timeline : SWEEP_ANIMATIONS.values()) {
@@ -344,6 +343,7 @@ public final class Accelerator extends AbilityCategory {
                 for (var timeline : SWEEP_ANIMATIONS.values()) timeline.clear();
                 BLACK_TO_WHITE_TRANSITIONS.clear();
                 WhiteWingVfxClient.clear();
+                WingTornadoGraphVfx.clear();
                 BLACK_GRAPHS.values().forEach(ActiveEffect::stop);
                 BLACK_GRAPHS.clear();
                 BLACK_VISUALS.clear();
@@ -362,7 +362,6 @@ public final class Accelerator extends AbilityCategory {
                 var roots = WingAvatarRegistry.bodyEntries();
                 sampleBlackGraphs(ctx, roots);
                 WhiteWingVfxClient.sample(ctx, roots);
-                if (roots.isEmpty()) return;
                 WingTornadoGraphVfx.sync(ctx, roots);
             }
 
@@ -371,12 +370,16 @@ public final class Accelerator extends AbilityCategory {
                 return true;
             }
 
-            static boolean isActive(Player player, WingKind kind) {
+            static boolean isActive(LivingEntity actor, WingKind kind) {
                 return switch (kind) {
-                    case STORM -> player.getData(AttachmentTypes.ACTIVATED_STORM_WING);
-                    case BLACK -> player.getData(AttachmentTypes.ACTIVATED_BLACK_WING);
-                    case WHITE -> player.getData(AttachmentTypes.ACTIVATED_WHITE_WING);
-                    case PLATINUM -> player.getData(AttachmentTypes.ACTIVATED_PLATINUM_WING);
+                    case STORM -> actor.getData(AttachmentTypes.ACTIVATED_STORM_WING);
+                    case BLACK -> {
+                        var playback = BLACK_ATTACKS.get(actor.getId());
+                        yield actor.getData(AttachmentTypes.ACTIVATED_BLACK_WING)
+                                || !(actor instanceof Player) && playback != null && playback.timeline.hasEvents();
+                    }
+                    case WHITE -> actor.getData(AttachmentTypes.ACTIVATED_WHITE_WING);
+                    case PLATINUM -> actor.getData(AttachmentTypes.ACTIVATED_PLATINUM_WING);
                 };
             }
 
@@ -400,16 +403,19 @@ public final class Accelerator extends AbilityCategory {
                 var camera = ctx.cameraPos();
                 var frustum = new FrustumIntersection(new Matrix4f(ctx.projectionMatrix())
                         .mul(ctx.viewRotationMatrix()));
-                var players = new ArrayList<Player>(level.players());
-                players.sort(Comparator.comparingDouble(player -> player == minecraft.player ? -1e12
+                var actors = new ArrayList<LivingEntity>(level.players());
+                for (var id : capturedRoots.keySet()) {
+                    if (level.getEntity(id) instanceof LivingEntity actor && !(actor instanceof Player)) actors.add(actor);
+                }
+                actors.sort(Comparator.comparingDouble(player -> player == minecraft.player ? -1e12
                         : player.distanceToSqr(camera.x, camera.y, camera.z)
                         - (BLACK_ATTACKS.containsKey(player.getId()) && BLACK_ATTACKS.get(player.getId()).timeline.hasEvents() ? 256 : 0)));
-                BLACK_BUDGET.beginFrame((int) players.stream().filter(player -> isActive(player, WingKind.BLACK)
+                BLACK_BUDGET.beginFrame((int) actors.stream().filter(player -> isActive(player, WingKind.BLACK)
                         || BLACK_TO_WHITE_TRANSITIONS.containsKey(player.getId())).count());
                 blackVisibleCount = 0;
                 BLACK_GRAPHS.values().forEach(effect -> effect.setFrameVisible(false));
                 var retained = new HashSet<Integer>();
-                for (var player : players) {
+                for (var player : actors) {
                     var transition = transitionProjection(player.getId(), ctx.gameTime());
                     var active = isActive(player, WingKind.BLACK);
                     if ((!active && transition == null) || !player.isAlive()) continue;
@@ -1077,9 +1083,16 @@ public final class Accelerator extends AbilityCategory {
             private static @Nullable ActiveEffect ascensionEffect;
             private static @Nullable TornadoGeometry ascensionGeometry;
 
+            private static void clear() {
+                STABLE_EFFECTS.values().forEach(ActiveEffect::stop);
+                STABLE_EFFECTS.clear();
+                if (ascensionEffect != null) ascensionEffect.stop();
+                ascensionEffect = null;
+            }
+
             public static void sync(FrameContext ctx, Map<Integer, Matrix4f> roots) {
                 var level = Minecraft.getInstance().level;
-                if (level == null) return;
+                if (level == null || !VfxGraphManager.INSTANCE.isInitialized()) return;
                 var cameraPos = ctx.cameraPos();
                 var currentTick = ctx.gameTime();
                 for (var kind : WingKind.values()) {
@@ -1087,7 +1100,7 @@ public final class Accelerator extends AbilityCategory {
                     var geometry = STABLE_GEOMETRY.computeIfAbsent(kind, k -> new TornadoGeometry(k, false));
                     var visible = false;
                     for (var root : roots.entrySet()) {
-                        if (!(level.getEntity(root.getKey()) instanceof Player player)) continue;
+                        if (!(level.getEntity(root.getKey()) instanceof LivingEntity player) || !player.isAlive()) continue;
                         if (kind == WingKind.WHITE && WhiteWingVfxClient.hasState(player.getId())) continue;
                         var active = WingVfx.isActive(player, kind);
                         if (active || WingVfx.isTransitionWing(kind,
@@ -1097,7 +1110,7 @@ public final class Accelerator extends AbilityCategory {
                         }
                     }
                     var effect = STABLE_EFFECTS.get(kind);
-                    if (visible && effect == null) {
+                    if (visible && (effect == null || effect.isStopped())) {
                         var spawned = VfxGraphManager.INSTANCE.spawn(stableAsset(kind), new Vector3f());
                         spawned.setAlwaysVisible(true);
                         spawned.bindInstanceGeometry(geometry);
@@ -1111,14 +1124,14 @@ public final class Accelerator extends AbilityCategory {
                 if (ascensionGeometry == null) ascensionGeometry = new TornadoGeometry(WingKind.WHITE, true);
                 var ascensionVisible = false;
                 for (var root : roots.entrySet()) {
-                    if (!(level.getEntity(root.getKey()) instanceof Player player)) continue;
+                    if (!(level.getEntity(root.getKey()) instanceof LivingEntity player) || !player.isAlive()) continue;
                     var transition = WingVfx.transitionProjection(player.getId(), currentTick);
                     if (transition != null && transition.ascension().visible()) {
                         ascensionVisible = true;
                         break;
                     }
                 }
-                if (ascensionVisible && ascensionEffect == null) {
+                if (ascensionVisible && (ascensionEffect == null || ascensionEffect.isStopped())) {
                     var spawned = VfxGraphManager.INSTANCE.spawn(
                             AcademyCraft.academy("vfxgraph/wing_tornado_ascension"), new Vector3f());
                     spawned.setAlwaysVisible(true);
@@ -1168,7 +1181,7 @@ public final class Accelerator extends AbilityCategory {
                     var currentTick = level.getGameTime() + partialTick;
                     var required = 0;
                     for (var root : roots.entrySet()) {
-                        if (!(level.getEntity(root.getKey()) instanceof Player player)) continue;
+                        if (!(level.getEntity(root.getKey()) instanceof LivingEntity player) || !player.isAlive()) continue;
                         var transition = WingVfx.transitionProjection(player.getId(), currentTick);
                         if (ascension) {
                             if (transition == null || !transition.ascension().visible()) continue;
@@ -1188,7 +1201,7 @@ public final class Accelerator extends AbilityCategory {
                     instances.clear();
                     var worldRoot = new Matrix4f();
                     for (var root : roots.entrySet()) {
-                        if (!(level.getEntity(root.getKey()) instanceof Player player)) continue;
+                        if (!(level.getEntity(root.getKey()) instanceof LivingEntity player) || !player.isAlive()) continue;
                         var effectTime = player.tickCount + partialTick;
                         if (ascension) {
                             var transition = WingVfx.transitionProjection(player.getId(), currentTick);

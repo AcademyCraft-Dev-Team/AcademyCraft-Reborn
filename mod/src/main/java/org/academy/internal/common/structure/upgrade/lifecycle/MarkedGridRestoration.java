@@ -425,7 +425,6 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
         var host = access.host();
         var owner = player(access);
         var entityManager = host.entityManager;
-        @SuppressWarnings("unchecked")
         var entityStorage = entityManager.sectionStorage;
         var inspectedChunks = new HashSet<Long>();
         AABB area = null;
@@ -434,7 +433,10 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
                     || owner != null && !host.mayInteract(owner, cell.target())) return false;
             var box = new AABB(cell.target()).deflate(1e-5);
             long chunk = new net.minecraft.world.level.ChunkPos(cell.target().getX() >> 4, cell.target().getZ() >> 4).pack();
-            if (!entityManager.areEntitiesLoaded(chunk)) return false;
+            if (!entityManager.areEntitiesLoaded(chunk)) {
+                entityManager.ensureChunkQueuedForLoad(chunk);
+                return false;
+            }
             if (inspectedChunks.add(chunk) && entityStorage.getExistingSectionsInChunk(chunk)
                     .flatMap(section -> section.getEntities()).filter(entity -> !entity.isRemoved())
                     .anyMatch(entity -> cells.stream().anyMatch(candidate -> entity.getBoundingBox()

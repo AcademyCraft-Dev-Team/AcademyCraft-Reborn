@@ -18,6 +18,11 @@ import org.academy.internal.server.entity.CommittedDeathNotifications;
 
 public final class DamageObservationBinding implements HealthDamageObservations.Provider {
     @Override
+    public java.util.Optional<Boolean> reduceSkill(LivingEntity subject, DamageSource source, float amount) {
+        return ProgramDamage.reduceSkill(subject, source, amount);
+    }
+
+    @Override
     public boolean bypassesAbsorption(DamageSource source) {
         return DamageTypes.bypassesAbsorption(source);
     }

@@ -170,10 +170,10 @@ public final class LiveStructureDamage implements StructureDamage {
                 if (!path.targets().includes(domain.handle().reference())) continue;
                 var pose = domain.handle().pose();
                 addPathCursor(cursors, domain, pose.worldToLocalPoint(path.start()), pose.worldToLocalPoint(path.end()),
-                        path.radius(), domain.localBounds());
+                        path.radius(), domain.localBounds(), null);
             }
             if (path.targets().host()) addPathCursor(cursors, null, path.start(), path.end(), path.radius(),
-                    new AABB(-30_000_000, host.getMinY(), -30_000_000, 30_000_000, host.getMaxY(), 30_000_000));
+                    new AABB(-30_000_000, host.getMinY(), -30_000_000, 30_000_000, host.getMaxY(), 30_000_000), op.cutRegion);
             var selected = new ArrayList<PathTarget>();
             int pendingGeometry = 0;
             while (!cursors.isEmpty() && cursors.peek().cells.frontier() < limit) {
@@ -195,10 +195,6 @@ public final class LiveStructureDamage implements StructureDamage {
                 var position = domain == null ? cell.position() : domain.position(cell.position());
                 try {
                     if (domain == null && StructureBackendRouter.privateBlockPosition(host, position)) continue;
-                    if (op.cutRegion != null && domain == null
-                            && !op.cutRegion.intersects(new AABB(position), HOST_POSE)) {
-                        continue;
-                    }
                     if (org.academy.internal.common.structure.transaction.PayloadIsolation.locked(level, position)
                             || (domain == null ? !loaded(level, position) : !domain.current() || domain.chunk(position) == null)) {
                         throw new IllegalStateException("damage_path_unavailable_cell");
@@ -356,8 +352,9 @@ public final class LiveStructureDamage implements StructureDamage {
     }
 
     private static void addPathCursor(PriorityQueue<PathCursor> cursors, @Nullable DamageDomain domain,
-                                     Vec3 start, Vec3 end, double radius, AABB bounds) {
-        var cursor = new DamagePathRegion.Cursor(start, end, radius + PATH_SHAPE_MARGIN, bounds);
+                                     Vec3 start, Vec3 end, double radius, AABB bounds, @Nullable DamageCutRegion cut) {
+        var cursor = new DamagePathRegion.Cursor(start, end, radius + PATH_SHAPE_MARGIN, bounds,
+                box -> cut == null || cut.intersects(box, HOST_POSE));
         if (cursor.hasNext()) cursors.add(new PathCursor(domain, cursor));
     }
 

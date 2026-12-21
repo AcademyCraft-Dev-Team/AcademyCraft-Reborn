@@ -55,6 +55,11 @@ public final class FrozenExecutionClient {
         return effect != null && effect.visual != null && effect.visual.ready();
     }
 
+    public static boolean hasFrozenVisual(UUID targetId) {
+        return ACTIVE.values().stream().anyMatch(effect -> effect.targetId.equals(targetId)
+                && effect.visual != null && !effect.visual.failed());
+    }
+
     public static int frozenTriangles(UUID executionId) {
         var effect = ACTIVE.get(executionId);
         return effect == null || effect.visual == null ? 0 : effect.visual.snapshot().mesh().triangles().size();

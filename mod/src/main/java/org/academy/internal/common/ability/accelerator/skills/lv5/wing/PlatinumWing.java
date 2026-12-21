@@ -398,9 +398,7 @@ public final class PlatinumWing extends Skill {
                 if (!Float.isFinite(trueMaxHealth) || trueMaxHealth <= 0.0f) {
                     trueMaxHealth = living.getMaxHealth();
                 }
-                var damage = trueMaxHealth * 0.15f
-                        * AbilitySystemServer.getSystem(player)
-                        .getPlayerDamageMultiplier(player.getUUID());
+                var damage = trueMaxHealth * 0.15f;
                 var bossSource = SkillDamageSource.of(player, skill, DamageTypes.VEC);
 
                 var applied = DamageComposition.withMaximumHealthPart(
