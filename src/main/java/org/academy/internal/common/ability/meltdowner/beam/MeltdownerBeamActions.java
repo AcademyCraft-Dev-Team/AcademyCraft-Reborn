@@ -21,6 +21,8 @@ import org.academy.internal.common.ability.shared.linear.*;
 import org.academy.internal.common.ability.meltdowner.skills.lv1.RadiationIntensify;
 import org.academy.internal.common.ability.meltdowner.skills.lv2.MiningBeam;
 import org.academy.internal.common.ability.meltdowner.skills.lv4.ParticleWaveCannon;
+import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
+import org.academy.api.server.ability.AbilityEffectPolicy;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.jspecify.annotations.Nullable;
 
@@ -91,14 +93,16 @@ public final class MeltdownerBeamActions {
                         BeamMeltEffects.meltHit(level, target, segment.start(), segment.end(), coreRadius(skill));
                 }).build();
         var attack = LinearReflectionResolver.resolve(level, path, payload);
-        if (pulse.destroysBlocks()) {
+        var destroysBlocks = pulse.destroysBlocks() && DestroyBlocksSetting.canDestroyBlocks(owner, skill)
+                && AbilityEffectPolicy.blockDestruction(level) != AbilityEffectPolicy.Decision.DENY;
+        if (destroysBlocks) {
             attack = attack.limitOutboundLength(destroyPulseBlocks(level, owner, owner, attack.outbound(), pulse));
         }
         if (pulse.destroysProjectiles()) destroyProjectiles(level, owner, attack.outbound());
         var outbound = LinearAttackExecutor.executeOutbound(level, attack, payload);
         if (attack.isRedirected()) {
             var reflector = attack.reflectionCandidate().orElseThrow().reflector();
-            if (pulse.destroysBlocks()) {
+            if (destroysBlocks) {
                 attack = attack.limitReturnLength(destroyPulseBlocks(level, attack.reflectionCandidate().orElseThrow().terrainActor(owner), owner,
                         attack.returnSegment().orElseThrow(), pulse));
             }

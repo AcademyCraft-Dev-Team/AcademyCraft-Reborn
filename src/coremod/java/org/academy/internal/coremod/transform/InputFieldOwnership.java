@@ -18,13 +18,17 @@ final class InputFieldOwnership {
     InputFieldOwnership(BytecodeProvider bytecode) { this.bytecode = bytecode; }
 
     boolean isInputField(ClassNode current, FieldInsnNode field) {
-        var key = field.owner + "." + field.name + field.desc;
+        return inherits(current, field.owner, INPUT, field.name, field.desc);
+    }
+
+    boolean inherits(ClassNode current, String start, String target, String name, String desc) {
+        var key = target + ":" + start + "." + name + desc;
         var known = cache.get(key);
         if (known != null) return known;
-        String owner = field.owner;
+        String owner = start;
         var visited = new HashSet<String>();
         while (owner != null && visited.add(owner)) {
-            if (owner.equals(INPUT)) { cache.put(key, true); return true; }
+            if (owner.equals(target)) { cache.put(key, true); return true; }
             try {
                 var node = current;
                 if (!owner.equals(current.name)) {
@@ -33,8 +37,8 @@ final class InputFieldOwnership {
                             ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
                 }
                 // A same-named field declared by a subclass is its own storage.
-                if (node.fields.stream().anyMatch(declared -> declared.name.equals(field.name)
-                        && declared.desc.equals(field.desc))) break;
+                if (node.fields.stream().anyMatch(declared -> declared.name.equals(name)
+                        && declared.desc.equals(desc))) break;
                 owner = node.superName;
             } catch (ClassNotFoundException unavailable) {
                 break;

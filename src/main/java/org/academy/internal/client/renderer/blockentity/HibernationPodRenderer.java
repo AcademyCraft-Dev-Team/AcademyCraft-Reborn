@@ -50,7 +50,11 @@ public final class HibernationPodRenderer
         if (!Boolean.TRUE.equals(asGeo(renderState).getOrDefaultGeckolibData(IS_MAIN, false))) {
             return;
         }
+        poseStack.pushPose();
+        poseStack.translate(0.001F, 0, 0.001F);
+        poseStack.scale(0.998F, 1, 0.998F);
         super.submit(renderState, poseStack, renderTasks, cameraRenderState);
+        poseStack.popPose();
     }
 
     @Override

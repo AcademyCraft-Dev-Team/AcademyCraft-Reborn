@@ -1,0 +1,17 @@
+net/minecraft/world/entity/Entity.tick()V
+net/minecraft/world/entity/LivingEntity.tick()V
+net/minecraft/client/player/LocalPlayer.tick()V
+net/minecraft/client/player/LocalPlayer.aiStep()V
+net/minecraft/client/Minecraft.startAttack()Z
+net/minecraft/client/Minecraft.startUseItem()V
+net/minecraft/client/Minecraft.continueAttack(Z)V
+net/minecraft/client/Minecraft.handleKeybinds()V
+net/minecraft/client/player/KeyboardInput.tick()V
+net/minecraft/client/KeyMapping.isDown()Z
+net/minecraft/client/KeyMapping.consumeClick()Z
+net/minecraft/client/MouseHandler.onButton(JLnet/minecraft/client/input/MouseButtonInfo;I)V
+net/minecraft/client/MouseHandler.onScroll(JDD)V
+net/minecraft/client/MouseHandler.turnPlayer(D)V
+net/minecraft/server/level/ServerPlayerGameMode.useItem(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;
+net/minecraft/server/level/ServerPlayerGameMode.useItemOn(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;
+net/minecraft/server/level/ServerPlayerGameMode.handleBlockBreakAction(Lnet/minecraft/core/BlockPos;Lnet/minecraft/network/protocol/game/ServerboundPlayerActionPacket$Action;Lnet/minecraft/core/Direction;II)V

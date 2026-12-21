@@ -1,5 +1,7 @@
 package org.academy.internal.client.ability;
 
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
+import org.academy.api.client.input.InputSystem;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -58,7 +60,8 @@ public final class AbilityAttackInput {
             return;
         }
         if (!attack.getKey().equals(heldKey)) heldKey = null;
-        if (pressed || heldKey != null || attack.isDown()) {
+        boolean held = ControlSovereignty.inputGuard(minecraft.player) ? InputSystem.isPhysicalDown(attack) : heldKey != null;
+        if (pressed || held || attack.isDown()) {
             // A raw press and its vanilla click are one intent. Server cooldowns govern repetition.
             MisakaNetworkClient.send(PlayerLeftClickSwingPacket.INSTANCE);
         }

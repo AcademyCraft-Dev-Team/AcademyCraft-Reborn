@@ -1,5 +1,9 @@
 package org.academy.mixin.client;
 
+import org.academy.internal.client.ability.ActionReplay;
+import org.academy.internal.client.ability.InputSovereignty;
+import net.minecraft.client.KeyMapping;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.platform.Window;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -32,6 +36,33 @@ public abstract class MixinMinecraft {
     private Window window;
 
     @Shadow protected int missTime;
+
+    @WrapOperation(method = "handleKeybinds", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/KeyMapping;isDown()Z"))
+    private boolean academy$heldInput(KeyMapping key, Operation<Boolean> original) {
+        return InputSovereignty.held(key, original.call(key));
+    }
+
+    @WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;handleKeybinds()V"))
+    private void academy$probeKeybinds(Minecraft mc, Operation<Void> original) {
+        ActionReplay.begin(mc);
+        original.call(mc);
+        ActionReplay.finish(mc);
+    }
+
+    @Inject(method = "startAttack", at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/client/ClientHooks;onClickInput"))
+    private void academy$attackReached(CallbackInfoReturnable<Boolean> cir) {
+        ActionReplay.markAttack();
+    }
+
+    @Inject(method = "continueAttack", at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/client/ClientHooks;onClickInput"))
+    private void academy$mineReached(CallbackInfo ci) {
+        ActionReplay.markAttack();
+    }
+
+    @Inject(method = "startUseItem", at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/client/ClientHooks;onClickInput"))
+    private void academy$useReached(CallbackInfo ci) {
+        ActionReplay.markUse();
+    }
     @Shadow @Final private DeltaTracker.Timer deltaTracker;
 
     @WrapMethod(method = "renderFrame")
@@ -72,6 +103,7 @@ public abstract class MixinMinecraft {
             return;
         }
         if (SubLevelClientInteraction.attack((Minecraft) (Object) this)) {
+            ActionReplay.markAttack();
             cir.setReturnValue(false);
             return;
         }
@@ -105,6 +137,7 @@ public abstract class MixinMinecraft {
             return;
         }
         if (SubLevelClientInteraction.use((Minecraft) (Object) this)) {
+            ActionReplay.markUse();
             ci.cancel();
             return;
         }
@@ -131,6 +164,7 @@ public abstract class MixinMinecraft {
     @Inject(method = "close", at = @At("HEAD"), require = 0)
     private void close(CallbackInfo ci) {
         VectorReflectionClientRuntime.shutdown();
+        org.academy.AcademyCraftClient.closeClientResources();
         MentalIntrusionClientState.clearLocal();
         MentalResistanceClientState.clearLocal();
         PlayerControlClientState.clearLocal();

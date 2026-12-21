@@ -276,14 +276,21 @@ public final class DamageCompletionGameTests {
         private static final MapCodec<CompletionTest> CODEC = TestData.CODEC.xmap(CompletionTest::new, CompletionTest::info);
         private CompletionTest(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
         @Override public void run(GameTestHelper helper) {
+            var origin = helper.absolutePos(new net.minecraft.core.BlockPos(3, 3, 3));
             var player = CapturedProgramPlayer.create(helper.getLevel(), UUID.randomUUID(), "damage-receipt",
-                    helper.absoluteVec(new Vec3(3, 3, 3)));
+                    new Vec3((origin.getX() & ~15) + 1.5, origin.getY(), (origin.getZ() & ~15) + 5.5));
+            var chunk = player.player().chunkPosition();
+            var owned = helper.getLevel().setChunkForced(chunk.x(), chunk.z(), true);
             try {
                 var fixture = verify(player.player());
                 helper.runAfterDelay(25, () -> {
                     try (fixture; player) { fixture.verifyCleanup(); helper.succeed(); }
+                    finally {
+                        if (owned) helper.getLevel().setChunkForced(chunk.x(), chunk.z(), false);
+                    }
                 });
             } catch (RuntimeException | Error failure) {
+                if (owned) helper.getLevel().setChunkForced(chunk.x(), chunk.z(), false);
                 player.close();
                 throw failure;
             }

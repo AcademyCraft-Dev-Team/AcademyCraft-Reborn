@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.aeromanip.skills.lv3;
 
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
+
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
 
@@ -234,12 +236,14 @@ public final class AtmosphereShield extends Skill {
         }
 
         private static void start(ServerPlayer player) {
+            ControlSovereignty.maintain(player, Skills.ATMOSPHERE_SHIELD.get().getKey(), true);
             if (ACTIVE.add(player)) {
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_DOME_HOLD, 10);
             }
         }
 
         private static void stop(ServerPlayer player) {
+            ControlSovereignty.maintain(player, Skills.ATMOSPHERE_SHIELD.get().getKey(), false);
             ACTIVE.remove(player);
         }
     }

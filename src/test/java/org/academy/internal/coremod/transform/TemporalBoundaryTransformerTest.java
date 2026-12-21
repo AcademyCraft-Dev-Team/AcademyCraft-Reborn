@@ -4,8 +4,10 @@ import org.academy.internal.server.time.TemporalBoundaryProtection;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.MethodNode;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.lang.invoke.MethodHandles;
@@ -15,6 +17,23 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class TemporalBoundaryTransformerTest {
+    @Test void incompleteMergedMetadataDoesNotIdentifyAForeignHandler() {
+        var node = new ClassNode();
+        var method = new MethodNode(Opcodes.ACC_PUBLIC, "handler", "()V", null, null);
+        node.methods.add(method);
+        var merged = new AnnotationNode("Lorg/spongepowered/asm/mixin/transformer/meta/MixinMerged;");
+        method.visibleAnnotations = List.of(merged);
+        assertMissingSource(node, method);
+        merged.values = List.of("mixin");
+        assertMissingSource(node, method);
+    }
+
+    private static void assertMissingSource(ClassNode node, MethodNode method) {
+        assertEquals(0, TemporalBoundaryTransformer.rewrite(node, m -> true, "Guard", "protect", -1,
+                source -> fail("Unexpected source: " + source)));
+        assertNull(MixinInjectorMetadata.string(method.visibleAnnotations.getFirst(), "mixin"));
+    }
+
     public static boolean immune;
     public static CallbackInfo protect(CallbackInfo original) {
         return TemporalBoundaryProtection.protectCallback(original, immune);

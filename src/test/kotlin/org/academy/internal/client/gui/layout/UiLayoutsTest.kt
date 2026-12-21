@@ -72,6 +72,8 @@ class UiLayoutsTest {
             assertTrue(body.modeDescription.bottom <= body.forcedMovement.y)
             assertTrue(body.forcedMovement.bottom < body.bodyRule.y)
             assertTrue(body.search.bottom <= body.effects.viewport.y)
+            assertEquals(3, body.libraryTabs.size)
+            assertTrue(body.libraryTabs.last().bottom <= body.search.y)
             assertTrue(body.effects.viewport.right < body.splitRule.x)
             assertTrue(body.effects.viewport.width > body.rulePanes.sumOf { it.list.viewport.width })
             val first = body.effects.row(0)!!
@@ -200,6 +202,27 @@ class UiLayoutsTest {
             val toggle = ChunkMapSelection.candidate(selection.source(), overworld, ChunkMapSelection.Edit.TOGGLE,
                 point, point, 5)
             assertEquals(valid, toggle.valid())
+        }
+    }
+
+    @Test
+    fun `tag panes share the full width and keep their own controls at the minimum size`() {
+        for ((width, height) in listOf(248 to 196, 328 to 196, 366 to 218, 427 to 240, 854 to 480)) {
+            val layout = buildReflectionFilterLayout(width, height, 26)
+            val body = layout.body!!
+            assertTrue(body.search.right < body.tagRefresh.x)
+            assertEquals(2, body.tagPanes.size)
+            assertEquals(layout.done.right, body.tagPanes.last().list.viewport.right)
+            assertTrue(body.tagPanes.first().list.viewport.right < body.tagPanes.last().list.viewport.x)
+            for (pane in body.tagPanes) {
+                assertTrue(pane.heading.hasArea && pane.heading.y >= body.tagRefresh.bottom)
+                assertTrue(pane.heading.bottom <= pane.list.viewport.y || pane.heading.right < pane.action.x)
+                assertTrue(pane.list.visibleRows >= 1)
+                assertTrue(pane.list.viewport.bottom < pane.action.y)
+                assertTrue(pane.action.x >= pane.list.viewport.x)
+                assertEquals(pane.list.viewport.right, pane.action.right)
+                assertTrue(pane.action.bottom < layout.footerRule.y)
+            }
         }
     }
 

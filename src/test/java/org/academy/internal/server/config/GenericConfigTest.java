@@ -3,6 +3,8 @@ package org.academy.internal.server.config;
 import com.google.gson.GsonBuilder;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -18,6 +20,7 @@ class GenericConfigTest {
         assertTrue(config.worldgen.generateImagPhaseLakes);
         assertEquals(2, config.friendlyFire.ctaWhitelist.size());
         assertTrue(config.friendlyFire.ctaWhitelist.contains("tamed"));
+        assertEquals(List.of("*"), config.general.reflectionTagPrefixes);
     }
 
     @Test

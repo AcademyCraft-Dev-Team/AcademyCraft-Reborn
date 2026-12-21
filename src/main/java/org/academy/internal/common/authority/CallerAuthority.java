@@ -147,6 +147,12 @@ public final class CallerAuthority {
         public boolean isOriginalClass(Class<?> type) { return !merged && declaringClass == type; }
     }
 
+    public static String sourceName(StackWalker.StackFrame frame) {
+        var type = frame.getDeclaringClass();
+        if (!type.getName().startsWith("net.minecraft.")) return type.getName();
+        return MERGED_METHODS.get(type).getOrDefault(frame.getMethodName() + frame.getDescriptor(), type.getName());
+    }
+
     public static Caller frame(StackWalker.StackFrame frame) {
         var type = frame.getDeclaringClass();
         var method = frame.getMethodName();

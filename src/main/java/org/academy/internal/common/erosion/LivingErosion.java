@@ -79,6 +79,33 @@ public final class LivingErosion {
         return hit == null ? Optional.empty() : Optional.of(frame.offset(hit.getLocation()).add(entity.position()));
     }
 
+    public static Vec3 aimPoint(LivingEntity entity) {
+        var grid = entity.getExistingDataOrNull(AttachmentTypes.LIVING_EROSION.get());
+        if (grid == null || grid.count() == 0) return entity.getBoundingBox().getCenter();
+        return entity.position().add(Frame.of(entity, 1).offset(nearestSolid(grid)));
+    }
+
+    static Vec3 nearestSolid(MaterialGrid grid) {
+        var best = Vec3.ZERO;
+        var distance = Integer.MAX_VALUE;
+        var size = MaterialGrid.SIZE;
+        for (int y = 0; y < size; y++) {
+            int dy = 2 * y + 1 - size;
+            for (int x = 0; x < size; x++) {
+                int dx = 2 * x + 1 - size;
+                for (int z = 0; z < size; z++) {
+                    int dz = 2 * z + 1 - size;
+                    int d = dx * dx + dy * dy + dz * dz;
+                    if (d < distance && grid.solid(x, y, z)) {
+                        best = new Vec3((x + .5) / size, (y + .5) / size, (z + .5) / size);
+                        distance = d;
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
     public static boolean contacts(LivingEntity entity, Vec3 start, Vec3 end, float radius) {
         if (entity instanceof net.minecraft.world.entity.monster.zombie.Zombie zombie && ZombieErosion.supported(zombie)
                 && zombie.hasData(AttachmentTypes.ZOMBIE_EROSION)) {

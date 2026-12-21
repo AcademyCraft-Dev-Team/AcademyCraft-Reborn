@@ -37,6 +37,7 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.MaxHealthDamage;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.util.ViewTargetScanner;
 import org.academy.api.server.ability.AbilityCastPresentation;
@@ -283,7 +284,11 @@ public class BloodflowReverse extends Skill {
         private static final String EFFECT_KEY = "bloodflow_reverse_level";
 
         public static float calculateDamage(float maxHealth) {
-            return DAMAGE.calculate(maxHealth);
+            return calculateDamage(maxHealth, 1.0f);
+        }
+
+        public static float calculateDamage(float maxHealth, float multiplier) {
+            return DAMAGE.calculate(maxHealth, multiplier);
         }
 
         @SubscribePacket
@@ -301,6 +306,12 @@ public class BloodflowReverse extends Skill {
         }
 
         public static void applyHit(LivingEntity actor, LivingEntity target, int milestone) {
+            var multiplier = actor instanceof ServerPlayer player
+                    ? AbilitySystemServer.getSystem(player).getPlayerDamageMultiplier(player.getUUID()) : 1.0f;
+            applyHit(actor, target, milestone, multiplier);
+        }
+
+        public static void applyHit(LivingEntity actor, LivingEntity target, int milestone, float multiplier) {
             if (!(actor.level() instanceof ServerLevel level) || !target.isAlive()
                     || target.isRemoved() || target.level() != level) return;
             var newStacks = getBloodflowStacks(target) + 1;
@@ -310,7 +321,7 @@ public class BloodflowReverse extends Skill {
             float maximum = target.getMaxHealth();
             // Unbounded vitality has no finite percentage component; keep the skill's flat damage.
             float boundedMaximum = Float.isFinite(maximum) ? Math.max(0, maximum) : 0;
-            var damage = calculateDamage(boundedMaximum);
+            var damage = calculateDamage(boundedMaximum, multiplier);
             var source = SkillDamageSource.of(actor, skill, DamageTypes.VEC);
             var damaged = DamageComposition.withMaximumHealthPart(
                     target, source, boundedMaximum * DAMAGE.maxHealthRatio(),

@@ -1,5 +1,6 @@
 package org.academy;
 
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -106,6 +107,7 @@ public final class AcademyCraftRegister {
         CREATIVE_MODE_TABS.register(modEventBus);
 
         AttachmentTypes.REGISTER.register(modEventBus);
+        ControlSovereignty.Attachments.REGISTER.register(modEventBus);
 
         AbilityCategories.ABILITY_CATEGORIES.register(modEventBus);
         PacketTypes.PACKET_TYPES.register(modEventBus);

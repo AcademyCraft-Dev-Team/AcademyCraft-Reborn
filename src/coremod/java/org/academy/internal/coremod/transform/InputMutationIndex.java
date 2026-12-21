@@ -21,7 +21,9 @@ final class InputMutationIndex {
     static void inspect(byte[] bytes, String constants, Set<String> targets) {
         // Avoid visiting method bodies when the class cannot contain a relevant member name.
         if (!constants.contains("keyPresses") && !constants.contains("moveVector") && !constants.contains("detached")
-                && !constants.contains("setKeyPresses") && !constants.contains("setMoveVector") && !constants.contains("setDetached")) return;
+                && !constants.contains("setKeyPresses") && !constants.contains("setMoveVector") && !constants.contains("setDetached")
+                && !constants.contains("clickCount") && !constants.contains("isDown") && !constants.contains("hurtTime")
+                && !constants.contains("setDeltaMovement") && !constants.contains("stopUsingItem")) return;
         var reader = new ClassReader(bytes);
         var mixinTargets = new HashSet<String>();
         var writes = new boolean[1];
@@ -48,7 +50,14 @@ final class InputMutationIndex {
                         if (opcode != Opcodes.PUTFIELD) return;
                         if (name.equals("keyPresses") && descriptor.equals("Lnet/minecraft/world/entity/player/Input;")
                                 || name.equals("moveVector") && descriptor.equals("Lnet/minecraft/world/phys/Vec2;")
+                                || (name.equals("clickCount") || name.equals("hurtTime")) && descriptor.equals("I")
+                                || name.equals("isDown") && descriptor.equals("Z")
                                 || owner.equals("net/minecraft/client/Camera") && name.equals("detached") && descriptor.equals("Z"))
+                            writes[0] = true;
+                    }
+
+                    @Override public void visitMethodInsn(int opcode, String owner, String name, String descriptor, boolean itf) {
+                        if (opcode == Opcodes.INVOKEVIRTUAL && (name.equals("setDeltaMovement") || name.equals("stopUsingItem")))
                             writes[0] = true;
                     }
 

@@ -19,6 +19,7 @@
 **/internal/common/ability/**
 !**/internal/client/ability/**/
 !**/internal/common/ability/**/
+!**/internal/client/ability/ActionReplayTest.java
 !**/internal/client/ability/mentalout/**
 !**/internal/client/ability/program/**
 !**/internal/client/ability/teleport/TeleportDistance*Test.java
@@ -85,6 +86,7 @@ MagneticSupportPacketTest.java
 
 **/skills/**
 !**/skills/**/
+!**/internal/common/ability/accelerator/skills/lv4/ReflectionTagsTest.java
 !**/skills/lv5/PrecisionOperationDataTest.java
 **/local/
 *LocalTest*.*

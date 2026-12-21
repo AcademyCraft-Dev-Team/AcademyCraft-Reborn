@@ -18,6 +18,8 @@ class VectorMixinIntegrityTest {
         var denied = helper(woven, "foreign", 1000, "external.Fixture");
         compute.instructions.insert(new MethodInsnNode(Opcodes.INVOKESTATIC, woven.name, denied.name, denied.desc, false));
         var overwritten = method(woven, "overwritten");
+        method(baseline, "overwritten").exceptions = null;
+        overwritten.exceptions = null;
         overwritten.instructions.clear();
         overwritten.instructions.add(new InsnNode(Opcodes.ICONST_0));
         overwritten.instructions.add(new InsnNode(Opcodes.IRETURN));

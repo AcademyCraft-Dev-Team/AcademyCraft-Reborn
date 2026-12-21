@@ -264,7 +264,6 @@ public final class ScatterBomb extends Skill {
                 level.playSound(null, player, SoundEvents.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get(),
                         SoundSource.PLAYERS, 1.0f, 1.0f);
                 var damageMultiplier = ctx.system().getPlayerDamageMultiplier(player.getUUID());
-                var abilityPower = ctx.system().getPlayerAbilityPowerMultiplier(player.getUUID());
                 var radiationEnabled = Skills.RADIATION_INTENSIFY.get().isEnabled(player);
                 state.ensureAllBeams(player);
                 for (var beam : state.beams) {
@@ -273,7 +272,6 @@ public final class ScatterBomb extends Skill {
                             skill,
                             BASE_DAMAGE,
                             MAX_HEALTH_DAMAGE_RATIO,
-                            abilityPower,
                             damageMultiplier,
                             radiationEnabled,
                             DestroyBlocksSetting.canDestroyBlocks(player, skill),

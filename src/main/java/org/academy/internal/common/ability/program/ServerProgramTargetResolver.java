@@ -259,6 +259,11 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
 
     @Override
     public List<?> entitiesAround(ProgramWorldPosition center, double radius) {
+        return entitiesAround(center, radius, entity -> true);
+    }
+
+    @Override
+    public List<?> entitiesAround(ProgramWorldPosition center, double radius, java.util.function.Predicate<Entity> accepts) {
         try (var profile = ProgramQueryProfiling.begin(ENTITIES_AROUND)) {
             var area = queryArea.get();
             var projected = canProject();
@@ -274,6 +279,8 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
                                 var accepted = entity.isAlive()
                                     && !entity.isRemoved()
                                     && !entity.isSpectator()
+                                    && !(entity instanceof org.academy.internal.common.erosion.ErosionFragment)
+                                    && accepts.test(entity)
                                     && perceives(entity)
                                     && !PvpSetting.shouldPrevent(player, entity)
                                     && isWithinRadius(origin, entity.position(), localRadius)
@@ -290,6 +297,8 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
                             && entity.isAlive()
                             && !entity.isRemoved()
                             && !entity.isSpectator()
+                            && !(entity instanceof org.academy.internal.common.erosion.ErosionFragment)
+                            && accepts.test(entity)
                             && perceives(entity)
                             && !PvpSetting.shouldPrevent(player, entity)
                             && permitsPoint(level(), area, entity.position());

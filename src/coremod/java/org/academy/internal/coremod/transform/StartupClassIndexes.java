@@ -29,6 +29,7 @@ final class StartupClassIndexes {
 
     static Indexes scan(Consumer<JarResourceVisitor> visitContent) {
         var vitality = new VectorHealthFieldIndex();
+        var flows = new ExternalVitalFlowIndex();
         var inputMutations = InputMutationIndex.initialTargets();
         var deathCallbacks = new HashSet<String>();
         long started = System.nanoTime();
@@ -48,6 +49,11 @@ final class StartupClassIndexes {
             }
 
             var constants = new String(bytes, StandardCharsets.ISO_8859_1);
+            try {
+                flows.inspect(bytes, constants);
+            } catch (RuntimeException | LinkageError error) {
+                LOGGER.debug("Could not inspect external vitality flow in {}", path, error);
+            }
             if (TemporalInputTransformer.candidate(path)) {
                 try {
                     InputMutationIndex.inspect(bytes, constants, inputMutations);
@@ -63,8 +69,9 @@ final class StartupClassIndexes {
         });
         LOGGER.info("Scanned classes for Academy startup indexes in {} ms ({} input mutation classes, {} death callback classes)",
                 (System.nanoTime() - started) / 1_000_000L, inputMutations.size(), deathCallbacks.size());
-        return new Indexes(vitality, Set.copyOf(inputMutations), Set.copyOf(deathCallbacks));
+        flows.finish();
+        return new Indexes(vitality, flows, Set.copyOf(inputMutations), Set.copyOf(deathCallbacks));
     }
 
-    record Indexes(VectorHealthFieldIndex vitality, Set<String> inputMutations, Set<String> deathCallbacks) {}
+    record Indexes(VectorHealthFieldIndex vitality, ExternalVitalFlowIndex flows, Set<String> inputMutations, Set<String> deathCallbacks) {}
 }

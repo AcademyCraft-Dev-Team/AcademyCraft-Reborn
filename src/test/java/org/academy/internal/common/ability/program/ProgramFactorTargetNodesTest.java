@@ -69,6 +69,20 @@ class ProgramFactorTargetNodesTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    void unaryMinusRequiresOnlyTheLeftOperandAndPreservesSubtraction() {
+        var id = Identifier.parse("academy:program/core/logic/factor_arithmetic");
+        var executors = new HashMap<Identifier, ProgramNodeExecutor<?>>();
+        ProgramFactorAlgebra.registerExecutors(executors);
+        var executor = (ProgramNodeExecutor<String>) executors.get(id);
+        var context = new ProgramVmContext(0, new HashMap<>(), new HashMap<>(), null);
+        var one = new ProgramInputView(Map.of("left", List.of(number(2.5))));
+        var two = new ProgramInputView(Map.of("left", List.of(number(2.5)), "right", List.of(number(4))));
+        assertEquals(-2.5, executor.execute(context, "negate", one).outputs().get("result").value());
+        assertEquals(-1.5, executor.execute(context, "subtract", two).outputs().get("result").value());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
     void registeredTextNodesHandleTypedInputsAndPreserveOrder() {
         var executors = new HashMap<Identifier, ProgramNodeExecutor<?>>();
         ProgramFactorAlgebra.registerExecutors(executors);

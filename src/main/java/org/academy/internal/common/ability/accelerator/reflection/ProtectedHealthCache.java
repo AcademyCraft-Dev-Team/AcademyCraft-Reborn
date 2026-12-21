@@ -57,6 +57,11 @@ public final class ProtectedHealthCache {
         return pack(cached, previousMaximum);
     }
 
+    public static float boundHealing(float requested, float maximum) {
+        return Float.isFinite(requested) && Float.isFinite(maximum) && maximum > 0.0f
+                ? Math.min(requested, maximum) : requested;
+    }
+
     public static long subtract(long packed, float amount) {
         if (!Float.isFinite(amount) || !(amount > 0.0f)) return packed;
         return pack(Math.max(0.0f, health(packed) - amount), maxHealth(packed));

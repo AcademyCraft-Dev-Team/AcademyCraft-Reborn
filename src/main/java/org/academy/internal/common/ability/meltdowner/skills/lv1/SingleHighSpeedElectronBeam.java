@@ -279,7 +279,6 @@ public final class SingleHighSpeedElectronBeam extends Skill {
                         Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get(),
                         BASE_DAMAGE,
                         MAX_HEALTH_DAMAGE_RATIO,
-                        system.getPlayerAbilityPowerMultiplier(player.getUUID()),
                         system.getPlayerDamageMultiplier(player.getUUID()),
                         Skills.RADIATION_INTENSIFY.get().isEnabled(player),
                         DestroyBlocksSetting.canDestroyBlocks(player, Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get()),

@@ -520,7 +520,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
                 skill,
                 baseDamage,
                 maximumHealthRatio,
-                system.getPlayerAbilityPowerMultiplier(player.getUUID()),
+                1.0f,
                 system.getPlayerDamageMultiplier(player.getUUID()),
                 true, radiationEnabled, destroysBlocks, destroysProjectiles,
                 skill.getEffectiveProficiencyMilestone(player),

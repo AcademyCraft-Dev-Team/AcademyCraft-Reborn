@@ -224,7 +224,6 @@ public final class FleshRipping extends Skill {
                 var damage = TeleportDamage.fleshRipping(
                         BASE_DAMAGE,
                         target.getMaxHealth(),
-                        ctx.system().getPlayerAbilityPowerMultiplier(player.getUUID()),
                         ctx.system().getPlayerDamageMultiplier(player.getUUID()),
                         SpaceFoldingTheorem.damageMultiplier(player)
                 );
@@ -234,7 +233,7 @@ public final class FleshRipping extends Skill {
                 var wasAlive = target.isAlive();
                 DamageComposition.hurt(
                         target, player.level(), SkillDamageSource.of(player, skill),
-                        damage, target.getMaxHealth() * 0.05f * SpaceFoldingTheorem.damageMultiplier(player)
+                        damage, target.getMaxHealth() * 0.05f
                 );
                 if (wasAlive && !target.isAlive()) {
                     SpaceFoldingTheorem.refundKillCost(player, actualCost);

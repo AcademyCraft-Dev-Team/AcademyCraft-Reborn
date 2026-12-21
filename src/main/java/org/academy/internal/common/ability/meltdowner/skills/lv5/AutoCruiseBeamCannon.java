@@ -42,6 +42,7 @@ import org.academy.internal.common.ability.meltdowner.skills.lv1.SingleHighSpeed
 import org.academy.internal.common.ability.meltdowner.skills.lv2.ScatterBomb;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SoundEvents;
+import org.academy.internal.common.erosion.LivingErosion;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.misaka.MisakaNetworkClient;
@@ -237,7 +238,7 @@ public final class AutoCruiseBeamCannon extends Skill {
             ) * damageScale;
             var maxHealthPart = target.getMaxHealth() * MAX_HEALTH_DAMAGE_RATIO * damageScale;
             var source = SkillDamageSource.of(owner, Skills.AUTO_CRUISE_BEAM_CANNON.get());
-            var center = target.getBoundingBox().getCenter();
+            var center = LivingErosion.aimPoint(target);
             var axis = direction.scale(Math.max(target.getBbWidth(), target.getBbHeight()) + 1);
             var start = center.subtract(axis);
             var end = center.add(axis);
@@ -262,7 +263,7 @@ public final class AutoCruiseBeamCannon extends Skill {
             var now = level.getGameTime();
             var shot = new PendingShot(
                     target.getUUID(),
-                    target.getBoundingBox().getCenter().subtract(owner.getEyePosition().add(0, -.3, 0)).normalize(),
+                    LivingErosion.aimPoint(target).subtract(owner.getEyePosition().add(0, -.3, 0)).normalize(),
                     playerMultiplier,
                     damageScale,
                     milestone,
@@ -289,7 +290,7 @@ public final class AutoCruiseBeamCannon extends Skill {
                 int attackDelay
         ) {
             var eye = owner.getEyePosition().add(0, -0.3, 0);
-            var center = target.getBoundingBox().getCenter();
+            var center = LivingErosion.aimPoint(target);
             var toTarget = center.subtract(eye);
             var totalLength = toTarget.length();
             if (totalLength <= 1.0e-3) return;

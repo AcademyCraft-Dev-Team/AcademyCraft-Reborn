@@ -40,12 +40,14 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
     private var shownLibrary = Library.POTION
     private var filteredEffects = allEffects.filter { it.library == shownLibrary }
     private val libraryState = ListState()
+    private val tags = ReflectionTagLists()
     private val ruleStates = RuleList.entries.associateWith { ListState() }
     private var shownList = RuleList.ACCEPT
     private val guide = OperationGuideOverlay()
     private lateinit var layout: ReflectionFilterLayout
     private lateinit var searchBox: EditBox
     private var searchValue = ""
+    private var otherSearchValue = ""
     private var lastRestoredField: String? = null
     private var lastRestoredAtMs: Long = 0L
 
@@ -67,8 +69,8 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
 
     override fun onInit() {
         searchBox = addWidget(EditBox(font, 0, 0, 1, 10, label("search")).apply {
-            setHint(label("search"))
-            setMaxLength(64)
+            setHint(label(if (shownLibrary == Library.TAGS) "tags.search" else "search"))
+            setMaxLength(if (shownLibrary == Library.TAGS) ReflectionTags.MAX_TAG_BYTES else 64)
             isBordered = false
             setTextColor(TEXT)
             setTextShadow(false)
@@ -98,6 +100,10 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
 
     private fun updateSearch(value: String) {
         searchValue = value
+        if (shownLibrary == Library.TAGS) {
+            tags.filter(value)
+            return
+        }
         val query = value.trim().lowercase(Locale.ROOT)
         filteredEffects = allEffects.filter {
             it.library == shownLibrary && (query.isEmpty() ||
@@ -124,17 +130,18 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
             return
         }
 
-        drawLabel(graphics, body.headerNote, label("header_note"), DIM, alignRight = true, centerY = false)
+        val tagPage = shownLibrary == Library.TAGS
+        drawLabel(graphics, body.headerNote, label(if (tagPage) "library.tags" else "header_note"), DIM, alignRight = true, centerY = false)
         val restoredFeedback = lastRestoredField?.takeIf { System.currentTimeMillis() - lastRestoredAtMs < 3000L }
         drawLabel(
             graphics,
             layout.footerNote,
-            if (restoredFeedback != null) label("restore_field.done", restoredFeedback) else label("immediate"),
-            if (restoredFeedback != null) RESTORE_TEXT else DIM
+            if (tagPage) label(tags.status) else if (restoredFeedback != null) label("restore_field.done", restoredFeedback) else label("immediate"),
+            if (tagPage || restoredFeedback != null) RESTORE_TEXT else DIM
         )
         renderDefaultRule(graphics, body, mouseX, mouseY)
         fill(graphics, body.bodyRule, RULE)
-        fill(graphics, body.splitRule, RULE)
+        if (!tagPage) fill(graphics, body.splitRule, RULE)
         for (category in Library.entries) {
             val tab = body.libraryTabs[category.ordinal]
             val name = label(category.key)
@@ -146,6 +153,11 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
         val frame = body.search
         SkillChromeDraw.drawUnderlineInput(graphics, frame.x, frame.y, frame.width, frame.height, searchBox.isFocused)
         searchBox.extractRenderState(graphics, mouseX, mouseY, a)
+        if (tagPage) {
+            renderTags(graphics, body, mouseX, mouseY)
+            guide.render(graphics, font, mouseX, mouseY, panel.right, layout.title.y, label("tags.guide"))
+            return
+        }
         renderRows(graphics, body.effects, libraryState, filteredEffects, EffectEntry::id, mouseX, mouseY, "no_matches", null)
         val actionButtons = if (shownLibrary == Library.FIELD) body.fieldAddButtons else body.addButtons
         for (list in RuleList.entries) {
@@ -192,6 +204,34 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
             }
         }
         guide.render(graphics, font, mouseX, mouseY, panel.right, layout.title.y, label("guide"))
+    }
+
+    fun setTags(view: ReflectionTags.Snapshot) {
+        if (shownLibrary == Library.TAGS) tags.update(view, searchValue, layout.body)
+    }
+
+    private fun renderTags(graphics: GuiGraphicsExtractor, body: Body, mouseX: Int, mouseY: Int) {
+        drawButton(graphics, body.tagRefresh, label("tags.refresh"), mouseX, mouseY)
+        for ((i, column) in tags.columns.withIndex()) {
+            val pane = body.tagPanes[i]
+            drawLabel(graphics, pane.heading, label(column.heading, column.rows.size), TEXT)
+            val bounds = pane.list
+            if (column.rows.isEmpty()) drawLabel(graphics, bounds.viewport, label("tags.no_matches"), DIM, centered = true)
+            for (offset in 0 until bounds.visibleRows) {
+                val entry = column.rows.getOrNull(column.scroll + offset) ?: break
+                val row = bounds.row(offset) ?: break
+                val hover = row.contains(mouseX.toDouble(), mouseY.toDouble())
+                val selected = column.selected == entry.index
+                fill(graphics, row, if (selected) SELECTED else if (hover) HOVER else ROW)
+                if (selected) fill(graphics, row.copy(width = 2), ACCENT)
+                val text = Component.literal(entry.value)
+                drawLabel(graphics, row.insetX(5), text, TEXT)
+                if (hover) graphics.setTooltipForNextFrame(font, text, mouseX, mouseY)
+            }
+            drawScrollBar(graphics, bounds.scrollbar, column.scroll, bounds.maxScroll(column.rows.size),
+                bounds.visibleRows.toFloat() / column.rows.size.coerceAtLeast(1))
+            drawButton(graphics, pane.action, label(column.action), mouseX, mouseY, enabled = column.selected != null)
+        }
     }
 
     private fun renderDefaultRule(graphics: GuiGraphicsExtractor, body: Body, mouseX: Int, mouseY: Int) {
@@ -454,6 +494,28 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
             sendUpdate()
             return true
         }
+        for (category in Library.entries) {
+            if (body.libraryTabs[category.ordinal].contains(x, y)) {
+                if (shownLibrary != category) {
+                    val switchSearch = shownLibrary == Library.TAGS || category == Library.TAGS
+                    shownLibrary = category
+                    libraryState.selected = null
+                    searchBox.setHint(label(if (category == Library.TAGS) "tags.search" else "search"))
+                    if (switchSearch) {
+                        val previous = searchValue
+                        searchBox.setMaxLength(if (category == Library.TAGS) ReflectionTags.MAX_TAG_BYTES else 64)
+                        searchBox.value = otherSearchValue
+                        otherSearchValue = previous
+                    } else updateSearch(searchValue)
+                    if (category == Library.TAGS) tags.refresh()
+                }
+                return true
+            }
+        }
+        if (shownLibrary == Library.TAGS) {
+            tags.click(body, x, y)
+            return true
+        }
         if (body.effects.viewport.contains(x, y)) {
             val rowIndex = body.effects.rowAt(x, y)
             if (rowIndex != null) {
@@ -480,16 +542,6 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
                 }
             }
             return true
-        }
-        for (category in Library.entries) {
-            if (body.libraryTabs[category.ordinal].contains(x, y)) {
-                if (shownLibrary != category) {
-                    shownLibrary = category
-                    libraryState.selected = null
-                    updateSearch(searchValue)
-                }
-                return true
-            }
         }
         val actionButtons = if (shownLibrary == Library.FIELD) body.fieldAddButtons else body.addButtons
         if (shownLibrary == Library.FIELD && body.fieldAddButtons[2].contains(x, y)) {
@@ -556,6 +608,10 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
         val step = if (scrollY > 0.0) -1 else if (scrollY < 0.0) 1 else 0
         val body = if (::layout.isInitialized) layout.body else null
         if (step == 0 || body == null) return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY)
+        if (shownLibrary == Library.TAGS) {
+            tags.scroll(body, mouseX, mouseY, step)
+            return true
+        }
         if (body.effects.viewport.contains(mouseX, mouseY)) {
             libraryState.scroll = (libraryState.scroll + step).coerceIn(0, body.effects.maxScroll(filteredEffects.size))
             return true
@@ -617,6 +673,7 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
 
     private fun clampScrolling() {
         val body = layout.body ?: return
+        tags.clamp(body)
         libraryState.scroll = libraryState.scroll.coerceIn(0, body.effects.maxScroll(filteredEffects.size))
         for (list in RuleList.entries) {
             val bounds = if (body.narrow) body.rulePanes.single() else body.rulePanes[list.ordinal]
@@ -695,7 +752,8 @@ class ReflectionFilterScreen @JvmOverloads constructor(data: ReflectionFilter.Da
 
     private enum class Library(val key: String) {
         POTION("library.potion"),
-        FIELD("library.field")
+        FIELD("library.field"),
+        TAGS("library.tags")
     }
 
     private enum class RuleList(val headingKey: String, val policyKey: String, val addKey: String, val shortAddKey: String) {

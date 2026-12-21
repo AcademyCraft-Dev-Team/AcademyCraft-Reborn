@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.skills.lv3;
 
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -239,6 +240,7 @@ public class VectorDeviation extends Skill {
                 clearState(player);
                 VectorReflection.Server.clearProtection(player);
             } else {
+                ControlSovereignty.maintain(player, skill.getKey(), isActive(player));
                 VectorReflection.Server.purgeProtectedEffects(player);
             }
         }
@@ -393,6 +395,7 @@ public class VectorDeviation extends Skill {
         }
 
         private static void clearState(ServerPlayer player) {
+            ControlSovereignty.maintain(player, Skills.VECTOR_DEVIATION.get().getKey(), false);
             VectorContinuousInterceptionLeases.clear(player);
             VectorInterceptionTickets.clear(player);
             VectorCompatibilityEffectLimiter.clear(player);
@@ -653,7 +656,10 @@ public class VectorDeviation extends Skill {
         public static void onPlayerTick(PlayerTickEvent.Post event) {
             if (!(event.getEntity() instanceof ServerPlayer player)) return;
             var skill = Skills.VECTOR_DEVIATION.get();
-            if (!skill.isEnabled(player)) return;
+            if (!skill.isEnabled(player)) {
+                ControlSovereignty.maintain(player, skill.getKey(), false);
+                return;
+            }
             if (!AbilitySystemServer.getSystem(player).ensurePermanentOccupation(
                     player.getUUID(), skill.getMaintenanceCost(player), skill)) {
                 Server.forceDeactivate(player);
@@ -664,6 +670,7 @@ public class VectorDeviation extends Skill {
                 Server.forceDeactivate(player);
                 return;
             }
+            ControlSovereignty.maintain(player, skill.getKey(), true);
             VectorReflection.Server.maintainProtection(player);
             var box = player.getBoundingBox().inflate(INTERCEPT_MARGIN);
             for (var projectile : player.level().getEntitiesOfClass(Projectile.class, box, Entity::isAlive)) {

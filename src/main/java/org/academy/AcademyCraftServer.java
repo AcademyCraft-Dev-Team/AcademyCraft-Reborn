@@ -1,5 +1,7 @@
 package org.academy;
 
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
+import org.academy.api.common.ability.sovereignty.SovereigntyPolicy;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -137,9 +139,11 @@ public final class AcademyCraftServer {
         FileUtil.checkFile(file);
         AcademyCraftConfig.registerTypeHandler(AbilityConfig.KEY, AbilityConfig.Action.INSTANCE);
         AcademyCraftConfig.registerTypeHandler(GenericConfig.KEY, GenericConfig.Action.INSTANCE);
+        AcademyCraftConfig.registerTypeHandler(SovereigntyPolicy.KEY, new SovereigntyPolicy.Action());
         AcademyCraftConfig.registerTypeHandler(MusicConfig.KEY, MusicConfig.Action.INSTANCE);
         var config = new AcademyCraftConfig(file);
         config.getConfig(GenericConfig.KEY);
+        ControlSovereignty.configure(config.getConfig(SovereigntyPolicy.KEY));
         return config;
     }
 

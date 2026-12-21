@@ -17,8 +17,10 @@ import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.api.server.damage.HealthLossGuards;
 import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
-import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
-import net.minecraft.server.level.ServerPlayer;
+import org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection;
+import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
+import org.academy.internal.common.ability.program.ProgramDamage;
+import org.academy.internal.common.authority.CallerAuthority;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -36,32 +38,40 @@ public final class VitalSuppressionRuntime {
 
     private VitalSuppressionRuntime() {}
 
+    private enum WriteMode { COMMITTED, EXPECTED, ABYSS }
+
     public static VitalSuppressionLease acquire(LivingEntity subject, Identifier source, int durationTicks) {
         return acquireCommitted(subject, source, durationTicks, TrueHealthOffsetRuntime.effectiveHealth(subject));
     }
 
     public static VitalSuppressionLease acquireCommitted(LivingEntity subject, Identifier source,
                                                          int durationTicks, float committedHealth) {
-        return acquire(subject, source, durationTicks, committedHealth, false);
+        return acquire(subject, source, durationTicks, committedHealth, WriteMode.COMMITTED);
     }
 
     public static VitalSuppressionLease acquireExpected(LivingEntity subject, Identifier source,
                                                         int durationTicks, float remainingHealth) {
-        return acquire(subject, source, durationTicks, remainingHealth, true);
+        return acquire(subject, source, durationTicks, remainingHealth, WriteMode.EXPECTED);
+    }
+
+    public static VitalSuppressionLease acquireAbyss(LivingEntity subject, Identifier source, float remainingHealth) {
+        if (!CallerAuthority.after(VitalSuppressionRuntime.class, "acquireAbyss")
+                .isOriginalClass(ProgramDamage.class)) return INACTIVE;
+        return acquire(subject, source, VitalSuppressionService.UNTIL_RELEASED, remainingHealth, WriteMode.ABYSS);
     }
 
     private static VitalSuppressionLease acquire(LivingEntity subject, Identifier source,
-                                                 int durationTicks, float committedHealth, boolean forced) {
+                                                 int durationTicks, float committedHealth, WriteMode mode) {
         requireServer(subject);
         Objects.requireNonNull(source);
         requireDuration(durationTicks);
         if (!Float.isFinite(committedHealth) || committedHealth < 0) {
             throw new IllegalArgumentException("Invalid committed health");
         }
-        if (org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.protectedInstance(subject)) {
-            return INACTIVE;
-        }
-        float current = TrueHealthOffsetRuntime.effectiveHealth(subject);
+        boolean abyss = mode == WriteMode.ABYSS;
+        if (ActorVectorReflection.protectedInstance(subject)
+                || abyss && !Float.isNaN(VectorHealthLedger.protectedHealth(subject))) return INACTIVE;
+        float current = abyss ? committedHealth : TrueHealthOffsetRuntime.effectiveHealth(subject);
         float health = Float.isFinite(current) ? Math.min(Math.max(0, current), committedHealth) : committedHealth;
         VitalSuppressionState state;
         synchronized (STATES) {
@@ -69,17 +79,23 @@ public final class VitalSuppressionRuntime {
             hasStates = true;
         }
         long token = state.acquire(source, health, now(subject), durationTicks);
-        if (!reconciled(subject, health)) {
+        if (abyss || !reconciled(subject, health)) {
             var scopes = RECONCILING.get();
             if (scopes == null) { scopes = new IdentityHashMap<>(); RECONCILING.set(scopes); }
             scopes.merge(subject, 1, Integer::sum);
-            try { HealthLossGuards.maintenance(subject, () -> EntityControlApi.forceSetTrueHealth(subject, health)); }
-            finally {
+            try {
+                if (abyss) {
+                    HealthLossGuards.maintenance(subject, () -> VectorDeviation.Server.runWithHealthWriteLimitBypassed(
+                            () -> EntityControlApi.forceSetTrueHealth(subject, health)));
+                } else {
+                    HealthLossGuards.maintenance(subject, () -> EntityControlApi.forceSetTrueHealth(subject, health));
+                }
+            } finally {
                 int remaining = scopes.get(subject) - 1;
                 if (remaining == 0) scopes.remove(subject); else scopes.put(subject, remaining);
                 if (scopes.isEmpty()) RECONCILING.remove();
             }
-            if (!forced && !reconciled(subject, health)) {
+            if (mode == WriteMode.COMMITTED && !reconciled(subject, health)) {
                 state.release(source, token);
                 AcademyCraft.LOGGER.warn("Vital suppression could not reconcile health storage for {}",
                         subject.getUUID());

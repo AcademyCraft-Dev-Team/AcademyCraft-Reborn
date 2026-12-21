@@ -1,5 +1,6 @@
 package org.academy.internal.server.ability;
 
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -93,6 +94,7 @@ public final class IronSandResourceManager implements AbilitySubsystem, IronSand
         if (isDefenseActive(player)) {
             if (!maintainDefense(player)) setDefense(player, false);
             else {
+                ControlSovereignty.maintain(player, Skills.IRON_SAND_ARSENAL.get().getKey(), true);
                 HealthLossGuards.set(player, DEFENSE_SOURCE, account(player),
                         IronSandTuning.massCostMultiplier(Skills.IRON_SAND_ARSENAL.get().getEffectiveProficiencyMilestone(player)), true,
                         resolution -> onAbsorbed(player, resolution));
@@ -157,6 +159,7 @@ public final class IronSandResourceManager implements AbilitySubsystem, IronSand
             defending.remove(player.getUUID());
             cpManager.releaseMaintenanceOccupation(player.getUUID(), ElectromasterSkillMigration.IRON_SAND);
         }
+        ControlSovereignty.maintain(player, Skills.IRON_SAND_ARSENAL.get().getKey(), enabled);
         HealthLossGuards.set(player, DEFENSE_SOURCE, account(player), IronSandTuning.massCostMultiplier(
                 Skills.IRON_SAND_ARSENAL.get().getEffectiveProficiencyMilestone(player)), enabled,
                 resolution -> onAbsorbed(player, resolution));

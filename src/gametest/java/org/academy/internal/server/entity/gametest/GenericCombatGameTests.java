@@ -67,8 +67,8 @@ public final class GenericCombatGameTests {
         level.addFreshEntity(owner);
         try {
             verifyPair(level, origin, new UnsafeProjectile(level), new UnsafeProjectile(level), owner);
-            var mortarType = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse("twilightforest:hydra_mortar"));
-            var hydraType = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.parse("twilightforest:hydra"));
+            var mortarType = BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.parse("twilightforest:hydra_mortar")).orElse(null);
+            var hydraType = BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.parse("twilightforest:hydra")).orElse(null);
             if (mortarType == null || hydraType == null) {
                 check(!requireHydra, "Real Twilight Forest Hydra and mortar are required");
                 return;

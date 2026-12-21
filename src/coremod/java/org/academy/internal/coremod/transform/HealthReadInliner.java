@@ -12,7 +12,8 @@ public final class HealthReadInliner {
     public static void apply(ClassNode owner) {
         var body = owner.methods.stream().filter(method -> method.name.contains("academy$inlineOffsetRead")
                 && method.desc.equals("(F)F")).findFirst().orElseThrow();
-        if (!body.tryCatchBlocks.isEmpty()) throw new IllegalStateException("Unexpected health hook handlers");
+        if (body.tryCatchBlocks != null && !body.tryCatchBlocks.isEmpty())
+            throw new IllegalStateException("Unexpected health hook handlers");
         int replaced = 0;
         for (var caller : owner.methods) {
             if (caller == body) continue;

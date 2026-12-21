@@ -37,6 +37,10 @@ public interface ForwardingProgramTargetResolver extends ProgramTargetResolver {
     @Override default List<?> entitiesAround(ProgramWorldPosition center, double radius) {
         return targetResolver().entitiesAround(center, radius);
     }
+    @Override default List<?> entitiesAround(ProgramWorldPosition center, double radius,
+                                             java.util.function.Predicate<net.minecraft.world.entity.Entity> accepts) {
+        return targetResolver().entitiesAround(center, radius, accepts);
+    }
     @Override default Optional<ProgramBlockPosition> raycastBlock(ProgramWorldPosition origin, ProgramDirection direction, double range) {
         return targetResolver().raycastBlock(origin, direction, range);
     }

@@ -1,5 +1,6 @@
 package org.academy.api.client.input;
 
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.academy.internal.client.time.TemporalBindingRestrictions;
 import org.academy.internal.client.time.TemporalClientRuntime;
 import org.academy.internal.server.time.TemporalControlProvenance;
@@ -430,7 +431,49 @@ public final class InputSystem {
     }
 
     public static boolean isDown(InputType type, int key) {
-        return stateOf(type).getOrDefault(key, InputConstants.RELEASE) != InputConstants.RELEASE;
+        return actionOf(type, key) != InputConstants.RELEASE;
+    }
+
+    public static boolean rawDown(InputType type, int key) {
+        if (key < 0) return false;
+        try {
+            var minecraft = Minecraft.getInstance();
+            if (minecraft == null || minecraft.player == null || !ControlSovereignty.inputGuard(minecraft.player))
+                return isDown(type, key);
+            long window = minecraft.getWindow().handle();
+            if (type == InputType.MOUSE)
+                return key <= GLFW.GLFW_MOUSE_BUTTON_LAST && GLFW.glfwGetMouseButton(window, key) == GLFW.GLFW_PRESS;
+            return key >= GLFW.GLFW_KEY_SPACE && key <= GLFW.GLFW_KEY_LAST
+                    && GLFW.glfwGetKey(window, key) == GLFW.GLFW_PRESS;
+        } catch (RuntimeException | LinkageError failure) {
+            ControlSovereignty.warn("raw input", failure);
+            return isDown(type, key);
+        }
+    }
+
+    private static void reconcilePhysicalInputs() {
+        if (UiInputContext.isActive() || rebindSession != null) return;
+        var keys = new LinkedHashSet<InputKey>();
+        for (var binding : KEY_BINDINGS.values()) {
+            if (!binding.enabled || binding.combo.unbound) continue;
+            for (int code : binding.combo.keys) keys.add(new InputKey(binding.combo.type, code));
+        }
+        for (var key : keys) {
+            boolean down = rawDown(key.type, key.key);
+            if (isDown(key.type, key.key) == down) continue;
+            int action = down ? InputConstants.PRESS : InputConstants.RELEASE;
+            stateOf(key.type).put(key.key, action);
+            dispatch(key.type, key.key, action, modifiersForDispatch(key.type, key.key, action, physicalModifiers()));
+        }
+    }
+
+    private static int physicalModifiers() {
+        int mask = 0;
+        for (int i = 0; i < 4; i++) {
+            if (rawDown(InputType.KEYBOARD, GLFW.GLFW_KEY_LEFT_SHIFT + i)
+                    || rawDown(InputType.KEYBOARD, GLFW.GLFW_KEY_RIGHT_SHIFT + i)) mask |= 1 << i;
+        }
+        return mask;
     }
 
     public static boolean isPhysicalDown(KeyMapping mapping) {
@@ -438,7 +481,7 @@ public final class InputSystem {
         var type = key.getType() == InputConstants.Type.MOUSE
                 ? InputType.MOUSE
                 : InputType.KEYBOARD;
-        return isDown(type, key.getValue());
+        return rawDown(type, key.getValue());
     }
 
     public static int actionOf(InputType type, int key) {
@@ -512,6 +555,14 @@ public final class InputSystem {
             cancelPendingTaps();
             cancelMaintainedKeyBindings();
             return;
+        }
+        if (ControlSovereignty.inputGuard(minecraft.player) && !minecraft.isPaused()
+                && !TemporalClientRuntime.worldInputFrozen(minecraft)) {
+            try {
+                reconcilePhysicalInputs();
+            } catch (RuntimeException | LinkageError failure) {
+                ControlSovereignty.warn("skill input", failure);
+            }
         }
         for (var keyName : List.copyOf(ACTIVE_MAINTAINED_BINDINGS.keySet())) {
             var maintained = MAINTAINED_BINDINGS.get(keyName);

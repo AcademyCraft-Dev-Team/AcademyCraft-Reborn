@@ -19,6 +19,7 @@ import net.minecraft.world.scores.ScoreAccess;
 import net.minecraft.world.scores.Team;
 import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 import org.academy.AcademyCraft;
+import org.academy.internal.common.ability.accelerator.reflection.VectorHealthSnapshot;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.damage.HealthDamageObservations;
 import org.academy.api.server.damage.HealthLossGuards;
@@ -234,6 +235,7 @@ public final class EntityDeathRuntime {
     }
 
     private static void sendPlayerDeathMessage(ServerLevel level, ServerPlayer player, Component message) {
+        VectorHealthSnapshot.endForDeath(player);
         if (!level.getGameRules().get(GameRules.SHOW_DEATH_MESSAGES)) {
             player.connection.send(new ClientboundPlayerCombatKillPacket(player.getId(), CommonComponents.EMPTY));
             return;

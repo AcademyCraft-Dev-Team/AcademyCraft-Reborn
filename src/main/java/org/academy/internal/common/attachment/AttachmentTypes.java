@@ -8,6 +8,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.academy.internal.client.renderer.entity.layers.quantum.QuantumData;
+import org.academy.internal.common.ability.accelerator.reflection.VectorHealthSnapshot;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorProjectileRedirectData;
 import org.academy.internal.common.ability.accelerator.flight.WingFlightPose;
 import org.academy.internal.common.ability.darkmatter.skills.lv5.SixWingFlightState;
@@ -16,6 +17,7 @@ import org.academy.internal.common.ability.electromaster.skills.lv4.IronSandArse
 import org.academy.internal.common.ability.electromaster.skills.lv4.Railgun;
 import org.academy.internal.common.ability.teleport.effect.NeedleDamage;
 import org.academy.internal.common.ability.teleport.effect.TeleportedItems;
+import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.level.levelgen.structure.ImaginaryDistrictFragmentChunk;
 
 import java.util.HashMap;
@@ -68,16 +70,23 @@ public final class AttachmentTypes {
     /** Display-only projection, synchronized to tracking clients and never copied on death. */
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Float>> TRUE_HEALTH_CEILING = REGISTER.register(
             "true_health_ceiling", () -> AttachmentType.builder(() -> -1.0f).sync(ByteBufCodecs.FLOAT).build());
-    /** The local player uses the vanilla health packet. Tracking clients receive the reflection snapshot. */
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Float>> VECTOR_PROTECTED_HEALTH = REGISTER.register(
             "vector_protected_health", () -> AttachmentType.builder(() -> -1.0f)
                     .sync((holder, observer) -> holder != observer, ByteBufCodecs.FLOAT).build());
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<VectorHealthSnapshot>> VECTOR_OWNER_HEALTH = REGISTER.register(
+            "vector_owner_health", () -> AttachmentType.builder(() -> VectorHealthSnapshot.EMPTY)
+                    .sync(VectorHealthSnapshot.SYNC).build());
     public static final Supplier<Boolean> DEFAULT_FALSE = () -> false;
     public static final Supplier<Boolean> DEFAULT_TRUE = () -> true;
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<List<String>>> REMOVED_PLAYER_TAGS =
+            REGISTER.register("removed_player_tags", () -> AttachmentType.builder(() -> List.<String>of())
+                    .serialize(Codec.STRING.listOf(0, net.minecraft.world.entity.Entity.MAX_ENTITY_TAG_COUNT).fieldOf("tags"))
+                    .copyOnDeath().build());
+
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Boolean>> IMAGINARY_DISTRICT_PERCEPTION =
             REGISTER.register("imaginary_district_perception", () -> AttachmentType.builder(DEFAULT_FALSE)
                     .serialize(Codec.BOOL.fieldOf("perception")).copyOnDeath()
-                    .sync((holder, player) -> holder == player, ByteBufCodecs.BOOL).build());
+                    .sync((holder, player) -> holder == player || holder instanceof MisakaSisterEntity, ByteBufCodecs.BOOL).build());
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Boolean>> FRIENDLY_FIRE_ENABLED = REGISTER.register(
             "friendly_fire_enabled",
             () -> AttachmentType

@@ -4416,7 +4416,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession) :
                 }
                 replacement = JsonPrimitive(value.toBoolean())
             } else if (previous.isJsonPrimitive && previous.asJsonPrimitive.isNumber) {
-                replacement = JsonPrimitive(BigDecimal(value))
+                replacement = JsonPrimitive(BigDecimal(value.replace('\u2212', '-').replace('\uFF0D', '-')))
             } else {
                 replacement = JsonPrimitive(value)
             }

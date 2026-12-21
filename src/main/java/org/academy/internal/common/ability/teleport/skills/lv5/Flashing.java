@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.teleport.skills.lv5;
 
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
 
@@ -227,7 +228,7 @@ public final class Flashing extends Skill {
                 case LEFT -> GLFW_KEY_A;
                 case RIGHT -> GLFW_KEY_D;
             };
-            return InputSystem.isDown(InputSystem.InputType.KEYBOARD, key);
+            return InputSystem.rawDown(InputSystem.InputType.KEYBOARD, key);
         }
 
         public static class Config extends KeyBindingConfig {
@@ -264,6 +265,7 @@ public final class Flashing extends Skill {
             var player = packet.getPacketListener().getPlayer();
             var skill = Skills.FLASHING.get();
             skill.toggle(player);
+            ControlSovereignty.maintain(player, skill.getKey(), skill.isEnabled(player));
             if (!skill.isEnabled(player)) {
                 LAST_DASH.remove(player.getUUID());
                 DASH_QUEUES.remove(player.getUUID());
@@ -564,7 +566,10 @@ public final class Flashing extends Skill {
             if (!(event.getEntity() instanceof ServerPlayer player)) return;
             Server.clearExpiredDashInvulnerability(player.getUUID(), player.level().getGameTime());
             var skill = Skills.FLASHING.get();
-            if (!skill.isEnabled(player)) return;
+            if (!skill.isEnabled(player)) {
+                ControlSovereignty.maintain(player, skill.getKey(), false);
+                return;
+            }
             Server.processQueue(player);
             var system = AbilitySystemServer.getSystem(player);
             if (!player.isAlive() || player.hasDisconnected()
@@ -581,6 +586,7 @@ public final class Flashing extends Skill {
                         player.level().getGameTime()
                 );
             }
+            ControlSovereignty.maintain(player, skill.getKey(), skill.isEnabled(player));
         }
 
         @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)

@@ -57,7 +57,8 @@ public final class ProgramFactorAlgebra {
                         return data("result", BOOLEAN, sameDirection(left, right));
                     }),
             value("logic/factor_arithmetic", OPERATOR, "add",
-                    ignored -> schema(List.of(requiredInput("left", FLOAT), requiredInput("right", FLOAT),
+                    operator -> schema(List.of(requiredInput("left", FLOAT),
+                            "negate".equals(operator) ? optionalInput("right", FLOAT) : requiredInput("right", FLOAT),
                             optionalInput("operator", TEXT)), "result", FLOAT),
                     (context, config, inputs) -> {
                         double left = number(inputs, "left", 0);
@@ -69,6 +70,7 @@ public final class ProgramFactorAlgebra {
                         return number("result", switch (operator) {
                             case "add" -> left + right;
                             case "subtract" -> left - right;
+                            case "negate" -> -left;
                             case "multiply" -> left * right;
                             case "divide" -> left / right;
                             case "modulo" -> left % right;

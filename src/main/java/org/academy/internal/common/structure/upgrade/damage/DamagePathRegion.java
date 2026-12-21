@@ -7,6 +7,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.Comparator;
 import java.util.PriorityQueue;
+import java.util.function.Predicate;
 
 /** Near-first binary subdivision: long diagonal beams do not scan their entire bounding cube. */
 public final class DamagePathRegion {
@@ -44,7 +45,14 @@ public final class DamagePathRegion {
         private final double radius;
         private final PriorityQueue<Node> pending = new PriorityQueue<>(Comparator.comparingDouble(Node::entry));
 
+        private final Predicate<AABB> intersects;
+
         public Cursor(Vec3 start, Vec3 end, double radius, AABB envelope) {
+            this(start, end, radius, envelope, box -> true);
+        }
+
+        public Cursor(Vec3 start, Vec3 end, double radius, AABB envelope, Predicate<AABB> intersects) {
+            this.intersects = intersects;
             this.start = start; this.end = end; this.radius = radius;
             var region = bounds(start, end, radius);
             if (!region.intersects(envelope)) return;
@@ -78,8 +86,9 @@ public final class DamagePathRegion {
 
         private void offer(int x0, int y0, int z0, int x1, int y1, int z1) {
             if (x0 > x1 || y0 > y1 || z0 > z1) return;
-            double t = entry(start, end, new AABB(x0, y0, z0, x1 + 1.0, y1 + 1.0, z1 + 1.0).inflate(radius));
-            if (Double.isFinite(t)) pending.add(new Node(x0, y0, z0, x1, y1, z1, t));
+            var box = new AABB(x0, y0, z0, x1 + 1.0, y1 + 1.0, z1 + 1.0);
+            double t = entry(start, end, box.inflate(radius));
+            if (Double.isFinite(t) && intersects.test(box)) pending.add(new Node(x0, y0, z0, x1, y1, z1, t));
         }
     }
 }

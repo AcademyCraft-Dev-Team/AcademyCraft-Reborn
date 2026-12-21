@@ -48,6 +48,14 @@ class DarkmatterResourceManagerTest {
     }
 
     @Test
+    void minimumDebtUsesTheSamePowerDiscountAsCreation() {
+        assertEquals(20.0f, DarkmatterResourceManager.minimumDebt(20, 1));
+        assertEquals(10.0f, DarkmatterResourceManager.minimumDebt(20, 2));
+        assertEquals(4.0f, DarkmatterResourceManager.minimumDebt(8, 2));
+        assertEquals(0.0f, DarkmatterResourceManager.minimumDebt(0, 2));
+    }
+
+    @Test
     void calculationStrengthIncreasesMatterPerOccupiedCp() {
         assertEquals(2.0f, DarkmatterResourceManager.creationUnitCost(2.0f, 1.0f));
         assertEquals(1.0f, DarkmatterResourceManager.creationUnitCost(2.0f, 2.0f));

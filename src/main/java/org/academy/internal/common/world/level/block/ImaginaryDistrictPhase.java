@@ -14,9 +14,14 @@ import net.minecraft.world.phys.shapes.EntityCollisionContext;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.jspecify.annotations.Nullable;
 
+import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 
 public final class ImaginaryDistrictPhase {
+    private static final Map<ServerLevel, Set<BlockPos>> EXPLOSION_SNAPSHOTS = new WeakHashMap<>();
+
     private ImaginaryDistrictPhase() {
     }
 
@@ -44,6 +49,25 @@ public final class ImaginaryDistrictPhase {
             return chunk != null && templateBlocks(chunk).contains(pos);
         }
         return level instanceof LevelChunk chunk && templateBlocks(chunk).contains(pos);
+    }
+
+    public static boolean blocksExplosion(BlockGetter level, BlockPos pos, BlockState state) {
+        return isPhased(state) || isProtected(level, pos);
+    }
+
+    public static void protectExplosionSnapshot(ServerLevel level, Set<BlockPos> positions) {
+        EXPLOSION_SNAPSHOTS.computeIfAbsent(level, ignored -> new HashSet<>()).addAll(positions);
+    }
+
+    public static void clearExplosionSnapshots() {
+        EXPLOSION_SNAPSHOTS.clear();
+    }
+
+    public static boolean blocksChange(BlockGetter level, BlockPos pos) {
+        if (isProtected(level, pos)) return true;
+        var world = level instanceof LevelChunk chunk ? chunk.getLevel() : level;
+        return world instanceof ServerLevel server && server.getServer().isSameThread()
+                && !EXPLOSION_SNAPSHOTS.isEmpty() && EXPLOSION_SNAPSHOTS.getOrDefault(server, Set.of()).contains(pos);
     }
 
     public static boolean isProtected(BlockGetter level, BlockPos pos) {

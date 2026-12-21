@@ -179,10 +179,10 @@ public final class LiveStructureDamage implements StructureDamage {
                 if (!path.targets().includes(domain.handle().reference())) continue;
                 var pose = domain.handle().pose();
                 addPathCursor(cursors, domain, pose.worldToLocalPoint(path.start()), pose.worldToLocalPoint(path.end()),
-                        path.radius(), domain.localBounds());
+                        path.radius(), domain.localBounds(), null);
             }
             if (path.targets().host()) addPathCursor(cursors, null, path.start(), path.end(), path.radius(),
-                    new AABB(-30_000_000, host.getMinY(), -30_000_000, 30_000_000, host.getMaxY(), 30_000_000));
+                    new AABB(-30_000_000, host.getMinY(), -30_000_000, 30_000_000, host.getMaxY(), 30_000_000), op.cutRegion);
             var selected = new ArrayList<PathTarget>();
             int pendingGeometry = 0;
             while (!cursors.isEmpty() && cursors.peek().cells.frontier() < limit) {
@@ -348,8 +348,9 @@ public final class LiveStructureDamage implements StructureDamage {
     }
 
     private static void addPathCursor(PriorityQueue<PathCursor> cursors, @Nullable DamageDomain domain,
-                                     Vec3 start, Vec3 end, double radius, AABB bounds) {
-        var cursor = new DamagePathRegion.Cursor(start, end, radius + PATH_SHAPE_MARGIN, bounds);
+                                     Vec3 start, Vec3 end, double radius, AABB bounds, @Nullable DamageCutRegion cut) {
+        var cursor = new DamagePathRegion.Cursor(start, end, radius + PATH_SHAPE_MARGIN, bounds,
+                box -> cut == null || cut.intersects(box, HOST_POSE));
         if (cursor.hasNext()) cursors.add(new PathCursor(domain, cursor));
     }
 
@@ -708,6 +709,16 @@ public final class LiveStructureDamage implements StructureDamage {
                     Math.min(EROSION_SLICE_NS, 3 * EROSION_SLICE_NS - spent));
         }
     }
+    public static boolean hasPathBudget(MinecraftServer server, UUID actor, boolean perforate) {
+        var paths = PATH_BUDGETS.get(new DamageAuthorization.BudgetOwner(server, actor));
+        if (paths != null) {
+            paths.refresh(server.getTickCount());
+            if (paths.scans < 2048 || paths.changes < 16) return false;
+        }
+        var erosion = EROSION_BUDGETS.get(server);
+        return !perforate || erosion == null || erosion.slice(server.getTickCount()) > 0;
+    }
+
     private static final class PathBudget {
         long tick = Long.MIN_VALUE;
         int scans, changes;

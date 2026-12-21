@@ -102,11 +102,7 @@ public final class WingFlightSupport {
         }
     }
 
-    static float calculateFanDamage(float baseDamage, float trueMaxHealth, float playerMultiplier,
-                                    boolean platinumWing) {
-        if (platinumWing) {
-            return (baseDamage + trueMaxHealth * MAX_HEALTH_DAMAGE_RATIO + FIXED_DAMAGE) * playerMultiplier;
-        }
+    static float calculateFanDamage(float baseDamage, float trueMaxHealth, float playerMultiplier) {
         return (baseDamage + FIXED_DAMAGE) * playerMultiplier + trueMaxHealth * MAX_HEALTH_DAMAGE_RATIO;
     }
 
@@ -166,16 +162,14 @@ public final class WingFlightSupport {
                 if (!Float.isFinite(trueMaxHealth) || trueMaxHealth <= 0.0f) {
                     trueMaxHealth = target.getMaxHealth();
                 }
-                var platinumWing = skill == Skills.PLATINUM_WING.get();
                 var damage = blackWing
                         ? calculateBlackSweepDamage(attackDamage, trueMaxHealth, multiplier)
-                        : calculateFanDamage(attackDamage, trueMaxHealth, multiplier, platinumWing);
+                        : calculateFanDamage(attackDamage, trueMaxHealth, multiplier);
                 if (!Float.isFinite(damage) || damage <= 0) continue;
                 // Percentage max-health damage must not be scaled by the ordinary damage multiplier,
                 // so tell the damage pipeline how much of this hit came from true max health.
                 var maxHealthPart = trueMaxHealth
-                        * (blackWing ? BLACK_SWEEP_MAX_HEALTH_DAMAGE_RATIO : MAX_HEALTH_DAMAGE_RATIO)
-                        * (platinumWing ? multiplier : 1.0f);
+                        * (blackWing ? BLACK_SWEEP_MAX_HEALTH_DAMAGE_RATIO : MAX_HEALTH_DAMAGE_RATIO);
                 DamageComposition.withMaximumHealthPart(
                         target, source, maxHealthPart,
                         () -> new CTAEntityActuallyHurt(target).actuallyHurt(source, damage, true));

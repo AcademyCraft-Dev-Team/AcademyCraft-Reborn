@@ -39,11 +39,13 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.data.AbilityData;
+import org.academy.api.common.vanilla.OpenScreenPacket;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.program.CapturedProgramPlayer;
 import org.academy.internal.common.ability.teleport.map.ChunkMapViewService;
+import org.academy.internal.common.ability.teleport.targeting.TeleportEntityLookup;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.sounds.SoundEvents;
@@ -318,6 +320,9 @@ public final class ChunkSwapGameTests {
             try {
                 enableChunkLeap(helper, player);
                 level.setBlock(sourceBlock, Blocks.GOLD_BLOCK.defaultBlockState(), 3);
+                DeveloperChunkLeap.place(player, sourceBlock.north(5));
+                DeveloperChunkLeap.place(player, sourceBlock.south(7));
+                DeveloperChunkLeap.checkPartialSelection(helper, sourceBlock.south(7), targetBlock.south(7));
                 ChunkMapViewService.onViewRequest(player, new ChunkLeapPackets.ViewRequestPacket(target.bounds(), 1, 5));
                 ChunkSwapService.onSwapRequest(player, new ChunkLeapPackets.SwapRequestPacket(
                         op, selection, level.dimension(), to.x(), to.z(), false));
@@ -333,6 +338,13 @@ public final class ChunkSwapGameTests {
                         helper.assertTrue(level.getBlockState(sourceBlock).isAir()
                                         && level.getBlockState(targetBlock).is(Blocks.GOLD_BLOCK),
                                 "The request must exchange real blocks across the selected chunk pair");
+                        for (var offset : List.of(-5, 7)) {
+                            DeveloperChunkLeap.verify(helper, player, sourceBlock.south(offset), targetBlock.south(offset), () -> {
+                                player.connection.getConnection().flushChannel();
+                                return mock.drain(Set.of(OpenScreenPacket.class)).stream()
+                                        .map(message -> (OpenScreenPacket) message.packet()).toList();
+                            });
+                        }
                     } finally {
                         cleanup.run();
                     }
@@ -545,21 +557,22 @@ public final class ChunkSwapGameTests {
             cow.setNoGravity(true);
             helper.assertTrue(source.addFreshEntity(cow), "The source must admit the cow");
             var uuid = cow.getUUID();
+            net.minecraft.world.entity.Entity arrived = null;
             try {
                 var desired = new Vec3(-1.5, 100, -70.5);
                 var safe = org.academy.internal.common.ability.teleport.targeting.TeleportSafety.findSafe(cow, target, desired);
                 helper.assertTrue(safe != null, "The preloaded End must offer a clear test position");
-                var arrived = TeleportSync.teleportInstantlyAndResolve(cow, target, safe);
+                arrived = TeleportSync.teleportInstantlyAndResolve(cow, target, safe);
                 helper.assertTrue(arrived != null && arrived != cow && arrived.level() == target
                                 && uuid.equals(arrived.getUUID()) && arrived.position().distanceToSqr(safe) < 1.0e-8,
                         "An ordinary entity must arrive in the new level with its original UUID");
-                helper.assertTrue(source.getEntity(uuid) == null && target.getEntity(uuid) == arrived,
+                helper.assertTrue(!TeleportEntityLookup.owns(source, uuid)
+                                && TeleportEntityLookup.near(target, uuid, safe) == arrived,
                         "Cross-dimension travel must leave exactly one live instance");
                 var again = TeleportSync.teleportInstantlyAndResolve(arrived, target, safe.add(0, 2, 0));
                 helper.assertTrue(again == arrived, "Same-dimension travel must retain the admitted instance");
             } finally {
-                var remaining = target.getEntity(uuid);
-                if (remaining != null) remaining.discard();
+                if (arrived != null && !arrived.isRemoved()) arrived.discard();
                 if (!cow.isRemoved()) cow.discard();
             }
         }

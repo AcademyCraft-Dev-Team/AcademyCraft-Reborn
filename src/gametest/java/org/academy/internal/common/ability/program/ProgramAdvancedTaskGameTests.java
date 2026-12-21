@@ -17,11 +17,14 @@ import net.minecraft.server.level.Ticket;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.TicketStorage;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
@@ -30,6 +33,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
+import org.academy.internal.common.ability.teleport.program.ServerTeleportProgramRuntime;
+import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeCatalog;
 import org.academy.api.common.ability.AbilityCategory;
 import org.academy.api.common.ability.program.*;
 import org.academy.api.common.entitycontrol.ControlCapability;
@@ -329,9 +334,61 @@ public final class ProgramAdvancedTaskGameTests {
         }
 
         void teleportDestinationFeedback() {
+            collectionRollback();
             teleportDestinationCase(false);
             teleportDestinationCase(true);
             teleportHotbarFeedback();
+        }
+
+        void collectionRollback() {
+            open(ProgramTaskTemplates.Kind.TELEPORT_CHECKED_FORWARD, "collection-rollback");
+            var player = peer.player();
+            var inventory = player.getInventory();
+            var pos = player.blockPosition().east(2);
+            var previous = level.getBlockState(pos);
+            try {
+                level.setBlockAndUpdate(pos, Blocks.CHEST.defaultBlockState());
+                var chest = (ChestBlockEntity) level.getBlockEntity(pos);
+                chest.setItem(0, new ItemStack(Items.DIAMOND, 17));
+                chest.setChanged();
+                var action = new ServerTeleportProgramRuntime(player).teleportBlockOrItem(
+                        new ProgramBlockPosition(level.dimension().identifier(), pos.getX(), pos.getY(), pos.getZ()),
+                        0, TeleportProgramNodeCatalog.BlockItemTeleportMode.COLLECT);
+                for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+                    inventory.setItem(slot, new ItemStack(Items.STONE, 64));
+                }
+                try {
+                    action.apply();
+                    throw new AssertionError("Full inventory accepted collection");
+                } catch (ProgramActionFailure failure) {
+                    if (failure.diagnostic() != ProgramVmDiagnostic.INVENTORY_FULL) throw failure;
+                }
+                check(level.getBlockEntity(pos) instanceof ChestBlockEntity restored
+                        && restored.getItem(0).getCount() == 17, "Failed collection lost chest contents");
+                inventory.clearContent();
+                var undo = action.apply();
+                check(level.getBlockState(pos).isAir() && inventory.countItem(Items.DIAMOND) == 17
+                        && inventory.countItem(Items.CHEST) == 1, "Collection lost or duplicated items");
+                inventory.setItem(8, new ItemStack(Items.EMERALD));
+                try {
+                    undo.close();
+                    throw new AssertionError("Rollback overwrote a later inventory change");
+                } catch (IllegalStateException expected) {
+                    check(inventory.getItem(8).is(Items.EMERALD) && level.getBlockState(pos).isAir(),
+                            "Rejected rollback changed the inventory or world");
+                }
+                inventory.setItem(8, ItemStack.EMPTY);
+                undo.close();
+                undo.close();
+                check(inventory.isEmpty() && level.getBlockEntity(pos) instanceof ChestBlockEntity restored
+                        && restored.getItem(0).getCount() == 17, "Rollback did not restore the original chest");
+            } catch (Exception failure) {
+                throw new AssertionError("Collection rollback failed", failure);
+            } finally {
+                if (level.getBlockEntity(pos) instanceof ChestBlockEntity chest) chest.clearContent();
+                level.setBlockAndUpdate(pos, previous);
+                closePeer();
+            }
         }
 
         void teleportHotbarFeedback() {

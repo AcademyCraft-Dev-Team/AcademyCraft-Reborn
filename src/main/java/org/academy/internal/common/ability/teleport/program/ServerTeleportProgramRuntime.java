@@ -16,7 +16,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
+import org.academy.internal.common.erosion.ErosionFragment;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -906,7 +908,29 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                 }
                 nearby.forEach(Entity::discard);
                 player.getInventory().setChanged();
-                return ProgramActionTransaction.Undo.NONE;
+                var collectedAt = target;
+                var originalState = state;
+                var originalTag = blockEntityTag;
+                var after = snapshotInventory();
+                return new ProgramActionTransaction.Undo() {
+                    private boolean restored;
+
+                    @Override
+                    public void close() {
+                        if (restored) return;
+                        if (!level.getBlockState(collectedAt).isAir()
+                                || !ItemStack.listMatches(after, snapshotInventory())) {
+                            throw new IllegalStateException("Collection changed before rollback");
+                        }
+                        restored = true;
+                        if (!originalState.isAir()) {
+                            level.setBlock(collectedAt, originalState, Block.UPDATE_CLIENTS | Block.UPDATE_NEIGHBORS);
+                            restoreBlockEntity(level, collectedAt, originalState, originalTag);
+                        }
+                        restoreInventory(inventory);
+                        removed.forEach(item -> respawn(item));
+                    }
+                };
             }
 
             private void respawn(RemovedItem item) {
@@ -1191,6 +1215,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                 player,
                 cell.inflate(BLOCK_CELL_CONTACT_EPSILON),
                 entity -> entity.isAlive()
+                        && !(entity instanceof ItemEntity || entity instanceof ExperienceOrb || entity instanceof ErosionFragment)
                         && touchesBlockCell(entity.getBoundingBox(), cell)
         ));
     }

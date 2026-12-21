@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.mentalout.skills.lv4;
 
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -165,6 +166,7 @@ public final class PainSuppression extends Skill {
                 skill.toggle(player);
                 active = false;
             }
+            ControlSovereignty.maintain(player, skill.getKey(), active);
             MentaloutDefenseEffects.setTrueResistance(player, RESISTANCE_ID, TRUE_RESISTANCE, active);
         }
 
@@ -219,6 +221,7 @@ public final class PainSuppression extends Skill {
         }
 
         private static void clear(ServerPlayer player) {
+            ControlSovereignty.maintain(player, Skills.PAIN_SUPPRESSION.get().getKey(), false);
             MentaloutDefenseEffects.setTrueResistance(player, RESISTANCE_ID, TRUE_RESISTANCE, false);
             AbilitySystemServer.getSystem(player).releaseMaintenanceOccupation(
                     player.getUUID(), Skills.PAIN_SUPPRESSION.get().getKeyString());

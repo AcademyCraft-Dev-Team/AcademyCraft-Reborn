@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.program;
 
+import org.academy.internal.common.ability.teleport.targeting.TeleportEntityLookup;
+
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -293,23 +295,24 @@ public final class ProgramSpaceGameTest {
                         new ProgramGroupAction.Configuration<>(config, false),
                         Map.of("entity", List.of(itemFactor), "destination", List.of(playerFactor)));
                 pullItem.commit();
-                var movedItem = player.level().getEntity(droppedId);
+                var movedItem = TeleportEntityLookup.near(player.level(), droppedId, player.position());
                 check(movedItem instanceof net.minecraft.world.entity.item.ItemEntity arrivedItem
-                        && remote.getEntity(droppedId) == null
+                        && !TeleportEntityLookup.owns(remote, droppedId)
                         && arrivedItem.position().distanceToSqr(player.position()) < 4.0
                         && arrivedItem.getItem().is(net.minecraft.world.item.Items.DIAMOND),
-                        "Remote item entity was not recycled to player");
+                        "Remote item entity was not recycled to player: local=" + movedItem
+                                + ", remote=" + remote.getEntity(droppedId) + ", player=" + player.position());
                 pullItem.transaction.rollback();
-                var restoredItem = remote.getEntity(droppedId);
+                var restoredItem = TeleportEntityLookup.near(remote, droppedId, start);
                 check(restoredItem instanceof net.minecraft.world.entity.item.ItemEntity returnedItem
-                        && player.level().getEntity(droppedId) == null
+                        && !TeleportEntityLookup.owns(player.level(), droppedId)
                         && returnedItem.position().distanceToSqr(start) < 1.0e-8
                         && returnedItem.getItem().is(net.minecraft.world.item.Items.DIAMOND),
                         "Remote item entity did not roll back cleanly");
             } finally {
-                var inLocal = player.level().getEntity(droppedId);
+                var inLocal = TeleportEntityLookup.near(player.level(), droppedId, player.position());
                 if (inLocal != null) inLocal.discard();
-                var inRemote = remote.getEntity(droppedId);
+                var inRemote = TeleportEntityLookup.near(remote, droppedId, start);
                 if (inRemote != null) inRemote.discard();
                 if (!dropped.isRemoved()) dropped.discard();
             }
@@ -325,8 +328,8 @@ public final class ProgramSpaceGameTest {
                 var blockConfig = new TeleportProgramNodeCatalog.TargetTeleportConfiguration(
                         1, TeleportProgramNodeCatalog.TargetType.BLOCK);
                 var remoteBlockAddr = pullBlock.address(remote, destination);
-                var localDestVec = new ProgramValue<>(VECTOR, new ProgramVector(
-                        localRecyclePos.getX() + 0.5, localRecyclePos.getY() + 0.5, localRecyclePos.getZ() + 0.5));
+                var localDestVec = new ProgramValue<>(FACTOR, new ProgramFactor.Vector(new ProgramVector(
+                        localRecyclePos.getX() + 0.5, localRecyclePos.getY() + 0.5, localRecyclePos.getZ() + 0.5)));
                 pullBlock.execute(TeleportProgramNodeIds.ENTITY_TELEPORT,
                         new ProgramGroupAction.Configuration<>(blockConfig, false),
                         Map.of("block", List.of(remoteBlockAddr.get("value")), "destination", List.of(localDestVec)));
@@ -586,8 +589,10 @@ public final class ProgramSpaceGameTest {
                 for (int dz = -3; dz <= 3; dz++) remote.getChunk(x + dx, z + dz);
             }
             remote.getChunkSource().save(true);
+            var local = helper.absolutePos(new BlockPos(-80, 5, 4));
+            var center = new Vec3((local.getX() & ~15) + 8.5, local.getY(), (local.getZ() & ~15) + 8.5);
             var trial = new Trial(helper, remote, pos, CapturedProgramPlayer.create(helper.getLevel(), UUID.randomUUID(),
-                    "phase-test", helper.absoluteVec(new Vec3(-80, 5, 4))));
+                    "phase-test", center));
             trial.after(3, trial::checkDenied);
         }
 
@@ -716,7 +721,7 @@ public final class ProgramSpaceGameTest {
             var system = AbilitySystemServer.getSystem(player);
             system.setPlayerAbilityCategory(player.getUUID(), AbilityCategories.MELTDOWNER.get());
             enable(player, Skills.ZERO_DIMENSION_POINT.get());
-            var start = pos.above(3);
+            var start = pos.atY(140);
             var end = new BlockPos((player.getBlockX() & ~15) + 8, 90, (player.getBlockZ() & ~15) + 8);
             var home = player.level();
             check(start.distSqr(end) > 64 * 64 && home.hasChunkAt(end), "Invalid long transfer fixture");
@@ -746,12 +751,12 @@ public final class ProgramSpaceGameTest {
                     check(run.migrate(inputs).directive() == ProgramNodeStep.Directive.CONTINUE, "Zero dimension did not settle");
                     run.commit();
                     run.transaction.release();
-                    var arrived = home.getEntity(target.getUUID());
+                    var arrived = TeleportEntityLookup.near(home, target.getUUID(), Vec3.atCenterOf(end));
                     check(arrived != null && arrived.position().distanceToSqr(Vec3.atCenterOf(end)) < 1e-8
-                            && remote.getEntity(target.getUUID()) == null && cp() < before, "Wrong zero dimension result");
+                            && !TeleportEntityLookup.owns(remote, target.getUUID()) && cp() < before, "Wrong zero dimension result");
                     System.out.println("PRECISION_PASS zero_entity_transfer_cross_dimension " + Math.sqrt(start.distSqr(end)));
                 } finally {
-                    var arrived = home.getEntity(target.getUUID());
+                    var arrived = TeleportEntityLookup.near(home, target.getUUID(), Vec3.atCenterOf(end));
                     if (arrived != null) arrived.discard();
                     if (!target.isRemoved()) target.discard();
                 }

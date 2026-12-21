@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.meltdowner.skills.lv3;
 
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
 
@@ -213,6 +214,7 @@ public final class LightShield extends Skill {
             var context = new Context(player);
             CONTEXT_MAP.put(player, context);
             AbilitySystemServer.registerContext(context);
+            ControlSovereignty.maintain(player, skill.getKey(), true);
             skill.reportTrigger(player);
             AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.MELT_SHIELD_WALL, LightShield.class, true);
         }
@@ -401,6 +403,7 @@ public final class LightShield extends Skill {
         @Override
         protected void onUnregistered() {
             ended = true;
+            ControlSovereignty.maintain(player, Skills.LIGHT_SHIELD.get().getKey(), false);
             AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.MELT_SHIELD_WALL, LightShield.class, false);
             player.setData(AttachmentTypes.LIGHT_SHIELD_ACTIVE.get(), false);
             player.syncData(AttachmentTypes.LIGHT_SHIELD_ACTIVE.get());

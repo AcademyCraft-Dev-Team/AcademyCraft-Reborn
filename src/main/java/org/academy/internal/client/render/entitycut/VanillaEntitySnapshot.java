@@ -99,6 +99,23 @@ public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider
         return true;
     }
 
+    public static boolean deferLayer(SubmitNodeCollector collector, PoseStack pose,
+                                     java.util.function.Consumer<PoseStack> submit) {
+        if (!(collector instanceof Collector capture)) return false;
+        var matrix = new org.joml.Matrix4f(pose.last().pose());
+        capture.auxiliary.add((root, out) -> {
+            if (out instanceof Collector) return;
+            root.pushPose();
+            try {
+                root.mulPose(matrix);
+                submit.accept(root);
+            } finally {
+                root.popPose();
+            }
+        });
+        return true;
+    }
+
     private static final class Collector implements SubmitNodeCollector {
         private final List<CutTriangle> triangles = new ArrayList<>();
         private final Map<Integer, RenderType> materials = new HashMap<>();

@@ -43,6 +43,7 @@ import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.accelerator.reflection.VectorAttackScope;
 import org.academy.internal.common.ability.accelerator.reflection.VectorDefenseProficiency;
 import org.academy.internal.common.ability.accelerator.reflection.VectorReflectionRuntime;
 import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
@@ -379,6 +380,11 @@ public class VectorReflection extends Skill {
 
         public static Pair<Boolean, Float> hurtServer(Player player, ServerLevel level, DamageSource source, float originalDamage) {
             if (!(player instanceof ServerPlayer serverPlayer)) return Pair.of(false, originalDamage);
+            return VectorAttackScope.resolve(serverPlayer, source, originalDamage,
+                    () -> settleDamage(serverPlayer, source, originalDamage));
+        }
+
+        private static Pair<Boolean, Float> settleDamage(ServerPlayer serverPlayer, DamageSource source, float originalDamage) {
             boolean wasFullyProtected = usesFullInstanceProtection(serverPlayer);
             var coordinated = VectorIncomingDamageCoordinator.interceptVectorDefense(
                     serverPlayer, source, originalDamage);

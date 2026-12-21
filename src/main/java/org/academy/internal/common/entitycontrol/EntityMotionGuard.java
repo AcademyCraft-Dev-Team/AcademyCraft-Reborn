@@ -1,5 +1,8 @@
 package org.academy.internal.common.entitycontrol;
 
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
+import org.academy.internal.common.authority.CallerAuthority;
+import net.minecraft.world.entity.player.Player;
 import org.academy.internal.server.time.TemporalMutationProtection;
 import org.academy.internal.server.time.TemporalBoundaryProtection;
 
@@ -35,6 +38,50 @@ public final class EntityMotionGuard {
     private static final ThreadLocal<IdentityHashMap<Entity, Integer>> INTERNAL_CORRECTIONS =
             new ThreadLocal<>();
     private static final ThreadLocal<ArrayDeque<Entity>> MOTION_SOURCES = new ThreadLocal<>();
+    public static boolean externalReset(Entity entity) {
+        if (!protectReset(entity)) return false;
+        try {
+            return STACK_WALKER.walk(frames -> frames
+                    .dropWhile(frame -> frame.getDeclaringClass() == EntityMotionGuard.class
+                            || frame.getDeclaringClass() == Entity.class && (frame.getMethodName().contains("academy$guardVelocity")
+                            || frame.getMethodName().equals("setDeltaMovement"))
+                            || frame.getDeclaringClass() == LivingEntity.class && (frame.getMethodName().contains("academy$guardItemUse")
+                            || frame.getMethodName().equals("stopUsingItem")))
+                    .findFirst().map(frame -> !ControlSovereignty.trusted(CallerAuthority.sourceName(frame))).orElse(false));
+        } catch (RuntimeException | LinkageError failure) {
+            ControlSovereignty.warn("motion caller", failure);
+            return false;
+        }
+    }
+
+    public static boolean protectReset(Entity entity) {
+        try {
+            return entity instanceof Player player && ControlSovereignty.velocityGuard(player)
+                    && !isInternalCorrection(entity) && (!(entity instanceof ServerPlayer serverPlayer)
+                    || !VectorDefenseProtection.usesFilterBackedProtection(serverPlayer)
+                    || ReflectionFilter.isForcedMovementProtectionEnabled(serverPlayer));
+        } catch (RuntimeException | LinkageError failure) {
+            ControlSovereignty.warn("motion policy", failure);
+            return false;
+        }
+    }
+
+    public static void filterVelocity(Entity entity, Vec3 velocity) {
+        if (!Vec3.ZERO.equals(velocity) || !protectReset(entity)) entity.setDeltaMovement(velocity);
+    }
+
+    public static void filterVelocity(Entity entity, double x, double y, double z) {
+        if (x != 0 || y != 0 || z != 0 || !protectReset(entity)) entity.setDeltaMovement(x, y, z);
+    }
+
+    public static void filterStop(LivingEntity entity) {
+        if (!protectReset(entity)) entity.stopUsingItem();
+    }
+
+    public static int filterHurt(LivingEntity entity, int value) {
+        return value == 0 && protectReset(entity) ? entity.hurtTime : value;
+    }
+
     private static final ThreadLocal<ArrayDeque<CooperativeMotion>> COOPERATIVE_MOTION = new ThreadLocal<>();
     private static final Set<String> GUARDED_ENTRY_METHODS = Set.of(
             "move", "setDeltaMovement", "addDeltaMovement", "lerpMotion",

@@ -49,6 +49,9 @@ public class GenericConfig {
         /** 服务器启动时的开发者模式初值；可用命令临时切换。 */
         @SerializedName("devMode")
         public boolean devMode = false;
+
+        @SerializedName("reflectionTagPrefixes")
+        public final List<String> reflectionTagPrefixes = new ArrayList<>(List.of("*"));
     }
 
     /** 世界生成开关。 */

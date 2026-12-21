@@ -11,6 +11,7 @@ import org.academy.internal.common.authority.CallerAuthority;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState;
 import org.academy.internal.server.entity.EntityDeathRuntime;
 import org.academy.mixin.common.LivingHealthDataAccessor;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -143,6 +144,9 @@ public final class VectorHealthLedger {
         if (entry == null) return requestedHealth;
         synchronized (entry) {
             if (AUTHORIZED_WRITES.get().contains(entity)) return requestedHealth;
+            if (entity instanceof VectorHealthSnapshot.Receiver && VectorHealthSnapshot.current(entity).active()) {
+                return ProtectedHealthCache.health(entry.packed);
+            }
             entry.packed = ProtectedHealthCache.reconcile(entry.packed, true,
                     ProtectedHealthCache.health(entry.packed), entity.getMaxHealth());
             var protectedHealth = ProtectedHealthCache.health(entry.packed);
@@ -156,6 +160,7 @@ public final class VectorHealthLedger {
     public static void recordWrite(LivingEntity entity, float writtenHealth) {
         var entry = find(entity);
         if (entry == null || !entry.reflection || AUTHORIZED_WRITES.get().contains(entity)) return;
+        if (entity instanceof VectorHealthSnapshot.Receiver && VectorHealthSnapshot.current(entity).active()) return;
         synchronized (entry) {
             entry.packed = ProtectedHealthCache.reconcile(
                     entry.packed, true, writtenHealth, entity.getMaxHealth());
@@ -175,27 +180,44 @@ public final class VectorHealthLedger {
 
     /** Applies a value received by the local player's vanilla health packet handler. */
     public static void applyServerHealth(LivingEntity entity, float health, Runnable writer) {
-        var caller = CallerAuthority.after(VectorHealthLedger.class, "applyServerHealth");
-        if (!caller.isAcademy() || !entity.level().isClientSide()) return;
+        if (VectorHealthSnapshot.current(entity).active()) return;
         var entry = find(entity);
         if (entry == null || !entry.reflection || !Float.isFinite(health) || health < 0) {
             writer.run();
             return;
         }
+        var caller = CallerAuthority.after(VectorHealthLedger.class, "applyServerHealth");
+        if (!caller.isAcademy() || !entity.level().isClientSide()) return;
         writeSnapshot(entity, entry, health, () -> {
             writer.run();
             return Float.compare(rawHealth(entity), health) == 0;
         });
     }
 
+    static void receive(LivingEntity entity, VectorHealthSnapshot snapshot) {
+        if (snapshot.active()) arm(entity);
+        var entry = find(entity);
+        if (entry == null || !entry.reflection) return;
+        writeSnapshot(entity, entry, snapshot.health(), () -> {
+            entity.getEntityData().set(LivingHealthDataAccessor.academy$healthAccessor(), snapshot.health());
+            return true;
+        }, snapshot.maximum());
+        if (!snapshot.active()) disarm(entity);
+    }
+
     private static boolean writeSnapshot(LivingEntity entity, Entry entry, float health, BooleanSupplier writer) {
+        return writeSnapshot(entity, entry, health, writer, Float.NaN);
+    }
+
+    private static boolean writeSnapshot(LivingEntity entity, Entry entry, float health, BooleanSupplier writer, float maximum) {
         var authorized = AUTHORIZED_WRITES.get();
         boolean outermost = authorized.add(entity);
         try {
             boolean accepted = writer.getAsBoolean();
             if (accepted) {
                 synchronized (entry) {
-                    entry.packed = ProtectedHealthCache.reconcile(0L, false, health, entity.getMaxHealth());
+                    entry.packed = ProtectedHealthCache.reconcile(0L, false, health,
+                            Float.isNaN(maximum) ? entity.getMaxHealth() : maximum);
                 }
                 syncHealth(entity, ProtectedHealthCache.health(entry.packed));
             }
@@ -212,14 +234,24 @@ public final class VectorHealthLedger {
         var entry = find(entity);
         if (entry == null) return;
         var actual = rawHealth(entity);
+        if (entity instanceof VectorHealthSnapshot.Receiver) {
+            var snapshot = VectorHealthSnapshot.current(entity);
+            if (snapshot.active()) {
+                if (actual != snapshot.health() || ProtectedHealthCache.health(entry.packed) != snapshot.health()) {
+                    receive(entity, snapshot);
+                }
+                return;
+            }
+        }
         float protectedHealth;
+        float maximum = entity.getMaxHealth();
         synchronized (entry) {
             entry.packed = ProtectedHealthCache.reconcile(entry.packed, true,
-                    ProtectedHealthCache.health(entry.packed), entity.getMaxHealth());
+                    ProtectedHealthCache.health(entry.packed), maximum);
             protectedHealth = ProtectedHealthCache.health(entry.packed);
         }
         if (entry.reflection) syncHealth(entity, protectedHealth);
-        if (!Float.isFinite(actual) || actual < protectedHealth) {
+        if (!Float.isFinite(actual) || actual < protectedHealth || entry.reflection && actual > maximum) {
             entity.getEntityData().set(LivingHealthDataAccessor.academy$healthAccessor(), protectedHealth);
         }
     }
@@ -231,6 +263,14 @@ public final class VectorHealthLedger {
     private static void syncHealth(LivingEntity entity, float health) {
         if (entity.level().isClientSide() || entity instanceof ServerPlayer player
                 && (player.connection == null || player.hasDisconnected())) return;
+        if (entity instanceof ServerPlayer owner) {
+            if (EntityExecutionService.isTerminal(owner) || EntityDeathRuntime.isLethal(owner)) {
+                VectorHealthSnapshot.endForDeath(owner);
+                health = -1.0f;
+            } else {
+                VectorHealthSnapshot.publish(owner, health < 0 ? rawHealth(owner) : health, health >= 0);
+            }
+        }
         var type = AttachmentTypes.VECTOR_PROTECTED_HEALTH.get();
         var current = entity.getExistingDataOrNull(type);
         if (current != null ? Float.compare(current, health) == 0 : health < 0) return;
@@ -240,9 +280,12 @@ public final class VectorHealthLedger {
     private static Entry ensure(LivingEntity entity, float observedHealth) {
         synchronized (ENTRIES) {
             var existing = ENTRIES.get(entity);
-            if (existing != null) return existing;
+            if (existing != null) {
+                ((Access) entity).academy$setVectorHealth(existing);
+                return existing;
+            }
             reportGetterOverride(entity.getClass());
-            var created = new Entry(ProtectedHealthCache.reconcile(
+            var created = new Entry(entity, ProtectedHealthCache.reconcile(
                     0L, false, observedHealth, entity.getMaxHealth()));
             ENTRIES.put(entity, created);
             ((Access) entity).academy$setVectorHealth(created);
@@ -266,8 +309,16 @@ public final class VectorHealthLedger {
         }
     }
 
-    private static Entry find(LivingEntity entity) {
-        return entity instanceof Access access ? access.academy$getVectorHealth() : null;
+    private static @Nullable Entry find(LivingEntity entity) {
+        if (!(entity instanceof Access access)) return null;
+        var cached = access.academy$getVectorHealth();
+        if (cached != null && cached.owner == entity && (cached.reflection || cached.guards > 0)) return cached;
+        if (cached == null && !(entity instanceof Player)) return null;
+        synchronized (ENTRIES) {
+            var current = ENTRIES.get(entity);
+            if (current != cached) access.academy$setVectorHealth(current);
+            return current;
+        }
     }
 
     private static void remove(LivingEntity entity) {
@@ -283,16 +334,18 @@ public final class VectorHealthLedger {
     }
 
     public interface Access {
-        Entry academy$getVectorHealth();
-        void academy$setVectorHealth(Entry entry);
+        @Nullable Entry academy$getVectorHealth();
+        void academy$setVectorHealth(@Nullable Entry entry);
     }
 
     public static final class Entry {
+        private final LivingEntity owner;
         private volatile long packed;
         private volatile boolean reflection;
         private volatile int guards;
 
-        private Entry(long packed) {
+        private Entry(LivingEntity owner, long packed) {
+            this.owner = owner;
             this.packed = packed;
         }
     }

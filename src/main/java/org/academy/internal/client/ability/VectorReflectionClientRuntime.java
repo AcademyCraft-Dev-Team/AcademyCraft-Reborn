@@ -14,6 +14,7 @@ import org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionFilt
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
+import org.academy.internal.common.ability.accelerator.reflection.VectorHealthSnapshot;
 import org.academy.mixin.common.LivingEntityDamageInvoker;
 
 import java.lang.ref.WeakReference;
@@ -33,6 +34,7 @@ public final class VectorReflectionClientRuntime {
         var previous = currentPlayer.get();
         if (previous != null && previous != player) {
             VectorHealthLedger.disarm(previous);
+            FORCED_DEACTIVATIONS.remove(previous.getUUID());
         }
         currentPlayer = new WeakReference<>(player);
         if (player == null) return;
@@ -64,6 +66,8 @@ public final class VectorReflectionClientRuntime {
 
     public static boolean isProtected(LocalPlayer player) {
         if (player == null) return false;
+        var snapshot = VectorHealthSnapshot.current(player);
+        if (snapshot != VectorHealthSnapshot.EMPTY) return snapshot.active();
         var reflection = AbilitySystemClient.isSkillLearned(Skills.VECTOR_REFLECTION.get())
                 && AbilitySystemClient.getSkillData(Skills.VECTOR_REFLECTION.get())
                 .map(data -> data.isEnabled() && AbilitySystemClient.getAvailableCP() > 0.0f)
@@ -75,6 +79,14 @@ public final class VectorReflectionClientRuntime {
             return false;
         }
         return !FORCED_DEACTIVATIONS.contains(uuid);
+    }
+
+    public static int visibleExternalRestriction(int value) {
+        if (value <= 0) return value;
+        var game = Minecraft.getInstance();
+        var player = game.player;
+        return player != null && game.getCameraEntity() == player && VectorHealthSnapshot.current(player).active()
+                && isReflectionProtected(player) ? 0 : value;
     }
 
     public static boolean isReflectionProtected(LocalPlayer player) {

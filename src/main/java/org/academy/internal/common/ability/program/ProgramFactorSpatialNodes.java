@@ -75,7 +75,8 @@ public final class ProgramFactorSpatialNodes {
                 }
                 return value(raycast(context, kind, position(context, inputs), vector(inputs, "direction").direction(), inputs));
             }),
-            query("query/factor_nearby", KIND, "entity", List.of(requiredInput("position", VECTOR), optionalInput("radius", FLOAT)),
+            query("query/factor_nearby", KIND, "entity", List.of(requiredInput("position", VECTOR), optionalInput("radius", FLOAT),
+                            optionalInput("type", TEXT)),
                     output("value", FACTOR_COLLECTION), ProgramNodeScope.COMMON,
                     (context, kind, inputs) -> {
                         var center = position(context, inputs);
@@ -84,7 +85,8 @@ public final class ProgramFactorSpatialNodes {
                         var radius = (kind.equals("entity") || kind.equals("structure")) && canProject
                                 ? requestedRadius(inputs, Double.MAX_VALUE) : queryRadius(inputs, queryLimit(player));
                         return collection(switch (kind) {
-                            case "entity" -> nearbyEntities(context, center, radius, false);
+                            case "entity" -> nearbyEntities(context, center, radius, inputs.first("type")
+                                    .map(value -> entityFilter(((String) value.value()).strip())).orElse(entity -> true));
                             case "structure" -> resolver(context).structuresAround(center,
                                             canProject ? radius : Math.min(radius, ProgramReach.query(player).resolve().maximumRadius())).stream()
                                     .limit(ProgramFactor.Collection.MAX_MEMBERS).map(ref -> (ProgramFactor) new ProgramFactor.Structure(ref)).toList();
@@ -427,15 +429,29 @@ public final class ProgramFactorSpatialNodes {
         return ProgramSpacePolicy.canProject(player) ? Math.max(limit, ProjectedQuery.SEARCH_LIMIT) : limit;
     }
 
-    private static List<ProgramFactor> nearbyEntities(ProgramVmContext context, ProgramWorldPosition center, double radius, boolean darkmatter) {
+    static Predicate<Entity> entityFilter(String type) {
+        if (type.isEmpty()) return entity -> true;
+        if (type.contains(":")) {
+            var id = Identifier.parse(type);
+            return entity -> id.equals(BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()));
+        }
+        var kind = org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog.EntityKind.byName(type);
+        return entity -> CommonProgramExecutors.matchesEntityKind(entity, kind);
+    }
+
+    private static List<ProgramFactor> nearbyEntities(ProgramVmContext context, ProgramWorldPosition center, double radius, boolean generatedOnly) {
+        return nearbyEntities(context, center, radius, entity -> !generatedOnly || entity instanceof DarkmatterBeetle);
+    }
+
+    private static List<ProgramFactor> nearbyEntities(ProgramVmContext context, ProgramWorldPosition center, double radius,
+                                                       Predicate<Entity> filter) {
         var actor = caster(context);
         var area = ProgramReach.query(actor).resolve();
         if (ProgramProjection.remote(actor, center, area) || ProgramSpacePolicy.canProject(actor)) {
-            return ProjectedQuery.near(context, actor, center, radius, area,
-                    entity -> !darkmatter || entity instanceof DarkmatterBeetle);
+            return ProjectedQuery.near(context, actor, center, radius, area, filter);
         }
-        return resolver(context).entitiesAround(center, radius).stream().filter(Entity.class::isInstance).map(Entity.class::cast)
-                .filter(entity -> !darkmatter || entity instanceof DarkmatterBeetle).limit(ProgramFactor.Collection.MAX_MEMBERS)
+        return resolver(context).entitiesAround(center, radius, filter).stream().filter(Entity.class::isInstance).map(Entity.class::cast)
+                .limit(ProgramFactor.Collection.MAX_MEMBERS)
                 .map(entity -> (ProgramFactor) new ProgramFactor.Entity(entity.getUUID())).toList();
     }
 

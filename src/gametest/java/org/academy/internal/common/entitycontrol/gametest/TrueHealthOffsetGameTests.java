@@ -113,6 +113,7 @@ public final class TrueHealthOffsetGameTests {
         helper.assertTrue(SkillDamageUtil.applyVerifiedTrueHealth(protectedCow, cta, 100), "Totem hit must commit");
         helper.assertTrue(protectedCow.getHealth() == 0 && protectedCow.isDeadOrDying(),
                 "Confirmed true-health death must remain committed after the totem callback");
+        helper.assertTrue(protectedCow.getMainHandItem().isEmpty(), "CTA must remain lethal even after totem activation");
         var protectedState = ((HealthOffsetAccess) protectedCow).academy$getHealthOffset();
         helper.assertTrue(protectedState == null || protectedState.dead,
                 "Completed true-health death freezes any retained offset");

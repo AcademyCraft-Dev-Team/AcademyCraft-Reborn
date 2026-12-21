@@ -37,6 +37,7 @@ final class ProjectedQuery {
     private static ProgramFactor entity(ProgramVmContext context, ServerPlayer actor, ServerLevel level,
                                         Entity entity, ProgramReach.Area area) {
         if (entity == actor || !entity.isAlive() || entity.isRemoved() || entity.isSpectator()
+                || entity instanceof org.academy.internal.common.erosion.ErosionFragment
                 || ProgramProjection.loaded(level, entity.blockPosition()) == null) return ProgramFactor.Empty.INSTANCE;
         if (level == actor.level() && area.contains(entity.position())) {
             if (PvpSetting.shouldPrevent(actor, entity) || entity instanceof LivingEntity living

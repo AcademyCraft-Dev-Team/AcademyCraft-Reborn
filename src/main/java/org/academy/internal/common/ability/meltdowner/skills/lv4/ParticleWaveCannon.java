@@ -251,7 +251,7 @@ public final class ParticleWaveCannon extends Skill {
                     damageRadius,
                     BASE_DAMAGE,
                     MAX_HEALTH_DAMAGE_RATIO,
-                    system.getPlayerAbilityPowerMultiplier(player.getUUID()),
+                    1.0f,
                     system.getPlayerDamageMultiplier(player.getUUID()),
                     Skills.RADIATION_INTENSIFY.get().isEnabled(player)
             );

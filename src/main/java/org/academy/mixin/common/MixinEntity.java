@@ -97,12 +97,16 @@ public abstract class MixinEntity {
             cancellable = true
     )
     private void academy$guardVelocityVector(Vec3 velocity, CallbackInfo ci) {
-        if (EntityMotionGuard.shouldBlockVelocity((Entity) (Object) this)) ci.cancel();
+        var entity = (Entity) (Object) this;
+        if (EntityMotionGuard.shouldBlockVelocity(entity)
+                || Vec3.ZERO.equals(velocity) && EntityMotionGuard.externalReset(entity)) ci.cancel();
     }
 
     @Inject(method = "setDeltaMovement(DDD)V", at = @At("HEAD"), cancellable = true)
     private void academy$guardVelocityComponents(double x, double y, double z, CallbackInfo ci) {
-        if (EntityMotionGuard.shouldBlockVelocity((Entity) (Object) this)) ci.cancel();
+        var entity = (Entity) (Object) this;
+        if (EntityMotionGuard.shouldBlockVelocity(entity)
+                || x == 0 && y == 0 && z == 0 && EntityMotionGuard.externalReset(entity)) ci.cancel();
     }
 
     @Inject(method = "addDeltaMovement", at = @At("HEAD"), cancellable = true)

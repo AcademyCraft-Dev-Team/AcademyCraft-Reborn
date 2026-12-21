@@ -6,8 +6,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.phys.AABB;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
@@ -15,11 +17,13 @@ import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.event.level.PistonEvent;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.world.level.block.ImaginaryDistrictPhase;
 
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.WeakHashMap;
 
@@ -81,30 +85,49 @@ public final class ImaginaryDistrictPerception {
 
     @SubscribeEvent
     public static void breakBlock(BreakBlockEvent event) {
-        if (ImaginaryDistrictPhase.isProtected(event.getLevel(), event.getPos())
+        if (ImaginaryDistrictPhase.blocksChange(event.getLevel(), event.getPos())
                 || (ImaginaryDistrictPhase.isPhased(event.getLevel(), event.getPos(), event.getState())
                 && !ImaginaryDistrictPhase.canPerceive(event.getPlayer()))) event.setCanceled(true);
     }
 
     @SubscribeEvent
     public static void explosion(ExplosionEvent.Detonate event) {
-        var level = event.getLevel();
-        event.getAffectedBlocks().removeIf(pos -> ImaginaryDistrictPhase.isProtected(level, pos)
-                || ImaginaryDistrictPhase.isPhased(level, pos, level.getBlockState(pos)));
+        if (!(event.getLevel() instanceof ServerLevel level) || !level.getServer().isSameThread()) return;
+        var blocks = event.getAffectedBlocks();
+        if (blocks.isEmpty()) return;
+        var excluded = new HashSet<BlockPos>();
+        for (var pos : blocks) {
+            var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+            if (chunk != null && ImaginaryDistrictPhase.blocksExplosion(chunk, pos, chunk.getBlockState(pos))) {
+                excluded.add(pos.immutable());
+            }
+        }
+        if (excluded.isEmpty()) return;
+        if (event.getExplosion().getBlockInteraction() != Explosion.BlockInteraction.KEEP) {
+            ImaginaryDistrictPhase.protectExplosionSnapshot(level, excluded);
+        }
+        try {
+            blocks.removeIf(excluded::contains);
+        } catch (UnsupportedOperationException ignored) { }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void startTick(ServerTickEvent.Pre event) {
+        ImaginaryDistrictPhase.clearExplosionSnapshots();
     }
 
     @SubscribeEvent
     public static void piston(PistonEvent.Pre event) {
         if (!(event.getLevel() instanceof ServerLevel level)) return;
-        if (ImaginaryDistrictPhase.isProtected(level, event.getFaceOffsetPos())) {
+        if (ImaginaryDistrictPhase.blocksChange(level, event.getFaceOffsetPos())) {
             event.setCanceled(true);
             return;
         }
         var movement = event.getStructureHelper();
         if (movement == null || !movement.resolve()) return;
         var direction = movement.getPushDirection();
-        if (movement.getToDestroy().stream().anyMatch(pos -> ImaginaryDistrictPhase.isProtected(level, pos))
-                || movement.getToPush().stream().anyMatch(pos -> ImaginaryDistrictPhase.isProtected(level, pos)
-                || ImaginaryDistrictPhase.isProtected(level, pos.relative(direction)))) event.setCanceled(true);
+        if (movement.getToDestroy().stream().anyMatch(pos -> ImaginaryDistrictPhase.blocksChange(level, pos))
+                || movement.getToPush().stream().anyMatch(pos -> ImaginaryDistrictPhase.blocksChange(level, pos)
+                || ImaginaryDistrictPhase.blocksChange(level, pos.relative(direction)))) event.setCanceled(true);
     }
 }

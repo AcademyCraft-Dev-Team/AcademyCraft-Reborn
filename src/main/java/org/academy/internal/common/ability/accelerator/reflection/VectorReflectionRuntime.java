@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.accelerator.reflection;
 
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
+import org.academy.internal.common.ability.Skills;
+
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -59,6 +62,7 @@ public final class VectorReflectionRuntime {
     private void maintainPlayer(ServerPlayer player) {
         requireServerThread();
         if (stopping) return;
+        ControlSovereignty.maintain(player, Skills.VECTOR_REFLECTION.get().getKey(), VectorReflection.Server.isActive(player));
         var anchor = anchors.computeIfAbsent(player.getUUID(), ignored -> new Anchor(player));
         var previous = anchor.player.get();
         if (previous != null && previous != player) {
@@ -92,6 +96,7 @@ public final class VectorReflectionRuntime {
     }
 
     private static void restoreOriginalInstance(ServerPlayer player) {
+        ControlSovereignty.maintain(player, Skills.VECTOR_REFLECTION.get().getKey(), false);
         var runtime = existing(player.level().getServer());
         if (runtime == null) return;
         runtime.requireServerThread();
@@ -153,6 +158,7 @@ public final class VectorReflectionRuntime {
             closeSurvivalDefense(anchor);
             closeTemporalImmunity(anchor);
             if (player == null) continue;
+            ControlSovereignty.maintain(player, Skills.VECTOR_REFLECTION.get().getKey(), false);
             EntityControlApi.allowExternalRemoval(player);
             VectorHealthLedger.disarm(player);
         }

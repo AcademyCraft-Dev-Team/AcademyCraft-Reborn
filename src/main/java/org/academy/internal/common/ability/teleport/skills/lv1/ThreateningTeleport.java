@@ -13,9 +13,12 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import org.academy.AcademyCraftClient;
@@ -75,7 +78,19 @@ public final class ThreateningTeleport extends Skill {
     }
 
     static @Nullable Vec3 untargetedDestination(LivingEntity source, Vec3 eyePosition, Vec3 viewDirection) {
-        return TeleportTargeting.findSelfTeleportCenter(source, eyePosition, viewDirection, UNTARGETED_RANGE);
+        var level = source.level();
+        var direction = viewDirection.normalize();
+        var end = eyePosition.add(direction.scale(UNTARGETED_RANGE));
+        var hit = level.clip(new ClipContext(eyePosition, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, source));
+        var distance = hit.getType() == HitResult.Type.MISS ? UNTARGETED_RANGE : hit.getLocation().distanceTo(eyePosition);
+        var dimensions = EntityTypes.ITEM.getDimensions();
+        for (; distance > 0; distance -= dimensions.width()) {
+            var point = eyePosition.add(direction.scale(distance));
+            var block = BlockPos.containing(point);
+            if (level.isInWorldBounds(block) && level.getWorldBorder().isWithinBounds(block)
+                    && level.noCollision(dimensions.makeBoundingBox(point))) return point;
+        }
+        return null;
     }
 
     static boolean shouldDropTeleportedItem(boolean hitApplied, boolean targetKilled) {
@@ -231,14 +246,12 @@ public final class ThreateningTeleport extends Skill {
                     return;
                 }
 
-                var teleported = mainHand.copyWithCount(1);
-                var paid = !player.isCreative();
+                var teleported = mainHand.split(1);
                 var recall = ctx.milestone() >= 3;
-                if (paid) mainHand.shrink(1);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_DART_FLICK, 9);
 
                 if (lockedTarget == null) {
-                    if (paid) TeleportedItems.drop(player.level(), player, untargetedDestination, teleported, recall);
+                    TeleportedItems.drop(player.level(), player, untargetedDestination, teleported, recall);
                     player.level().playSound(
                             null,
                             BlockPos.containing(untargetedDestination),
@@ -268,7 +281,7 @@ public final class ThreateningTeleport extends Skill {
                 player.level().playSound(null, lockedTarget.blockPosition(), SoundEvents.THREATENING_TELEPORT.get(),
                         SoundSource.PLAYERS, 1.0f, 1.0f);
                 var source = SkillDamageSource.of(player, skill);
-                hit(player, lockedTarget, paid ? teleported : ItemStack.EMPTY, recall,
+                hit(player, lockedTarget, teleported, recall,
                         needle ? new NeedleDamage(source) : source, damage);
                 if (!lockedTarget.isAlive()) {
                     SpaceFoldingTheorem.refundKillCost(player, actualCost);

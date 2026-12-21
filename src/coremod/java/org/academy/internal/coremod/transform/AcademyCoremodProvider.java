@@ -81,6 +81,7 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
     private static final class AuxiliaryHealthProcessor implements net.neoforged.neoforgespi.transformation.ClassProcessor {
         private final StartupClassIndexes startupIndexes;
         private VectorHealthFieldIndex index;
+        private ExternalVitalFlowIndex flows = new ExternalVitalFlowIndex();
         private Set<String> targets = Set.of();
 
         private AuxiliaryHealthProcessor(StartupClassIndexes startupIndexes) {
@@ -89,6 +90,7 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
 
         @Override public void link(LinkContext context) {
             index = startupIndexes.get().vitality();
+            flows = startupIndexes.get().flows();
             index.finishStartup();
             targets = index.targets();
         }
@@ -98,12 +100,19 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
                     ClassProcessorIds.COMPUTING_FRAMES, VectorMixinIntegrity.RESTORE);
         }
         @Override public boolean handlesClass(SelectionContext context) {
-            return !context.empty() && targets.contains(context.type().getInternalName());
+            return !context.empty() && (targets.contains(context.type().getInternalName())
+                    || flows.target(context.type().getInternalName())
+                    || ExternalVitalQueryTransformer.target(context.type().getInternalName()));
         }
         @Override public ComputeFlags processClass(TransformationContext context) {
-            int changed = VectorHealthFieldTransformer.apply(context.node(), index::protects, index::direction);
+            int changed = targets.contains(context.node().name)
+                    ? VectorHealthFieldTransformer.apply(context.node(), index::protects, index::direction) : 0;
             if (changed > 0) context.audit("auxiliary-health-fields", Integer.toString(changed));
-            return changed == 0 ? ComputeFlags.NO_REWRITE : ComputeFlags.COMPUTE_FRAMES;
+            int guarded = ExternalVitalQueryTransformer.apply(context.node(), flows);
+            if (guarded > 0) context.audit("external-vital-queries", Integer.toString(guarded));
+            int restrictions = ExternalVitalRestrictionTransformer.apply(context.node(), flows);
+            if (restrictions > 0) context.audit("external-vital-restrictions", Integer.toString(restrictions));
+            return changed + guarded + restrictions == 0 ? ComputeFlags.NO_REWRITE : ComputeFlags.COMPUTE_FRAMES;
         }
     }
 
@@ -118,6 +127,7 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
     private static final class InputMutationProcessor implements net.neoforged.neoforgespi.transformation.ClassProcessor {
         private final StartupClassIndexes startupIndexes;
         private InputFieldOwnership inputFields;
+        private final SovereigntySettings settings = SovereigntySettings.load(java.nio.file.Path.of("config", "academy-server.json"));
         private Set<String> targets = Set.of();
 
         private InputMutationProcessor(StartupClassIndexes startupIndexes) {
@@ -126,7 +136,9 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
 
         @Override public void link(LinkContext context) {
             inputFields = new InputFieldOwnership(context.bytecodeProvider());
-            targets = startupIndexes.get().inputMutations();
+            var selected = new java.util.HashSet<>(startupIndexes.get().inputMutations());
+            for (var site : settings.methods()) selected.add(site.substring(0, site.indexOf('.')));
+            targets = Set.copyOf(selected);
         }
         @Override public ProcessorName name() { return new ProcessorName("academy", "input_mutation_boundary"); }
         @Override public Set<ProcessorName> runsAfter() {
@@ -138,6 +150,9 @@ public final class AcademyCoremodProvider implements ClassProcessorProvider {
         }
         @Override public ComputeFlags processClass(TransformationContext context) {
             int changed = TemporalInputTransformer.apply(context.node(), field -> inputFields.isInputField(context.node(), field));
+            int guarded = SovereigntyTransformer.apply(context.node(), settings, inputFields);
+            if (guarded != 0) context.audit("control-sovereignty", Integer.toString(guarded));
+            changed += guarded;
             if (changed > 0) context.audit("temporal-input-writes", Integer.toString(changed));
             return changed == 0 ? ComputeFlags.NO_REWRITE : ComputeFlags.COMPUTE_FRAMES;
         }

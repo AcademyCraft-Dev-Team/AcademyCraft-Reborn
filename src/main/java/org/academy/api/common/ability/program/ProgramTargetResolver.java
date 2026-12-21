@@ -100,6 +100,11 @@ public interface ProgramTargetResolver {
 
     List<?> entitiesAround(ProgramWorldPosition center, double radius);
 
+    default List<?> entitiesAround(ProgramWorldPosition center, double radius, java.util.function.Predicate<Entity> accepts) {
+        return entitiesAround(center, radius).stream().filter(Entity.class::isInstance)
+                .map(Entity.class::cast).filter(accepts).toList();
+    }
+
     Optional<ProgramBlockPosition> raycastBlock(
             ProgramWorldPosition origin,
             ProgramDirection direction,

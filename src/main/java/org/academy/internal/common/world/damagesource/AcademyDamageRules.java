@@ -68,7 +68,7 @@ public final class AcademyDamageRules {
         DarkmatterSixWings.Events.onDarkmatterDamageApplied(event);
         var beforeOutput = event.getNewDamage();
         OutputControl.Events.onDamagePre(event);
-        if (event.getNewDamage() > beforeOutput && container.getOriginalDamage() > 0.0f) {
+        if (event.getNewDamage() != beforeOutput && container.getOriginalDamage() > 0.0f) {
             var percentage = Math.min(container.getOriginalDamage(),
                     DamageComposition.maximumHealthPart(target, container.getSource()));
             event.setNewDamage(beforeOutput + (event.getNewDamage() - beforeOutput)

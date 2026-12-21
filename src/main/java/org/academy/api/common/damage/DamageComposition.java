@@ -39,6 +39,12 @@ public final class DamageComposition {
         }
     }
 
+    public static float scaleFixedPart(float total, float healthPart, float multiplier) {
+        if (!(total > 0) || !Float.isFinite(total) || !Float.isFinite(multiplier)) return total;
+        var fixed = Math.max(0, total - Math.max(0, healthPart));
+        return (float) Math.min(Float.MAX_VALUE, total + fixed * (Math.max(0.0, multiplier) - 1.0));
+    }
+
     public static float maximumHealthPart(Entity target, DamageSource source) {
         for (var hit : HITS.get()) {
             if (hit.target == target && hit.source == source) return hit.amount;

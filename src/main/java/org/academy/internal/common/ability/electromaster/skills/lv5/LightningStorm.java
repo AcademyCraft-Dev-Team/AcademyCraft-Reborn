@@ -278,7 +278,6 @@ public class LightningStorm extends Skill {
                         skill.scaledRange(player, SkyStrikeProfile.LIGHTNING_STORM.ringEndRadius()),
                         entity -> entity != player);
                 var system = AbilitySystemServer.getSystem(player);
-                var abilityPower = system.getPlayerAbilityPowerMultiplier(player.getUUID());
                 var damageMultiplier = system.getPlayerDamageMultiplier(player.getUUID());
                 var source = SkillDamageSource.of(
                         player,
@@ -287,7 +286,7 @@ public class LightningStorm extends Skill {
                 );
                 for (var target : targets) {
                     if (PvpSetting.shouldPrevent(player, target)) continue;
-                    var damage = Server.calculateDamage(target.getMaxHealth(), abilityPower, damageMultiplier);
+                    var damage = Server.calculateDamage(target.getMaxHealth(), 1.0f, damageMultiplier);
                     if (AbilityDamageService.applySource(
                             serverLevel, target, source, damage, target.getMaxHealth() * 0.02f).applied()) {
                         struckTargets.add(target.getUUID());

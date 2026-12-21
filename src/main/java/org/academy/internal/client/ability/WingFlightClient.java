@@ -49,7 +49,7 @@ public final class WingFlightClient {
     }
 
     private static boolean down(int key) {
-        return InputSystem.isDown(InputSystem.InputType.KEYBOARD, key);
+        return InputSystem.rawDown(InputSystem.InputType.KEYBOARD, key);
     }
 
     public static boolean travel(LocalPlayer player) {

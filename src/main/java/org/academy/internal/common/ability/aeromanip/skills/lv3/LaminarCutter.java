@@ -503,16 +503,21 @@ public final class LaminarCutter extends Skill {
             var bladeNormal = direction.cross(bladeRight).normalize();
             var halfWidth = bladeHalfWidth(tier);
             var bladeArea = new BladeArea(bladeRight, bladeNormal, halfWidth);
-            var source = SkillDamageSource.of(player, Skills.LAMINAR_CUTTER.get(), DamageTypes.LAMINAR_CUT);
+            var source = tier == AeromanipChargeTier.FULL
+                    ? new DamageTypes.FullLaminarCut(player, Skills.LAMINAR_CUTTER.get())
+                    : SkillDamageSource.of(player, Skills.LAMINAR_CUTTER.get(), DamageTypes.LAMINAR_CUT);
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_BREEZE_FLICK, 9);
             level.playSound(null, BlockPos.containing(origin),
                     SoundEvents.AIRFLOW_IMPACT.get(),
                     SoundSource.PLAYERS, 0.65f, 1.15f);
             // The damage pipeline applies the skill's configured damage multiplier centrally.
             var flatDamage = baseDamage(tier)
-                    * context.system().getPlayerAbilityPowerMultiplier(player.getUUID())
                     * context.system().getPlayerDamageMultiplier(player.getUUID())
                     * damageScale;
+            if (tier != AeromanipChargeTier.INSTANT) {
+                cutBlocks(player, level, origin, end,
+                        bladeRight, tier, projection);
+            }
             var cutPlane = new CutPlane(origin, bladeNormal);
             for (var target : ViewTargetScanner.scan(
                     level,
@@ -528,12 +533,13 @@ public final class LaminarCutter extends Skill {
                                     level,
                                     player,
                                     origin,
-                                    living.getBoundingBox().getCenter())
+                                    living)
             )) {
                 if (projection != null && ProgramProjection.target(player, level, origin, target) == null) continue;
                 var maximumHealthPart = maximumHealthDamage(tier, target.getMaxHealth()) * damageScale;
                 var damage = flatDamage + maximumHealthPart;
                 var hurt = EntityCutEffects.apply(target, cutPlane, () -> tier == AeromanipChargeTier.FULL
+                        && !(target instanceof ServerPlayer)
                         ? DamageComposition.withMaximumHealthPart(target, source, maximumHealthPart,
                                 () -> SkillDamageUtil.applyDirect(level, target, source, damage))
                         : DamageComposition.hurt(target, level, source, damage, maximumHealthPart));
@@ -553,10 +559,6 @@ public final class LaminarCutter extends Skill {
                     }
                     if (context.milestone() >= 3) applyFracture(player, target);
                 }
-            }
-            if (tier != AeromanipChargeTier.INSTANT) {
-                cutBlocks(player, level, origin, end,
-                        bladeRight, tier, projection);
             }
             AeromanipVfx.blade(level, origin, direction, bladeRight, length, halfWidth * 2);
         }
@@ -590,9 +592,28 @@ public final class LaminarCutter extends Skill {
                 ServerLevel level,
                 ServerPlayer player,
                 Vec3 origin,
+                LivingEntity target
+        ) {
+            return hasClearPath(level, player, origin, target.getBoundingBox().getCenter())
+                    || hasClearPath(level, player, origin, target.getEyePosition());
+        }
+
+        private static boolean hasClearPath(
+                ServerLevel level,
+                ServerPlayer player,
+                Vec3 origin,
                 Vec3 target
         ) {
             return !WorldBlockTargets.clip(level, player, origin, target, ClipContext.Block.COLLIDER).hit();
+        }
+
+        static boolean intersectsBladeBounds(AABB targetBounds, Vec3 start, Vec3 direction,
+                                             Vec3 bladeRight, Vec3 bladeNormal, double range,
+                                             double halfWidth) {
+            var normalized = direction.normalize();
+            var area = new BladeArea(bladeRight, bladeNormal, halfWidth);
+            return area.searchBounds(start, normalized, range).intersects(targetBounds)
+                    && ViewTargetScanner.matches(start, normalized, range, area, targetBounds);
         }
 
         private static boolean intersectsBlade(LivingEntity target, Vec3 start, Vec3 direction,
@@ -620,8 +641,11 @@ public final class LaminarCutter extends Skill {
         ) implements ViewTargetScanner.Shape {
             @Override
             public AABB searchBounds(Vec3 origin, Vec3 normalizedDirection, double range) {
+                var padX = Math.abs(bladeRight.x) * halfWidth + Math.abs(bladeNormal.x) * ENTITY_BLADE_HALF_THICKNESS + 1.0;
+                var padY = Math.abs(bladeRight.y) * halfWidth + Math.abs(bladeNormal.y) * ENTITY_BLADE_HALF_THICKNESS + 1.0;
+                var padZ = Math.abs(bladeRight.z) * halfWidth + Math.abs(bladeNormal.z) * ENTITY_BLADE_HALF_THICKNESS + 1.0;
                 return new AABB(origin, origin.add(normalizedDirection.scale(range)))
-                        .inflate(halfWidth, 1.5, halfWidth);
+                        .inflate(padX, padY, padZ);
             }
 
             @Override
@@ -632,17 +656,25 @@ public final class LaminarCutter extends Skill {
                     AABB targetBounds
             ) {
                 var relative = targetBounds.getCenter().subtract(origin);
-                var targetWidth = Math.max(targetBounds.getXsize(), targetBounds.getZsize());
+                var halfX = targetBounds.getXsize() * 0.5;
+                var halfY = targetBounds.getYsize() * 0.5;
+                var halfZ = targetBounds.getZsize() * 0.5;
+                var forwardExtent = projectedExtent(normalizedDirection, halfX, halfY, halfZ);
+                var rightExtent = projectedExtent(bladeRight, halfX, halfY, halfZ);
+                var normalExtent = projectedExtent(bladeNormal, halfX, halfY, halfZ);
                 var forward = relative.dot(normalizedDirection);
-                if (forward < -targetWidth || forward > range + targetWidth) {
+                if (forward < -forwardExtent || forward > range + forwardExtent) {
                     return Double.POSITIVE_INFINITY;
                 }
-                if (Math.abs(relative.dot(bladeRight)) > halfWidth + targetWidth * 0.5
-                        || Math.abs(relative.dot(bladeNormal))
-                        > ENTITY_BLADE_HALF_THICKNESS + targetBounds.getYsize() * 0.5) {
+                if (Math.abs(relative.dot(bladeRight)) > halfWidth + rightExtent
+                        || Math.abs(relative.dot(bladeNormal)) > ENTITY_BLADE_HALF_THICKNESS + normalExtent) {
                     return Double.POSITIVE_INFINITY;
                 }
                 return Math.max(0.0, forward);
+            }
+
+            private static double projectedExtent(Vec3 axis, double halfX, double halfY, double halfZ) {
+                return Math.abs(axis.x) * halfX + Math.abs(axis.y) * halfY + Math.abs(axis.z) * halfZ;
             }
         }
 

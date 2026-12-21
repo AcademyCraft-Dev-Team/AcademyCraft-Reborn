@@ -638,7 +638,15 @@ public final class SubLevelRuntime {
         SubLevelFractures.advance(this);
         resumeRestorationSources();
         retryEmptyMarkedCleanup();
-        if (subLevels.isEmpty()) return;
+        if (subLevels.isEmpty()) {
+            if (terrain != null && (!sampledTerrainBounds.isEmpty() || terrain.collisionTicketCount() != 0)) {
+                terrain.clear();
+                sampledTerrainBounds = List.of();
+                terrainNeedsUpdate = true;
+                terrainBlocked = false;
+            }
+            return;
+        }
         if (!Double.isFinite(duration) || duration <= 0.0 || substeps < 1) return;
         long serverTick = host.getGameTime();
         var work = new ArrayList<StructureSimulationBudget.WorkItem>();

@@ -47,12 +47,8 @@ public final class TemporalBoundaryTransformer {
             if (method.visibleAnnotations == null) continue;
             for (var annotation : method.visibleAnnotations) {
                 if (!annotation.desc.equals("Lorg/spongepowered/asm/mixin/transformer/meta/MixinMerged;")) continue;
-                for (int i = 0; i < annotation.values.size(); i += 2) {
-                    if (annotation.values.get(i).equals("mixin")
-                            && !authorized.test(annotation.values.get(i + 1).toString())) {
-                        foreignHandlers.add(method.name + method.desc);
-                    }
-                }
+                var source = MixinInjectorMetadata.string(annotation, "mixin");
+                if (source != null && !authorized.test(source)) foreignHandlers.add(method.name + method.desc);
             }
         }
         int changed = 0;

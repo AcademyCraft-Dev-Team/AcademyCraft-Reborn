@@ -148,7 +148,7 @@ public final class SkillStructureRestoration {
         }
         var host = server.getLevel(ResourceKey.create(Registries.DIMENSION, candidate.reference.dimension()));
         var reference = host == null ? null : LiveStructureProvenance.liveReference(server, candidate.reference).orElse(null);
-        if (reference == null) { defer(candidate, tick + 600, "activation_unavailable"); return false; }
+        if (reference == null) { defer(candidate, tick + settings.retryTicks(), "activation_unavailable"); return false; }
         var access = StructureBackendRouter.orientationAccess(host, reference).orElse(null);
         var rest = access == null ? null : access.observeRest(host, reference).orElse(null);
         if (rest == null) { defer(candidate, tick + settings.retryTicks(), "body_unavailable"); return false; }

@@ -83,11 +83,11 @@ public final class MisakaEquipmentGameTests {
                 access.tickPlayer(player);
                 helper.assertTrue(Items.CALCULATION_ASSIST_ELECTRODE.get().getEnergyStored(electrode) == 1000,
                         "Disabled equipment does not spend electricity");
+                float baseline = ability.getPlayerMaxCP(player.getUUID());
+                double speed = player.getAttributeValue(Attributes.MOVEMENT_SPEED);
                 MisakaEquipmentItem.setEnabled(electrode, true);
                 MisakaEquipmentItem.setEnabled(bandage, true);
                 helper.runAfterDelay(1, () -> {
-                    float baseline = ability.getPlayerMaxCP(player.getUUID());
-                    double speed = player.getAttributeValue(Attributes.MOVEMENT_SPEED);
                     access.tickPlayer(player);
                     helper.assertTrue(ability.getPlayerMaxCP(player.getUUID()) > baseline + 100,
                             "Final grants expand CP capacity from both devices");

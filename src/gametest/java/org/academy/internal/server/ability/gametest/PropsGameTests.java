@@ -36,6 +36,11 @@ import net.neoforged.neoforge.event.enchanting.EnchantedEntityLootEvent;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
+import org.academy.internal.common.ability.teleport.area.AreaTeleportState;
+import org.academy.internal.common.ability.teleport.skills.lv4.area.AreaTeleportStart;
+import org.academy.internal.common.world.level.block.AbilityDeveloperSleep;
+import org.academy.internal.common.world.level.block.MultiBlock;
+import org.academy.internal.common.world.level.block.entity.AbilityDeveloperBlockEntity;
 import org.academy.api.common.attribute.AbilityFactor;
 import org.academy.api.common.attribute.PlayerAttributes;
 import org.academy.api.server.ability.AbilityBlockDrops;
@@ -60,7 +65,7 @@ public final class PropsGameTests {
 
     @SubscribeEvent
     private static void registerTests(RegisterGameTestsEvent event) {
-        for (var scenario : List.of("attributes", "experience_orbs", "activity", "damage", "ability_loot", "structures", "loaded_devices")) {
+        for (var scenario : List.of("attributes", "experience_orbs", "activity", "damage", "ability_loot", "structures", "loaded_devices", "developer_transfer")) {
             var environment = event.registerEnvironment(AcademyCraft.academy("props/" + scenario),
                     new TestEnvironmentDefinition.AllOf(List.of()));
             event.registerTest(AcademyCraft.academy("props_" + scenario), new Instance(new TestData<>(
@@ -96,12 +101,49 @@ public final class PropsGameTests {
                 case "ability_loot" -> abilityLoot(helper, player);
                 case "structures" -> structures(helper, player);
                 case "loaded_devices" -> loadedDevices(helper);
+                case "developer_transfer" -> developerTransfer(helper, player);
                 default -> throw new IllegalArgumentException(scenario);
             }
             helper.succeed();
         } finally {
             helper.getLevel().getServer().getPlayerList().remove(player);
         }
+    }
+
+    private static void developerTransfer(GameTestHelper helper, ServerPlayer player) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(3, 3, 4));
+        var dest = pos.east(6);
+        var facing = net.minecraft.core.Direction.NORTH;
+        var block = org.academy.internal.common.world.level.block.Blocks.ABILITY_DEVELOPER.get();
+        var state = block.defaultBlockState().setValue(MultiBlock.TYPE, MultiBlock.MultiBlockType.MAIN)
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, facing);
+        level.setBlock(pos, state, 2);
+        block.setPlacedBy(level, pos, state, player, ItemStack.EMPTY);
+        var source = new AreaTeleportState.Region(level.dimension(), pos, pos.offset(0, 2, 2));
+        var destination = new AreaTeleportState.Region(level.dimension(), dest, dest.offset(0, 2, 2));
+        helper.assertTrue(AreaTeleportStart.Server.move(level, player, source, destination,
+                AreaTeleportState.Transform.IDENTITY, false, false), "Developer transfer failed");
+
+        var main = (AbilityDeveloperBlockEntity) level.getBlockEntity(dest);
+        var subjects = MultiBlock.getRotatedSubjectBlocks(dest, facing, block.getSubBlocks());
+        helper.assertTrue(main != null && main.isMain() && dest.equals(main.mainPos)
+                && subjects.stream().allMatch(part -> block.getMainBlockEntity(level, part) == main),
+                "A transferred developer part lost its main");
+        level.setBlockAndUpdate(dest.south().east().below(), Blocks.STONE.defaultBlockState());
+        AbilityDeveloperSleep.startSleeping(player, main);
+        helper.assertTrue(AbilityDeveloperSleep.isSleepingAtDeveloper(player), "Cannot enter transferred developer");
+        player.stopSleepInBed(true, true);
+        helper.assertTrue(!player.isSleeping() && level.noCollision(player, player.getBoundingBox()),
+                "Waking trapped the player inside the developer");
+        level.destroyBlock(subjects.getFirst(), true, player);
+        helper.assertTrue(level.isEmptyBlock(dest) && subjects.stream().allMatch(level::isEmptyBlock),
+                "Breaking a subject left a duplicate developer");
+        var drops = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                new net.minecraft.world.phys.AABB(dest).inflate(4));
+        helper.assertTrue(drops.stream().map(net.minecraft.world.entity.item.ItemEntity::getItem)
+                .filter(item -> item.is(block.asItem())).mapToInt(ItemStack::getCount).sum() == 1,
+                "Expected exactly one developer drop");
     }
 
     private static void loadedDevices(GameTestHelper helper) {

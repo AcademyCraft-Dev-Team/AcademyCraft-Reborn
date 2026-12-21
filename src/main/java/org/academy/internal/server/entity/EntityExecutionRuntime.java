@@ -93,15 +93,30 @@ public final class EntityExecutionRuntime {
         Objects.requireNonNull(receipt, "receipt");
         try {
             if (!receipt.claim()) return null;
-            var actor = receipt.actor();
-            var target = receipt.target();
+            return completeLethal(receipt.actor(), receipt.target(), receipt.source(), receipt.reason(),
+                    receipt::stillValid, receipt.deathCompleted());
+        } catch (RuntimeException failure) {
+            AcademyCraft.LOGGER.warn("Lethal damage completion failed for {}", receipt.target().getUUID(), failure);
+            return null;
+        }
+    }
+
+    public static void completeAbyss(ServerPlayer actor, LivingEntity target, DamageSource source,
+                                     Identifier reason, BooleanSupplier stillValid) {
+        if (!org.academy.internal.common.authority.CallerAuthority.after(EntityExecutionRuntime.class, "completeAbyss")
+                .isOriginalClass(org.academy.internal.common.ability.program.ProgramDamage.class)) return;
+        completeLethal(actor, target, source, reason, stillValid, false);
+    }
+
+    private static @Nullable EntityExecutionHandle completeLethal(LivingEntity actor, LivingEntity target,
+            DamageSource source, Identifier reason, BooleanSupplier stillValid, boolean deathCompleted) {
+        try {
             if (actor == target || isTerminal(target) || !(target.level() instanceof ServerLevel level)) return null;
-            if (receipt.source().getEntity() != actor
-                    && PvpSetting.resolveAttacker(receipt.source()) != actor) return null;
-            var context = new EntityExecutionContext(UUID.randomUUID(), actor, target, receipt.source(), receipt.reason(),
+            if (source.getEntity() != actor && PvpSetting.resolveAttacker(source) != actor) return null;
+            var context = new EntityExecutionContext(UUID.randomUUID(), actor, target, source, reason,
                     GENERATIONS.incrementAndGet());
-            var session = new Session(context, level, level.getServer().getTickCount(), receipt::stillValid, true);
-            session.deathProcedureEntered = receipt.deathCompleted();
+            var session = new Session(context, level, level.getServer().getTickCount(), stillValid, true);
+            session.deathProcedureEntered = deathCompleted;
             if (!session.authorized()) return null;
             var pending = PREPARING.get(target);
             if (pending != null) pending.cancel();
@@ -115,7 +130,7 @@ public final class EntityExecutionRuntime {
             session.commit();
             return session;
         } catch (RuntimeException failure) {
-            AcademyCraft.LOGGER.warn("Lethal damage completion failed for {}", receipt.target().getUUID(), failure);
+            AcademyCraft.LOGGER.warn("Lethal damage completion failed for {}", target.getUUID(), failure);
             return null;
         }
     }

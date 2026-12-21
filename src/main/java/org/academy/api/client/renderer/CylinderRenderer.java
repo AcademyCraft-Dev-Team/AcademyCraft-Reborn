@@ -34,6 +34,13 @@ public final class CylinderRenderer {
 
     public static void renderCylinder(PoseStack.Pose pose, VertexConsumer vertexConsumer, float[][] vertexBuffer,
                                       float red, float green, float blue, float alpha, int packedLight, int packedOverlay) {
+        renderCylinder(pose, vertexConsumer, vertexBuffer, red, green, blue, alpha, packedLight, packedLight, packedOverlay);
+    }
+
+    public static void renderCylinder(PoseStack.Pose pose, VertexConsumer vertexConsumer, float[][] vertexBuffer,
+                                      float red, float green, float blue, float alpha, int bottomLight, int topLight, int packedOverlay) {
+        if (vertexBuffer.length == 0) return;
+        var top = vertexBuffer[0][1];
         for (var vertexData : vertexBuffer) {
             var x = vertexData[0];
             var y = vertexData[1];
@@ -48,7 +55,7 @@ public final class CylinderRenderer {
                     .setColor(red, green, blue, alpha)
                     .setUv(u, v)
                     .setOverlay(packedOverlay)
-                    .setLight(packedLight)
+                    .setLight(y == top ? topLight : bottomLight)
                     .setNormal(pose, nx, ny, nz);
         }
     }

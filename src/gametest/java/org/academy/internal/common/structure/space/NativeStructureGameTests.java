@@ -449,8 +449,10 @@ public final class NativeStructureGameTests {
             var previousSaveFailure = NativeStructureStorageErrors.failed(failedSave);
             var position = new ChunkPos(0, 0);
             AcademyCraft.LOGGER.info("NATIVE_STRUCTURE_SYNTHETIC_IO_REPORTS_BEGIN slots=2,3");
+            var control = net.minecraft.resources.ResourceKey.create(Registries.DIMENSION,
+                    AcademyCraft.academy("synthetic_host_control"));
             server.reportChunkSaveFailure(new IOException("Synthetic native-space GameTest host control"),
-                    new RegionStorageInfo("native_space_gametest", host.dimension(), "chunk"), position);
+                    new RegionStorageInfo("native_space_gametest", control, "chunk"), position);
             check(!NativeStructureStorageErrors.failed(host) && !NativeStructureStorageErrors.failed(activeA)
                             && !NativeStructureStorageErrors.failed(activeB)
                             && NativeStructureStorageErrors.failed(failedLoad) == previousLoadFailure

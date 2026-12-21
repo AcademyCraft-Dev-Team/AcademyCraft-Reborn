@@ -4,6 +4,8 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.world.entity.LivingEntity;
+import org.academy.internal.common.ability.accelerator.reflection.ProtectedHealthCache;
+import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.entitycontrol.HealthOffsetAccess;
 import org.academy.internal.common.entitycontrol.HealthOffsetState;
@@ -60,6 +62,9 @@ public abstract class MixinTrueHealthOffset implements HealthOffsetAccess {
     @WrapOperation(method = "heal", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/LivingEntity;setHealth(F)V"))
     private void academy$acceptHealing(LivingEntity entity, float requested, Operation<Void> original) {
+        if (VectorHealthLedger.isArmed(entity)) {
+            requested = ProtectedHealthCache.boundHealing(requested, entity.getMaxHealth());
+        }
         var state = academy$offsetState;
         if (state == null || state.dead || entity.level().isClientSide()
                 || org.academy.internal.common.world.damagesource.TrueDamageCompatibility.isHurtNotification(entity)) {

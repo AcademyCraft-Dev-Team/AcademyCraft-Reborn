@@ -123,9 +123,7 @@ public final class HibernationPodBlockEntity extends MultiBlockEntity implements
         }
         Direction door = doorFacing();
         BlockPos pos = getBlockPos();
-        if (ImaginaryDistrictPhase.isTemplateBlock(level, pos)) {
-            sister.setData(AttachmentTypes.IMAGINARY_DISTRICT_PERCEPTION, true);
-        }
+        ensurePhasePerception(level, sister, pos, door);
         placeSisterInCabin(sister, pos, door);
         sister.bindToRecord(record);
         sister.setNoAi(true);
@@ -206,6 +204,7 @@ public final class HibernationPodBlockEntity extends MultiBlockEntity implements
         Direction door = doorFacing();
         BlockPos pos = getBlockPos();
         // Step just outside the door before enabling physics so she is not crushed by the pod.
+        ensurePhasePerception(level, sister, pos, door);
         double exitX = pos.getX() + 0.5 + door.getStepX() * 0.9;
         double exitZ = pos.getZ() + 0.5 + door.getStepZ() * 0.9;
         faceDoor(sister, door);
@@ -224,6 +223,16 @@ public final class HibernationPodBlockEntity extends MultiBlockEntity implements
                 EXIT_WALK_SPEED
         );
         setChanged();
+    }
+
+    private static void ensurePhasePerception(ServerLevel level, MisakaSisterEntity sister, BlockPos pos, Direction door) {
+        if (ImaginaryDistrictPhase.canPerceive(sister)) return;
+        var phased = ImaginaryDistrictPhase.isTemplateBlock(level, pos);
+        for (var step = 0; !phased && step <= EXIT_DISTANCE; step++) {
+            var floor = pos.relative(door, step).below();
+            phased = level.hasChunkAt(floor) && ImaginaryDistrictPhase.isPhased(level, floor, level.getBlockState(floor));
+        }
+        if (phased) sister.setData(AttachmentTypes.IMAGINARY_DISTRICT_PERCEPTION, true);
     }
 
     private static void placeSisterInCabin(MisakaSisterEntity sister, BlockPos pos, Direction door) {

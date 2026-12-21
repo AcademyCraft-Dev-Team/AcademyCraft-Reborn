@@ -4,7 +4,6 @@ import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
@@ -16,7 +15,6 @@ import net.neoforged.neoforge.client.DimensionTransitionScreenManager.ReceivingL
 import org.academy.internal.client.ability.teleport.ChunkLeapTransition;
 import org.academy.internal.client.gui.screen.ChunkLeapLoadingScreen;
 import org.academy.internal.client.misaka.MisakaClientLifecycleGuard;
-import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -28,12 +26,6 @@ public abstract class MixinMisakaClientPacketListener {
             Operation<ReceivingLevelScreenFactory> original) {
         if (ChunkLeapTransition.consume(to, from)) return ChunkLeapLoadingScreen::new;
         return original.call(to, from);
-    }
-
-    @WrapOperation(method = "handleSetHealth", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/player/LocalPlayer;hurtTo(F)V"))
-    private void academy$receivePlayerHealth(LocalPlayer player, float health, Operation<Void> original) {
-        VectorHealthLedger.applyServerHealth(player, health, () -> original.call(player, health));
     }
 
     @WrapMethod(method = "handleAddEntity")

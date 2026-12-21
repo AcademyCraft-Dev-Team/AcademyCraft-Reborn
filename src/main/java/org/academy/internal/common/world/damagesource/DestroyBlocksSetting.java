@@ -89,7 +89,8 @@ public final class DestroyBlocksSetting {
         var decision = AbilityEffectPolicy.blockDestruction(player.level());
         if (decision != AbilityEffectPolicy.Decision.DEFAULT) return decision == AbilityEffectPolicy.Decision.ALLOW;
         if (!canDestroyBlocksBySkillSetting(player, skill)) return false;
-        return usesIndependentBlockDestructionSetting(skill) || canDestroyBlocks(player);
+        return usesIndependentBlockDestructionSetting(skill)
+                ? isServerBlockDestructionAllowed(player.level()) : canDestroyBlocks(player);
     }
 
     /**

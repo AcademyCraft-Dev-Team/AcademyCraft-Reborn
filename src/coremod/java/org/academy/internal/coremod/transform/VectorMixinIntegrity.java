@@ -297,7 +297,7 @@ final class VectorMixinIntegrity {
 
     private static MethodNode copy(MethodNode source, String name) {
         var result = new MethodNode(Opcodes.ASM9, source.access, name, source.desc, source.signature,
-                source.exceptions.toArray(String[]::new));
+                source.exceptions == null ? null : source.exceptions.toArray(String[]::new));
         source.accept(result);
         return result;
     }
@@ -364,15 +364,15 @@ final class VectorMixinIntegrity {
 
     private static String origin(List<AnnotationNode> annotations) {
         if (annotations != null) for (var annotation : annotations) {
-            if (MERGED.equals(annotation.desc) && annotation.values != null) for (int i = 0; i < annotation.values.size(); i += 2)
-                if ("mixin".equals(annotation.values.get(i))) return annotation.values.get(i + 1).toString();
+            if (!MERGED.equals(annotation.desc)) continue;
+            var source = MixinInjectorMetadata.string(annotation, "mixin");
+            if (source != null) return source;
         }
         return null;
     }
 
     private static void replaceCode(MethodNode target, MethodNode source) {
-        var copy = new MethodNode(source.access, source.name, source.desc, source.signature, source.exceptions.toArray(String[]::new));
-        source.accept(copy);
+        var copy = copy(source, source.name);
         target.instructions = copy.instructions;
         target.tryCatchBlocks = copy.tryCatchBlocks;
         target.localVariables = copy.localVariables;

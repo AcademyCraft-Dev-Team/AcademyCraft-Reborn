@@ -4,6 +4,7 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.*;
 
+import java.util.ArrayList;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -146,6 +147,7 @@ final class TemporalInputTransformer {
         method.instructions.add(finishScope(scopeLocal, "abort"));
         method.instructions.add(new VarInsnNode(Opcodes.ALOAD, failureLocal));
         method.instructions.add(new InsnNode(Opcodes.ATHROW));
+        if (method.tryCatchBlocks == null) method.tryCatchBlocks = new ArrayList<>();
         method.tryCatchBlocks.add(new TryCatchBlockNode(start, end, failed, null));
         return 1;
     }

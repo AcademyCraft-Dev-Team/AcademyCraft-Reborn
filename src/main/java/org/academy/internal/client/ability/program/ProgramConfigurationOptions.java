@@ -158,7 +158,7 @@ public final class ProgramConfigurationOptions {
             var options = switch (entry.id().getPath()) {
                 case "program/core/spatial/factor_vector_operation" -> List.of("add", "subtract", "scale", "dot", "cross");
                 case "program/core/logic/factor_arithmetic" -> List.of("add", "subtract", "multiply", "divide",
-                        "modulo", "power", "root");
+                        "modulo", "power", "root", "negate");
                 case "program/core/logic/factor_numeric_compare", "program/core/collection/factor_size_compare", "program/core/filter/factor_health",
                      "program/core/filter/factor_max_health" -> List.of("greater", "equal", "less");
                 default -> List.<String>of();

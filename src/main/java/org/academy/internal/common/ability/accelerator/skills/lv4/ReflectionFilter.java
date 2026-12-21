@@ -380,6 +380,11 @@ public final class ReflectionFilter extends Skill {
         }
 
         @SubscribePacket
+        public static void handleTagAction(ReflectionTags.ActionPacket packet) {
+            ReflectionTags.handle(packet.getPacketListener().getPlayer(), packet);
+        }
+
+        @SubscribePacket
         public static void handleRestoreField(RestoreFieldPacket packet) {
             var player = packet.getPacketListener().getPlayer();
             var skill = Skills.REFLECTION_FILTER.get();
@@ -473,6 +478,13 @@ public final class ReflectionFilter extends Skill {
             lastScreen = screen;
             minecraft.gui.setScreen(screen);
             MisakaNetworkClient.send(RequestPacket.INSTANCE);
+        }
+
+        @SubscribePacket
+        public static void handleTagSync(ReflectionTags.SyncPacket packet) {
+            if (Minecraft.getInstance().gui.screen() instanceof ReflectionFilterScreen screen) {
+                screen.setTags(packet.view);
+            }
         }
 
         @SubscribePacket

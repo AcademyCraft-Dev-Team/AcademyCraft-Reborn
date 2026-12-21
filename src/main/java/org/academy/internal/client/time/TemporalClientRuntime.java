@@ -247,6 +247,10 @@ public final class TemporalClientRuntime {
         return TemporalPlayerImmunity.isAutomatic(player) ? 1.0D : effectivePlayerScale(player.getUUID());
     }
 
+    public static boolean worldInputFrozen(Minecraft minecraft) {
+        return minecraft.player != null && minecraft.level != null && isPlayerSimulationPaused(minecraft.player);
+    }
+
     public static boolean isPlayerSimulationPaused(Player player) {
         return player != null && effectiveScale(player) == 0.0D;
     }

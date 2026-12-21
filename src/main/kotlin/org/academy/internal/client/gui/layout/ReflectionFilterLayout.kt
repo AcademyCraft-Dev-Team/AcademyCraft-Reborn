@@ -38,6 +38,8 @@ internal data class ReflectionFilterLayout(
         val splitRule: Rect,
         val libraryTabs: List<Rect>,
         val search: Rect,
+        val tagRefresh: Rect,
+        val tagPanes: List<TagPane>,
         val effects: ListBounds,
         val addButtons: List<Rect>,
         val fieldAddButtons: List<Rect>,
@@ -65,6 +67,7 @@ internal data class ReflectionFilterLayout(
     }
 
     data class RulePane(val heading: Rect, val policy: Rect, val list: ListBounds, val remove: Rect)
+    data class TagPane(val heading: Rect, val list: ListBounds, val action: Rect)
 }
 
 internal fun buildReflectionFilterLayout(width: Int, height: Int, guideWidth: Int): ReflectionFilterLayout {
@@ -92,6 +95,7 @@ internal fun buildReflectionFilterLayout(width: Int, height: Int, guideWidth: In
     val listTop = bodyRule.y + 37
     val actionsY = footerRule.y - 19
     val listHeight = actionsY - listTop - 3
+    val tagHeading = if (listHeight >= ROW_HEIGHT + 14) 14 else 0
     val panes = if (narrow) listOf(headings) else headings.columns(2, 6)
     val noteRight = panel.right - guideWidth
     val noteWidth = minOf(152, (noteRight - title.x - 96).coerceAtLeast(0))
@@ -104,8 +108,18 @@ internal fun buildReflectionFilterLayout(width: Int, height: Int, guideWidth: In
             forcedMovement = Rect(inner.x, panel.y + 63, minOf(230, inner.width), 12),
             bodyRule = bodyRule,
             splitRule = split,
-            libraryTabs = library.copy(y = library.y + 3, height = 13).columns(2, 4),
+            libraryTabs = library.copy(y = library.y + 3, height = 13).columns(3, 4),
             search = library.copy(y = library.y + 18, height = 16),
+            tagRefresh = Rect(rail.right - 68, library.y + 18, 68, 16),
+            tagPanes = inner.columns(2, 8).map { pane ->
+                val buttonWidth = if (tagHeading == 0) 48 else 68
+                ReflectionFilterLayout.TagPane(
+                    heading = if (tagHeading == 0) Rect(pane.x, actionsY, pane.width - buttonWidth - 4, 16)
+                    else pane.copy(y = listTop, height = tagHeading),
+                    list = ListBounds(pane.copy(y = listTop + tagHeading, height = listHeight - tagHeading)),
+                    action = Rect(pane.right - buttonWidth, actionsY, buttonWidth, 16)
+                )
+            },
             effects = ListBounds(library.copy(y = listTop, height = listHeight)),
             addButtons = library.copy(y = actionsY, width = minOf(184, library.width), height = 16).columns(2, 4),
             fieldAddButtons = library.copy(y = actionsY, width = minOf(240, library.width), height = 16).columns(3, 4),

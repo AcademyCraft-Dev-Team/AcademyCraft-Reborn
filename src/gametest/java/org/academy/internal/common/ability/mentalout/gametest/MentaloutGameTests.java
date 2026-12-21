@@ -195,6 +195,10 @@ public final class MentaloutGameTests {
     }
 
     private static ServerPlayer createController(GameTestHelper helper) {
+        return createController(helper, GameType.CREATIVE);
+    }
+
+    private static ServerPlayer createController(GameTestHelper helper, GameType mode) {
         var profile = new GameProfile(
                 UUID.randomUUID(),
                 "ac-test-" + NEXT_CONTROLLER_ID.incrementAndGet()
@@ -205,12 +209,7 @@ public final class MentaloutGameTests {
                 helper.getLevel(),
                 profile,
                 cookie.clientInformation()
-        ) {
-            @Override
-            public GameType gameMode() {
-                return GameType.CREATIVE;
-            }
-        };
+        );
         var position = helper.absoluteVec(Vec3.atBottomCenterOf(
                 new BlockPos(1, 2, 1)
         ));
@@ -222,7 +221,8 @@ public final class MentaloutGameTests {
             net.neoforged.neoforge.network.registration.NetworkRegistry.configureMockConnection(connection);
         }
         helper.getLevel().getServer().getPlayerList().placeNewPlayer(connection, player, cookie);
-        GameType.CREATIVE.updatePlayerAbilities(player.getAbilities());
+        player.connection.markClientLoaded();
+        player.setGameMode(mode);
         return player;
     }
 
@@ -979,6 +979,8 @@ public final class MentaloutGameTests {
                 var controller = createController(helper);
                 var allay = helper.spawn(EntityTypes.ALLAY, 3, 2, 1);
                 allay.setPersistenceRequired();
+                var chunk = allay.chunkPosition();
+                var owned = helper.getLevel().setChunkForced(chunk.x(), chunk.z(), true);
                 var relation = impression(controller, allay);
                 var initialPosition = allay.position();
                 var result = ImpressionRidingManager.requestMount(controller, allay);
@@ -991,13 +993,16 @@ public final class MentaloutGameTests {
                 helper.runAtTickTime(3L, () -> {
                     helper.assertTrue(controller.getVehicle() == allay,
                             "Controller did not mount the impression target after releasing Shift");
-                    controller.setYRot(0.0f);
-                    controller.setXRot(-30.0f);
-                    controller.setLastClientInput(new Input(
-                            true, false, false, false, false, false, true
-                    ));
                 });
+                for (long tick = 4; tick < 25; tick++) {
+                    helper.runAtTickTime(tick, () -> {
+                        controller.setYRot(0.0f);
+                        controller.setXRot(-30.0f);
+                        controller.setLastClientInput(new Input(true, false, false, false, false, false, true));
+                    });
+                }
                 helper.runAtTickTime(25L, () -> {
+                    if (owned) helper.getLevel().setChunkForced(chunk.x(), chunk.z(), false);
                     helper.assertTrue(allay.position().distanceToSqr(initialPosition) > 1.0,
                             "Rider input did not move the impression target: initial="
                                     + initialPosition + ", current=" + allay.position()
@@ -1022,8 +1027,9 @@ public final class MentaloutGameTests {
         IMPRESSION_RIDING_PLAYER("impression_riding_player", 45) {
             @Override
             void run(GameTestHelper helper) {
-                var controller = createController(helper);
-                var subject = createController(helper);
+                var controller = createController(helper, GameType.SURVIVAL);
+                var subject = createController(helper, GameType.SURVIVAL);
+                subject.getAbilities().mayfly = true;
                 var subjectPosition = helper.absoluteVec(Vec3.atBottomCenterOf(
                         new BlockPos(4, 2, 1)
                 ));
@@ -1079,8 +1085,8 @@ public final class MentaloutGameTests {
         PLAYER_PATH_SERVER_FALLBACK("player_path_server_fallback", 55) {
             @Override
             void run(GameTestHelper helper) {
-                var controller = createController(helper);
-                var subject = createController(helper);
+                var controller = createController(helper, GameType.SURVIVAL);
+                var subject = createController(helper, GameType.SURVIVAL);
                 var subjectPosition = helper.absoluteVec(Vec3.atBottomCenterOf(
                         new BlockPos(3, 2, 1)
                 ));
@@ -1837,12 +1843,13 @@ public final class MentaloutGameTests {
                     );
                 });
 
-                helper.runAtTickTime(7L, () -> {
+                helper.startSequence().thenWaitUntil(() -> {
                     var angerTarget = neutral.getPersistentAngerTarget();
                     helper.assertTrue(
                             angerTarget != null && angerTarget.matches(aggressor),
                             "Authorized retaliation did not become persistent anger"
                     );
+                }).thenExecute(() -> {
                     helper.assertValueEqual(
                             MentalControlApi.attackDecision(neutral, aggressor),
                             AttackDecision.ALLOW,

@@ -29,7 +29,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.client.event.lifecycle.ClientStartedEvent;
-import net.neoforged.neoforge.client.event.lifecycle.ClientStoppedEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.fluid.FluidTintSources;
@@ -494,8 +493,7 @@ public final class AcademyCraftClient {
         Config.INSTANCE.save();
     }
 
-    @SubscribeEvent
-    public static void onClientStopped(ClientStoppedEvent event) {
+    public static void closeClientResources() {
         TemporalClientRuntime.reset();
         MentaloutRosterClientState.clearLocal();
         ImGuiUtilApi.INSTANCE.close();

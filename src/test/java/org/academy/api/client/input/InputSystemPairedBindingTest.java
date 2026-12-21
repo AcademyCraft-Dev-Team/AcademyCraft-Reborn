@@ -60,6 +60,29 @@ class InputSystemPairedBindingTest {
         assertEquals(0, stops.get());
     }
 
+    @Test
+    void skillShortcutForwardsPressAndReleaseBeforeSecondaryActions() {
+        var id = net.minecraft.resources.Identifier.parse("academy:paired_input_test");
+        var starts = new AtomicInteger();
+        var stops = new AtomicInteger();
+        var press = id.getPath() + "_press";
+        var release = id.getPath() + "_release";
+        var secondary = id.getPath() + "_mode";
+        try {
+            InputSystem.addKeyBinding(secondary, combo(InputConstants.PRESS), _ -> starts.addAndGet(10));
+            InputSystem.addKeyBinding(press, combo(InputConstants.PRESS), _ -> starts.incrementAndGet());
+            InputSystem.addKeyBinding(release, combo(InputConstants.RELEASE), _ -> stops.incrementAndGet());
+            InputSystem.triggerPrimaryBindingForSkill(id, context(InputConstants.PRESS));
+            InputSystem.triggerPrimaryBindingForSkill(id, context(InputConstants.RELEASE));
+            assertEquals(1, starts.get());
+            assertEquals(1, stops.get());
+        } finally {
+            InputSystem.removeKeyBinding(press);
+            InputSystem.removeKeyBinding(release);
+            InputSystem.removeKeyBinding(secondary);
+        }
+    }
+
     private static void register(AtomicInteger starts, AtomicInteger stops) {
         InputSystem.addKeyBinding(START, combo(InputConstants.PRESS), _ -> starts.incrementAndGet());
         InputSystem.addKeyBinding(STOP, combo(InputConstants.RELEASE), _ -> stops.incrementAndGet());

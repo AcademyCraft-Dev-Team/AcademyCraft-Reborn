@@ -9,6 +9,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.client.hud.ability.ToggleStatusHud;
+import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.renderer.LineBoxRenderer;
@@ -61,7 +62,8 @@ public final class ZeroDimensionTransferClient {
             return;
         }
         var minecraft = Minecraft.getInstance();
-        if (!awaitingOpen && minecraft.player != null && minecraft.gui.screen() == null) {
+        if (!awaitingOpen && minecraft.player != null && minecraft.gui.screen() == null
+                && AbilitySystemClient.canToggleSkill(Skills.ZERO_DIMENSION_POINT.get())) {
             awaitingOpen = true;
             send(Command.action(Action.OPEN));
         }
@@ -89,7 +91,7 @@ public final class ZeroDimensionTransferClient {
         state = packet.state;
         var minecraft = Minecraft.getInstance();
         receivedAt = minecraft.level == null ? 0 : minecraft.level.getGameTime();
-        if (state.open()) awaitingOpen = false;
+        if (state.open() || !state.enabled()) awaitingOpen = false;
         if (picking()) {
             // A passive sync or delayed OPEN must not steal the cursor during aiming.
             if (state.enabled() && !active()) return;
@@ -97,7 +99,9 @@ public final class ZeroDimensionTransferClient {
         }
         if (minecraft.gui.screen() instanceof ZeroDimensionTransferScreen screen) {
             screen.accept(state);
-        } else if (minecraft.gui.screen() == null && (state.open() || state.session() != null && state.session().status()
+        } else if (minecraft.gui.screen() == null && state.enabled()
+                && AbilitySystemClient.canToggleSkill(Skills.ZERO_DIMENSION_POINT.get())
+                && (state.open() || state.session() != null && state.session().status()
                 == org.academy.api.server.ability.spatial.SpatialTransferOperations.Status.SELECTING)) {
             minecraft.gui.setScreen(new ZeroDimensionTransferScreen(state));
         }

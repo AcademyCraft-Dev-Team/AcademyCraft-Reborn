@@ -21,7 +21,12 @@ import org.academy.AcademyCraft;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.accelerator.reflection.VectorAttackScope;
+import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
+import org.academy.internal.common.attachment.AttachmentTypes;
+import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
+import org.apache.commons.lang3.tuple.Pair;
 import org.academy.mixin.common.LivingHealthDataAccessor;
 import org.academy.api.server.ability.GravityControl;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWing;
@@ -101,6 +106,9 @@ public final class VectorHealthCoremodGameTests {
         VectorReflection.Server.maintainProtection(player);
         check(helper, player.invulnerableTime == 0, "death-admission candidates blocked native state maintenance");
         near(helper, 20, player.getHealth(), "initial guarded health");
+        var initial = player.getData(AttachmentTypes.VECTOR_OWNER_HEALTH);
+        check(helper, initial.active() && initial.health() == 20 && initial.maximum() == 40, "missing initial owner state");
+        verifyAttackScope(helper, player);
 
         player.setHealth(5);
         near(helper, 20, player.getHealth(), "setHealth reduction");
@@ -113,6 +121,28 @@ public final class VectorHealthCoremodGameTests {
         near(helper, 30, player.getHealth(), "accepted healing");
         VectorReflection.Server.imaginebreaker(player, 4);
         near(helper, 26, player.getHealth(), "authorized skill damage");
+        var reduced = player.getData(AttachmentTypes.VECTOR_OWNER_HEALTH);
+        check(helper, reduced.newerThan(initial, true) && reduced.active() && reduced.health() == 26,
+                "authorized reduction did not advance the owner state");
+
+        var access = (VectorHealthLedger.Access) player;
+        var committed = access.academy$getVectorHealth();
+        access.academy$setVectorHealth(null);
+        near(helper, 26, VectorHealthLedger.protectedHealth(player), "lost ledger reference");
+        check(helper, committed != null && access.academy$getVectorHealth() == committed,
+                "lost ledger reference was not rebound to the committed entry");
+        player.setHealth(39);
+        player.setHealth(43);
+        near(helper, 39, player.getHealth(), "out-of-range direct write");
+        player.heal(4);
+        near(helper, 40, player.getHealth(), "healing above maximum");
+        near(helper, 40, player.getEntityData().get(healthId), "stored health after capped healing");
+        player.getAttribute(Attributes.MAX_HEALTH).setBaseValue(32);
+        VectorReflection.Server.maintainProtection(player);
+        var atLimit = player.getData(AttachmentTypes.VECTOR_OWNER_HEALTH);
+        check(helper, atLimit.newerThan(reduced, true) && atLimit.maximum() == 32 && atLimit.health() == 32,
+                "legitimate maximum change not synchronized");
+        near(helper, 32, player.getEntityData().get(healthId), "stored health after maximum change");
 
         var auxiliary = new AuxiliaryVitals(player);
         auxiliary.set(0);
@@ -161,12 +191,61 @@ public final class VectorHealthCoremodGameTests {
 
         skill.toggle(player);
         VectorReflection.Server.clearProtection(player);
+        check(helper, !VectorAttackScope.blockExternalIncrease(player, 0, 1, 1), "restriction stayed guarded after deactivation");
+        var released = player.getData(AttachmentTypes.VECTOR_OWNER_HEALTH);
+        check(helper, !released.active() && released.newerThan(atLimit, true), "owner state not released");
+        near(helper, 32, player.getHealth(), "health rebound after deactivation");
         player.setHealth(5);
         near(helper, 5, player.getHealth(), "ordinary health after deactivation");
         auxiliary.set(0);
         check(helper, auxiliary.health == 0, "auxiliary health stayed guarded after deactivation");
         auxiliary.reserve(0);
         check(helper, auxiliary.reserve == 0, "computed death pool stayed guarded after deactivation");
+    }
+
+    private static void verifyAttackScope(GameTestHelper helper, ServerPlayer victim) {
+        var attacker = player(helper, 8);
+        try {
+            var source = attacker.damageSources().playerAttack(attacker);
+            var system = AbilitySystemServer.getSystem(victim);
+            var cp = system.getPlayerAvailableCP(victim.getUUID());
+            check(helper, VectorAttackScope.blockExternalIncrease(victim, 0, 1, 1)
+                            && VectorAttackScope.blockExternalIncrease(victim, 39, 1, 39)
+                            && !VectorAttackScope.blockExternalIncrease(victim, 3, 0, 3)
+                            && !VectorAttackScope.blockExternalIncrease(victim, 3, -1, 2)
+                            && !VectorAttackScope.blockExternalIncrease(victim, 3, 1, 2)
+                            && !VectorAttackScope.blockExternalIncrease(attacker, 0, 1, 1),
+                    "external restriction did not distinguish new limits, capped pulses, repayment or other players");
+            check(helper, VectorAttackScope.query(victim, source, () ->
+                    VectorAttackScope.blockRejectedHit(victim, attacker, source)
+                            && !VectorAttackScope.blockRejectedHit(attacker, victim, source)
+                            && !VectorAttackScope.blockRejectedHit(victim, attacker, victim.damageSources().generic())
+                            && !VectorReflection.Server.hurtServer(victim, victim.level(), source, 20).getLeft()),
+                    "query did not isolate the rejected hit");
+            check(helper, !VectorAttackScope.blockRejectedHit(victim, attacker, source), "query scope leaked");
+            var failure = new IllegalStateException("interrupted query");
+            try {
+                VectorAttackScope.query(victim, source, () -> { throw failure; });
+            } catch (IllegalStateException expected) {
+                check(helper, expected == failure && !VectorAttackScope.readOnly(victim, source), "failed query leaked");
+            }
+            TrueDamageCompatibility.notifyCustomHurt(victim, victim.level(), victim.damageSources().generic(), 20);
+            near(helper, cp, system.getPlayerAvailableCP(victim.getUUID()), "probe or query charged CP");
+            near(helper, 20, victim.getHealth(), "probe or query changed health");
+            var calls = new int[1];
+            java.util.function.Supplier<Pair<Boolean, Float>> settle = () -> Pair.of(true, (float) ++calls[0]);
+            VectorAttackScope.attack(victim, source, () -> {
+                var first = VectorAttackScope.resolve(victim, source, 20, settle);
+                check(helper, !VectorAttackScope.blockExternalIncrease(victim, 0, 1, 1), "partial admission was lost");
+                VectorAttackScope.attack(victim, source, () -> VectorAttackScope.resolve(victim, source, 20, settle).getLeft());
+                check(helper, first == VectorAttackScope.resolve(victim, source, 1, settle), "lost outer admission");
+                return false;
+            });
+            VectorAttackScope.attack(victim, source, () -> VectorAttackScope.resolve(victim, source, 20, settle).getLeft());
+            check(helper, calls[0] == 3, "reused source should settle once per attack");
+        } finally {
+            helper.getLevel().getServer().getPlayerList().remove(attacker);
+        }
     }
 
     private static void verifyWingLifecycle(GameTestHelper helper, ServerPlayer player) {

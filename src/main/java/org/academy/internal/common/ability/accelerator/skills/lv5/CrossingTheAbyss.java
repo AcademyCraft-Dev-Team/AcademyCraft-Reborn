@@ -183,6 +183,7 @@ public final class CrossingTheAbyss extends Skill {
     }
 
     public static final class Server {
+        private static final java.util.Map<ServerPlayer, Long> DAMAGE_EPOCHS = new java.util.WeakHashMap<>();
         private static final int MAX_SUPPRESSIONS = 4096;
         private static final List<SeparationPresentation> SEPARATION_POSES = new ArrayList<>();
 
@@ -324,9 +325,14 @@ public final class CrossingTheAbyss extends Skill {
             sync(player, active);
         }
 
+        public static long damageEpoch(ServerPlayer player) {
+            return DAMAGE_EPOCHS.getOrDefault(player, 0L);
+        }
+
         private static void sync(ServerPlayer player, boolean active) {
             var attachment = AttachmentTypes.CROSSING_THE_ABYSS_ACTIVE.get();
             if (player.getData(attachment) != active) {
+                DAMAGE_EPOCHS.merge(player, 1L, Long::sum);
                 player.setData(attachment, active);
                 player.syncData(attachment);
             }
@@ -440,6 +446,7 @@ public final class CrossingTheAbyss extends Skill {
         }
 
         private static void clearForAttacker(ServerPlayer attacker) {
+            org.academy.internal.common.ability.program.ProgramDamage.releaseInactive(attacker);
             SHIELD_SUPPRESSIONS.entrySet().removeIf(entry -> {
                 if (!entry.getKey().attacker.equals(attacker.getUUID())) return false;
                 entry.getValue().lease.close();
@@ -546,7 +553,6 @@ public final class CrossingTheAbyss extends Skill {
 
         @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
         public static void onIntendedDamage(org.academy.api.server.damage.LivingDamageIntentEvent event) {
-            org.academy.internal.common.ability.program.ProgramDamage.suppress(event);
             Server.suppressIntendedDamage(event);
         }
 

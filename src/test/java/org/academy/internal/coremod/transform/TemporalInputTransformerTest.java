@@ -58,6 +58,26 @@ public class TemporalInputTransformerTest {
         verifyRaw("net/minecraft/client/MouseHandler", "onButton", "(JL" + BUTTON + ";I)V", 4, false);
     }
 
+    @Test void mouseScopeKeepsExistingHandlersAheadOfItsCatchAll() {
+        var node = owner("net/minecraft/client/MouseHandler");
+        var method = new MethodNode(Opcodes.ACC_PUBLIC, "onButton", "(JL" + BUTTON + ";I)V", null, null);
+        var start = new LabelNode();
+        var end = new LabelNode();
+        method.instructions.add(start);
+        method.instructions.add(new InsnNode(Opcodes.RETURN));
+        method.instructions.add(end);
+        method.instructions.add(new InsnNode(Opcodes.ATHROW));
+        method.maxLocals = 5;
+        var original = new TryCatchBlockNode(start, end, end, "java/lang/RuntimeException");
+        method.tryCatchBlocks.add(original);
+        node.methods.add(method);
+        assertEquals(1, TemporalInputTransformer.apply(node));
+        assertEquals(0, TemporalInputTransformer.apply(node));
+        assertEquals(2, method.tryCatchBlocks.size());
+        assertSame(original, method.tryCatchBlocks.getFirst());
+        assertNull(method.tryCatchBlocks.getLast().type);
+    }
+
     @Test void cameraEntryGuardLeavesTrustedMutationsIntact() throws Exception {
         var node = owner(CAMERA);
         var method = new MethodNode(Opcodes.ACC_PUBLIC, "setRotation", "(FF)V", null, null);
@@ -94,6 +114,7 @@ public class TemporalInputTransformerTest {
     private static void verifyRaw(String name, String methodName, String descriptor, int actionLocal, boolean keyboard) throws Exception {
         var node = owner(name);
         var method = new MethodNode(Opcodes.ACC_PUBLIC, methodName, descriptor, null, null);
+        method.tryCatchBlocks = null;
         var body = new LabelNode();
         method.instructions.add(new VarInsnNode(Opcodes.ILOAD, actionLocal));
         method.instructions.add(new JumpInsnNode(Opcodes.IFNE, body));

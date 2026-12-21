@@ -439,8 +439,9 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
         var owner = player(access);
         var entityManager = ((org.academy.mixin.common.ServerLevelEntityManagerAccessor) host).academy$getEntityManager();
         @SuppressWarnings("unchecked")
-        var entityStorage = ((org.academy.mixin.common.PersistentEntitySectionManagerAccessor<net.minecraft.world.entity.Entity>)
-                (Object) entityManager).academy$getSectionStorage();
+        var managerAccess = (org.academy.mixin.common.PersistentEntitySectionManagerAccessor<net.minecraft.world.entity.Entity>)
+                (Object) entityManager;
+        var entityStorage = managerAccess.academy$getSectionStorage();
         var inspectedChunks = new HashSet<Long>();
         AABB area = null;
         for (var cell : cells) {
@@ -448,7 +449,10 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
                     || owner != null && !host.mayInteract(owner, cell.target())) return false;
             var box = new AABB(cell.target()).deflate(1e-5);
             long chunk = new net.minecraft.world.level.ChunkPos(cell.target().getX() >> 4, cell.target().getZ() >> 4).pack();
-            if (!entityManager.areEntitiesLoaded(chunk)) return false;
+            if (!entityManager.areEntitiesLoaded(chunk)) {
+                managerAccess.academy$ensureChunkQueuedForLoad(chunk);
+                return false;
+            }
             if (inspectedChunks.add(chunk) && entityStorage.getExistingSectionsInChunk(chunk)
                     .flatMap(section -> section.getEntities()).filter(entity -> !entity.isRemoved())
                     .anyMatch(entity -> cells.stream().anyMatch(candidate -> entity.getBoundingBox()
