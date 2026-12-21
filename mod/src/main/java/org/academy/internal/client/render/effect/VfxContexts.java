@@ -48,6 +48,7 @@ public final class VfxContexts {
         var gameTime = level == null ? 0.0f : level.getGameTime() + partialTick;
         var ctx = new FrameContext(
                 pos,
+                cameraState.pos,
                 gameTime,
                 partialTick,
                 deltaTracker.getGameTimeDeltaTicks(),

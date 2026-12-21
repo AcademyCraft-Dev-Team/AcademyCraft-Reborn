@@ -20,6 +20,7 @@ import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTarget
 import org.academy.internal.common.ability.shared.linear.LinearSegment;
 import org.academy.internal.common.network.SkillVfxState;
 import org.academy.internal.common.util.LevelUtil;
+import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.api.common.world.entity.RenderOnlyEntity;
 import org.jspecify.annotations.Nullable;
 
@@ -29,6 +30,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class HighSpeedElectronBeam extends RenderOnlyEntity {
     public static final int MAX_CHARGE_TICKS = 40;
     public static final int MAX_RAY_LIFE_TICKS = 15;
+    private static final int MAX_DEFERRED_TICKS = 40;
     private static final int BLOCK_MINING_TIER = 3;
     private static final EntityDataAccessor<Float> BEAM_LENGTH = SynchedEntityData.defineId(
             HighSpeedElectronBeam.class,
@@ -91,6 +93,7 @@ public class HighSpeedElectronBeam extends RenderOnlyEntity {
     public boolean shouldStopRay = true;
     public float length = 50f;
     public boolean fired = false;
+    private int deferredTicks;
     private @Nullable UUID ownerId;
     private @Nullable UUID ignoredTargetId;
     private @Nullable Skill sourceSkill;
@@ -266,7 +269,12 @@ public class HighSpeedElectronBeam extends RenderOnlyEntity {
             return;
         }
 
-        if (!level().isClientSide()) {
+        if (deferredTicks > 0 && level() instanceof ServerLevel serverLevel) {
+            tryFire(serverLevel);
+            return;
+        }
+
+        if (!fired && !level().isClientSide()) {
             var frequency = 0.25f;
             var amplitude = 0.00075f;
 
@@ -296,24 +304,34 @@ public class HighSpeedElectronBeam extends RenderOnlyEntity {
             }
         }
 
-        move(MoverType.SELF, getDeltaMovement());
+        if (!fired) move(MoverType.SELF, getDeltaMovement());
 
-        if (!isCharging() && !fired) {
-            if (level() instanceof ServerLevel serverLevel) {
-                var owner = resolveOwner(serverLevel);
-                if (owner == null) {
-                    fired = true;
-                    kill(serverLevel);
-                    return;
-                }
-                if (outputAdjustmentBypassed) {
-                    OutputControl.runWithoutOutputAdjustment(() -> fire(serverLevel, owner));
-                } else {
-                    fire(serverLevel, owner);
-                }
-                markFired();
-            }
+        if (!isCharging() && !fired && level() instanceof ServerLevel serverLevel) {
+            tryFire(serverLevel);
         }
+    }
+
+    private void tryFire(ServerLevel serverLevel) {
+        var owner = resolveOwner(serverLevel);
+        if (owner == null || sourceSkill == null) {
+            fired = true;
+            kill(serverLevel);
+            return;
+        }
+        if (destroysBlocks() && MeltdownerBeamActions.hasMeltingSurface(sourceSkill)
+                && DestroyBlocksSetting.canDestroyBlocks(owner, sourceSkill)
+                && !LevelUtil.hasErosionBudget(serverLevel.getServer())) {
+            setDeltaMovement(Vec3.ZERO);
+            if (++deferredTicks > MAX_DEFERRED_TICKS) discard();
+            return;
+        }
+        deferredTicks = 0;
+        if (outputAdjustmentBypassed) {
+            OutputControl.runWithoutOutputAdjustment(() -> fire(serverLevel, owner));
+        } else {
+            fire(serverLevel, owner);
+        }
+        markFired();
     }
 
     private void fire(ServerLevel level, ServerPlayer owner) {
@@ -526,6 +544,7 @@ public class HighSpeedElectronBeam extends RenderOnlyEntity {
     }
 
     private void markFired() {
+        setDeltaMovement(Vec3.ZERO);
         fired = true;
         entityData.set(RAY_FIRED, true);
     }

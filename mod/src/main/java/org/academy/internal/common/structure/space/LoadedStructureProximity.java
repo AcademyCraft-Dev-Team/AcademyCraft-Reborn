@@ -3,7 +3,6 @@ package org.academy.internal.common.structure.space;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.structure.*;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess;
@@ -15,7 +14,7 @@ import static org.academy.internal.common.ability.program.ProgramQueryProfiling.
 import java.util.*;
 
 public final class LoadedStructureProximity {
-    public static final int MAX_CANDIDATES = ProgramFactor.Collection.MAX_MEMBERS;
+    public static final int MAX_CANDIDATES = 4_096;
 
     private static final int BOX_CANDIDATES_PER_BACKEND = 4_096;
     public static final Comparator<StructureProximity> ORDER = Comparator.comparingDouble(StructureProximity::distance)

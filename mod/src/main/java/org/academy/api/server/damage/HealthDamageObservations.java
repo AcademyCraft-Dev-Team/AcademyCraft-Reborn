@@ -31,8 +31,6 @@ public final class HealthDamageObservations {
     }
 
     public static boolean dispatch(LivingEntity subject, DamageSource source, float intendedDamage, BooleanSupplier action) {
-        var abyss = provider.reduceSkill(subject, source, intendedDamage);
-        if (abyss.isPresent()) return abyss.get();
         float before = healthBefore(subject);
         try (var ignored = begin(subject, source, intendedDamage)) {
             boolean applied = org.academy.api.server.entity.ShieldSuppressionService.observeDamage(

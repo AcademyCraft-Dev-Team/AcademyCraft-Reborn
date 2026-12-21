@@ -41,7 +41,7 @@ public final class DamageTypes {
             VACUUM_SUFFOCATION, ADIABATIC_COMPRESSION
     );
     private static final Set<ResourceKey<DamageType>> VERIFIED_TRUE_HEALTH_TYPES = Set.of(
-            VEC, CTA
+            VEC, CTA, ZERO_DIMENSION_POINT
     );
 
     private DamageTypes() {
@@ -58,7 +58,7 @@ public final class DamageTypes {
     public static boolean usesResistanceBackdoor(DamageSource source) {
         return TrueHealthDamageSource.matches(source)
                 || source instanceof LawDetonationDamageSource
-                || source != null && (source.is(VEC) || source.is(CTA))
+                || source != null && (source.is(VEC) || source.is(CTA) || source.is(ZERO_DIMENSION_POINT))
                 || AbilityDamageProfiles.uses(source, DamageSettlement.TRUE_HEALTH);
     }
 
