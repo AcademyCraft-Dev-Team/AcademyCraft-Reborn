@@ -79,7 +79,6 @@ object OnlineMusicManager {
         .resolve("playlist.json")
     private val storedTracks = mutableListOf<StoredTrack>()
     private val revisionCounter = AtomicInteger()
-    private val searchRequestCounter = AtomicInteger()
     private var initialized = false
     private var loginProvider: Provider? = null
     private var qqQrSig = ""
@@ -95,9 +94,13 @@ object OnlineMusicManager {
     var selectedProvider = Provider.QQ
         private set
 
-    @Volatile
-    var searchResults: List<SearchEntry> = emptyList()
-        private set
+    class Search {
+        var results: List<SearchEntry> = emptyList()
+            internal set
+        var message: String = ""
+            internal set
+        internal var generation = 0
+    }
 
     @Volatile
     var status: String = ""
@@ -132,24 +135,22 @@ object OnlineMusicManager {
     }
 
     fun selectProvider(provider: Provider) {
-        searchRequestCounter.incrementAndGet()
         selectedProvider = provider
         loginProvider = null
         qrBytes = null
         loginFuture = null
         loginState = LoginState.IDLE
-        searchResults = emptyList()
         status = providerLabel(provider)
         bumpRevision()
     }
 
-    fun search(query: String) {
+    fun search(query: String, search: Search) {
         val normalized = query.trim()
         if (normalized.isEmpty()) return
         val provider = selectedProvider
-        val request = searchRequestCounter.incrementAndGet()
-        status = "${providerLabel(provider)}：搜索中…"
-        searchResults = emptyList()
+        val request = ++search.generation
+        search.message = "${providerLabel(provider)}：搜索中…"
+        search.results = emptyList()
         bumpRevision()
         CompletableFuture.supplyAsync({
             val service = MusicProviders.byName(provider.storageName).orElseThrow()
@@ -166,14 +167,14 @@ object OnlineMusicManager {
             }
         }, MusicIoExecutor.executor()).whenComplete { results, throwable ->
             Minecraft.getInstance().execute {
-                if (request != searchRequestCounter.get() || provider != selectedProvider) return@execute
+                if (request != search.generation || provider != selectedProvider) return@execute
                 if (throwable != null) {
                     AcademyCraft.LOGGER.warn("Music search failed for {}", provider.storageName, throwable)
-                    status = "搜索失败：${rootMessage(throwable)}"
-                    searchResults = emptyList()
+                    search.message = "搜索失败：${rootMessage(throwable)}"
+                    search.results = emptyList()
                 } else {
-                    searchResults = results ?: emptyList()
-                    status = "${providerLabel(provider)}：${searchResults.size} 条结果"
+                    search.results = results ?: emptyList()
+                    search.message = "${providerLabel(provider)}：${search.results.size} 条结果"
                 }
                 bumpRevision()
             }

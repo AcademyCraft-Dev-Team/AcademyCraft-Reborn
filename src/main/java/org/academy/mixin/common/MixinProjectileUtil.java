@@ -31,11 +31,7 @@ public abstract class MixinProjectileUtil {
     private static Predicate<Entity> academy$refine(Entity source, Predicate<Entity> original, Vec3 from, Vec3 to, List<EntityHitResult> refined) {
         double radius = org.academy.internal.common.erosion.ProjectileClearance.radius(source);
         return candidate -> {
-            if (!original.test(candidate)) return false;
-            if (candidate instanceof ErosionFragment fragment) {
-                fragment.trace(from, to, radius).ifPresent(p -> refined.add(new EntityHitResult(fragment,p)));
-                return false;
-            }
+            if (candidate instanceof ErosionFragment || !original.test(candidate)) return false;
             if (candidate instanceof Zombie zombie && zombie.hasData(AttachmentTypes.ZOMBIE_EROSION)) {
                 ZombieErosion.trace(zombie,from,to,radius).ifPresent(p -> refined.add(new EntityHitResult(zombie,p)));
                 return false;

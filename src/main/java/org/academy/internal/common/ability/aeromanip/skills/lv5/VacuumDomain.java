@@ -36,6 +36,8 @@ import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
+import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
+import org.academy.internal.common.ability.aeromanip.AeromanipSuffocationRuntime;
 import org.academy.internal.common.ability.aeromanip.config.AeromanipConfig;
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
 import org.academy.internal.common.ability.aeromanip.VacuumVisuals;
@@ -212,11 +214,11 @@ public final class VacuumDomain extends Skill {
         }
 
         private static boolean canAffectTarget(ServerPlayer owner, LivingEntity target) {
-            if (target == owner || !target.isAlive() || target.isRemoved()
-                    || target.getMaxAirSupply() <= 0 || target.canBreatheUnderwater()) {
+            if (target == owner || !target.isAlive() || target.isRemoved()) {
                 return false;
             }
             if (target instanceof TamableAnimal animal && animal.isOwnedBy(owner)) return false;
+            if (CoordinatedEmpowermentQuery.isCoordinatedAlly(owner, target)) return false;
             return AeromanipTargeting.canAffectNegatively(owner, target);
         }
 
@@ -249,13 +251,20 @@ public final class VacuumDomain extends Skill {
             @Override public boolean matches(LivingEntity target) { return canAffectTarget(owner, target); }
             @Override public void apply(LivingEntity target, long tick) {
                 boolean protectedByBubble = BreathingBubble.Server.protects(target);
-                int drain = milestone >= 2 ? MILESTONE_TWO_AIR_DRAIN_PER_PULSE : BASE_AIR_DRAIN_PER_PULSE;
-                int air = airSupplyAfterPulse(target.getAirSupply(), target.getMaxAirSupply(), drain, protectedByBubble);
-                target.setAirSupply(air);
+                float suffocation;
+                if (protectedByBubble) {
+                    AeromanipSuffocationRuntime.clear(target);
+                    suffocation = 0.0f;
+                } else {
+                    float pulseDelta = milestone >= 2
+                            ? AeromanipSuffocationRuntime.VACUUM_MILESTONE_PULSE_DELTA
+                            : AeromanipSuffocationRuntime.VACUUM_PULSE_DELTA;
+                    suffocation = AeromanipSuffocationRuntime.apply(owner, target, pulseDelta);
+                }
                 long due = damageAt.getOrDefault(target.getId(), tick + Math.floorMod(-owner.tickCount, DAMAGE_INTERVAL_TICKS));
                 if (tick >= due) {
                     damageAt.put(target.getId(), tick + DAMAGE_INTERVAL_TICKS);
-                    if (!protectedByBubble && air <= DROWNING_AIR_THRESHOLD) {
+                    if (!protectedByBubble && suffocation >= 200.0f) {
                         float damage = baseDamage(target.getMaxHealth());
                         AbilityDamageService.applySource(level, target, damageSource, damage, damage);
                     }

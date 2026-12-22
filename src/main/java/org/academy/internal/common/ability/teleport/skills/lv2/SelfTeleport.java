@@ -118,7 +118,9 @@ public final class SelfTeleport extends Skill {
                         serverPlayer, serverPlayer.level(), anchor.position);
             } else {
                 var distance = packet.getDistance();
-                if (!Double.isFinite(distance) || distance < 0.0 || distance > MAX_DISTANCE) return;
+                double maxDistance = org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(serverPlayer)
+                        ? 128.0 : MAX_DISTANCE;
+                if (!Double.isFinite(distance) || distance < 0.0 || distance > maxDistance) return;
                 var targetCenter = TeleportTargeting.findSelfTeleportCenter(serverPlayer, distance);
                 if (targetCenter == null) return;
                 var dimensions = serverPlayer.getDimensions(Pose.STANDING);

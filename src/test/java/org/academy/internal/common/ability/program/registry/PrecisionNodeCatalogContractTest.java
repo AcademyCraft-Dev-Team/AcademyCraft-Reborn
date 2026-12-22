@@ -6,6 +6,8 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import org.academy.api.common.ability.program.ProgramConfigurationPort;
 import org.academy.api.common.ability.program.ProgramNodeSchema;
+import org.academy.api.common.ability.program.ProgramNodeScope;
+import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.api.common.ability.program.ProgramNodeType;
 import org.academy.api.common.ability.program.ProgramPortDefinition;
 import org.academy.internal.client.ability.program.ProgramConfigurationOptions;
@@ -59,6 +61,8 @@ class PrecisionNodeCatalogContractTest {
             org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds.DARKMATTER_INTERFERENCE,
             org.academy.internal.common.ability.darkmatter.program.DarkmatterProgramNodeIds.DISASSEMBLE,
             PrecisionProgramNodeIds.FILTER_MENTAL_IMMUNITY,
+            PrecisionProgramNodeIds.COORDINATED_EMPOWER,
+            PrecisionProgramNodeIds.WIDE_AREA_EMPOWER,
             org.academy.AcademyCraft.academy("program/factor/target/sight_position"),
             org.academy.AcademyCraft.academy("program/aeromanip/action/structure/extract_legacy"),
             org.academy.AcademyCraft.academy("program/factor/aeromanip/action/structure/control"),
@@ -177,6 +181,51 @@ class PrecisionNodeCatalogContractTest {
                 assertDefaultCodec(type, entry, expected, context);
             }
         }
+    }
+
+    @Test
+    void empowermentActionsHaveDedicatedMentaloutContracts() {
+        var ports = Map.of(
+                PrecisionProgramNodeIds.COORDINATED_EMPOWER,
+                ProgramPortDefinition.requiredInput("target", ProgramValueTypes.ENTITY_REFERENCE),
+                PrecisionProgramNodeIds.WIDE_AREA_EMPOWER,
+                ProgramPortDefinition.requiredInput("subjects", ProgramValueTypes.ENTITY_SET));
+        assertEquals("academy:program/mentalout/action/coordinated_empower", PrecisionProgramNodeIds.COORDINATED_EMPOWER.toString());
+        assertEquals("academy:program/mentalout/action/wide_area_empower", PrecisionProgramNodeIds.WIDE_AREA_EMPOWER.toString());
+        for (var definition : definitions()) {
+            for (var id : ports.keySet()) {
+                var entries = definition.editorCatalog().entries().stream().filter(entry -> entry.id().equals(id)).toList();
+                if (!definition.category().equals(PrecisionProgramNodeCatalog.MENTALOUT)) {
+                    assertTrue(entries.isEmpty());
+                    assertNull(definition.nodeLookup().find(id));
+                    continue;
+                }
+                assertEquals(1, entries.size());
+                var entry = entries.getFirst();
+                assertTrue(entry.visible());
+                assertEquals(ProgramEditorNodeCatalog.Group.ACTION, entry.group());
+                assertSame(entry.type(), definition.nodeLookup().find(id));
+                assertNotNull(definition.executors().find(id));
+                assertEquals(1, entry.type().schemaVersion());
+                assertEquals("ACTION", entry.type().role().name());
+                assertEquals("ACTION", entry.type().purity().name());
+                assertEquals(ProgramNodeScope.category(definition.category()), entry.type().scope());
+                var schema = new ProgramNodeSchema(List.of(
+                        ProgramPortDefinition.optionalInput("flow", ProgramValueTypes.FLOW), ports.get(id)),
+                        List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)));
+                assertEquals(schema, entry.defaultSchema());
+                assertEquals(new JsonObject(), entry.defaultConfiguration());
+                assertEmpowermentCodec(entry.type(), schema);
+            }
+        }
+    }
+
+    private static <C> void assertEmpowermentCodec(ProgramNodeType<C> type, ProgramNodeSchema schema) {
+        var codec = type.configurationCodec();
+        var decoded = codec.parse(JsonOps.INSTANCE, new JsonObject()).getOrThrow();
+        assertEquals(new JsonObject(), codec.encodeStart(JsonOps.INSTANCE, decoded).getOrThrow());
+        assertEquals(schema, type.schema(decoded));
+        assertTrue(ProgramCompilationCache.immutableConfiguration(decoded, 0));
     }
 
     @Test

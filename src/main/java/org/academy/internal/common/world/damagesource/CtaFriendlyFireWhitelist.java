@@ -22,6 +22,10 @@ public final class CtaFriendlyFireWhitelist {
 
     public static boolean shouldProtect(Player attacker, LivingEntity target) {
         if (attacker == null || target == null) return false;
+        if (attacker instanceof net.minecraft.server.level.ServerPlayer serverAttacker
+                && org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinatedAlly(serverAttacker, target)) {
+            return true;
+        }
         // A sister retaliating against a player must not bypass the explicit friendly-fire switch.
         if (target instanceof MisakaSisterEntity && FriendlyFireSetting.shouldPrevent(attacker, target)) return true;
         if (isHostileTowardPlayer(target)) return false;

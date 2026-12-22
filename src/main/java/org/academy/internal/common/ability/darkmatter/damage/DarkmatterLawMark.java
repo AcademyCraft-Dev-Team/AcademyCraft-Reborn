@@ -27,13 +27,15 @@ public final class DarkmatterLawMark {
 
     public static void apply(LivingEntity owner, LivingEntity target, float betaPower, int durationTicks) {
         if (owner == null || target == null || !(betaPower > 0.0f) || durationTicks <= 0) return;
+        boolean coordinated = owner instanceof ServerPlayer player
+                && org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(player);
         TimedSkillEffectRuntime.put(
                 owner,
                 target.getUUID(),
                 Skills.DARKMATTER_CUT.get(),
                 EFFECT,
-                durationTicks,
-                Math.max(0.0f, betaPower));
+                coordinated ? (int) Math.ceil(durationTicks * 1.5) : durationTicks,
+                Math.max(0.0f, coordinated ? betaPower * 2.0f : betaPower));
     }
 
     /**
@@ -63,11 +65,32 @@ public final class DarkmatterLawMark {
                                            float amount,
                                            float maximumHealthPart) {
         if (!DarkmatterTargeting.isDarkmatterDamage(source) || DarkmatterTargeting.isNetworkMember(target)) return false;
-        if (source.getEntity() instanceof ServerPlayer owner && !DarkmatterTargeting.isAttackableBy(owner, target)) return false;
+        ServerPlayer owner = source.getEntity() instanceof ServerPlayer player ? player : null;
+        boolean coordinated = owner != null
+                && org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(owner);
+        if (owner != null && !DarkmatterTargeting.isAttackableBy(owner, target)) return false;
         if (DarkmatterTargeting.areAllied(source.getEntity(), target)) return false;
+        if (coordinated && org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinatedAlly(owner, target)) {
+            return false;
+        }
         var detonation = new LawDetonationDamageSource(source);
-        return DamageComposition.withMaximumHealthPart(target, detonation, maximumHealthPart,
-                () -> SkillDamageUtil.applyVerifiedTrueHealth(target, detonation, amount));
+        float finalAmount = coordinated ? amount * 1.35f : amount;
+        boolean applied = DamageComposition.withMaximumHealthPart(target, detonation, maximumHealthPart,
+                () -> SkillDamageUtil.applyVerifiedTrueHealth(target, detonation, finalAmount));
+        if (applied && coordinated) {
+            var center = target.getBoundingBox().getCenter();
+            for (var nearby : owner.level().getEntitiesOfClass(LivingEntity.class,
+                    target.getBoundingBox().inflate(4.5),
+                    e -> e != owner && e != target && e.isAlive() && !e.isRemoved()
+                            && e.getBoundingBox().getCenter().distanceToSqr(center) <= 20.25
+                            && !DarkmatterTargeting.isNetworkMember(e)
+                            && DarkmatterTargeting.isAttackableBy(owner, e)
+                            && !DarkmatterTargeting.areAllied(owner, e)
+                            && !org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinatedAlly(owner, e))) {
+                SkillDamageUtil.applyVerifiedTrueHealth(nearby, detonation, finalAmount * 0.5f);
+            }
+        }
+        return applied;
     }
 
     public static boolean isMarkedBy(ServerPlayer owner, LivingEntity target) {

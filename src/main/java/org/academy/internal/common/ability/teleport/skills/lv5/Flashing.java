@@ -77,6 +77,7 @@ public final class Flashing extends Skill {
     private static final Identifier DASH_RESISTANCE_ID =
             AcademyCraft.academy("flashing_true_resistance");
     static final int AUTO_ESCAPE_COOLDOWN_TICKS = 200;
+    static final int COORDINATED_AUTO_ESCAPE_COOLDOWN_TICKS = 100;
     private static final double[] AUTO_ESCAPE_ANGLE_OFFSETS = {
             0.0,
             Math.PI / 4.0, -Math.PI / 4.0,
@@ -359,15 +360,24 @@ public final class Flashing extends Skill {
                     || attacker == player || directAttacker == player) return false;
 
             var skill = Skills.FLASHING.get();
-            if (!skill.isEnabled(player)
-                    || !ProficiencySkillSettings.isEnabled(
-                    player,
-                    ProficiencySkillSettings.FLASHING_AUTO_ESCAPE
-            )) return false;
+            boolean ownEnabled = skill.isEnabled(player)
+                    && ProficiencySkillSettings.isEnabled(player, ProficiencySkillSettings.FLASHING_AUTO_ESCAPE);
+            boolean sharedFromCoordinated = false;
+            if (!ownEnabled) {
+                var linked = org.academy.api.server.ability.CoordinatedEmpowermentQuery.coordinatedTargetOf(player);
+                if (linked instanceof ServerPlayer teleportPlayer && skill.isEnabled(teleportPlayer)
+                        && ProficiencySkillSettings.isEnabled(teleportPlayer, ProficiencySkillSettings.FLASHING_AUTO_ESCAPE)) {
+                    sharedFromCoordinated = true;
+                }
+            }
+            if (!ownEnabled && !sharedFromCoordinated) return false;
 
             var playerId = player.getUUID();
             var now = player.level().getGameTime();
-            if (!isAutoEscapeReady(playerId, now)) return false;
+            long cooldown = (sharedFromCoordinated || org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(player))
+                    ? COORDINATED_AUTO_ESCAPE_COOLDOWN_TICKS
+                    : AUTO_ESCAPE_COOLDOWN_TICKS;
+            if (!isAutoEscapeReady(playerId, now, cooldown)) return false;
             var sourcePosition = attacker != null ? attacker.position() : source.getSourcePosition();
             if (sourcePosition == null && directAttacker != null) {
                 sourcePosition = directAttacker.position();
@@ -378,7 +388,7 @@ public final class Flashing extends Skill {
             beginDashInvulnerability(player);
             var completed = new boolean[1];
             try {
-                skill.executeActive(player, (context, actualCost) -> {
+                Runnable performEscape = () -> {
                     if (!TeleportSync.teleportInstantly(player, destination)) return;
                     completed[0] = true;
                     var completionTick = player.level().getGameTime();
@@ -391,7 +401,12 @@ public final class Flashing extends Skill {
                     player.connection.send(new ClientboundSetEntityMotionPacket(player));
                     player.level().playSound(null, player.blockPosition(), SoundEvents.FLASHING.get(),
                             SoundSource.PLAYERS, 1.0f, 1.0f);
-                });
+                };
+                if (sharedFromCoordinated) {
+                    performEscape.run();
+                } else {
+                    skill.executeActive(player, (context, actualCost) -> performEscape.run());
+                }
                 return completed[0];
             } finally {
                 if (!completed[0]) cancelDashInvulnerability(playerId, now);
@@ -429,8 +444,12 @@ public final class Flashing extends Skill {
         }
 
         static boolean isAutoEscapeReady(UUID playerId, long now) {
+            return isAutoEscapeReady(playerId, now, AUTO_ESCAPE_COOLDOWN_TICKS);
+        }
+
+        static boolean isAutoEscapeReady(UUID playerId, long now, long cooldownTicks) {
             var lastTrigger = LAST_AUTO_ESCAPE.get(playerId);
-            return lastTrigger == null || now - lastTrigger >= AUTO_ESCAPE_COOLDOWN_TICKS;
+            return lastTrigger == null || now - lastTrigger >= cooldownTicks;
         }
 
         static void markAutoEscapeTriggered(UUID playerId, long now) {

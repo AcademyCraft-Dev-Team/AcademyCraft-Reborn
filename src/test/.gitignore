@@ -87,6 +87,7 @@ MagneticSupportPacketTest.java
 **/skills/**
 !**/skills/**/
 !**/internal/common/ability/accelerator/skills/lv4/ReflectionTagsTest.java
+!**/internal/common/ability/meltdowner/skills/lv5/AutoCruiseBeamCannonTest.java
 !**/skills/lv5/PrecisionOperationDataTest.java
 **/local/
 *LocalTest*.*

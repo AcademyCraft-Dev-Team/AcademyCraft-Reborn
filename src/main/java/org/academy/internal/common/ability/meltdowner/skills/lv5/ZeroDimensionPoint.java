@@ -130,7 +130,8 @@ public final class ZeroDimensionPoint extends Skill {
             return skill.executeActive(player, context -> skill.getCpCost(context.level()) * costMultiplier, (context, cost) -> {
                 var level = player.level();
                 var origin = player.getEyePosition();
-                var range = skill.scaledRange(player, RANGE);
+                boolean coordinated = org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(player);
+                var range = coordinated ? 128.0 : skill.scaledRange(player, RANGE);
                 var plane = new CutPlane(origin, forward.cross(across));
                 var end = WorldBlockTargets.clip(level, player, origin,
                         origin.add(forward.scale(range)), ClipContext.Block.COLLIDER).position();

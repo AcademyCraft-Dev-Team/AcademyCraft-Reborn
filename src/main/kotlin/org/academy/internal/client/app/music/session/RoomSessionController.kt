@@ -155,13 +155,13 @@ object RoomSessionController {
             packet.members(),
             packet.queue()
         )
-        bumpUi()
         val backend = MusicPlayerBackend.getInstance()
         if (backend.playbackController != PlaybackController.SHARED) {
             MusicPlaybackSession.cancelPendingLocalPlayback()
         }
         backend.setPlaybackController(PlaybackController.SHARED)
         follower.apply(packet.timeline(), packet.serverGameTime())
+        bumpUi()
     }
 
     @SubscribePacket

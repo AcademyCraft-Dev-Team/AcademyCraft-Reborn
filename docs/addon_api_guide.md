@@ -1,6 +1,6 @@
 # 附属 MOD API 开发指南
 
-适用版本为 Minecraft 26.2、NeoForge 26.2.0.70、Academy 0.0.4-alpha 和 Java 25。本文覆盖主模组向附属开放的接口。
+适用版本为 Minecraft 26.2、NeoForge 26.2.0.70、Academy 0.0.5 和 Java 25。本文覆盖主模组向附属开放的接口。
 
 ## 接入规则
 

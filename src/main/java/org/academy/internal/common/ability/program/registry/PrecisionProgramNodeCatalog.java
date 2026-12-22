@@ -26,6 +26,10 @@ public final class PrecisionProgramNodeCatalog implements ProgramNodeLookup {
         var mutable = new HashMap<Identifier, ProgramNodeType<?>>();
         mutable.put(PrecisionProgramNodeIds.FILTER_MENTAL_IMMUNITY, new ProgramImmunityFilter(MENTALOUT));
         mutable.put(PrecisionProgramNodeIds.ON_CAST, new EntryNodeType());
+        mutable.put(PrecisionProgramNodeIds.COORDINATED_EMPOWER, new EmpowerActionNodeType(
+                ProgramPortDefinition.requiredInput("target", ProgramValueTypes.ENTITY_REFERENCE)));
+        mutable.put(PrecisionProgramNodeIds.WIDE_AREA_EMPOWER, new EmpowerActionNodeType(
+                ProgramPortDefinition.requiredInput("subjects", ProgramValueTypes.ENTITY_SET)));
         for (var kind : PrecisionGraph.NodeKind.values()) {
             mutable.put(PrecisionProgramNodeIds.id(kind), new PrecisionNodeType(kind));
         }
@@ -79,6 +83,50 @@ public final class PrecisionProgramNodeCatalog implements ProgramNodeLookup {
         @Override
         public ProgramNodePurity purity() {
             return ProgramNodePurity.PURE;
+        }
+
+        @Override
+        public ProgramNodeScope scope() {
+            return ProgramNodeScope.category(MENTALOUT);
+        }
+    }
+
+    private static final class EmpowerActionNodeType implements ProgramNodeType<EmptyConfiguration> {
+        private final ProgramNodeSchema schema;
+
+        private EmpowerActionNodeType(ProgramPortDefinition targetInput) {
+            this.schema = new ProgramNodeSchema(
+                    List.of(
+                            ProgramPortDefinition.optionalInput("flow", ProgramValueTypes.FLOW),
+                            targetInput
+                    ),
+                    List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW))
+            );
+        }
+
+        @Override
+        public Codec<EmptyConfiguration> configurationCodec() {
+            return MapCodec.unit(EmptyConfiguration.INSTANCE).codec();
+        }
+
+        @Override
+        public int schemaVersion() {
+            return 1;
+        }
+
+        @Override
+        public ProgramNodeSchema schema(EmptyConfiguration configuration) {
+            return schema;
+        }
+
+        @Override
+        public ProgramNodeRole role() {
+            return ProgramNodeRole.ACTION;
+        }
+
+        @Override
+        public ProgramNodePurity purity() {
+            return ProgramNodePurity.ACTION;
         }
 
         @Override

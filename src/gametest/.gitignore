@@ -27,6 +27,7 @@
 !**/server/vfx/**
 !**/server/ability/gametest/AeromanipCostGameTests.java
 !**/server/ability/gametest/ControlSovereigntyGameTests.java
+!**/server/ability/gametest/EmpowermentScenarios.java
 !**/server/ability/gametest/HostileTargetGameTests.java
 !**/server/ability/gametest/LaminarCombatScenarios.java
 !**/server/ability/gametest/NativeCpRecoveryGameTests.java

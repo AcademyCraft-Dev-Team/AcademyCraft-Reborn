@@ -131,8 +131,11 @@ object JukeboxSessionController {
             packet.voteCount(),
             packet.voteThreshold()
         )
+        applyPlayback(packet)
         bumpUi()
+    }
 
+    private fun applyPlayback(packet: MusicJukeboxPackets.SyncPacket) {
         if (RoomSessionController.roomState != null) {
             // 音乐室优先：不接管点播时间线，但要清理跟随器避免退出房间后沿用陈旧进度喵.
             follower.reset()
@@ -180,6 +183,7 @@ object JukeboxSessionController {
             MusicPlaybackSession.cancelPendingLocalPlayback()
             backend.setPlaybackController(PlaybackController.SHARED)
             follower.apply(sync.timeline(), syncClock.estimatedServerGameTime())
+            bumpUi()
         } else {
             follower.correctDrift()
         }
@@ -197,7 +201,6 @@ object JukeboxSessionController {
             follower.reset()
         }
         backend.setPlaybackController(PlaybackController.LOCAL)
-        bumpUi()
     }
 
     private fun releaseLocally() {

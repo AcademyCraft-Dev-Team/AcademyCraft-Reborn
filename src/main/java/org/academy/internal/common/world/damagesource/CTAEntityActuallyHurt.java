@@ -104,6 +104,11 @@ public final class CTAEntityActuallyHurt {
                 source, adjustedAmount, DamageComposition.maximumHealthPart(entity, source));
         if (!(adjustedAmount > 0.0f) || !Float.isFinite(adjustedAmount)) return false;
         adjustedAmount = KineticEnergyApplied.Events.augmentActorTrueDamage(entity, source, adjustedAmount);
+        if ((source.is(DamageTypes.CTA) || source.is(DamageTypes.VEC))
+                && source.getEntity() instanceof ServerPlayer attackerPlayer
+                && org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(attackerPlayer)) {
+            adjustedAmount *= 1.3f;
+        }
         if (AtmosphereShield.Server.negateDamage(entity, source, adjustedAmount)) return false;
         if (notifyCustomHurt) {
             TrueDamageCompatibility.notifyCustomHurt(entity, level, source, adjustedAmount);

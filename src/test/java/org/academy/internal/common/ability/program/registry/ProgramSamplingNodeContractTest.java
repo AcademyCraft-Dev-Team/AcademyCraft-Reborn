@@ -57,6 +57,8 @@ class ProgramSamplingNodeContractTest {
         allExpected.add(org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeIds.DISPLACE_TARGET.toString());
         allExpected.add(CommonProgramNodeIds.SAMPLE_VALUE.toString());
         allExpected.add(PrecisionProgramNodeIds.FILTER_MENTAL_IMMUNITY.toString());
+        allExpected.add(PrecisionProgramNodeIds.COORDINATED_EMPOWER.toString());
+        allExpected.add(PrecisionProgramNodeIds.WIDE_AREA_EMPOWER.toString());
         allExpected.add(org.academy.internal.common.ability.teleport.program.TeleportProgramNodeIds.FILTER_SPATIAL_IMMUNITY.toString());
         allExpected.add(org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.ENTITY_TRANSFER.toString());
         allExpected.add(org.academy.internal.common.ability.meltdowner.program.MeltdownerProgramNodeIds.DIMENSION_CUT.toString());
@@ -73,7 +75,7 @@ class ProgramSamplingNodeContractTest {
         allExpected.add(org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds.STRUCTURE_EXTRACT_LEGACY.toString());
         ProgramFactorNodeContractTest.IDS.forEach(id -> allExpected.add(id.toString()));
         assertEquals(allExpected, actual, "Every new ID requires its own explicit contract");
-        assertEquals(359 - PrecisionNodeCatalogContractTest.REMOVED_ACTION_IDS.size()
+        assertEquals(361 - PrecisionNodeCatalogContractTest.REMOVED_ACTION_IDS.size()
                 + ProgramFactorNodeContractTest.IDS.size(), actual.size());
     }
 

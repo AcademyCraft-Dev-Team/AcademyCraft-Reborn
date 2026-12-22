@@ -185,6 +185,9 @@ public final class PainSuppression extends Skill {
             var finalDamage = before == null ? container.getNewDamage()
                     : Math.max(0.0f, before - player.getHealth());
             var cost = damageCpCost(finalDamage);
+            if (org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(player)) {
+                cost *= 0.5f;
+            }
             if (cost <= 0.0f) return;
             var system = AbilitySystemServer.getSystem(player);
             if (!system.tryTimedOccupation(player.getUUID(), cost, Skills.PAIN_SUPPRESSION.get())) {

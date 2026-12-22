@@ -11,6 +11,7 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.AcademyCraft;
 import org.academy.api.common.damage.DamageSettlement;
+import org.academy.api.common.damage.AsphyxiationDamageSource;
 import org.academy.api.common.damage.LawDetonationDamageSource;
 
 import java.util.Set;
@@ -56,6 +57,7 @@ public final class DamageTypes {
     public static boolean usesResistanceBackdoor(DamageSource source) {
         return org.academy.api.common.damage.TrueHealthDamageSource.matches(source)
                 || source instanceof org.academy.api.common.damage.LawDetonationDamageSource
+                || source instanceof AsphyxiationDamageSource
                 || source != null && (source.is(VEC) || source.is(CTA) || source.is(ZERO_DIMENSION_POINT))
                 || AbilityDamageProfiles.uses(source, DamageSettlement.TRUE_HEALTH);
     }
@@ -85,6 +87,7 @@ public final class DamageTypes {
     public static boolean usesDirectActuallyHurt(DamageSource source) {
         return org.academy.api.common.damage.TrueHealthDamageSource.matches(source)
                 || source instanceof org.academy.api.common.damage.LawDetonationDamageSource
+                || source instanceof AsphyxiationDamageSource
                 || source instanceof FullLaminarCut
                 || source != null && DIRECT_ACTUALLY_HURT_TYPES.stream().anyMatch(source::is)
                 || AbilityDamageProfiles.uses(source, DamageSettlement.DIRECT)
@@ -98,6 +101,7 @@ public final class DamageTypes {
     public static boolean usesVerifiedTrueHealth(DamageSource source) {
         return org.academy.api.common.damage.TrueHealthDamageSource.matches(source)
                 || source instanceof org.academy.api.common.damage.LawDetonationDamageSource
+                || source instanceof AsphyxiationDamageSource
                 || source != null && VERIFIED_TRUE_HEALTH_TYPES.stream().anyMatch(source::is)
                 || AbilityDamageProfiles.uses(source, DamageSettlement.TRUE_HEALTH);
     }

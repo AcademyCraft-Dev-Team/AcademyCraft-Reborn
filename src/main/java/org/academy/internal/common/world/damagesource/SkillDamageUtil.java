@@ -13,6 +13,7 @@ import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.internal.common.ability.aeromanip.AeromanipSuffocationRuntime;
 import org.academy.internal.common.ability.aeromanip.skills.lv3.AtmosphereShield;
 import org.academy.internal.common.ability.darkmatter.targeting.DarkmatterTargeting;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
@@ -40,15 +41,18 @@ public final class SkillDamageUtil {
         if (FriendlyFireSetting.shouldPrevent(attacker, target)) return false;
         if (!(target.level() instanceof ServerLevel level)) return false;
 
-        var source = SkillDamageSource.of(attacker, skill, type);
-        if (DamageTypes.usesVerifiedTrueHealth(type)) {
-            return applyVerifiedTrueHealth(target, source, amount);
+        var baseSource = SkillDamageSource.of(attacker, skill, type);
+        AeromanipSuffocationRuntime.applyActiveSkillBuildup(attacker, target, skill);
+        var source = AeromanipSuffocationRuntime.transformSourceIfNeeded(attacker, target, baseSource);
+        var scaledAmount = AeromanipSuffocationRuntime.scaleAeromanipDamage(attacker, target, skill, amount);
+        if (DamageTypes.usesVerifiedTrueHealth(source)) {
+            return applyVerifiedTrueHealth(target, source, scaledAmount);
         }
-        if (DamageTypes.usesDirectActuallyHurt(type)) {
-            return applyDirectDamage(level, attacker, target, skill, source, amount);
+        if (DamageTypes.usesDirectActuallyHurt(source)) {
+            return applyDirectDamage(level, attacker, target, skill, source, scaledAmount);
         }
-        return org.academy.api.server.damage.HealthDamageObservations.dispatch(target, source, amount,
-                () -> target.hurtServer(level, source, amount));
+        return org.academy.api.server.damage.HealthDamageObservations.dispatch(target, source, scaledAmount,
+                () -> target.hurtServer(level, source, scaledAmount));
     }
 
     public static boolean apply(ServerPlayer attacker, LivingEntity target, Skill skill,
@@ -58,15 +62,18 @@ public final class SkillDamageUtil {
                 || target == attacker || FriendlyFireSetting.shouldPrevent(attacker, target)
                 || DamageTypes.isImmunePlayer(target instanceof Player p ? p : null)
                 || !(amount > 0.0f) || !Float.isFinite(amount)) return false;
-        var source = SkillDamageSource.of(attacker, skill, type);
+        var baseSource = SkillDamageSource.of(attacker, skill, type);
+        AeromanipSuffocationRuntime.applyActiveSkillBuildup(attacker, target, skill);
+        var source = AeromanipSuffocationRuntime.transformSourceIfNeeded(attacker, target, baseSource);
+        var scaledAmount = AeromanipSuffocationRuntime.scaleAeromanipDamage(attacker, target, skill, amount);
         return DamageComposition.withMaximumHealthPart(
                 target, source, maximumHealthPart,
                 () -> DamageTypes.usesVerifiedTrueHealth(source)
-                        ? applyVerifiedTrueHealth(target, source, amount)
+                        ? applyVerifiedTrueHealth(target, source, scaledAmount)
                         : DamageTypes.usesDirectActuallyHurt(source)
-                        ? applyDirectDamage(level, attacker, target, skill, source, amount)
-                        : org.academy.api.server.damage.HealthDamageObservations.dispatch(target, source, amount,
-                                () -> target.hurtServer(level, source, amount)));
+                        ? applyDirectDamage(level, attacker, target, skill, source, scaledAmount)
+                        : org.academy.api.server.damage.HealthDamageObservations.dispatch(target, source, scaledAmount,
+                                () -> target.hurtServer(level, source, scaledAmount)));
     }
 
     public static boolean applyDirect(ServerLevel level, LivingEntity target,
@@ -124,13 +131,16 @@ public final class SkillDamageUtil {
         if (DamageTypes.isImmunePlayer(target instanceof Player p ? p : null)) {
             return false;
         }
-        if (DamageTypes.usesVerifiedTrueHealth(source)) {
+        AeromanipSuffocationRuntime.applyActiveSkillBuildup(attacker, target, source.getSkill());
+        var effectiveSource = AeromanipSuffocationRuntime.transformSourceIfNeeded(attacker, target, source);
+        var scaledAmount = AeromanipSuffocationRuntime.scaleAeromanipDamage(attacker, target, source.getSkill(), amount);
+        if (DamageTypes.usesVerifiedTrueHealth(effectiveSource)) {
             var handler = new CTAEntityActuallyHurt(target);
             return notifyCustomHurt
-                    ? handler.actuallyHurt(source, amount, true)
-                    : handler.actuallyHurtFromHurtServer(source, amount, true);
+                    ? handler.actuallyHurt(effectiveSource, scaledAmount, true)
+                    : handler.actuallyHurtFromHurtServer(effectiveSource, scaledAmount, true);
         }
-        return applyDirectDamage(level, attacker, target, source.getSkill(), source, amount);
+        return applyDirectDamage(level, attacker, target, source.getSkill(), effectiveSource, scaledAmount);
     }
 
     /**

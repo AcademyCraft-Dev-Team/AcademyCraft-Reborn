@@ -13,6 +13,8 @@ import org.academy.AcademyCraft;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.jspecify.annotations.Nullable;
 
+import java.lang.ref.WeakReference;
+import java.util.ArrayDeque;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Map;
@@ -26,7 +28,25 @@ public final class ErosionRecovery {
     private static final Comparator<Repair> ORDER = Comparator.comparingLong(Repair::time).thenComparingLong(Repair::pos);
     private static final Map<ServerLevel, NavigableSet<Repair>> QUEUES = new WeakHashMap<>();
 
+    private record Expiry(long time, WeakReference<ErosionFragment> fragment) {}
+    private static final Map<ServerLevel, ArrayDeque<Expiry>> FRAGMENTS = new WeakHashMap<>();
+
     private ErosionRecovery() {}
+
+    static void trackFragment(ServerLevel level, ErosionFragment fragment) {
+        var queue = FRAGMENTS.computeIfAbsent(level, ignored -> new ArrayDeque<>());
+        queue.addLast(new Expiry(level.getGameTime() + ErosionFragment.LIFETIME_TICKS, new WeakReference<>(fragment)));
+    }
+
+    private static void expireFragments(ServerLevel level) {
+        var queue = FRAGMENTS.get(level);
+        if (queue == null) return;
+        while (!queue.isEmpty() && queue.getFirst().time <= level.getGameTime()) {
+            var fragment = queue.removeFirst().fragment.get();
+            if (fragment != null && !fragment.isRemoved() && fragment.level() == level) fragment.discard();
+        }
+        if (queue.isEmpty()) FRAGMENTS.remove(level);
+    }
 
     static void track(ServerLevel level, long pos, ErodedBlocks.@Nullable Cell old, ErodedBlocks.@Nullable Cell next) {
         if (old != null && next != null && old.repairAt() == next.repairAt()) return;
@@ -64,6 +84,7 @@ public final class ErosionRecovery {
 
     @SubscribeEvent public static void tick(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel level)) return;
+        expireFragments(level);
         var queue = QUEUES.get(level);
         long now = level.getGameTime();
         for (int budget = 64; budget > 0 && queue != null && !queue.isEmpty() && queue.first().time <= now; budget--) {

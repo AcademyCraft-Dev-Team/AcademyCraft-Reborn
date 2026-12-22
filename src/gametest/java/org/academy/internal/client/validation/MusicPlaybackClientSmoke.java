@@ -1,8 +1,11 @@
 package org.academy.internal.client.validation;
 
 import com.google.gson.GsonBuilder;
+import com.mojang.blaze3d.platform.InputConstants;
+import org.academy.api.client.gui.event.MouseEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.neoforged.api.distmarker.Dist;
@@ -36,7 +39,6 @@ import java.util.Map;
 
 /**
  * Opt-in real audio/UI regression probe in an isolated singleplayer world.
- * Calls normal widget actions and sends real music packets; it does not synthesize mouse input.
  */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
 public final class MusicPlaybackClientSmoke {
@@ -153,7 +155,7 @@ public final class MusicPlaybackClientSmoke {
                 case 8 -> {
                     if (ticks < 15) return;
                     check(backend.isPaused(), "room view resumed paused audio");
-                    click("play_pause");
+                    click("play");
                     next();
                 }
                 case 9 -> {
@@ -307,16 +309,13 @@ public final class MusicPlaybackClientSmoke {
                 }
                 case 32 -> {
                     if (captures < 8) return;
-                    var results = OnlineMusicManager.INSTANCE.getSearchResults();
+                    var results = personalSearch().getResults();
                     for (int index = 0; index < results.size(); index++) {
                         var entry = results.get(index);
                         if (entry.getProvider() != OnlineMusicManager.Provider.QQ || entry.getVip()) continue;
                         qqPlaybackEntry = entry;
                         var row = requireWidget(content, "result_" + index);
-                        var button = (ButtonWidget) requireWidget(row, "play");
-                        check(button.isAbsoluteEnabled() && button.getOnClickListener() != null,
-                                "QQ search result play action unavailable");
-                        button.getOnClickListener().onClick(button);
+                        click(row, "play");
                         break;
                     }
                     check(qqPlaybackEntry != null, "QQ search did not return a free track for playback validation");
@@ -332,7 +331,7 @@ public final class MusicPlaybackClientSmoke {
                     check(backend.getCurrentMusicInfo().getProvider().equals("qq"), "unexpected playback provider");
                     check(backend.getPlaybackController() == PlaybackController.LOCAL,
                             "QQ search result did not start local playback");
-                    click("return_list");
+                    click("return");
                     next();
                 }
                 case 34 -> {
@@ -380,10 +379,10 @@ public final class MusicPlaybackClientSmoke {
     }
 
     private static void open(Minecraft client) {
-        context = MusicApp.INSTANCE.createContext();
-        content = context.get();
         client.gui.setScreen(new UiScreen(Component.literal("Music playback smoke")) {
             @Override protected void onInit() {
+                context = MusicApp.INSTANCE.createContext();
+                content = context.get();
                 content.setLayoutParams(new FrameLayoutWidget.LayoutParams().size(384, 200).gravity(Gravity.CENTER));
                 content.setBackground(new ColorDrawable(0x80000000));
                 getRoot().addChild("music", content);
@@ -394,7 +393,7 @@ public final class MusicPlaybackClientSmoke {
 
     private static void mode(String name) throws Exception {
         for (Method method : context.getClass().getDeclaredMethods()) {
-            if (!method.getName().equals("setViewMode")) continue;
+            if (!method.getName().equals("navigate")) continue;
             for (Object constant : method.getParameterTypes()[0].getEnumConstants()) {
                 if (!((Enum<?>) constant).name().equals(name)) continue;
                 method.setAccessible(true);
@@ -442,45 +441,60 @@ public final class MusicPlaybackClientSmoke {
                 "normal play/pause icon stale: " + id);
     }
 
-    private static String currentTimeText() { return ((TextWidget) requireWidget(content, "current_time")).getText().toString(); }
+    private static String currentTimeText() { return ((TextWidget) requireWidget(content, "time_current")).getText().toString(); }
+
+    private static void assertSearchIcon(Minecraft client, Widget row, String action, Identifier expected) {
+        var icon = (ImageWidget) requireWidget(requireWidget(row, action), "icon");
+        check(icon.isVisible() && icon.getWidth() > 0 && icon.getHeight() > 0, "invisible search icon: " + action);
+        check(icon.getTextureSource() instanceof IdentifierTextureSource source && expected.equals(source.getIdentifier()),
+                "wrong search icon: " + action);
+        var view = icon.getTextureSource().getTextureView();
+        var missing = client.getTextureManager().getTexture(MissingTextureAtlasSprite.getLocation()).getTextureView();
+        check(view != null && !view.isClosed() && view != missing, "missing search texture: " + expected);
+    }
 
     private static void startSearch(OnlineMusicManager.Provider provider) {
         searchTerminalTick = -1;
         OnlineMusicManager.INSTANCE.selectProvider(provider);
         ((TextInputWidget) requireWidget(content, "query")).setText("only my railgun");
-        click("search");
+        click("submit");
     }
 
-    private static boolean collectSearchResult(Minecraft client, OnlineMusicManager.Provider provider) {
+    private static boolean collectSearchResult(Minecraft client, OnlineMusicManager.Provider provider) throws ReflectiveOperationException {
+        var search = personalSearch();
         var manager = OnlineMusicManager.INSTANCE;
         if (ticks < 10) return false;
         boolean timedOut = ticks >= 1400 || System.nanoTime() - stageStartedNanos >= 65_000_000_000L;
-        boolean providerFailed = manager.getStatus().startsWith("搜索失败");
-        boolean emptyResult = manager.getSearchResults().isEmpty() && manager.getStatus().contains("条结果");
-        if (manager.getSearchResults().isEmpty() && !providerFailed && !timedOut && !emptyResult) return false;
+        boolean providerFailed = search.getMessage().startsWith("搜索失败");
+        boolean emptyResult = search.getResults().isEmpty() && search.getMessage().contains("条结果");
+        if (search.getResults().isEmpty() && !providerFailed && !timedOut && !emptyResult) return false;
         if (searchTerminalTick < 0) searchTerminalTick = ticks;
         if (ticks < searchTerminalTick + 5) return false;
         var result = new LinkedHashMap<String, Object>();
         result.put("case", "online_search_" + provider.getStorageName());
-        result.put("results", manager.getSearchResults().size());
-        result.put("status", manager.getStatus());
+        result.put("results", search.getResults().size());
+        result.put("status", search.getMessage());
         result.put("query", "only my railgun");
         try {
-            check(!providerFailed, provider + " online search failed: " + manager.getStatus());
-            check(!timedOut, provider + " online search timed out: " + manager.getStatus());
+            check(!providerFailed, provider + " online search failed: " + search.getMessage());
+            check(!timedOut, provider + " online search timed out: " + search.getMessage());
             check(!emptyResult, provider + " returned no search results");
             check(manager.getSelectedProvider() == provider, "search provider changed unexpectedly");
-            check(manager.getSearchResults().stream().allMatch(entry -> entry.getProvider() == provider), "stale provider results");
+            check(search.getResults().stream().allMatch(entry -> entry.getProvider() == provider), "stale provider results");
             var firstResult = requireWidget(content, "result_0");
             check(firstResult.isVisible(), "search result did not appear in GUI");
+            assertSearchIcon(client, firstResult, "play", R.textures.gui.app.music.play);
+            assertSearchIcon(client, firstResult, "add", R.textures.gui.icon.add);
+            result.put("search_icons_visible", true);
             var name = (TextWidget) requireWidget(firstResult, "name");
             check(name.getWidth() >= 70f && name.getHeight() > 0f && !name.getText().isBlank(),
                     "search result title has no readable space: " + name.getWidth() + "x" + name.getHeight());
-            var status = (TextWidget) requireWidget(content, "status");
-            check(status.isVisible() && status.getText().equals(manager.getStatus()), "search status missing or stale in GUI");
+            var count = (TextWidget) requireWidget(content, "search_count");
+            check(count.isVisible() && count.getText().toString().endsWith("(" + search.getResults().size() + ")"),
+                    "search result count stale in GUI");
             result.put("passed", true);
             result.put("result_row_visible", true);
-            result.put("status_visible", true);
+            result.put("result_count_visible", true);
         } catch (Throwable failure) {
             searchFailed = true;
             result.put("passed", false);
@@ -499,13 +513,32 @@ public final class MusicPlaybackClientSmoke {
         var backend = MusicPlayerBackend.Companion.getInstance();
         var index = backend.getPlaylist().indexOf(localTrack);
         check(index >= 0, "local fixture disappeared");
-        click("track_" + index);
+        click(requireWidget(content, "track_" + index), "body");
+    }
+
+    private static OnlineMusicManager.Search personalSearch() throws ReflectiveOperationException {
+        var field = context.getClass().getDeclaredField("searches");
+        field.setAccessible(true);
+        var searches = (Map<?, ?>) field.get(context);
+        return searches.entrySet().stream()
+                .filter(entry -> ((Enum<?>) entry.getKey()).name().equals("NORMAL"))
+                .map(entry -> (OnlineMusicManager.Search) entry.getValue()).findFirst().orElseThrow();
     }
 
     private static void click(String name) {
-        var button = (ButtonWidget) requireWidget(content, name);
-        check(button.isAbsoluteEnabled() && button.getOnClickListener() != null, "button unavailable: " + name);
-        button.getOnClickListener().onClick(button);
+        click(content, name);
+    }
+
+    private static void click(Widget parent, String name) {
+        var button = (ButtonWidget) requireWidget(parent, name);
+        check(button.isAbsoluteEnabled() && button.getWidth() > 0 && button.getHeight() > 0, "button unavailable: " + name);
+        var x = button.getAbsoluteX() + button.getAbsoluteTranslationX() + button.getWidth() / 2;
+        var y = button.getAbsoluteY() + button.getAbsoluteTranslationY() + button.getHeight() / 2;
+        var press = MouseEvent.Companion.createPressEvent(x, y, InputConstants.MOUSE_BUTTON_LEFT);
+        var release = MouseEvent.Companion.createReleaseEvent(x, y, InputConstants.MOUSE_BUTTON_LEFT);
+        button.dispatchEvent(press);
+        button.dispatchEvent(release);
+        check(press.isConsumed() && release.isConsumed(), "click not handled: " + name);
     }
 
     private static Widget requireWidget(Widget widget, String name) {

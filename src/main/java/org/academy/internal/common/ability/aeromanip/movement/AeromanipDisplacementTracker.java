@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.aeromanip.movement;
 
+import org.academy.internal.common.ability.aeromanip.AeromanipSuffocationRuntime;
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
 import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 
@@ -91,6 +92,7 @@ public final class AeromanipDisplacementTracker {
         var lastHit = INITIAL_HITS.get(living);
         if (lastHit == null || now - lastHit >= INITIAL_HIT_INTERVAL_TICKS || now < lastHit) {
             INITIAL_HITS.put(living, now);
+            AeromanipSuffocationRuntime.apply(owner, living, AeromanipSuffocationRuntime.CAVITATION_INITIAL_DELTA);
             applyHit(owner, living, INITIAL_DAMAGE, false, cutPlane);
         }
     }
@@ -187,6 +189,10 @@ public final class AeromanipDisplacementTracker {
 
         var accumulatedDistance = ticket.accumulatedDistance;
         var baseDamage = settlementDamage(accumulatedDistance, ticket.collisionSpeed, ticket.blockedDistance);
+        if (baseDamage > 0.0f) {
+            AeromanipSuffocationRuntime.apply(owner, target,
+                    AeromanipSuffocationRuntime.cavitationSettlementDelta(baseDamage));
+        }
         if (applyHit(owner, target, baseDamage, ticket.collisionSpeed > 0.0 || ticket.blockedDistance > 0.0,
                 ticket.cut == null || baseDamage <= 0.0f ? null : ticket.cut.at(current))) {
             damageArmor(target, armorWearForDistance(

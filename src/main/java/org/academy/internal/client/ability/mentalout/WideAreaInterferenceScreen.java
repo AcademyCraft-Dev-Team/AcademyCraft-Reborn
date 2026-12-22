@@ -63,7 +63,9 @@ public final class WideAreaInterferenceScreen extends UiScreen {
             "screen.academy.wide_area_interference.misidentification",
             "screen.academy.wide_area_interference.stupor",
             "screen.academy.wide_area_interference.impression",
-            "screen.academy.wide_area_interference.work"
+            "screen.academy.wide_area_interference.work",
+            "screen.academy.wide_area_interference.coordinated_empower",
+            "screen.academy.wide_area_interference.wide_area_empower"
     };
 
     private final LinkedHashSet<UUID> selectedTargets = new LinkedHashSet<>();
@@ -1002,12 +1004,14 @@ public final class WideAreaInterferenceScreen extends UiScreen {
                 PRIMARY,
                 bodyFontSize,
                 controls.width - inset * 2);
-        var enabled = WideAreaInterferenceClientState.isRtsView() && !selectedTargets.isEmpty();
+        var rtsView = WideAreaInterferenceClientState.isRtsView();
         var actions = operationActions();
         for (var index = 0; index < actionButtons.length; index++) {
+            var action = actions[index];
+            var enabled = rtsView && (!selectedTargets.isEmpty() || action == WideAreaInterference.Action.WIDE_AREA_EMPOWER);
             button(graphics, actionButtons[index], Component.translatable(OPERATION_LABELS[index]),
-                    mouseX, mouseY, enabled, armedAction == actions[index]
-                            || actions[index] == WideAreaInterference.Action.WORK && workOpen);
+                    mouseX, mouseY, enabled, armedAction == action
+                            || action == WideAreaInterference.Action.WORK && workOpen);
             text(graphics,
                     Integer.toString(index + 1),
                     actionButtons[index].x + scaled(3.0f),
@@ -1082,12 +1086,15 @@ public final class WideAreaInterferenceScreen extends UiScreen {
                 toggleViewMode();
                 return true;
             }
-            if (WideAreaInterferenceClientState.isRtsView() && !selectedTargets.isEmpty()) {
+            if (WideAreaInterferenceClientState.isRtsView()) {
                 var actions = operationActions();
                 for (var index = 0; index < actionButtons.length; index++) {
                     if (actionButtons[index].contains(x, y)) {
-                        activateAction(actions[index]);
-                        return true;
+                        var action = actions[index];
+                        if (!selectedTargets.isEmpty() || action == WideAreaInterference.Action.WIDE_AREA_EMPOWER) {
+                            activateAction(action);
+                            return true;
+                        }
                     }
                 }
             }
@@ -1273,6 +1280,8 @@ public final class WideAreaInterferenceScreen extends UiScreen {
                 case InputConstants.KEY_3 -> activateAction(WideAreaInterference.Action.STUPOR);
                 case InputConstants.KEY_4 -> activateAction(WideAreaInterference.Action.IMPRESSION);
                 case InputConstants.KEY_5 -> activateAction(WideAreaInterference.Action.WORK);
+                case InputConstants.KEY_6 -> activateAction(WideAreaInterference.Action.COORDINATED_EMPOWER);
+                case InputConstants.KEY_7 -> activateAction(WideAreaInterference.Action.WIDE_AREA_EMPOWER);
                 default -> {
                     return super.keyPressed(event);
                 }
@@ -1321,7 +1330,8 @@ public final class WideAreaInterferenceScreen extends UiScreen {
     }
 
     private void activateAction(WideAreaInterference.Action action) {
-        if (!WideAreaInterferenceClientState.isRtsView() || selectedTargets.isEmpty()) return;
+        if (!WideAreaInterferenceClientState.isRtsView()) return;
+        if (action != WideAreaInterference.Action.WIDE_AREA_EMPOWER && selectedTargets.isEmpty()) return;
         if (action == WideAreaInterference.Action.WORK) {
             cancelGesture();
             workOpen = !workOpen;
@@ -1330,7 +1340,9 @@ public final class WideAreaInterferenceScreen extends UiScreen {
             return;
         }
         if (action == WideAreaInterference.Action.STUPOR
-                || action == WideAreaInterference.Action.IMPRESSION) {
+                || action == WideAreaInterference.Action.IMPRESSION
+                || action == WideAreaInterference.Action.COORDINATED_EMPOWER
+                || action == WideAreaInterference.Action.WIDE_AREA_EMPOWER) {
             issue(action, BlockPos.ZERO, BlockPos.ZERO, null);
             armedAction = null;
         } else {
@@ -1766,7 +1778,9 @@ public final class WideAreaInterferenceScreen extends UiScreen {
                 WideAreaInterference.Action.MISIDENTIFICATION,
                 WideAreaInterference.Action.STUPOR,
                 WideAreaInterference.Action.IMPRESSION,
-                WideAreaInterference.Action.WORK
+                WideAreaInterference.Action.WORK,
+                WideAreaInterference.Action.COORDINATED_EMPOWER,
+                WideAreaInterference.Action.WIDE_AREA_EMPOWER
         };
     }
 

@@ -4,6 +4,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.common.entitycontrol.MentalControlApi;
 import org.academy.api.common.ability.program.*;
+import org.academy.internal.common.ability.mentalout.control.MentaloutEmpowermentRuntime;
 import org.academy.internal.common.ability.program.*;
 import org.academy.internal.common.ability.program.compile.CompiledProgram;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
@@ -162,11 +163,32 @@ final class PrecisionProgramExecutionBridge {
         return ReplayResult.failure(diagnostic, result.nodeId(), result.diagnostic());
     }
 
+    private static net.minecraft.server.level.ServerPlayer controller(ProgramExecutionFrame frame) {
+        var env = frame.environment(NativeEnvironment.class).orElseThrow();
+        if (env.runtimeView.caster() instanceof net.minecraft.server.level.ServerPlayer player) return player;
+        throw new IllegalStateException("Empowerment requires a server player");
+    }
+
     private static Map<Identifier, ProgramNodeExecutor<?>> createPrecisionExecutors() {
         var result = new HashMap<Identifier, ProgramNodeExecutor<?>>();
         result.put(PrecisionProgramNodeIds.FILTER_MENTAL_IMMUNITY,
                 (context, _, inputs) -> ProgramImmunityFilter.execute(inputs,
                         target -> target instanceof LivingEntity living && MentalControlApi.hasMentalProtection(living)));
+        result.put(PrecisionProgramNodeIds.COORDINATED_EMPOWER, (context, _, inputs) -> {
+            var frame = context.attachment(ProgramExecutionFrame.class).orElseThrow();
+            var target = inputs.requireCompatible("target", ProgramValueTypes.ENTITY_REFERENCE).value();
+            if (!(target instanceof LivingEntity living)) throw new IllegalArgumentException("Expected living target");
+            frame.stage(context, MentaloutEmpowermentRuntime.coordinatedAction(controller(frame), living));
+            return ProgramNodeStep.next("flow");
+        });
+        result.put(PrecisionProgramNodeIds.WIDE_AREA_EMPOWER, (context, _, inputs) -> {
+            var frame = context.attachment(ProgramExecutionFrame.class).orElseThrow();
+            var value = inputs.requireCompatible("subjects", ProgramValueTypes.ENTITY_SET).value();
+            if (!(value instanceof Collection<?> subjects)) throw new IllegalArgumentException("Expected entity set");
+            var targets = subjects.stream().filter(LivingEntity.class::isInstance).map(LivingEntity.class::cast).toList();
+            frame.stage(context, MentaloutEmpowermentRuntime.wideAreaAction(controller(frame), targets));
+            return ProgramNodeStep.next("flow");
+        });
         for (var kind : PrecisionGraph.NodeKind.values()) {
             result.put(PrecisionProgramNodeIds.id(kind), new TraceExecutor(kind));
         }

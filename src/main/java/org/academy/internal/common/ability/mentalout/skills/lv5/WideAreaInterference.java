@@ -114,11 +114,30 @@ public final class WideAreaInterference extends Skill {
         ), context -> {
             if (context.action() == InputConstants.PRESS) Client.open();
         });
+        InputSystem.addKeyBinding(Client.KEY_NAME_COORDINATED_EMPOWER, Client.CONFIG.getKeyBinding(
+                Client.KEY_NAME_COORDINATED_EMPOWER,
+                InputSystem.combo(
+                        InputSystem.InputType.KEYBOARD,
+                        InputConstants.KEY_C,
+                        InputConstants.PRESS,
+                        InputConstants.MOD_ALT
+                )
+        ), _ -> Client.toggleCoordinatedEmpower());
+        InputSystem.addKeyBinding(Client.KEY_NAME_WIDE_AREA_EMPOWER, Client.CONFIG.getKeyBinding(
+                Client.KEY_NAME_WIDE_AREA_EMPOWER,
+                InputSystem.combo(
+                        InputSystem.InputType.KEYBOARD,
+                        InputConstants.KEY_V,
+                        InputConstants.PRESS,
+                        InputConstants.MOD_ALT
+                )
+        ), _ -> Client.toggleWideAreaEmpower());
         MisakaNetworkClient.NETWORK_MANAGER.register(ClientPackets.class);
     }
 
     @Override
     public void initServer(MinecraftServerContext context) {
+        org.academy.internal.common.ability.mentalout.control.MentaloutEmpowermentRuntime.installHooks();
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
@@ -137,7 +156,35 @@ public final class WideAreaInterference extends Skill {
                 )
         );
         public static final String KEY_NAME_OPEN = SkillNames.WIDE_AREA_INTERFERENCE + "_open";
+        public static final String KEY_NAME_COORDINATED_EMPOWER = SkillNames.WIDE_AREA_INTERFERENCE + "_coordinated_empower";
+        public static final String KEY_NAME_WIDE_AREA_EMPOWER = SkillNames.WIDE_AREA_INTERFERENCE + "_wide_area_empower";
         public static Config CONFIG = new Config();
+
+        private static void toggleCoordinatedEmpower() {
+            if (org.academy.api.client.util.ClientUtil.hasScreen()
+                    || !AbilitySystemClient.canUseSkill(Skills.WIDE_AREA_INTERFERENCE.get())) return;
+            MisakaNetworkClient.send(new CommandPacket(
+                    MentaloutRequestGuard.nextClientSequence(),
+                    Action.COORDINATED_EMPOWER,
+                    List.of(),
+                    BlockPos.ZERO,
+                    BlockPos.ZERO,
+                    null
+            ));
+        }
+
+        private static void toggleWideAreaEmpower() {
+            if (org.academy.api.client.util.ClientUtil.hasScreen()
+                    || !AbilitySystemClient.canUseSkill(Skills.WIDE_AREA_INTERFERENCE.get())) return;
+            MisakaNetworkClient.send(new CommandPacket(
+                    MentaloutRequestGuard.nextClientSequence(),
+                    Action.WIDE_AREA_EMPOWER,
+                    List.of(),
+                    BlockPos.ZERO,
+                    BlockPos.ZERO,
+                    null
+            ));
+        }
 
         private Client() {
         }
@@ -213,6 +260,50 @@ public final class WideAreaInterference extends Skill {
             )) return;
             var controller = listener.getPlayer();
             if (!available(controller)) return;
+            if (packet.action == Action.COORDINATED_EMPOWER) {
+                LivingEntity target = null;
+                if (!packet.targets.isEmpty()) {
+                    var entity = controller.level().getEntity(packet.targets.getFirst());
+                    if (entity instanceof LivingEntity living) target = living;
+                }
+                if (target == null) {
+                    target = MentaloutTargeting.findLookedAtLiving(controller, MAX_COMMAND_RANGE);
+                }
+                if (target == null) {
+                    feedback(controller, FeedbackCode.INVALID_TARGET, 0, 0, 0);
+                    return;
+                }
+                var current = org.academy.internal.common.ability.mentalout.control.MentaloutEmpowermentRuntime
+                        .coordinatedTargetOf(controller);
+                if (target.getUUID().equals(current)) {
+                    org.academy.internal.common.ability.mentalout.control.MentaloutEmpowermentRuntime.stop(controller);
+                    feedback(controller, FeedbackCode.TARGET_CLEARED, 0, 0, 0);
+                } else if (org.academy.internal.common.ability.mentalout.control.MentaloutEmpowermentRuntime
+                        .startCoordinated(controller, target)) {
+                    feedback(controller, FeedbackCode.COMMAND, 1, 0, 0);
+                } else {
+                    feedback(controller, FeedbackCode.INVALID_TARGET, 0, 0, 0);
+                }
+                return;
+            }
+            if (packet.action == Action.WIDE_AREA_EMPOWER) {
+                if (org.academy.internal.common.ability.mentalout.control.MentaloutEmpowermentRuntime
+                        .modeOf(controller) == org.academy.internal.common.ability.mentalout.control.MentaloutEmpowermentRuntime.Mode.WIDE_AREA) {
+                    org.academy.internal.common.ability.mentalout.control.MentaloutEmpowermentRuntime.stop(controller);
+                    feedback(controller, FeedbackCode.TARGET_CLEARED, 0, 0, 0);
+                } else if (org.academy.internal.common.ability.mentalout.control.MentaloutEmpowermentRuntime
+                        .startWideArea(controller, null)) {
+                    feedback(controller, FeedbackCode.COMMAND, MentaloutControlContext.subjects(controller).size(), 0, 0);
+                } else {
+                    feedback(controller, FeedbackCode.NO_TARGETS, 0, 0, 0);
+                }
+                return;
+            }
+            if (packet.action == Action.CLEAR_EMPOWER) {
+                org.academy.internal.common.ability.mentalout.control.MentaloutEmpowermentRuntime.stop(controller);
+                feedback(controller, FeedbackCode.TARGET_CLEARED, 0, 0, 0);
+                return;
+            }
             var assignment = switch (packet.action) {
                 case ROLE_GENERAL -> MentalRosterRole.GENERAL;
                 case ROLE_WORK -> MentalRosterRole.WORK;
@@ -538,7 +629,10 @@ public final class WideAreaInterference extends Skill {
         ROLE_GENERAL,
         ROLE_WORK,
         ROLE_COMBAT,
-        ROLE_GUARD
+        ROLE_GUARD,
+        COORDINATED_EMPOWER,
+        WIDE_AREA_EMPOWER,
+        CLEAR_EMPOWER
     }
 
     public enum FeedbackCode {

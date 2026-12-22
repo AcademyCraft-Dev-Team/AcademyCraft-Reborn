@@ -212,7 +212,8 @@ public final class FleshRipping extends Skill {
         public static void handle(CastPacket packet) {
             var player = packet.getPacketListener().getPlayer();
             var skill = Skills.FLESH_RIPPING.get();
-            var range = skill.scaledRange(player, MAX_RANGE);
+            boolean coordinated = org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(player);
+            var range = coordinated ? 128.0 : skill.scaledRange(player, MAX_RANGE);
             if (!(player.level().getEntity(packet.getTargetEntityId()) instanceof LivingEntity target)
                     || target == player || !target.isAlive()
                     || CtaFriendlyFireWhitelist.shouldProtect(player, target)
@@ -221,24 +222,37 @@ public final class FleshRipping extends Skill {
             skill.executeActive(player, (ctx, actualCost) -> {
                 if (!target.isAlive() || target.level() != player.level()
                         || player.distanceToSqr(target) > range * range) return;
-                var damage = TeleportDamage.fleshRipping(
-                        BASE_DAMAGE,
-                        target.getMaxHealth(),
-                        ctx.system().getPlayerDamageMultiplier(player.getUUID()),
-                        SpaceFoldingTheorem.damageMultiplier(player)
-                );
+                List<LivingEntity> victims = coordinated
+                        ? player.level().getEntitiesOfClass(LivingEntity.class,
+                        target.getBoundingBox().inflate(5.0),
+                        e -> e != player && e.isAlive() && !e.isRemoved()
+                                && e.getBoundingBox().getCenter().distanceToSqr(target.getBoundingBox().getCenter()) <= 25.0
+                                && !CtaFriendlyFireWhitelist.shouldProtect(player, e)
+                                && !org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinatedAlly(player, e))
+                        : List.of(target);
+                if (victims.isEmpty()) victims = List.of(target);
                 player.level().playSound(null, target.blockPosition(), SoundEvents.FLESH_RIPPING.get(),
                         SoundSource.PLAYERS, 1.0f, 1.0f);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_DART_FLICK, 9);
-                var wasAlive = target.isAlive();
-                DamageComposition.hurt(
-                        target, player.level(), SkillDamageSource.of(player, skill),
-                        damage, target.getMaxHealth() * 0.05f
-                );
-                if (wasAlive && !target.isAlive()) {
-                    SpaceFoldingTheorem.refundKillCost(player, actualCost);
-                } else if (ctx.milestone() >= 3) {
-                    applyArmorRend(player, target);
+                boolean refunded = false;
+                for (var victim : victims) {
+                    var damage = TeleportDamage.fleshRipping(
+                            BASE_DAMAGE,
+                            victim.getMaxHealth(),
+                            ctx.system().getPlayerDamageMultiplier(player.getUUID()),
+                            SpaceFoldingTheorem.damageMultiplier(player)
+                    );
+                    var wasAlive = victim.isAlive();
+                    DamageComposition.hurt(
+                            victim, player.level(), SkillDamageSource.of(player, skill),
+                            damage, victim.getMaxHealth() * 0.05f
+                    );
+                    if (wasAlive && !victim.isAlive() && !refunded) {
+                        SpaceFoldingTheorem.refundKillCost(player, actualCost);
+                        refunded = true;
+                    } else if (victim.isAlive() && ctx.milestone() >= 3) {
+                        applyArmorRend(player, victim);
+                    }
                 }
             });
         }

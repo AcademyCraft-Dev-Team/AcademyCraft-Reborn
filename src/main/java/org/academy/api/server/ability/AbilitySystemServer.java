@@ -1024,16 +1024,30 @@ public final class AbilitySystemServer {
         if (!Float.isFinite(baseCost) || baseCost < 0) return false;
         baseCost *= SkillTuning.costMultiplier(player, skill);
         if (!Float.isFinite(baseCost) || baseCost < 0) return false;
-        var actualCost = Math.max(0, OutputControl.adjustCpCost(this, uuid, skill, baseCost)
+        var rawActualCost = Math.max(0, OutputControl.adjustCpCost(this, uuid, skill, baseCost)
                 * playerCPManager.getCalculationIntensity(uuid));
+        var skillPath = skill.getKey().getPath();
+        final var actualCost = (("vector_reflection".equals(skillPath) || "vector_deviation".equals(skillPath))
+                && CoordinatedEmpowermentQuery.isCoordinated(player))
+                ? rawActualCost * 0.5f : rawActualCost;
         var iterationPoints = resolveIterationPoints(skill.getIterationTicks(player), baseCost);
         // Read after all cost modifiers and callbacks, but before a rejected occupation can change overload.
         boolean insufficientCp = reportInsufficientCp && Float.isFinite(actualCost)
                 && getPlayerStatus(uuid) != AbilityData.Status.OVERLOAD
                 && actualCost > playerCPManager.getAvailableCP(uuid);
-        if (playerCPManager.tryOccupation(
+        boolean paid = playerCPManager.tryOccupation(
                 uuid, actualCost, skill, iterationPoints, false, stackGroup, stackLimit
-        )) {
+        );
+        if (!paid && Float.isFinite(actualCost) && actualCost > 0.0f
+                && getPlayerStatus(uuid) != AbilityData.Status.OVERLOAD) {
+            float available = Math.max(0.0f, playerCPManager.getAvailableCP(uuid));
+            float shortfall = actualCost - available;
+            if (shortfall > 0.0f && CpSponsorshipService.tryPayShortfall(uuid, shortfall)) {
+                paid = available <= 0.0f || playerCPManager.tryOccupation(
+                        uuid, available, skill, iterationPoints, false, stackGroup, stackLimit);
+            }
+        }
+        if (paid) {
             EntityMotionGuard.runWithMotionSource(
                     player,
                     () -> action.execute(ctx, actualCost)

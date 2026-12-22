@@ -67,6 +67,9 @@ public final class ErosionFragment extends Entity {
         }
     }
 
+    public static final int LIFETIME_TICKS = 200;
+    private static final int MAX_NEARBY = 64;
+    private boolean loadedFromSave;
     private AABB localBounds;
     private List<Piece> cached;
     public ErosionFragment(EntityType<?> type, Level level) { super(type, level); }
@@ -75,31 +78,22 @@ public final class ErosionFragment extends Entity {
         if (pieces.isEmpty()) return false;
         var bounds = pieces.stream().map(Piece::bounds).reduce(AABB::minmax).orElseThrow();
         var base = new Vec3(bounds.getCenter().x, bounds.minY, bounds.getCenter().z);
+        var position = origin.add(base);
+        var nearby = new java.util.ArrayList<ErosionFragment>();
+        level.getEntities(EntityTypes.EROSION_FRAGMENT.get(), new AABB(position, position).inflate(8),
+                Entity::isAlive, nearby, MAX_NEARBY);
+        if (nearby.size() >= MAX_NEARBY) {
+            java.util.Collections.max(nearby, java.util.Comparator.comparingInt(fragment -> fragment.tickCount)).discard();
+        }
         var entity = new ErosionFragment(EntityTypes.EROSION_FRAGMENT.get(), level);
         entity.setData(AttachmentTypes.FRAGMENT_PIECES, pieces.stream().map(p -> p.relativeTo(base)).toList());
-        entity.setPos(origin.add(base));
+        entity.setPos(position);
         entity.setDeltaMovement(velocity);
         entity.setYRot(yaw);
         return level.addFreshEntity(entity);
     }
 
     public List<Piece> pieces() { return getData(AttachmentTypes.FRAGMENT_PIECES); }
-    public java.util.Optional<Vec3> trace(Vec3 from, Vec3 to, double radius) {
-        if (!isPickable()) return Optional.empty();
-        Vec3 nearest = null;
-        for (var piece : pieces()) {
-            var start = piece.rotation.transformInverse(from.subtract(position()).subtract(piece.offset).toVector3f());
-            var end = piece.rotation.transformInverse(to.subtract(position()).subtract(piece.offset).toVector3f());
-            var inverse = new Vec3(1/piece.size.x, 1/piece.size.y, 1/piece.size.z);
-            var a = new Vec3(start).multiply(inverse);
-            if (piece.grid.solid((int)Math.floor(a.x*16), (int)Math.floor(a.y*16), (int)Math.floor(a.z*16))) return java.util.Optional.of(from);
-            var hit = piece.grid.sweptShape(ProjectileClearance.normalized(radius, piece.size)).clip(a, new Vec3(end).multiply(inverse), BlockPos.ZERO);
-            if (hit == null) continue;
-            var point = piece.point(hit.getLocation()).add(position());
-            if (nearest == null || point.distanceToSqr(from) < nearest.distanceToSqr(from)) nearest = point;
-        }
-        return java.util.Optional.ofNullable(nearest);
-    }
     @Override protected AABB makeBoundingBox(Vec3 position) {
         if (!hasData(AttachmentTypes.FRAGMENT_PIECES)) return super.makeBoundingBox(position);
         var pieces = pieces();
@@ -109,8 +103,18 @@ public final class ErosionFragment extends Entity {
         }
         return localBounds == null ? super.makeBoundingBox(position) : localBounds.move(position);
     }
+    @Override public void onAddedToLevel() {
+        super.onAddedToLevel();
+        if (!(level() instanceof ServerLevel level)) return;
+        if (loadedFromSave && isBodyFragment()) {
+            discard();
+            return;
+        }
+        ErosionRecovery.trackFragment(level, this);
+    }
+
     @Override public void tick() {
-        if (level() instanceof ServerLevel server && !isPickable()) {
+        if (level() instanceof ServerLevel server && !isBodyFragment()) {
             // Old terrain bodies store relative positions, not their original world coordinates.
             for (var piece : pieces()) {
                 if (!piece.material.isAir() && piece.grid.sameOccupancy(BeamErosion.original(piece.material))) {
@@ -122,18 +126,25 @@ public final class ErosionFragment extends Entity {
         }
         super.tick();
         if (level().isClientSide()) { setBoundingBox(makeBoundingBox(position())); return; }
+        if (tickCount >= LIFETIME_TICKS) {
+            discard();
+            return;
+        }
         if (onGround() && getDeltaMovement().lengthSqr() < 1e-8 && tickCount % 10 != 0) return;
         var motion = getDeltaMovement().add(0, -.04, 0);
         move(MoverType.SELF, motion);
         setDeltaMovement(onGround() ? new Vec3(motion.x * .5, 0, motion.z * .5) : motion.scale(.98));
     }
-    @Override public boolean isPickable() {
+    private boolean isBodyFragment() {
         return hasData(AttachmentTypes.FRAGMENT_PIECES)
                 && !pieces().isEmpty() && (pieces().getFirst().bodyPart() >= 0 || pieces().getFirst().source().isPresent());
     }
-    @Override public boolean canBeCollidedWith(@Nullable Entity other) { return isPickable(); }
+    @Override public boolean isPickable() { return false; }
+    @Override public boolean isAttackable() { return false; }
+    @Override public boolean shouldBeSaved() { return false; }
+    @Override public boolean canBeCollidedWith(@Nullable Entity other) { return false; }
     @Override public boolean hurtServer(ServerLevel level, DamageSource damage, float amount) { return false; }
     @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {}
-    @Override protected void readAdditionalSaveData(ValueInput input) {}
+    @Override protected void readAdditionalSaveData(ValueInput input) { loadedFromSave = true; }
     @Override protected void addAdditionalSaveData(ValueOutput output) {}
 }

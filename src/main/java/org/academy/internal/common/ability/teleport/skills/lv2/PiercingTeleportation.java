@@ -228,7 +228,9 @@ public final class PiercingTeleportation extends Skill {
             var player = packet.getPacketListener().getPlayer();
             var distance = packet.getDistance();
             var skill = Skills.PIERCING_TELEPORTATION.get();
-            if (!Double.isFinite(distance) || distance < 0.0 || distance > MAX_DISTANCE) return;
+            double maxDistance = org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(player)
+                    ? 128.0 : MAX_DISTANCE;
+            if (!Double.isFinite(distance) || distance < 0.0 || distance > maxDistance) return;
 
             var center = TeleportTargeting.findPiercingTeleportCandidate(
                     player, distance, packet.useDefaultTarget);

@@ -509,19 +509,27 @@ public final class Railgun extends Skill {
                 var profile = ammo.kind();
                 var damageRadius = profile.damageRadius();
                 var destructionRadius = profile.destructionRadius();
+                var coordinated = org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(player);
                 var railgunRay = new RailgunRay(EntityTypes.RAILGUN_RAY.get(), player.level());
-                var beamLength = skill.scaledRange(player,
+                var beamLength = coordinated
+                        ? 128.0f
+                        : skill.scaledRange(player,
                         profile.beamLength() * (proficiencyMilestone >= 2 ? 1.2f : 1.0f));
                 var endPos = startPos.add(lookDir.scale(beamLength));
                 railgunRay.setPos(startPos);
                 railgunRay.setYRot(player.getYRot());
                 railgunRay.setXRot(player.getXRot());
                 var originalSource = new DamageSource(
-                        railgunRay.level().damageSources().damageTypes.getOrThrow(DamageTypes.MOB_ATTACK),
+                        railgunRay.level().damageSources().damageTypes.getOrThrow(
+                                coordinated ? org.academy.internal.common.world.damagesource.DamageTypes.RAILGUN
+                                        : DamageTypes.MOB_ATTACK),
                         railgunRay,
                         player
                 );
-                var damageSource = SkillDamageSource.from(originalSource, skill);
+                var baseDamageSource = SkillDamageSource.from(originalSource, skill);
+                var damageSource = coordinated
+                        ? org.academy.api.common.damage.TrueHealthDamageSource.of(baseDamageSource)
+                        : baseDamageSource;
                 var system = AbilitySystemServer.getSystem(player);
                 var damage = calculateDamage(
                         system.getPlayerAbilityPowerMultiplier(player.getUUID()),
@@ -535,8 +543,15 @@ public final class Railgun extends Skill {
                                 damageSource,
                                 damageRadius
                         )
-                        .damage(_ -> damage * (proficiencyMilestone >= 2 && hitIndex.getAndIncrement() > 0
-                                ? 0.6f : 1.0f))
+                        .damage(target -> {
+                            var baseHit = damage * (proficiencyMilestone >= 2 && hitIndex.getAndIncrement() > 0
+                                    ? 0.6f : 1.0f);
+                            if (coordinated && target != null) {
+                                float dist = (float) Math.min(128.0, player.distanceTo(target));
+                                baseHit *= (1.0f + dist / 100.0f);
+                            }
+                            return baseHit;
+                        })
                         .onHit((target, _, hurt) -> {
                             if (hurt && proficiencyMilestone >= 3 && shockTriggered.compareAndSet(false, true)) {
                                 triggerImpactShock(player, target.position(), damage * 0.25f, target);

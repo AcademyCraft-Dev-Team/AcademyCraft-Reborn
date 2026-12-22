@@ -382,6 +382,7 @@ public final class SpacialExcision extends Skill {
                     && target.isAlive()
                     && !target.isRemoved()
                     && !(target instanceof Player immune && DamageTypes.isImmunePlayer(immune))
+                    && !org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinatedAlly(player, target)
                     && !PvpSetting.shouldPrevent(player, target);
         }
 
