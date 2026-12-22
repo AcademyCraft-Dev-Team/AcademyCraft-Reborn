@@ -19,6 +19,9 @@ import org.academy.internal.client.app.music.netease.NeteaseLoginService
 import org.academy.internal.client.app.music.qq.QqAudioCache
 import org.academy.internal.client.app.music.qq.QqCredentialManager
 import org.academy.internal.client.app.music.qq.QqLoginService
+import org.academy.internal.client.app.music.session.JukeboxSessionController
+import org.academy.internal.client.app.music.session.RoomSessionController
+import org.academy.internal.client.app.music.session.SharedAccountClient
 import org.academy.internal.common.music.provider.AudioFormat
 import org.academy.internal.common.music.provider.HttpUtil
 import org.academy.internal.common.music.provider.MusicProviders
@@ -89,9 +92,13 @@ object OnlineMusicManager {
     var selectedProvider = Provider.QQ
         private set
 
-    @Volatile
-    var searchResults: List<SearchEntry> = emptyList()
-        private set
+    class Search {
+        var results: List<SearchEntry> = emptyList()
+            internal set
+        var message: String = ""
+            internal set
+        internal var generation = 0
+    }
 
     @Volatile
     var status: String = ""
@@ -119,9 +126,9 @@ object OnlineMusicManager {
         NeteaseCredentialManager.init()
         // register(Class) 只会注册静态方法，object 的 @SubscribePacket 是实例方法，必须传实例喵
         MisakaNetworkClient.NETWORK_MANAGER.register(OnlineMusicManager)
-        org.academy.internal.client.app.music.session.RoomSessionController.init()
-        org.academy.internal.client.app.music.session.JukeboxSessionController.init()
-        org.academy.internal.client.app.music.session.SharedAccountClient.init()
+        RoomSessionController.init()
+        JukeboxSessionController.init()
+        SharedAccountClient.init()
         loadPlaylist()
     }
 
@@ -131,17 +138,17 @@ object OnlineMusicManager {
         qrBytes = null
         loginFuture = null
         loginState = LoginState.IDLE
-        searchResults = emptyList()
         status = providerLabel(provider)
         bumpRevision()
     }
 
-    fun search(query: String) {
+    fun search(query: String, search: Search) {
         val normalized = query.trim()
         if (normalized.isEmpty()) return
         val provider = selectedProvider
-        status = "${providerLabel(provider)}：搜索中…"
-        searchResults = emptyList()
+        val generation = ++search.generation
+        search.message = "${providerLabel(provider)}：搜索中…"
+        search.results = emptyList()
         bumpRevision()
         CompletableFuture.supplyAsync({
             val service = MusicProviders.byName(provider.storageName).orElseThrow()
@@ -158,13 +165,13 @@ object OnlineMusicManager {
             }
         }, AcademyCraft.executorService).whenComplete { results, throwable ->
             Minecraft.getInstance().execute {
-                if (provider != selectedProvider) return@execute
+                if (provider != selectedProvider || search.generation != generation) return@execute
                 if (throwable != null) {
-                    status = "搜索失败：${rootMessage(throwable)}"
-                    searchResults = emptyList()
+                    search.message = "搜索失败：${rootMessage(throwable)}"
+                    search.results = emptyList()
                 } else {
-                    searchResults = results ?: emptyList()
-                    status = "${providerLabel(provider)}：${searchResults.size} 条结果"
+                    search.results = results ?: emptyList()
+                    search.message = "${providerLabel(provider)}：${search.results.size} 条结果"
                 }
                 bumpRevision()
             }
@@ -207,7 +214,9 @@ object OnlineMusicManager {
                     status = "缓存失败：${rootMessage(throwable)}"
                 } else {
                     status = "已加入播放列表：${entry.title}"
-                    if (playNow) MusicPlayerBackend.getInstance().addOnlineTrack(info, true)
+                    if (playNow && RoomSessionController.roomState == null && !JukeboxSessionController.isActivelyPlaying()) {
+                        MusicPlayerBackend.getInstance().addOnlineTrack(info, true)
+                    }
                 }
                 bumpRevision()
             }
