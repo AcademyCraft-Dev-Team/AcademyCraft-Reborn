@@ -6,7 +6,6 @@ import org.academy.api.server.ability.SkillTuning;
 import org.academy.internal.common.ability.meltdowner.skills.lv2.MiningBeam;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.server.ability.AbilityEffectPolicy;
-import org.academy.internal.common.world.entity.EntityTypes;
 import org.jspecify.annotations.Nullable;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -66,10 +65,8 @@ public final class MeltdownerBeamActions {
         var payload = LinearAttackPayload.builder(owner, skill, SkillDamageSource.of(owner, skill), 0.125f)
                 .maximumHealthDamage(target -> hitIndex.get() == 0 && target instanceof LivingEntity living
                         ? living.getMaxHealth() * pulse.maxHealthRatio() : 0.0f)
-                .targetFilter(target -> target.getType() != EntityTypes.HIGH_SPEED_ELECTRON_BEAM.get()
-                        && (skill != Skills.MINING_BEAM.get() || MiningBeam.canDamageEntity(target)))
-                .segmentContact((target, segment) -> !hasMeltingSurface(skill) || BeamMeltEffects.contacts(target,
-                        segment.start(), segment.end(), coreRadius(skill)))
+                .preferPassengers(skill == Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get())
+                .targetFilter(target -> skill != Skills.MINING_BEAM.get() || MiningBeam.canDamageEntity(target))
                 .outboundTargetFilter(target -> !target.getUUID().equals(pulse.ignoredTarget())
                         && (!coordinatedBeamSkill || !(target instanceof LivingEntity living)
                         || !org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinatedAlly(owner, living))
@@ -91,8 +88,9 @@ public final class MeltdownerBeamActions {
                                     pulse.damageMultiplier(), marked, markMultiplier);
                 })
                 .onHit((target, ignored, hurt) -> {
+                    if (!hurt) return;
                     hitIndex.incrementAndGet();
-                    if (hurt && pulse.radiationEnabled() && target instanceof LivingEntity living) {
+                    if (pulse.radiationEnabled() && target instanceof LivingEntity living) {
                         RadiationIntensify.mark(owner, living, level.getGameTime());
                     }
                 })
@@ -234,8 +232,6 @@ public final class MeltdownerBeamActions {
                 .maximumHealthDamage(target -> target instanceof LivingEntity living
                         ? living.getMaxHealth() * Math.max(0.0f, maxHealthRatio) : 0.0f)
                 .targetFilter(targetFilter)
-                .segmentContact((target, segment) -> !hasMeltingSurface(skill) || BeamMeltEffects.contacts(target,
-                        segment.start(), segment.end(), coreRadius(skill)))
                 .onSegmentHurt((target, segment) -> {
                     if (hasMeltingSurface(skill))
                         BeamMeltEffects.meltHit(level, target, segment.start(), segment.end(), coreRadius(skill));

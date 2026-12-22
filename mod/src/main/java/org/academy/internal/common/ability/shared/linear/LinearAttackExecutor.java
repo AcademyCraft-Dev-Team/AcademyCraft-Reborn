@@ -94,6 +94,7 @@ public final class LinearAttackExecutor {
         var hits = new ArrayList<Entity>();
         var targetFilter = (Predicate<Entity>) entity ->
                 entity.getType() != EntityTypes.HIGH_SPEED_ELECTRON_BEAM.get()
+                        && entity.getType() != EntityTypes.EROSION_FRAGMENT.get()
                         && payload.canTarget(entity, reflected, reflector)
                         && (!reflected
                         || !(entity instanceof LivingEntity living)
@@ -110,13 +111,14 @@ public final class LinearAttackExecutor {
                 targetFilter
         );
 
+        if (payload.preferPassengers()) candidates = passengersFirst(candidates);
         var segmentHits = new HashSet<Entity>();
         var source = reflected
                 ? ReflectedSkillDamageSource.from(
                 payload.outgoingDamageSource(), Objects.requireNonNull(reflector), payload.skill(), payload.attacker())
                 : payload.outgoingDamageSource();
         for (var target : candidates) {
-            if (!segmentHits.add(target) || !payload.contacts(target, segment)) continue;
+            if (!segmentHits.add(target)) continue;
             if (excludedFoldHits != null && excludedFoldHits.contains(target)) continue;
 
             var damage = payload.damage(target);
@@ -127,6 +129,20 @@ public final class LinearAttackExecutor {
             hits.add(target);
         }
         return List.copyOf(hits);
+    }
+
+    private static List<Entity> passengersFirst(List<Entity> candidates) {
+        var ordered = new ArrayList<>(candidates);
+        for (var rider : candidates) {
+            var vehicle = rider.getVehicle();
+            if (vehicle == null) continue;
+            var index = ordered.indexOf(vehicle);
+            if (index >= 0 && index < ordered.indexOf(rider)) {
+                ordered.remove(index);
+                ordered.add(ordered.indexOf(rider) + 1, vehicle);
+            }
+        }
+        return ordered;
     }
 
     public record ExecutionResult(List<Entity> outboundHits, List<Entity> returnHits) {

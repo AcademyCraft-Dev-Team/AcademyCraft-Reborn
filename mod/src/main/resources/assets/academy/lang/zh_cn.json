@@ -666,6 +666,7 @@
   "death.attack.zero_dimension_point.player": "%1$s 被 %2$s 的零次元的极点切断了存在",
   "effect.academy.imprisoned": "禁锢",
   "enchantment.academy.magnetized": "磁化",
+  "entity.academy.erosion_fragment": "融蚀碎片",
   "entity.academy.high_speed_jet_nozzle": "高速喷流喷气口",
   "entity.academy.misaka_sister": "御坂妹妹",
   "entity.academy.misaka_sister.incap_suffix": " [失能]",

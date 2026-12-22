@@ -666,6 +666,7 @@
   "death.attack.zero_dimension_point.player": "%1$s was severed from existence by %2$s\u0027s Zero-Dimensional Point",
   "effect.academy.imprisoned": "Imprisoned",
   "enchantment.academy.magnetized": "Magnetized",
+  "entity.academy.erosion_fragment": "Erosion Fragment",
   "entity.academy.high_speed_jet_nozzle": "High-Speed Jet Nozzle",
   "entity.academy.misaka_sister": "Misaka Sister",
   "entity.academy.misaka_sister.incap_suffix": " [Down]",
