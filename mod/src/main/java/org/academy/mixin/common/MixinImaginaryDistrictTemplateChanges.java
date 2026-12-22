@@ -15,7 +15,7 @@ abstract class MixinImaginaryDistrictTemplateChanges {
     private void academy$protectGeneratedBlock(BlockPos pos, BlockState state, int flags,
                                               CallbackInfoReturnable<BlockState> result) {
         var chunk = (LevelChunk) (Object) this;
-        if (!ImaginaryDistrictPhase.isProtected(chunk, pos)) return;
+        if (!ImaginaryDistrictPhase.blocksChange(chunk, pos)) return;
         var previous = chunk.getBlockState(pos);
         if (!previous.is(state.getBlock()) || previous != state && previous.getFluidState().isSource()) {
             result.setReturnValue(null);

@@ -27,6 +27,11 @@ public interface ProgramTargetResolver {
         return List.of();
     }
 
+    default List<ProgramStructureReference> structuresAround(ProgramWorldPosition center, double radius,
+                                                            java.util.function.Predicate<ProgramStructureReference> accepts) {
+        return structuresAround(center, radius).stream().filter(accepts).toList();
+    }
+
     default OptionalDouble structureDistanceTo(ProgramStructureReference reference, ProgramWorldPosition point) {
         return OptionalDouble.empty();
     }
@@ -89,6 +94,11 @@ public interface ProgramTargetResolver {
     }
 
     List<?> entitiesAround(ProgramWorldPosition center, double radius);
+
+    default List<?> entitiesAround(ProgramWorldPosition center, double radius, java.util.function.Predicate<Entity> accepts) {
+        return entitiesAround(center, radius).stream().filter(Entity.class::isInstance)
+                .map(Entity.class::cast).filter(accepts).toList();
+    }
 
     Optional<ProgramBlockPosition> raycastBlock(
             ProgramWorldPosition origin,

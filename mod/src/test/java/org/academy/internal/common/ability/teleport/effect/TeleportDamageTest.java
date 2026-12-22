@@ -8,7 +8,7 @@ class TeleportDamageTest {
     @Test
     void fleshRippingDoesNotMultiplyPercentageByAbilityOrPlayerStrength() {
         assertEquals(77.0f, TeleportDamage.fleshRipping(12.0f, 100.0f, 2.0f, 3.0f, 1.0f));
-        assertEquals(96.25f, TeleportDamage.fleshRipping(12.0f, 100.0f, 2.0f, 3.0f, 1.25f));
+        assertEquals(95.0f, TeleportDamage.fleshRipping(12.0f, 100.0f, 2.0f, 3.0f, 1.25f));
         assertEquals(5.0f, TeleportDamage.fleshRipping(12.0f, 100.0f, 2.0f, 0.0f, 1.0f));
     }
 
@@ -22,8 +22,8 @@ class TeleportDamageTest {
     @Test
     void fleshRippingUsesTargetMaximumHealthWithoutPlayerMultiplier() {
         assertEquals(17.0f, TeleportDamage.fleshRipping(12.0f, 100.0f, false));
-        assertEquals(21.25f, TeleportDamage.fleshRipping(12.0f, 100.0f, true));
-        assertEquals(36.25f, TeleportDamage.fleshRipping(12.0f, 100.0f, 2.0f, 1.25f));
+        assertEquals(20.0f, TeleportDamage.fleshRipping(12.0f, 100.0f, true));
+        assertEquals(35.0f, TeleportDamage.fleshRipping(12.0f, 100.0f, 2.0f, 1.25f));
     }
 
     @Test

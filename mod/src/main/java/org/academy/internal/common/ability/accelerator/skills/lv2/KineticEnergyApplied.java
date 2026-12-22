@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -18,7 +17,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -46,7 +44,7 @@ import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.config.SkillSettingsRegistry;
 import org.academy.internal.client.hud.ability.ToggleStatusHud;
 import org.academy.api.client.input.InputSystem;
-import org.academy.api.client.input.MouseButtonEvent;
+import org.academy.api.client.hud.terminal.TerminalHud;
 import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.internal.client.ability.SkillVfxStates;
 import org.academy.internal.client.renderer.entity.KineticShockwaveRenderer;
@@ -54,6 +52,7 @@ import org.academy.internal.common.network.SkillVfxState;
 import org.academy.api.client.resources.R;
 import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.*;
+import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.ability.AreaEffectTargets;
 import org.academy.api.common.gson.TypeHandler;
@@ -100,7 +99,6 @@ public class KineticEnergyApplied extends Skill {
     public static final int MAX_PROGRAM_RADIUS = 32;
     public static final int DEFAULT_PROGRAM_RADIUS = 8;
     private static final float BASE_IMPACT_DAMAGE = 4.0f;
-    private static final double SERVER_AIR_VERIFY_REACH = 6.0;
     private static final float MAX_VISUAL_RADIUS = 24.0f;
     private static final int MAX_BLOCKS_PER_TASK_TICK = 1024;
     private static final int MAX_SCANS_PER_TASK_TICK = 32768;
@@ -359,17 +357,12 @@ public class KineticEnergyApplied extends Skill {
         }
 
         @SubscribeEvent(priority = EventPriority.LOWEST)
-        public static void onMouseButton(MouseButtonEvent event) {
-            if (event.isCanceled()
-                    || event.button != InputConstants.MOUSE_BUTTON_LEFT
-                    || event.action != InputConstants.PRESS
-                    || event.modifiers != 0) return;
-
+        public static void onLeftClickEmpty(PlayerInteractEvent.LeftClickEmpty event) {
             var minecraft = Minecraft.getInstance();
-            var player = minecraft.player;
-            if (ClientUtil.hasScreen() || player == null) return;
-            if (!AbilitySystemClient.canUseSkill(Skills.KINETIC_ENERGY_APPLIED.get())) return;
-            if (minecraft.hitResult != null && minecraft.hitResult.getType() != HitResult.Type.MISS) return;
+            if (event.getEntity() != minecraft.player || ClientUtil.hasScreen()
+                    || TerminalHud.Companion.isActive() || minecraft.isPaused()) return;
+            if (!AbilitySystemClient.getSkillData(Skills.KINETIC_ENERGY_APPLIED.get())
+                    .map(SkillData::isEnabled).orElse(false)) return;
             MisakaNetworkClient.send(AttackWavePacket.INSTANCE);
         }
     }
@@ -714,7 +707,7 @@ public class KineticEnergyApplied extends Skill {
                 SkillDamageSource source, float damage, boolean reverberation,
                 java.util.function.Predicate<LivingEntity> permitted, @Nullable ProgramProjection projection) {
             var origin = ProgramDamage.capture();
-            if (projection == null) CTADamageUtil.applyCompositeDamage(target, player, source, damage);
+            if (projection == null && origin == null) CTADamageUtil.applyCompositeDamage(target, player, source, damage);
             else ProgramDamage.hurt(origin, target, source, damage, 0, projection, () -> {
                 CTADamageUtil.applyCompositeDamage(target, player, source, damage);
                 return true;
@@ -729,9 +722,10 @@ public class KineticEnergyApplied extends Skill {
                     owner, target.getUUID(), skill, "reverberation_cd", 20, 0.0f)) {
                 TimedSkillEffectRuntime.schedule(owner, 6, () -> {
                     if (!target.isAlive() || target.level() != level || !permitted.test(target)) return;
-                    if (projection == null) target.hurtServer(level, source, damage * 0.3f);
-                    else ProgramDamage.hurt(origin, target, source, damage * 0.3f, 0, projection,
-                            () -> target.hurtServer(level, source, damage * 0.3f));
+                    float echo = damage * 0.3f;
+                    if (projection == null && origin == null) target.hurtServer(level, source, echo);
+                    else ProgramDamage.hurt(origin, target, source, echo, 0, projection,
+                            () -> target.hurtServer(level, source, echo));
                 });
             }
         }
@@ -758,20 +752,18 @@ public class KineticEnergyApplied extends Skill {
         }
 
         private static boolean serverSeesAir(ServerPlayer player, ServerLevel level) {
-            var reach = Math.max(SERVER_AIR_VERIFY_REACH,
-                    Math.max(reach(player, Attributes.BLOCK_INTERACTION_RANGE),
-                            reach(player, Attributes.ENTITY_INTERACTION_RANGE)));
             var start = player.getEyePosition();
             var look = normalizeOrDefault(player.getViewVector(1.0f));
-            var end = start.add(look.scale(reach));
+            var end = start.add(look.scale(player.blockInteractionRange()));
 
             var blockHit = level.clip(new ClipContext(
-                    start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+                    start, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
             if (blockHit.getType() != HitResult.Type.MISS) return false;
 
-            var searchBox = player.getBoundingBox().expandTowards(look.scale(reach)).inflate(1.0);
+            var entityRange = look.scale(player.entityInteractionRange());
+            var searchBox = player.getBoundingBox().expandTowards(entityRange).inflate(1.0);
             var entityHit = ProjectileUtil.getEntityHitResult(
-                    level, player, start, end, searchBox,
+                    level, player, start, start.add(entityRange), searchBox,
                     entity -> entity instanceof LivingEntity living
                             && living != player
                             && living.isAlive()
@@ -827,11 +819,6 @@ public class KineticEnergyApplied extends Skill {
                 tasks.removeFirst().cancel();
             }
             if (tasks.isEmpty()) BREAK_TASKS.remove(player.getUUID());
-        }
-
-        private static double reach(ServerPlayer player, Holder<Attribute> attribute) {
-            var instance = player.getAttribute(attribute);
-            return instance == null ? 0.0 : instance.getValue();
         }
 
         private static Vec3 normalizeOrDefault(Vec3 direction) {
@@ -1161,7 +1148,9 @@ public class KineticEnergyApplied extends Skill {
                 bonusDamage = actorBonusDamage(owner, target);
                 if (bonusDamage < 0.0f) return;
             }
-            event.setAmount(event.getAmount() * 2.0f);
+            var healthPart = DamageComposition.maximumHealthPart(target, event.getSource());
+            if (event.getAmount() <= healthPart) return;
+            event.setAmount(DamageComposition.scaleFixedPart(event.getAmount(), healthPart, 2.0f));
             applyBonusDamage(target, owner, bonusDamage);
         }
 
@@ -1170,8 +1159,10 @@ public class KineticEnergyApplied extends Skill {
             if (owner == null || owner instanceof ServerPlayer) return amount;
             var bonus = actorBonusDamage(owner, target);
             if (bonus < 0.0f) return amount;
+            var healthPart = DamageComposition.maximumHealthPart(target, source);
+            if (amount <= healthPart) return amount;
             applyBonusDamage(target, owner, bonus);
-            return (float) Math.min(Float.MAX_VALUE, 2.0 * amount);
+            return DamageComposition.scaleFixedPart(amount, healthPart, 2.0f);
         }
 
         private static float actorBonusDamage(LivingEntity owner, LivingEntity target) {

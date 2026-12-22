@@ -5,7 +5,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.render.Render;
+import org.academy.api.client.render.post.GlowEffect;
+import org.academy.api.client.renderer.CylinderRenderer;
 import org.academy.api.client.renderer.OrientedCylinderBeam;
+import org.academy.api.client.util.VertexUtil;
 import org.academy.internal.client.ability.SkillVfxStates;
 import org.academy.internal.client.render.effect.FrameContext;
 import org.academy.internal.client.render.effect.VfxContexts;
@@ -16,6 +19,8 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 
 public final class ZeroDimensionCutVfx implements SkillVfxStates.OneShot {
+    private static final float[][] GLOW = VertexUtil.Cylinder.getCylinderVertexBuffer(0, 1, 0.5f, 16, false);
+
     private record Cut(SkillVfxState.DimensionCut data, long started) {
     }
 
@@ -53,8 +58,7 @@ public final class ZeroDimensionCutVfx implements SkillVfxStates.OneShot {
         var level = Minecraft.getInstance().level;
         if (level == null) return;
         history.beginFrame();
-        var pos = context.cameraPos();
-        var camera = new Vec3(pos.x, pos.y, pos.z);
+        var camera = Minecraft.getInstance().gameRenderer.gameRenderState().levelRenderState.cameraRenderState.pos;
         var iterator = cuts.iterator();
         while (iterator.hasNext()) {
             var instance = iterator.next();
@@ -109,8 +113,9 @@ public final class ZeroDimensionCutVfx implements SkillVfxStates.OneShot {
         }
         OrientedCylinderBeam.submitLayer(output, poses, length, glowWidth * 0.75f,
                 Render.RenderTypes.POS_COLOR_QUADS, 1.0f, 1.0f, 1.0f, 1.0f);
-        OrientedCylinderBeam.submitLayer(output, poses, length, glowWidth,
-                Render.RenderTypes.POS_COLOR_QUADS_GLOW_POST, 0.0f, 1.0f, 0.0f, 1.0f);
+        poses.scale(glowWidth, length, glowWidth);
+        var glow = GlowEffect.getAfter().getBuffer(Render.RenderTypes.POS_COLOR_QUADS_GLOW_POST);
+        CylinderRenderer.renderCylinder(poses.last(), glow, GLOW, 0, 1, 0, 1, 0xf000f0, 0);
         poses.popPose();
     }
 }

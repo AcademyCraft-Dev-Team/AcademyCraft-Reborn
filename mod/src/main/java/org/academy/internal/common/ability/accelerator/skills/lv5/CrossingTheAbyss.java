@@ -440,6 +440,7 @@ public final class CrossingTheAbyss extends Skill {
         }
 
         private static void clearForAttacker(ServerPlayer attacker) {
+            org.academy.internal.common.ability.program.ProgramDamage.releaseInactive(attacker);
             SHIELD_SUPPRESSIONS.entrySet().removeIf(entry -> {
                 if (!entry.getKey().attacker.equals(attacker.getUUID())) return false;
                 entry.getValue().lease.close();
@@ -546,7 +547,6 @@ public final class CrossingTheAbyss extends Skill {
 
         @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
         public static void onIntendedDamage(org.academy.api.server.damage.LivingDamageIntentEvent event) {
-            org.academy.internal.common.ability.program.ProgramDamage.suppress(event);
             Server.suppressIntendedDamage(event);
         }
 

@@ -65,6 +65,16 @@ public final class InputSystem {
     private InputSystem() {
     }
 
+    public static void addConfiguredKeyBinding(
+            String keyName,
+            KeyCombination defaultCombo,
+            Consumer<BindingContext> handler
+    ) {
+        var cfg = config();
+        addKeyBinding(keyName, cfg.getKeyBinding(keyName, defaultCombo), handler);
+        setKeyBindingEnabled(keyName, cfg.isKeyBindingEnabled(keyName));
+    }
+
     public static void addKeyBinding(String keyName, KeyCombination combo, Consumer<BindingContext> handler) {
         TemporalInputAccess.ownedWrite(keyName);
         rememberDefaultKeyBinding(keyName, combo);
@@ -285,7 +295,11 @@ public final class InputSystem {
     }
 
     public static boolean triggerPrimaryBindingForSkill(Skill skill, BindingContext context) {
-        var skillName = skill.getKey().getPath();
+        return triggerPrimaryBindingForSkill(skill.getKey(), context);
+    }
+
+    static boolean triggerPrimaryBindingForSkill(Identifier skill, BindingContext context) {
+        var skillName = skill.getPath();
         var primaryPriority = KEY_BINDINGS.entrySet().stream()
                 .filter(entry -> entry.getValue().enabled && isBindingForSkill(entry.getKey(), skill))
                 .mapToInt(entry -> primaryBindingPriority(entry.getKey(), skillName))
@@ -298,7 +312,7 @@ public final class InputSystem {
             var configuredAction = binding.combo.action;
             if (configuredAction != ANY_ACTION && configuredAction != context.action) continue;
 
-            binding.handler.accept(context);
+            dispatchPairedBinding(entry.getKey(), context);
             return true;
         }
         return false;
@@ -312,11 +326,7 @@ public final class InputSystem {
                 || keyName.equals(skillName + "_run") || keyName.equals(skillName + ".run")) {
             return 0;
         }
-        if (keyName.equals(skillName + "_start") || keyName.equals(skillName + ".start")
-                || keyName.equals(skillName + "_charge") || keyName.equals(skillName + ".charge")
-                || keyName.equals(skillName + "_end") || keyName.equals(skillName + ".end")
-                || keyName.equals(skillName + "_stop") || keyName.equals(skillName + ".stop")
-                || keyName.equals(skillName + "_release") || keyName.equals(skillName + ".release")) {
+        if (skillName.equals(pairedStartRoot(keyName)) || skillName.equals(pairedReleaseRoot(keyName))) {
             return 1;
         }
         return 2;
@@ -818,7 +828,7 @@ public final class InputSystem {
         handleMaintainedInput(keyName, context);
     }
 
-    static void dispatchPairedForTesting(String keyName, BindingContext context) {
+    static void dispatchPairedBinding(String keyName, BindingContext context) {
         var binding = KEY_BINDINGS.get(keyName);
         if (binding == null || !binding.enabled) return;
         if (context.action == InputConstants.RELEASE

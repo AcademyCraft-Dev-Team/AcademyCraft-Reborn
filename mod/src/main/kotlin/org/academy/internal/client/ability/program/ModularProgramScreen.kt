@@ -4413,7 +4413,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                 }
                 replacement = JsonPrimitive(value.toBoolean())
             } else if (previous.isJsonPrimitive && previous.asJsonPrimitive.isNumber) {
-                replacement = JsonPrimitive(BigDecimal(value))
+                replacement = JsonPrimitive(BigDecimal(value.replace('\u2212', '-').replace('\uFF0D', '-')))
             } else {
                 replacement = JsonPrimitive(value)
             }
@@ -4845,9 +4845,15 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                 else listOf("impact_damage", "duration_ticks")
             }
             if (node.entry.id().path in setOf("program/core/action/mental_equip", "program/core/action/mental_build")) return listOf("work_item")
-            if (node.entry.id() == CommonProgramNodeIds.FACTOR_BOX_TARGETS) {
-                return if (configurationValue(node, "kind").asString == "block") listOf("kind", "include_air")
-                else listOf("kind")
+            if (node.entry.id() == CommonProgramNodeIds.FACTOR_BOX_TARGETS ||
+                node.entry.id().path == "program/core/query/crosshair_region" ||
+                node.entry.id().path == "program/core/query/factor_nearby") {
+                return when (configurationValue(node, "kind").asString) {
+                    "entity" -> listOf("kind", "type")
+                    "block" -> if (node.entry.id().path == "program/core/query/factor_nearby") listOf("kind")
+                        else listOf("kind", "include_air")
+                    else -> listOf("kind")
+                }
             }
             if (node.entry.id().path == ProgramBindings.path("construct")) {
                 return if (configurationValue(node, "mode").asString == "liquid") listOf("mode", "liquid")

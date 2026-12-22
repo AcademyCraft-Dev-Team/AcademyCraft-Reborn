@@ -1,0 +1,16 @@
+gradle.beforeProject { project ->
+    if (project.path == ':mod') {
+        project.layout.buildDirectory.set(project.rootProject.file('build/spatial-selection/mod'))
+    }
+}
+
+gradle.afterProject { project ->
+    if (project.path != ':mod') return
+    def tests = project.sourceSets.create('spatialSelectionTests') {
+        java.srcDir('src/test/java')
+        java.include('**/SpatialSelectionGameTests.java')
+        compileClasspath += project.sourceSets.main.output + project.sourceSets.main.compileClasspath
+        runtimeClasspath += project.sourceSets.main.runtimeClasspath
+    }
+    project.neoForge.mods.named('academy') { sourceSet(tests) }
+}

@@ -14,7 +14,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
+import org.academy.internal.common.erosion.ErosionFragment;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -1206,6 +1208,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                 player,
                 cell.inflate(BLOCK_CELL_CONTACT_EPSILON),
                 entity -> entity.isAlive()
+                        && !(entity instanceof ItemEntity || entity instanceof ExperienceOrb || entity instanceof ErosionFragment)
                         && touchesBlockCell(entity.getBoundingBox(), cell)
         ));
     }

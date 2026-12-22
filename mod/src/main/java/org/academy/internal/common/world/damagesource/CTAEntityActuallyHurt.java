@@ -64,9 +64,32 @@ public final class CTAEntityActuallyHurt {
         if (entity instanceof Player player && DamageTypes.isImmunePlayer(player)) return false;
         if (shouldPreventFriendlyFire(source)) return false;
 
+        var abyssMode = ProgramDamage.activeMode(source);
+        if (abyssMode != null) {
+            float amplified = OutputControl.adjustDamage(source, amount);
+            amplified = KineticEnergyApplied.Events.augmentActorTrueDamage(entity, source, amplified);
+            if (!(amplified > 0.0f) || !Float.isFinite(amplified)) return false;
+            if (notifyCustomHurt) {
+                TrueDamageCompatibility.notifyCustomHurt(entity, level, source, amplified);
+            }
+            if (notifyCustomHurt && org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.active(entity)) {
+                amplified = org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection.intercept(entity, source, amplified);
+            }
+            if (notifyCustomHurt && entity instanceof net.minecraft.server.level.ServerPlayer player
+                    && org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection.Server
+                    .usesFullInstanceProtection(player)) {
+                org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection.Server
+                        .hurtServer(player, level, source, amplified);
+            }
+            if (!(amplified > 0.0f) || !Float.isFinite(amplified)) return false;
+            float before = readTrueHealth(entity);
+            if (before == Float.POSITIVE_INFINITY) before = entity.getMaxHealth();
+            if (!Float.isFinite(before) || before <= 0.0f) return false;
+            return ProgramDamage.applyAbyssAfterAmplification(entity, source, amplified, before, abyssMode);
+        }
         var reducedAmount = PlayerAttributeRuntime.reduceDamage(entity, amount, 0.08);
         var adjustedAmount = OutputControl.adjustDamage(source, reducedAmount);
-        if (adjustedAmount > reducedAmount) {
+        if (adjustedAmount != reducedAmount) {
             var percentage = Math.min(amount,
                     DamageComposition.maximumHealthPart(entity, source));
             adjustedAmount = reducedAmount + (adjustedAmount - reducedAmount) * (1.0f - percentage / amount);
@@ -76,6 +99,11 @@ public final class CTAEntityActuallyHurt {
                 source, adjustedAmount, DamageComposition.maximumHealthPart(entity, source));
         if (!(adjustedAmount > 0.0f) || !Float.isFinite(adjustedAmount)) return false;
         adjustedAmount = KineticEnergyApplied.Events.augmentActorTrueDamage(entity, source, adjustedAmount);
+        if ((source.is(DamageTypes.CTA) || source.is(DamageTypes.VEC))
+                && source.getEntity() instanceof ServerPlayer attackerPlayer
+                && org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(attackerPlayer)) {
+            adjustedAmount *= 1.3f;
+        }
         if (AtmosphereShield.Server.negateDamage(entity, source, adjustedAmount)) return false;
         if (notifyCustomHurt) {
             TrueDamageCompatibility.notifyCustomHurt(entity, level, source, adjustedAmount);
@@ -132,8 +160,7 @@ public final class CTAEntityActuallyHurt {
                         var physical = wrote && Math.abs(readTrueHealth(entity) - resolved) <= EPSILON;
                         return HealthDamageObservations.projectTrueHealthIntent(entity, source, resolved) || physical;
                     }
-                    var projected = resolved < before && !ProgramDamage.ownsCeiling(source, entity)
-                            && TrueHealthOffsetRuntime.install(entity, resolved);
+                    var projected = resolved < before && TrueHealthOffsetRuntime.install(entity, resolved);
                     var observedHealth = readTrueHealth(entity);
                     return (wrote || projected) && Float.isFinite(observedHealth)
                             && Math.abs(observedHealth - resolved) <= EPSILON;
@@ -150,7 +177,7 @@ public final class CTAEntityActuallyHurt {
             if (expected >= before) return false;
             var observed = readTrueHealth(entity);
 
-            if (!ProgramDamage.ownsCeiling(source, entity) && !MisakaVitalState.protects(entity)
+            if (!MisakaVitalState.protects(entity)
                     && !TrueHealthOffsetRuntime.overridesHealth(entity)
                     && !TrueHealthOffsetRuntime.supports(entity) && expected > 0) {
                 EntityControlApi.capTrueHealthTemporarily(entity, expected, 2L);

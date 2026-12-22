@@ -20,7 +20,7 @@ public class EntityTypes {
 
     public static final DeferredHolder<EntityType<?>, EntityType<org.academy.internal.common.erosion.ErosionFragment>> EROSION_FRAGMENT =
             ENTITY_TYPES.registerEntityType("erosion_fragment", org.academy.internal.common.erosion.ErosionFragment::new,
-                    MobCategory.MISC, builder -> builder.sized(.5f, .5f).clientTrackingRange(10).updateInterval(1).noSummon());
+                    MobCategory.MISC, builder -> builder.sized(.5f, .5f).clientTrackingRange(10).updateInterval(1).noSave().noSummon());
     public static final DeferredHolder<EntityType<?>, EntityType<ThrownCoin>> THROWN_COIN =
             ENTITY_TYPES.registerEntityType(
                     "thrown_coin", ThrownCoin::new, MobCategory.MISC,

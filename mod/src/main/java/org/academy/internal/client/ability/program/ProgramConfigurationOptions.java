@@ -155,7 +155,7 @@ public final class ProgramConfigurationOptions {
             var options = switch (entry.id().getPath()) {
                 case "program/core/spatial/factor_vector_operation" -> List.of("add", "subtract", "scale", "dot", "cross");
                 case "program/core/logic/factor_arithmetic" -> List.of("add", "subtract", "multiply", "divide",
-                        "modulo", "power", "root");
+                        "modulo", "power", "root", "negate");
                 case "program/core/logic/factor_numeric_compare", "program/core/collection/factor_size_compare", "program/core/filter/factor_health",
                      "program/core/filter/factor_max_health" -> List.of("greater", "equal", "less");
                 default -> List.<String>of();
@@ -301,7 +301,9 @@ public final class ProgramConfigurationOptions {
                 );
             }
         }
-        if ((id.equals(CommonProgramNodeIds.FILTER_ENTITY_TYPE) || id.equals(CommonProgramNodeIds.FACTOR_ENTITY_TYPE))
+        if ((id.equals(CommonProgramNodeIds.FILTER_ENTITY_TYPE) || id.equals(CommonProgramNodeIds.FACTOR_ENTITY_TYPE)
+                || id.equals(CommonProgramNodeIds.FACTOR_BOX_TARGETS) || id.getPath().equals("program/core/query/factor_nearby")
+                || id.getPath().equals("program/core/query/crosshair_region"))
                 && field.equals("type")) {
             return Arrays.stream(EntityKind.values()).map(EntityKind::wireName)
                     .map(kind -> option(kind, "screen.academy.program.configuration.entity_type." + kind)).toList();

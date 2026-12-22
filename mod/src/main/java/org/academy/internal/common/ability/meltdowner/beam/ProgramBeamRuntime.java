@@ -14,6 +14,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.internal.common.util.LevelUtil;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.internal.common.ability.Skills;
@@ -65,12 +66,21 @@ public final class ProgramBeamRuntime {
     }
 
     @SubscribeEvent
+    public static void retry(ServerTickEvent.Pre event) {
+        if (PENDING.stream().anyMatch(shot -> shot.deferred)) settle(event.getServer(), true);
+    }
+
+    @SubscribeEvent
     public static void tick(ServerTickEvent.Post event) {
+        settle(event.getServer(), false);
+    }
+
+    private static void settle(net.minecraft.server.MinecraftServer server, boolean retry) {
         var ready = new ArrayList<Shot>();
         var iterator = PENDING.iterator();
         while (iterator.hasNext()) {
             var shot = iterator.next();
-            if (shot.level.getServer() != event.getServer()) continue;
+            if (shot.level.getServer() != server || shot.deferred != retry) continue;
             if (!shot.available()) {
                 iterator.remove();
                 shot.visual.finish(shot.path.start());
@@ -78,7 +88,6 @@ public final class ProgramBeamRuntime {
             }
             long now = shot.level.getGameTime();
             if (now >= shot.fireAt) {
-                iterator.remove();
                 ready.add(shot);
             } else if (now >= shot.nextSample) {
                 shot.nextSample = now + 20;
@@ -86,6 +95,12 @@ public final class ProgramBeamRuntime {
             }
         }
         for (var shot : ready) {
+            if (shot.pulse.destroysBlocks() && MeltdownerBeamActions.hasMeltingSurface(shot.pulse.skill())
+                    && !LevelUtil.hasErosionBudget(server)) {
+                shot.deferred = true;
+                continue;
+            }
+            if (!PENDING.remove(shot)) continue;
             try {
                 if (shot.available()) shot.fire();
             } catch (RuntimeException failure) {
@@ -113,6 +128,7 @@ public final class ProgramBeamRuntime {
         final long fireAt;
         final boolean bypassOutput = OutputControl.isOutputAdjustmentBypassed();
         final SkillVfxRuntime.BeamPresentation visual;
+        boolean deferred;
         long nextSample;
 
         Shot(ServerLevel level, ServerPlayer owner, LinearSegment path, MeltdownerBeamActions.Pulse pulse,

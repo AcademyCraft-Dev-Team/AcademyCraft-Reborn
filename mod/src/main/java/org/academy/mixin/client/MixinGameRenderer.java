@@ -49,7 +49,6 @@ import org.academy.internal.client.time.TemporalClientRuntime;
 import org.academy.internal.common.ability.electromaster.skills.lv4.BioelectricOperation;
 import org.academy.internal.common.ability.teleport.skills.lv5.SpacialExcision;
 import org.joml.Matrix4f;
-import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -179,21 +178,26 @@ public abstract class MixinGameRenderer {
                     target = "Lnet/minecraft/client/renderer/GameRenderer;render3dHud(Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lnet/minecraft/client/renderer/state/level/PlayerRenderState;Lnet/minecraft/client/renderer/state/OptionsRenderState;Z)V"
             )
     )
-    private void renderLevelAfter(CallbackInfo ci, @Local(name = "cameraState") CameraRenderState cameraState) {
+    private void renderLevelAfter(CallbackInfo ci, @Local(name = "cameraState") CameraRenderState cameraState,
+                                  @Local(name = "projectionMatrix") Matrix4f projectionMatrix) {
         ClientAddonHooks.captureCamera(cameraState);
         var mainTarget = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         var target = mainTarget.getColorTextureView();
         if (target != null) {
             var graphCamera = GraphCamera.fromGameCamera(
-                    new Vector3f((float) cameraState.pos.x, (float) cameraState.pos.y, (float) cameraState.pos.z),
-                    new Matrix4f(cameraState.viewRotationMatrix),
-                    new Matrix4f(cameraState.projectionMatrix)
+                    cameraState.pos, cameraState.viewRotationMatrix, projectionMatrix
             );
             VfxGraphManager.INSTANCE.renderFrame(target, mainTarget.getDepthTextureView(), graphCamera);
             VfxGraphManager.INSTANCE.renderScreenFlashFrame(target);
         }
         SpacialExcision.Client.Vfx.prepareSourceValidation();
-        PostEffect.pre();
+        var worldView = RenderSystem.getModelViewStack();
+        worldView.pushMatrix().set(cameraState.viewRotationMatrix);
+        try {
+            PostEffect.pre();
+        } finally {
+            worldView.popMatrix();
+        }
         if (target != null) {
             VfxGraphManager.INSTANCE.renderDistortionFrame(target);
         }

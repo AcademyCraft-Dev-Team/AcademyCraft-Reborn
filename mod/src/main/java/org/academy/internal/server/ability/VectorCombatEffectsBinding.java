@@ -72,7 +72,9 @@ public final class VectorCombatEffectsBinding implements VectorCombatEffects.Pro
 
     @Override
     public void reverseBloodflow(AbilityActorContext actor, LivingEntity target) {
-        BloodflowReverse.Server.applyHit(actor.subject(), target, actor.milestone());
+        BloodflowReverse.Server.applyHit(actor.subject(), target, actor.milestone(),
+                (float) (actor.subject() instanceof net.minecraft.server.level.ServerPlayer
+                        ? actor.damageMultiplier() : actor.abilityPower() * actor.damageMultiplier()));
     }
 
     @Override

@@ -41,6 +41,7 @@ import org.academy.internal.common.ability.accelerator.skills.lv2.dirstrike.DirS
 import org.academy.internal.common.ability.accelerator.skills.lv3.KineticThrow;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionFilter;
+import org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionTags;
 import org.academy.internal.common.ability.accelerator.skills.lv4.StormWing;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.ability.accelerator.skills.lv5.BloodflowReverse;
@@ -582,6 +583,14 @@ public final class PacketTypes {
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, ReflectionFilter.RestoreFieldPacket>>
             REFLECTION_FILTER_RESTORE_FIELD = PACKET_TYPES.register("reflection_filter_restore_field",
             () -> new PacketType<>(ReflectionFilter.RestoreFieldPacket.class, ReflectionFilter.RestoreFieldPacket.CODEC));
+
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, ReflectionTags.ActionPacket>>
+            REFLECTION_TAG_ACTION = PACKET_TYPES.register("reflection_tag_action",
+            () -> new PacketType<>(ReflectionTags.ActionPacket.class, ReflectionTags.ActionPacket.CODEC));
+
+    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, ReflectionTags.SyncPacket>>
+            REFLECTION_TAG_SYNC = PACKET_TYPES.register("reflection_tag_sync",
+            () -> new PacketType<>(ReflectionTags.SyncPacket.class, ReflectionTags.SyncPacket.CODEC));
 
     public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, ReflectionFilter.SyncPacket>>
             REFLECTION_FILTER_SYNC = PACKET_TYPES.register("reflection_filter_sync",

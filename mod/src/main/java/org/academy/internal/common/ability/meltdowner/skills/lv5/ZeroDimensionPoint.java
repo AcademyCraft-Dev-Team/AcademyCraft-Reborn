@@ -50,7 +50,12 @@ public final class ZeroDimensionPoint extends Skill {
     public static final int SUPPRESSION_TICKS = 1200;
 
     public static float calculateDamage(float currentHealth) {
-        return Float.isFinite(currentHealth) && currentHealth >= 0 ? 20 + currentHealth * .5f : 0;
+        return calculateDamage(currentHealth, 1.0f);
+    }
+
+    public static float calculateDamage(float currentHealth, float multiplier) {
+        return Float.isFinite(currentHealth) && currentHealth >= 0 && Float.isFinite(multiplier)
+                ? 20 * Math.max(0, multiplier) + currentHealth * .5f : 0;
     }
 
     public ZeroDimensionPoint() {
@@ -124,7 +129,8 @@ public final class ZeroDimensionPoint extends Skill {
             return skill.executeActive(player, context -> skill.getCpCost(context.level()) * costMultiplier, (context, cost) -> {
                 var level = player.level();
                 var origin = player.getEyePosition();
-                var range = skill.scaledRange(player, RANGE);
+                boolean coordinated = org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(player);
+                var range = coordinated ? 128.0 : skill.scaledRange(player, RANGE);
                 var plane = new CutPlane(origin, forward.cross(across));
                 var end = WorldBlockTargets.clip(level, player, origin,
                         origin.add(forward.scale(range)), ClipContext.Block.COLLIDER).position();
@@ -132,11 +138,11 @@ public final class ZeroDimensionPoint extends Skill {
                         Math.min(range, origin.distanceTo(end)), ViewTargetScanner.inflatedAabbSegment(0),
                         living -> living.isAlive() && MeltdownerTargeting.canAffectNegatively(player, living));
                 if (target != null) {
-                    var damage = calculateDamage(org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt.readTrueHealth(target))
-                            * context.system().getPlayerAbilityPowerMultiplier(player.getUUID())
-                            * context.system().getPlayerDamageMultiplier(player.getUUID()) * damageMultiplier;
+                    var health = org.academy.internal.common.world.damagesource.CTAEntityActuallyHurt.readTrueHealth(target);
+                    var damage = calculateDamage(health,
+                            context.system().getPlayerDamageMultiplier(player.getUUID()) * damageMultiplier);
                     EntityCutEffects.apply(target, plane, () -> SkillDamageUtil.apply(
-                        player, target, skill, DamageTypes.ZERO_DIMENSION_POINT, damage));
+                        player, target, skill, DamageTypes.ZERO_DIMENSION_POINT, damage, health * .5f));
                     if (target.isAlive()) org.academy.internal.common.entitycontrol.EntityControlApi.banHealTemporarily(
                             target, target.getHealth(), SUPPRESSION_TICKS);
                     end = origin.add(forward.scale(origin.distanceTo(target.getBoundingBox().getCenter())));

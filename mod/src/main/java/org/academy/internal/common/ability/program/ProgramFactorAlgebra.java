@@ -58,7 +58,8 @@ public final class ProgramFactorAlgebra {
                         return data("result", BOOLEAN, sameDirection(left, right));
                     }),
             value("logic/factor_arithmetic", OPERATOR, "add",
-                    ignored -> schema(List.of(requiredInput("left", FLOAT), requiredInput("right", FLOAT),
+                    operator -> schema(List.of(requiredInput("left", FLOAT),
+                            "negate".equals(operator) ? optionalInput("right", FLOAT) : requiredInput("right", FLOAT),
                             optionalInput("operator", TEXT)), "result", FLOAT),
                     (context, config, inputs) -> {
                         double left = number(inputs, "left", 0);
@@ -70,6 +71,7 @@ public final class ProgramFactorAlgebra {
                         return number("result", switch (operator) {
                             case "add" -> left + right;
                             case "subtract" -> left - right;
+                            case "negate" -> -left;
                             case "multiply" -> left * right;
                             case "divide" -> left / right;
                             case "modulo" -> left % right;
@@ -129,6 +131,10 @@ public final class ProgramFactorAlgebra {
                             throw new ProgramActionFailure(ProgramVmDiagnostic.INVALID_BLOCK_TAG, "selectors", null);
                         }
                         var tag = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BLOCK, id);
+                        if (context.selection != null) {
+                            context.selection.state(state -> state.is(tag));
+                            return collection(List.of());
+                        }
                         return ProgramFactorSpatialNodes.filterBlocks(context, inputs, target -> target.state().is(tag), _ -> false);
                     })
     );
@@ -215,6 +221,16 @@ public final class ProgramFactorAlgebra {
                 ignored -> schema(ports, "value", FACTOR_COLLECTION), ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY,
                 (context, config, inputs) -> {
                     var test = predicate.apply(config, inputs);
+                    if (context.selection != null) {
+                        if (config instanceof EntityKind kind) {
+                            context.selection.type(text(inputs, "type", kind.wireName()).strip());
+                        } else {
+                            context.selection.narrow(LivingEntity.class);
+                            context.selection.entity(test);
+                        }
+                        var resolver = context.targetResolver().orElseThrow();
+                        context.selection.entity(entity -> resolver.positionOf(entity).isPresent());
+                    }
                     Predicate<ProgramFactor> matches = factor -> {
                         var entity = ProgramFactorSpatialNodes.entity(context, factor);
                         return entity != null && context.targetResolver().orElseThrow().positionOf(entity).isPresent() && test.test(entity);

@@ -6,6 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class ProtectedHealthCacheTest {
     @Test
+    void healingOnlyCapsFiniteRequestsAtAValidMaximum() {
+        assertEquals(20.0f, ProtectedHealthCache.boundHealing(19.0f + 4.0f, 20.0f));
+        assertEquals(15.5f, ProtectedHealthCache.boundHealing(15.5f, 20.0f));
+        assertEquals(Float.NaN, ProtectedHealthCache.boundHealing(Float.NaN, 20.0f));
+        assertEquals(Float.POSITIVE_INFINITY, ProtectedHealthCache.boundHealing(Float.POSITIVE_INFINITY, 20.0f));
+        assertEquals(23.0f, ProtectedHealthCache.boundHealing(23.0f, Float.NaN));
+    }
+
+    @Test
     void fullHealthTracksLegitimateMaximumIncrease() {
         var initial = ProtectedHealthCache.reconcile(0L, false, 20.0f, 20.0f);
         var increased = ProtectedHealthCache.reconcile(initial, true, 20.0f, 40.0f);

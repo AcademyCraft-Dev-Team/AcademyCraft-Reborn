@@ -14,6 +14,10 @@ public interface ForwardingProgramTargetResolver extends ProgramTargetResolver {
     @Override default List<ProgramStructureReference> structuresAround(ProgramWorldPosition center, double radius) {
         return targetResolver().structuresAround(center, radius);
     }
+    @Override default List<ProgramStructureReference> structuresAround(ProgramWorldPosition center, double radius,
+                                                                      java.util.function.Predicate<ProgramStructureReference> accepts) {
+        return targetResolver().structuresAround(center, radius, accepts);
+    }
     @Override default OptionalDouble structureDistanceTo(ProgramStructureReference reference, ProgramWorldPosition point) {
         return targetResolver().structureDistanceTo(reference, point);
     }
@@ -35,6 +39,10 @@ public interface ForwardingProgramTargetResolver extends ProgramTargetResolver {
     @Override default OptionalDouble heightOf(Object entity) { return targetResolver().heightOf(entity); }
     @Override default List<?> entitiesAround(ProgramWorldPosition center, double radius) {
         return targetResolver().entitiesAround(center, radius);
+    }
+    @Override default List<?> entitiesAround(ProgramWorldPosition center, double radius,
+                                             java.util.function.Predicate<net.minecraft.world.entity.Entity> accepts) {
+        return targetResolver().entitiesAround(center, radius, accepts);
     }
     @Override default Optional<ProgramBlockPosition> raycastBlock(ProgramWorldPosition origin, ProgramDirection direction, double range) {
         return targetResolver().raycastBlock(origin, direction, range);

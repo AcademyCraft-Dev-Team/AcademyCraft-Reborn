@@ -4,6 +4,12 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.util.LightCoordsUtil;
+import org.academy.api.client.compatibility.IrisIntegration;
+import org.jspecify.annotations.Nullable;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeStorage;
@@ -27,7 +33,9 @@ public final class WorldLineOverlayPass {
     private static final SubmitNodeStorage WORLD_STORAGE = new SubmitNodeStorage();
     private static final AtomicBoolean FAILURE_LOGGED = new AtomicBoolean();
     private static boolean worldPassAvailable = true;
-    private static boolean hasBlockEffects;
+    private static boolean collectingEntities;
+    private static @Nullable SubmitNodeCollector irisBlockCollector;
+    private static boolean hasFeatures;
 
     private WorldLineOverlayPass() {
     }
@@ -55,15 +63,42 @@ public final class WorldLineOverlayPass {
     }
 
     public static void beginFrame(ClientLevel level) {
-        if (hasBlockEffects) drain();
+        if (hasFeatures) drain();
+        collectingEntities = false;
+        irisBlockCollector = null;
         WORLD_QUEUE.beginFrame(level);
     }
 
-    public static SubmitNodeCollector blockEffects(SubmitNodeCollector collector) {
-        if (!worldPassAvailable || !org.academy.api.client.compatibility.IrisIntegration.isShaderPackInUse()) {
-            return collector;
-        }
-        hasBlockEffects = true;
+    public static void beginEntities() {
+        collectingEntities = !IrisIntegration.isRenderingShadowPass();
+    }
+
+    public static boolean endEntities() {
+        var mainPass = collectingEntities;
+        collectingEntities = false;
+        return mainPass;
+    }
+
+    public static <S extends LivingEntityRenderState> void submitCloudroom(
+            EntityModel<? super S> model, S state, PoseStack poses, RenderType renderType) {
+        if (!collectingEntities || !worldPassAvailable) return;
+        WORLD_STORAGE.order(2).submitModel(model, state, poses, renderType, LightCoordsUtil.FULL_BRIGHT,
+                OverlayTexture.NO_OVERLAY, 0);
+        hasFeatures = true;
+    }
+
+    public static void beginBlockEntities(SubmitNodeCollector output) {
+        irisBlockCollector = worldPassAvailable && IrisIntegration.isShaderPackInUse()
+                && !IrisIntegration.isRenderingShadowPass() ? output : null;
+    }
+
+    public static void endBlockEntities() {
+        irisBlockCollector = null;
+    }
+
+    public static SubmitNodeCollector blockEffects(SubmitNodeCollector output) {
+        if (output != irisBlockCollector) return output;
+        hasFeatures = true;
         return WORLD_STORAGE;
     }
 
@@ -94,7 +129,7 @@ public final class WorldLineOverlayPass {
     public static void renderWorld(FeatureRenderDispatcher dispatcher, Matrix4fc modelViewMatrix) {
         var minecraft = Minecraft.getInstance();
         var overlays = WORLD_QUEUE.consume(minecraft.level);
-        if (!worldPassAvailable || overlays.isEmpty() && !hasBlockEffects) return;
+        if (!worldPassAvailable || overlays.isEmpty() && !hasFeatures) return;
 
         try {
             for (var overlay : overlays) {
@@ -137,7 +172,7 @@ public final class WorldLineOverlayPass {
     }
 
     private static void drain() {
-        hasBlockEffects = false;
+        hasFeatures = false;
         WORLD_STORAGE.drainPhases(ignored -> {
         });
     }

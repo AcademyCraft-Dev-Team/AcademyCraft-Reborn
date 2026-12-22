@@ -12,6 +12,8 @@ import java.util.Map;
 public final class PrecisionProgramNodeIds {
     public static final Identifier ON_CAST = AcademyCraft.academy("program/entry/on_cast");
     public static final Identifier FILTER_MENTAL_IMMUNITY = AcademyCraft.academy("program/" + ProgramBindings.CONTROL + "/filter/mental_immunity");
+    public static final Identifier COORDINATED_EMPOWER = AcademyCraft.academy("program/" + ProgramBindings.CONTROL + "/action/coordinated_empower");
+    public static final Identifier WIDE_AREA_EMPOWER = AcademyCraft.academy("program/" + ProgramBindings.CONTROL + "/action/wide_area_empower");
 
     private static final String[] PATHS = {
             "target/caster",

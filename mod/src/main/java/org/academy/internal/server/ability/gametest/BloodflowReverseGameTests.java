@@ -24,7 +24,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
+import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.accelerator.skills.lv5.BloodflowReverse;
+import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.common.core.particles.ParticleTypes;
 import org.academy.api.common.gametest.GameTestData;
 
@@ -105,6 +107,18 @@ public final class BloodflowReverseGameTests {
                 hit(helper, actor, exact, true);
                 exact.discard();
                 hit(helper, actor, helper.spawn(EntityTypes.ZOMBIE, 5, 3, 8), true);
+                var system = AbilitySystemServer.getSystem(actor);
+                var id = actor.getUUID();
+                system.setPlayerAbilityCategory(id, AbilityCategories.ACCELERATOR.get());
+                system.setPlayerMaxCP(id, 4000);
+                system.setPlayerAvailableCP(id, 4000);
+                check(helper, system.getPlayerDamageMultiplier(id) == 3f, "Two points of ability power");
+                var powered = helper.spawn(EntityTypes.COW, 5, 3, 8);
+                powered.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+                powered.setHealth(1000);
+                BloodflowReverse.Server.applyHit(actor, powered, 2);
+                check(helper, Math.abs(powered.getHealth() - 350f) < 0.001f,
+                        "Expected 600 fixed plus 50 maximum-health damage, remaining=" + powered.getHealth());
                 helper.succeed();
             } finally {
                 helper.getLevel().getServer().getPlayerList().remove(actor);

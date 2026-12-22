@@ -1,14 +1,19 @@
 package org.academy.internal.client.render.erosion;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import org.academy.api.client.render.Render;
 import org.academy.api.client.render.cut.CutMesh;
 import org.academy.api.client.render.cut.CutTriangle;
 import org.academy.api.client.render.cut.CutVertex;
+import org.academy.api.client.render.entitycut.EntityVisualSnapshot;
 import org.academy.api.common.geometry.MaterialGrid;
 import org.academy.internal.common.erosion.LivingErosion.Frame;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.WeakHashMap;
+import java.util.function.BiConsumer;
 
 public final class AnimatedMaterialSurface {
     private static final WeakHashMap<Object,Binding> BINDINGS = new WeakHashMap<>();
@@ -27,6 +32,36 @@ public final class AnimatedMaterialSurface {
     private AnimatedMaterialSurface() {}
 
     public static CutMesh animate(Object actor, CutMesh posed, Frame frame, MaterialGrid remaining, MaterialGrid original, double now) {
+        return animate(actor, posed, frame, remaining, original, now, (_, _) -> {});
+    }
+
+    private record Ember(CutTriangle triangle, int color) {}
+
+    public static void submit(Object actor, EntityVisualSnapshot raw, Frame frame, MaterialGrid remaining,
+                              MaterialGrid original, double now, PoseStack pose, SubmitNodeCollector output) {
+        var embers = new ArrayList<Ember>();
+        var mesh = animate(actor, raw.mesh(), frame, remaining, original, now, (triangle, heat) -> {
+            if (raw.materials().get(triangle.materialId()).hasBlending()) return;
+            var color = ThermalFinish.tint(MaterialGrid.Finish.MOLTEN, -1, heat);
+            embers.add(new Ember(triangle, Math.round(210 * heat) << 24 | (color & 0xffffff)));
+        });
+        MaterialSurface.submit(new EntityVisualSnapshot(mesh, raw.materials(), raw.origin(), raw.velocity(),
+                raw.omittedSubmissions()), pose, output);
+        if (embers.isEmpty()) return;
+        output.order(2).submitCustomGeometry(pose, Render.RenderTypes.POS_COLOR_QUADS_NO_DEPTH_WRITE, (transform, buffer) -> {
+            for (var ember : embers) {
+                var tri = ember.triangle();
+                for (int i = 0; i < 4; i++) {
+                    var vertex = i == 0 ? tri.a() : i == 1 ? tri.b() : tri.c();
+                    var p = vertex.position().add(vertex.normal().scale(.001));
+                    buffer.addVertex(transform, (float) p.x, (float) p.y, (float) p.z).setColor(ember.color());
+                }
+            }
+        });
+    }
+
+    private static CutMesh animate(Object actor, CutMesh posed, Frame frame, MaterialGrid remaining,
+                                   MaterialGrid original, double now, BiConsumer<CutTriangle, Float> molten) {
         long topology = 1;
         for (var tri : posed.triangles()) {
             topology = 31*topology + tri.materialId();
@@ -53,8 +88,10 @@ public final class AnimatedMaterialSurface {
         for (var face : binding.faces) {
             var tri = posed.triangles().get(face.triangle);
             float heat = face.finish == MaterialGrid.Finish.ORIGINAL ? 0 : remaining.heat().at(face.position, now);
-            geometry.add(new CutTriangle(tri.materialId(),tri.componentId(), ThermalFinish.shade(face.a.sample(tri), face.finish, heat),
-                    ThermalFinish.shade(face.b.sample(tri), face.finish, heat), ThermalFinish.shade(face.c.sample(tri), face.finish, heat)));
+            var surface = new CutTriangle(tri.materialId(),tri.componentId(), ThermalFinish.shade(face.a.sample(tri), face.finish, heat),
+                    ThermalFinish.shade(face.b.sample(tri), face.finish, heat), ThermalFinish.shade(face.c.sample(tri), face.finish, heat));
+            geometry.add(surface);
+            if (heat > 0 && face.finish == MaterialGrid.Finish.MOLTEN) molten.accept(surface, heat);
         }
         return new CutMesh(geometry);
     }

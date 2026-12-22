@@ -10,11 +10,10 @@ import org.academy.internal.server.team.TeamRelations;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
-import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 
 public final class LinearAttackPayload {
-    private final BiPredicate<Entity, LinearSegment> segmentContact;
+    private final boolean preferPassengers;
     private final java.util.function.BiConsumer<LivingEntity, LinearSegment> segmentHitEffect;
     private final LivingEntity attacker;
     private final Skill skill;
@@ -38,7 +37,7 @@ public final class LinearAttackPayload {
         outboundTargetFilter = builder.outboundTargetFilter;
         returnTargetFilter = builder.returnTargetFilter;
         hitEffect = builder.hitEffect;
-        segmentContact = builder.segmentContact;
+        preferPassengers = builder.preferPassengers;
         segmentHitEffect = builder.segmentHitEffect;
     }
 
@@ -90,8 +89,8 @@ public final class LinearAttackPayload {
         return target != attacker && outboundTargetFilter.test(target);
     }
 
-    boolean contacts(Entity entity, LinearSegment segment) {
-        return segmentContact.test(entity, segment);
+    boolean preferPassengers() {
+        return preferPassengers;
     }
 
     void afterHit(Entity target, boolean reflected, boolean hurt, LinearSegment segment) {
@@ -162,11 +161,11 @@ public final class LinearAttackPayload {
             return this;
         }
 
-        private BiPredicate<Entity, LinearSegment> segmentContact = (target, segment) -> true;
+        private boolean preferPassengers;
         private java.util.function.BiConsumer<LivingEntity, LinearSegment> segmentHitEffect = (target, segment) -> {};
 
-        public Builder segmentContact(BiPredicate<Entity, LinearSegment> contact) {
-            segmentContact = Objects.requireNonNull(contact);
+        public Builder preferPassengers(boolean preferPassengers) {
+            this.preferPassengers = preferPassengers;
             return this;
         }
 

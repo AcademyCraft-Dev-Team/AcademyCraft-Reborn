@@ -32,6 +32,24 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramFactorTargetNodesTest {
     @Test
+    void spatialSelectionsKeepLegacyDefaultsAndDecodeTheEntityPicker() {
+        var types = new HashMap<Identifier, org.academy.api.common.ability.program.ProgramNodeType<?>>();
+        ProgramFactorSpatialNodes.registerTypes(types);
+        for (var path : List.of("factor_nearby", "factor_box_targets", "crosshair_region")) {
+            var id = Identifier.parse("academy:program/core/query/" + path);
+            var codec = types.get(id).configurationCodec();
+            var input = new JsonObject();
+            input.addProperty("kind", "entity");
+            assertEquals(new ProgramFactorSpatialNodes.BoxConfiguration("entity", false),
+                    codec.parse(JsonOps.INSTANCE, input).getOrThrow());
+            input.addProperty("type", "player");
+            assertEquals(new ProgramFactorSpatialNodes.BoxConfiguration("entity", false, CommonProgramNodeCatalog.EntityKind.PLAYER),
+                    codec.parse(JsonOps.INSTANCE, input).getOrThrow());
+            assertEquals("any", ProgramFactorSpatialNodes.defaultConfiguration(id).get("type").getAsString());
+        }
+    }
+
+    @Test
     void queryRadiusDefaultsToTheFullCategoryLimitAndCapsLargerInputs() {
         for (var definition : AbilityProgramDefinitions.all()) {
             double limit = definition.spatialLimits().queryRange();
@@ -67,6 +85,20 @@ class ProgramFactorTargetNodesTest {
         var entityProjection = new ProgramFactor.Projection(UUID.randomUUID(),
                 new ProgramWorldPosition(Identifier.parse("minecraft:the_nether"), 10, 20, 30), Optional.of(id));
         assertEquals(id.toString(), ProgramFactorText.format(entityProjection));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void unaryMinusRequiresOnlyTheLeftOperandAndPreservesSubtraction() {
+        var id = Identifier.parse("academy:program/core/logic/factor_arithmetic");
+        var executors = new HashMap<Identifier, ProgramNodeExecutor<?>>();
+        ProgramFactorAlgebra.registerExecutors(executors);
+        var executor = (ProgramNodeExecutor<String>) executors.get(id);
+        var context = new ProgramVmContext(0, new HashMap<>(), new HashMap<>(), null);
+        var one = new ProgramInputView(Map.of("left", List.of(number(2.5))));
+        var two = new ProgramInputView(Map.of("left", List.of(number(2.5)), "right", List.of(number(4))));
+        assertEquals(-2.5, executor.execute(context, "negate", one).outputs().get("result").value());
+        assertEquals(-1.5, executor.execute(context, "subtract", two).outputs().get("result").value());
     }
 
     @Test

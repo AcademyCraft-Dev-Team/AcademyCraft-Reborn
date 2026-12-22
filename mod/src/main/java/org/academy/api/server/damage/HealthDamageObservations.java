@@ -8,6 +8,7 @@ import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import net.neoforged.neoforge.common.NeoForge;
 
 import java.util.ArrayDeque;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
@@ -441,6 +442,10 @@ public final class HealthDamageObservations {
     }
 
     public interface Provider {
+        default Optional<Boolean> reduceSkill(LivingEntity subject, DamageSource source, float amount) {
+            return Optional.empty();
+        }
+
         boolean bypassesAbsorption(DamageSource source);
         boolean isAcademyDamage(DamageSource source);
         void post(LivingEntity target, DamageSource source);

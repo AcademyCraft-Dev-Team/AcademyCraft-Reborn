@@ -48,6 +48,9 @@ public class GenericConfig {
 
         @SerializedName("devMode")
         public boolean devMode = false;
+
+        @SerializedName("reflectionTagPrefixes")
+        public final List<String> reflectionTagPrefixes = new ArrayList<>(List.of("*"));
     }
 
     public static class WorldgenSettings {

@@ -10,6 +10,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import org.academy.internal.common.ability.accelerator.reflection.VectorAttackScope;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 
@@ -21,6 +22,7 @@ public final class VectorExternalInterceptionService {
     @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
     public static void protectIncomingBoundary(LivingIncomingDamageEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer defender) || event.getSource() == null) return;
+        if (VectorAttackScope.readOnly(defender, event.getSource())) return;
         VectorAttackAttributionResolver.rememberFromSource(defender, event.getSource());
         if (event.isCanceled() || !VectorReflection.Server.usesFullInstanceProtection(defender)) return;
 
@@ -68,6 +70,7 @@ public final class VectorExternalInterceptionService {
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {
         if (event.isCanceled()
                 || !(event.getEntity() instanceof ServerPlayer defender)
+                || VectorAttackScope.readOnly(defender, event.getSource())
                 || !(event.getAmount() > 0.0f)
                 || !Float.isFinite(event.getAmount())) {
             return;
