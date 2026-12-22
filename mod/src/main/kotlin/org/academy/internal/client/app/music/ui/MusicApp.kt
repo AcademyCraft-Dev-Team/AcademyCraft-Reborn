@@ -24,6 +24,7 @@ import org.academy.api.client.gui.environment.UiEnvironment
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.layout.SizeMode
+import org.academy.api.client.gui.render.Canvas
 import org.academy.api.client.gui.state.UiState
 import org.academy.api.client.gui.state.bindState
 import org.academy.api.client.gui.text.model.Ellipsize
@@ -162,13 +163,29 @@ object MusicApp : App {
                 }
             }
             root.lp { matchParent() }
+            lateinit var choices: LinearLayoutWidget
             root.column("root") {
                 lp { matchParent(); paddingHorizontal(2f) }
                 top = frame { lp { widthMode(SizeMode.MATCH_PARENT); height(20f) } }
                 fill(R.ui.terminal_hud.primary_color, "line_split") {
                     lp { widthMode(SizeMode.MATCH_PARENT); height(1f); margin(0f, 1f, 0f, 2f) }
                 }
-                pages = frame {
+                pages = add("pages", object : FrameLayoutWidget() {
+                    override fun renderChildren(context: Canvas) {
+                        if (!menu.isVisible()) {
+                            super.renderChildren(context)
+                            return
+                        }
+                        val left = choices.getAbsoluteX() - getAbsoluteX()
+                        val bottom = choices.getAbsoluteY() + choices.height - getAbsoluteY()
+                        context.clipRect(0f, 0f, left, bottom)
+                        super.renderChildren(context)
+                        context.disableScissor()
+                        context.clipRect(0f, bottom, width, height)
+                        super.renderChildren(context)
+                        context.disableScissor()
+                    }
+                }) {
                     lp { widthMode(SizeMode.MATCH_PARENT); height(0f) }
                     weight(1f)
                     player = add("personal", createNormalView())
@@ -181,9 +198,9 @@ object MusicApp : App {
                     lp { matchParent() }
                     background = null
                 }
-                column("choices", spacing = 2f) {
+                choices = column("choices", spacing = 2f) {
                     lp { size(78f, 68f); gravity(Gravity.TOP_RIGHT); margin(0f, 23f, 2f, 0f); padding(2f, 2f) }
-                    background = ColorDrawable(0xCA101010.toInt())
+                    background = ColorDrawable(0x5F1F1F1F)
                     for ((mode, title) in listOf(ViewMode.ROOM to "room.title", ViewMode.JUKEBOX to "jukebox.title", ViewMode.SETTINGS to "settings.title")) {
                         add(mode.name, controls.button { navigate(mode) }) {
                             lp { size(74f, 20f) }
