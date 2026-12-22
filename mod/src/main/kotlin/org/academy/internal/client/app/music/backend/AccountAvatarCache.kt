@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.texture.DynamicTexture
 import net.minecraft.resources.Identifier
 import org.academy.AcademyCraft
+import org.academy.internal.common.music.provider.MusicIoExecutor
 import org.academy.api.client.gui.state.UiState
 import org.academy.internal.client.app.music.netease.NeteaseMusicService
 import java.io.ByteArrayInputStream
@@ -25,7 +26,7 @@ object AccountAvatarCache {
         CompletableFuture
             .supplyAsync(
                 { NeteaseMusicService.downloadAlbumCoverBytes(avatarUrl) },
-                AcademyCraft.executorService
+                MusicIoExecutor.executor()
             )
             .thenAcceptAsync({ bytes -> registerTexture(key, bytes) }, Minecraft.getInstance())
             .whenComplete { _, throwable ->

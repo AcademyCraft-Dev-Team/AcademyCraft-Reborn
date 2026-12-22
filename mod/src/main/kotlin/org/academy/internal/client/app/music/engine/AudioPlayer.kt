@@ -5,6 +5,7 @@ import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicReference
 
 class AudioPlayer {
+    @Volatile
     private var session: StreamingPlaybackSession? = null
     private val desiredState = AtomicReference(PlaybackState.IDLE)
     var volume: Float = 1.0f

@@ -22,9 +22,11 @@ import org.academy.internal.client.app.music.qq.QqLoginService
 import org.academy.internal.client.app.music.session.JukeboxSessionController
 import org.academy.internal.client.app.music.session.RoomSessionController
 import org.academy.internal.client.app.music.session.SharedAccountClient
+import org.academy.internal.client.app.music.session.MusicPlaybackSession
 import org.academy.internal.common.music.provider.AudioFormat
 import org.academy.internal.common.music.provider.HttpUtil
 import org.academy.internal.common.music.provider.MusicProviders
+import org.academy.internal.common.music.provider.MusicIoExecutor
 import org.academy.internal.common.music.provider.ProviderCredential
 import org.academy.internal.common.network.MusicSyncPackets
 import org.misaka.MisakaNetworkClient
@@ -34,6 +36,8 @@ import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletionException
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.atomic.AtomicInteger
 
 object OnlineMusicManager {
@@ -146,7 +150,7 @@ object OnlineMusicManager {
         val normalized = query.trim()
         if (normalized.isEmpty()) return
         val provider = selectedProvider
-        val generation = ++search.generation
+        val request = ++search.generation
         search.message = "${providerLabel(provider)}：搜索中…"
         search.results = emptyList()
         bumpRevision()
@@ -163,10 +167,11 @@ object OnlineMusicManager {
                     it.artworkUrl
                 )
             }
-        }, AcademyCraft.executorService).whenComplete { results, throwable ->
+        }, MusicIoExecutor.executor()).whenComplete { results, throwable ->
             Minecraft.getInstance().execute {
-                if (provider != selectedProvider || search.generation != generation) return@execute
+                if (request != search.generation || provider != selectedProvider) return@execute
                 if (throwable != null) {
+                    AcademyCraft.LOGGER.warn("Music search failed for {}", provider.storageName, throwable)
                     search.message = "搜索失败：${rootMessage(throwable)}"
                     search.results = emptyList()
                 } else {
@@ -198,6 +203,7 @@ object OnlineMusicManager {
     }
 
     fun add(entry: SearchEntry, playNow: Boolean = false) {
+        val playbackRequest = if (playNow) MusicPlaybackSession.startLocalPlayback() else null
         val stored = entry.toStoredTrack()
         synchronized(storedTracks) {
             storedTracks.removeIf { it.provider == stored.provider && it.id == stored.id }
@@ -210,13 +216,14 @@ object OnlineMusicManager {
         bumpRevision()
         cache(entry.provider, entry.id).whenComplete { _, throwable ->
             Minecraft.getInstance().execute {
+                if (playbackRequest != null && !MusicPlaybackSession.isLocalPlaybackCurrent(playbackRequest)) {
+                    return@execute
+                }
                 if (throwable != null) {
                     status = "缓存失败：${rootMessage(throwable)}"
                 } else {
                     status = "已加入播放列表：${entry.title}"
-                    if (playNow && RoomSessionController.roomState == null && !JukeboxSessionController.isActivelyPlaying()) {
-                        MusicPlayerBackend.getInstance().addOnlineTrack(info, true)
-                    }
+                    if (playNow) MusicPlayerBackend.getInstance().addOnlineTrack(info, true)
                 }
                 bumpRevision()
             }
@@ -323,15 +330,15 @@ object OnlineMusicManager {
 
     fun accountDisplayName(provider: Provider = selectedProvider): String = when (provider) {
         Provider.QQ -> {
-            val id = QqCredentialManager.getCredential()?.musicId ?: ""
+            val id = QqCredentialManager.getCredential()?.musicId.orEmpty()
             if (id.isBlank()) providerLabel(provider) else "${providerLabel(provider)} · ${maskAccount(id)}"
         }
 
         Provider.NETEASE -> {
             val credential = NeteaseCredentialManager.getCredential()
-            val nickname = credential?.nickname ?: ""
+            val nickname = credential?.nickname.orEmpty()
             nickname.ifBlank {
-                val uid = credential?.uid ?: ""
+                val uid = credential?.uid.orEmpty()
                 if (uid.isBlank()) providerLabel(provider) else "${providerLabel(provider)} · ${maskAccount(uid)}"
             }
         }
@@ -480,6 +487,8 @@ object OnlineMusicManager {
     fun providerByName(name: String): Provider? =
         Provider.entries.firstOrNull { it.storageName == name }
 
+    fun ensureCached(provider: Provider, id: String): CompletableFuture<ByteBuffer> = cache(provider, id)
+
     /**
      * 播放回退链：先走玩家本地凭证缓存；失败（VIP/无权限）且服务器开启共享账号时，
      * 经服务器解析代理拿直链下载并收录缓存；共享账号不可用时优先报本地失败原因喵。
@@ -512,7 +521,7 @@ object OnlineMusicManager {
                     }
                 }
                 throw failure ?: IOException("resolve:download_failed")
-            }, AcademyCraft.executorService)
+            }, MusicIoExecutor.executor())
     }
 
     /**
@@ -630,7 +639,10 @@ object OnlineMusicManager {
 
     private fun rootMessage(throwable: Throwable?): String {
         var current = throwable ?: return "未知错误"
-        while (current.cause != null) current = current.cause!!
+        while (current.cause != null && (current is CompletionException || current is ExecutionException
+                    || current.javaClass == RuntimeException::class.java)) {
+            current = current.cause!!
+        }
         return current.message?.takeIf(String::isNotBlank) ?: current.javaClass.simpleName
     }
 }

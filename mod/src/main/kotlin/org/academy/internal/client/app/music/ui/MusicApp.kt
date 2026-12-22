@@ -3,7 +3,12 @@ package org.academy.internal.client.app.music.ui
 import com.mojang.renderpearl.api.textures.FilterMode
 import com.mojang.renderpearl.api.textures.GpuSampler
 import com.mojang.renderpearl.api.textures.GpuTextureView
+import net.minecraft.client.Minecraft
 import net.minecraft.resources.Identifier
+import net.neoforged.api.distmarker.Dist
+import net.neoforged.bus.api.SubscribeEvent
+import net.neoforged.fml.common.EventBusSubscriber
+import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent
 import com.mojang.blaze3d.platform.InputConstants
 import org.academy.api.client.gui.event.EventType
 import org.academy.api.client.gui.event.InputEvent
@@ -39,8 +44,11 @@ import org.academy.internal.client.app.music.backend.AlbumArtworkCache
 import org.academy.internal.client.app.music.backend.MusicPlayerBackend
 import org.academy.internal.client.app.music.backend.OnlineMusicManager
 import org.academy.internal.client.app.music.common.PlaybackMode
+import org.academy.internal.client.app.music.common.PlaybackController
+import org.academy.internal.common.music.PlaybackTimeline
 import org.academy.internal.client.app.music.data.MusicInfo
 import org.academy.internal.client.app.music.session.JukeboxSessionController
+import org.academy.internal.client.app.music.session.MusicPlaybackSession
 import org.academy.internal.client.app.music.session.RoomSessionController
 import org.academy.internal.client.app.music.session.SharedAccountClient
 import org.academy.internal.common.music.SharedTrackEntry
@@ -48,7 +56,15 @@ import org.academy.internal.common.network.MusicJukeboxPackets
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+@EventBusSubscriber(Dist.CLIENT)
 object MusicApp : App {
+    @SubscribeEvent
+    fun registerSearchTextures(event: AddClientReloadListenersEvent) {
+        val textures = Minecraft.getInstance().textureManager
+        textures.registerForNextReload(MusicIcons.play)
+        textures.registerForNextReload(Icons.add)
+    }
+
     override fun createContext(): WidgetContext {
         return Context()
     }
@@ -106,8 +122,10 @@ object MusicApp : App {
             name: String, texture: Identifier, hint: String, width: Float = 22f, action: () -> Unit
         ) = add(name, controls.icon(texture, hint, width, action))
 
-        private fun WidgetContainer.line(value: String, width: Float = 0f, size: Float = 7f) =
-            text(value) {
+        private fun WidgetContainer.line(
+            value: String, width: Float = 0f, size: Float = 7f, name: String = nextChildName("text")
+        ) =
+            text(value, name) {
                 lp { size(width, 20f) }
                 if (width == 0f) weight(1f)
                 gravity = Gravity.CENTER_LEFT
@@ -415,11 +433,15 @@ object MusicApp : App {
                             gravity = Gravity.CENTER
                         }
 
-                        bindState(MusicPlayerBackend.getInstance().uiState) {
+                        val updateMetadata: Widget.(Int) -> Unit = {
                             val mi = MusicPlayerBackend.getInstance().currentMusicInfo
-                            titleText.text = mi?.name ?: ""
-                            artistText.text = mi?.subtitle ?: ""
+                            val shared = sharedTimeline()?.entry()
+                            titleText.text = shared?.title() ?: mi?.name ?: ""
+                            artistText.text = shared?.artist() ?: mi?.subtitle ?: ""
                         }
+                        bindState(MusicPlayerBackend.getInstance().uiState, updateMetadata)
+                        bindState(RoomSessionController.roomStateUi, updateMetadata)
+                        bindState(JukeboxSessionController.jukeboxStateUi, updateMetadata)
                     }
 
                     row("area_info_progress", spacing = 4f) {
@@ -430,7 +452,7 @@ object MusicApp : App {
 
                         add("time_current", TextWidget("00:00").apply {
                             setFrameUpdate {
-                                text = formatTime(MusicPlayerBackend.getInstance().currentTime)
+                                text = formatTime(playbackPosition())
                                 true
                             }
                         }) {
@@ -447,7 +469,7 @@ object MusicApp : App {
 
                         add("duration_music", TextWidget("00:00").apply {
                             setFrameUpdate {
-                                text = formatTime(MusicPlayerBackend.getInstance().totalDuration)
+                                text = formatTime(playbackDuration())
                                 true
                             }
                         }) {
@@ -473,16 +495,19 @@ object MusicApp : App {
                             mode.bindState(backend.uiState) { mode.glyph?.setTexture(getPlaybackModeIcon()) }
                         }
                         tool("previous", MusicIcons.previous, label("previous"), 20f) {
-                            runLocalTransport { backend.playPrevious() }
+                            previousTrack()
                         }
-                        val play = tool("play_pause", getPlayPauseIcon(), label(if (isPlaying) "pause" else "action.play"), 20f) {
-                            runLocalTransport { backend.togglePlayPause() }
+                        val play = tool("play_pause", MusicIcons.play, label("action.play"), 20f, ::togglePlayback)
+                        val updatePlay: Widget.(Int) -> Unit = {
+                            val playing = isPlaying
+                            play.changeIcon(if (playing) MusicIcons.pause else MusicIcons.play,
+                                label(if (playing) "pause" else "action.play"))
                         }
-                        play.bindState(backend.uiState) {
-                            play.changeIcon(getPlayPauseIcon(), label(if (isPlaying) "pause" else "action.play"))
-                        }
+                        play.bindState(backend.uiState, updatePlay)
+                        play.bindState(RoomSessionController.roomStateUi, updatePlay)
+                        play.bindState(JukeboxSessionController.jukeboxStateUi, updatePlay)
                         tool("next", MusicIcons.next, label("next"), 20f) {
-                            runLocalTransport { backend.playNext() }
+                            nextTrack()
                         }
 
                         frame {
@@ -1027,8 +1052,8 @@ object MusicApp : App {
                 init {
                     setFrameUpdate {
                         if (!isDragging) {
-                            val musicPlayerBackend = MusicPlayerBackend.getInstance()
-                            val progress = musicPlayerBackend.currentTime / musicPlayerBackend.totalDuration
+                            val duration = playbackDuration()
+                            val progress = if (duration > 0f) playbackPosition() / duration else 0f
                             setProgress(min + progress * (max - min))
                         }
                         true
@@ -1046,8 +1071,15 @@ object MusicApp : App {
                 override fun onStartTrackingTouch(seekBar: SeekBarWidget) {}
 
                 override fun onStopTrackingTouch(seekBar: SeekBarWidget) {
-                    val musicPlayerBackend = MusicPlayerBackend.getInstance()
-                    musicPlayerBackend.seek(progressBar.progress / progressBar.max)
+                    val fraction = ((progressBar.progress - progressBar.min) /
+                            (progressBar.max - progressBar.min)).coerceIn(0f, 1f)
+                    when {
+                        RoomSessionController.roomState != null ->
+                            RoomSessionController.seekTo(fraction * playbackDuration())
+                        isJukeboxPlayback() ->
+                            OnlineMusicManager.notifyStatus(L10n["app.academy.music_player.transport.shared_hint"])
+                        else -> runLocalControl { MusicPlayerBackend.getInstance().seek(fraction) }
+                    }
                 }
             })
             return progressBar
@@ -1121,12 +1153,7 @@ object MusicApp : App {
         }
 
         val isPlaying: Boolean
-            get() = MusicPlayerBackend.getInstance().isPlaying
-
-        fun getPlayPauseIcon(): Identifier {
-            return if (isPlaying) R.textures.gui.app.music.pause
-            else R.textures.gui.app.music.play
-        }
+            get() = sharedTimeline()?.playing() ?: backend.isPlaying
 
         fun getPlaybackModeIcon(): Identifier {
             val musicPlayerBackend = MusicPlayerBackend.getInstance()
@@ -1221,7 +1248,8 @@ object MusicApp : App {
             val state = room
             val jb = broadcast
             val h = when (viewMode) {
-                ViewMode.ROOM -> listOf(state?.roomName, state?.members?.size, state?.isHost,
+                ViewMode.NORMAL -> listOf(source, searches.getValue(viewMode).results.size, managing)
+                ViewMode.ROOM -> listOf(state?.roomName, state?.hostName, state?.members?.size, state?.isHost,
                     state?.queue?.entries()?.size, state?.timeline?.entry(), RoomSessionController.expectedPlaying(),
                     RoomSessionController.pendingNotices.size, RoomSessionController.roomList.size, inviting, leaving)
                 ViewMode.JUKEBOX -> listOf(jb?.mode, jb?.voteCount, jb?.voteThreshold, jb?.voteActive,
@@ -1283,7 +1311,7 @@ object MusicApp : App {
                     lp { widthMode(SizeMode.MATCH_PARENT); height(20f) }
                     if (source == Source.SEARCH) {
                         tool("return", Icons.arrow, label("back_to_list")) { select(Source.MINE) }
-                        line(label("search_results") + " (${searches.getValue(viewMode).results.size})")
+                        line(label("search_results") + " (${searches.getValue(viewMode).results.size})", name = "search_count")
                     } else {
                         line(label("track_list"), size = 8f)
                         manage()
@@ -1419,7 +1447,7 @@ object MusicApp : App {
         }
 
         private fun WidgetContainer.track(art: Identifier, title: String, author: String) {
-            image(art) {
+            image(art, "icon") {
                 lp { size(12f, 12f); gravity(Gravity.CENTER_VERTICAL) }
                 sampler(FilterMode.LINEAR, false)
             }
@@ -1516,7 +1544,7 @@ object MusicApp : App {
                 search.results.forEachIndexed { index, result ->
                     item("result_$index") {
                         add("play", controls.button(label("play_add")) {
-                            runLocalTransport { OnlineMusicManager.add(result, true) }
+                            OnlineMusicManager.add(result, true)
                         }) {
                             lp { size(0f, 20f) }
                             weight(1f)
@@ -1641,7 +1669,7 @@ object MusicApp : App {
                     if (server) {
                         if (source == Source.PRESETS) {
                             tool("preview", MusicIcons.play, label("preview"), 30f) {
-                                runLocalTransport { previewTrack(entry) }
+                                previewTrack(entry)
                             }
                         }
                         if (source != Source.MINE && entry.provider() != "local") {
@@ -1757,25 +1785,67 @@ object MusicApp : App {
         }
 
         private fun runLocalTransport(action: () -> Unit) {
-            if (room != null || JukeboxSessionController.isActivelyPlaying()) {
-                feedback.value = label("transport.shared_hint")
-                return
-            }
+            MusicPlaybackSession.startLocalPlayback()
             action()
         }
 
-        private fun previewTrack(entry: SharedTrackEntry) {
-            if (JukeboxSessionController.isActivelyPlaying()) {
-                OnlineMusicManager.notifyStatus(
-                    L10n["app.academy.music_player.jukebox.preview_blocked"]
-                )
-                return
+        private fun runLocalControl(action: () -> Unit) {
+            MusicPlaybackSession.cancelPendingLocalPlayback()
+            action()
+        }
+
+        private fun isJukeboxPlayback(): Boolean = RoomSessionController.roomState == null &&
+                JukeboxSessionController.subscribed && JukeboxSessionController.state?.enabled == true &&
+                JukeboxSessionController.state?.timeline != null &&
+                MusicPlayerBackend.getInstance().playbackController == PlaybackController.SHARED
+
+        private fun sharedTimeline(): PlaybackTimeline? = when {
+            RoomSessionController.roomState != null -> RoomSessionController.roomState?.timeline
+            isJukeboxPlayback() -> JukeboxSessionController.state?.timeline
+            else -> null
+        }
+
+        private fun playbackPosition(): Float = when {
+            RoomSessionController.roomState?.timeline != null -> RoomSessionController.expectedPositionSeconds()
+            isJukeboxPlayback() -> JukeboxSessionController.expectedPositionSeconds()
+            else -> MusicPlayerBackend.getInstance().currentTime
+        }
+
+        private fun playbackDuration(): Float = sharedTimeline()?.entry()?.durationSeconds()?.toFloat()
+            ?.takeIf { it > 0f } ?: MusicPlayerBackend.getInstance().totalDuration
+
+        private fun previousTrack() {
+            when {
+                RoomSessionController.roomState != null -> RoomSessionController.previousTrack()
+                isJukeboxPlayback() ->
+                    OnlineMusicManager.notifyStatus(L10n["app.academy.music_player.transport.shared_hint"])
+                else -> runLocalControl { MusicPlayerBackend.getInstance().playPrevious() }
             }
+        }
+
+        private fun togglePlayback() {
+            when {
+                RoomSessionController.roomState != null -> when {
+                    RoomSessionController.roomState?.timeline == null -> RoomSessionController.nextTrack()
+                    RoomSessionController.expectedPlaying() -> RoomSessionController.pausePlayback()
+                    else -> RoomSessionController.resumePlayback()
+                }
+                isJukeboxPlayback() -> JukeboxSessionController.setSubscribed(false)
+                else -> runLocalControl { MusicPlayerBackend.getInstance().togglePlayPause() }
+            }
+        }
+
+        private fun nextTrack() {
+            when {
+                RoomSessionController.roomState != null -> RoomSessionController.nextTrack()
+                isJukeboxPlayback() -> JukeboxSessionController.voteSkip()
+                else -> runLocalControl { MusicPlayerBackend.getInstance().playNext() }
+            }
+        }
+
+        private fun previewTrack(entry: SharedTrackEntry) {
             val info = OnlineMusicManager.toMusicInfo(entry) ?: return
-            MusicPlayerBackend.getInstance().setPlaybackController(
-                org.academy.internal.client.app.music.common.PlaybackController.LOCAL
-            )
-            MusicPlayerBackend.getInstance().addOnlineTrack(info, true)
+            runLocalTransport { MusicPlayerBackend.getInstance().addOnlineTrack(info, true) }
         }
 
         private fun createJukeboxProgressBar(durationSeconds: Float): SeekBarWidget {
