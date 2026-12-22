@@ -1,5 +1,6 @@
 package org.academy.internal.client.app.music.ui
 
+import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.resources.Identifier
 import org.academy.api.client.gui.animation.EasingFunctions
 import org.academy.api.client.gui.animation.ObjectAnimator
@@ -14,7 +15,7 @@ import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.widget.*
 import org.academy.api.client.util.ClientUtil
 
-internal class MusicControls {
+internal class MusicControls(private val playClick: () -> Unit = ClientUtil::playDownSound) {
     private var owner: MusicButton? = null
     private var pressed: MusicButton? = null
     private val caption = TextWidget("").apply {
@@ -135,7 +136,7 @@ internal class MusicControls {
             event.type == EventType.MOUSE_PRESSED || event.type == EventType.MOUSE_RELEASED
 
         override fun onMousePressed(event: MouseEvent) {
-            if (event.button != 0 || !isMouseOver(event.x, event.y)) return
+            if (event.button != InputConstants.MOUSE_BUTTON_LEFT || !isMouseOver(event.x, event.y)) return
             pressed?.disarm()
             pressed = this
             downY = getAbsoluteY()
@@ -153,11 +154,11 @@ internal class MusicControls {
         }
 
         override fun onMouseReleased(event: MouseEvent) {
-            if (event.button != 0 || pressed !== this) return
+            if (event.button != InputConstants.MOUSE_BUTTON_LEFT || pressed !== this) return
             disarm()
             event.consume()
             if (downY != getAbsoluteY() || !isMouseOver(event.x, event.y)) return
-            ClientUtil.playDownSound()
+            playClick()
             action()
         }
 
