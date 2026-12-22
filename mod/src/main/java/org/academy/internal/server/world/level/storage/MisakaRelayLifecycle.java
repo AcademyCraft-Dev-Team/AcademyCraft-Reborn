@@ -10,6 +10,7 @@ import org.academy.internal.server.misaka.MisakaOrbitalStrikeSupport;
 import org.academy.internal.server.misaka.MisakaRelayOrbits;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.UUID;
 
 final class MisakaRelayLifecycle {
@@ -229,6 +230,7 @@ final class MisakaRelayLifecycle {
     }
 
     void tryRespawnMissing(MinecraftServer server) {
+        var failedRespawns = new ArrayList<UUID>();
         for (var entry : registry.byId.values()) {
             if (entry.phase == MisakaRelayEntry.Phase.ORBIT) {
                 continue;
@@ -248,11 +250,14 @@ final class MisakaRelayLifecycle {
                 }
                 var spawned = spawnCrashEntity(server, entry);
                 if (spawned == null) {
-                    completeCrash(server, entry.satelliteId);
+                    failedRespawns.add(entry.satelliteId);
                 } else {
                     spawned.beginCrash();
                 }
             }
+        }
+        for (UUID satelliteId : failedRespawns) {
+            completeCrash(server, satelliteId);
         }
     }
 

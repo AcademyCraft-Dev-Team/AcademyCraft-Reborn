@@ -1,7 +1,20 @@
 package org.academy.addon.common.mentalout.control;
 
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.ambient.AmbientCreature;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.animal.fish.WaterAnimal;
+import net.minecraft.world.entity.animal.golem.AbstractGolem;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
+
+import java.util.Collection;
+import java.util.Set;
 
 import static org.academy.AcademyServices.ABILITIES;
 
@@ -11,13 +24,79 @@ public final class MentaloutControlCost {
     private static final float BASE_COST_MULTIPLIER = 0.5f;
     private static final float COST_GROWTH = 2.0f;
 
+    private static final Set<Class<?>> GENERIC_SUPERCLASSES = Set.of(
+            Object.class,
+            LivingEntity.class,
+            Mob.class,
+            PathfinderMob.class,
+            Monster.class,
+            Animal.class,
+            AgeableMob.class,
+            TamableAnimal.class,
+            WaterAnimal.class,
+            AmbientCreature.class,
+            AbstractGolem.class,
+            Player.class
+    );
+
     private MentaloutControlCost() {
     }
 
     public static float multiplier(ServerPlayer controller, LivingEntity subject) {
         var abilityStrength = ABILITIES.system(controller)
                 .getPlayerAbilityPowerMultiplier(controller.getUUID());
-        return multiplierFor(subject.getMaxHealth(), abilityStrength);
+        float base = multiplierFor(subject.getMaxHealth(), abilityStrength);
+        var roster = MentaloutControlContext.subjects(controller);
+        int familyCount = countFamilyMembers(subject, roster);
+        return base * familyDiscount(familyCount);
+    }
+
+    public static float multiplier(ServerPlayer controller, LivingEntity subject,
+                                   Collection<? extends LivingEntity> controlledRoster) {
+        var abilityStrength = ABILITIES.system(controller)
+                .getPlayerAbilityPowerMultiplier(controller.getUUID());
+        float base = multiplierFor(subject.getMaxHealth(), abilityStrength);
+        return base * familyDiscount(countFamilyMembers(subject, controlledRoster));
+    }
+
+    public static Class<?> familyKey(LivingEntity entity) {
+        Class<?> current = entity.getClass();
+        Class<?> family = current;
+        while (current != null && !GENERIC_SUPERCLASSES.contains(current)) {
+            family = current;
+            current = current.getSuperclass();
+        }
+        return family;
+    }
+
+    public static int countFamilyMembers(LivingEntity subject, Collection<? extends LivingEntity> roster) {
+        Class<?> key = familyKey(subject);
+        int count = 0;
+        boolean includesSubject = false;
+        if (roster != null) {
+            for (var member : roster) {
+                if (member == null) continue;
+                if (member == subject || member.getUUID().equals(subject.getUUID())) {
+                    includesSubject = true;
+                }
+                if (familyKey(member).equals(key)) {
+                    count++;
+                }
+            }
+        }
+        if (!includesSubject) count++;
+        return Math.max(1, count);
+    }
+
+    public static float familyDiscount(int count) {
+        if (count <= 1) return 1.0f;
+        return switch (count) {
+            case 2 -> 0.8f;
+            case 3 -> 0.6f;
+            case 4 -> 0.45f;
+            case 5 -> 0.35f;
+            default -> Math.max(0.20f, 1.0f / (1.0f + 0.5f * (count - 1)));
+        };
     }
 
     static float multiplierFor(float maxHealth, float abilityStrength) {

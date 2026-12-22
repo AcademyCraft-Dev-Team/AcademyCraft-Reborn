@@ -8,6 +8,13 @@ import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.buffer.Unpooled;
 import io.netty.util.ReferenceCountUtil;
 import net.minecraft.network.VarInt;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
+import org.academy.internal.common.ability.meltdowner.skills.lv1.SingleHighSpeedElectronBeam;
+import org.academy.internal.common.erosion.ErosionFragment;
+import org.academy.internal.common.network.SkillVfxPacket;
+import org.academy.internal.common.network.SkillVfxState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.LeavesBlock;
@@ -107,6 +114,7 @@ public final class HostileTargetGameTests {
     private static void registerTests(RegisterGameTestsEvent event) {
         for (var scenario : List.of(
                 "routes", "selectors", "precision", "end_precision", "terrain", "automatic", "expiry", "protection",
+                "erosion_fragments", "erosion_pulse", "erosion_cruise", "erosion_rejected", "erosion_removed",
                 "cta_friendly_fire", "cleanup", "cruise", "zero_dimension", "beam_reload", "beam_burst",
                 "cut_manual_open", "cut_manual_reflection", "cut_manual_deviation",
                 "cut_program_open", "cut_program_reflection", "cut_program_deviation", "cuts_burst", "cuts_staggered"
@@ -371,20 +379,28 @@ public final class HostileTargetGameTests {
         var packet = new Request(command);
         packet.setPacketListener(player.connection);
         ZeroDimensionTransferServer.handle(packet);
+        var replies = new java.util.ArrayList<State>();
+        readReplies(player, buffer -> {
+            if (NetworkSystem.getPacketTypeById(VarInt.read(buffer)).packetClass() == Response.class) {
+                replies.add(Response.CODEC.decode(buffer).state);
+            }
+        });
+        if (replies.size() != 1) throw new IllegalStateException("Expected one transfer response, got " + replies.size());
+        return replies.getFirst();
+    }
+
+    private static void readReplies(ServerPlayer player, java.util.function.Consumer<io.netty.buffer.ByteBuf> reader) {
         var connection = player.connection.getConnection();
         var channel = (EmbeddedChannel) connection.channel();
         connection.flushChannel();
         channel.runPendingTasks();
-        var replies = new java.util.ArrayList<State>();
         for (Object message; (message = channel.readOutbound()) != null;) {
             try {
                 if (!(message instanceof S2CPacket wrapper)) continue;
                 var buffer = Unpooled.buffer();
                 try {
                     wrapper.write(buffer);
-                    if (NetworkSystem.getPacketTypeById(VarInt.read(buffer)).packetClass() == Response.class) {
-                        replies.add(Response.CODEC.decode(buffer).state);
-                    }
+                    reader.accept(buffer);
                 } finally {
                     buffer.release();
                 }
@@ -392,8 +408,6 @@ public final class HostileTargetGameTests {
                 ReferenceCountUtil.release(message);
             }
         }
-        if (replies.size() != 1) throw new IllegalStateException("Expected one transfer response, got " + replies.size());
-        return replies.getFirst();
     }
 
     private static void zeroDimension(GameTestHelper helper, ServerPlayer owner, ServerPlayer guest) {
@@ -433,6 +447,159 @@ public final class HostileTargetGameTests {
         target.setData(AttachmentTypes.LIVING_EROSION, MaterialGrid.box(0, 0, 0, 16, 4, 16));
         helper.getLevel().setBlockAndUpdate(target.blockPosition().above(3), Blocks.STONE.defaultBlockState());
         return target;
+    }
+
+    private static ErosionFragment fragment(GameTestHelper helper, Vec3 origin) {
+        var level = helper.getLevel();
+        var piece = new ErosionFragment.Piece(Vec3.ZERO, new Vec3(1, 1, 1), new org.joml.Quaternionf(),
+                Blocks.AIR.defaultBlockState(), 0, MaterialGrid.FULL);
+        check(helper, ErosionFragment.spawn(level, origin, List.of(piece), Vec3.ZERO, 0), "Fragment spawn failed");
+        return level.getEntitiesOfClass(ErosionFragment.class, new AABB(origin, origin.add(1, 1, 1))).getFirst();
+    }
+
+    private static void erosionFragments(GameTestHelper helper, Runnable finish) {
+        var level = helper.getLevel();
+        var origin = helper.absoluteVec(new Vec3(5, 3, 7));
+        var fragment = fragment(helper, origin);
+        check(helper, !fragment.isPickable() && !fragment.isAttackable() && !fragment.canBeCollidedWith(null),
+                "Visual fragment interferes with targeting or collision");
+        check(helper, !fragment.shouldBeSaved() && !fragment.getType().canSerialize(), "Fragment can persist");
+        var output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+        fragment.saveWithoutId(output);
+        fragment.tickCount = ErosionFragment.LIFETIME_TICKS - 1;
+        fragment.setOnGround(true);
+        fragment.tick();
+        check(helper, fragment.isAlive(), "Fragment removed before expiry");
+        fragment.tickCount++;
+        fragment.tick();
+        check(helper, fragment.isRemoved(), "Grounded fragment outlived expiry");
+
+        var legacy = new ErosionFragment(fragment.getType(), level);
+        legacy.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), output.buildResult()));
+        check(helper, !legacy.pieces().isEmpty() && level.addFreshEntity(legacy), "Old fragment did not load");
+        check(helper, legacy.isRemoved() && level.getEntity(legacy.getUUID()) == null, "Old fragment survived reload");
+        var killed = fragment(helper, origin);
+        killed.kill(level);
+        check(helper, killed.isRemoved() && level.getEntity(killed.getUUID()) == null, "Kill left a fragment");
+        for (int i = 0; i < 70; i++) fragment(helper, origin);
+        var nearby = level.getEntitiesOfClass(ErosionFragment.class, new AABB(origin, origin.add(1, 1, 1)));
+        check(helper, nearby.size() == 64, "Fragment limit failed: " + nearby.size());
+        nearby.forEach(Entity::discard);
+
+        level.setBlockAndUpdate(BlockPos.containing(origin).below(), Blocks.STONE.defaultBlockState());
+        var timed = fragment(helper, origin);
+        timed.tick();
+        helper.runAfterDelay(20, () -> {
+            check(helper, timed.isAlive() && timed.onGround(), "Fragment did not settle");
+            check(helper, level.getEntity(killed.getUUID()) == null && level.getEntity(legacy.getUUID()) == null,
+                    "Removed fragment returned");
+        });
+        helper.runAfterDelay(ErosionFragment.LIFETIME_TICKS + 2, () -> {
+            check(helper, timed.isRemoved() && level.getEntitiesOfClass(ErosionFragment.class, new AABB(origin, origin).inflate(8)).isEmpty(),
+                    "Fragment survived natural expiry or reappeared");
+            finish.run();
+            helper.succeed();
+        });
+    }
+
+    private static LivingEntity mountedTarget(GameTestHelper helper) {
+        var horse = helper.spawn(EntityTypes.SKELETON_HORSE, 6, 3, 7);
+        horse.setNoAi(true);
+        horse.setNoGravity(true);
+        horse.setPersistenceRequired();
+        var rider = cruiseTarget(helper, 7, true);
+        rider.setHealth(90);
+        rider.setData(AttachmentTypes.LIVING_EROSION, MaterialGrid.EMPTY);
+        check(helper, rider.startRiding(horse, true, false), "Skeleton failed to mount");
+        horse.positionRider(rider);
+        helper.getLevel().setBlockAndUpdate(horse.blockPosition().above(5), Blocks.STONE.defaultBlockState());
+        return rider;
+    }
+
+    private static void erosionPulse(GameTestHelper helper, ServerPlayer owner) {
+        var level = helper.getLevel();
+        var skill = Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get();
+        enableMeltdowner(owner, skill);
+        var rider = mountedTarget(helper);
+        var horse = (LivingEntity) rider.getVehicle();
+        var health = horse.getHealth();
+        var center = rider.position().add(0, 0.05, 0);
+        check(helper, horse.getBoundingBox().inflate(.125).contains(center), "Beam must overlap both hitboxes");
+        var path = new LinearSegment(center.add(-4, 0, 0), center.add(3, 0, 0));
+        var debris = fragment(helper, center.add(-2, -.5, -.5));
+        var pulse = new MeltdownerBeamActions.Pulse(skill, 4, 0, 1, 1, false, false, false, false, 0, null);
+        MeltdownerBeamActions.firePulse(level, owner, path, pulse);
+        check(helper, rider.getHealth() < 90 && horse.getHealth() == health, "Fragment, erosion or mount stole rider hit");
+        var after = rider.getHealth();
+        rider.setInvulnerableTime(0);
+        rider.setData(AttachmentTypes.LIVING_EROSION, MaterialGrid.box(0, 0, 0, 16, 2, 16));
+        center = rider.getBoundingBox().getCenter();
+        MeltdownerBeamActions.damageAlong(level, owner, Skills.PARTICLE_WAVE_CANNON.get(),
+                center.add(-4, 0, 0), center.add(3, 0, 0), .125f, 4, 0, 1, 1, false);
+        check(helper, rider.getHealth() < after, "Carved material blocked cannon damage");
+        rider.setPermanentlyInvulnerable(true);
+        MeltdownerBeamActions.firePulse(level, owner, path, pulse);
+        check(helper, horse.getHealth() < health, "Rejected damage consumed first hit");
+        horse.setInvulnerableTime(0);
+        health = horse.getHealth();
+        center = horse.position().add(0, .4, 0);
+        MeltdownerBeamActions.firePulse(level, owner, new LinearSegment(center.add(-4, 0, 0), center.add(3, 0, 0)), pulse);
+        check(helper, horse.getHealth() < health, "Rider prevented mount-only hit");
+        debris.discard();
+        rider.discard();
+        horse.discard();
+    }
+
+    private static List<SkillVfxState.Beam> flashes(ServerPlayer player) {
+        var beams = new java.util.ArrayList<SkillVfxState.Beam>();
+        readReplies(player, buffer -> {
+            if (NetworkSystem.getPacketTypeById(VarInt.read(buffer)).packetClass() == SkillVfxPacket.class
+                    && SkillVfxPacket.CODEC.decode(buffer).state instanceof SkillVfxState.Beam beam) {
+                beams.add(beam);
+            }
+        });
+        return beams;
+    }
+
+    private static void erosionCruise(GameTestHelper helper, ServerPlayer owner, Runnable finish, String scenario) {
+        var target = mountedTarget(helper);
+        var horse = (LivingEntity) target.getVehicle();
+        var skill = Skills.AUTO_CRUISE_BEAM_CANNON.get();
+        enableMeltdowner(owner, skill);
+        var delay = Math.max(1, SingleHighSpeedElectronBeam.getConfiguredAttackDelayTicks(owner));
+        var start = helper.getLevel().getGameTime();
+        owner.doTick();
+        check(helper, flashes(owner).isEmpty() && target.getHealth() == 90, "Lock emitted damage or animation");
+        horse.setPos(horse.position().add(0, 0, 1));
+        horse.positionRider(target);
+        helper.getLevel().setBlockAndUpdate(horse.blockPosition().above(5), Blocks.STONE.defaultBlockState());
+        var reject = !scenario.equals("erosion_cruise");
+        if (scenario.equals("erosion_removed")) target.discard();
+        else if (reject) target.setPermanentlyInvulnerable(true);
+        for (int i = 1; i <= delay + 1; i++) {
+            helper.runAfterDelay(i, () -> {
+                owner.doTick();
+                var elapsed = helper.getLevel().getGameTime() - start;
+                var beams = flashes(owner);
+                if (elapsed == delay && !reject) {
+                    check(helper, target.getHealth() < 90 && beams.size() == 1,
+                            "Impact mismatch: health=" + target.getHealth() + ", beams=" + beams.size());
+                    var beam = beams.getFirst();
+                    var end = beam.position().add(Vec3.directionFromRotation(beam.xRot(), beam.yRot()).scale(beam.length()));
+                    check(helper, beam.fired() && beam.delayTicks() == 0 && end.distanceTo(target.getBoundingBox().getCenter()) < .01,
+                            "Cruise flash delayed or aimed at stale position");
+                } else {
+                    check(helper, beams.isEmpty(), "Premature, rejected or duplicate flash at " + elapsed);
+                    if (reject || elapsed < delay) check(helper, target.getHealth() == 90, "Unexpected damage at " + elapsed);
+                }
+                if (elapsed > delay) {
+                    target.discard();
+                    horse.discard();
+                    finish.run();
+                    helper.succeed();
+                }
+            });
+        }
     }
 
     private static void cruise(GameTestHelper helper, ServerPlayer owner, Runnable finish) {
@@ -733,6 +900,14 @@ public final class HostileTargetGameTests {
                 beamReload(helper, attacker, finish);
                 return;
             }
+            if (scenario.equals("erosion_fragments")) {
+                erosionFragments(helper, finish);
+                return;
+            }
+            if (scenario.equals("erosion_cruise") || scenario.equals("erosion_rejected") || scenario.equals("erosion_removed")) {
+                erosionCruise(helper, attacker, finish, scenario);
+                return;
+            }
             if (scenario.equals("cruise")) {
                 cruise(helper, attacker, finish);
                 return;
@@ -743,6 +918,7 @@ public final class HostileTargetGameTests {
             }
             try {
                 switch (scenario) {
+                    case "erosion_pulse" -> erosionPulse(helper, attacker);
                     case "routes" -> routes(helper, attacker, other);
                     case "selectors" -> selectors(helper, attacker, other);
                     case "precision" -> precision(helper, attacker);

@@ -2,6 +2,7 @@ package org.academy.internal.client.app.music.netease
 
 import net.neoforged.fml.loading.FMLPaths
 import org.academy.AcademyCraft
+import org.academy.internal.common.music.provider.MusicIoExecutor
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.file.Files
@@ -41,7 +42,7 @@ object NeteaseAudioCache {
                     deleteCorruptFile(resolveFile(songId))
                     throw RuntimeException(exception)
                 }
-            }, AcademyCraft.executorService).whenComplete { _, _ ->
+            }, MusicIoExecutor.executor()).whenComplete { _, _ ->
                 synchronized(LOCK) {
                     IN_FLIGHT.remove(songId)
                 }

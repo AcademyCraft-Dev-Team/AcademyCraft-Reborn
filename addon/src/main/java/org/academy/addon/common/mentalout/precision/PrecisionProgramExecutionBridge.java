@@ -161,6 +161,51 @@ final class PrecisionProgramExecutionBridge {
         result.put(PrecisionProgramNodeIds.FILTER_MENTAL_IMMUNITY,
                 (context, _, inputs) -> ProgramImmunityFilter.execute(inputs,
                         target -> target instanceof LivingEntity living && MentalControlApi.hasMentalProtection(living)));
+        result.put(PrecisionProgramNodeIds.COORDINATED_EMPOWER, (context, _, inputs) -> {
+            var frame = context.attachment(Frame.class).orElseThrow();
+            var env = frame.environment(NativeEnvironment.class).orElse(null);
+            if (env == null || !(env.runtimeView.caster() instanceof net.minecraft.server.level.ServerPlayer player)) {
+                return ProgramNodeStep.next("flow");
+            }
+            var targetObj = inputs.requireCompatible("target", ProgramValueTypes.ENTITY_REFERENCE).value();
+            if (targetObj instanceof LivingEntity living) {
+                frame.stage(context, new ProgramActionTransaction.ProgramAction() {
+                    @Override public void validate() {}
+                    @Override public ProgramActionTransaction.Undo apply() {
+                        org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime
+                                .startCoordinated(player, living);
+                        return () -> org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime
+                                .stop(player);
+                    }
+                });
+            }
+            return ProgramNodeStep.next("flow");
+        });
+        result.put(PrecisionProgramNodeIds.WIDE_AREA_EMPOWER, (context, _, inputs) -> {
+            var frame = context.attachment(Frame.class).orElseThrow();
+            var env = frame.environment(NativeEnvironment.class).orElse(null);
+            if (env == null || !(env.runtimeView.caster() instanceof net.minecraft.server.level.ServerPlayer player)) {
+                return ProgramNodeStep.next("flow");
+            }
+            var rawValue = inputs.requireCompatible("subjects", ProgramValueTypes.ENTITY_SET).value();
+            var rawSet = rawValue instanceof Collection<?> col ? col : List.of();
+            var targets = new ArrayList<LivingEntity>();
+            for (var item : rawSet) {
+                if (item instanceof LivingEntity living) targets.add(living);
+            }
+            if (!targets.isEmpty()) {
+                frame.stage(context, new ProgramActionTransaction.ProgramAction() {
+                    @Override public void validate() {}
+                    @Override public ProgramActionTransaction.Undo apply() {
+                        org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime
+                                .startWideArea(player, targets);
+                        return () -> org.academy.addon.common.mentalout.control.MentaloutEmpowermentRuntime
+                                .stop(player);
+                    }
+                });
+            }
+            return ProgramNodeStep.next("flow");
+        });
         for (var kind : PrecisionGraph.NodeKind.values()) {
             result.put(PrecisionProgramNodeIds.id(kind), new TraceExecutor(kind));
         }

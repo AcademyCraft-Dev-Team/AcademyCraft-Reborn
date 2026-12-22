@@ -1,0 +1,374 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 804 584" width="1608" height="1168" fill="white" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+<title>数据终端 · 音乐播放器 | V1 布局图</title>
+<defs>
+<symbol id="cycle" viewBox="0 0 16 16">
+<image width="16" height="16" xlink:href="data:image/png;base64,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"/>
+</symbol>
+<symbol id="icon" viewBox="0 0 16 16">
+<image width="16" height="16" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACKklEQVR4Xr2WoVIkMRCGqUIgEAgE4sQIBAKBoOoE4gQCgUAgEAgEAo9Anjhx8iTiqu4BEDwCgjf7ybfprsk2md3sDHN/VVcnmaT/Tqc7ma2tiZC0nWQ3yUGSb6bpb8e5s8DIuiRnSS5Mvic5+i/OGAnkJZ6S3Kl35ljZyXaHmJRkxxagq4vM8JWGgTMPynNwtEuyG+0sQZl8P8mhsvdo+p+csG+3agdOHEQ7S1DeMYY9tGj6O5W5mzpAJLpoZwnKYWfnJeh/Cp1mcmBqBJ6T/FQ+/4imI5iaA49JLpUrgEq41iZJCNReBTUH6HMP+AXVmbSXYSs07MBhnDsLVjmgPop7hQxGcxSMaMgBJ++sj144Ee2shZYfHQwhtE+Ur90S7oCTgx+m6e9F+4NQT8xLR2JBeGpCm2yP5VY6gHZy9GI88lShTO67gJCSiuCe/x3GpkdAPTm79sUAsj8mkdgxPQfUv/NO/ivJP2uXeEnyGsamVYEt5MwJO4B8Hd6L9o1y5NZeZFXYIgz4mdd2HvFWtLl6uYaJwsqrvAr15QVq5+w5EPHXNJWB89z9AL3IichVhfqsB5GI/r1J/MYrCCCPf0nV57wKjXfA++z43LT3N4rA2CPwuTjvZz8qB8Ykoc9hDWu95EZVwZgy9DmsYW07YQ1qv4gYc3LmdmpNtlXQ5lcxczz003bvwJAZ7DT8GDHGt05fSe7AoFY/x4zx7Wv/9SIKR+IPybzEc+MDxuqjTBRWilQAAAAASUVORK5CYII="/>
+</symbol>
+<symbol id="next" viewBox="0 0 16 16">
+<image width="16" height="16" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAAAXNSR0IArs4c6QAAA1BJREFUeJzt3c112zAQReGnnOytEtRBUoJLSWkuwSW4BLkDlaBUgCxMxrRM/RAkgBnM/dZxjiNcAy8rSwAAAAAAAAAAAAAAAAAAAAB826354pTSk6S9pPNut/u73bcVw/D5HYbPMMdZ0mnNZ/8z9wsHB0nPkk4ppTciWOwg6Y+k35lff5T0Iuk99xtYG8B+CECS9iml49oig9kPh//8wJ+99XdkWxuAJv+Iw1DkK7eBH1sEoIsI9vp434jAga0CGE2fBCJwYOsAxC7wpUQAmkTALjCuVABiF/hQMoARu8CwGgGIXWBXrQDELrCpZgBiF9hTO4ARu8CIVgGIXWBDywDELmivdQBiF7RlIYARu6ABSwGIXVCftQDELqjLYgBiF9RjNYARu6Aw6wGIXVCWhwDELijHSwBiF5ThKYARu2BDHgMQu2A7XgMQu2AbngMQu2A97wGM2AWZeglA7II8PQUgdsFyvQUgdsEyPQYwYhc8oOcAxC64r/cAxC64LUIAYhdcFyWAEbvgQrQAxC74KmIAYhd8ihqA2AUfIgcwCr0LCOBD2F1AAJ9C7gIC+CrcLiCAeWF2AQFcF2IXEMBt3e8CAriv611AAI/rchcQwDLd7QICWK6rXUAAeaa7QJJOa35tS0s/Wn8DaIsA8p0lvUl6HW4Al3gCljsPB34cDt/t+y8CWGz6U+/+fwAigEXGw3/x/lM/xQZ4TJeHL26Au7p67+cQwHXdvfdzCGBet1f+JTbAd2EOXwTwTajDF0/Af92PvWsIIMjYuyZ6AOGu/EuRN0D4w1fQGyDsez8nWgCh3/s5kQLgyp8RZQNw+Ff0fgPw3t/RcwC89w/oNQCu/Af1uAE4/AV6C4DDX6iXJ4Cxl6mHABh7K3gPgCt/Jc8bgMPfgMcbgPd+Q94C4L3fmKcAuPIL8LIBOPxCrN8AvPeFWQ6A974CqwFw5VdicQNw+BVZC4DDr8zKE8DYa8RCAIy9hloHwJXfWMsNwOEb0OIG4L03pHYAvPfG1AyAK9+gWhuAwzeq9A3Ae29cyQB47x0oFQBXvhMlNgCH78jWAXD4zmz1BDD2nNoiAMZevvPwmeU6Dn9Htt2aL04p/Rp+g9aJn/rlUkpP019ImeG89gfuH5umKWwFB15XAAAAAElFTkSuQmCC"/>
+</symbol>
+<symbol id="pause" viewBox="0 0 16 16">
+<image width="16" height="16" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAAAXNSR0IArs4c6QAAAZpJREFUeJzt0lFNA1EURdE7pP9UQiUgASlIQ1JxgIRWwfBTA00mA8NeS8B5uS97BgAAAAAAAAAAAAA4tmXPx9Z1fZ2Zy8ycN5q8zcz3siz3jfae8h/uOe310MNlZj5m5m2jvevMfM7M10Z7zzr8PXsHcH581vvGm7/l8Pe87PkYf48A4gQQJ4A4AcQJIE4AcQKIE0CcAOIEECeAOAHECSBOAHECiBNAnADiBBAngDgBxAkgTgBxAogTQJwA4gQQJ4A4AcQJIE4AcQKIE0CcAOIEECeAOAHECSBOAHECiBNAnADiBBAngDgBxAkgTgBxAogTQJwA4gQQJ4A4AcQJIE4AcQKIE0CcAOIEECeAOAHECSBOAHECiBNAnADiBBAngDgBxAkgTgBxAogTQJwA4gQQJ4A4AcQJIE4AcQKIE0CcAOIEECeAOAHECSBOAHECiBNAnADiBBAngDgBxAkgTgBxAogTQJwA4gQQJ4A4AcSddn7vNjPXDfeuj83fcvh7lj0fW9f1dWYuM3PeaPI2M9/Lstw32nvKf7jnBzC7JtuQKcnmAAAAAElFTkSuQmCC"/>
+</symbol>
+<symbol id="play" viewBox="0 0 16 16">
+<image width="16" height="16" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAAAXNSR0IArs4c6QAAAvNJREFUeJzt3d1NJDEQReFqiXcmBEIghA15QiAEQiCEJgLvw/aVhqVhfrpsV9nne0HiYYR0Dy27hYQZAAAAAAAAAAAAAAAAAAAAAADIajn6AaWUZzM7mdm6LMunz4+FVp4cPuPFzP6Y2VpKeTezD0LIwyOA0xbAi5m9m9kbIeThEYBtEbxuEbwSQh5eAQghJOMdgBBCErUCkL0QzqWUNyKIoXYAchnCycxOPA1iaBWAcGMIpnUAxvkglh4BCCEE0DMA4aDYUYQAhINiB5ECEA6KDUUMwDgftBM1ACGEyqIHIIRQSZYAhBuDs2wBCDcGJ1kDEG4MB2UPwDgfHDNCAEIIDxgpACGEO4wYgHBjuMHIAQg3hl/MEIBwY9gxUwDG+eC72QIQQtjMGoBMf1CcPQCZ9qBIAF9Nd1AkgO+mOh8QwM+mCIEArhs6BAK43ZA3BgK431A3BgJ43BA3BgI4Jv35gAB8pA2BAHylC4EA6khzYyCAusLfGAigjbA3BgJoJ+T5gADaCxUCAfQT4qBIAP11PSgSQBxdDooEEEvz8wEBxNQsBAKIrXoIBJBDtRAIIBeFcLr43mpmBDCJ1cw+9ATYvq5HPpAActgbnjPABKoNLwQQU/XhhQBiaTa8EEAMzYcXAuir2/BCAH10H14IoK0wwwsBtLNuo58jDC8EUN/lb/3ZzEL9aTgB1BPucb+HAPylGF4IwE+q4YUAjks5vBDA41IPLwRwvyGGFwK43VDDCwFcN+TwQgC/C/n2zhMB7Av99s4TAXw19ON+DwH8M93wMnsA0w4vswYw/fAyWwAM/59ZAmD4H4weAMNfMXIAw7/E8TBiANO8xPEwUgA87h8wQgAMf0DmABjeQcYAGN5RpgAYvoIMATB8RZEDYPgGIgbA8A1FC4C3d41FCYC3d530DoDHfWe9AmD4IFoHwPDBtAqA4YOqHQDDB1crAIZPwjsAhk/GK4B1G5vhk/EIQG/vVobPZzn6AaWU5+0/WKwMDyTzF6sYn3lwYYwaAAAAAElFTkSuQmCC"/>
+</symbol>
+<symbol id="previous" viewBox="0 0 16 16">
+<image width="16" height="16" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAAAXNSR0IArs4c6QAAA19JREFUeJzt3dFt20AQhOFhkPe4BJXgElyCS3BpLiEluAS5A5UgV8C8nBKZOUkkj7y73f0/wDASQISgHe+OnywBAAAAAAAAAAAAAAAAAAAAsG0oefE4jr8kHSQ9rXzEWdJpGIavkvcRUfrsnySdSz6/n4Xv4yDpTdLzytcfJb1L+ix8H6Gk4b+kz/+j5PMrDcBTGv5L4TMww9XGfZb0mv77WPLM0gCgkquf+tcUgEPp8EUAbLga/lv6vtnW/LHVg7CPPYcvNkC/Mvd+8+GLAPTpxr3fpSwTgM7svfKn6AAdqT18sQH6UOve5xCAxmre+xwC0FCLlT9FB2ikh+GLDVBfy3ufQwAqan3vcwhAJb2s/Ck6QAW9Dl9sgH31du9zCMBOerz3OQRgBz2v/Ck6wMYsDV9sgO1YuPc5BGADVu59DgEoZG3lT9EBClgfvtgA61i99zkEYCHL9z6HACzgYeVP0QFm8jh8sQEe83TvcwjAHd7ufQ4BuMHryp+iA2REGb7YAN95v/c5BCCJcO9zCECwlT8VvgNEHr4ib4CI9z4nZACi3vuccAGIvvKnQnUAhv+/EBuAe3+b+wBw7+9zHQBW/mNuOwDDn8fdBuDeL+MqANz75dwEgJW/josOwPDXM70BuPflzAaAe78NswFIA39NXwx+JRcdAOtZDsBJ0u/0R5POrd+MVWZPwDAMX+M4fqR/nukB65gNgL6H4MRvAuuYDoBSCCR9juN4ujoFhGAm8wG4mJwEEYJ53ARA9IJVXAVA9ILF3AVA9IJFXAbggl7wmOsAiBA85D4AohzeFSIAohzeFCYAohxmhQrABb3gn5ABEL3gr7ABEL1Aih4A0QsIwEXUXkAArkTsBQRgIlovIAAZkXoBAbgjQi8gAA94DwEBmMFzOSQAM3kthwRgAY/lkACs4KkXEICVvPQCAlDAQy8gAIWs9wICsBGrvYAAbMhiLyAAG7PWCwjADiz1AgKwIwu9gADsrPcQEIAKei6HBKCSXsshAaiox3JIABroqRcQgEZ66QUEoKEeegEBaKx1LyAAnWjVCwhAR1r0AgLQmdq9gAB0qGYvIAAdq9ELCEDn9g4BATDgTjksVhqAs6RjweuP/LWPeW6Uw2KlAThJei9YSef0DMyQKYeH0h+gP+1FGy34s9jGAAAAAElFTkSuQmCC"/>
+</symbol>
+<symbol id="volume" viewBox="0 0 16 16">
+<image width="16" height="16" xlink:href="data:image/png;base64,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"/>
+</symbol>
+<symbol id="arrow" viewBox="0 0 16 16">
+<image width="16" height="16" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAAXNSR0IArs4c6QAAAlBJREFUeJztm6Fv20AYxX/XFKVSM1ZWaay4pFK7obHxweLtT9rwwHh5WQtKisrGNjTQSgvopKrJG9jnyZqWNfbd2XfZ94hlyXH8fnd2onvP4HIVK0lImkjK9h1b2c4cKUkBmAL7wNT2k6tIAGZ2F3gBvLPtbg4I26lPGKuW+RPgLXAIHNi1XkqahxCS3RNFAfjD/O+RB14CzegnhVAMgBXmZ3abzmy/UTIIRQB4wjw5IYwOYA3zjdoQBDwCF5LuQ+j/bBz1V6CD+UZbdvwh8ArYAyYx1zAagB7mAZbAHLgGzoFvwGLAy04jSUHSTNJrSWeS7iQt9G8t7Lgz+9ws15+jrHLzbt7Nu3k37+bdvJt3827ezbt5N+/m3bybr0qW1e10NL+UNK/ePL8ATCQdSPok6XZN8w+SbiS9kfSsNPNFZoNDqiuABfAV+AhcAt9tpXaVgmUP+8ApcJwr5OyrTsFICAFJ92a+0VPL2QHYyRVtxapzMhRCkKR5RwhZ870Y9YrGNglC72xwUyBEhaObACE6Ha4dQpJ4vGYIyfoBtUJIWpCoEULyhkhtELJUZGqCkK0jVAuErCWpGiBkb4mVDmGQmlzJEAbrCZYKYdCiZIkQBm+KlgZhlKpsAgjJqrKjdYUjILSrsp+BLzFt0VHL0j0gJK/Kjt4W7wBhaavQF8AH4Ar4ETP9KQEA60Fom39vx42+oJpcK3LHx5y5YhEzoNFfZoLsgXdt0z75yBeT0LTVepfgyJ7253bPb960XyW7HaaSntu2yMHKqiFenXX97/oJ8Y8vbFHjhj8AAAAASUVORK5CYII="/>
+</symbol>
+<symbol id="add" viewBox="0 0 16 16">
+<image width="16" height="16" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAB30lEQVRYheWXYU4CMRCFv8pGQYKIGBLjSfzDfTyR9/GP59DEGI0KShDQhfrnLall0K2BoGGSze72dWde25nXLWy7uZTO3nsHVIAM2NUzwBR4B3Jg6pzzZX1miYQrwB6wDzREAgUfAG/ARETWQiBT8COgA1TVPgYe9DxdJ4FdjbwDXEZYF/jQDIzLOtxJJJABdaBlYC1hSYNKJVDkQMPAGsIqBrYyAjsaYc3AasKSfKYSWLltnMA8YQyRyfQekuwAbaBp+GoKG3r/RYdmQWkuiFWYsbHI1PUe9mkDJ8ChQeBQGPq2sFylObTEKnQei0xLRMKEaypQ2yDQDvq8BO0jBe5ZYjXfC7z3B8AxcGqIzKqsC9wCj865V6L1rWjtq8u/X7ArXWWtGm1if6gKgi21tI4DZ4nxxooxLRrCHKgq6com4Xnk/AJ4Avo/JOEzMHDOjYlmIFeJoF2t/00ZWvYEXAN3eg79xmU4367jJZgE974hRMNgJmLrK/hNUG4sE6IFAlKmXJeZB1K4ejTFhb1o5A/Oufsls7RgG6+Cf0dgpiUaGdhI2GydBIoEHRjYIEjitRHIVQk9A+sJK/1HzC8OJrFYxb/lX0SmjKX+lsdiZR1MkmYglUAsVubRLNHnltsnrzWgoUhwqTEAAAAASUVORK5CYII="/>
+</symbol>
+<symbol id="more" viewBox="0 0 16 16">
+<image width="16" height="16" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA9klEQVRYhe3UTUoDQRCG4acTf2JAYkDiRvAmrj1CjugRXHsTt0GIQcnEmGHc1EAzktWEELBfKOihv+r6mqppCoVC4b+T8o+maRKGWUDdRkqpOZTmj4FIusAVRrGGLTao8IPzA2i2rYnUKX6NKSZxgEhY4QPfuMRND80Sn62Js9gchnCKe8zwHHtzLOJWa4xx10MDu2jHbpAZGIXjPEmsZ2GujT6aSdQa5i0Y4xYPeN0zsE/Z7V56aB7xhveU0nqwR3Q0WgN1TGkVveoyx1cWfTRV1Kq7BjYxpYtOcjs8yyz6aFZRq3YKv+FpPEQdE0d9iguFQqHwC0eoqB6SH4U5AAAAAElFTkSuQmCC"/>
+</symbol>
+</defs>
+<rect x="0" y="0" width="804" height="584" fill="#232526" opacity="1"/>
+<g transform="translate(12 24)">
+<text x="0" y="-7" font-size="8" text-anchor="start" opacity="1">01    播放器     /     个人曲库与播放控制</text>
+<rect x="0" y="0" width="384" height="200" fill="#525557" opacity="1"/>
+<rect x="0" y="0" width="384" height="200" fill="#000" opacity="0.25"/>
+<use xlink:href="#arrow" x="4" y="2" width="16" height="16"/>
+<rect x="24" y="0" width="302" height="20" fill="#000" opacity="0.125"/>
+<text x="29" y="13" font-size="7" text-anchor="start" opacity="0.65">搜索歌曲或歌手</text>
+<rect x="328" y="0" width="32" height="20" fill="#000" opacity="0.125"/>
+<text x="344" y="12" font-size="6" text-anchor="middle" opacity="1">搜索</text>
+<use xlink:href="#more" x="364" y="2" width="16" height="16"/>
+<rect x="2" y="21" width="380" height="1" fill="white" opacity="1"/>
+<text x="2" y="37" font-size="8" text-anchor="start" opacity="1">播放列表</text>
+<rect x="94" y="24" width="36" height="20" fill="#000" opacity="0.125"/>
+<text x="112" y="36" font-size="6" text-anchor="middle" opacity="1">管理</text>
+<rect x="2" y="44" width="128" height="18" fill="#000" opacity="0.31"/>
+<use xlink:href="#icon" x="5" y="47" width="12" height="12"/>
+<text x="19" y="52" font-size="6.5" text-anchor="start" opacity="1">白昼信号</text>
+<text x="19" y="59" font-size="5" text-anchor="start" opacity="0.72">折光</text>
+<text x="126" y="55" font-size="6" text-anchor="end" opacity="0.85">03:21</text>
+<rect x="2" y="63" width="128" height="18" fill="#000" opacity="0.125"/>
+<use xlink:href="#icon" x="5" y="66" width="12" height="12"/>
+<text x="19" y="71" font-size="6.5" text-anchor="start" opacity="1">低空飞行</text>
+<text x="19" y="78" font-size="5" text-anchor="start" opacity="0.72">北岸</text>
+<text x="126" y="74" font-size="6" text-anchor="end" opacity="0.85">04:15</text>
+<rect x="2" y="82" width="128" height="18" fill="#000" opacity="0.125"/>
+<use xlink:href="#icon" x="5" y="85" width="12" height="12"/>
+<text x="19" y="90" font-size="6.5" text-anchor="start" opacity="1">雨后车站</text>
+<text x="19" y="97" font-size="5" text-anchor="start" opacity="0.72">未央</text>
+<text x="126" y="93" font-size="6" text-anchor="end" opacity="0.85">03:42</text>
+<rect x="2" y="101" width="128" height="18" fill="#000" opacity="0.125"/>
+<use xlink:href="#icon" x="5" y="104" width="12" height="12"/>
+<text x="19" y="109" font-size="6.5" text-anchor="start" opacity="1">十七点零五</text>
+<text x="19" y="116" font-size="5" text-anchor="start" opacity="0.72">折光</text>
+<text x="126" y="112" font-size="6" text-anchor="end" opacity="0.85">04:08</text>
+<rect x="2" y="120" width="128" height="18" fill="#000" opacity="0.125"/>
+<use xlink:href="#icon" x="5" y="123" width="12" height="12"/>
+<text x="19" y="128" font-size="6.5" text-anchor="start" opacity="1">远处的灯</text>
+<text x="19" y="135" font-size="5" text-anchor="start" opacity="0.72">北岸</text>
+<text x="126" y="131" font-size="6" text-anchor="end" opacity="0.85">02:56</text>
+<rect x="2" y="139" width="128" height="18" fill="#000" opacity="0.125"/>
+<use xlink:href="#icon" x="5" y="142" width="12" height="12"/>
+<text x="19" y="147" font-size="6.5" text-anchor="start" opacity="1">临界线</text>
+<text x="19" y="154" font-size="5" text-anchor="start" opacity="0.72">未央</text>
+<text x="126" y="150" font-size="6" text-anchor="end" opacity="0.85">03:17</text>
+<rect x="2" y="158" width="128" height="18" fill="#000" opacity="0.125"/>
+<use xlink:href="#icon" x="5" y="161" width="12" height="12"/>
+<text x="19" y="166" font-size="6.5" text-anchor="start" opacity="1">留声机</text>
+<text x="19" y="173" font-size="5" text-anchor="start" opacity="0.72">南窗</text>
+<text x="126" y="169" font-size="6" text-anchor="end" opacity="0.85">05:12</text>
+<rect x="2" y="177" width="128" height="18" fill="#000" opacity="0.125"/>
+<use xlink:href="#icon" x="5" y="180" width="12" height="12"/>
+<text x="19" y="185" font-size="6.5" text-anchor="start" opacity="1">首班电车</text>
+<text x="19" y="192" font-size="5" text-anchor="start" opacity="0.72">折光</text>
+<text x="126" y="188" font-size="6" text-anchor="end" opacity="0.85">03:25</text>
+<use xlink:href="#icon" x="214" y="44" width="88" height="88"/>
+<text x="258" y="146" font-size="8" text-anchor="middle" opacity="1">白昼信号</text>
+<text x="258" y="155" font-size="6" text-anchor="middle" opacity="0.75">折光</text>
+<text x="169" y="167" font-size="7" text-anchor="middle" opacity="1">01:14</text>
+<rect x="194" y="164" width="128" height="2" fill="#000" opacity="0.25"/>
+<rect x="194" y="164" width="47.36" height="2" fill="white" opacity="1"/>
+<text x="347" y="167" font-size="7" text-anchor="middle" opacity="1">03:21</text>
+<use xlink:href="#cycle" x="202" y="174" width="16" height="16"/>
+<use xlink:href="#previous" x="226" y="174" width="16" height="16"/>
+<use xlink:href="#pause" x="250" y="174" width="16" height="16"/>
+<use xlink:href="#next" x="274" y="174" width="16" height="16"/>
+<use xlink:href="#volume" x="298" y="174" width="16" height="16"/>
+</g>
+<g transform="translate(408 24)">
+<text x="0" y="-7" font-size="8" text-anchor="start" opacity="1">02    音乐室     /     大厅与申请加入</text>
+<rect x="0" y="0" width="384" height="200" fill="#525557" opacity="1"/>
+<rect x="0" y="0" width="384" height="200" fill="#000" opacity="0.25"/>
+<use xlink:href="#arrow" x="4" y="2" width="16" height="16"/>
+<text x="27" y="13" font-size="8" text-anchor="start" opacity="1">音乐室</text>
+<rect x="78" y="0" width="248" height="20" fill="#000" opacity="0.125"/>
+<text x="83" y="13" font-size="7" text-anchor="start" opacity="1">午后放送</text>
+<rect x="328" y="0" width="32" height="20" fill="#000" opacity="0.125"/>
+<text x="344" y="12" font-size="6" text-anchor="middle" opacity="1">创建</text>
+<use xlink:href="#more" x="364" y="2" width="16" height="16"/>
+<rect x="2" y="21" width="380" height="1" fill="white" opacity="1"/>
+<rect x="2" y="24" width="60" height="20" fill="#000" opacity="0.31"/>
+<text x="32" y="36" font-size="7" text-anchor="middle" opacity="1">房间 (4)</text>
+<rect x="5" y="42" width="54" height="1" fill="white" opacity="1"/>
+<rect x="64" y="24" width="60" height="20" fill="#000" opacity="0"/>
+<text x="94" y="36" font-size="7" text-anchor="middle" opacity="1">邀请 (1)</text>
+<rect x="342" y="24" width="40" height="20" fill="#000" opacity="0.125"/>
+<text x="362" y="36" font-size="6" text-anchor="middle" opacity="1">刷新</text>
+<rect x="2" y="46" width="330" height="20" fill="#000" opacity="0.125"/>
+<text x="8" y="58" font-size="6" text-anchor="start" opacity="1">[7YPA]</text>
+<text x="48" y="59" font-size="7" text-anchor="start" opacity="1">雨音</text>
+<text x="202" y="58" font-size="6" text-anchor="start" opacity="0.8">房主  Dev</text>
+<text x="290" y="58" font-size="6" text-anchor="start" opacity="1">3 人</text>
+<rect x="334" y="46" width="48" height="20" fill="#000" opacity="0.25"/>
+<text x="358" y="58" font-size="6" text-anchor="middle" opacity="1">申请加入</text>
+<rect x="2" y="68" width="330" height="20" fill="#000" opacity="0.125"/>
+<text x="8" y="80" font-size="6" text-anchor="start" opacity="1">[5KRS]</text>
+<text x="48" y="81" font-size="7" text-anchor="start" opacity="1">课后放送</text>
+<text x="202" y="80" font-size="6" text-anchor="start" opacity="0.8">房主  Snow</text>
+<text x="290" y="80" font-size="6" text-anchor="start" opacity="1">2 人</text>
+<rect x="334" y="68" width="48" height="20" fill="#000" opacity="0.125"/>
+<text x="358" y="80" font-size="6" text-anchor="middle" opacity="1">申请加入</text>
+<rect x="2" y="90" width="330" height="20" fill="#000" opacity="0.125"/>
+<text x="8" y="102" font-size="6" text-anchor="start" opacity="1">[3NCX]</text>
+<text x="48" y="103" font-size="7" text-anchor="start" opacity="1">白昼信号</text>
+<text x="202" y="102" font-size="6" text-anchor="start" opacity="0.8">房主  Hana</text>
+<text x="290" y="102" font-size="6" text-anchor="start" opacity="1">4 人</text>
+<rect x="334" y="90" width="48" height="20" fill="#000" opacity="0.125"/>
+<text x="358" y="102" font-size="6" text-anchor="middle" opacity="1">申请加入</text>
+<rect x="2" y="112" width="330" height="20" fill="#000" opacity="0.125"/>
+<text x="8" y="124" font-size="6" text-anchor="start" opacity="1">[F9LC]</text>
+<text x="48" y="125" font-size="7" text-anchor="start" opacity="1">夜航</text>
+<text x="202" y="124" font-size="6" text-anchor="start" opacity="0.8">房主  Light</text>
+<text x="290" y="124" font-size="6" text-anchor="start" opacity="1">1 人</text>
+<rect x="334" y="112" width="48" height="20" fill="#000" opacity="0.125"/>
+<text x="358" y="124" font-size="6" text-anchor="middle" opacity="1">申请加入</text>
+</g>
+<g transform="translate(12 250)">
+<text x="0" y="-7" font-size="8" text-anchor="start" opacity="1">03    音乐室     /     房主视角 · 队列</text>
+<rect x="0" y="0" width="384" height="200" fill="#525557" opacity="1"/>
+<rect x="0" y="0" width="384" height="200" fill="#000" opacity="0.25"/>
+<use xlink:href="#arrow" x="4" y="2" width="16" height="16"/>
+<text x="27" y="13" font-size="8" text-anchor="start" opacity="1">音乐室</text>
+<rect x="78" y="0" width="248" height="20" fill="#000" opacity="0.125"/>
+<text x="83" y="13" font-size="7" text-anchor="start" opacity="0.65">搜索歌曲或歌手</text>
+<rect x="328" y="0" width="32" height="20" fill="#000" opacity="0.125"/>
+<text x="344" y="12" font-size="6" text-anchor="middle" opacity="1">搜索</text>
+<use xlink:href="#more" x="364" y="2" width="16" height="16"/>
+<rect x="2" y="21" width="380" height="1" fill="white" opacity="1"/>
+<text x="2" y="37" font-size="8" text-anchor="start" opacity="1">雨音  [7YPA]</text>
+<text x="82" y="37" font-size="6" text-anchor="start" opacity="1">房主  Dev</text>
+<rect x="230" y="24" width="52" height="20" fill="#000" opacity="0.125"/>
+<text x="256" y="36" font-size="6" text-anchor="middle" opacity="1">申请 (2)</text>
+<rect x="284" y="24" width="40" height="20" fill="#000" opacity="0.125"/>
+<text x="304" y="36" font-size="6" text-anchor="middle" opacity="1">邀请</text>
+<rect x="334" y="24" width="48" height="20" fill="#000" opacity="0.125"/>
+<text x="358" y="36" font-size="6" text-anchor="middle" opacity="1">退出房间</text>
+<text x="2" y="59" font-size="7" text-anchor="start" opacity="1">成员 (3)</text>
+<text x="6" y="80" font-size="6" text-anchor="start" opacity="1">◆  Dev</text>
+<text x="6" y="99" font-size="6" text-anchor="start" opacity="1">Snow</text>
+<text x="6" y="118" font-size="6" text-anchor="start" opacity="1">Hana</text>
+<use xlink:href="#icon" x="82" y="50" width="12" height="12"/>
+<text x="96" y="55" font-size="6.5" text-anchor="start" opacity="1">白昼信号</text>
+<text x="96" y="62" font-size="5" text-anchor="start" opacity="0.72">折光</text>
+<text x="159" y="58" font-size="6" text-anchor="end" opacity="1">01:14</text>
+<rect x="164" y="55" width="96" height="2" fill="#000" opacity="0.25"/>
+<rect x="164" y="55" width="35.519999999999996" height="2" fill="white" opacity="1"/>
+<text x="265" y="58" font-size="6" text-anchor="start" opacity="1">03:21</text>
+<use xlink:href="#previous" x="316" y="48" width="16" height="16"/>
+<use xlink:href="#pause" x="340" y="48" width="16" height="16"/>
+<use xlink:href="#next" x="364" y="48" width="16" height="16"/>
+<rect x="82" y="68" width="52" height="20" fill="#000" opacity="0.31"/>
+<text x="108" y="80" font-size="7" text-anchor="middle" opacity="1">队列 (5)</text>
+<rect x="85" y="86" width="46" height="1" fill="white" opacity="1"/>
+<rect x="136" y="68" width="52" height="20" fill="#000" opacity="0"/>
+<text x="162" y="80" font-size="7" text-anchor="middle" opacity="1">我的列表</text>
+<rect x="190" y="68" width="52" height="20" fill="#000" opacity="0"/>
+<text x="216" y="80" font-size="7" text-anchor="middle" opacity="1">搜索结果</text>
+<rect x="346" y="68" width="36" height="20" fill="#000" opacity="0.125"/>
+<text x="364" y="80" font-size="6" text-anchor="middle" opacity="1">管理</text>
+<rect x="82" y="90" width="254" height="20" fill="#000" opacity="0.125"/>
+<use xlink:href="#icon" x="85" y="94" width="12" height="12"/>
+<text x="99" y="99" font-size="6.5" text-anchor="start" opacity="1">低空飞行</text>
+<text x="99" y="106" font-size="5" text-anchor="start" opacity="0.72">北岸</text>
+<text x="328" y="102" font-size="6" text-anchor="end" opacity="0.75">Dev</text>
+<rect x="338" y="90" width="44" height="20" fill="#000" opacity="0.125"/>
+<text x="360" y="102" font-size="6" text-anchor="middle" opacity="1">立即播</text>
+<rect x="82" y="112" width="254" height="20" fill="#000" opacity="0.125"/>
+<use xlink:href="#icon" x="85" y="116" width="12" height="12"/>
+<text x="99" y="121" font-size="6.5" text-anchor="start" opacity="1">雨后车站</text>
+<text x="99" y="128" font-size="5" text-anchor="start" opacity="0.72">未央</text>
+<text x="328" y="124" font-size="6" text-anchor="end" opacity="0.75">Hana</text>
+<rect x="338" y="112" width="44" height="20" fill="#000" opacity="0.125"/>
+<text x="360" y="124" font-size="6" text-anchor="middle" opacity="1">立即播</text>
+<rect x="82" y="134" width="254" height="20" fill="#000" opacity="0.125"/>
+<use xlink:href="#icon" x="85" y="138" width="12" height="12"/>
+<text x="99" y="143" font-size="6.5" text-anchor="start" opacity="1">临界线</text>
+<text x="99" y="150" font-size="5" text-anchor="start" opacity="0.72">未央</text>
+<text x="328" y="146" font-size="6" text-anchor="end" opacity="0.75">Snow</text>
+<rect x="338" y="134" width="44" height="20" fill="#000" opacity="0.125"/>
+<text x="360" y="146" font-size="6" text-anchor="middle" opacity="1">立即播</text>
+<rect x="82" y="156" width="254" height="20" fill="#000" opacity="0.125"/>
+<use xlink:href="#icon" x="85" y="160" width="12" height="12"/>
+<text x="99" y="165" font-size="6.5" text-anchor="start" opacity="1">留声机</text>
+<text x="99" y="172" font-size="5" text-anchor="start" opacity="0.72">南窗</text>
+<text x="328" y="168" font-size="6" text-anchor="end" opacity="0.75">Dev</text>
+<rect x="338" y="156" width="44" height="20" fill="#000" opacity="0.125"/>
+<text x="360" y="168" font-size="6" text-anchor="middle" opacity="1">立即播</text>
+<rect x="82" y="178" width="254" height="20" fill="#000" opacity="0.125"/>
+<use xlink:href="#icon" x="85" y="182" width="12" height="12"/>
+<text x="99" y="187" font-size="6.5" text-anchor="start" opacity="1">远处的灯</text>
+<text x="99" y="194" font-size="5" text-anchor="start" opacity="0.72">北岸</text>
+<text x="328" y="190" font-size="6" text-anchor="end" opacity="0.75">Snow</text>
+<rect x="338" y="178" width="44" height="20" fill="#000" opacity="0.125"/>
+<text x="360" y="190" font-size="6" text-anchor="middle" opacity="1">立即播</text>
+</g>
+<g transform="translate(408 250)">
+<text x="0" y="-7" font-size="8" text-anchor="start" opacity="1">04    全服点播     /     在本页搜索并点歌</text>
+<rect x="0" y="0" width="384" height="200" fill="#525557" opacity="1"/>
+<rect x="0" y="0" width="384" height="200" fill="#000" opacity="0.25"/>
+<use xlink:href="#arrow" x="4" y="2" width="16" height="16"/>
+<text x="27" y="13" font-size="8" text-anchor="start" opacity="1">全服点播</text>
+<rect x="78" y="0" width="248" height="20" fill="#000" opacity="0.125"/>
+<text x="83" y="13" font-size="7" text-anchor="start" opacity="1">折光</text>
+<rect x="328" y="0" width="32" height="20" fill="#000" opacity="0.125"/>
+<text x="344" y="12" font-size="6" text-anchor="middle" opacity="1">搜索</text>
+<use xlink:href="#more" x="364" y="2" width="16" height="16"/>
+<rect x="2" y="21" width="380" height="1" fill="white" opacity="1"/>
+<text x="2" y="37" font-size="8" text-anchor="start" opacity="1">点播中</text>
+<text x="52" y="37" font-size="6" text-anchor="start" opacity="1">正在收听</text>
+<rect x="106" y="24" width="40" height="20" fill="#000" opacity="0.125"/>
+<text x="126" y="36" font-size="6" text-anchor="middle" opacity="1">静音</text>
+<text x="288" y="37" font-size="6" text-anchor="end" opacity="1">切歌投票  2/4</text>
+<rect x="294" y="24" width="48" height="20" fill="#000" opacity="0.125"/>
+<text x="318" y="36" font-size="6" text-anchor="middle" opacity="1">投票切歌</text>
+<rect x="344" y="24" width="38" height="20" fill="#000" opacity="0.125"/>
+<text x="363" y="36" font-size="6" text-anchor="middle" opacity="1">刷新</text>
+<use xlink:href="#icon" x="4" y="50" width="12" height="12"/>
+<text x="18" y="55" font-size="6.5" text-anchor="start" opacity="1">白昼信号</text>
+<text x="18" y="62" font-size="5" text-anchor="start" opacity="0.72">折光</text>
+<text x="184" y="58" font-size="6" text-anchor="end" opacity="1">01:14</text>
+<rect x="190" y="55" width="128" height="2" fill="#000" opacity="0.25"/>
+<rect x="190" y="55" width="47.36" height="2" fill="white" opacity="1"/>
+<text x="324" y="58" font-size="6" text-anchor="start" opacity="1">03:21</text>
+<rect x="2" y="68" width="56" height="20" fill="#000" opacity="0"/>
+<text x="30" y="80" font-size="7" text-anchor="middle" opacity="1">队列 (2)</text>
+<rect x="60" y="68" width="56" height="20" fill="#000" opacity="0"/>
+<text x="88" y="80" font-size="7" text-anchor="middle" opacity="1">预设歌单</text>
+<rect x="118" y="68" width="56" height="20" fill="#000" opacity="0"/>
+<text x="146" y="80" font-size="7" text-anchor="middle" opacity="1">我的列表</text>
+<rect x="176" y="68" width="56" height="20" fill="#000" opacity="0.31"/>
+<text x="204" y="80" font-size="7" text-anchor="middle" opacity="1">搜索结果</text>
+<rect x="179" y="86" width="50" height="1" fill="white" opacity="1"/>
+<text x="380" y="80" font-size="6" text-anchor="end" opacity="0.8">QQ 音乐 · 5 首</text>
+<rect x="2" y="90" width="280" height="20" fill="#000" opacity="0.125"/>
+<use xlink:href="#icon" x="5" y="94" width="12" height="12"/>
+<text x="19" y="99" font-size="6.5" text-anchor="start" opacity="1">十七点零五</text>
+<text x="19" y="106" font-size="5" text-anchor="start" opacity="0.72">折光</text>
+<text x="276" y="102" font-size="6" text-anchor="end" opacity="1">04:08</text>
+<rect x="284" y="90" width="40" height="20" fill="#000" opacity="0.125"/>
+<text x="304" y="102" font-size="6" text-anchor="middle" opacity="1">收藏</text>
+<rect x="328" y="90" width="54" height="20" fill="#000" opacity="0.25"/>
+<text x="355" y="102" font-size="6" text-anchor="middle" opacity="1">全服点播</text>
+<rect x="2" y="112" width="280" height="20" fill="#000" opacity="0.125"/>
+<use xlink:href="#icon" x="5" y="116" width="12" height="12"/>
+<text x="19" y="121" font-size="6.5" text-anchor="start" opacity="1">首班电车</text>
+<text x="19" y="128" font-size="5" text-anchor="start" opacity="0.72">折光</text>
+<text x="276" y="124" font-size="6" text-anchor="end" opacity="1">03:25</text>
+<rect x="284" y="112" width="40" height="20" fill="#000" opacity="0.125"/>
+<text x="304" y="124" font-size="6" text-anchor="middle" opacity="1">收藏</text>
+<rect x="328" y="112" width="54" height="20" fill="#000" opacity="0.125"/>
+<text x="355" y="124" font-size="6" text-anchor="middle" opacity="1">全服点播</text>
+<rect x="2" y="134" width="280" height="20" fill="#000" opacity="0.125"/>
+<use xlink:href="#icon" x="5" y="138" width="12" height="12"/>
+<text x="19" y="143" font-size="6.5" text-anchor="start" opacity="1">留声机</text>
+<text x="19" y="150" font-size="5" text-anchor="start" opacity="0.72">折光</text>
+<text x="276" y="146" font-size="6" text-anchor="end" opacity="1">05:12</text>
+<rect x="284" y="134" width="40" height="20" fill="#000" opacity="0.125"/>
+<text x="304" y="146" font-size="6" text-anchor="middle" opacity="1">收藏</text>
+<rect x="328" y="134" width="54" height="20" fill="#000" opacity="0.125"/>
+<text x="355" y="146" font-size="6" text-anchor="middle" opacity="1">全服点播</text>
+<rect x="2" y="156" width="280" height="20" fill="#000" opacity="0.125"/>
+<use xlink:href="#icon" x="5" y="160" width="12" height="12"/>
+<text x="19" y="165" font-size="6.5" text-anchor="start" opacity="1">白昼信号</text>
+<text x="19" y="172" font-size="5" text-anchor="start" opacity="0.72">折光</text>
+<text x="276" y="168" font-size="6" text-anchor="end" opacity="1">03:21</text>
+<rect x="284" y="156" width="40" height="20" fill="#000" opacity="0.125"/>
+<text x="304" y="168" font-size="6" text-anchor="middle" opacity="1">收藏</text>
+<text x="355" y="168" font-size="6" text-anchor="middle" opacity="0.65">正在播</text>
+<rect x="2" y="178" width="280" height="20" fill="#000" opacity="0.125"/>
+<use xlink:href="#icon" x="5" y="182" width="12" height="12"/>
+<text x="19" y="187" font-size="6.5" text-anchor="start" opacity="1">临界线</text>
+<text x="19" y="194" font-size="5" text-anchor="start" opacity="0.72">折光</text>
+<text x="276" y="190" font-size="6" text-anchor="end" opacity="1">03:17</text>
+<rect x="284" y="178" width="40" height="20" fill="#000" opacity="0.125"/>
+<text x="304" y="190" font-size="6" text-anchor="middle" opacity="1">收藏</text>
+<rect x="328" y="178" width="54" height="20" fill="#000" opacity="0.125"/>
+<text x="355" y="190" font-size="6" text-anchor="middle" opacity="1">全服点播</text>
+</g>
+<text x="12" y="475" font-size="8" text-anchor="start" opacity="1">05    个人列表     /     搜索结果、管理与确认</text>
+<text x="408" y="475" font-size="8" text-anchor="start" opacity="1">06    更多菜单与房内加歌     /     局部尺寸</text>
+<rect x="12" y="482" width="384" height="76" fill="#3d4041" opacity="1"/>
+<rect x="408" y="482" width="384" height="76" fill="#3d4041" opacity="1"/>
+<g transform="translate(22 488)">
+<rect x="0" y="0" width="104" height="20" fill="#000" opacity="0.125"/>
+<use xlink:href="#play" x="4" y="5" width="10" height="10"/>
+<text x="17" y="9" font-size="6.5" text-anchor="start" opacity="1">十七点零五</text>
+<text x="17" y="16" font-size="5" text-anchor="start" opacity="0.72">折光</text>
+<rect x="106" y="0" width="22" height="20" fill="#000" opacity="0.125"/>
+<use xlink:href="#add" x="112" y="5" width="10" height="10"/>
+<text x="143" y="12" font-size="6" text-anchor="start" opacity="1">搜索结果  ·  正文添加并播放，右侧加号仅加入个人列表</text>
+<rect x="0" y="22" width="102" height="20" fill="#000" opacity="0.125"/>
+<use xlink:href="#icon" x="1" y="26" width="12" height="12"/>
+<text x="15" y="31" font-size="6.5" text-anchor="start" opacity="1">低空飞行</text>
+<text x="15" y="38" font-size="5" text-anchor="start" opacity="0.72">北岸</text>
+<rect x="104" y="22" width="24" height="20" fill="#000" opacity="0.125"/>
+<text x="116" y="34" font-size="6" text-anchor="middle" opacity="1">移除</text>
+<text x="143" y="34" font-size="6" text-anchor="start" opacity="1">管理  ·  正文不播放，仅可移除的曲目显示操作</text>
+<rect x="0" y="44" width="76" height="20" fill="#000" opacity="0.125"/>
+<use xlink:href="#icon" x="1" y="48" width="12" height="12"/>
+<text x="15" y="53" font-size="6.5" text-anchor="start" opacity="1">低空飞行</text>
+<text x="15" y="60" font-size="5" text-anchor="start" opacity="0.72">北岸</text>
+<rect x="78" y="44" width="24" height="20" fill="#000" opacity="0.31"/>
+<text x="90" y="56" font-size="6" text-anchor="middle" opacity="1">移除</text>
+<rect x="104" y="44" width="24" height="20" fill="#000" opacity="0.125"/>
+<text x="116" y="56" font-size="6" text-anchor="middle" opacity="1">取消</text>
+<text x="143" y="56" font-size="6" text-anchor="start" opacity="1">确认  ·  原按钮位置变成取消，避免连点删除</text>
+</g>
+<g transform="translate(416 488)">
+<rect x="0" y="0" width="64" height="20" fill="#000" opacity="0.25"/>
+<text x="32" y="12" font-size="7" text-anchor="middle" opacity="1">音乐室</text>
+<rect x="0" y="22" width="64" height="20" fill="#000" opacity="0.125"/>
+<text x="32" y="34" font-size="7" text-anchor="middle" opacity="1">全服点播</text>
+<rect x="0" y="44" width="64" height="20" fill="#000" opacity="0.125"/>
+<text x="32" y="56" font-size="7" text-anchor="middle" opacity="1">设置</text>
+<rect x="68" y="0" width="52" height="20" fill="#000" opacity="0"/>
+<text x="94" y="12" font-size="7" text-anchor="middle" opacity="1">队列 (5)</text>
+<rect x="122" y="0" width="52" height="20" fill="#000" opacity="0.31"/>
+<text x="148" y="12" font-size="7" text-anchor="middle" opacity="1">我的列表</text>
+<rect x="125" y="18" width="46" height="1" fill="white" opacity="1"/>
+<rect x="176" y="0" width="52" height="20" fill="#000" opacity="0"/>
+<text x="202" y="12" font-size="7" text-anchor="middle" opacity="1">搜索结果</text>
+<rect x="68" y="22" width="196" height="20" fill="#000" opacity="0.125"/>
+<use xlink:href="#icon" x="70" y="26" width="12" height="12"/>
+<text x="84" y="31" font-size="6.5" text-anchor="start" opacity="1">低空飞行</text>
+<text x="84" y="38" font-size="5" text-anchor="start" opacity="0.72">北岸</text>
+<rect x="266" y="22" width="44" height="20" fill="#000" opacity="0.125"/>
+<text x="288" y="34" font-size="6" text-anchor="middle" opacity="1">立即播</text>
+<rect x="314" y="22" width="54" height="20" fill="#000" opacity="0.25"/>
+<text x="341" y="34" font-size="6" text-anchor="middle" opacity="1">加入队列</text>
+<rect x="68" y="44" width="196" height="20" fill="#000" opacity="0.125"/>
+<use xlink:href="#icon" x="70" y="48" width="12" height="12"/>
+<text x="84" y="53" font-size="6.5" text-anchor="start" opacity="1">雨后车站</text>
+<text x="84" y="60" font-size="5" text-anchor="start" opacity="0.72">未央</text>
+<rect x="266" y="44" width="44" height="20" fill="#000" opacity="0.125"/>
+<text x="288" y="56" font-size="6" text-anchor="middle" opacity="1">立即播</text>
+<rect x="314" y="44" width="54" height="20" fill="#000" opacity="0.125"/>
+<text x="341" y="56" font-size="6" text-anchor="middle" opacity="1">加入队列</text>
+</g>
+<text x="12" y="574" font-size="6" text-anchor="start" opacity="0.8">ACR  26.3      /      384 × 200  逻辑单位      /      尺寸示意，非实机截图。灰底代替世界，曲目为示例，各图独立。</text>
+</svg>

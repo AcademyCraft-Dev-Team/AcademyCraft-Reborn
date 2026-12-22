@@ -53,6 +53,7 @@ object JukeboxSessionController {
     private var lastSync: MusicJukeboxPackets.SyncPacket? = null
 
     private val follower = SharedPlaybackFollower()
+    private val syncClock = PlaybackTimelineClock { Minecraft.getInstance().level?.gameTime ?: 0L }
 
     private val gson = GsonBuilder().setPrettyPrinting().create()
 
@@ -78,9 +79,12 @@ object JukeboxSessionController {
         subscribed = value
         saveSubscribedPreference(value)
         MisakaNetworkClient.send(MusicJukeboxPackets.ActionPacket.subscribe(value))
-        if (!value && RoomSessionController.roomState == null) {
-            // 静音：让出播放权给本地播放；在音乐室中则不动房间播放喵.
-            releasePlayback()
+        if (!value) {
+            if (RoomSessionController.roomState == null) {
+                releasePlayback()
+            } else {
+                follower.reset()
+            }
         }
         // 开启收听时不必本地抢先接管，等服务端回推状态后再按时间线落轨，避免打断正在播放的内容喵.
         bumpUi()
@@ -101,7 +105,7 @@ object JukeboxSessionController {
 
     fun expectedPlaying(): Boolean = follower.expectedPlaying()
 
-    fun expectedPositionSeconds(): Float = follower.expectedPositionSeconds()
+    fun expectedPositionSeconds(): Float = syncClock.expectedPositionSeconds()
 
     /**
      * 未静音、点播已启用、不在音乐室且服务端确有曲目在播——此时点播占用播放通道喵。
@@ -117,6 +121,7 @@ object JukeboxSessionController {
     fun onJukeboxSync(packet: MusicJukeboxPackets.SyncPacket) {
         currentTimeline = packet.timeline()
         lastSync = packet
+        syncClock.observe(packet.timeline(), packet.serverGameTime())
         state = JukeboxState(
             packet.enabled(),
             packet.mode(),
@@ -125,8 +130,11 @@ object JukeboxSessionController {
             packet.voteCount(),
             packet.voteThreshold()
         )
+        applyPlayback(packet)
         bumpUi()
+    }
 
+    private fun applyPlayback(packet: MusicJukeboxPackets.SyncPacket) {
         if (RoomSessionController.roomState != null) {
             // 音乐室优先：不接管点播时间线，但要清理跟随器避免退出房间后沿用陈旧进度喵.
             follower.reset()
@@ -138,7 +146,11 @@ object JukeboxSessionController {
             return
         }
         // 未静音时全服点播为最高优先：无条件接管共享播放喵.
-        MusicPlayerBackend.getInstance().setPlaybackController(PlaybackController.SHARED)
+        val backend = MusicPlayerBackend.getInstance()
+        if (backend.playbackController != PlaybackController.SHARED) {
+            MusicPlaybackSession.cancelPendingLocalPlayback()
+        }
+        backend.setPlaybackController(PlaybackController.SHARED)
         follower.apply(packet.timeline(), packet.serverGameTime())
     }
 
@@ -167,8 +179,10 @@ object JukeboxSessionController {
         val backend = MusicPlayerBackend.getInstance()
         if (backend.playbackController != PlaybackController.SHARED) {
             // 刚退出音乐室或本地播放抢占后，未静音时点播最高优先，重新接管时间线喵.
+            MusicPlaybackSession.cancelPendingLocalPlayback()
             backend.setPlaybackController(PlaybackController.SHARED)
-            follower.apply(sync.timeline(), sync.serverGameTime())
+            follower.apply(sync.timeline(), syncClock.estimatedServerGameTime())
+            bumpUi()
         } else {
             follower.correctDrift()
         }
@@ -179,18 +193,22 @@ object JukeboxSessionController {
      */
     private fun releasePlayback() {
         val backend = MusicPlayerBackend.getInstance()
-        if (follower.hasTimeline) {
+        if (follower.hasTimeline && backend.playbackController == PlaybackController.SHARED) {
             follower.reset()
             backend.stop()
         } else {
             follower.reset()
         }
         backend.setPlaybackController(PlaybackController.LOCAL)
-        bumpUi()
     }
 
     private fun releaseLocally() {
         follower.reset()
+        syncClock.reset()
+        currentTimeline = null
+        lastSync = null
+        state = null
+        MusicPlaybackSession.cancelPendingLocalPlayback()
         MusicPlayerBackend.getInstance().setPlaybackController(PlaybackController.LOCAL)
         bumpUi()
     }

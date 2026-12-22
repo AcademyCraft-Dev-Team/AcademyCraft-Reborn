@@ -3,7 +3,18 @@ package org.academy.internal.client.app.music.ui
 import com.mojang.renderpearl.api.textures.FilterMode
 import com.mojang.renderpearl.api.textures.GpuSampler
 import com.mojang.renderpearl.api.textures.GpuTextureView
+import net.minecraft.client.Minecraft
 import net.minecraft.resources.Identifier
+import net.neoforged.api.distmarker.Dist
+import net.neoforged.bus.api.SubscribeEvent
+import net.neoforged.fml.common.EventBusSubscriber
+import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent
+import com.mojang.blaze3d.platform.InputConstants
+import org.academy.api.client.gui.event.EventType
+import org.academy.api.client.gui.event.InputEvent
+import org.academy.api.client.gui.event.KeyEvent
+import org.academy.api.client.resources.R.textures.gui.icon as Icons
+import org.academy.api.client.resources.R.textures.gui.app.music as MusicIcons
 import org.academy.AcademyCraft
 import org.academy.api.client.app.App
 import org.academy.api.client.gui.animation.EasingFunctions
@@ -18,6 +29,7 @@ import org.academy.api.client.gui.environment.UiEnvironment
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.layout.SizeMode
+import org.academy.api.client.gui.render.Canvas
 import org.academy.api.client.gui.state.UiState
 import org.academy.api.client.gui.state.bindState
 import org.academy.api.client.gui.text.model.Ellipsize
@@ -32,8 +44,11 @@ import org.academy.internal.client.app.music.backend.AlbumArtworkCache
 import org.academy.internal.client.app.music.backend.MusicPlayerBackend
 import org.academy.internal.client.app.music.backend.OnlineMusicManager
 import org.academy.internal.client.app.music.common.PlaybackMode
+import org.academy.internal.client.app.music.common.PlaybackController
+import org.academy.internal.common.music.PlaybackTimeline
 import org.academy.internal.client.app.music.data.MusicInfo
 import org.academy.internal.client.app.music.session.JukeboxSessionController
+import org.academy.internal.client.app.music.session.MusicPlaybackSession
 import org.academy.internal.client.app.music.session.RoomSessionController
 import org.academy.internal.client.app.music.session.SharedAccountClient
 import org.academy.internal.common.music.SharedTrackEntry
@@ -41,7 +56,15 @@ import org.academy.internal.common.network.MusicJukeboxPackets
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+@EventBusSubscriber(Dist.CLIENT)
 object MusicApp : App {
+    @SubscribeEvent
+    fun registerSearchTextures(event: AddClientReloadListenersEvent) {
+        val textures = Minecraft.getInstance().textureManager
+        textures.registerForNextReload(MusicIcons.play)
+        textures.registerForNextReload(Icons.add)
+    }
+
     override fun createContext(): WidgetContext {
         return Context()
     }
@@ -62,34 +85,57 @@ object MusicApp : App {
     }
 
     private class Context : WidgetContext {
-        private var showingSearchResults = false
-        private var viewMode = ViewMode.NORMAL
-        private val listRevisionState = UiState(0)
-        private var playlistBuildContainer: LinearLayoutWidget? = null
-        private var playlistBuildKey: String? = null
-        private lateinit var searchBox: TextInputWidget
-        private lateinit var searchButton: ButtonWidget
-        private var settingsTitle: TextWidget? = null
-        private var moreIcon: ImageWidget? = null
-        private var roomNameBox: TextInputWidget? = null
-        private var inviteNameBox: TextInputWidget? = null
-        private var roomSearchBox: TextInputWidget? = null
-        private var roomShowingSearch = false
-        private val roomRevisionState = UiState(0)
+        private enum class Source { QUEUE, PRESETS, MINE, SEARCH, REQUESTS, INVITES }
 
-        private var roomStructureKey: String? = null
-        private var jukeboxShowingPlaylist = false
+        private val controls = MusicControls()
+        private val backend = MusicPlayerBackend.getInstance()
+        private val queries = mutableMapOf<ViewMode, String>()
+        private val searches = ViewMode.entries.associateWith { OnlineMusicManager.Search() }
+        private val sources = mutableMapOf(ViewMode.NORMAL to Source.MINE)
+        private val offsets = mutableMapOf<Pair<ViewMode, Source>, Float>()
+        private val source get() = sources[viewMode] ?: Source.QUEUE
+        private val room get() = RoomSessionController.roomState
+        private val broadcast get() = JukeboxSessionController.state
+        private var viewMode = ViewMode.NORMAL
+        private var settingsFrom = ViewMode.NORMAL
+        private var managing = false
+        private var confirmation: String? = null
+        private var inviting = false
+        private var leaving = false
         private var sharedAccountHint = ""
-        private var pendingRoomEntry: SharedTrackEntry? = null
-        private val viewRevisionState = UiState(0)
+        private lateinit var pages: FrameLayoutWidget
+        private lateinit var player: LinearLayoutWidget
+        private lateinit var library: FrameLayoutWidget
+        private lateinit var top: FrameLayoutWidget
+        private lateinit var menu: FrameLayoutWidget
+        private var input: TextInputWidget? = null
+        private var roomCode: String? = null
+        private var currentProvider = OnlineMusicManager.selectedProvider
+        private var lastListKey: Any? = null
+        private var lastHeaderKey: Any? = null
+        private val submissions = mutableMapOf<String, Long>()
+        private val feedback = UiState("")
+
+        private fun label(key: String) = L10n["app.academy.music_player.$key"]
+
+        private fun WidgetContainer.tool(
+            name: String, texture: Identifier, hint: String, width: Float = 22f, action: () -> Unit
+        ) = add(name, controls.icon(texture, hint, width, action))
+
+        private fun WidgetContainer.line(
+            value: String, width: Float = 0f, size: Float = 7f, name: String = nextChildName("text")
+        ) =
+            text(value, name) {
+                lp { size(width, 20f) }
+                if (width == 0f) weight(1f)
+                gravity = Gravity.CENTER_LEFT
+                textSize = size
+                ellipsize = Ellipsize.MARQUEE
+                marqueeFadeSize = 4f
+            }
+
         private val vinyl = createVinyl()
         private var lastVinylArtwork: Identifier? = null
-        private val playPauseIcon: ImageWidget = ImageWidget().apply {
-            bindState(MusicPlayerBackend.getInstance().uiState) { setTexture(getPlayPauseIcon()) }
-        }
-        private val playbackModeIcon: ImageWidget = ImageWidget().apply {
-            bindState(MusicPlayerBackend.getInstance().uiState) { setTexture(getPlaybackModeIcon()) }
-        }
         private val rot: ObjectAnimator = ObjectAnimator
             .ofFloat(
                 { vinyl.rotation },
@@ -105,204 +151,224 @@ object MusicApp : App {
                 repeatCount = ValueAnimator.INFINITE
             }
 
-        private lateinit var mainContainer: WidgetContainer
-
         override fun get(): Widget {
-            return createContent()
-        }
-
-        fun createContent(): FrameLayoutWidget {
-            return standaloneFrame {
-                lp {
-                    matchParent()
-                    paddingHorizontal(2f)
-                }
-
-                column("root", spacing = 1f) {
-                    lp {
-                        sizeMode(SizeMode.MATCH_PARENT)
-                    }
-
-                    row("bar_top", spacing = 2f) {
-                        lp {
-                            sizeMode(SizeMode.MATCH_PARENT, SizeMode.WRAP_CONTENT)
+            val root = object : FrameLayoutWidget() {
+                override fun dispatchEvent(event: InputEvent) {
+                    if (event.type == EventType.MOUSE_SCROLLED) {
+                        controls.cancel()
+                        if (confirmation != null) {
+                            confirmation = null
+                            renderList()
                         }
-
-                        button("button_back") {
-                            lp {
-                                size(R.ui.music_player.button_size, R.ui.music_player.button_size)
-                                margin(2f, 2f, 2f, 0f)
-                            }
-
-                            onClick { TerminalHud.INSTANCE.closeApp() }
-
-                            image(R.textures.gui.icon.arrow, "icon") {
-                                lp {
-                                    sizeMode(SizeMode.MATCH_PARENT)
-                                }
-                            }
-                        }
-
-                        searchBox = textBox(R.ui.music_player.search_max_length, "box_search") {
-                            lp {
-                                height(R.ui.music_player.row_height)
-                                gravity(Gravity.CENTER_VERTICAL)
-                                padding(2f, 0f)
-                            }
-
-                            weight(1f)
-                            gravity = Gravity.CENTER_VERTICAL
-
-                            enter { search(it) }
-                            clearOnEnter(false)
-                        }
-
-                        searchButton = createTextButton(L10n["app.academy.music_player.search"], 24f) {
-                            search(searchBox.text)
-                        }
-
-                        add("button_search", searchButton)
-
-                        settingsTitle = text(L10n["app.academy.music_player.settings.title"], "title_settings") {
-                            lp {
-                                height(R.ui.music_player.row_height)
-                                gravity(Gravity.CENTER)
-                            }
-
-                            weight(1f)
-                            gravity = Gravity.CENTER
-                            visibility = Widget.Visibility.GONE
-                        }
-
-                        button("button_room") {
-                            lp {
-                                size(R.ui.music_player.button_size, R.ui.music_player.button_size)
-                                margin(2f, 2f, 2f, 0f)
-                            }
-
-                            tooltipText = L10n["app.academy.music_player.room.title"]
-                            onClick {
-                                RoomSessionController.requestRoomList()
-                                setViewMode(ViewMode.ROOM)
-                            }
-
-                            image(R.textures.gui.icon.icon_connected, "icon") {
-                                lp {
-                                    sizeMode(SizeMode.MATCH_PARENT)
-                                }
-                            }
-                        }
-
-                        button("button_jukebox") {
-                            lp {
-                                size(R.ui.music_player.button_size, R.ui.music_player.button_size)
-                                margin(2f, 2f, 2f, 0f)
-                            }
-
-                            tooltipText = L10n["app.academy.music_player.jukebox.title"]
-                            onClick {
-                                JukeboxSessionController.requestState()
-                                setViewMode(ViewMode.JUKEBOX)
-                            }
-
-                            image(R.textures.gui.icon.menu, "icon") {
-                                lp {
-                                    sizeMode(SizeMode.MATCH_PARENT)
-                                }
-                            }
-                        }
-
-                        button("button_more") {
-                            lp {
-                                size(R.ui.music_player.button_size, R.ui.music_player.button_size)
-                                margin(2f, 2f, 2f, 0f)
-                            }
-
-                            onClick {
-                                setViewMode(if (viewMode == ViewMode.NORMAL) ViewMode.SETTINGS else ViewMode.NORMAL)
-                            }
-
-                            moreIcon = image(R.textures.gui.icon.more, "icon") {
-                                lp {
-                                    sizeMode(SizeMode.MATCH_PARENT)
-                                }
-                            }
+                        if (menu.isVisible()) {
+                            event.consume()
+                            return
                         }
                     }
-
-                    fill(R.ui.terminal_hud.primary_color, "line_split") {
-                        lp {
-                            height(1f)
-                            widthMode(SizeMode.MATCH_PARENT)
-                        }
+                    if (event is KeyEvent && event.type == EventType.KEY_PRESSED &&
+                        event.keyCode == InputConstants.KEY_ESCAPE && menu.isVisible()) {
+                        hideMenu()
+                        event.consume()
+                        return
                     }
-
-                    mainContainer = frame {
-                        lp {
-                            widthMode(SizeMode.MATCH_PARENT)
-                        }
-
-                        weight(1f)
-
-                        bindState(RoomSessionController.roomStateUi) { consumePendingRoomEntry() }
-
-                        add("content", createNormalView())
+                    super.dispatchEvent(event)
+                    if (event is KeyEvent && !event.isConsumed && event.type == EventType.KEY_PRESSED &&
+                        event.keyCode == InputConstants.KEY_ESCAPE && (managing || confirmation != null || inviting || leaving)) {
+                        resetActions()
+                        refresh(true)
+                        event.consume()
                     }
                 }
             }
+            root.lp { matchParent() }
+            lateinit var choices: LinearLayoutWidget
+            root.column("root") {
+                lp { matchParent(); paddingHorizontal(2f) }
+                top = frame { lp { widthMode(SizeMode.MATCH_PARENT); height(20f) } }
+                fill(R.ui.terminal_hud.primary_color, "line_split") {
+                    lp { widthMode(SizeMode.MATCH_PARENT); height(1f); margin(0f, 1f, 0f, 2f) }
+                }
+                pages = add("pages", object : FrameLayoutWidget() {
+                    override fun renderChildren(context: Canvas) {
+                        if (!menu.isVisible()) {
+                            super.renderChildren(context)
+                            return
+                        }
+                        val left = choices.getAbsoluteX() - getAbsoluteX()
+                        val bottom = choices.getAbsoluteY() + choices.height - getAbsoluteY()
+                        context.clipRect(0f, 0f, left, bottom)
+                        super.renderChildren(context)
+                        context.disableScissor()
+                        context.clipRect(0f, bottom, width, height)
+                        super.renderChildren(context)
+                        context.disableScissor()
+                    }
+                }) {
+                    lp { widthMode(SizeMode.MATCH_PARENT); height(0f) }
+                    weight(1f)
+                    player = add("personal", createNormalView())
+                }
+            }
+            menu = root.frame("menu") {
+                lp { matchParent() }
+                visibility = Widget.Visibility.GONE
+                add("outside", controls.button { hideMenu() }) {
+                    lp { matchParent() }
+                    background = null
+                }
+                choices = column("choices", spacing = 2f) {
+                    lp { size(78f, 68f); gravity(Gravity.TOP_RIGHT); margin(0f, 23f, 2f, 0f); padding(2f, 2f) }
+                    background = ColorDrawable(0x5F1F1F1F)
+                    for ((mode, title) in listOf(ViewMode.ROOM to "room.title", ViewMode.JUKEBOX to "jukebox.title", ViewMode.SETTINGS to "settings.title")) {
+                        add(mode.name, controls.button { navigate(mode) }) {
+                            lp { size(74f, 20f) }
+                            text(label(title)) {
+                                lp { matchParent() }
+                                gravity = Gravity.CENTER
+                                textSize = 7f
+                            }
+                        }
+                    }
+                }
+            }
+            controls.install(root)
+            buildBar()
+            root.bindState(RoomSessionController.roomStateUi) {
+                if (roomCode != room?.roomCode) {
+                    roomCode = room?.roomCode
+                    sources.remove(ViewMode.ROOM)
+                    offsets.keys.removeIf { it.first == ViewMode.ROOM }
+                    if (viewMode == ViewMode.ROOM) {
+                        feedback.value = ""
+                        resetActions()
+                        buildBar()
+                        refresh(true)
+                    }
+                }
+                if (viewMode == ViewMode.ROOM || viewMode == ViewMode.JUKEBOX) refresh()
+            }
+            root.bindState(JukeboxSessionController.jukeboxStateUi) {
+                if (viewMode == ViewMode.JUKEBOX) refresh()
+            }
+            root.bindState(SharedAccountClient.accountUi) {
+                if (viewMode == ViewMode.JUKEBOX && source == Source.PRESETS) refresh()
+            }
+            root.bindState(OnlineMusicManager.revisionState) {
+                if (currentProvider != OnlineMusicManager.selectedProvider) {
+                    currentProvider = OnlineMusicManager.selectedProvider
+                    searches.values.forEach {
+                        it.generation++
+                        it.results = emptyList()
+                        it.message = ""
+                    }
+                }
+                refresh()
+            }
+            root.bindState(backend.uiState) { if (source == Source.MINE) refresh() }
+            return root
         }
 
-        fun setViewMode(mode: ViewMode) {
+        private fun hideMenu() {
+            menu.visibility = Widget.Visibility.GONE
+            controls.cancel()
+        }
+
+        private fun resetActions() {
+            managing = false
+            confirmation = null
+            inviting = false
+            leaving = false
+            controls.cancel()
+        }
+
+        private fun navigate(mode: ViewMode) {
+            hideMenu()
+            if (viewMode == mode) return
+            if (mode == ViewMode.SETTINGS) settingsFrom = viewMode
+            resetActions()
+            feedback.value = ""
+            pages.removeChild("secondary")
             viewMode = mode
-            mainContainer.replace(
-                "content",
-                when (mode) {
-                    ViewMode.NORMAL -> createNormalView()
-                    ViewMode.SETTINGS -> createSettingsView()
-                    ViewMode.ROOM -> createRoomView()
-                    ViewMode.JUKEBOX -> createJukeboxView()
+            player.visibility = if (mode == ViewMode.NORMAL) Widget.Visibility.VISIBLE else Widget.Visibility.GONE
+            buildBar()
+            if (mode == ViewMode.SETTINGS) pages.add("secondary", createSettingsView())
+            refresh(true)
+            when (mode) {
+                ViewMode.ROOM -> RoomSessionController.requestRoomList()
+                ViewMode.JUKEBOX -> JukeboxSessionController.requestState()
+                else -> Unit
+            }
+        }
+
+        private fun buildBar() {
+            val page = viewMode
+            val lobby = page == ViewMode.ROOM && room == null
+            input = null
+            top.replace("bar", standaloneRow(2f) {
+                lp { matchParent() }
+                tool("back", Icons.arrow, label("settings.back"), 20f) {
+                    when (page) {
+                        ViewMode.NORMAL -> TerminalHud.INSTANCE.closeApp()
+                        ViewMode.SETTINGS -> navigate(settingsFrom)
+                        else -> navigate(ViewMode.NORMAL)
+                    }
                 }
-            )
-            updateTopBarMode()
+                if (page == ViewMode.SETTINGS) {
+                    line(label("settings.title"), size = 8f).gravity = Gravity.CENTER
+                } else {
+                    if (page != ViewMode.NORMAL) {
+                        line(label(if (page == ViewMode.ROOM) "room.title" else "jukebox.title"), 52f, 8f)
+                    }
+                    fun submit(value: String) {
+                        val query = value.trim()
+                        if (query.isEmpty()) return
+                        if (lobby) RoomSessionController.createRoom(query)
+                        else {
+                            offsets.remove(page to Source.SEARCH)
+                            OnlineMusicManager.search(query, searches.getValue(page))
+                            select(Source.SEARCH, true)
+                        }
+                    }
+                    input = textBox(64, "query") {
+                        lp { size(0f, 20f); padding(3f, 0f) }
+                        weight(1f)
+                        gravity = Gravity.CENTER_VERTICAL
+                        hintTextColor = 0xBCFFFFFF.toInt()
+                        hint = label(if (lobby) "room_name" else "search_hint")
+                        if (!lobby) {
+                            text = queries[page].orEmpty()
+                            setOnTextChanged { queries[page] = it }
+                        }
+                        enter { submit(it) }
+                        clearOnEnter(false)
+                    }
+                    tool("submit", if (lobby) Icons.add else Icons.search,
+                        label(if (lobby) "room.create" else "search"), 32f) { submit(input?.text.orEmpty()) }
+                }
+                tool("more", Icons.more, label("more"), 20f) {
+                    controls.cancel()
+                    menu.visibility = Widget.Visibility.VISIBLE
+                }
+            })
         }
 
-        private fun updateTopBarMode() {
-            val isNormal = viewMode == ViewMode.NORMAL
-            searchBox.isEnabled = isNormal
-            searchButton.isEnabled = isNormal
-            searchBox.visibility = if (isNormal) Widget.Visibility.VISIBLE else Widget.Visibility.GONE
-            searchButton.visibility = if (isNormal) Widget.Visibility.VISIBLE else Widget.Visibility.GONE
-            settingsTitle?.text = when (viewMode) {
-                ViewMode.SETTINGS -> L10n["app.academy.music_player.settings.title"]
-                ViewMode.ROOM -> L10n["app.academy.music_player.room.title"]
-                ViewMode.JUKEBOX -> L10n["app.academy.music_player.jukebox.title"]
-                ViewMode.NORMAL -> ""
-            }
-            settingsTitle?.visibility = if (isNormal) Widget.Visibility.GONE else Widget.Visibility.VISIBLE
-            moreIcon?.setTexture(if (isNormal) R.textures.gui.icon.more else R.textures.gui.icon.close)
-            moreIcon?.parent?.let {
-                (it as? ButtonWidget)?.tooltipText =
-                    if (isNormal) null else L10n["app.academy.music_player.settings.back"]
-            }
+        private fun select(next: Source, reset: Boolean = false) {
+            if (source == next && !reset) return
+            resetActions()
+            sources[viewMode] = next
+            feedback.value = ""
+            refresh(true)
+            if (next == Source.PRESETS) SharedAccountClient.requestPlaylist()
         }
 
-        fun createNormalView(): LinearLayoutWidget = standaloneRow {
+        fun createNormalView(): LinearLayoutWidget = standaloneRow(4f) {
             lp {
                 sizeMode(SizeMode.MATCH_PARENT)
             }
 
-            column {
-                text(L10n["app.academy.music_player.track_list"], "title_playlist")
-
-                scrollPanel(Orientation.VERTICAL, "area_list_music", createPlaylistPanel()) {
-                    lp {
-                        width(R.ui.music_player.list_width)
-                    }
-
-                    weight(1f)
-                }
+            library = frame {
+                lp { width(128f); heightMode(SizeMode.MATCH_PARENT) }
             }
-
             frame {
                 lp {
                     heightMode(SizeMode.MATCH_PARENT)
@@ -310,6 +376,13 @@ object MusicApp : App {
 
                 weight(1f)
 
+                text("", "feedback") {
+                    lp { widthMode(SizeMode.MATCH_PARENT); height(16f) }
+                    gravity = Gravity.CENTER
+                    textSize = 6f
+                    ellipsize = Ellipsize.MARQUEE
+                    bindState(feedback) { text = it }
+                }
                 add("vinyl", vinyl) {
                     lp {
                         size(R.ui.music_player.vinyl_size, R.ui.music_player.vinyl_size)
@@ -325,7 +398,7 @@ object MusicApp : App {
 
                 column("area_info") {
                     lp {
-                        size(R.ui.music_player.info_area_width, R.ui.music_player.info_area_height)
+                        size(R.ui.music_player.info_area_width, 60f)
                         margin(0f, 0f, 0f, 4f)
                         gravity(Gravity.CENTER_BOTTOM)
                     }
@@ -360,11 +433,15 @@ object MusicApp : App {
                             gravity = Gravity.CENTER
                         }
 
-                        bindState(MusicPlayerBackend.getInstance().uiState) {
+                        val updateMetadata: Widget.(Int) -> Unit = {
                             val mi = MusicPlayerBackend.getInstance().currentMusicInfo
-                            titleText.text = mi?.name ?: ""
-                            artistText.text = mi?.subtitle ?: ""
+                            val shared = sharedTimeline()?.entry()
+                            titleText.text = shared?.title() ?: mi?.name ?: ""
+                            artistText.text = shared?.artist() ?: mi?.subtitle ?: ""
                         }
+                        bindState(MusicPlayerBackend.getInstance().uiState, updateMetadata)
+                        bindState(RoomSessionController.roomStateUi, updateMetadata)
+                        bindState(JukeboxSessionController.jukeboxStateUi, updateMetadata)
                     }
 
                     row("area_info_progress", spacing = 4f) {
@@ -375,7 +452,7 @@ object MusicApp : App {
 
                         add("time_current", TextWidget("00:00").apply {
                             setFrameUpdate {
-                                text = formatTime(MusicPlayerBackend.getInstance().currentTime)
+                                text = formatTime(playbackPosition())
                                 true
                             }
                         }) {
@@ -392,7 +469,7 @@ object MusicApp : App {
 
                         add("duration_music", TextWidget("00:00").apply {
                             setFrameUpdate {
-                                text = formatTime(MusicPlayerBackend.getInstance().totalDuration)
+                                text = formatTime(playbackDuration())
                                 true
                             }
                         }) {
@@ -406,71 +483,31 @@ object MusicApp : App {
                         }
                     }
 
-                    row("area_control", spacing = 8f) {
-                        lp {
-                            widthMode(SizeMode.MATCH_PARENT)
-                            height(16f)
-                        }
-
+                    row("area_control", spacing = 4f) {
+                        lp { widthMode(SizeMode.MATCH_PARENT); height(20f) }
                         frame {
-                            lp {
-                                width(0f)
-                                heightMode(SizeMode.MATCH_PARENT)
-                            }
-
+                            lp { width(0f); heightMode(SizeMode.MATCH_PARENT) }
                             weight(1f)
-
-                            button("mode_playback") {
-                                lp {
-                                    size(R.ui.music_player.button_size, R.ui.music_player.button_size)
-                                    gravity(Gravity.CENTER_RIGHT)
-                                }
-
-                                onClick { MusicPlayerBackend.getInstance().cyclePlaybackMode() }
-
-                                add("icon", playbackModeIcon) {
-                                    sampler(FilterMode.LINEAR, false)
-                                }
+                            val mode = tool("mode", getPlaybackModeIcon(), label("mode"), 20f) {
+                                backend.cyclePlaybackMode()
                             }
+                            mode.lp { gravity(Gravity.CENTER_RIGHT) }
+                            mode.bindState(backend.uiState) { mode.glyph?.setTexture(getPlaybackModeIcon()) }
                         }
-
-                        button("previous") {
-                            lp {
-                                size(R.ui.music_player.button_size, R.ui.music_player.button_size)
-                                gravity(Gravity.CENTER)
-                            }
-
-                            onClick { runLocalTransport { MusicPlayerBackend.getInstance().playPrevious() } }
-
-                            image(R.textures.gui.app.music.previous) {
-                                sampler(FilterMode.LINEAR, false)
-                            }
+                        tool("previous", MusicIcons.previous, label("previous"), 20f) {
+                            previousTrack()
                         }
-
-                        button("play_pause") {
-                            lp {
-                                size(R.ui.music_player.button_size, R.ui.music_player.button_size)
-                                gravity(Gravity.CENTER)
-                            }
-
-                            onClick { runLocalTransport { MusicPlayerBackend.getInstance().togglePlayPause() } }
-
-                            add("icon", playPauseIcon) {
-                                sampler(FilterMode.LINEAR, false)
-                            }
+                        val play = tool("play_pause", MusicIcons.play, label("action.play"), 20f, ::togglePlayback)
+                        val updatePlay: Widget.(Int) -> Unit = {
+                            val playing = isPlaying
+                            play.changeIcon(if (playing) MusicIcons.pause else MusicIcons.play,
+                                label(if (playing) "pause" else "action.play"))
                         }
-
-                        button("next") {
-                            lp {
-                                size(R.ui.music_player.button_size, R.ui.music_player.button_size)
-                                gravity(Gravity.CENTER)
-                            }
-
-                            onClick { runLocalTransport { MusicPlayerBackend.getInstance().playNext() } }
-
-                            image(R.textures.gui.app.music.next) {
-                                sampler(FilterMode.LINEAR, false)
-                            }
+                        play.bindState(backend.uiState, updatePlay)
+                        play.bindState(RoomSessionController.roomStateUi, updatePlay)
+                        play.bindState(JukeboxSessionController.jukeboxStateUi, updatePlay)
+                        tool("next", MusicIcons.next, label("next"), 20f) {
+                            nextTrack()
                         }
 
                         frame {
@@ -486,14 +523,6 @@ object MusicApp : App {
                     }
                 }
             }
-        }
-
-        fun createPlaylistPanel(): LinearLayoutWidget = LinearLayoutWidget().apply {
-            orientation = Orientation.VERTICAL
-            bindState(OnlineMusicManager.revisionState) { rebuildSearchAndPlaylist(this as LinearLayoutWidget) }
-            bindState(MusicPlayerBackend.getInstance().uiState) { rebuildSearchAndPlaylist(this as LinearLayoutWidget) }
-            bindState(listRevisionState) { rebuildSearchAndPlaylist(this as LinearLayoutWidget) }
-            bindState(JukeboxSessionController.jukeboxStateUi) { rebuildSearchAndPlaylist(this as LinearLayoutWidget) }
         }
 
         private fun createSettingsView(): ScrollPanelWidget {
@@ -565,8 +594,8 @@ object MusicApp : App {
                 }
             }
             val bg = StateListDrawable()
-            bg.addState(Widget.SELECTED, ColorDrawable(R.ui.terminal_hud.control_active_color))
-            bg.addState(Widget.HOVERED, ColorDrawable(R.ui.terminal_hud.control_hover_color))
+            bg.addState(Widget.SELECTED, ColorDrawable(0x18FFFFFF))
+            bg.addState(Widget.HOVERED, ColorDrawable(0x0CFFFFFF))
             bg.setDefault(ColorDrawable(0))
             radio.background = bg
             return radio
@@ -842,271 +871,6 @@ object MusicApp : App {
             OnlineMusicManager.Provider.NETEASE -> L10n["app.academy.music_player.provider.netease"]
         }
 
-        private fun rebuildSearchAndPlaylist(container: LinearLayoutWidget) {
-            val backend = MusicPlayerBackend.getInstance()
-            val key = buildString {
-                append(showingSearchResults).append('|')
-                append(backend.currentTrackIndex).append('|')
-                append(backend.playlistRevision).append('|')
-                append(OnlineMusicManager.revisionState.value).append('|')
-                append(JukeboxSessionController.state?.enabled).append('|')
-            }
-            if (container === playlistBuildContainer && key == playlistBuildKey) return
-            playlistBuildContainer = container
-            playlistBuildKey = key
-
-            container.apply {
-                clearChildren()
-
-                lp {
-                    paddingLeft(1f)
-                }
-
-                if (showingSearchResults) {
-                    add(
-                        "list_return", createTextButton(
-                            L10n["app.academy.music_player.back_to_list"], 24f, 0.65f
-                        ) {
-                            showingSearchResults = false
-                            listRevisionState.value += 1
-                        }) {
-                        lp {
-                            widthMode(SizeMode.MATCH_PARENT)
-                            height(14f)
-                        }
-                    }
-
-                    text(L10n["app.academy.music_player.search_results"], "title_search") {
-                        lp {
-                            widthMode(SizeMode.MATCH_PARENT)
-                            height(10f)
-                        }
-                    }
-
-                    OnlineMusicManager.searchResults.forEachIndexed { index, entry ->
-                        val description = (if (entry.vip) "[VIP] " else "") + entry.title + " - " + entry.artist
-                        column("result_$index", spacing = 1f) {
-                            lp {
-                                widthMode(SizeMode.MATCH_PARENT)
-                                height(28f)
-                            }
-
-                            text(description, "name") {
-                                lp {
-                                    widthMode(SizeMode.MATCH_PARENT)
-                                    height(11f)
-                                    gravity(Gravity.CENTER_LEFT)
-                                }
-
-                                textSize = 6f
-                                ellipsize = Ellipsize.MARQUEE
-                                marqueeFadeSize = 6f
-                                tooltipText = description
-                                gravity = Gravity.CENTER_LEFT
-                            }
-
-                            row("actions", spacing = 2f) {
-                                lp {
-                                    widthMode(SizeMode.MATCH_PARENT)
-                                    height(14f)
-                                }
-
-                                add(
-                                    "add", createActionButton(
-                                        R.textures.gui.icon.add,
-                                        L10n["app.academy.music_player.action.add"],
-                                        size = 13f
-                                    ) {
-                                        OnlineMusicManager.add(entry)
-                                    })
-
-                                add(
-                                    "play", createActionButton(
-                                        R.textures.gui.app.music.play,
-                                        L10n["app.academy.music_player.action.play"],
-                                        size = 13f
-                                    ) {
-                                        OnlineMusicManager.add(entry, true)
-                                    })
-
-                                add(
-                                    "room", createActionButton(
-                                        R.textures.gui.icon.icon_connected,
-                                        L10n["app.academy.music_player.action.add_to_room"],
-                                        size = 13f
-                                    ) {
-                                        sendToRoomOrOpenView(entry.toSharedTrackEntry())
-                                    })
-
-                                if (JukeboxSessionController.state?.enabled == true) {
-                                    add(
-                                        "request", createActionButton(
-                                            R.textures.gui.icon.arrow_foward,
-                                            L10n["app.academy.music_player.jukebox.action.request"],
-                                            size = 13f
-                                        ) {
-                                            JukeboxSessionController.requestTrack(entry.toSharedTrackEntry())
-                                        })
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    MusicPlayerBackend.getInstance().playlist.forEachIndexed { index, mediaInfo ->
-                        val isCurrent = index == MusicPlayerBackend.getInstance().currentTrackIndex
-                        add("track_$index", ButtonWidget()) {
-                            lp {
-                                widthMode(SizeMode.MATCH_PARENT)
-                                height(16f)
-                            }
-
-                            background = createTrackBackground(isCurrent)
-                            isSelected = isCurrent
-                            onClick { runLocalTransport { MusicPlayerBackend.getInstance().play(index) } }
-
-                            add("content", standaloneRow(spacing = 2f) {
-                                lp {
-                                    sizeMode(SizeMode.MATCH_PARENT, SizeMode.MATCH_PARENT)
-                                }
-
-                                image(AlbumArtworkCache.textureFor(mediaInfo), "icon") {
-                                    lp {
-                                        size(12f, 12f)
-                                        gravity(Gravity.CENTER)
-                                    }
-
-                                    sampler(FilterMode.LINEAR, false)
-                                }
-
-                                column("info") {
-                                    lp {
-                                        heightMode(SizeMode.MATCH_PARENT)
-                                        gravity(Gravity.CENTER)
-                                    }
-
-                                    weight(1f)
-
-                                    add("top", EmptyWidget()) {
-                                        weight(1f)
-                                    }
-
-                                    text(mediaInfo.name, "name") {
-                                        lp {
-                                            widthMode(SizeMode.MATCH_PARENT)
-                                            gravity(Gravity.CENTER_LEFT)
-                                        }
-
-                                        textSize = 6f
-                                        ellipsize = Ellipsize.MARQUEE
-                                        marqueeFadeSize = 6f
-                                        gravity = Gravity.CENTER_LEFT
-                                    }
-
-                                    text(mediaInfo.subtitle, "author") {
-                                        lp {
-                                            widthMode(SizeMode.MATCH_PARENT)
-                                            gravity(Gravity.CENTER_LEFT)
-                                        }
-
-                                        textSize = 4f
-                                        ellipsize = Ellipsize.MARQUEE
-                                        marqueeFadeSize = 6f
-                                        gravity = Gravity.CENTER_LEFT
-                                    }
-
-                                    add("bottom", EmptyWidget()) {
-                                        weight(1f)
-                                    }
-                                }
-
-                                text(formatTime(mediaInfo.durationSeconds.toFloat()), "duration") {
-                                    lp {
-                                        width(16f)
-                                        height(0f)
-                                        gravity(Gravity.CENTER)
-                                    }
-
-                                    scaleX = 0.6f
-                                    scaleY = 0.6f
-                                    gravity = Gravity.CENTER
-                                }
-
-                                val sharedEntry = mediaInfo.toSharedTrackEntry()
-                                if (sharedEntry != null) {
-                                    add(
-                                        "room", createActionButton(
-                                            R.textures.gui.icon.icon_connected,
-                                            L10n["app.academy.music_player.action.add_to_room"],
-                                            10f,
-                                            Gravity.CENTER
-                                        ) {
-                                            sendToRoomOrOpenView(sharedEntry)
-                                        })
-                                    if (JukeboxSessionController.state?.enabled == true) {
-                                        add(
-                                            "request", createActionButton(
-                                                R.textures.gui.icon.arrow,
-                                                L10n["app.academy.music_player.jukebox.action.request"],
-                                                10f,
-                                                Gravity.CENTER
-                                            ) {
-                                                JukeboxSessionController.requestTrack(sharedEntry)
-                                            })
-                                    }
-                                }
-                                if (mediaInfo.provider != "local") {
-                                    add(
-                                        "remove", createActionButton(
-                                            R.textures.gui.icon.close,
-                                            L10n["app.academy.music_player.action.remove"],
-                                            8f,
-                                            Gravity.CENTER
-                                        ) {
-                                            OnlineMusicManager.remove(mediaInfo)
-                                        })
-                                }
-                            })
-                        }
-                    }
-                }
-            }
-        }
-
-        private fun search(query: String) {
-            if (query.isBlank()) return
-            showingSearchResults = true
-            listRevisionState.value += 1
-            OnlineMusicManager.search(query)
-        }
-
-        private fun createTextButton(
-            text: String,
-            width: Float,
-            textScale: Float = 0.65f,
-            height: Float = R.ui.music_player.row_height,
-            action: () -> Unit
-        ): ButtonWidget {
-            return ButtonWidget().apply {
-                lp {
-                    size(width, height)
-                    gravity(Gravity.CENTER)
-                }
-
-                onClick { action() }
-
-                text(text) {
-                    lp {
-                        sizeMode(SizeMode.MATCH_PARENT)
-                        gravity(Gravity.CENTER)
-                    }
-
-                    scaleX = textScale
-                    scaleY = textScale
-                    gravity = Gravity.CENTER
-                }
-            }
-        }
-
         private fun createStyledButton(
             text: String,
             width: Float,
@@ -1115,17 +879,15 @@ object MusicApp : App {
             tooltip: String? = null,
             action: () -> Unit
         ): ButtonWidget {
-            val b = ButtonWidget()
+            val b = controls.button(tooltip, action)
             b.lp {
                 size(width, height)
             }
             val bg = StateListDrawable()
-            bg.addState(Widget.PRESSED, ColorDrawable(R.ui.terminal_hud.control_active_color))
-            bg.addState(Widget.HOVERED, ColorDrawable(R.ui.terminal_hud.control_hover_color))
-            bg.setDefault(ColorDrawable(R.ui.terminal_hud.control_base_color))
+            bg.addState(Widget.PRESSED, ColorDrawable(0x18FFFFFF))
+            bg.addState(Widget.HOVERED, ColorDrawable(0x0CFFFFFF))
+            bg.setDefault(ColorDrawable(0))
             b.background = bg
-            if (tooltip != null) b.tooltipText = tooltip
-            b.onClick { action() }
             b.add("text", TextWidget(text)) {
                 lp {
                     sizeMode(SizeMode.MATCH_PARENT)
@@ -1139,42 +901,13 @@ object MusicApp : App {
             return b
         }
 
-        private fun createActionButton(
-            texture: Identifier,
-            tooltip: String,
-            size: Float = 22f,
-            gravity: Int = Gravity.CENTER_VERTICAL,
-            action: () -> Unit
-        ): ButtonWidget {
-            val b = ButtonWidget()
-            b.lp {
-                size(size, size)
-                gravity(gravity)
-            }
-            b.tooltipText = tooltip
-            b.onClick { action() }
-            b.add("icon", ImageWidget(IdentifierTextureSource(texture))) {
-                lp {
-                    size(size * 0.45f, size * 0.45f)
-                    gravity(Gravity.CENTER)
-                }
-
-                sampler(FilterMode.LINEAR, false)
-                if (texture == R.textures.gui.app.music.play) {
-                    translationX = size * 1.25f / 22f
-                    translationY = -size * 0.9f / 22f
-                }
-            }
-            return b
-        }
-
         private fun createTrackBackground(isCurrent: Boolean): StateListDrawable {
             val bg = StateListDrawable()
             if (isCurrent) {
-                bg.addState(Widget.SELECTED, ColorDrawable(R.ui.terminal_hud.control_active_color))
+                bg.addState(Widget.SELECTED, ColorDrawable(0x18FFFFFF))
             }
-            bg.addState(Widget.HOVERED, ColorDrawable(R.ui.terminal_hud.control_hover_color))
-            bg.setDefault(ColorDrawable(R.ui.terminal_hud.control_base_color))
+            bg.addState(Widget.HOVERED, ColorDrawable(0x0CFFFFFF))
+            bg.setDefault(ColorDrawable(0))
             return bg
         }
 
@@ -1319,8 +1052,8 @@ object MusicApp : App {
                 init {
                     setFrameUpdate {
                         if (!isDragging) {
-                            val musicPlayerBackend = MusicPlayerBackend.getInstance()
-                            val progress = musicPlayerBackend.currentTime / musicPlayerBackend.totalDuration
+                            val duration = playbackDuration()
+                            val progress = if (duration > 0f) playbackPosition() / duration else 0f
                             setProgress(min + progress * (max - min))
                         }
                         true
@@ -1338,8 +1071,15 @@ object MusicApp : App {
                 override fun onStartTrackingTouch(seekBar: SeekBarWidget) {}
 
                 override fun onStopTrackingTouch(seekBar: SeekBarWidget) {
-                    val musicPlayerBackend = MusicPlayerBackend.getInstance()
-                    musicPlayerBackend.seek(progressBar.progress / progressBar.max)
+                    val fraction = ((progressBar.progress - progressBar.min) /
+                            (progressBar.max - progressBar.min)).coerceIn(0f, 1f)
+                    when {
+                        RoomSessionController.roomState != null ->
+                            RoomSessionController.seekTo(fraction * playbackDuration())
+                        isJukeboxPlayback() ->
+                            OnlineMusicManager.notifyStatus(L10n["app.academy.music_player.transport.shared_hint"])
+                        else -> runLocalControl { MusicPlayerBackend.getInstance().seek(fraction) }
+                    }
                 }
             })
             return progressBar
@@ -1413,12 +1153,7 @@ object MusicApp : App {
         }
 
         val isPlaying: Boolean
-            get() = MusicPlayerBackend.getInstance().isPlaying
-
-        fun getPlayPauseIcon(): Identifier {
-            return if (isPlaying) R.textures.gui.app.music.pause
-            else R.textures.gui.app.music.play
-        }
+            get() = sharedTimeline()?.playing() ?: backend.isPlaying
 
         fun getPlaybackModeIcon(): Identifier {
             val musicPlayerBackend = MusicPlayerBackend.getInstance()
@@ -1464,723 +1199,521 @@ object MusicApp : App {
             return "%02d:%02d".format((totalSeconds / 60).toInt(), (totalSeconds % 60).toInt())
         }
 
-        private fun createRoomView(): FrameLayoutWidget {
-            return standaloneFrame {
-                lp {
-                    matchParent()
-                }
+        private lateinit var header: FrameLayoutWidget
+        private lateinit var listHost: FrameLayoutWidget
+        private var bodyKey: String? = null
 
-                add("content_room", FrameLayoutWidget()) {
-                    lp {
-                        sizeMode(SizeMode.MATCH_PARENT)
-                    }
-
-                    bindState(RoomSessionController.roomStateUi) {
-                        val key = currentRoomStructureKey()
-                        if (key != roomStructureKey) {
-                            roomStructureKey = key
-                            replace("body_room", buildRoomContent())
-                        }
-                    }
-                    bindState(roomRevisionState) { replace("body_room", buildRoomContent()) }
-
-                    add("body_room", buildRoomContent())
-                }
-            }
-        }
-
-        private fun currentRoomStructureKey(): String {
-            val state = RoomSessionController.roomState ?: return "lobby"
-            return "inside:${state.roomCode}:${state.roomName}:${state.isHost}:${state.hostName}"
-        }
-
-        private fun buildRoomContent(): Widget {
-            return if (RoomSessionController.roomState == null) buildRoomLobby() else buildRoomInside()
-        }
-
-        private fun buildRoomLobby(): LinearLayoutWidget {
-            return standaloneColumn(spacing = 2f) {
-                lp {
-                    sizeMode(SizeMode.MATCH_PARENT)
-                    padding(2f, 2f)
-                }
-
-                row("area_create", spacing = 2f) {
-                    lp {
-                        widthMode(SizeMode.MATCH_PARENT)
-                        height(14f)
-                    }
-
-                    roomNameBox = textBox(R.ui.music_player.search_max_length, "box_name_room") {
-                        lp {
-                            width(0f)
-                            height(14f)
-                            gravity(Gravity.CENTER_VERTICAL)
-                            padding(2f, 0f)
-                        }
-
-                        weight(1f)
-                        gravity = Gravity.CENTER_VERTICAL
-
-                        enter { createRoomFromInput(it) }
-                        clearOnEnter(false)
-                    }
-
-                    add("create", createStyledButton(L10n["app.academy.music_player.room.create"], 38f, 14f) {
-                        createRoomFromInput(roomNameBox?.text)
-                    }) {
-                        lp {
-                            gravity(Gravity.CENTER)
-                        }
-                    }
-
-                    add("refresh", createStyledButton(L10n["app.academy.music_player.room.refresh"], 28f, 14f) {
-                        RoomSessionController.requestRoomList()
-                    }) {
-                        lp {
-                            gravity(Gravity.CENTER)
-                        }
-                    }
-                }
-
-                add("invites_pending", createPendingPanel(onlyApply = false))
-
-                text(L10n["app.academy.music_player.room.list.title"], "title_list") {
-                    lp {
-                        widthMode(SizeMode.MATCH_PARENT)
-                        height(10f)
-                    }
-                }
-
-                scrollPanel(Orientation.VERTICAL, "list_room", createRoomListPanel()) {
-                    lp {
-                        widthMode(SizeMode.MATCH_PARENT)
-                    }
-
-                    weight(1f)
-                }
-            }
-        }
-
-        private fun createRoomListPanel(): LinearLayoutWidget {
-            return LinearLayoutWidget().apply {
-                orientation = Orientation.VERTICAL
-                bindState(RoomSessionController.roomStateUi) { rebuildRoomList(this as LinearLayoutWidget) }
-            }
-        }
-
-        private fun createPendingPanel(onlyApply: Boolean): LinearLayoutWidget {
-            return LinearLayoutWidget().apply {
-                lp {
-                    widthMode(SizeMode.MATCH_PARENT)
-                    heightMode(SizeMode.WRAP_CONTENT)
-                }
-
-                orientation = Orientation.VERTICAL
-                spacing = 2f
-
-                bindState(RoomSessionController.roomStateUi) {
-                    rebuildPendingPanel(
-                        this as LinearLayoutWidget,
-                        onlyApply
-                    )
-                }
-            }
-        }
-
-        private fun rebuildPendingPanel(container: LinearLayoutWidget, onlyApply: Boolean) {
-            container.apply {
-                clearChildren()
-                val notices = RoomSessionController.pendingNotices.filter { it.apply() == onlyApply }
-                notices.forEachIndexed { index, notice ->
-                    add("invite_pending_$index", standaloneRow(spacing = 2f) {
-                        lp {
-                            widthMode(SizeMode.MATCH_PARENT)
-                            height(12f)
-                        }
-
-                        text(
-                            String.format(
-                                L10n[
-                                    if (notice.apply()) "app.academy.music_player.room.apply_card"
-                                    else "app.academy.music_player.room.invite_card"
-                                ],
-                                notice.otherPlayer(),
-                                notice.roomName()
-                            ),
-                            "text"
-                        ) {
-                            lp {
-                                width(0f)
-                                height(0f)
-                                gravity(Gravity.CENTER_LEFT)
-                            }
-
+        private fun refresh(force: Boolean = false) {
+            if (viewMode == ViewMode.SETTINGS) return
+            val server = viewMode == ViewMode.JUKEBOX
+            val inside = viewMode == ViewMode.ROOM && room != null
+            val layout = "$viewMode:$inside:${if (server) broadcast?.enabled else false}"
+            if (bodyKey != layout || force) {
+                bodyKey = layout
+                lastHeaderKey = null
+                lastListKey = null
+                if (viewMode == ViewMode.NORMAL) {
+                    library.clearChildren()
+                    header = library.frame { lp { widthMode(SizeMode.MATCH_PARENT); height(20f) } }
+                    listHost = library.frame { lp { matchParent(); margin(0f, 20f, 0f, 0f) } }
+                } else {
+                    pages.replace("secondary", standaloneColumn(2f) {
+                        lp { matchParent() }
+                        header = frame { lp { widthMode(SizeMode.MATCH_PARENT); height(if (server || inside) 64f else 20f) } }
+                        row {
+                            lp { widthMode(SizeMode.MATCH_PARENT); height(0f) }
                             weight(1f)
-                            scaleX = 0.58f
-                            scaleY = 0.58f
-                            gravity = Gravity.CENTER_LEFT
-                        }
-
-                        add(
-                            "accept", createStyledButton(
-                                L10n["ui.academy.music_room.accept"], 30f, 11f, 0.58f
-                            ) {
-                                RoomSessionController.respondToken(notice.token(), true)
-                            }) {
-                            lp {
-                                gravity(Gravity.CENTER)
+                            if (inside) {
+                                scrollPanel(name = "members", content = standaloneColumn members@{
+                                    lp { widthMode(SizeMode.MATCH_PARENT); heightMode(SizeMode.WRAP_CONTENT) }
+                                    var key: Any? = null
+                                    bindState(RoomSessionController.roomStateUi) {
+                                        val state = room
+                                        val next = state?.members to state?.hostName
+                                        if (key != next) {
+                                            key = next
+                                            this@members.clearChildren()
+                                            state?.members?.forEach {
+                                                line(if (it == state.hostName) "◆ $it" else it, 76f, 6f)
+                                            }
+                                        }
+                                    }
+                                }) { lp { size(76f, 0f); heightMode(SizeMode.MATCH_PARENT); margin(0f, 0f, 4f, 0f) } }
                             }
-                        }
-
-                        add(
-                            "reject", createStyledButton(
-                                L10n["ui.academy.music_room.reject"], 30f, 11f, 0.58f
-                            ) {
-                                RoomSessionController.respondToken(notice.token(), false)
-                            }) {
-                            lp {
-                                gravity(Gravity.CENTER)
-                            }
+                            listHost = frame { lp { width(0f); heightMode(SizeMode.MATCH_PARENT) }; weight(1f) }
                         }
                     })
                 }
             }
+            val state = room
+            val jb = broadcast
+            val h = when (viewMode) {
+                ViewMode.NORMAL -> listOf(source, searches.getValue(viewMode).results.size, managing)
+                ViewMode.ROOM -> listOf(state?.roomName, state?.hostName, state?.members?.size, state?.isHost,
+                    state?.queue?.entries()?.size, state?.timeline?.entry(), RoomSessionController.expectedPlaying(),
+                    RoomSessionController.pendingNotices.size, RoomSessionController.roomList.size, inviting, leaving)
+                ViewMode.JUKEBOX -> listOf(jb?.mode, jb?.voteCount, jb?.voteThreshold, jb?.voteActive,
+                    jb?.timeline?.entry(), jb?.queue?.entries()?.size, JukeboxSessionController.subscribed, roomCode)
+                else -> emptyList()
+            }
+            if (lastHeaderKey != h) {
+                lastHeaderKey = h
+                header.replace("content", buildHeader())
+            }
+            val search = searches.getValue(viewMode)
+            val key = when {
+                viewMode == ViewMode.ROOM && state == null -> RoomSessionController.roomList to RoomSessionController.pendingNotices
+                source == Source.MINE -> backend.playlistRevision to backend.currentTrackIndex
+                source == Source.SEARCH -> search.message to search.results
+                source == Source.PRESETS -> SharedAccountClient.serverPlaylist
+                source == Source.REQUESTS -> RoomSessionController.pendingNotices
+                server -> jb?.queue
+                else -> state?.queue
+            }
+            if (key != lastListKey || force) {
+                lastListKey = key
+                confirmation = null
+                renderList()
+            }
         }
 
-        private fun rebuildRoomList(container: LinearLayoutWidget) {
-            container.apply {
-                clearChildren()
-                val rooms = RoomSessionController.roomList
-                if (rooms.isEmpty()) {
-                    text(L10n["app.academy.music_player.room.list.empty"], "empty") {
-                        lp {
-                            widthMode(SizeMode.MATCH_PARENT)
-                            height(12f)
-                            gravity(Gravity.CENTER)
-                        }
-
-                        scaleX = 0.62f
-                        scaleY = 0.62f
-                        gravity = Gravity.CENTER
-                    }
-                    return
+        private fun WidgetContainer.tab(name: String, title: String, target: Source, width: Float = 52f) {
+            add(name, controls.button { select(target) }) {
+                lp { size(width, 20f) }
+                text(title) {
+                    lp { matchParent() }
+                    textSize = 6.5f
+                    gravity = Gravity.CENTER
+                    alpha = if (source == target) 1f else 0.72f
                 }
-                rooms.forEachIndexed { index, room ->
-                    add("room_$index", ButtonWidget()) {
-                        lp {
-                            widthMode(SizeMode.MATCH_PARENT)
-                            height(16f)
-                        }
-
-                        background = createTrackBackground(false)
-
-                        add("content", standaloneRow(spacing = 2f) {
-                            lp {
-                                sizeMode(SizeMode.MATCH_PARENT, SizeMode.MATCH_PARENT)
-                            }
-
-                            text("[${room.code()}]", "code") {
-                                lp {
-                                    width(22f)
-                                    height(0f)
-                                    gravity(Gravity.CENTER)
-                                }
-
-                                scaleX = 0.62f
-                                scaleY = 0.62f
-                                gravity = Gravity.CENTER
-                            }
-
-                            column("info") {
-                                lp {
-                                    heightMode(SizeMode.MATCH_PARENT)
-                                    gravity(Gravity.CENTER)
-                                }
-
-                                weight(1f)
-
-                                add("name", createMarqueeText(room.name()).apply {
-                                    textSize = 6f
-                                }) {
-                                    lp {
-                                        widthMode(SizeMode.MATCH_PARENT)
-                                        gravity(Gravity.CENTER_LEFT)
-                                    }
-
-                                    gravity = Gravity.CENTER_LEFT
-                                }
-
-                                text(
-                                    "${room.hostName()} · ${room.memberCount()}",
-                                    "sub"
-                                ) {
-                                    lp {
-                                        widthMode(SizeMode.MATCH_PARENT)
-                                        gravity(Gravity.CENTER_LEFT)
-                                    }
-
-                                    textSize = 4f
-                                    gravity = Gravity.CENTER_LEFT
-                                }
-                            }
-
-                            add(
-                                "apply", createStyledButton(
-                                    L10n["app.academy.music_player.room.apply"], 34f, 12f, 0.58f
-                                ) {
-                                    RoomSessionController.applyRoom(room.code())
-                                }) {
-                                lp {
-                                    size(34f, 12f)
-                                    gravity(Gravity.CENTER)
-                                }
-                            }
-                        })
-                    }
+                if (source == target) fill(-1) {
+                    lp { widthMode(SizeMode.MATCH_PARENT); height(1f); gravity(Gravity.CENTER_BOTTOM) }
                 }
             }
         }
 
-        private fun buildRoomInside(): LinearLayoutWidget {
-            val state = RoomSessionController.roomState ?: return buildRoomLobby()
-            return standaloneColumn(spacing = 2f) {
-                lp {
-                    sizeMode(SizeMode.MATCH_PARENT)
-                    padding(2f, 2f)
-                }
+        private fun WidgetContainer.manage() {
+            tool("manage", if (managing) Icons.close else Icons.menu,
+                label(if (managing) "done" else "manage"), 28f) {
+                managing = !managing
+                confirmation = null
+                refresh(true)
+            }
+        }
 
-                row("header", spacing = 2f) {
-                    lp {
-                        widthMode(SizeMode.MATCH_PARENT)
-                        height(14f)
-                    }
-
-                    add("name", createMarqueeText("${state.roomName} [${state.roomCode}]")) {
-                        lp {
-                            width(0f)
-                            height(0f)
-                            gravity(Gravity.CENTER_LEFT)
-                        }
-
-                        weight(1f)
-                        gravity = Gravity.CENTER_LEFT
-                    }
-
-                    text(
-                        "${L10n["app.academy.music_player.room.host_label"]}: ${state.hostName}",
-                        "host"
-                    ) {
-                        lp {
-                            height(0f)
-                            gravity(Gravity.CENTER)
-                        }
-
-                        scaleX = 0.62f
-                        scaleY = 0.62f
-                        gravity = Gravity.CENTER
-                    }
-
-                    add("leave", createStyledButton(L10n["app.academy.music_player.room.leave"], 42f, 14f) {
-                        RoomSessionController.leaveRoom()
-                    }) {
-                        lp {
-                            gravity(Gravity.CENTER)
-                        }
+        private fun buildHeader() = standaloneColumn(2f) {
+            lp { matchParent() }
+            val state = room
+            val jb = broadcast
+            val server = viewMode == ViewMode.JUKEBOX
+            if (viewMode == ViewMode.NORMAL) {
+                row(spacing = 2f) {
+                    lp { widthMode(SizeMode.MATCH_PARENT); height(20f) }
+                    if (source == Source.SEARCH) {
+                        tool("return", Icons.arrow, label("back_to_list")) { select(Source.MINE) }
+                        line(label("search_results") + " (${searches.getValue(viewMode).results.size})", name = "search_count")
+                    } else {
+                        line(label("track_list"), size = 8f)
+                        manage()
                     }
                 }
-
-                if (state.isHost) {
-                    add("applies_pending", createPendingPanel(onlyApply = true))
+                return@standaloneColumn
+            }
+            if (!server && state == null) {
+                row(spacing = 2f) {
+                    lp { widthMode(SizeMode.MATCH_PARENT); height(20f) }
+                    tab("rooms", label("room.list.title") + " (" + RoomSessionController.roomList.size + ")", Source.QUEUE, 70f)
+                    tab("invites", label("invites") + " (" + RoomSessionController.pendingNotices.count { !it.apply() } + ")", Source.INVITES)
+                    line("", size = 6f).apply { bindState(feedback) { text = it } }
+                    tool("refresh", Icons.refresh, label("room.refresh"), 32f, RoomSessionController::requestRoomList)
                 }
-
-                row("body", spacing = 2f) {
-                    lp {
-                        widthMode(SizeMode.MATCH_PARENT)
-                        height(0f)
+                return@standaloneColumn
+            }
+            if (server && jb?.enabled != true) {
+                row {
+                    lp { widthMode(SizeMode.MATCH_PARENT); height(20f) }
+                    line(label(if (jb == null) "loading" else "jukebox.disabled"))
+                    tool("refresh", Icons.refresh, label("room.refresh"), 32f, JukeboxSessionController::requestState)
+                }
+                return@standaloneColumn
+            }
+            row(spacing = 2f) {
+                lp { widthMode(SizeMode.MATCH_PARENT); height(20f) }
+                if (server && jb != null) {
+                    val subscribed = JukeboxSessionController.subscribed
+                    val mode = when (jb.mode) {
+                        MusicJukeboxPackets.MODE_PRESET -> "jukebox.mode_preset"
+                        MusicJukeboxPackets.MODE_JUKEBOX -> "jukebox.mode_jukebox"
+                        else -> "jukebox.mode_idle"
                     }
-
-                    weight(1f)
-
-                    column("members") {
-                        lp {
-                            width(R.ui.music_player.members_width)
-                            heightMode(SizeMode.MATCH_PARENT)
-                        }
-
-                        add("title_members", createRoomMembersTitle())
-
-                        scrollPanel(Orientation.VERTICAL, "list_member", createMemberPanel()) {
-                            lp {
-                                widthMode(SizeMode.MATCH_PARENT)
-                            }
-
+                    line(label(mode) + " · " + label(when {
+                        !subscribed -> "muted"
+                        state != null -> "room_priority"
+                        else -> "listening"
+                    }))
+                    tool("listen", MusicIcons.volume, label(if (subscribed) "jukebox.mute" else "jukebox.listen"), 30f) {
+                        JukeboxSessionController.setSubscribed(!JukeboxSessionController.subscribed)
+                    }.glyph?.alpha = if (subscribed) 1f else 0.45f
+                    if (jb.voteActive) line("${jb.voteCount}/${jb.voteThreshold}", 34f)
+                    if (subscribed && jb.timeline != null) {
+                        tool("vote", MusicIcons.next, label("jukebox.vote_skip"), 32f, JukeboxSessionController::voteSkip)
+                    }
+                    tool("refresh", Icons.refresh, label("room.refresh"), 32f, JukeboxSessionController::requestState)
+                } else if (state != null) {
+                    if (inviting && state.isHost) {
+                        val target = textBox(32, "invitee") {
+                            lp { size(0f, 20f); padding(3f, 0f) }
                             weight(1f)
+                            hintTextColor = 0xBCFFFFFF.toInt()
+                            hint = label("invite_name")
+                            enter { invite(it) }
                         }
-                    }
-
-                    column("right") {
-                        lp {
-                            width(0f)
-                            heightMode(SizeMode.MATCH_PARENT)
+                        tool("send", Icons.add, label("room.invite")) { invite(target.text) }
+                        tool("cancel", Icons.close, label("cancel_action")) { inviting = false; refresh() }
+                    } else if (leaving) {
+                        line(label("confirm_leave") + " " + state.roomName)
+                        tool("confirm", Icons.arrow, label("room.leave"), 34f, RoomSessionController::leaveRoom)
+                        tool("cancel", Icons.close, label("cancel_action"), 34f) { leaving = false; refresh() }
+                    } else {
+                        line("${state.roomName} [${state.roomCode}] · ${label("room.host_label")}: ${state.hostName}", size = 8f)
+                        if (state.isHost) {
+                            tab("requests", label("requests") + " (" + RoomSessionController.pendingNotices.count { it.apply() } + ")", Source.REQUESTS)
+                            tool("invite", Icons.add, label("room.invite"), 32f) { inviting = true; refresh() }
                         }
-
-                        weight(1f)
-
-                        add("now_playing", createRoomNowPlaying())
-
-                        row("area_search_room", spacing = 2f) {
-                            lp {
-                                widthMode(SizeMode.MATCH_PARENT)
-                                height(14f)
-                            }
-
-                            roomSearchBox = textBox(R.ui.music_player.search_max_length, "box_search_room") {
-                                lp {
-                                    width(0f)
-                                    height(14f)
-                                    gravity(Gravity.CENTER_VERTICAL)
-                                    padding(2f, 0f)
-                                }
-
-                                weight(1f)
-                                gravity = Gravity.CENTER_VERTICAL
-
-                                enter { roomSearch(it) }
-                                clearOnEnter(false)
-                            }
-
-                            add(
-                                "search", createStyledButton(
-                                    L10n["app.academy.music_player.search"], 26f, 14f
-                                ) {
-                                    roomSearch(roomSearchBox?.text)
-                                }) {
-                                lp {
-                                    gravity(Gravity.CENTER)
-                                }
-                            }
-
-                            if (roomShowingSearch) {
-                                add(
-                                    "back", createActionButton(
-                                        R.textures.gui.icon.close,
-                                        L10n["app.academy.music_player.back_to_list"],
-                                        12f
-                                    ) {
-                                        roomShowingSearch = false
-                                        roomRevisionState.value += 1
-                                    }) {
-                                    lp {
-                                        gravity(Gravity.CENTER)
-                                    }
-                                }
-                            }
-                        }
-
-                        add("title_queue", createRoomQueueTitle())
-
-                        scrollPanel(Orientation.VERTICAL, "area_queue", createRoomQueuePanel()) {
-                            lp {
-                                widthMode(SizeMode.MATCH_PARENT)
-                            }
-
-                            weight(1f)
-                        }
+                        add("gap", EmptyWidget()) { lp { size(6f, 20f) } }
+                        tool("leave", Icons.close, label("room.leave"), 32f) { leaving = true; refresh() }
                     }
                 }
+            }
+            add("now", nowPlaying(server))
+            row(spacing = 2f) {
+                lp { widthMode(SizeMode.MATCH_PARENT); height(20f) }
+                if (!server) line(label("room.members") + " (${state?.members?.size})", 78f)
+                val count = if (server) jb?.queue else state?.queue
+                tab("queue", label("room.queue") + " (${count?.entries()?.size ?: 0})", Source.QUEUE)
+                if (server) tab("presets", label("jukebox.playlist"), Source.PRESETS)
+                tab("mine", label("mine"), Source.MINE)
+                tab("results", label("search_results"), Source.SEARCH)
+                line("", size = 6f).apply {
+                    bindState(feedback) { text = it }
+                }
+                if (!server && source == Source.QUEUE) manage()
+            }
+        }
 
-                if (state.isHost) {
-                    row("actions_host", spacing = 2f) {
-                        lp {
-                            widthMode(SizeMode.MATCH_PARENT)
-                            height(14f)
+        private fun invite(name: String) {
+            if (name.isBlank()) return
+            RoomSessionController.invitePlayer(name.trim())
+            inviting = false
+            refresh()
+        }
+
+        private fun nowPlaying(server: Boolean) = standaloneRow(4f) {
+            lp { widthMode(SizeMode.MATCH_PARENT); height(20f) }
+            val entry = if (server) broadcast?.timeline?.entry() else room?.timeline?.entry()
+            if (!server) line("", 76f)
+            if (entry == null) line(label(if (server) "jukebox.idle" else "room.idle"))
+            else {
+                track(AlbumArtworkCache.textureFor(entry), entry.title(), entry.artist())
+                if (!server || (JukeboxSessionController.subscribed && room == null)) {
+                    line("", 24f, 6f).apply {
+                        setFrameUpdate {
+                            val time = if (server) JukeboxSessionController.expectedPositionSeconds()
+                                else RoomSessionController.expectedPositionSeconds()
+                            val formatted = formatTime(time)
+                            if (text != formatted) text = formatted
+                            true
                         }
+                    }
+                    val seconds = entry.durationSeconds().toFloat()
+                    add("progress", if (server) createJukeboxProgressBar(seconds) else createRoomProgressBar(seconds))
+                }
+                line(formatTime(entry.durationSeconds().toFloat()), 24f, 6f)
+            }
+            if (!server) {
+                val session = RoomSessionController
+                tool("prev", MusicIcons.previous, label("previous"), 20f, session::previousTrack)
+                val playing = entry != null && session.expectedPlaying()
+                tool("play", if (playing) MusicIcons.pause else MusicIcons.play,
+                    label(if (playing) "pause" else "action.play"), 20f) {
+                    when {
+                        room?.timeline == null -> session.nextTrack()
+                        session.expectedPlaying() -> session.pausePlayback()
+                        else -> session.resumePlayback()
+                    }
+                }
+                tool("next", MusicIcons.next, label("next"), 20f, session::nextTrack)
+            }
+        }
 
-                        inviteNameBox = textBox(R.ui.music_player.search_max_length, "box_invite") {
-                            lp {
-                                width(0f)
-                                height(14f)
-                                gravity(Gravity.CENTER_VERTICAL)
-                                padding(2f, 0f)
-                            }
+        private fun WidgetContainer.track(art: Identifier, title: String, author: String) {
+            image(art, "icon") {
+                lp { size(12f, 12f); gravity(Gravity.CENTER_VERTICAL) }
+                sampler(FilterMode.LINEAR, false)
+            }
+            column {
+                lp { width(0f); heightMode(SizeMode.MATCH_PARENT) }
+                weight(1f)
+                add("before", EmptyWidget()) { weight(1f) }
+                add("name", createMarqueeText(title)) {
+                    lp { widthMode(SizeMode.MATCH_PARENT); height(9f) }
+                    textSize = 6.5f
+                }
+                add("author", createMarqueeText(author)) {
+                    lp { widthMode(SizeMode.MATCH_PARENT); height(7f) }
+                    textSize = 5f
+                    alpha = 0.75f
+                }
+                add("after", EmptyWidget()) { weight(1f) }
+            }
+        }
 
-                            weight(1f)
-                            gravity = Gravity.CENTER_VERTICAL
+        private fun renderList() {
+            controls.cancel()
+            val key = viewMode to source
+            val normal = viewMode == ViewMode.NORMAL
+            val server = viewMode == ViewMode.JUKEBOX
+            val items = standaloneColumn(if (normal && source == Source.MINE && !managing) 1f else 2f) {
+                lp { widthMode(SizeMode.MATCH_PARENT); heightMode(SizeMode.WRAP_CONTENT) }
+                when {
+                    normal -> personalRows()
+                    server && broadcast?.enabled != true -> Unit
+                    !server && room == null && source == Source.QUEUE -> lobbyRows()
+                    source == Source.INVITES || source == Source.REQUESTS -> noticeRows()
+                    source == Source.QUEUE -> queueRows(server)
+                    else -> selectionRows(server)
+                }
+            }
+            val restore = offsets[key] ?: 0f
+            val panel = object : ScrollPanelWidget() {
+                private var initial = true
+                override fun onLayout() {
+                    super.onLayout()
+                    if (initial && height > 0) {
+                        initial = false
+                        scrollTo(0f, restore)
+                        setScrollTarget(scrollY)
+                        addScrollChangeListener { offsets[key] = scrollY }
+                    }
+                }
+            }
+            panel.lp { matchParent() }
+            panel.setScrollSpeed(22f)
+            panel.setContent(items)
+            listHost.replace("items", panel)
+        }
 
-                            enter { inviteFromInput(it) }
-                            clearOnEnter(false)
-                        }
+        private fun WidgetContainer.message(value: String) {
+            text(value) {
+                lp { widthMode(SizeMode.MATCH_PARENT); height(20f) }
+                gravity = Gravity.CENTER
+                textSize = 6f
+                ellipsize = Ellipsize.MARQUEE
+            }
+        }
 
-                        add("invite", createStyledButton(L10n["app.academy.music_player.room.invite"], 38f, 14f) {
-                            inviteFromInput(inviteNameBox?.text)
+        private fun WidgetContainer.item(name: String, height: Float = 20f, content: LinearLayoutWidget.() -> Unit) {
+            row(name, 2f) {
+                lp { widthMode(SizeMode.MATCH_PARENT); height(height) }
+                background = ColorDrawable(R.ui.terminal_hud.control_base_color)
+                content()
+            }
+        }
+
+        private fun WidgetContainer.confirmTools(key: String, icon: Identifier, hint: String, action: () -> Unit) {
+            if (confirmation == key) {
+                tool("confirm", icon, label("confirm") + " " + hint, 24f) {
+                    confirmation = null
+                    action()
+                    renderList()
+                }
+                tool("cancel", Icons.close, label("cancel_action"), 24f) {
+                    confirmation = null
+                    renderList()
+                }
+            } else tool("ask", icon, hint, 24f) {
+                confirmation = key
+                renderList()
+            }
+        }
+
+        private fun WidgetContainer.personalRows() {
+            if (source == Source.SEARCH) {
+                val search = searches.getValue(viewMode)
+                if (search.results.isEmpty()) message(search.message.ifBlank { label("search_hint") })
+                search.results.forEachIndexed { index, result ->
+                    item("result_$index") {
+                        add("play", controls.button(label("play_add")) {
+                            OnlineMusicManager.add(result, true)
                         }) {
-                            lp {
-                                gravity(Gravity.CENTER)
+                            lp { size(0f, 20f) }
+                            weight(1f)
+                            row(spacing = 2f) {
+                                lp { matchParent() }
+                                track(MusicIcons.play, (if (result.vip) "[VIP] " else "") + result.title, result.artist)
                             }
                         }
+                        tool("add", Icons.add, label("action.add")) {
+                            OnlineMusicManager.add(result)
+                            feedback.value = label("added")
+                        }
+                    }
+                }
+                return
+            }
+            if (backend.playlist.isEmpty()) message(label("empty"))
+            backend.playlist.forEachIndexed { index, info ->
+                val current = index == backend.currentTrackIndex
+                val height = if (managing) 20f else 18f
+                item("track_$index", height) {
+                    val play = if (managing) FrameLayoutWidget() else controls.button {
+                        if (backend.playlist.getOrNull(index) === info) runLocalTransport { backend.play(index) }
+                    }
+                    add("body", play) {
+                        lp { size(0f, height) }
+                        weight(1f)
+                        isSelected = current
+                        background = createTrackBackground(current)
+                        row(spacing = 2f) {
+                            lp { matchParent(); padding(2f, 0f) }
+                            track(AlbumArtworkCache.textureFor(info), info.name, info.subtitle)
+                            if (!managing) line(formatTime(info.durationSeconds.toFloat()), 20f, 6f)
+                        }
+                    }
+                    if (managing && info.provider != "local" && info.externalId.isNotBlank()) {
+                        confirmTools("remove:$index", Icons.remove, label("action.remove")) { OnlineMusicManager.remove(info) }
                     }
                 }
             }
         }
 
-        private fun createRoomMembersTitle(): TextWidget {
-            return TextWidget("").apply {
-                bindState(RoomSessionController.roomStateUi) {
-                    val count = RoomSessionController.roomState?.members?.size ?: 0
-                    text = "${L10n["app.academy.music_player.room.members"]} ($count)"
-                }
-                lp {
-                    widthMode(SizeMode.MATCH_PARENT)
-                    height(10f)
-                }
-            }
-        }
-
-        private fun createRoomQueueTitle(): TextWidget {
-            return TextWidget("").apply {
-                bindState(RoomSessionController.roomStateUi) { text = roomQueueTitle() }
-                bindState(OnlineMusicManager.revisionState) { text = roomQueueTitle() }
-                lp {
-                    widthMode(SizeMode.MATCH_PARENT)
-                    height(10f)
+        private fun WidgetContainer.lobbyRows() {
+            val rooms = RoomSessionController.roomList
+            if (rooms.isEmpty()) message(label("room.list.empty"))
+            rooms.forEach { r ->
+                item(r.code()) {
+                    line("  [${r.code()}]", 38f)
+                    line(r.name())
+                    line(label("room.host_label") + ": " + r.hostName(), 96f)
+                    line(r.memberCount().toString(), 24f)
+                    tool("apply", Icons.arrow_foward, label("apply"), 48f) {
+                        RoomSessionController.applyRoom(r.code())
+                        feedback.value = label("sent")
+                    }
                 }
             }
         }
 
-        private fun roomQueueTitle(): String {
-            return if (roomShowingSearch) {
-                L10n["app.academy.music_player.search_results"]
+        private fun WidgetContainer.noticeRows() {
+            val notices = RoomSessionController.pendingNotices.filter { it.apply() == (source == Source.REQUESTS) }
+            if (notices.isEmpty()) message(label("no_notices"))
+            notices.forEach { notice ->
+                item(notice.token()) {
+                    line(String.format(label(if (notice.apply()) "room.apply_card" else "room.invite_card"),
+                        notice.otherPlayer(), notice.roomName()))
+                    tool("accept", Icons.add, L10n["ui.academy.music_room.accept"], 40f) {
+                        RoomSessionController.respondToken(notice.token(), true)
+                    }
+                    tool("reject", Icons.close, L10n["ui.academy.music_room.reject"], 40f) {
+                        RoomSessionController.respondToken(notice.token(), false)
+                    }
+                }
+            }
+        }
+
+        private fun WidgetContainer.playNow(entry: SharedTrackEntry, key: String) {
+            if (room?.timeline == null) {
+                tool("play", MusicIcons.play, label("immediate"), 30f) { RoomSessionController.playTrack(entry) }
+            } else confirmTools(key, MusicIcons.play, label("interrupt")) { RoomSessionController.playTrack(entry) }
+        }
+
+        private fun WidgetContainer.queueRows(server: Boolean) {
+            val queue = (if (server) broadcast?.queue else room?.queue) ?: return
+            if (queue.entries().isEmpty()) message(label(if (server) "jukebox.queue.empty" else "room.queue.empty"))
+            queue.entries().forEachIndexed { index, record ->
+                val entry = record.entry()
+                item("queue_$index") {
+                    track(AlbumArtworkCache.textureFor(entry), entry.title(), entry.artist())
+                    line(record.requesterName().ifBlank { label("jukebox.preset_badge") }, 64f, 6f)
+                    if (!server) {
+                        if (managing) {
+                            val code = roomCode
+                            confirmTools("remove:$index", Icons.remove, label("remove_queue")) {
+                                val current = room?.queue
+                                if (roomCode == code && current?.revision() == queue.revision() &&
+                                    current.entries().getOrNull(index) == record) RoomSessionController.queueRemove(index)
+                            }
+                        } else playNow(entry, "now:$index")
+                    }
+                }
+            }
+        }
+
+        private fun WidgetContainer.selectionRows(server: Boolean) {
+            val search = searches.getValue(viewMode)
+            val tracks = when (source) {
+                Source.SEARCH -> search.results.map { it.toSharedTrackEntry() }
+                Source.PRESETS -> SharedAccountClient.serverPlaylist?.tracks.orEmpty()
+                else -> backend.playlist.mapNotNull { it.toSharedTrackEntry() }
+            }
+            if (tracks.isEmpty()) message(when (source) {
+                Source.SEARCH -> search.message.ifBlank { label("search_hint") }
+                Source.PRESETS -> label("jukebox.playlist.empty")
+                else -> label("empty")
+            })
+            tracks.forEachIndexed { index, entry ->
+                item("track_$index") {
+                    val title = (if (entry.vip()) "[VIP] " else "") + entry.title()
+                    track(AlbumArtworkCache.textureFor(entry), title, entry.artist())
+                    line(formatTime(entry.durationSeconds().toFloat()), 26f, 6f)
+                    if (server) {
+                        if (source == Source.PRESETS) {
+                            tool("preview", MusicIcons.play, label("preview"), 30f) {
+                                previewTrack(entry)
+                            }
+                        }
+                        if (source != Source.MINE && entry.provider() != "local") {
+                            tool("save", Icons.add, label("jukebox.playlist.favorite"), 32f) {
+                                OnlineMusicManager.addSharedEntry(entry)
+                                feedback.value = label("saved")
+                            }
+                        }
+                    } else playNow(entry, "now:$index")
+                    tool("enqueue", if (server) Icons.arrow_foward else Icons.add,
+                        label(if (server) "jukebox.action.request" else "room.action.queue_add"), 44f) {
+                        enqueue(entry, server)
+                    }
+                }
+            }
+        }
+
+        private fun enqueue(entry: SharedTrackEntry, server: Boolean) {
+            val key = "${if (server) "server" else roomCode}:${entry.provider()}:${entry.trackId()}"
+            val now = System.nanoTime()
+            submissions.entries.removeIf { now - it.value >= 3_000_000_000L }
+            val initial = if (server) broadcast?.takeIf { it.enabled } else room
+            if (initial == null || submissions.putIfAbsent(key, now) != null) return
+            if (server) {
+                JukeboxSessionController.requestTrack(entry)
+                if (!JukeboxSessionController.subscribed) JukeboxSessionController.requestState()
             } else {
-                val count = RoomSessionController.roomState?.queue?.entries()?.size ?: 0
-                "${L10n["app.academy.music_player.room.queue"]} ($count)"
+                RoomSessionController.queueAdd(entry)
             }
-        }
-
-        private fun createMemberPanel(): LinearLayoutWidget {
-            return LinearLayoutWidget().apply {
-                orientation = Orientation.VERTICAL
-                bindState(RoomSessionController.roomStateUi) { rebuildMemberPanel(this as LinearLayoutWidget) }
-            }
-        }
-
-        private fun rebuildMemberPanel(container: LinearLayoutWidget) {
-            container.clearChildren()
-            val state = RoomSessionController.roomState ?: return
-            state.members.forEachIndexed { index, member ->
-                container.add("member_$index", standaloneRow(spacing = 2f) {
-                    lp {
-                        widthMode(SizeMode.MATCH_PARENT)
-                        height(12f)
-                    }
-
-                    text(
-                        if (member == state.hostName) "◆ $member" else member,
-                        "name"
-                    ) {
-                        lp {
-                            widthMode(SizeMode.MATCH_PARENT)
-                            height(0f)
-                            gravity(Gravity.CENTER_LEFT)
-                        }
-
-                        scaleX = 0.62f
-                        scaleY = 0.62f
-                        gravity = Gravity.CENTER_LEFT
-                    }
-                })
-            }
-        }
-
-        private fun createRoomNowPlaying(): FrameLayoutWidget {
-            return FrameLayoutWidget().apply {
-                lp {
-                    widthMode(SizeMode.MATCH_PARENT)
-                    heightMode(SizeMode.WRAP_CONTENT)
+            val sent = label("sent") + " · " + entry.title()
+            feedback.value = sent
+            pages.setFrameUpdate {
+                if (feedback.value != sent) return@setFrameUpdate false
+                val changed = if (server) broadcast !== initial else room !== initial
+                val current = if (server) broadcast?.timeline else room?.timeline
+                val queue = if (server) broadcast?.queue else room?.queue
+                val status = when {
+                    changed && entry == current?.entry() -> "playing"
+                    changed && queue?.entries()?.any { it.entry() == entry } == true -> "queued"
+                    System.nanoTime() - now >= 3_000_000_000L -> "unconfirmed"
+                    else -> return@setFrameUpdate true
                 }
-
-                bindState(RoomSessionController.roomStateUi) {
-                    replace("now_playing", buildRoomNowPlaying())
-                }
-
-                add("now_playing", buildRoomNowPlaying())
-            }
-        }
-
-        private fun buildRoomNowPlaying(): LinearLayoutWidget {
-            val timeline = RoomSessionController.roomState?.timeline
-            return standaloneColumn(spacing = 1f) {
-                lp {
-                    widthMode(SizeMode.MATCH_PARENT)
-                    heightMode(SizeMode.WRAP_CONTENT)
-                }
-
-                if (timeline == null) {
-                    text(L10n["app.academy.music_player.room.idle"], "placeholder") {
-                        lp {
-                            widthMode(SizeMode.MATCH_PARENT)
-                            height(12f)
-                            gravity(Gravity.CENTER)
-                        }
-
-                        scaleX = 0.62f
-                        scaleY = 0.62f
-                        gravity = Gravity.CENTER
-                    }
-                } else {
-                    val entry = timeline.entry()
-                    row("meta", spacing = 4f) {
-                        lp {
-                            widthMode(SizeMode.MATCH_PARENT)
-                            height(14f)
-                        }
-
-                        image(AlbumArtworkCache.textureFor(entry), "icon") {
-                            lp {
-                                size(12f, 12f)
-                                gravity(Gravity.CENTER)
-                            }
-
-                            sampler(FilterMode.LINEAR, false)
-                        }
-
-                        column("info") {
-                            lp {
-                                heightMode(SizeMode.MATCH_PARENT)
-                                gravity(Gravity.CENTER)
-                            }
-
-                            weight(1f)
-
-                            add("title", createMarqueeText(entry.title()).apply {
-                                textSize = 6f
-                            }) {
-                                lp {
-                                    widthMode(SizeMode.MATCH_PARENT)
-                                    gravity(Gravity.CENTER_LEFT)
-                                }
-
-                                gravity = Gravity.CENTER_LEFT
-                            }
-
-                            add("artist", createMarqueeText(entry.artist()).apply {
-                                textSize = 4f
-                            }) {
-                                lp {
-                                    widthMode(SizeMode.MATCH_PARENT)
-                                    gravity(Gravity.CENTER_LEFT)
-                                }
-
-                                gravity = Gravity.CENTER_LEFT
-                            }
-                        }
-                    }
-
-                    row("area_progress", spacing = 4f) {
-                        lp {
-                            widthMode(SizeMode.MATCH_PARENT)
-                            height(12f)
-                        }
-
-                        add("time_current", TextWidget("00:00").apply {
-                            setFrameUpdate {
-                                text = formatTime(RoomSessionController.expectedPositionSeconds())
-                                true
-                            }
-                        }) {
-                            lp {
-                                width(0f)
-                                gravity(Gravity.CENTER)
-                            }
-
-                            weight(1f)
-                            gravity = Gravity.CENTER
-                        }
-
-                        add("progress", createRoomProgressBar(entry.durationSeconds().toFloat())) {
-                            lp {
-                                gravity(Gravity.CENTER)
-                            }
-                        }
-
-                        add("duration", TextWidget(formatTime(entry.durationSeconds().toFloat()))) {
-                            lp {
-                                width(0f)
-                                gravity(Gravity.CENTER)
-                            }
-
-                            weight(1f)
-                            gravity = Gravity.CENTER
-                        }
-                    }
-                }
-
-                row("controls") {
-                    lp {
-                        widthMode(SizeMode.MATCH_PARENT)
-                        height(14f)
-                    }
-
-                    add("spacer_lead", EmptyWidget()) {
-                        weight(1f)
-                    }
-
-                    button("previous") {
-                        lp {
-                            size(14f, 14f)
-                        }
-
-                        onClick { RoomSessionController.previousTrack() }
-
-                        image(R.textures.gui.app.music.previous) {
-                            sampler(FilterMode.LINEAR, false)
-                        }
-                    }
-
-                    button("play_pause") {
-                        lp {
-                            size(14f, 14f)
-                        }
-
-                        onClick {
-                            when {
-                                RoomSessionController.roomState?.timeline == null ->
-                                    RoomSessionController.nextTrack()
-
-                                RoomSessionController.expectedPlaying() -> RoomSessionController.pausePlayback()
-                                else -> RoomSessionController.resumePlayback()
-                            }
-                        }
-
-                        image(
-                            if (RoomSessionController.roomState?.timeline != null
-                                && RoomSessionController.expectedPlaying()
-                            ) {
-                                R.textures.gui.app.music.pause
-                            } else {
-                                R.textures.gui.app.music.play
-                            }
-                        ) {
-                            sampler(FilterMode.LINEAR, false)
-                        }
-                    }
-
-                    button("next") {
-                        lp {
-                            size(14f, 14f)
-                        }
-
-                        onClick { RoomSessionController.nextTrack() }
-
-                        image(R.textures.gui.app.music.next) {
-                            sampler(FilterMode.LINEAR, false)
-                        }
-                    }
-
-                    add("spacer_tail", EmptyWidget()) {
-                        weight(1f)
-                    }
-                }
+                feedback.value = label(status) + " · " + entry.title()
+                false
             }
         }
 
@@ -2213,203 +1746,6 @@ object MusicApp : App {
                 }
             })
             return progressBar
-        }
-
-        private fun createRoomQueuePanel(): LinearLayoutWidget {
-            return LinearLayoutWidget().apply {
-                orientation = Orientation.VERTICAL
-                bindState(RoomSessionController.roomStateUi) {
-                    rebuildRoomQueue(this as LinearLayoutWidget)
-                }
-                bindState(OnlineMusicManager.revisionState) {
-                    rebuildRoomQueue(this as LinearLayoutWidget)
-                }
-                rebuildRoomQueue(this)
-            }
-        }
-
-        private fun rebuildRoomQueue(container: LinearLayoutWidget) {
-            container.apply {
-                clearChildren()
-                if (roomShowingSearch) {
-                    OnlineMusicManager.searchResults.forEachIndexed { index, result ->
-                        val description = (if (result.vip) "[VIP] " else "") + result.title + " - " + result.artist
-                        column("result_$index", spacing = 1f) {
-                            lp {
-                                widthMode(SizeMode.MATCH_PARENT)
-                                height(28f)
-                            }
-
-                            text(description, "name") {
-                                lp {
-                                    widthMode(SizeMode.MATCH_PARENT)
-                                    height(11f)
-                                    gravity(Gravity.CENTER_LEFT)
-                                }
-
-                                textSize = 6f
-                                ellipsize = Ellipsize.MARQUEE
-                                marqueeFadeSize = 6f
-                                tooltipText = description
-                                gravity = Gravity.CENTER_LEFT
-                            }
-
-                            row("actions", spacing = 2f) {
-                                lp {
-                                    widthMode(SizeMode.MATCH_PARENT)
-                                    height(14f)
-                                }
-
-                                add(
-                                    "play", createActionButton(
-                                        R.textures.gui.app.music.play,
-                                        L10n["app.academy.music_player.action.play"],
-                                        size = 13f
-                                    ) {
-                                        RoomSessionController.playTrack(result.toSharedTrackEntry())
-                                    })
-
-                                add(
-                                    "queue", createActionButton(
-                                        R.textures.gui.icon.add,
-                                        L10n["app.academy.music_player.room.action.queue_add"],
-                                        size = 13f
-                                    ) {
-                                        RoomSessionController.queueAdd(result.toSharedTrackEntry())
-                                    })
-                            }
-                        }
-                    }
-                    return
-                }
-                val queue = RoomSessionController.roomState?.queue
-                if (queue == null || queue.entries().isEmpty()) {
-                    text(L10n["app.academy.music_player.room.queue.empty"], "empty") {
-                        lp {
-                            widthMode(SizeMode.MATCH_PARENT)
-                            height(12f)
-                            gravity(Gravity.CENTER)
-                        }
-
-                        scaleX = 0.6f
-                        scaleY = 0.6f
-                        gravity = Gravity.CENTER
-                    }
-                    return
-                }
-                queue.entries().forEachIndexed { index, queueEntry ->
-                    val entry = queueEntry.entry()
-                    add("queue_$index", ButtonWidget()) {
-                        lp {
-                            widthMode(SizeMode.MATCH_PARENT)
-                            height(16f)
-                        }
-
-                        background = createTrackBackground(false)
-
-                        add("content", standaloneRow(spacing = 2f) {
-                            lp {
-                                sizeMode(SizeMode.MATCH_PARENT, SizeMode.MATCH_PARENT)
-                            }
-
-                            image(AlbumArtworkCache.textureFor(entry), "icon") {
-                                lp {
-                                    size(12f, 12f)
-                                    gravity(Gravity.CENTER)
-                                }
-
-                                sampler(FilterMode.LINEAR, false)
-                            }
-
-                            column("info") {
-                                lp {
-                                    heightMode(SizeMode.MATCH_PARENT)
-                                    gravity(Gravity.CENTER)
-                                }
-
-                                weight(1f)
-
-                                add("name", createMarqueeText(entry.title()).apply {
-                                    textSize = 6f
-                                }) {
-                                    lp {
-                                        widthMode(SizeMode.MATCH_PARENT)
-                                        gravity(Gravity.CENTER_LEFT)
-                                    }
-
-                                    gravity = Gravity.CENTER_LEFT
-                                }
-
-                                add("artist", createMarqueeText(entry.artist()).apply {
-                                    textSize = 4f
-                                }) {
-                                    lp {
-                                        widthMode(SizeMode.MATCH_PARENT)
-                                        gravity(Gravity.CENTER_LEFT)
-                                    }
-
-                                    gravity = Gravity.CENTER_LEFT
-                                }
-                            }
-
-                            text(
-                                queueEntry.requesterName(),
-                                "requester"
-                            ) {
-                                lp {
-                                    width(26f)
-                                    height(0f)
-                                    gravity(Gravity.CENTER)
-                                }
-
-                                scaleX = 0.55f
-                                scaleY = 0.55f
-                                gravity = Gravity.CENTER
-                            }
-
-                            add(
-                                "now_play", createActionButton(
-                                    R.textures.gui.app.music.play,
-                                    L10n["app.academy.music_player.action.play"],
-                                    10f,
-                                    Gravity.CENTER
-                                ) {
-                                    RoomSessionController.playTrack(entry)
-                                })
-
-                            add(
-                                "remove", createActionButton(
-                                    R.textures.gui.icon.close,
-                                    L10n["app.academy.music_player.action.remove"],
-                                    10f,
-                                    Gravity.CENTER
-                                ) {
-                                    RoomSessionController.queueRemove(index)
-                                })
-                        })
-                    }
-                }
-            }
-        }
-
-        private fun createRoomFromInput(name: String?) {
-            val trimmed = name?.trim().orEmpty()
-            if (trimmed.isEmpty()) return
-            RoomSessionController.createRoom(trimmed)
-        }
-
-        private fun inviteFromInput(name: String?) {
-            val trimmed = name?.trim().orEmpty()
-            if (trimmed.isEmpty()) return
-            RoomSessionController.invitePlayer(trimmed)
-        }
-
-        private fun roomSearch(query: String?) {
-            val trimmed = query?.trim().orEmpty()
-            if (trimmed.isEmpty()) return
-            roomShowingSearch = true
-            roomRevisionState.value += 1
-            OnlineMusicManager.search(trimmed)
         }
 
         private fun OnlineMusicManager.SearchEntry.toSharedTrackEntry(): SharedTrackEntry {
@@ -2448,447 +1784,68 @@ object MusicApp : App {
             )
         }
 
-        private fun sendToRoomOrOpenView(entry: SharedTrackEntry) {
-            val roomState = RoomSessionController.roomState
-            if (roomState == null) {
-                pendingRoomEntry = entry
-                RoomSessionController.requestRoomList()
-                setViewMode(ViewMode.ROOM)
-                return
-            }
-            RoomSessionController.queueAdd(entry)
-        }
-
-        private fun consumePendingRoomEntry() {
-            val entry = pendingRoomEntry ?: return
-            RoomSessionController.roomState ?: return
-            pendingRoomEntry = null
-            RoomSessionController.queueAdd(entry)
-        }
-
-        private fun createJukeboxView(): FrameLayoutWidget {
-            return standaloneFrame {
-                lp {
-                    matchParent()
-                }
-
-                add("content_jukebox", FrameLayoutWidget()) {
-                    lp {
-                        sizeMode(SizeMode.MATCH_PARENT)
-                    }
-
-                    bindState(JukeboxSessionController.jukeboxStateUi) {
-                        replace(
-                            "body_jukebox",
-                            buildJukeboxContent()
-                        )
-                    }
-                    bindState(SharedAccountClient.accountUi) { replace("body_jukebox", buildJukeboxContent()) }
-                    bindState(viewRevisionState) { replace("body_jukebox", buildJukeboxContent()) }
-
-                    add("body_jukebox", buildJukeboxContent())
-                }
-            }
-        }
-
-        private fun buildJukeboxContent(): Widget {
-            val state = JukeboxSessionController.state
-            return if (state == null || !state.enabled) buildJukeboxDisabled() else buildJukeboxMain(state)
-        }
-
-        private fun buildJukeboxDisabled(): LinearLayoutWidget {
-            return standaloneColumn(spacing = 2f) {
-                lp {
-                    sizeMode(SizeMode.MATCH_PARENT)
-                    padding(2f, 2f)
-                }
-
-                text(L10n["app.academy.music_player.jukebox.disabled"], "hint_disabled") {
-                    lp {
-                        widthMode(SizeMode.MATCH_PARENT)
-                        heightMode(SizeMode.WRAP_CONTENT)
-                        gravity(Gravity.CENTER)
-                    }
-
-                    scaleX = 0.62f
-                    scaleY = 0.62f
-                    gravity = Gravity.CENTER
-                }
-            }
-        }
-
-        private fun buildJukeboxMain(state: JukeboxSessionController.JukeboxState): LinearLayoutWidget {
-            return standaloneColumn(spacing = 2f) {
-                lp {
-                    sizeMode(SizeMode.MATCH_PARENT)
-                    padding(2f, 2f)
-                }
-
-                row("header", spacing = 2f) {
-                    lp {
-                        widthMode(SizeMode.MATCH_PARENT)
-                        height(14f)
-                    }
-
-                    val modeText = when (state.mode) {
-                        MusicJukeboxPackets.MODE_PRESET -> L10n["app.academy.music_player.jukebox.mode_preset"]
-                        MusicJukeboxPackets.MODE_JUKEBOX -> L10n["app.academy.music_player.jukebox.mode_jukebox"]
-                        else -> L10n["app.academy.music_player.jukebox.mode_idle"]
-                    }
-                    text(modeText, "mode") {
-                        lp {
-                            width(0f)
-                            height(0f)
-                            gravity(Gravity.CENTER_LEFT)
-                        }
-
-                        weight(1f)
-                        scaleX = 0.62f
-                        scaleY = 0.62f
-                        gravity = Gravity.CENTER_LEFT
-                    }
-
-                    add(
-                        "subscribe", createStyledButton(
-                            if (JukeboxSessionController.subscribed) {
-                                L10n["app.academy.music_player.jukebox.mute"]
-                            } else {
-                                L10n["app.academy.music_player.jukebox.listen"]
-                            },
-                            44f, 14f
-                        ) {
-                            JukeboxSessionController.setSubscribed(!JukeboxSessionController.subscribed)
-                        }) {
-                        lp {
-                            gravity(Gravity.CENTER)
-                        }
-                    }
-
-                    add(
-                        "toggle_playlist", createStyledButton(
-                            if (jukeboxShowingPlaylist) L10n["app.academy.music_player.jukebox.playlist_back"]
-                            else L10n["app.academy.music_player.jukebox.playlist"],
-                            36f, 14f
-                        ) {
-                            jukeboxShowingPlaylist = !jukeboxShowingPlaylist
-                            if (jukeboxShowingPlaylist) SharedAccountClient.requestPlaylist()
-                            viewRevisionState.value += 1
-                        }) {
-                        lp {
-                            gravity(Gravity.CENTER)
-                        }
-                    }
-                }
-
-                add("now_playing", buildJukeboxNowPlaying(state))
-
-                if (jukeboxShowingPlaylist) {
-                    text(
-                        "${L10n["app.academy.music_player.jukebox.playlist"]} (${SharedAccountClient.serverPlaylist?.tracks?.size ?: 0})",
-                        "title_playlist"
-                    ) {
-                        lp {
-                            widthMode(SizeMode.MATCH_PARENT)
-                            height(10f)
-                        }
-                    }
-
-                    scrollPanel(Orientation.VERTICAL, "playlist_server", createServerPlaylistPanel()) {
-                        lp {
-                            widthMode(SizeMode.MATCH_PARENT)
-                        }
-
-                        weight(1f)
-                    }
-                } else {
-                    text(
-                        "${L10n["app.academy.music_player.jukebox.queue"]} (${state.queue.entries().size})",
-                        "title_queue"
-                    ) {
-                        lp {
-                            widthMode(SizeMode.MATCH_PARENT)
-                            height(10f)
-                        }
-                    }
-
-                    scrollPanel(Orientation.VERTICAL, "queue_jukebox", createJukeboxQueuePanel()) {
-                        lp {
-                            widthMode(SizeMode.MATCH_PARENT)
-                        }
-
-                        weight(1f)
-                    }
-                }
-            }
-        }
-
-        private fun createServerPlaylistPanel(): LinearLayoutWidget {
-            return LinearLayoutWidget().apply {
-                orientation = Orientation.VERTICAL
-                bindState(SharedAccountClient.accountUi) { rebuildServerPlaylist(this as LinearLayoutWidget) }
-                rebuildServerPlaylist(this)
-            }
-        }
-
-        private fun rebuildServerPlaylist(container: LinearLayoutWidget) {
-            container.apply {
-                clearChildren()
-                val tracks = SharedAccountClient.serverPlaylist?.tracks
-                if (tracks.isNullOrEmpty()) {
-                    text(L10n["app.academy.music_player.jukebox.playlist.empty"], "empty") {
-                        lp {
-                            widthMode(SizeMode.MATCH_PARENT)
-                            height(12f)
-                            gravity(Gravity.CENTER)
-                        }
-
-                        scaleX = 0.6f
-                        scaleY = 0.6f
-                        gravity = Gravity.CENTER
-                    }
-                    return
-                }
-                tracks.forEachIndexed { index, entry ->
-                    add("preset_$index", ButtonWidget()) {
-                        lp {
-                            widthMode(SizeMode.MATCH_PARENT)
-                            height(16f)
-                        }
-
-                        background = createTrackBackground(false)
-
-                        add("content", standaloneRow(spacing = 2f) {
-                            lp {
-                                sizeMode(SizeMode.MATCH_PARENT, SizeMode.MATCH_PARENT)
-                            }
-
-                            image(AlbumArtworkCache.textureFor(entry), "icon") {
-                                lp {
-                                    size(12f, 12f)
-                                    gravity(Gravity.CENTER)
-                                }
-
-                                sampler(FilterMode.LINEAR, false)
-                            }
-
-                            column("info") {
-                                lp {
-                                    heightMode(SizeMode.MATCH_PARENT)
-                                    gravity(Gravity.CENTER)
-                                }
-
-                                weight(1f)
-
-                                add("name", createMarqueeText(entry.title()).apply {
-                                    textSize = 6f
-                                }) {
-                                    lp {
-                                        widthMode(SizeMode.MATCH_PARENT)
-                                        gravity(Gravity.CENTER_LEFT)
-                                    }
-
-                                    gravity = Gravity.CENTER_LEFT
-                                }
-
-                                add("artist", createMarqueeText(entry.artist()).apply {
-                                    textSize = 4f
-                                }) {
-                                    lp {
-                                        widthMode(SizeMode.MATCH_PARENT)
-                                        gravity(Gravity.CENTER_LEFT)
-                                    }
-
-                                    gravity = Gravity.CENTER_LEFT
-                                }
-                            }
-
-                            add(
-                                "play", createActionButton(
-                                    R.textures.gui.app.music.play,
-                                    L10n["app.academy.music_player.action.play"]
-                                ) {
-                                    previewTrack(entry)
-                                })
-
-                            add(
-                                "favorite", createActionButton(
-                                    R.textures.gui.icon.add,
-                                    L10n["app.academy.music_player.jukebox.playlist.favorite"]
-                                ) {
-                                    OnlineMusicManager.addSharedEntry(entry)
-                                })
-                        })
-                    }
-                }
-            }
-        }
-
         private fun runLocalTransport(action: () -> Unit) {
-            if (RoomSessionController.roomState?.timeline != null || JukeboxSessionController.isActivelyPlaying()) {
-                OnlineMusicManager.notifyStatus(L10n["app.academy.music_player.transport.shared_hint"])
-                return
-            }
+            MusicPlaybackSession.startLocalPlayback()
             action()
         }
 
-        private fun previewTrack(entry: SharedTrackEntry) {
-            if (JukeboxSessionController.isActivelyPlaying()) {
-                OnlineMusicManager.notifyStatus(
-                    L10n["app.academy.music_player.jukebox.preview_blocked"]
-                )
-                return
-            }
-            val info = OnlineMusicManager.toMusicInfo(entry) ?: return
-            MusicPlayerBackend.getInstance().setPlaybackController(
-                org.academy.internal.client.app.music.common.PlaybackController.LOCAL
-            )
-            MusicPlayerBackend.getInstance().addOnlineTrack(info, true)
+        private fun runLocalControl(action: () -> Unit) {
+            MusicPlaybackSession.cancelPendingLocalPlayback()
+            action()
         }
 
-        private fun buildJukeboxNowPlaying(state: JukeboxSessionController.JukeboxState): LinearLayoutWidget {
-            val timeline = state.timeline
-            return standaloneColumn(spacing = 1f) {
-                lp {
-                    widthMode(SizeMode.MATCH_PARENT)
-                    heightMode(SizeMode.WRAP_CONTENT)
-                }
+        private fun isJukeboxPlayback(): Boolean = RoomSessionController.roomState == null &&
+                JukeboxSessionController.subscribed && JukeboxSessionController.state?.enabled == true &&
+                JukeboxSessionController.state?.timeline != null &&
+                MusicPlayerBackend.getInstance().playbackController == PlaybackController.SHARED
 
-                if (timeline == null) {
-                    text(L10n["app.academy.music_player.jukebox.idle"], "placeholder") {
-                        lp {
-                            widthMode(SizeMode.MATCH_PARENT)
-                            height(12f)
-                            gravity(Gravity.CENTER)
-                        }
+        private fun sharedTimeline(): PlaybackTimeline? = when {
+            RoomSessionController.roomState != null -> RoomSessionController.roomState?.timeline
+            isJukeboxPlayback() -> JukeboxSessionController.state?.timeline
+            else -> null
+        }
 
-                        scaleX = 0.62f
-                        scaleY = 0.62f
-                        gravity = Gravity.CENTER
-                    }
-                    return@standaloneColumn
-                }
+        private fun playbackPosition(): Float = when {
+            RoomSessionController.roomState?.timeline != null -> RoomSessionController.expectedPositionSeconds()
+            isJukeboxPlayback() -> JukeboxSessionController.expectedPositionSeconds()
+            else -> MusicPlayerBackend.getInstance().currentTime
+        }
 
-                val entry = timeline.entry()
-                row("meta", spacing = 4f) {
-                    lp {
-                        widthMode(SizeMode.MATCH_PARENT)
-                        height(14f)
-                    }
+        private fun playbackDuration(): Float = sharedTimeline()?.entry()?.durationSeconds()?.toFloat()
+            ?.takeIf { it > 0f } ?: MusicPlayerBackend.getInstance().totalDuration
 
-                    image(AlbumArtworkCache.textureFor(entry), "icon") {
-                        lp {
-                            size(12f, 12f)
-                            gravity(Gravity.CENTER)
-                        }
-
-                        sampler(FilterMode.LINEAR, false)
-                    }
-
-                    column("info") {
-                        lp {
-                            heightMode(SizeMode.MATCH_PARENT)
-                            gravity(Gravity.CENTER)
-                        }
-
-                        weight(1f)
-
-                        add("title", createMarqueeText(entry.title()).apply {
-                            textSize = 6f
-                        }) {
-                            lp {
-                                widthMode(SizeMode.MATCH_PARENT)
-                                gravity(Gravity.CENTER_LEFT)
-                            }
-
-                            gravity = Gravity.CENTER_LEFT
-                        }
-
-                        add("artist", createMarqueeText(entry.artist()).apply {
-                            textSize = 4f
-                        }) {
-                            lp {
-                                widthMode(SizeMode.MATCH_PARENT)
-                                gravity(Gravity.CENTER_LEFT)
-                            }
-
-                            gravity = Gravity.CENTER_LEFT
-                        }
-                    }
-                }
-
-                row("area_progress", spacing = 4f) {
-                    lp {
-                        widthMode(SizeMode.MATCH_PARENT)
-                        height(12f)
-                    }
-
-                    add("time_current", TextWidget("00:00").apply {
-                        setFrameUpdate {
-                            text = formatTime(JukeboxSessionController.expectedPositionSeconds())
-                            true
-                        }
-                    }) {
-                        lp {
-                            width(0f)
-                            gravity(Gravity.CENTER)
-                        }
-
-                        weight(1f)
-                        gravity = Gravity.CENTER
-                    }
-
-                    add("progress", createJukeboxProgressBar(entry.durationSeconds().toFloat())) {
-                        lp {
-                            gravity(Gravity.CENTER)
-                        }
-                    }
-
-                    add("duration", TextWidget(formatTime(entry.durationSeconds().toFloat()))) {
-                        lp {
-                            width(0f)
-                            gravity(Gravity.CENTER)
-                        }
-
-                        weight(1f)
-                        gravity = Gravity.CENTER
-                    }
-                }
-
-                row("area_vote", spacing = 4f) {
-                    lp {
-                        widthMode(SizeMode.MATCH_PARENT)
-                        height(14f)
-                        gravity(Gravity.CENTER)
-                    }
-
-                    if (state.voteActive) {
-                        text(
-                            "${L10n["app.academy.music_player.jukebox.vote_progress"]}: ${state.voteCount}/${state.voteThreshold}",
-                            "vote_status"
-                        ) {
-                            lp {
-                                height(0f)
-                                gravity(Gravity.CENTER)
-                            }
-
-                            scaleX = 0.6f
-                            scaleY = 0.6f
-                            gravity = Gravity.CENTER
-                        }
-                    }
-
-                    add(
-                        "vote", createStyledButton(
-                            L10n["app.academy.music_player.jukebox.vote_skip"], 60f, 14f
-                        ) {
-                            JukeboxSessionController.voteSkip()
-                        }) {
-                        lp {
-                            gravity(Gravity.CENTER)
-                        }
-                    }
-                }
+        private fun previousTrack() {
+            when {
+                RoomSessionController.roomState != null -> RoomSessionController.previousTrack()
+                isJukeboxPlayback() ->
+                    OnlineMusicManager.notifyStatus(L10n["app.academy.music_player.transport.shared_hint"])
+                else -> runLocalControl { MusicPlayerBackend.getInstance().playPrevious() }
             }
+        }
+
+        private fun togglePlayback() {
+            when {
+                RoomSessionController.roomState != null -> when {
+                    RoomSessionController.roomState?.timeline == null -> RoomSessionController.nextTrack()
+                    RoomSessionController.expectedPlaying() -> RoomSessionController.pausePlayback()
+                    else -> RoomSessionController.resumePlayback()
+                }
+                isJukeboxPlayback() -> JukeboxSessionController.setSubscribed(false)
+                else -> runLocalControl { MusicPlayerBackend.getInstance().togglePlayPause() }
+            }
+        }
+
+        private fun nextTrack() {
+            when {
+                RoomSessionController.roomState != null -> RoomSessionController.nextTrack()
+                isJukeboxPlayback() -> JukeboxSessionController.voteSkip()
+                else -> runLocalControl { MusicPlayerBackend.getInstance().playNext() }
+            }
+        }
+
+        private fun previewTrack(entry: SharedTrackEntry) {
+            val info = OnlineMusicManager.toMusicInfo(entry) ?: return
+            runLocalTransport { MusicPlayerBackend.getInstance().addOnlineTrack(info, true) }
         }
 
         private fun createJukeboxProgressBar(durationSeconds: Float): SeekBarWidget {
@@ -2913,111 +1870,6 @@ object MusicApp : App {
             }
             progressBar.setBarColors(R.ui.terminal_hud.background_color, R.ui.terminal_hud.primary_color)
             return progressBar
-        }
-
-        private fun createJukeboxQueuePanel(): LinearLayoutWidget {
-            return LinearLayoutWidget().apply {
-                orientation = Orientation.VERTICAL
-                bindState(JukeboxSessionController.jukeboxStateUi) {
-                    rebuildJukeboxQueue(this as LinearLayoutWidget)
-                }
-                rebuildJukeboxQueue(this)
-            }
-        }
-
-        private fun rebuildJukeboxQueue(container: LinearLayoutWidget) {
-            container.apply {
-                clearChildren()
-                val queue = JukeboxSessionController.state?.queue
-                if (queue == null || queue.entries().isEmpty()) {
-                    text(L10n["app.academy.music_player.jukebox.queue.empty"], "empty") {
-                        lp {
-                            widthMode(SizeMode.MATCH_PARENT)
-                            height(12f)
-                            gravity(Gravity.CENTER)
-                        }
-
-                        scaleX = 0.6f
-                        scaleY = 0.6f
-                        gravity = Gravity.CENTER
-                    }
-                    return
-                }
-                queue.entries().forEachIndexed { index, queueEntry ->
-                    val entry = queueEntry.entry()
-                    add("queue_$index", ButtonWidget()) {
-                        lp {
-                            widthMode(SizeMode.MATCH_PARENT)
-                            height(16f)
-                        }
-
-                        background = createTrackBackground(false)
-
-                        add("content", standaloneRow(spacing = 2f) {
-                            lp {
-                                sizeMode(SizeMode.MATCH_PARENT, SizeMode.MATCH_PARENT)
-                            }
-
-                            image(AlbumArtworkCache.textureFor(entry), "icon") {
-                                lp {
-                                    size(12f, 12f)
-                                    gravity(Gravity.CENTER)
-                                }
-
-                                sampler(FilterMode.LINEAR, false)
-                            }
-
-                            column("info") {
-                                lp {
-                                    heightMode(SizeMode.MATCH_PARENT)
-                                    gravity(Gravity.CENTER)
-                                }
-
-                                weight(1f)
-
-                                add("name", createMarqueeText(entry.title()).apply {
-                                    textSize = 6f
-                                }) {
-                                    lp {
-                                        widthMode(SizeMode.MATCH_PARENT)
-                                        gravity(Gravity.CENTER_LEFT)
-                                    }
-
-                                    gravity = Gravity.CENTER_LEFT
-                                }
-
-                                add("artist", createMarqueeText(entry.artist()).apply {
-                                    textSize = 4f
-                                }) {
-                                    lp {
-                                        widthMode(SizeMode.MATCH_PARENT)
-                                        gravity(Gravity.CENTER_LEFT)
-                                    }
-
-                                    gravity = Gravity.CENTER_LEFT
-                                }
-                            }
-
-                            text(
-                                queueEntry.requesterName().ifBlank {
-                                    L10n["app.academy.music_player.jukebox.preset_badge"]
-                                },
-                                "requester"
-                            ) {
-                                lp {
-                                    width(30f)
-                                    height(0f)
-                                    gravity(Gravity.CENTER)
-                                }
-
-                                scaleX = 0.55f
-                                scaleY = 0.55f
-                                gravity = Gravity.CENTER
-                            }
-                        })
-                    }
-                }
-            }
         }
 
         private fun createSharedAccountPanel(): FrameLayoutWidget {
@@ -3085,7 +1937,7 @@ object MusicApp : App {
                                 } else {
                                     L10n["app.academy.music_player.shared_account.not_logged_in"]
                                 }
-                                viewRevisionState.value += 1
+                                rebuildSharedAccountPanel(container)
                             }) {
                             lp {
                                 size(34f, 12f)

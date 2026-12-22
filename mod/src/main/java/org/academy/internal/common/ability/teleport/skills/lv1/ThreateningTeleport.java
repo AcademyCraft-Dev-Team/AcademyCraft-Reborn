@@ -228,7 +228,8 @@ public final class ThreateningTeleport extends Skill {
             var player = packet.getPacketListener().getPlayer();
             var skill = Skills.THREATENING_TELEPORT.get();
             if (player.getMainHandItem().isEmpty()) return;
-            var targetRange = skill.scaledRange(player, MAX_RANGE);
+            boolean coordinated = org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinated(player);
+            var targetRange = coordinated ? 128.0 : skill.scaledRange(player, MAX_RANGE);
             var lockedTarget = TeleportTargeting.findFirstLivingEntity(player, targetRange);
             var untargetedDestination = lockedTarget == null
                     ? ThreateningTeleport.untargetedDestination(player, player.getEyePosition(), player.getLookAngle())
@@ -281,8 +282,20 @@ public final class ThreateningTeleport extends Skill {
                 player.level().playSound(null, lockedTarget.blockPosition(), SoundEvents.THREATENING_TELEPORT.get(),
                         SoundSource.PLAYERS, 1.0f, 1.0f);
                 var source = SkillDamageSource.of(player, skill);
-                hit(player, lockedTarget, teleported, recall,
-                        needle ? new NeedleDamage(source) : source, damage);
+                var effectiveSource = needle ? new NeedleDamage(source) : source;
+                hit(player, lockedTarget, teleported, recall, effectiveSource, damage);
+                if (coordinated) {
+                    var center = lockedTarget.getBoundingBox().getCenter();
+                    for (var nearby : player.level().getEntitiesOfClass(LivingEntity.class,
+                            lockedTarget.getBoundingBox().inflate(5.0),
+                            e -> e != player && e != lockedTarget && e.isAlive() && !e.isRemoved()
+                                    && e.getBoundingBox().getCenter().distanceToSqr(center) <= 25.0
+                                    && !org.academy.api.server.ability.CoordinatedEmpowermentQuery.isCoordinatedAlly(player, e)
+                                    && !org.academy.internal.common.world.damagesource.PvpSetting.shouldPrevent(player, e)
+                                    && !org.academy.internal.common.world.damagesource.FriendlyFireSetting.shouldPrevent(player, e))) {
+                        nearby.hurtServer(player.level(), effectiveSource, damage);
+                    }
+                }
                 if (!lockedTarget.isAlive()) {
                     SpaceFoldingTheorem.refundKillCost(player, actualCost);
                 }
