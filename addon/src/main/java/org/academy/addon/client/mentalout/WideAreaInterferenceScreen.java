@@ -1078,7 +1078,9 @@ public final class WideAreaInterferenceScreen extends UiScreen {
                 else if (removeButton(bounds).contains(x, y)) release(entry.targetUuid());
                 else if (doubleClick && WideAreaInterferenceClientState.isRtsView()) {
                     selectedTargets.add(entry.targetUuid());
-                    var target = minecraft.level.getEntity(entry.entityId());
+                    var level = minecraft.level;
+                    if (level == null) return true;
+                    var target = level.getEntity(entry.entityId());
                     if (target != null && target.getUUID().equals(entry.targetUuid())) {
                         WideAreaInterferenceClientState.focusTarget(target);
                     }
@@ -1275,10 +1277,17 @@ public final class WideAreaInterferenceScreen extends UiScreen {
                 case InputConstants.KEY_D, InputConstants.KEY_RIGHT -> movementKeys[3] = true;
                 case InputConstants.KEY_LSHIFT, InputConstants.KEY_RSHIFT -> zoomKeys[0] = true;
                 case InputConstants.KEY_SPACE -> zoomKeys[1] = true;
-                case InputConstants.KEY_HOME -> WideAreaInterferenceClientState.focus(minecraft.player.position());
-                case InputConstants.KEY_F -> selectedTargets.stream().map(this::findEntry).filter(Objects::nonNull)
-                        .map(entry -> minecraft.level.getEntity(entry.targetUuid())).filter(Objects::nonNull)
-                        .findFirst().ifPresent(WideAreaInterferenceClientState::focusTarget);
+                case InputConstants.KEY_HOME -> {
+                    var player = minecraft.player;
+                    if (player != null) WideAreaInterferenceClientState.focus(player.position());
+                }
+                case InputConstants.KEY_F -> {
+                    var level = minecraft.level;
+                    if (level == null) return true;
+                    selectedTargets.stream().map(this::findEntry).filter(Objects::nonNull)
+                            .map(entry -> level.getEntity(entry.targetUuid())).filter(Objects::nonNull)
+                            .findFirst().ifPresent(WideAreaInterferenceClientState::focusTarget);
+                }
                 case InputConstants.KEY_Q -> turnKeys[0] = true;
                 case InputConstants.KEY_E -> turnKeys[1] = true;
                 case InputConstants.KEY_1 -> activateAction(WideAreaInterference.Action.MOVE);
@@ -1385,9 +1394,10 @@ public final class WideAreaInterferenceScreen extends UiScreen {
     }
 
     private void completeRegionCommand() {
-        if (armedAction == null || regionFirst == null || regionLast == null) return;
+        var level = minecraft.level;
+        if (level == null || armedAction == null || regionFirst == null || regionLast == null) return;
         try {
-            var region = WorkSelection.region(minecraft.level.dimension().identifier(), selectionBounds());
+            var region = WorkSelection.region(level.dimension().identifier(), selectionBounds());
             if (armedAction == WideAreaInterference.Action.WORK) {
                 workFirst = region.minimum();
                 workLast = region.maximum();
@@ -1464,8 +1474,9 @@ public final class WideAreaInterferenceScreen extends UiScreen {
     }
 
     private void resizeWorkBox(Direction face, int step) {
-        var next = new RtsWorkBox(workFirst, workLast).resize(face, step,
-                minecraft.level.getMinY(), minecraft.level.getMaxY());
+        var level = minecraft.level;
+        if (level == null) return;
+        var next = new RtsWorkBox(workFirst, workLast).resize(face, step, level.getMinY(), level.getMaxY());
         workFirst = next.first();
         workLast = next.last();
         workError = "";

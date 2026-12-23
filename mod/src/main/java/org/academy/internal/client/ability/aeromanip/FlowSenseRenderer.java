@@ -70,17 +70,26 @@ public final class FlowSenseRenderer implements AutoCloseable {
         long start = System.nanoTime();
         var mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
-        if (bytes == null) {
+        try {
             int capacity = FlowObservationCache.MAX_MARKERS * 20;
-            bytes = MemoryUtil.memAlloc(capacity);
-            vertices = new MappableRingBuffer(() -> "Flow markers", GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_MAP_WRITE, capacity);
-            uniform = new MappableRingBuffer(() -> "Flow view", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE, 80);
-            try (var stack = MemoryStack.stackPush()) {
-                var corners = stack.malloc(32);
-                corners.putFloat(-1).putFloat(-1).putFloat(1).putFloat(-1)
-                        .putFloat(1).putFloat(1).putFloat(-1).putFloat(1).flip();
-                quad = RenderSystem.getDevice().createBuffer(() -> "Flow quad", GpuBuffer.USAGE_VERTEX, corners);
+            if (bytes == null) bytes = MemoryUtil.memAlloc(capacity);
+            if (vertices == null) {
+                vertices = new MappableRingBuffer(() -> "Flow markers", GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_MAP_WRITE, capacity);
             }
+            if (uniform == null) {
+                uniform = new MappableRingBuffer(() -> "Flow view", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE, 80);
+            }
+            if (quad == null) {
+                try (var stack = MemoryStack.stackPush()) {
+                    var corners = stack.malloc(32);
+                    corners.putFloat(-1).putFloat(-1).putFloat(1).putFloat(-1)
+                            .putFloat(1).putFloat(1).putFloat(-1).putFloat(1).flip();
+                    quad = RenderSystem.getDevice().createBuffer(() -> "Flow quad", GpuBuffer.USAGE_VERTEX, corners);
+                }
+            }
+        } catch (RuntimeException | Error failure) {
+            releaseBuffers();
+            throw failure;
         }
         bytes.clear(); drawn = 0;
         float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
@@ -139,13 +148,20 @@ public final class FlowSenseRenderer implements AutoCloseable {
         vertices.rotate(); uniform.rotate();
         frames++; lastNanos = System.nanoTime() - start;
     }
-    @Override public void close() {
+
+    private void releaseBuffers() {
         if (bytes != null) MemoryUtil.memFree(bytes);
+        bytes = null;
         if (vertices != null) vertices.close();
         if (quad != null) quad.close();
         if (uniform != null) uniform.close();
+        vertices = uniform = null;
+        quad = null;
+    }
+
+    @Override public void close() {
+        releaseBuffers();
         if (profile != null) profile.close();
         profile = null; profileSlots = 0;
-        bytes = null; vertices = uniform = null; quad = null;
     }
 }
